@@ -10,8 +10,6 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "tower.h"
 
-#include <cooperative_groups.h>
-
 // A stage of the tower. `job` is the cell of the record that the device function reads. `coefficients` is the cell of
 // the coefficients: the answer of a lift, and the crystal of a lower. `answer` is the cell of the flags, and `rebuilt`
 // the cell of the samples of a lower. `count` is the lanes of the extent, and `floors` the floors of the tower
@@ -44,10 +42,10 @@ int tower_lower_stage_agreed(const TowerLowerJobRequest *request, const TowerSta
 
 // The lift on the grid of the kernel, over the record `job` of its stage. 1 where the lift leaves no flag, after a sync
 // of the grid. A later stage then reads the coefficients
-__device__ int tower_lift_staged(const void *job, const cooperative_groups::grid_group &grid);
+__device__ int tower_lift_staged(const void *job, const PlatformDeviceGrid &grid);
 
 // The lower on the grid of the kernel, over the record `job` of its stage. 1 where the lower leaves no flag, after a
 // sync of the grid
-__device__ int tower_lower_staged(const void *job, const cooperative_groups::grid_group &grid);
+__device__ int tower_lower_staged(const void *job, const PlatformDeviceGrid &grid);
 
 #endif

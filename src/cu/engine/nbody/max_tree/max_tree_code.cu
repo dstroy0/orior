@@ -182,7 +182,7 @@ struct MaxTreeCodeContractJob
 // The choice reads one key of the code of a voxel in place of the words of the residual
 __global__ void max_tree_code_contract_job_kernel(MaxTreeCodeContractJob job)
 {
-    cooperative_groups::grid_group grid = cooperative_groups::this_grid();
+    const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
     const unsigned long long jump = grid.size();
     const unsigned int count = job.depth * job.height * job.width;
@@ -245,10 +245,11 @@ int max_tree_code_contract(const unsigned int *code, unsigned int depth, unsigne
                            unsigned char *bound, unsigned int *moved, EngineError *error)
 {
     MaxTreeCodeContractJob job = {code, depth, height, width, faces, belongs, best, partner, bound, moved};
-    void *args[1] = {(void *)&job};
     // Explicit cast gives the address of the record of the job as the one argument of the kernel
-    return MAX_TREE_CHECK(tessera_job_ran((const void *)max_tree_code_contract_job_kernel, MAX_TREE_BLOCK, args), bound,
-                          error, ENGINE_ERROR_RESOURCE);
+    return MAX_TREE_CHECK(platform_device_job_ran([&](unsigned int blocks) {
+                              max_tree_code_contract_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job);
+                          }),
+                          bound, error, ENGINE_ERROR_RESOURCE);
 }
 
 __global__ void max_tree_faces_differ_kernel(const unsigned char *one, const unsigned char *other, unsigned int faces,
@@ -408,7 +409,7 @@ __device__ static void max_tree_cc_flatten_span(const unsigned char *ranges, uns
 __global__ void max_tree_cc_job_kernel(const unsigned char *ranges, unsigned int depth, unsigned int height,
                                        unsigned int width, unsigned int *parent, unsigned int *moved)
 {
-    cooperative_groups::grid_group grid = cooperative_groups::this_grid();
+    const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
     const unsigned long long jump = grid.size();
     const unsigned int voxels = depth * height * width;

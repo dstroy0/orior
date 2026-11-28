@@ -95,7 +95,7 @@ struct MaxTreeLabelJob
 // mark after the round, and a round that moved no label ends the loop
 __global__ void max_tree_label_job_kernel(MaxTreeLabelJob job)
 {
-    cooperative_groups::grid_group grid = cooperative_groups::this_grid();
+    const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
     const unsigned long long jump = grid.size();
     const unsigned int voxels = job.depth * job.height * job.width;
@@ -140,10 +140,10 @@ static int max_tree_label(const unsigned char *ranges, const unsigned char *boun
                           unsigned int *moved, EngineError *error)
 {
     MaxTreeLabelJob job = {ranges, bound, every, depth, height, width, label, moved};
-    void *args[1] = {(void *)&job};
     // Explicit cast gives the address of the record of the job as the one argument of the kernel
-    return MAX_TREE_CHECK(tessera_job_ran((const void *)max_tree_label_job_kernel, MAX_TREE_BLOCK, args), label, error,
-                          ENGINE_ERROR_RESOURCE);
+    return MAX_TREE_CHECK(platform_device_job_ran(
+                              [&](unsigned int blocks) { max_tree_label_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job); }),
+                          label, error, ENGINE_ERROR_RESOURCE);
 }
 
 extern "C" long max_tree_bind(const MaxTreeBindRequest *request)

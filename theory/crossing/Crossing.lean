@@ -3,6 +3,8 @@ import Crossing.Rounds
 import Crossing.Arrival
 import Crossing.Protocol
 import Crossing.Witness
+import Crossing.Barrier
+import Crossing.BarrierWitness
 
 /-!
 # The crossing of the host and the device

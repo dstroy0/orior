@@ -151,7 +151,7 @@ struct MaxTreeContractJob
 // ends the loop. moved[2] keeps the last tick that joined, plus 1
 __global__ void max_tree_contract_job_kernel(MaxTreeContractJob job)
 {
-    cooperative_groups::grid_group grid = cooperative_groups::this_grid();
+    const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
     const unsigned long long jump = grid.size();
     const unsigned int count = job.depth * job.height * job.width;
@@ -217,8 +217,9 @@ int max_tree_contract(const unsigned int *residual, unsigned int depth, unsigned
                       unsigned char *bound, unsigned int *moved, EngineError *error)
 {
     MaxTreeContractJob job = {residual, depth, height, width, faces, belongs, strongest, partner, bound, moved};
-    void *args[1] = {(void *)&job};
     // Explicit cast gives the address of the record of the job as the one argument of the kernel
-    return MAX_TREE_CHECK(tessera_job_ran((const void *)max_tree_contract_job_kernel, MAX_TREE_BLOCK, args), bound,
-                          error, ENGINE_ERROR_RESOURCE);
+    return MAX_TREE_CHECK(platform_device_job_ran([&](unsigned int blocks) {
+                              max_tree_contract_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job);
+                          }),
+                          bound, error, ENGINE_ERROR_RESOURCE);
 }

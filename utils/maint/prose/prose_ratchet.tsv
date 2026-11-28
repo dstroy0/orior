@@ -1592,7 +1592,6 @@ utils/test/src/cu/engine/rmc/rulesets/flagless/ptx.krs	11
 utils/test/src/cu/engine/rmc/web_check.c	13
 utils/test/src/cu/engine/rmc/web_check.sh	3
 utils/test/src/cu/engine/runtime/daemon/tessera_burn.c	1
-utils/test/src/cu/engine/runtime/daemon/tessera_crossing_test.cu	1
 utils/test/src/cu/engine/runtime/daemon/tessera_crossing_test.sh	1
 utils/test/src/cu/engine/runtime/daemon/tessera_frame_test.c	2
 utils/test/src/cu/engine/runtime/daemon/tessera_job_test.cu	15

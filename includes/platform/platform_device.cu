@@ -178,6 +178,48 @@ __global__ void platform_device_available_kernel(PlatformDeviceAnswer *answer, P
     platform_device_arrived(&arrival);
 }
 
+// The words of the barrier of the grid of a job, and its blocks (Crossing/Barrier.lean)
+static __device__ embed_atomic_word s_grid_arrived;
+static __device__ embed_atomic_word s_grid_generation;
+static __device__ unsigned int s_grid_blocks;
+
+// One thread: the barrier at 0 for a grid of `blocks` blocks, and the arrival
+__global__ void platform_device_grid_kernel(unsigned int blocks, PlatformDeviceArrival arrival)
+{
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_arrived, (embed_word)0u);
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_generation, (embed_word)0u);
+    s_grid_blocks = blocks;
+    platform_device_arrived(&arrival);
+}
+
+// The barrier. The first thread of a block reads the generation: the round of the block. It then adds 1 to
+// the arrival word with the fetch-add of embedded_types. The add that answers (round + 1) * blocks - 1 raises the
+// generation. Each other first thread reads the generation until it moves past the round. The block then passes
+extern "C" __device__ void platform_device_grid_synced(void)
+{
+    __syncthreads();
+    if ((threadIdx.x == 0u) && (threadIdx.y == 0u) && (threadIdx.z == 0u))
+    {
+        __threadfence();
+        const embed_word round = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &s_grid_generation);
+        const embed_word before =
+            EMBED_CALL(embed_atomic_word_fetch_add, EmbedAtomicWordFetchAddCfg, &s_grid_arrived, (embed_word)1u);
+        if (before == (((round + 1u) * (embed_word)s_grid_blocks) - 1u))
+        {
+            EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_generation, round + 1u);
+        }
+        else
+        {
+            while (EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &s_grid_generation) == round)
+            {
+                EMBED_TURNSTILE_SPIN_PAUSE();
+            }
+        }
+        __threadfence();
+    }
+    __syncthreads();
+}
+
 // One thread: the cell given back by the give of MMgr
 __global__ void platform_device_given_kernel(void *cell, unsigned int place)
 {
@@ -516,6 +558,38 @@ extern "C" int platform_device_waited(void)
 {
     // a fence: a crossing of no bytes after every launch before it, which H3 of Crossing/Protocol.lean orders
     return platform_device_storage_taken() && platform_device_spans_ran(NULL, NULL, 0u, 0ULL);
+}
+
+extern "C" int platform_device_grid_begun(unsigned int wanted, unsigned int *blocks)
+{
+    PlatformDeviceFacts facts;
+    *blocks = 0u;
+    if (!platform_device_facts_read(&facts) || (facts.processors == 0u) || (wanted == 0u))
+    {
+        return 0;
+    }
+    // one block a processor at max, so that every block of the grid is resident at once (H4 of Crossing/Barrier.lean)
+    const unsigned int count = (wanted < facts.processors) ? wanted : facts.processors;
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
+    platform_device_grid_kernel<<<1, 1>>>(count, arrival);
+    if (!platform_device_epoch_waited(arrival.epoch))
+    {
+        return 0;
+    }
+    *blocks = count;
+    return 1;
+}
+
+extern "C" int platform_device_stack_given(void)
+{
+    size_t stack = 0u;
+    if (cudaDeviceGetLimit(&stack, cudaLimitStackSize) != cudaSuccess)
+    {
+        return 0;
+    }
+    return (stack <= PLATFORM_DEVICE_STACK_BYTES) ||
+           (platform_device_waited() &&
+            (cudaDeviceSetLimit(cudaLimitStackSize, PLATFORM_DEVICE_STACK_BYTES) == cudaSuccess));
 }
 
 extern "C" int platform_device_counted(int *count)

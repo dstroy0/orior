@@ -10,8 +10,6 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "compression.h"
 
-#include <cooperative_groups.h>
-
 // A stage of compression. `job` is the cell of the record that the device function reads, and `answer` the cell of
 // the answer of an encode. `coefficients` is the cell of the values. `count` is the values, and `chunks` their chunks
 typedef struct
@@ -44,10 +42,10 @@ int compression_decode_stage_agreed(const CompressionDecodeJobRequest *request, 
 
 // The encode on the grid of the kernel, over the record `job` of its stage. 1 where the device gives each cell, after
 // a sync of the grid
-__device__ int compression_encode_staged(const void *job, const cooperative_groups::grid_group &grid);
+__device__ int compression_encode_staged(const void *job, const PlatformDeviceGrid &grid);
 
 // The decode on the grid of the kernel, over the record `job` of its stage. 1, after a sync of the grid. A later stage
 // then reads the values
-__device__ int compression_decode_staged(const void *job, const cooperative_groups::grid_group &grid);
+__device__ int compression_decode_staged(const void *job, const PlatformDeviceGrid &grid);
 
 #endif

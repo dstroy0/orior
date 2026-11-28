@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tessera_crossing_test.cu: one job through the job interface of tessera (tessera_job.h). The host crosses in a lattice
-// of values and an empty answer. One cooperative launch runs the job. Its first stage squares each value into a cell
-// that the job takes on the device. Its second stage, after a sync of the grid, counts the odd squares and sums every
-// square, and the job decides from the count whether it takes a second cell. The host crosses the answer out and agrees
-// with it
+// tessera_crossing_test.cu: one job through the job interface of tessera (tessera_job.h).
+//
+// The host crosses in a lattice
+// of values and an empty answer. One launch of the job through the platform runs it. Its first stage squares each value
+// into a cell that the job takes on the device. After the barrier of the grid, its second stage counts the odd squares
+// and sums every square. The job decides from the count whether it takes a second cell. The host crosses the answer
+// out and agrees with it
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_job.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/platform/platform_device.h"
 
-#include <cooperative_groups.h>
 #include <cuda_runtime.h>
 
 // the values of the lattice, and the threads of each block of the job
@@ -31,7 +32,7 @@ static __device__ unsigned long long *s_squares;
 // The job: the squares, a sync of the grid, then the sum and the count in the first thread, which decides the rest
 __global__ void job_test_kernel(const unsigned int *values, JobTestAnswer *answer)
 {
-    cooperative_groups::grid_group grid = cooperative_groups::this_grid();
+    const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
     const unsigned long long stride = grid.size();
     if (first == 0ULL)
@@ -111,8 +112,10 @@ int program_main(int argc, char **argv)
                                                platform_place_g_engine_owner, &device_values) &&
                         tessera_job_cell_taken(sizeof(JobTestAnswer), platform_place_g_engine_owner, &device_answer);
     unsigned int failed = job_test_check(crossed, "the values and the empty answer cross in");
-    void *args[2] = {&device_values, &device_answer};
-    const int ran = crossed && tessera_job_ran((const void *)job_test_kernel, JOB_TEST_THREADS, args);
+    const int ran = crossed && platform_device_job_ran([&](unsigned int blocks) {
+                        job_test_kernel<<<blocks, JOB_TEST_THREADS>>>((const unsigned int *)device_values,
+                                                                      (JobTestAnswer *)device_answer);
+                    });
     failed += job_test_check(ran, "the job runs as one cooperative launch");
     JobTestAnswer answer = {0ULL, 0ULL, 0u, 0u};
     failed += job_test_check(ran && tessera_job_crossed_out(&answer, device_answer, sizeof(answer)),

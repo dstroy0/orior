@@ -13,6 +13,7 @@
 //
 // A kernel stays in the file that launches it. The kernel of a compiled program belongs to its own text (program_unit)
 
+#include "../../../../../includes/platform/platform_device.h"
 #include "cycle.h"
 
 // the CRC that seals a program's block, and the signum that names its program
@@ -25,7 +26,6 @@
 #include "../../../engine/rmc/code_generator.h"
 #include "../../../engine/rmc/codegen_device.h"
 
-#include <cooperative_groups.h>
 #include <cuda_runtime.h>
 // the prototypes of NVRTC and nvJitLink only. The program loads both libraries at run time, and a build links nothing
 // beyond them

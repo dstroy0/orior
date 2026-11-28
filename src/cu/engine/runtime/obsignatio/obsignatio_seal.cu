@@ -66,20 +66,26 @@ __global__ static void obsignatio_level_kernel(const unsigned int *from, unsigne
                           obsignatio_thread_jump());
 }
 
+// the threads of a block of the seal
+#define OBSIGNATIO_SEAL_THREADS 256ULL
+
 static int obsignatio_launch_config(const void *kernel, unsigned long long work, unsigned int *grid,
                                     unsigned int *threads, EngineError *error)
 {
-    int least_grid = 0;
-    int block = 0;
-    if (OBSIGNATIO_STATUS_CHECK(cudaOccupancyMaxPotentialBlockSize(&least_grid, &block, kernel), kernel, error) == 0)
+    PlatformDeviceFacts facts;
+    if (OBSIGNATIO_STATUS_CHECK(!platform_device_facts_read(&facts), kernel, error) == 0)
     {
         return 0;
     }
-    // the occupancy query returns positive counts below INT_MAX. Both convert to unsigned exactly
-    const unsigned long long wanted = (work + (unsigned long long)block - 1ULL) / (unsigned long long)block;
-    // The grid stops at the grid of the occupancy, which an unsigned int holds
-    *grid = (wanted < (unsigned long long)least_grid) ? (unsigned int)wanted : (unsigned int)least_grid;
-    // a positive block size below INT_MAX converts to unsigned exactly
+    // Blocks of OBSIGNATIO_SEAL_THREADS threads, as many as the processors hold at once. Each thread walks the work by
+    // the width of the grid. The shape thus changes the speed alone
+    const unsigned long long block = OBSIGNATIO_SEAL_THREADS;
+    const unsigned long long resident =
+        ((unsigned long long)facts.processors * facts.threads_each_processor) / OBSIGNATIO_SEAL_THREADS;
+    const unsigned long long wanted = (work + block - 1ULL) / block;
+    const unsigned long long blocks = (wanted < resident) ? wanted : resident;
+    // a count of blocks at max the threads of the device, which an unsigned int holds
+    *grid = (unsigned int)((blocks != 0ULL) ? blocks : 1ULL);
     *threads = (unsigned int)block;
     return 1;
 }

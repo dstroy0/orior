@@ -3,14 +3,17 @@
 #ifndef TESSERA_JOB_H
 #define TESSERA_JOB_H
 
+#include "../../../../../includes/platform/platform_device.h"
+
 // The job interface of tessera on the device. The bytes of a job cross the host and the device here and nowhere else.
 // A crossing in takes a temporary cell of the pool of the device (platform_device.h) and copies the bytes into it. A
 // crossing out copies the bytes of a cell back to the host, which then agrees with them. The host does not read or
 // write through the address of a cell. It gives the address to the job kernel and to the crossings alone.
 //
-// A job runs as one cooperative launch of its kernel, as many blocks as the device holds at once. The kernel syncs the
-// grid between the stages of the job, and its device code decides each stage. The cells of the job are on the temporary
-// tier. The job thus gives them back last first: the cells of its kernel, then its crossings.
+// A job runs as one launch of its kernel through platform_device_job_ran, one block a processor. The kernel syncs the
+// grid between the stages of the job with the barrier of the platform, and its device code decides each stage. The
+// cells of the job are on the temporary tier. The job thus gives them back last first: the cells of its kernel, then
+// its crossings.
 
 #ifdef __cplusplus
 extern "C"
@@ -47,11 +50,6 @@ extern "C"
 
     // the cell given back to the pool of the device by the owner at `place`, the newest cell of the job first
     void tessera_job_given(void *cell, unsigned int place);
-
-    // The job kernel `kernel` launched once over as many blocks of `threads` threads as the device holds at once, with
-    // its arguments `args`, and waited for. The call sets the stack of each thread first, as MMgr's CUDA guide asks. 1,
-    // or 0 where the launch or the kernel errors
-    int tessera_job_ran(const void *kernel, unsigned int threads, void **args);
 
 // the cells that one call of a job holds at max
 #define TESSERA_JOB_CELLS_MAX 96u

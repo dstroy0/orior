@@ -9,10 +9,12 @@
 int max_tree_cc(const unsigned char *ranges, unsigned int depth, unsigned int height, unsigned int width,
                 unsigned int *parent, unsigned int *moved, EngineError *error)
 {
-    void *args[6] = {(void *)&ranges, (void *)&depth, (void *)&height, (void *)&width, (void *)&parent, (void *)&moved};
     // Explicit casts give the addresses of the arguments of the kernel as its argument list
-    return MAX_TREE_CHECK(tessera_job_ran((const void *)max_tree_cc_job_kernel, MAX_TREE_BLOCK, args), parent, error,
-                          ENGINE_ERROR_RESOURCE);
+    return MAX_TREE_CHECK(platform_device_job_ran([&](unsigned int blocks) {
+                              max_tree_cc_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(ranges, depth, height, width, parent,
+                                                                                 moved);
+                          }),
+                          parent, error, ENGINE_ERROR_RESOURCE);
 }
 
 __global__ void max_tree_roots_kernel(const unsigned char *ranges, const unsigned int *label, unsigned int voxels,

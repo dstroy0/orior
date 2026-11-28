@@ -160,8 +160,64 @@ extern "C"
     // the bytes that the persistent tier of the pool of the device can still give a cell
     __device__ unsigned long long platform_device_available(void);
 
+    // The barrier of the grid of a job kernel (theory/crossing, Crossing/Barrier.lean). Every thread of the grid calls
+    // it, and none returns before each block of the grid arrived. The grid holds one block a processor at max, as
+    // platform_device_grid_begun answers, so that every block is resident at once
+    __device__ void platform_device_grid_synced(void);
+
+    // The grid of a job: its blocks, the barrier at 0, ready for one launch of `*blocks` blocks. The grid takes
+    // `wanted` blocks, at max one a processor, and `*blocks` takes the count. 1, or 0 where the pool or the wait
+    // refuses
+    int platform_device_grid_begun(unsigned int wanted, unsigned int *blocks);
+
+    // The stack of each device thread back to PLATFORM_DEVICE_STACK_BYTES, where a launch of a wider frame raised it.
+    // The stack is part of the memory that the platform takes from the system, and the call gives the rest back. 1, or
+    // 0 where the system refuses
+    int platform_device_stack_given(void);
+
 #ifdef __cplusplus
 }
+#endif
+
+#if defined(__CUDACC__) && defined(__cplusplus)
+
+// The grid of a job kernel as its threads see it. It gives the rank of a thread in the grid, the threads of the grid,
+// and the barrier
+struct PlatformDeviceGrid
+{
+    __device__ unsigned long long thread_rank() const
+    {
+        return ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
+    }
+    __device__ unsigned long long size() const
+    {
+        return (unsigned long long)gridDim.x * blockDim.x;
+    }
+    __device__ void sync() const
+    {
+        platform_device_grid_synced();
+    }
+};
+
+// the grid of the job kernel that calls
+static __device__ inline PlatformDeviceGrid platform_device_this_grid(void)
+{
+    return PlatformDeviceGrid();
+}
+
+// The run of a job: the grid begun, `launch` called with its blocks to launch the job kernel, and the wait for it. 1,
+// or 0 where the grid or the wait refuses
+template <typename Launch> static inline int platform_device_job_ran(Launch launch)
+{
+    unsigned int blocks = 0u;
+    if (!platform_device_grid_begun(0xFFFFFFFFu, &blocks))
+    {
+        return 0;
+    }
+    launch(blocks);
+    return platform_device_waited();
+}
+
 #endif
 
 #endif
