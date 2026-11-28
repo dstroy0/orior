@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// quick.c: the quick open's whole logic. The typed text is in a cell sized to it; each change of it asks the rows
-// anew: they are written into a cell for that ask alone, at max CLI_QUICK_MAX of them, then into one cell sized to
-// them, each row a set of offsets into the cell's text and its marks. The menus' commands are read once into a cell
-// sized to them; the best rows of a type are found in one pass into a bounded list in score order, a row's place in it
-// found by a binary search
+// quick.c: the quick open's whole logic. The typed text is in a cell with its size. Each change of it asks for the rows
+// anew. The call writes them into a cell for that ask alone, CLI_QUICK_MAX of them at max, then into one cell with
+// their size. Each row is a set of offsets into the cell's text and its marks.
+//
+// The call reads the menus' commands once into a cell with their size. It finds the best rows of a type in one pass,
+// into a bounded list in score order. A binary search finds a row's place in it.
 #include "quick.h"
 
 #include "../code/symbols.h"

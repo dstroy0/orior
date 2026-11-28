@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// job_runs_form.c: the Run pane's filter and form (job_runs.h). The filter is typed into its cell, and a byte a job, 1
-// where its id, title or about contains the filter, is set anew as it changes, with each group's count of the jobs it
-// lets are. The form of the job chosen is one cell taken at its max as the job is chosen: a start a param and one
-// past the last, then the values' bytes one after another, CLI_JOB_RUNS_FIELD_MAX a param, the values after a changed
-// one moved in place. A choice of many is a word among the value's words, a space between them
+// job_runs_form.c: the Run pane's filter and form (job_runs.h). The reader types the filter into its cell. The call
+// sets anew a byte for each job as the filter changes, 1 where its id, title or about contains the filter. With it goes
+// each group's count of the jobs that pass the filter.
+//
+// The form of the chosen job is one cell, taken at its max as the reader chooses the job. It holds a start for each
+// param and one past the last, then the values' bytes one after another, CLI_JOB_RUNS_FIELD_MAX a param. The values
+// after a changed one move in place. A choice of many is a word among the value's words, with a space between them.
 #include "job_runs_internal.h"
 
 #include "../command_line/command_line_internal.h"
@@ -42,8 +44,8 @@ EMBED_INLINE unsigned long long form_starts_bytes(const FormCtx *args)
     return (g_cli_job_runs_store.form_params + 1ULL) * sizeof(unsigned int);
 }
 
-// the value of the param `param` the `length` bytes at `bytes`: the values after it moved in place by the change in
-// its bytes, through a cell of the call's own, the value written and the starts after it moved
+// the value of the param `param`, the `length` bytes at `bytes`. The values after it move in place by the change in its
+// bytes, through a cell of the call's own. The call writes the value and moves the starts after it
 EMBED_INLINE void form_set(const FormCtx *args)
 {
     const CliJobRunsStore *const store = &g_cli_job_runs_store;
@@ -84,7 +86,7 @@ EMBED_INLINE void form_set(const FormCtx *args)
     }
     for (unsigned int at = args->param + 1u; at <= params; at += 1u)
     {
-        // each value is bounded by CLI_JOB_RUNS_FIELD_MAX, the starts far inside an unsigned int
+// CLI_JOB_RUNS_FIELD_MAX bounds each value, and the starts are far inside an unsigned int
         starts[at] = (unsigned int)(starts[at] - before + args->length);
     }
     (void)g_platform_guard->movable_buf_write(

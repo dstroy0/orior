@@ -994,7 +994,7 @@ ui/cli/src/editor/files_read.c	7
 ui/cli/src/editor/files_search.c	20
 ui/cli/src/editor/files_search_hits.c	8
 ui/cli/src/editor/files_search_hits.h	14
-ui/cli/src/editor/files_search_pane.c	5
+ui/cli/src/editor/files_search_pane.c	1
 ui/cli/src/editor/files_seen.c	1
 ui/cli/src/editor/files_tracked.c	13
 ui/cli/src/editor/files_write.c	5
@@ -1020,8 +1020,6 @@ ui/cli/src/editor/pages.c	45
 ui/cli/src/editor/pages.h	36
 ui/cli/src/editor/pages_edit.c	18
 ui/cli/src/editor/pages_internal.h	36
-ui/cli/src/editor/quick.c	5
-ui/cli/src/editor/view.c	6
 ui/cli/src/editor/view.h	4
 ui/cli/src/editor/view_edits.h	3
 ui/cli/src/editor/view_files.c	13
@@ -1029,7 +1027,7 @@ ui/cli/src/editor/view_tidy.c	1
 ui/cli/src/editor/view_tidy.h	5
 ui/cli/src/editor/vim_commands.c	6
 ui/cli/src/editor/vim_internal.h	29
-ui/cli/src/editor/vim_motions.c	10
+ui/cli/src/editor/vim_motions.c	1
 ui/cli/src/editor/vim_objects.c	2
 ui/cli/src/editor/vim_parse.c	2
 ui/cli/src/editor/vim_visual.c	3
@@ -1038,7 +1036,6 @@ ui/cli/src/editor/watch.h	1
 ui/cli/src/editor/watch_internal.h	10
 ui/cli/src/editor/watch_read.c	4
 ui/cli/src/machine/cores.c	4
-ui/cli/src/machine/cores.h	6
 ui/cli/src/machine/file_cell.c	5
 ui/cli/src/machine/home.c	1
 ui/cli/src/machine/host.c	7
@@ -1129,7 +1126,6 @@ ui/cli/src/plugins/validate_tool.c	2
 ui/cli/src/preview/preview.c	16
 ui/cli/src/preview/preview.h	29
 ui/cli/src/preview/preview_markdown.c	61
-ui/cli/src/preview/preview_markdown.h	7
 ui/cli/src/print/font_families.c	1
 ui/cli/src/print/font_families.h	4
 ui/cli/src/print/ipp.c	2
@@ -1180,11 +1176,9 @@ ui/cli/src/requests/requests_send.c	9
 ui/cli/src/requests/requests_url.c	1
 ui/cli/src/requests/requests_values.c	9
 ui/cli/src/requests/requests_white.c	1
-ui/cli/src/requests/requests_words.c	10
 ui/cli/src/requests/requests_written.c	2
 ui/cli/src/runs/job_runs.c	29
 ui/cli/src/runs/job_runs.h	26
-ui/cli/src/runs/job_runs_form.c	7
 ui/cli/src/runs/job_runs_internal.h	20
 ui/cli/src/runs/job_runs_rows.c	10
 ui/cli/src/runs/protocol.h	9

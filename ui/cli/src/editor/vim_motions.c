@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// vim_motions.c: the text as Vim reads it through the view, a character a unit, and where each motion goes from a
-// place: whether it takes the character it ends on and whether it takes whole lines. A line's units are read through
-// the view one line at a time and are until the next line is read, so no two lines' units are held at once
+// vim_motions.c: the text as Vim reads it through the view, a character a unit. Also where each motion goes from a
+// place: whether it takes the character it ends on, and whether it takes whole lines. The call reads a line's units
+// through the view one line at a time. They stay until the call reads the next line. Thus the call never holds two
+// lines' units at once.
 #include "vim_internal.h"
 
 #include "../text/text.h"
@@ -221,7 +222,7 @@ EMBED_INLINE CliPosition motions_word_end(const CliVimCtx *args)
     return at;
 }
 
-// the first character of the word that starts before `place`, an empty line stopping it
+// the first character of the word that starts before `place`. An empty line stops it
 EMBED_INLINE CliPosition motions_word_back(const CliVimCtx *args)
 {
     CliPosition at = args->place;
@@ -257,8 +258,8 @@ EMBED_INLINE CliPosition motions_word_back(const CliVimCtx *args)
     return at;
 }
 
-// the character `character` on the line of `from`, `count` times over, after it for f and t and before it for F and T,
-// on it for f and F and a character short of it for t and T, into `found`
+// the character `character` on the line of `from`, `count` times over: after it for f and t, and before it for F and T.
+// The place is on it for f and F, and a character short of it for t and T. It goes into `found`
 EMBED_INLINE void motions_to_character(const CliVimCtx *args)
 {
     unsigned long long length = 0ULL;

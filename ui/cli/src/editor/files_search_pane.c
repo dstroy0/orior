@@ -1,13 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_search_pane.c: the Search pane's rows. The query, its choices and the set chosen are here; a change marks the
-// rest's start, and the step that finds the rest passed searches the tree through files_search.c, which leaves the
-// lines it found located in its own cells with the files they were found in and each file's first line. Every row
-// points into them, the lines of one file under one file row. What the search adds, each file's first row with its
-// name's place and whether it is closed, and the bytes a regular expression matched in each line, is in one movable
-// cell sized to that search, read and written a record at a time, and released as the next begins; the report is
-// in the pane's own bytes. The sets Preferences lists are read as the pane begins, as the set moves on and as a search
-// runs. The watch marks the search stale from its thread through an atomic word
+// files_search_pane.c: the Search pane's rows. The query, its choices and the chosen set are here. A change marks the
+// start of the rest. The step that finds the rest passed searches the tree through files_search.c. That file leaves the
+// lines it found in its own cells, with the files it found them in and each file's first line. Every row points into
+// them, with the lines of one file under one file row.
+//
+// What the search adds is in one movable cell with the size of that search, read and written a record at a time. It is
+// each file's first row with its name's place, and whether its lines are out of view. It is also the bytes that a
+// regular expression matched in each line. The call releases that cell as the next search begins, and the report is in
+// the pane's own bytes.
+//
+// The call reads the sets that Preferences lists as the pane begins, as the set moves on, and as a search runs. The
+// watch marks the search stale from its thread through an atomic word.
 #include "files.h"
 
 #include "../../../../includes/regexp/regexp.h"

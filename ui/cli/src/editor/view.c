@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// view.c: the editor's view of a stored text. The views are saved in one cell under a lock of their own; a view reads
-// the text's lines under the documents' lock and edits it through cli_document_edit, one edit a time, each recorded in
-// a step with the text it took out, so the step is undone by writing that text back over what it put in. A column is
-// in UTF-16 units, as the text's lines are saved, and the pointer's cell is read into a column with tabs positioned to
-// their stops
+// view.c: the editor's view of a stored text. One cell holds the views, under a lock of their own. A view reads the
+// text's lines under the documents' lock, and edits it through cli_document_edit, one edit a time. Each edit goes into
+// a step with the text it took out. Thus an undo of the step writes that text back over what it put in.
+//
+// A column is in UTF-16 units, as the text's lines are in the store. The call reads the pointer's cell into a column,
+// with tabs set to their stops.
 #include "view.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"

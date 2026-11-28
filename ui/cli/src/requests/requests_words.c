@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_words.c: the words of a shell line as bash reads them: quoted in single quotes, double quotes or `$'...'`,
-// a backslash taking the character after it, and a backslash at the end of a line joining it to the next; and a line
-// copied for cmd read as bash reads it, each caret taking the character after it as it is and a caret at the end of a
-// line joining it to the next
+// requests_words.c: the words of a shell line as bash reads them. A word can be in single quotes, double quotes or
+// `$'...'`. A backslash takes the character after it, and a backslash at the end of a line joins it to the next. A line
+// copied for cmd reads as bash reads it. Each caret takes the character after it as it is, and a caret at the end of a
+// line joins it to the next.
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
@@ -40,7 +40,7 @@ EMBED_INLINE unsigned long long words_character(const RequestsWordsCtx *args)
                       .character = character);
 }
 
-// `size` bytes put on the word being read: 1, or 0 where the pool is full
+// `size` bytes put on the word in its read. 1, or 0 where the pool is full
 EMBED_INLINE int words_append(const RequestsWordsCtx *args)
 {
     const char *bytes = args->bytes;
@@ -54,7 +54,7 @@ EMBED_INLINE int words_append(const RequestsWordsCtx *args)
     return 1;
 }
 
-// the word being read ended and stored: 1, or 0 where the pool or the list is full
+// the word in its read ended and stored. 1, or 0 where the pool or the list is full
 EMBED_INLINE int words_end(const RequestsWordsCtx *args)
 {
     unsigned long long *start = args->start;
@@ -132,7 +132,7 @@ EMBED_INLINE int words_dollar(const RequestsWordsCtx *args)
     return fits;
 }
 
-// a double quote read from its characters at `*at`, past its closing quote, onto the word: 1, 0 where the pool is full,
+// a double quote read from its characters at `*at`, past its closing quote, onto the word. 1, 0 where the pool is full,
 // or -1 where it does not close
 EMBED_INLINE int words_double(const RequestsWordsCtx *args)
 {

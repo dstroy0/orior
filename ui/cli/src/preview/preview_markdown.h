@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview_markdown.h: a Markdown text arranged as the preview's items, as GitHub reads it: headings, paragraphs, lists
-// and task lists, quotes, code fenced and indented, tables, rules, links, emphasis and strike, each block starting on
-// the line of the text it came from. Runs are measured by a table of the faces' advances and broken at spaces to the
-// layout's width; the text a run draws is copied into the text cell with its marks taken out, and a link's address
-// before it. An address that runs script, javascript:, vbscript: or a data: page, is no link (preview_markdown.c)
+// preview_markdown.h: a Markdown text arranged as the preview's items, as GitHub reads it. It holds headings,
+// paragraphs, lists and task lists, quotes, fenced and indented code, tables, rules, links, emphasis and strike. Each
+// block starts on the line of the text it came from.
+//
+// A table of the faces' advances measures the runs, and the call breaks them at spaces to the layout's width. The call
+// copies the text that a run draws into the text cell without its marks, and a link's address before it. An address
+// that runs script, javascript:, vbscript: or a data: page, is no link (preview_markdown.c).
 #ifndef CLI_PREVIEW_MARKDOWN_H
 #define CLI_PREVIEW_MARKDOWN_H
 #include "preview.h"
@@ -16,9 +18,10 @@ typedef struct CliPreviewMarkdownCfg CliPreviewMarkdownCfg;
 #define CLI_PREVIEW_PAD_TOP 16
 #define CLI_PREVIEW_PAD_FOOT 24
 
-// `length` bytes of `text`, its first line counted as `first_line`, arranged `width_px` page pixels wide after the
-// items `items` carries, each of its movable cells taken anew at the size the old items and the new together fill, the
-// old copied in and its cell released: 1, or 0 where a cell cannot be taken, the items as they were
+// `length` bytes of `text`, with its first line counted as `first_line`, arranged `width_px` unscaled pixels wide after
+// the items that `items` carries. The call takes each of its movable cells anew at the size that the old items and the
+// new fill together. It copies the old in, and releases the old cell. 1, or 0 where the call cannot take a cell, with
+// the items as they were
 int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args);
 struct CliPreviewMarkdownCfg
 {
