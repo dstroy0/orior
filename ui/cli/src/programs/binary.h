@@ -1,12 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// binary.h: what a built program loads as it starts, read from the file itself (binary.c reads a Windows program's
-// imports, binary_elf.c a Linux program's needs): a Windows program's imports and its delay-loaded imports, and a Linux
-// program's needed libraries, its run paths and the glibc versions it requires. Each library is looked for as the
-// system's loader looks for it where the program is opened on its own, and the libraries those load in turn, past the
-// system's own. A library found only through the folders impero puts on its jobs' PATH, one found nowhere, one found
-// by a path of the machine that built the program, and Visual Studio's debug runtime are each reported, as the things
-// that start a program here and prevent it from starting elsewhere
+// binary.h: what a built program loads as it starts, read from the file itself. The file binary.c reads a Windows
+// program's imports, and binary_elf.c reads a Linux program's needs. They are a Windows program's imports and its
+// delay-loaded imports. For Linux, they are the program's needed libraries, its run paths and the glibc versions it
+// requires.
+//
+// The call looks for each library as the system's loader looks for it where the program opens on its own. It also looks
+// for the libraries that those load in turn, past the system's own.
+//
+// The call reports these, as the things that let a program start here and stop it elsewhere:
+//
+// - a library found only through the folders that impero puts on its jobs' PATH.
+// - a library found nowhere.
+// - a library found by a path of the machine that built the program.
+// - Visual Studio's debug runtime.
 #ifndef BINARY_H
 #define BINARY_H
 #include "../command_line/callback_cfg.h"
@@ -32,11 +39,16 @@ typedef struct CliBinaryCfg CliBinaryCfg;
 // the max folders the Linux loader looks in after a program's own run paths
 #define CLI_BINARY_LINUX_FOLDERS 256u
 
-// Where a library a program loads is found: in the program's own folder or by a run path from it; in the system's own
-// folders or one Windows resolves itself; there, put by the Visual C++ Redistributable, which a machine without it
-// lacks; Visual Studio's debug runtime, which only a machine with Visual Studio has; through the PATH the system gives
-// a program opened on its own; only through the folders impero puts on its jobs' PATH; by a run path that names a
-// folder of the machine that built the program; or nowhere
+// Where the call finds a library that a program loads:
+//
+// - in the program's own folder, or by a run path from it.
+// - in the system's own folders, or one that Windows resolves itself.
+// - there, put by the Visual C++ Redistributable, which a machine without it lacks.
+// - Visual Studio's debug runtime, which only a machine with Visual Studio has.
+// - through the PATH that the system gives a program opened on its own.
+// - only through the folders that impero puts on its jobs' PATH.
+// - by a run path that names a folder of the machine that built the program.
+// - nowhere.
 enum
 {
     CLI_FOUND_ADJACENT,
@@ -49,8 +61,8 @@ enum
     CLI_FOUND_MISSING
 };
 
-// A library: its name, where it is found and the file found where it is, and the file that loads it, the program or a
-// library the program loads
+// A library: its name, where the call finds it, and the file found there. Also the file that loads it, the program or a
+// library that the program loads
 typedef struct
 {
     char name[CLI_NAME_MAX_LEN];
@@ -60,8 +72,8 @@ typedef struct
     char by[CLI_NAME_MAX_LEN];
 } CliLibrary;
 
-// What a program loads: its libraries, the run paths of a Linux program that name folders of the machine that built
-// it, and the newest glibc version a Linux program requires, as GLIBC_2.38
+// What a program loads: its libraries, and the run paths of a Linux program that name folders of the machine that built
+// it. Also the newest glibc version that a Linux program requires, as GLIBC_2.38
 typedef struct
 {
     CliLibrary library[CLI_BINARY_LIBRARIES];
@@ -72,31 +84,35 @@ typedef struct
     int has_glibc;
 } CliBinaryReport;
 
-// what the program at `path` loads read into `report`, each library looked for as the system's loader looks for it
-// where the program is opened on its own, and then, where it is not found so, through `orior_path`, `count` folders
-// orior's jobs have on their PATH: 1, or 0 with why given
+// what the program at `path` loads, read into `report`. The call looks for each library as the system's loader looks
+// for it where the program opens on its own. Where it does not find it so, it looks through `orior_path`, the `count`
+// folders on the PATH of orior's jobs. 1, or 0 with why
 int cli_binary_read(const CliBinaryPathOriorPathCfg *args);
-// what a report reports of the program, each line passed to `sink`: each library found other than beside it or in the
-// system's own folders, each run path of the machine that built it, and the newest glibc it requires
+// what a report tells of the program, each line passed to `sink`. That is each library found other than beside it or in
+// the system's own folders, and each run path of the machine that built it. Also the newest glibc that it requires
 void cli_binary_report_print(const CliBinaryReportCfg *args);
-// the program at `path` read and what it loads reported line by line to `sink`: 1, or 0 where it could not be read
+// the program at `path` read, and what it loads reported line by line to `sink`. 1, or 0 where the call could not read
+// it
 int cli_binary_print(const CliBinaryPathOriorPathCountCfg *args);
 // each library the program loads through a PATH, this machine's or orior's, copied beside it, each name passed to
 // `copied`: 1, or 0 with why given
 int cli_binary_copy_adjacent(const CliBinaryPathCfg *args);
 
-// what binary.c and binary_elf.c share: a little-endian number read from the bytes at `at`, 0 past their end; the text
-// ended by a 0 at `at` into `out`, sized for `capacity`: 1, or 0 where it has no end; a Linux program's libraries read
-// into the report; and the folders the Linux loader looks in after a program's own run paths into `folders`, which
-// contain CLI_BINARY_LINUX_FOLDERS, those /etc/ld.so.conf names and the files it includes, then the system's own
-// library folders: their count
+// what binary.c and binary_elf.c share.
+//
+// a little-endian number read from the bytes at `at`, 0 past their end
 unsigned long long cli_binary_number(const CliBinaryBytesSizeCfg *args);
+// the text with a 0 at its end at `at`, into `out`, sized for `capacity`. 1, or 0 where it has no end
 int cli_binary_text(const CliBinaryBytesCfg *args);
+// a Linux program's libraries read into the report
 int cli_binary_elf_read(const CliBinaryPathReportCfg *args);
+// the folders that the Linux loader looks in after a program's own run paths, into `folders`. They are
+// CLI_BINARY_LINUX_FOLDERS, those that /etc/ld.so.conf and the files it includes name, then the system's own library
+// folders. The call returns their count
 unsigned int cli_binary_linux_folders(const CliBinaryCfg *args);
 
-// A Windows program's machine and the DLLs it imports, the delay-loaded ones among them, each put once, case aside,
-// after the names from `count`, which are sized for `capacity`: the count after, or -1 with why given (binary.c)
+// A Windows program's machine and the DLLs it imports, with the delay-loaded ones among them. The call puts each once,
+// case aside, after the names from `count`, with room for `capacity`. The count after, or -1 with why (binary.c)
 int cli_pe_imports(const CliBinaryErrMsgCfg *args);
 
 // What a dynamic section gives: its needed libraries, its RPATH and RUNPATH, and the newest glibc it requires

@@ -1145,7 +1145,6 @@ ui/cli/src/print/print.h	16
 ui/cli/src/print/raster.c	21
 ui/cli/src/print/raster_write.c	3
 ui/cli/src/programs/binary.c	6
-ui/cli/src/programs/binary.h	19
 ui/cli/src/programs/binary_elf.c	14
 ui/cli/src/programs/binary_ld.c	2
 ui/cli/src/programs/disasm_verify.c	16
