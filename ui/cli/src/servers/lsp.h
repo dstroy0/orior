@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lsp.h: a client of a language server, such as clangd, over its input and output: each message a Content-Length
-// header and a JSON body, as the Language Server Protocol frames them. A request waits for its answer up to a time it
-// is given. What the server sends unprompted, a notification such as the diagnostics of a file or a request such as an
-// edit to apply, goes to the function the server was started with, and a request is answered with what that function
-// writes.
+// lsp.h: a client of a language server, such as clangd, over its input and output. Each message is a Content-Length
+// header and a JSON body, as the Language Server Protocol frames them. A request waits for its answer up to a time that
+// it gets. What the server sends unprompted goes to the function that the server started with. That is a notification,
+// such as the diagnostics of a file, or a request, such as an edit to apply. The client answers a request with what
+// that function writes.
 //
-// The editor counts a line's columns in UTF-16 units, as the protocol does where it is not instructed otherwise:
+// The editor counts a line's columns in UTF-16 units, as the protocol does where nothing tells it otherwise. Thus
 // positions pass between them as they are. The whole text goes with each change (lsp.c, lsp_wire.c, lsp_start.c,
-// lsp_files.c)
+// lsp_files.c).
 #ifndef LSP_H
 #define LSP_H
 #include "../command_line/callback_cfg.h"
@@ -53,8 +53,8 @@ typedef struct CliLspSizeTypeCfg CliLspSizeTypeCfg;
 // A running language server
 typedef struct CliLsp CliLsp;
 
-// A request's answer: the message it came in, in a cell of the message's length the request gives back to the owner the
-// message was read for; and the part of it that answers, ended by a 0, and that part's size
+// A request's answer: the message it came in, in a cell of the message's length. The request gives the cell back to the
+// owner it counts against. Also the part of it that answers, with a 0 at its end, and that part's size
 typedef struct
 {
     char *message;
@@ -62,12 +62,12 @@ typedef struct
     unsigned long long size;
 } CliLspAnswer;
 
-// what the server sends unprompted: the method and `size` bytes of its params as JSON, the answer to a request written
-// into `answer` as JSON, `null` where nothing is written; and what is not sent for a notification
+// what the server sends unprompted: the method, and `size` bytes of its params as JSON. The answer to a request goes
+// into `answer` as JSON, `null` where the call writes nothing. Nothing goes back for a notification
 typedef void (*CliLspRecvFn)(const CliLspRecvCfg *args);
 
-// Where a framed message is read from: a function that reads a piece of at max `capacity` bytes, 0 at the end, its
-// source, and what was read and not yet taken
+// Where a framed message comes from: a function that reads a piece of at max `capacity` bytes, 0 at the end, and its
+// source. Also what the call read and did not take yet
 typedef struct
 {
     unsigned long long (*read)(const CliSourcePieceCapacityCfg *args);
@@ -77,16 +77,15 @@ typedef struct
     unsigned long long end;
 } CliLspReader;
 
-// Where a framed message is written: a function that writes `size` bytes whole, 1, or 0 where it could not, and its
-// sink
+// Where a framed message goes: a function that writes `size` bytes whole, 1, or 0 where it could not, and its sink
 typedef struct
 {
     int (*write)(const CliSinkBytesSizeCfg *args);
     void *sink;
 } CliLspWriter;
 
-// A piece of a message's body: its bytes, written as they are or, where `quoted`, as a JSON string's characters; the
-// bytes are at `bytes`, or in the movable cell `cell` from `offset` where that is given
+// A piece of a message's body: its bytes, written as they are, or as a JSON string's characters where `quoted`. The
+// bytes are at `bytes`, or in the movable cell `cell` from `offset` where the caller gives that
 typedef struct
 {
     const char *bytes;
@@ -99,64 +98,72 @@ typedef struct
 // a piece of a message written as the literal `text_` is, its size counted from the literal
 #define CLI_LSP_RAW(text_) {(text_), sizeof(text_) - 1ULL, 0, NULL, 0ULL}
 
-// `size` bytes of a JSON body framed and written whole by `writer` under `lock`; the same of a body made of `count`
-// pieces, each text written as a JSON string's characters as it goes, so that a file's whole text is never copied: each
-// 1, or 0 with why given; one message read from `reader` into `body`, sized for `capacity`, its size into `size`: 1, or
-// 0 where the reader's source ended, the message gave no length or the body is no JSON, a body larger than the capacity
-// read and let go and the next one read; one message read into a cell of its length with a 0 after, counted to `owner`,
-// its size into `size`: the cell, given back by the caller, or NULL where the source ended, a body the cells cannot
-// meet or that is no JSON read and let go and the next one read; and the member `name` of a message's top object, as
-// its start and length in the body: 1, or 0 where it has none (lsp_wire.c)
+// `size` bytes of a JSON body, framed and written whole by `writer` under `lock`. 1, or 0 with why (lsp_wire.c)
 int cli_lsp_send(const CliLspWriterCfg *args);
+// the same for a body made of `count` pieces, each text written as a JSON string's characters as it goes. Thus the call
+// never copies a file's whole text. It answers as cli_lsp_send does
 int cli_lsp_send_parts(const CliLspWriterLockCfg *args);
+// one message read from `reader` into `body`, sized for `capacity`, with its size into `size`. The call reads and lets
+// go a body larger than the capacity, and reads the next one. 1, or 0 where the reader's source ended, the message gave
+// no length, or the body is no JSON
 int cli_lsp_read_message(const CliLspReaderCfg *args);
+// one message read into a cell of its length with a 0 after it, counted to `owner`, with its size into `size`. The call
+// reads and lets go a body that the cells cannot meet or that is no JSON, and reads the next one. The cell, which the
+// caller gives back, or NULL where the source ended
 char *cli_lsp_message_alloc(const CliLspReaderSizeCfg *args);
+// the member `name` of a message's top object, as its start and length in the body. 1, or 0 where it has none
 int cli_lsp_member(const CliLspBodyCfg *args);
 // a JSON string of `length` bytes read as its characters into `out`, sized for `capacity`: 1, or 0 where it is no
 // string or does not fit (lsp_wire.c)
 int cli_lsp_string(const CliLspCapacityCfg *args);
 
-// a path as the protocol names a file into `uri`, sized for `capacity`: file:///D:/a/b%20c on Windows, file:///a/b
-// elsewhere; the path a file: URI of `length` bytes names into `path`, sized for CLI_PATH_MAX_LEN: 1, or 0 where it
-// names none; and the one name a file goes by however a server writes its URI into `key`, sized for
-// CLI_PATH_MAX_LEN: its path with forward slashes, in lower case on Windows, whose paths do not distinguish files by
-// case
+// a path, as the protocol names a file, into `uri`, sized for `capacity`: file:///D:/a/b%20c on Windows, file:///a/b
+// elsewhere
 void cli_lsp_uri_get(const CliLspCapacityPathCfg *args);
+// the path that a file: URI of `length` bytes names, into `path`, sized for CLI_PATH_MAX_LEN. 1, or 0 where it names
+// none
 int cli_lsp_path_get(const CliLspLengthUriCfg *args);
+// the one name that a file goes by, however a server writes its URI, into `key`, sized for CLI_PATH_MAX_LEN. It is its
+// path with forward slashes, in lower case on Windows, whose paths do not tell files apart by case
 void cli_lsp_key_get(const CliLspLengthCfg *args);
 
-// the server `program` started with `args`, `count` of them, at `root`, reading the tree there with its own `options`,
-// `length` bytes of JSON, with the settings `settings`, `setting_count` of them; `recv` takes what it sends unprompted:
-// the server, referenced once for its starter, or NULL with why given. The server referenced once more, and a reference
-// given back, the server ended with the last (lsp_start.c). Where `overseen` names it, the server reports its start,
-// its readiness, its stop and an end it did not ask for to the overseer under that name. `overseen_role` is its `role`
-// there. `methods`, `method_count` of them, are the methods that `recv` takes. A table past CLI_LSP_METHODS or a name
-// past CLI_LSP_METHOD_LEN is refused before the server starts
+// the server `program` started with `args`, `count` of them, at `root`. It reads the tree there with its own `options`,
+// `length` bytes of JSON, with the settings `settings`, `setting_count` of them. `recv` takes what it sends unprompted.
+// The server, referenced once for its starter, or NULL with why (lsp_start.c).
+//
+// Where `overseen` names it, the server reports to the overseer under that name. It reports its start, its readiness,
+// its stop, and an end it did not ask for. `overseen_role` is its `role` there. `methods`, `method_count` of them, are
+// the methods that `recv` takes. The call refuses a table past CLI_LSP_METHODS, or a name past CLI_LSP_METHOD_LEN,
+// before the server starts
 CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args);
+// the server referenced once more
 void cli_lsp_ref(const CliLspContextCfg *args);
+// a reference given back. The last one ends the server
 void cli_lsp_unref(const CliLspContextCfg *args);
 
-// what the server reported it can do, as it answered `initialize`, as JSON, its size into `size` and its text copied
-// into `out` of `capacity` bytes with its end, "" with no `out`; the process the server runs as; whether it still runs,
-// with no stop and no end of its output; the last line it wrote to its errors, or nothing, into `out`; and the server
-// requested to end, and ended where it does not (lsp.c)
+// what the server reported that it can do, as JSON, as it answered `initialize`. Its size goes into `size`, and its
+// text into `out` of `capacity` bytes with its end, "" with no `out` (lsp.c)
 const char *cli_lsp_capabilities(const CliLspSizeTypeCfg *args);
+// the process that the server runs as
 unsigned long long cli_lsp_pid(const CliLspSizeTypeCfg *args);
+// whether the server still runs, with no stop and no end of its output
 int cli_lsp_alive(const CliLspContextCfg *args);
+// the last line that the server wrote to its errors, or nothing, into `out`
 void cli_lsp_complaint(const CliLspPathOutCfg *args);
+// a request to the server to end. The call ends it where it does not
 void cli_lsp_stop(const CliLspContextCfg *args);
 // the server's process ended at once, with no request to end; its readers then end as for an end it did not ask for
 // (lsp.c)
 void cli_lsp_kill(const CliLspContextCfg *args);
 
-// a request of `method` with `length` bytes of JSON params, its answer waited for up to `wait` milliseconds and passed
-// over in `answer`, whose message the caller gives back to g_cli_servers_owner, NULL where the request failed; and a
-// notification sent. Each 1, or 0 with why given (lsp.c)
+// a request of `method` with `length` bytes of JSON params. The call waits up to `wait` milliseconds for its answer,
+// and passes it over in `answer`. The caller gives its message back to g_cli_servers_owner, NULL where the request
+// failed. 1, or 0 with why (lsp.c)
 int cli_lsp_request(const CliLspErrMsgLengthCfg *args);
+// a notification sent. It answers as cli_lsp_request does
 int cli_lsp_notify(const CliLspErrMsgLengthCfg *args);
-// the request the server sent that its receiver is processing now left unanswered, to be answered later, its id's JSON
-// into `id`, sized for `capacity`: 1, or 0 where what is received is no request or its id does not fit; and the request
-// of the id `id` of the server `lsp` answered with `size` bytes of JSON `result`: 1, or 0 with why given (lsp.c)
+// the request that the server sent, and that its receiver handles now, left for a later answer. Its id's JSON goes into
+// `id`, sized for `capacity`. 1, or 0 where the received message is no request, or its id does not fit
 int cli_lsp_answer_later(const CliLspCfg *args);
 typedef struct
 {
@@ -166,27 +173,34 @@ typedef struct
     unsigned long long size;
     VerbaLinea *err_msg;
 } CliLspAnsweredCfg;
+// the request of the id `id` of the server `lsp`, answered with `size` bytes of JSON `result`. 1, or 0 with why (lsp.c)
 int cli_lsp_answered(const CliLspAnsweredCfg *args);
-// the params of a request about the place `line`, `col` of `path` written, `added`, members of JSON, after the place
-// where it is given (lsp_wire.c)
+// the params of a request about the place `line`, `col` of `path`, written with `added` members of JSON after the
+// place, where the caller gives them (lsp_wire.c)
 void cli_lsp_at(const CliLspPathCfg *args);
 
-// the file at `path` opened in the server as `language_id` with `length` bytes of `text`; given its new whole text;
-// given the text it was last given again, as a new version, the server then reading again what the file includes or
-// imports; and closed. Each 1, or 0 with why given. The version of `path` the server was last given, 0 where it has
-// none open; whether the server has `path` open; the size of the text it was last given of a file it has open into
-// `size` and that text into `out`: each 1, or 0 where it has none; the URIs of the files it has open, each ended by a
-// 0, in a cell of their size counted to `owner`, their size into `size`, NULL where it has none; and each file it has
-// open, with the text it was last given, passed to `each` (lsp_files.c)
+// the file at `path` opened in the server as `language_id`, with `length` bytes of `text`. 1, or 0 with why
+// (lsp_files.c)
 int cli_lsp_open(const CliLspErrMsgTextCfg *args);
+// the file given its new whole text. It answers as cli_lsp_open does
 int cli_lsp_change(const CliLspErrMsgTextCfg *args);
+// the file given the text it last got again, as a new version. The server then reads again what the file includes or
+// imports. It answers as cli_lsp_open does
 int cli_lsp_read_again(const CliLspErrMsgTextCfg *args);
+// the file closed. It answers as cli_lsp_open does
 int cli_lsp_close(const CliLspErrMsgTextCfg *args);
+// the version of `path` that the server last got, 0 where it has none open
 unsigned long long cli_lsp_version(const CliLspPathOutCfg *args);
+// whether the server has `path` open
 int cli_lsp_has(const CliLspPathOutCfg *args);
+// the size of the text that the server last got of a file it has open, into `size`. 1, or 0 where it has none
 int cli_lsp_text_size(const CliLspSizePathCfg *args);
+// that text into `out`. It answers as cli_lsp_text_size does
 int cli_lsp_text(const CliLspPathOutCfg *args);
+// the URIs of the files that the server has open, each with a 0 at its end, in a cell of their size counted to `owner`.
+// Their size goes into `size`. NULL where it has none
 char *cli_lsp_open_uris_alloc(const CliLspSizeCfg *args);
+// each file that the server has open, with the text it last got, passed to `each`
 void cli_lsp_open_each(const CliLspContextCfg *args);
 
 struct CliLspErrMsgCfg

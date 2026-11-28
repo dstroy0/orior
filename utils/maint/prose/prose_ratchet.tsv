@@ -1210,7 +1210,6 @@ ui/cli/src/scripts/scripts_internal.h	1
 ui/cli/src/scripts/scripts_processes.c	1
 ui/cli/src/scripts/scripts_rights.c	3
 ui/cli/src/servers/lsp.c	4
-ui/cli/src/servers/lsp.h	35
 ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/lsp_internal.h	16
 ui/cli/src/servers/lsp_start.c	6
