@@ -1264,7 +1264,6 @@ ui/cli/src/servers/servers_start.c	13
 ui/cli/src/terminal/keys.c	3
 ui/cli/src/terminal/keys.h	3
 ui/cli/src/terminal/shells.c	10
-ui/cli/src/terminal/shells.h	27
 ui/cli/src/terminal/terminal_tabs.h	15
 ui/cli/src/terminal/xterm.c	53
 ui/cli/src/terminal/xterm.h	25
