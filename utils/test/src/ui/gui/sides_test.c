@@ -62,7 +62,7 @@ int main(void)
                      .y = editor_y, .time_ms = 200ULL);
     cli_check(!EMBED_CALL(gui_sides.tick, GuiSidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 899ULL) &&
                   !side_menu.collapsed,
-              "the pane is until its rest after the pointer leaves it");
+              "the pane stays until its rest after the pointer leaves it");
     cli_check(EMBED_CALL(gui_sides.tick, GuiSidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 900ULL) &&
                   side_menu.collapsed && (side_menu.displayed == (int)explorer),
               "and collapses at its rest, its tool still the side_menu's");
@@ -188,7 +188,7 @@ int main(void)
                          .time_ms = 11220ULL + GUI_AUTOHIDE_LAG_MS - 1ULL) &&
                   !EMBED_CALL(gui_sides.is, GuiSidesCfg, .sides_read = &slid, .side_menu_read = &sliding,
                               .time_ms = 11220ULL + GUI_AUTOHIDE_LAG_MS),
-              "and its width is until its slide's far edge ends, the lag past the slide");
+              "and its width stays until its slide's far edge ends, the lag past the slide");
     EMBED_CALL(gui_sides.toggle, GuiSidesCfg, .sides = &slid, .side_menu = &sliding, .at = explorer, .still = 1,
                .time_ms = 12000ULL);
     cli_check(EMBED_CALL(gui_sides.away, GuiSidesCfg, .sides_read = &slid, .time_ms = 12000ULL) == 0,
