@@ -1,11 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_checkers.c: the checkers the reader named, by their ids: each file the editor has open checked again with
-// them as they are named and the tree where its check is on, a checker no longer named taking its findings with it; one
-// file checked with each checker named for its language on a thread of the servers', with its text as the editor has
-// it where the checker reads its input and as the disk stores it where `disk` specifies the disk has it, a later run of
-// the same checker over the same file located in for an earlier one still going; and each checker that reads a tree
-// whole run over the tree
+// servers_checkers.c: the checkers that the reader named, by their ids. As the reader names them, the call checks again
+// with them each file that the editor has open. It also checks the tree where its check is on. A checker that the
+// reader no longer names takes its findings with it.
+//
+// The call checks one file with each checker named for its language, on a thread of the servers'. It uses the text as
+// the editor has it, where the checker reads its input. Where `disk` says that the disk has it, it uses the text as the
+// disk stores it. A later run of the same checker over the same file takes the place of an earlier one that still goes
+// on.
+//
+// Last, the call runs over the tree each checker that reads a tree whole.
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../plugins/plugins.h"
@@ -15,7 +19,7 @@
 // the max runs counted
 #define CLI_SERVERS_RUNS_MAX 16384u
 
-// A checker's run: the checker, its tree, the file, its key and its run, where what is reported goes, whether the text
+// A checker's run: the checker, its tree, the file, its key and its run. Also where its reports go, whether the text
 // follows, and its size
 typedef struct
 {
@@ -31,7 +35,7 @@ typedef struct
 
 static CliKeyed s_runs = {"checker runs", {NULL}, 0u, CLI_SERVERS_RUNS_MAX};
 
-// the checkers named and the languages known, as a job is made, under its lock
+// the named checkers and the known languages, as the call makes a job, under its lock
 
 typedef struct
 {
@@ -42,7 +46,7 @@ typedef struct
     const char *path;
     char *into;
 } ServersCheckersCtx;
-// the key a run is counted under: the file's key and the checker's id
+// the key that counts a run: the file's key and the checker's id
 EMBED_INLINE void checkers_run_key(const ServersCheckersCtx *args)
 {
     VerbaLinea line = {args->joined, args->capacity, 0ULL};
@@ -156,7 +160,7 @@ static void checkers_tree_job(const CliServersJobCfg *args)
     platform_text_ended(&found);
 }
 
-// a path copied into what is sized for CLI_PATH_MAX_LEN
+// a path copied into a buffer with room for CLI_PATH_MAX_LEN
 EMBED_INLINE void checkers_path_copy(const ServersCheckersCtx *args)
 {
     VerbaLinea line = {args->into, CLI_PATH_MAX_LEN, 0ULL};
@@ -192,8 +196,8 @@ void cli_servers_run_checkers(const CliServersPathSizeRootSinkCtx *args)
         {
             continue;
         }
-        // the job made in a cell of this call's own, the text after it where the checker has it, then copied into
-        // the cell the servers' thread takes it from
+// the job made in a cell of this call's own, with the text after it where the checker has it. Then the call copies it
+// into the cell that the servers' thread takes it from
         const int has_text = (args->text != NULL) && (size <= CLI_SERVERS_LARGEST);
         const unsigned long long text_size = has_text ? size : 0ULL;
         char *const job =

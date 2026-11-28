@@ -1,19 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_calls.c: the call hierarchy: the function at a place as its top, as its server finds it where the server
-// answers for calls, as the tree's leaves give it where the file's grammar names its functions and regions
-// (symbols_calls.c); and the functions that call a function, or that
-// it calls, each with the places of its calls, from where the hierarchy's top came from. A function is written with its
-// name and what the server reports of it, its file and the span of its name, the file its calls are in and where
-// each starts, and the server's or the tree's own name for it, which is given back to read the level below it
+// servers_calls.c: the call hierarchy. Its top is the function at a place, as its server finds it where the server
+// answers for calls. Else it is as the tree's leaves give it, where the file's grammar names its functions and regions
+// (symbols_calls.c). Then come the functions that call a function, or that it calls. Each has the places of its calls,
+// from where the hierarchy's top came from.
+//
+// The call writes a function with its name and what the server reports of it: its file and the span of its name. Also
+// the file that its calls are in, and where each starts. Last, the server's or the tree's own name for it, which comes
+// back to read the level below it.
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "servers_internal.h"
 
 #include "../text/text.h"
 
-// What a level of the tree's hierarchy is written with: the tree and the tree's root, the file the hierarchy is
-// at, whether its calls come in, where it is written and whether one is
+// What the call writes a level of the tree's hierarchy with: the tree and the tree's root, and the file that the
+// hierarchy is at. Also whether its calls come in, where it goes, and whether one is there
 typedef struct
 {
     const char *tree;
@@ -40,8 +42,8 @@ typedef struct
     char *file_out;
     VerbaLinea *err_msg;
 } ServersCallsCtx;
-// The tree's call hierarchy being written: the tree's top, the tree's file the calls are in where they are the
-// function's asked about, NULL where each is in its own, where it is written, and whether one is
+// The tree's call hierarchy in its write: the tree's top, and the tree's file that the calls are in, where they are the
+// asked function's. NULL where each is in its own. Also where it goes, and whether one is there
 typedef struct
 {
     const char *tree;

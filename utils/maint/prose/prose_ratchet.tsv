@@ -1192,11 +1192,9 @@ ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/lsp_internal.h	16
 ui/cli/src/servers/lsp_start.c	6
 ui/cli/src/servers/lsp_wire.c	5
-ui/cli/src/servers/servers_calls.c	11
 ui/cli/src/servers/servers_check_files.c	6
 ui/cli/src/servers/servers_check_one.c	1
 ui/cli/src/servers/servers_check_room.c	2
-ui/cli/src/servers/servers_checkers.c	10
 ui/cli/src/servers/servers_edits.c	6
 ui/cli/src/servers/servers_emit.c	16
 ui/cli/src/servers/servers_files.c	13
