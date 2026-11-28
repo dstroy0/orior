@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// climb_machine_run.cu: the landing options, the spiral, pending pairs and the run
+// climb_machine_run.cu: the options of where to land, the spiral, pending pairs and the run
 #include "../../../../../includes/platform/platform.h"
 #include "climb_machine_internal.h"
 
