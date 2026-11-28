@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// version_catalog_aliases.c: what a catalog read describes: a field of a table by its key, what a value describes in a
-// few words, the accessor a script names an alias by, and the aliases of each section with what each is for. An
-// alias past what the aliases contain is left out
+// version_catalog_aliases.c: what a catalog read describes. That is a field of a table by its key, and what a value
+// describes in a few words. Also the accessor that a script names an alias by, and the aliases of each section with
+// what each is for. The call leaves out an alias past what the aliases contain
 #include "version_catalog_internal.h"
 
 const char *cli_versions_text(const CliVersionCatalogCtx *args)
@@ -160,9 +160,9 @@ EMBED_INLINE unsigned int aliases_type(const VersionCatalogAliasesCtx *args)
     return type;
 }
 
-// the aliases' cells taken: as many aliases as the four sections' entries; and texts of the catalog's texts, which
-// store each key and all that its description names, with each alias's two terminators and the few bytes its
-// description puts between what it names, and two a string of a list
+// the aliases' cells taken: as many aliases as the four sections' entries. Also texts with room for the catalog's
+// texts, which store each key and all that its description names. That room holds each alias's two terminators, and the
+// few bytes that its description puts between what it names. It also holds two for each string of a list
 EMBED_INLINE int aliases_alloc(const VersionCatalogAliasesCtx *args)
 {
     CliVersionsAliases *aliases = args->aliases;

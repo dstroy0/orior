@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// version_catalog_check.c: a version catalog checked against itself: what prevented it from reading; a section it has
-// no place for; an alias that is none or whose accessor another above it has; a library's alias that starts with a
-// section of the catalog's accessor; each version, library, plugin and bundle written in its form, its table's keys
-// known, the versions it names by `version.ref` and the libraries a bundle lists there; and each snapshot, with the
-// line that refreshes the build's dependencies. The accessors of more versions or libraries than CLI_VERSIONS_NAMES are
-// not stored
+// version_catalog_check.c: a version catalog checked against itself. That is what prevented it from reading, and a
+// section that it has no place for. Also an alias that is none, or whose accessor another above it has. Then a
+// library's alias that starts with a section of the catalog's accessor.
+//
+// Then each version, library, plugin and bundle written in its form, with its table's keys known. Also the versions
+// that it names by `version.ref`, and the libraries that a bundle lists there. Last, each snapshot, with the line that
+// refreshes the build's dependencies. The call does not store the accessors of more versions or libraries than
+// CLI_VERSIONS_NAMES
 #include "version_catalog_internal.h"
 
 // the keys of a version's table
@@ -14,8 +16,8 @@ static const char *const s_version_keys[5] = {"strictly", "require", "prefer", "
 CliVersionsNames g_cli_versions_known;
 CliVersionsNames g_cli_versions_libraries;
 
-// the accessors of the section `name`'s entries into `names`, each as long as its key, so a cell of as many as the
-// section's entries and one of their keys' bytes fit them
+// the accessors of the section `name`'s entries into `names`, each as long as its key. Thus a cell of as many as the
+// section's entries, and one of their keys' bytes, fit them
 int cli_versions_names_get(const CliVersionCatalogNameCtx *args)
 {
     args->names_out->count = 0u;

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gradle_build.c: a Gradle build around a script: whether a word is a configuration Gradle or the script declares, the
-// folder of the build a file belongs to, the program that runs it, and the catalogs of its `gradle` folder, at max
-// CLI_GRADLE_CATALOGS of them
+// gradle_build.c: a Gradle build around a script. That is whether a word is a configuration that Gradle or the script
+// declares, and the folder of the build that a file belongs to. Also the program that runs it, and the catalogs of its
+// `gradle` folder, at max CLI_GRADLE_CATALOGS of them
 #include "../command_line/callback_cfg.h"
 #include "../text/sort.h"
 #include "gradle_internal.h"
@@ -148,7 +148,7 @@ void cli_gradle_program(const CliBuildsCtx *args)
                .out = args->out);
 }
 
-// The catalogs of a `gradle` folder being gathered: the catalogs, and the folder
+// The catalogs of a `gradle` folder as the call gathers them: the catalogs, and the folder
 typedef struct
 {
     CliGradleCatalogs *catalogs;

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// builds_adjacent.c: the names nearest one that is not known, by the fewest edits of one character that turn one into
-// the other, near enough to be what was meant, the three nearest retained, each once. A name of more than
+// builds_near.c: the names nearest an unknown one, by the fewest edits of one character that turn one into the other.
+// They are near enough to be the meant one, and the call keeps the three nearest, each once. A name of more than
 // CLI_BUILD_ADJACENT_MAX_LEN characters is near none
 #include "../text/text.h"
 #include "builds.h"

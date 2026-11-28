@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compile_db.c: what a look for the tree's compilation database reads with: a file and when it changed, the folders and
-// files of a name below a build, a CMake reply's newest index, a command line's words, and a JSON file read
+// compile_db.c: what a look for the tree's compilation database reads with. That is a file and when it changed, and the
+// folders and files of a name below a build. Also a CMake reply's newest index, a command line's words, and a JSON file
+// read
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
@@ -176,7 +177,7 @@ void cli_compile_files_by_name(const CliCompileDbFoundTopCtx *args)
     EMBED_CALL(cli_walked_below, CompileDbCtx, .top = args->top, .each = cli_name_each, .context = &search);
 }
 
-// The newest index file of a reply folder as its entries are read
+// The newest index file of a reply folder, as the call reads its entries
 typedef struct
 {
     const char *reply;
@@ -257,7 +258,7 @@ void cli_compile_words_each(const CliCompileDbTextCtx *args)
     }
 }
 
-// The first word of a command line as the words are read
+// The first word of a command line, as the call reads the words
 typedef struct
 {
     char *first;

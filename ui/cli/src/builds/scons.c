@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scons.c: an SConstruct or SConscript read: each byte classed as code, a string's or a comment's; each call of a name
-// in code and its arguments, split at the commas outside brackets, the strings and the keywords among them; the names
-// its `Import` calls take and those it exports; and the SConscripts its `SConscript` calls read, as the first argument
-// gives them or as `dirs` and `name` do. One file is read at a time, under the reader's lock, and a file larger than
-// CLI_SCONS_TEXT is not read
+// scons.c: an SConstruct or SConscript, read. The call classes each byte as code, a string's or a comment's. It finds
+// each call of a name in code, and its arguments, split at the commas outside brackets. The strings and the keywords
+// are among them.
+//
+// Also the names that its `Import` calls take, and those it exports. Then the SConscripts that its `SConscript` calls
+// read, as the first argument gives them or as `dirs` and `name` do. The call reads one file at a time, under the
+// reader's lock, and does not read a file larger than CLI_SCONS_TEXT
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "scons_internal.h"

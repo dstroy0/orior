@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// diff_view.c: the open view as the window reads it: its options from the settings and saved to them, its rows, the
-// step from change to change by a binary search over the changes' first rows, and its sentences; the view itself is
-// opened and positioned in diff_view_open.c
+// diff_view.c: the open view as the window reads it. That is its options, from the settings and saved to them, and its
+// rows. Also the step from change to change, by a binary search over the changes' first rows, and its sentences. The
+// file diff_view_open.c opens the view and lays it out
 #include "../machine/state.h"
 #include "diff_view_internal.h"
 
@@ -30,9 +30,6 @@ typedef struct
     unsigned short *units_out;
 } DiffViewOptionCtx;
 
-// the row `at`'s record read out of the rows cell into `arranged`
-// the first row of the change `at`, read out of the rows cell
-// the line `line` of `side` copied into `units_out`, a row's units, cut to CLI_DIFF_VIEW_ROW_UNITS: how many
 // whether the setting `key` among the settings `entries` reads `value`
 EMBED_INLINE int setting_is(const DiffViewOptionCtx *args)
 {

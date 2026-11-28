@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_complete.c: what completes the word before the cursor in a POM: after `${`, the properties the POM, its parents
-// and Maven set; after `</`, the element left open; after `<`, the elements the open one may contain, each written with
-// its closing tag where no `>` follows; and in an element's text, the values it takes, the local repository's groups,
-// artifacts and versions among them. More folders of the repository than CLI_MAVEN_FOLDERS are not offered
+// maven_complete.c: what completes the word before the cursor in a POM. After `${`, it is the properties that the POM,
+// its parents and Maven set. After `</`, it is the element left open. After `<`, it is the elements that the open one
+// may contain, each written with its closing tag where no `>` follows. In an element's text, it is the values that it
+// takes, the local repository's groups, artifacts and versions among them. The call offers no more folders of the
+// repository than CLI_MAVEN_FOLDERS
 #include "../command_line/callback_cfg.h"
 #include "../text/sort.h"
 #include "maven_internal.h"
@@ -17,7 +18,7 @@
 static CliXml s_xml;
 static CliMavenModel s_model;
 
-// the properties Maven gives that a POM is offered
+// the properties that Maven gives, which the call offers a POM
 static const char *const s_maven_input[6] = {
     "basedir", "maven.build.timestamp", "env.", "settings.localRepository", "java.version", "user.home"};
 

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_settings.c: the compiler's settings a POM gives, by its properties or its compiler plugin's configuration, the
-// plugin's version and its arguments; and Maven's own, from the user's `settings.xml` and the global one in Maven's
-// home: the folders, the local repository, whether it works offline, and its mirrors, proxies and active profiles.
-// One reading runs at a time; a settings file larger than CLI_MAVEN_SETTINGS_TEXT is read as empty
+// maven_settings.c: the compiler's settings that a POM gives, by its properties or its compiler plugin's configuration.
+// Also the plugin's version and its arguments. Then Maven's own, from the user's `settings.xml` and the global one in
+// Maven's home: the folders, the local repository, and whether it works offline. Also its mirrors, proxies and active
+// profiles. One reading runs at a time. The call reads a settings file larger than CLI_MAVEN_SETTINGS_TEXT as empty
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "../toolchains/toolchains.h"
@@ -97,8 +97,8 @@ typedef struct
     unsigned int at;
     const char *path;
 } MavenSettingsCtx;
-// The settings files read: the user's and the global one, each its bytes mapped and their size, its XML, and whether
-// it was read
+// The settings files read: the user's and the global one. Each has its mapped bytes and their size, its XML, and
+// whether the call read it
 typedef struct
 {
     CliXml xml[2];

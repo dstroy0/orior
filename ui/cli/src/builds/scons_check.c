@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scons_check.c: an SConstruct or SConscript checked: each SConscript it reads that no file is at, `#` naming the
-// folder of the SConstruct it belongs to; and each name it imports that no SConstruct or SConscript of the tree
-// exports, the first 400 of them read. The names SCons gives a file; and what completes the word before the cursor.
-// More imports than CLI_SCONS_IMPORTS are not stored, and the names exported past CLI_SCONS_EXPORTS of them or
-// CLI_SCONS_EXPORTS_TEXT of their bytes are not matched to them. Each call takes its capacities as cells of the
+// scons_check.c: an SConstruct or SConscript checked. That is each SConscript that it reads that no file is at, with
+// `#` naming the folder of the SConstruct it belongs to. Also each name that it imports that no SConstruct or
+// SConscript of the tree exports, the first 400 of them read. Also the names that SCons gives a file, and what
+// completes the word before the cursor.
+//
+// The call does not store more imports than CLI_SCONS_IMPORTS. It does not match the names exported past
+// CLI_SCONS_EXPORTS of them, or CLI_SCONS_EXPORTS_TEXT of their bytes. Each call takes its capacities as cells of the
 // cellblock, counted to the checks' own mark, and gives them back before it returns
 #include "../command_line/callback_cfg.h"
 #include "../editor/files.h"

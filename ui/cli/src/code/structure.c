@@ -108,8 +108,8 @@ EMBED_INLINE int cli_alphanumeric(const StructureCtx *args)
            EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_NUMBER, .character = character);
 }
 
-// what a token continues taking after its first character: a name's characters, a number's, or a string's to its
-// closing quote
+// what a token goes on to take after its first character: a name's characters, a number's, or a string's to its closing
+// quote
 enum
 {
     CLI_ALLOC_NAME,
@@ -219,8 +219,8 @@ int cli_structure_lex(const CliStructureTextCtx *args)
     return 1;
 }
 
-// Myers' shortest edit. It stores one band of its frontier for each edit, and what it stores grows with the edits and
-// not with the sequences, in the compare's capacity
+// Myers' shortest edit. It stores one band of its frontier for each edit. What it stores grows with the edits and not
+// with the sequences, in the compare's capacity
 
 EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
 {
@@ -417,8 +417,8 @@ static int cli_name_is(const CliNameRecord *record, const CliSide *side, unsigne
                               .other_at = at);
 }
 
-// the number of the name of `hash` that the place `at` of `side` holds, 0 where the names have none: the run first,
-// then the order from the first record of the hash, which a binary search finds
+// the number of the name of `hash` that the place `at` of `side` holds, 0 where the names have none. The run goes
+// first, then the order from the first record of the hash, which a binary search finds
 static unsigned int cli_name_found(const CliNameOrder *names, unsigned long long hash, const CliSide *side,
                                    unsigned int at, int lines)
 {
