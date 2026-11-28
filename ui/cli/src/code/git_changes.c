@@ -1,18 +1,25 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_changes.c: the changes as the window reads them, and the next commit. Each read lists the tree's changed files
-// through the repositories' status into the list read from git, whose texts are in a movable cell until the next
-// read, and every row points into it, and reads how far the branch is from the remote it follows. The next commit
-// takes every file but those left out: whether each file of the list is left out is as a byte a file in one movable
-// cell, and the paths left out are in one movable cell of CHANGES_LEFT_MAX paths, so the choice outlasts the list's
-// next read. A file's changes open under its row: the document store's changes of its text, the open view's where one
-// is open on it and else the file stored for the changes alone, against the file as the last commit has it, which the
-// store has beside the text; the open parts are as CHANGES_PARTS_MAX records in one movable cell, each part's
-// changes in a movable cell of its own with a byte a line of them, 1 where the line is left out, which then takes the
-// file with the text of its lines taken. The message typed is in the typed text's cell, and git's refusal of the
-// last commit, pull, push or roll back in one movable cell of CLI_CHANGES_REFUSAL_MAX bytes. Every cell but a part's is
-// taken once at its max; a part's cell is sized to the changes the diff counts. The watch marks the changes stale from
-// its thread, and the step reads them again
+// git_changes.c: the changes as the window reads them, and the next commit.
+//
+// Each read lists the tree's changed files through the repositories' status, into the list read from git. Its texts
+// stay in a movable cell until the next read, and every row points into it. The read also gets how far the branch is
+// from the remote that it follows.
+//
+// The next commit takes every file but those that the reader leaves out. A byte for each file of the list, in one
+// movable cell, tells whether the file is out. The paths that are out stay in one movable cell of CHANGES_LEFT_MAX
+// paths. Thus the choice outlasts the list's next read.
+//
+// A file's changes open under its row. They are the document store's changes of its text, against the file as the last
+// commit has it, which the store keeps beside the text. The text is the open view's where a view is open on it, else
+// the file that the store keeps for the changes alone. The open parts are CHANGES_PARTS_MAX records in one movable
+// cell. Each part's changes are in a movable cell of their own, with a byte for each line of them, 1 where the line is
+// out. The commit then takes the file with the text of the lines that go in.
+//
+// The typed message is in the typed text's cell. Git's refusal of the last commit, pull, push or roll back is in one
+// movable cell of CLI_CHANGES_REFUSAL_MAX bytes. The call takes every cell but a part's once, at its max. A part's cell
+// has the size of the changes that the diff counts. The watch marks the changes stale from its thread, and the step
+// reads them again.
 #include "git.h"
 
 #include "../command_line/commands.h"
@@ -22,9 +29,9 @@
 #include "../text/typed.h"
 #include "embed_atomic.h"
 
-// why nothing was committed, the bytes git's own words of a commit, a pull or a push may take, the bytes a file's text
-// as the last commit has it may take, the key a file is stored under for its changes alone, no place, the max parts
-// open at once, and the max paths left out retained across the list's reads
+// why the call commits nothing, and the bytes that git's own words of a commit, a pull or a push may take. Also the max
+// bytes of a file's text as the last commit has it, and the key of a file stored for its changes alone. Last, no place,
+// the max parts open at once, and the max paths out that the list's reads keep
 #define CHANGES_EMPTY "The commit message is empty."
 #define CHANGES_NONE "No file is taken."
 #define CHANGES_OUT 4096ULL
@@ -33,21 +40,28 @@
 #define CHANGES_NONE_AT 0xffffffffu
 #define CHANGES_PARTS_MAX 64u
 #define CHANGES_LEFT_MAX 256u
-// the bytes a key is copied into, and the bytes zeroed at a time as a part's line bytes are cleared
+// the bytes that a key goes into, and the bytes that the call zeroes at a time as it clears a part's line bytes
 #define CHANGES_KEY_MAX (CLI_PATH_MAX_LEN + sizeof(CHANGES_KEY))
 #define CHANGES_ZERO_STEP 4096ULL
 
 // the list, located between the window's frames until the next read
 static CliChangedList s_changed;
 
-// A file whose changes are open under its row: its cell and where each span is in it, its path with its end and
-// its bytes, the key its text is stored under in the document store with its bytes, its changes as the diff passes
-// them, four numbers each, the newer text's first line and the line after its last then the older's, the row under the
-// file's row each change starts at, one more than the changes, so that a change's first line's byte is its row less
-// its place, how many lines of each change are left out, and a byte a line of the changes in the changes' order, each
-// change's lines taken out then its lines put in, 1 where the line is left out. Beside the cell: how many changes, how
-// many line bytes, how many are 1, how many rows are under the file's row, whether the text was stored for the
-// changes alone and goes as they close, and the file's place in the list
+// A file whose changes are open under its row. In its cell are these spans:
+//
+// - its path with its end, and its bytes.
+// - the key of its text in the document store, with its bytes.
+// - its changes as the diff passes them, four numbers each: the newer text's first line and the line after its last,
+//   then the older's.
+// - the row under the file's row that each change starts at, one more than the changes. A change's first line's byte is
+//   its row less its place.
+// - how many lines of each change are out.
+// - a byte for each line of the changes, in the changes' order, 1 where the line is out. Each change's lines taken out
+//   come first, then its lines put in.
+//
+// Beside the cell: how many changes, how many line bytes, and how many are 1. Also how many rows are under the file's
+// row, and whether the store kept the text for the changes alone, which goes as they close. Last, the file's place in
+// the list
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -74,13 +88,15 @@ typedef struct
     unsigned int keys;
 } ChangesCount;
 
-// The next commit: its message, the paths left out, CHANGES_LEFT_MAX of CLI_PATH_MAX_LEN each with its end, and how
-// many, a byte a file of the list, 1 where the file is left out, and whether the list's bytes are, how many files
-// are taken, the parts open and how many, the row each file's row is at, one more than the files, each file's open
-// part's place, CHANGES_NONE_AT for none, and whether the two are for the list, git's refusal of the last commit,
-// pull, push or roll back with its bytes, whether the list was read since the tree was opened, how far the branch
-// is from the remote it follows, 1 where it follows one, and the millisecond a roll back was armed at, 0 for not
-// armed
+// The next commit: its message, and the paths that are out, CHANGES_LEFT_MAX of CLI_PATH_MAX_LEN each with its end, and
+// how many. Also a byte for each file of the list, 1 where the file is out, and whether those bytes are in place. Also
+// how many files go in, and the parts open and how many.
+//
+// Also the row that each file's row is at, one more than the files, and each file's open part's place, CHANGES_NONE_AT
+// for none. With them goes whether the two are for the list. Then git's refusal of the last commit, pull, push or roll
+// back, with its bytes. Then whether the call read the list since the tree opened, and how far the branch is from the
+// remote that it follows. With that goes 1 where it follows one. Last, the millisecond when the reader armed a roll
+// back, 0 for not armed
 typedef struct
 {
     CliTyped message;
@@ -130,7 +146,7 @@ typedef struct
     unsigned int index;
 } ChangesCtx;
 
-// A cell taken once at its max, `bytes`, where none is: 1, or 0 where it could not be taken
+// A cell taken once at its max, `bytes`, where none is: 1, or 0 where the call could not take it
 static int cell_taken(const CarcerMovableEntry **cell, unsigned long long bytes)
 {
     if (*cell == NULL)
@@ -196,8 +212,8 @@ EMBED_INLINE const char *file_path(const ChangesCtx *args)
                       .at = s_changed.item[args->file].path, .dst = args->path_out, .capacity = CLI_PATH_MAX_LEN);
 }
 
-// the choice settled after the bytes a file changed: the files taken counted, and the paths left out written again
-// from the files marked out, CHANGES_LEFT_MAX of them at max, the rest taken again at the next read
+// the choice settled after the bytes of a file changed. The call counts the files that go in. It writes the paths that
+// are out again from the files that are out, CHANGES_LEFT_MAX of them at max. The rest go in again at the next read
 EMBED_INLINE void choice_settled(const ChangesCtx *args)
 {
     (void)args;
@@ -297,10 +313,10 @@ static void changes_filled(const CliEachHunkCfg *args)
     part->hunks += 1u;
 }
 
-// the text of the file at `path` as the last commit has it, read from git into a cell for this read alone and stored
-// beside the text under `key_text` in the document store, empty for a file whose `state` is not yet tracked or added,
-// and the changes between the two counted into `count`: 1, or 0 where the texts are too far apart or the cells cannot
-// meet the read
+// the text of the file at `path` as the last commit has it. The call reads it from git into a cell for this read alone,
+// and stores it beside the text under `key_text` in the document store. It is empty for a file that, by its `state`,
+// git does not track or hold in the index yet. The call counts the changes between the two into `count`. 1, or 0 where
+// the texts are too far apart or the cells cannot meet the read
 EMBED_INLINE int head_stored(const ChangesCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(CHANGES_TEXT_MAX, g_cli_git_owner);
@@ -321,9 +337,9 @@ EMBED_INLINE int head_stored(const ChangesCtx *args)
     return found;
 }
 
-// the part's cell positioned for `path`, `key_text` and the changes counted in `count`, sized to them, the changes
-// written in from the store and every line taken; the cell it had released: 1, or 0 where the cells cannot meet it, the
-// part as it was
+// the part's cell set out for `path`, `key_text` and the changes counted in `count`, and sized to them. The call writes
+// the changes in from the store, and every line goes in. It releases the cell that the part had. 1, or 0 where the
+// cells cannot meet it, with the part as it was
 EMBED_INLINE int part_positioned(const ChangesCtx *args)
 {
     ChangesPart *const part = args->part;
@@ -400,8 +416,8 @@ EMBED_INLINE int part_positioned(const ChangesCtx *args)
     return 1;
 }
 
-// the part `at` taken out of the parts: the text stored for its changes alone let go, its cell released, and the
-// records after it moved up
+// the part `at` taken out of the parts. The call lets go the text stored for its changes alone, releases its cell, and
+// moves up the records after it
 EMBED_INLINE void part_closed(const ChangesCtx *args)
 {
     ChangesPart part = {0};
@@ -433,8 +449,8 @@ EMBED_INLINE void part_closed(const ChangesCtx *args)
     s_changes.parts -= 1u;
 }
 
-// the row each file's row is at and each file's part settled after the list or the parts changed, in the two cells
-// taken once at the list's max
+// the row that each file's row is at, and each file's part, settled after the list or the parts changed. They are in
+// the two cells taken once at the list's max
 EMBED_INLINE void rows_settled(const ChangesCtx *args)
 {
     (void)args;
@@ -508,9 +524,9 @@ EMBED_INLINE void rows_settled(const ChangesCtx *args)
     }
 }
 
-// every open part matched to the list read anew by its path and its changes found again against the last commit's
-// file read anew, its lines' choices located where the changes are the same; closed where its file no longer differs
-// or its changes cannot be found
+// every open part matched by its path to the list read anew. The call finds its changes again against the last commit's
+// file read anew. Where the changes are the same, its lines' choices stay where they are. It closes where its file no
+// longer differs, or where the call cannot find its changes
 EMBED_INLINE void parts_matched(const ChangesCtx *args)
 {
     for (unsigned int at = 0u; at < s_changes.parts;)
@@ -653,8 +669,8 @@ EMBED_INLINE unsigned int place_under(const ChangesCtx *args)
     return low;
 }
 
-// the byte of the line `key` of the part set to `on`, 1 for left out, the counts following in the record, which the
-// caller writes back
+// the byte of the line `key` of the part set to `on`, 1 for out. The counts in the record follow, and the caller writes
+// the record back
 EMBED_INLINE void key_set(const ChangesCtx *args)
 {
     ChangesPart *const part = args->part;
@@ -667,7 +683,7 @@ EMBED_INLINE void key_set(const ChangesCtx *args)
         return;
     }
     {
-        // whether a line is left out is 0 or 1, which a byte carries
+// a byte carries 0 or 1: whether a line stays out of the commit
         const unsigned char value = now;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = part->cell, .offset = part->out_at + args->key, .src = &value, .bytes = 1ULL});
@@ -692,8 +708,8 @@ EMBED_INLINE void key_set(const ChangesCtx *args)
     }
 }
 
-// after a part's lines changed: the file taken again where a line of it is, left out where its every line is, its
-// lines' choices cleared then; the record changed, which the caller writes back
+// after a part's lines changed: the file goes in again where a line of it goes in, and stays out where every line is
+// out. Its lines' choices clear then. The record changed, and the caller writes it back
 EMBED_INLINE void part_followed(const ChangesCtx *args)
 {
     ChangesPart *const part = args->part;
@@ -703,7 +719,7 @@ EMBED_INLINE void part_followed(const ChangesCtx *args)
     }
     if ((part->outs != 0u) && (part->out_count == part->outs))
     {
-        // whether a line or a file is left out is 0 or 1, which a byte carries
+// a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_changes.out,
                                                                       .offset = (unsigned long long)(part->file),
                                                                       .src = &(unsigned char){(unsigned char)(1)},
@@ -724,7 +740,7 @@ EMBED_INLINE void part_followed(const ChangesCtx *args)
     }
     else if (args->on)
     {
-        // whether a line or a file is left out is 0 or 1, which a byte carries
+// a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_changes.out,
                                                                       .offset = (unsigned long long)(part->file),
                                                                       .src = &(unsigned char){(unsigned char)(0)},
@@ -733,15 +749,16 @@ EMBED_INLINE void part_followed(const ChangesCtx *args)
     EMBED_CALL(choice_settled, ChangesCtx, .size = 0ULL);
 }
 
-// whether the part has lines left out and lines taken, so that its file is committed in part
+// whether the part has lines out and lines in. Thus the commit takes its file in part
 EMBED_INLINE int part_partial(const ChangesCtx *args)
 {
     return (args->part != NULL) && (args->part->out_count != 0u) && (args->part->out_count < args->part->outs);
 }
 
-// a line of the part's texts put after the lines written so far, the older text's line `at` where `on`, else the
-// newer's, as UTF-8 after a line end where a line is before it; into `written` as a line of `size` bytes where it
-// is not NULL: the units the line takes, for the bytes it may take. `key_text` is the part's key
+// a line of the part's texts put after the lines written so far: the older text's line `at` where `on`, else the
+// newer's. It goes as UTF-8, after a line end where a line is before it. Where `written` is not NULL, it goes into
+// `written` as a line of `size` bytes. The call returns the units that the line takes, for the bytes it may take.
+// `key_text` is the part's key
 EMBED_INLINE unsigned long long part_line_written(const ChangesCtx *args)
 {
     unsigned long long count = 0ULL;
@@ -768,9 +785,10 @@ EMBED_INLINE unsigned long long part_line_written(const ChangesCtx *args)
     return count;
 }
 
-// the text the commit takes for the part: the older text's lines, each line taken out that is left out located, each
-// line put in that is taken located, joined by the stored text's line ends; written into the line `written` where it
-// is not NULL: the units its lines take, which bound its bytes at three a unit with two a line end
+// the text that the commit takes for the part. It is the older text's lines, with each line taken out that is out kept,
+// and each line put in that goes in added. The stored text's line ends join them. Where `written` is not NULL, the call
+// writes it into the line `written`. It returns the units that its lines take, which bound its bytes at three a unit
+// with two a line end
 EMBED_INLINE unsigned long long part_text_written(const ChangesCtx *args)
 {
     const ChangesPart *const part = args->part;
@@ -894,14 +912,14 @@ void cli_changes_read(const CliGitChangesCfg *args)
     }
     EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = args->root, .named = 0,
                .found_changed_list_pointer = &s_changed);
-    // a byte a file, 1 where the file was left out before this read; the paths left out that are no longer in the
-    // list go with the settling
+// a byte for each file, 1 where the file was out before this read. The paths out that are no longer in the list go as
+// the choice settles
     s_changes.out_located = (s_changed.count != 0u) && cell_taken(&s_changes.out, CLI_GIT_CHANGED);
     for (unsigned int at = 0u; s_changes.out_located && (at < s_changed.count); at += 1u)
     {
         char path[CLI_PATH_MAX_LEN];
         (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
-        // whether a line or a file is left out is 0 or 1, which a byte carries
+// a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = s_changes.out,
             .offset = (unsigned long long)(at),
@@ -1096,7 +1114,7 @@ void cli_changes_toggle(const CliGitChangesCfg *args)
         .cell = s_changes.out, .offset = (unsigned long long)(row.file), .dst = &out, .bytes = 1ULL});
     if (row.type == CLI_CHANGES_ROW_FILE)
     {
-        // whether a line or a file is left out is 0 or 1, which a byte carries
+// a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_changes.out,
                                                                       .offset = (unsigned long long)(row.file),
                                                                       .src = &(unsigned char){(unsigned char)(!out)},
@@ -1146,7 +1164,7 @@ void cli_changes_toggle(const CliGitChangesCfg *args)
     const unsigned int lines = (one[1] - one[0]) + (one[3] - one[2]);
     if (row.type == CLI_CHANGES_ROW_HUNK)
     {
-        // every line taken where some is left out or the file is, else every line left out
+// every line goes in where some line or the file is out, else every line goes out
         unsigned int hunk_out = 0u;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = part.cell,
@@ -1290,7 +1308,7 @@ void cli_changes_take_all(const CliGitChangesCfg *args)
     }
     for (unsigned int at = 0u; at < s_changed.count; at += 1u)
     {
-        // whether a line or a file is left out is 0 or 1, which a byte carries
+// a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_changes.out,
                                 .offset = (unsigned long long)(at),

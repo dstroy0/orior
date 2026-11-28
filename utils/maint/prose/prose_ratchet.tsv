@@ -739,7 +739,6 @@ ui/cli/src/code/diff_view_open.c	28
 ui/cli/src/code/git.c	2
 ui/cli/src/code/git.h	2
 ui/cli/src/code/git_branches.c	5
-ui/cli/src/code/git_changes.c	55
 ui/cli/src/code/git_clone.c	7
 ui/cli/src/code/git_commit.c	23
 ui/cli/src/code/git_commit_output.c	1
