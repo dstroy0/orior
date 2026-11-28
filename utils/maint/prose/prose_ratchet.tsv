@@ -914,7 +914,6 @@ ui/cli/src/databases/sql.c	8
 ui/cli/src/databases/sql.h	8
 ui/cli/src/databases/sql_does.c	8
 ui/cli/src/debug/dap.c	9
-ui/cli/src/debug/dap.h	17
 ui/cli/src/debug/dap_internal.h	18
 ui/cli/src/debug/dap_start.c	4
 ui/cli/src/debug/dap_waiters.c	3
