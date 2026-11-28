@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// record.cu: the fields of the part's .ksc the walks read, the stall and the registers, the cases a question is put
-// over, and the query record opened and closed
+// record.cu: the fields of the part's .ksc that the walks read, the stall and the registers. Also the cases that a
+// question goes over, and the query record opened and closed.
 #include "../../../../../../../includes/parsers/who.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// fixed.cu: the fixed registers queried of the part: the probe place of the kernel the system accepted, the register
-// that reads 0 whatever is written to it, and what each register contains at the probe place (Open 6.2)
+// fixed.cu: the fixed registers queried of the part. They are the probe place of the kernel that the system accepted,
+// and the register that reads 0 whatever a write puts in it. Also the value of each register at the probe place
+// (Open 6.2).
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "fixed_read.h"

@@ -675,10 +675,8 @@ src/cu/transpiler/lstar/protocol/table/decoder/decoder_internal.h	2
 src/cu/transpiler/lstar/protocol/table/decoder/log.cu	1
 src/cu/transpiler/lstar/protocol/table/identity/alike.cu	1
 src/cu/transpiler/lstar/protocol/table/identity/assembled.cu	1
-src/cu/transpiler/lstar/protocol/table/identity/fixed.cu	2
 src/cu/transpiler/lstar/protocol/table/identity/fixed_read.h	1
 src/cu/transpiler/lstar/protocol/table/identity/frame.cu	1
-src/cu/transpiler/lstar/protocol/table/identity/frame_walk.h	2
 src/cu/transpiler/lstar/protocol/table/identity/identity_internal.h	1
 src/cu/transpiler/lstar/protocol/table/identity/identity_settings.h	1
 src/cu/transpiler/lstar/protocol/table/identity/known.cu	1
@@ -688,7 +686,6 @@ src/cu/transpiler/lstar/protocol/table/identity/pair_put.cu	1
 src/cu/transpiler/lstar/protocol/table/identity/pair_witness.cu	1
 src/cu/transpiler/lstar/protocol/table/identity/queries.cu	1
 src/cu/transpiler/lstar/protocol/table/identity/questions.cu	1
-src/cu/transpiler/lstar/protocol/table/identity/record.cu	2
 src/cu/transpiler/lstar/protocol/table/identity/stall.cu	1
 src/cu/transpiler/lstar/protocol/table/identity/text.cu	1
 src/cu/transpiler/lstar/protocol/table/klq_decoder.cu	1
@@ -703,7 +700,6 @@ src/cu/transpiler/lstar/protocol/teacher/run_channel/carrier.c	1
 src/cu/transpiler/lstar/protocol/teacher/run_channel/line.c	1
 src/cu/transpiler/lstar/protocol/teacher/run_channel/record.c	1
 src/cu/transpiler/vendor_bin_layouts/container_write_internal.h	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/bus_clock.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/cubin_run_internal.h	1
@@ -711,8 +707,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/driver.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/input.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/launch.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/question.c	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h	2
-src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/class.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/cubin_safe_internal.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/rules.c	1
