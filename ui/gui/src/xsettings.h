@@ -1,10 +1,10 @@
-#include "embed_dispatch_layout.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// xsettings.h: the X settings list as its manager positions it out, read for the setting a desktop asks for less motion
+// xsettings.h: the X settings list as its manager lays it out, read for the setting a desktop asks for less motion
 // by (xsettings.c)
 #ifndef GUI_XSETTINGS_H
 #define GUI_XSETTINGS_H
+#include "embed_dispatch_layout.h"
 typedef struct GuiXsettingsCfg GuiXsettingsCfg;
 
 // `size` bytes of an _XSETTINGS_SETTINGS list, read for Gtk/EnableAnimations in the byte order that the list names. 1

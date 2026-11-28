@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// containers.c: docker and kubectl run, and docker's list, logs and acts, and what docker writes read
+// containers.c: docker run, and docker's acts, logs and commands, and what docker writes read
 #include "../command_line/pool.h"
 #include "../runs/runner.h"
 #include "../text/json_tree.h"
@@ -17,27 +17,10 @@ typedef struct
     VerbaLinea *err_msg;
     const char *text;
     unsigned long long size;
-    const char *from;
-    unsigned long long length;
-    const CliJson *json;
-    unsigned int object;
-    const char *key;
-    const char *labels;
-    unsigned int *at_pointer;
-    const char *line;
-    int has_one;
-    unsigned int one;
-    int has_other;
-    unsigned int other;
-    const CliContainer *one_container_pointer;
-    const CliContainer *other_container_pointer;
-    VerbaLinea *out;
-    int has;
-    unsigned int at;
 } ContainersCtx;
 
-// docker or kubectl, as `variable` names it or as `program`, run with `args`: 1 with what it gave in `run_result`, or 0
-// with why it did not start given
+// docker, as `variable` names it or as `program`, run with `args`. 1 with what it gave in `run_result`, or 0 with why
+// it did not start given
 EMBED_INLINE int cli_tool_run(const ContainersCtx *args)
 {
     const char *variable = args->variable;
@@ -124,8 +107,6 @@ int cli_containers_tool(const CliContainersVariableCtx *args)
     }
     return 0;
 }
-
-CliContainers g_cli_containers;
 
 int cli_containers_act(const CliContainersCfg *args)
 {

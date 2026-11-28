@@ -1730,7 +1730,7 @@ utils/test/src/ui/cli/unit/comms/test_comms/test_comms.c	18
 utils/test/src/ui/cli/unit/comms_pane/test_comms_pane/test_comms_pane.c	10
 utils/test/src/ui/cli/unit/compile_db/test_compile_db/test_compile_db.c	3
 utils/test/src/ui/cli/unit/container/test_container/test_container.c	6
-utils/test/src/ui/cli/unit/containers/test_containers/test_containers.c	2
+utils/test/src/ui/cli/unit/containers/test_containers/test_containers.c	1
 utils/test/src/ui/cli/unit/cores/test_cores/test_cores.c	2
 utils/test/src/ui/cli/unit/coverage/test_coverage/test_coverage.c	1
 utils/test/src/ui/cli/unit/crumbs/test_crumbs/test_crumbs.c	2
