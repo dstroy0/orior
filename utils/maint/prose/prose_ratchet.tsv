@@ -1178,7 +1178,6 @@ ui/cli/src/requests/requests_values.c	9
 ui/cli/src/requests/requests_white.c	1
 ui/cli/src/requests/requests_written.c	2
 ui/cli/src/runs/job_runs.c	29
-ui/cli/src/runs/job_runs.h	26
 ui/cli/src/runs/job_runs_internal.h	20
 ui/cli/src/runs/job_runs_rows.c	10
 ui/cli/src/runs/protocol.h	9

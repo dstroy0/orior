@@ -1,14 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// job_runs.h: the Run pane as the CLI carries it. The tree's jobs listed by their group, each group opened or closed,
-// those whose id, title or about contain the filter typed alone; under the job chosen its file and about, a field
-// each param, the choices of the param focused under it, a row each run of the job and under the run displayed its
-// lines, each plain with its color spans as the xterm reads them, and the end of a run that ended. A job is started
-// with the form's values, refused with the runner's sentence where they do not do, and stopped; its runs' threads store
-// what they report under a lock and wake the view's thread, whose step takes it into the rows. The rows are in
-// sections, each its first row, and a row is found by a binary search over those starts; the counts change as the data
-// changes (job_runs.c the store, the sink and the runs; job_runs_rows.c the sections and the rows; job_runs_form.c the
-// filter and the form)
+// job_runs.h: the Run pane as the CLI carries it. It lists the tree's jobs by their group, with each group open or
+// closed. It lists only those whose id, title or about contain the typed filter. Under the chosen job go its file and
+// about, a field for each param, and the choices of the focused param under it. Then a row for each run of the job, and
+// under the displayed run its lines. Each line is plain, with its color spans as the xterm reads them, and the end of a
+// run that ended follows.
+//
+// The pane starts a job with the form's values, refuses it with the runner's sentence where the runner refuses them,
+// and stops it. Its runs' threads store what they report under a lock, and wake the view's thread, whose step takes it
+// into the rows.
+//
+// The rows are in sections, each with its first row, and a binary search over those starts finds a row. The counts
+// change as the data changes. The file job_runs.c holds the store, the sink and the runs, job_runs_rows.c the sections
+// and the rows, and job_runs_form.c the filter and the form.
 #ifndef CLI_RUNS_JOB_RUNS_H
 #define CLI_RUNS_JOB_RUNS_H
 #include "../command_line/catalog.h"
@@ -24,13 +28,13 @@ typedef struct CliJobRunsFieldCfg CliJobRunsFieldCfg;
 typedef struct CliJobRunsScrollCfg CliJobRunsScrollCfg;
 typedef struct CliJobRunsRunCfg CliJobRunsRunCfg;
 
-// the ended runs of a job retained, the oldest released with its lines past them; and the max bytes the filter or a
-// field takes with its end
+// the ended runs of a job that the pane keeps. The oldest goes with its lines past them. Also the max bytes that the
+// filter or a field takes with its end
 #define CLI_JOB_RUNS_RETAINED 10u
 #define CLI_JOB_RUNS_FIELD_MAX 4096u
 
-// the rows' types: a group, a job, the chosen job's file and about, a param's field, a choice of the param focused, a
-// run of the chosen job, a line of the run displayed, and the end of the run displayed where it ended
+// the rows' types: a group, a job, the chosen job's file and about, a param's field, and a choice of the focused param.
+// Also a run of the chosen job, a line of the displayed run, and the end of the displayed run where it ended
 #define CLI_JOB_RUN_GROUP 0u
 #define CLI_JOB_RUN_JOB 1u
 #define CLI_JOB_RUN_ABOUT 2u
@@ -40,9 +44,9 @@ typedef struct CliJobRunsRunCfg CliJobRunsRunCfg;
 #define CLI_JOB_RUN_LINE 6u
 #define CLI_JOB_RUN_END 7u
 
-// a row's flags: a group open, the job chosen or a choice taken, a run going or a job with one going, a param
-// required, the field that takes the keys, a param's default displayed for its empty value, a run that ended with 0,
-// one that ended otherwise or was stopped, and the run displayed
+// a row's flags: a group open, and the chosen job or a taken choice. Also a run that goes on, or a job with one that
+// goes on. Then a required param, the field that takes the keys, and a param's default that shows for its empty value.
+// Last, a run that ended with 0, one that ended otherwise or got the stop, and the displayed run
 #define CLI_JOB_RUN_OPEN 0x001u
 #define CLI_JOB_RUN_CHOSEN 0x002u
 #define CLI_JOB_RUN_LIVE 0x004u
@@ -63,10 +67,10 @@ typedef struct CliJobRunsRunCfg CliJobRunsRunCfg;
 #define CLI_JOB_RUNS_LINE 1u
 #define CLI_JOB_RUNS_ENDED 2u
 
-// A row: its type; its text and its bytes, the group's name, the job's title, the file, the param's key, the choice,
-// the run's number and state, the line's plain text or the end's word; a second text and its bytes, the about, the
-// param's value or its default; the guides it is in; its flags; a line's stream; and a number, the jobs a group
-// lists or the run's
+// A row: its type, and its text and its bytes. That text is the group's name, the job's title, the file, or the param's
+// key. Or it is the choice, the run's number and state, the line's plain text, or the end's word. Also a second text
+// and its bytes: the about, the param's value, or its default. Then the guides it is in, its flags, a line's stream,
+// and a number: the jobs that a group lists, or the run's
 typedef struct
 {
     unsigned int type;
@@ -90,45 +94,49 @@ typedef struct
     unsigned int stream;
 } CliJobRunLine;
 
-// the store begun, `woken` waking the view's thread as a run's thread stores what it reports; what the runs' threads
-// stored taken into the runs and the rows on the view's thread: 1 where the rows changed; and every cell the store
-// takes released, the store empty
+// the store begun. `woken` wakes the view's thread as a run's thread stores what it reports
 void cli_job_runs_begin(const CliJobRunsWokenCfg *args);
+// what the runs' threads stored, taken into the runs and the rows on the view's thread. 1 where the rows changed
 int cli_job_runs_step(const CliJobRunsWokenCfg *args);
+// every cell that the store takes released, with the store empty
 void cli_job_runs_end(const CliJobRunsWokenCfg *args);
-// what a run reports stored from its thread under the lock and the view's thread woken, as the sink of a run the pane
-// starts stores it: its type; its run's number; for its start, its job's id; for a line, its stream and its text; for
-// its end, its exit code where it has one and whether it was stopped
+// what a run reports, stored from its thread under the lock, with the view's thread woken. The sink of a run that the
+// pane starts stores it this way. It holds its type and its run's number. For its start, its job's id. For a line, its
+// stream and its text. For its end, its exit code where it has one, and whether it got the stop
 void cli_job_runs_reported(const CliJobRunsReportCfg *args);
-// the jobs listed anew from `catalog` where it is passed, which then outlives the store's use of it, else from the
-// catalog read of the tree at `root`, in the store's own cell; the groups' open flags following their names, and the
-// job chosen following its id, dropped where the catalog no longer lists it
+// the jobs listed anew from `catalog` where the caller passes it, which then outlives the store's use of it. Else they
+// come from the catalog read of the tree at `root`, in the store's own cell. The groups' open flags follow their names.
+// The chosen job follows its id, and drops where the catalog no longer lists it
 void cli_job_runs_read(const CliJobRunsRootCfg *args);
-// how many rows the pane has; the row `row_at` into `row_out`: 1, or 0 past the last; the line of the LINE row
-// `row_at` into `line_out`: 1, or 0 where the row is no line; and the row `row_at` pressed: a group opened or closed,
-// a job chosen or let go, a param focused, a choice taken or a choice of many turned, a run displayed: 1 where the row
-// takes the keys
+// how many rows the pane has
 unsigned int cli_job_runs_row_count(const CliJobRunsRowCfg *args);
+// the row `row_at` into `row_out`. 1, or 0 past the last
 int cli_job_runs_row_read(const CliJobRunsRowCfg *args);
+// the line of the LINE row `row_at` into `line_out`. 1, or 0 where the row is no line
 int cli_job_runs_line_read(const CliJobRunsRowCfg *args);
+// the row `row_at` pressed: a group opened or closed, a job chosen or let go, or a param focused. Also a choice taken,
+// a choice of many turned, or a run displayed. 1 where the row takes the keys
 int cli_job_runs_row_press(const CliJobRunsRowCfg *args);
-// `length` bytes of `bytes` typed into the field that has the keys, the filter or the param focused; the key
-// `key_name` pressed there, Backspace erasing its last character: 1 where it was taken; the filter, its bytes into
-// `length_out`; whether the filter is the field that takes the keys; and the keys moved to the filter
+// `length` bytes of `bytes` typed into the field that has the keys: the filter, or the focused param
 void cli_job_runs_type(const CliJobRunsFieldCfg *args);
+// the key `key_name` pressed there. Backspace erases its last character. 1 where the field took it
 int cli_job_runs_key(const CliJobRunsFieldCfg *args);
+// the filter, with its bytes into `length_out`
 unsigned long long cli_job_runs_filter(const CliJobRunsFieldCfg *args);
+// whether the filter is the field that takes the keys
 int cli_job_runs_filter_focused(const CliJobRunsFieldCfg *args);
+// the keys moved to the filter
 void cli_job_runs_filter_focus(const CliJobRunsFieldCfg *args);
-// the scroll top that brings the last row into view for a pane `capacity` rows tall scrolled to `scroll_top`, where it
-// was at the last row before the rows last grew, else `scroll_top`
+// the scroll top that brings the last row into view, for a pane `capacity` rows tall scrolled to `scroll_top`. It is
+// that only where the pane was at the last row before the rows last grew. Else it is `scroll_top`
 unsigned int cli_job_runs_follow(const CliJobRunsScrollCfg *args);
-// the chosen job started in the tree at `root` with the form's values: 1, or 0 with the refusal located; the run
-// displayed stopped where it goes: 1, or 0 where none goes; the refusal of the last start, its bytes into `length_out`,
-// empty where it started; and whether the run displayed goes
+// the chosen job started in the tree at `root` with the form's values. 1, or 0 with the refusal in place
 int cli_job_runs_start(const CliJobRunsRunCfg *args);
+// the displayed run stopped where it goes on. 1, or 0 where none goes on
 int cli_job_runs_stop(const CliJobRunsRunCfg *args);
+// the refusal of the last start, with its bytes into `length_out`, empty where it started
 const char *cli_job_runs_refusal(const CliJobRunsRunCfg *args);
+// whether the displayed run goes on
 int cli_job_runs_live(const CliJobRunsRunCfg *args);
 
 struct CliJobRunsReportCfg
