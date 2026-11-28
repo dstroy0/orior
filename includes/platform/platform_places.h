@@ -67,6 +67,7 @@
     owner_(g_cli_qry_listing_owner, "cli_qry_listed")                    \
     owner_(g_cli_queue_owner, "cli_queue")                               \
     owner_(g_cli_requests_owner, "cli_requests")                         \
+    owner_(g_cli_review_owner, "cli_review")                             \
     owner_(g_cli_runs_owner, "cli_runs")                                 \
     owner_(g_cli_schema_owner, "cli_schemas")                            \
     owner_(g_cli_scons_work_states_owner, "cli_scons_work_states")       \
