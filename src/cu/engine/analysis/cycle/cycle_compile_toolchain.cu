@@ -7,10 +7,6 @@
 #include "cycle_compile_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-CycleCompiler g_cycle_compiler;
-
-CycleLinker g_cycle_linker;
-
 int cycle_environment_set(const char *name)
 {
     char value_text[PLATFORM_ENVIRONMENT_BYTES];
@@ -34,144 +30,17 @@ unsigned long long cycle_environment_microseconds(const char *name, unsigned lon
     return ((end != NULL) && (*end == '\0')) ? named : otherwise;
 }
 
-static void *cycle_compiler_symbol(void *library, const char *name)
-{
-#if defined(_WIN32)
-    // a symbol's address is the function it names, stored as a plain pointer until it is cast back to that function
-    return (void *)GetProcAddress((HMODULE)library, name);
-#else
-    return dlsym(library, name);
-#endif
-}
-
-int cycle_compiler_ready(void)
-{
-    CycleCompiler *const compiler = &g_cycle_compiler;
-    if (compiler->tried != 0)
-    {
-        return compiler->ready;
-    }
-    compiler->tried = 1;
-    char name[64];
-#if defined(_WIN32)
-    {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
-        mmgr_line_put(&buffer_line, "nvrtc64_");
-        mmgr_line_decimal_signed(&buffer_line, CUDART_VERSION / 1000);
-        mmgr_line_put(&buffer_line, "0_0.dll");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    // the call stores a module handle as a plain pointer, beside the Linux one
-    void *const library = (void *)LoadLibraryA(name);
-#else
-    {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
-        mmgr_line_put(&buffer_line, "libnvrtc.so.");
-        mmgr_line_decimal_signed(&buffer_line, CUDART_VERSION / 1000);
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    void *library = dlopen(name, RTLD_NOW);
-    library = (library != NULL) ? library : dlopen("libnvrtc.so", RTLD_NOW);
-#endif
-    if (library == NULL)
-    {
-        return 0;
-    }
-    // each symbol's address is cast back to the function NVRTC's header gives it
-    const decltype(&nvrtcVersion) version = (decltype(&nvrtcVersion))cycle_compiler_symbol(library, "nvrtcVersion");
-    compiler->create = (decltype(&nvrtcCreateProgram))cycle_compiler_symbol(library, "nvrtcCreateProgram");
-    compiler->compile = (decltype(&nvrtcCompileProgram))cycle_compiler_symbol(library, "nvrtcCompileProgram");
-    compiler->cubin_size = (decltype(&nvrtcGetCUBINSize))cycle_compiler_symbol(library, "nvrtcGetCUBINSize");
-    compiler->cubin = (decltype(&nvrtcGetCUBIN))cycle_compiler_symbol(library, "nvrtcGetCUBIN");
-    compiler->ltoir_size = (decltype(&nvrtcGetLTOIRSize))cycle_compiler_symbol(library, "nvrtcGetLTOIRSize");
-    compiler->ltoir = (decltype(&nvrtcGetLTOIR))cycle_compiler_symbol(library, "nvrtcGetLTOIR");
-    compiler->ptx_size = (decltype(&nvrtcGetPTXSize))cycle_compiler_symbol(library, "nvrtcGetPTXSize");
-    compiler->ptx = (decltype(&nvrtcGetPTX))cycle_compiler_symbol(library, "nvrtcGetPTX");
-    compiler->log_size = (decltype(&nvrtcGetProgramLogSize))cycle_compiler_symbol(library, "nvrtcGetProgramLogSize");
-    compiler->log = (decltype(&nvrtcGetProgramLog))cycle_compiler_symbol(library, "nvrtcGetProgramLog");
-    compiler->destroy = (decltype(&nvrtcDestroyProgram))cycle_compiler_symbol(library, "nvrtcDestroyProgram");
-    compiler->ready = (version != NULL) && (compiler->create != NULL) && (compiler->compile != NULL) &&
-                      (compiler->cubin_size != NULL) && (compiler->cubin != NULL) && (compiler->ltoir_size != NULL) &&
-                      (compiler->ltoir != NULL) && (compiler->log_size != NULL) && (compiler->log != NULL) &&
-                      (compiler->destroy != NULL) && (version(&compiler->major, &compiler->minor) == NVRTC_SUCCESS);
-    return compiler->ready;
-}
-
-// one nvJitLink call by its versioned name, __nvJitLink<call>_<major>_<minor> of the toolkit built against
-static void *cycle_linker_symbol(void *library, const char *call)
-{
-    char name[64];
-    {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
-        mmgr_line_put(&buffer_line, "__nvJitLink");
-        mmgr_line_put(&buffer_line, call);
-        mmgr_line_put(&buffer_line, "_");
-        mmgr_line_decimal_signed(&buffer_line, CUDART_VERSION / 1000);
-        mmgr_line_put(&buffer_line, "_");
-        mmgr_line_decimal_signed(&buffer_line, (CUDART_VERSION % 1000) / 10);
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    return cycle_compiler_symbol(library, name);
-}
-
-int cycle_linker_ready(void)
-{
-    CycleLinker *const linker = &g_cycle_linker;
-    if (linker->tried != 0)
-    {
-        return linker->ready;
-    }
-    linker->tried = 1;
-    char name[64];
-#if defined(_WIN32)
-    {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
-        mmgr_line_put(&buffer_line, "nvJitLink_");
-        mmgr_line_decimal_signed(&buffer_line, CUDART_VERSION / 1000);
-        mmgr_line_put(&buffer_line, "0_0.dll");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    // the call stores a module handle as a plain pointer, beside the Linux one
-    void *const library = (void *)LoadLibraryA(name);
-#else
-    {
-        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
-        mmgr_line_put(&buffer_line, "libnvJitLink.so.");
-        mmgr_line_decimal_signed(&buffer_line, CUDART_VERSION / 1000);
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    void *library = dlopen(name, RTLD_NOW);
-    library = (library != NULL) ? library : dlopen("libnvJitLink.so", RTLD_NOW);
-#endif
-    if (library == NULL)
-    {
-        return 0;
-    }
-    // each symbol's address is cast back to the function nvJitLink's header gives it
-    linker->create = (decltype(&nvJitLinkCreate))cycle_linker_symbol(library, "Create");
-    linker->add = (decltype(&nvJitLinkAddData))cycle_linker_symbol(library, "AddData");
-    linker->complete = (decltype(&nvJitLinkComplete))cycle_linker_symbol(library, "Complete");
-    linker->cubin_size = (decltype(&nvJitLinkGetLinkedCubinSize))cycle_linker_symbol(library, "GetLinkedCubinSize");
-    linker->cubin = (decltype(&nvJitLinkGetLinkedCubin))cycle_linker_symbol(library, "GetLinkedCubin");
-    linker->log_size = (decltype(&nvJitLinkGetErrorLogSize))cycle_linker_symbol(library, "GetErrorLogSize");
-    linker->log = (decltype(&nvJitLinkGetErrorLog))cycle_linker_symbol(library, "GetErrorLog");
-    linker->destroy = (decltype(&nvJitLinkDestroy))cycle_linker_symbol(library, "Destroy");
-    linker->ready = (linker->create != NULL) && (linker->add != NULL) && (linker->complete != NULL) &&
-                    (linker->cubin_size != NULL) && (linker->cubin != NULL) && (linker->log_size != NULL) &&
-                    (linker->log != NULL) && (linker->destroy != NULL);
-    return linker->ready;
-}
-
 // the target's text for the device and the type of link, which names both, then the prelude
 void cycle_target_source(int major, int minor, int lto, PlatformText *text)
 {
     mmgr_line_put(&text->line, "// a record program's lane, for sm_");
     mmgr_line_decimal_signed(&text->line, major);
     mmgr_line_decimal_signed(&text->line, minor);
+    const PlatformDeviceCompiler *const compiler = platform_device_compiler_opened();
     mmgr_line_put(&text->line, ", NVRTC ");
-    mmgr_line_decimal_signed(&text->line, g_cycle_compiler.major);
+    mmgr_line_decimal_signed(&text->line, (compiler != NULL) ? compiler->major : 0);
     mmgr_line_put(&text->line, ".");
-    mmgr_line_decimal_signed(&text->line, g_cycle_compiler.minor);
+    mmgr_line_decimal_signed(&text->line, (compiler != NULL) ? compiler->minor : 0);
     mmgr_line_put(&text->line, ", as ");
     mmgr_line_put(&text->line, (lto != 0) ? "LTO-IR" : "relocatable cubin");
     mmgr_line_ch(&text->line, '\n');

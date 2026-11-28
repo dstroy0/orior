@@ -1132,6 +1132,130 @@ static int platform_device_driver(void)
     return s_driver.context_set(s_driver_context) == 0;
 }
 
+// The versions of the toolkit of the build, which name the libraries of its compiler and its linker
+#define PLATFORM_DEVICE_TOOLKIT_MAJOR __CUDACC_VER_MAJOR__
+#define PLATFORM_DEVICE_TOOLKIT_MINOR __CUDACC_VER_MINOR__
+
+static PlatformDeviceCompiler s_compiler;
+static int s_compiler_tried;
+static int s_compiler_open;
+
+static PlatformDeviceLinker s_linker;
+static int s_linker_tried;
+static int s_linker_open;
+
+// The library `stem` of the toolkit of the build opened by name: <stem>64_<major>0_0.dll on Windows, else
+// lib<stem>.so.<major>, then lib<stem>.so. The handle, or NULL
+static void *platform_device_toolkit_opened(const char *windows_stem, const char *stem)
+{
+    char name[64];
+    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+#if defined(_WIN32)
+    mmgr_line_put(&line, windows_stem);
+    mmgr_line_decimal_signed(&line, PLATFORM_DEVICE_TOOLKIT_MAJOR);
+    mmgr_line_put(&line, "0_0.dll");
+    (void)mmgr_line_finish(&line);
+    return platform_library_opened(name);
+#else
+    (void)windows_stem;
+    mmgr_line_put(&line, "lib");
+    mmgr_line_put(&line, stem);
+    mmgr_line_put(&line, ".so.");
+    mmgr_line_decimal_signed(&line, PLATFORM_DEVICE_TOOLKIT_MAJOR);
+    (void)mmgr_line_finish(&line);
+    void *const library = platform_library_opened(name);
+    if (library != NULL)
+    {
+        return library;
+    }
+    VerbaLinea bare = mmgr_line_over(name, sizeof(name));
+    mmgr_line_put(&bare, "lib");
+    mmgr_line_put(&bare, stem);
+    mmgr_line_put(&bare, ".so");
+    (void)mmgr_line_finish(&bare);
+    return platform_library_opened(name);
+#endif
+}
+
+extern "C" const PlatformDeviceCompiler *platform_device_compiler_opened(void)
+{
+    if (s_compiler_tried == 0)
+    {
+        s_compiler_tried = 1;
+        void *const library = platform_device_toolkit_opened("nvrtc64_", "nvrtc");
+        if (library == NULL)
+        {
+            platform_device_noted("the compiler of the device, NVRTC, is not there ", 0ULL, "\n");
+            return NULL;
+        }
+        int (*version)(int *, int *) = NULL;
+        // the address of each entry point is the function that NVRTC exports under that name, which takes what its
+        // member allows. The platform turns an object pointer into a function pointer here and nowhere else
+        *(void **)&version = platform_device_entry(library, "nvrtcVersion");
+        *(void **)&s_compiler.create = platform_device_entry(library, "nvrtcCreateProgram");
+        *(void **)&s_compiler.compile = platform_device_entry(library, "nvrtcCompileProgram");
+        *(void **)&s_compiler.cubin_size = platform_device_entry(library, "nvrtcGetCUBINSize");
+        *(void **)&s_compiler.cubin = platform_device_entry(library, "nvrtcGetCUBIN");
+        *(void **)&s_compiler.ltoir_size = platform_device_entry(library, "nvrtcGetLTOIRSize");
+        *(void **)&s_compiler.ltoir = platform_device_entry(library, "nvrtcGetLTOIR");
+        *(void **)&s_compiler.ptx_size = platform_device_entry(library, "nvrtcGetPTXSize");
+        *(void **)&s_compiler.ptx = platform_device_entry(library, "nvrtcGetPTX");
+        *(void **)&s_compiler.log_size = platform_device_entry(library, "nvrtcGetProgramLogSize");
+        *(void **)&s_compiler.log = platform_device_entry(library, "nvrtcGetProgramLog");
+        *(void **)&s_compiler.destroy = platform_device_entry(library, "nvrtcDestroyProgram");
+        s_compiler_open = (version != NULL) && (s_compiler.create != NULL) && (s_compiler.compile != NULL) &&
+                          (s_compiler.cubin_size != NULL) && (s_compiler.cubin != NULL) &&
+                          (s_compiler.ltoir_size != NULL) && (s_compiler.ltoir != NULL) &&
+                          (s_compiler.log_size != NULL) && (s_compiler.log != NULL) && (s_compiler.destroy != NULL) &&
+                          (version(&s_compiler.major, &s_compiler.minor) == PLATFORM_DEVICE_COMPILER_DONE);
+    }
+    return (s_compiler_open != 0) ? &s_compiler : NULL;
+}
+
+// the address of one call of nvJitLink by its versioned name, __nvJitLink<call>_<major>_<minor> of the toolkit of the
+// build, or NULL
+static void *platform_device_linker_entry(void *library, const char *call)
+{
+    char name[64];
+    VerbaLinea line = mmgr_line_over(name, sizeof(name));
+    mmgr_line_put(&line, "__nvJitLink");
+    mmgr_line_put(&line, call);
+    mmgr_line_put(&line, "_");
+    mmgr_line_decimal_signed(&line, PLATFORM_DEVICE_TOOLKIT_MAJOR);
+    mmgr_line_put(&line, "_");
+    mmgr_line_decimal_signed(&line, PLATFORM_DEVICE_TOOLKIT_MINOR);
+    (void)mmgr_line_finish(&line);
+    return platform_device_entry(library, name);
+}
+
+extern "C" const PlatformDeviceLinker *platform_device_linker_opened(void)
+{
+    if (s_linker_tried == 0)
+    {
+        s_linker_tried = 1;
+        void *const library = platform_device_toolkit_opened("nvJitLink_", "nvJitLink");
+        if (library == NULL)
+        {
+            platform_device_noted("the linker of the device, nvJitLink, is not there ", 0ULL, "\n");
+            return NULL;
+        }
+        // the address of each entry point is the function that nvJitLink exports under that name, which takes what
+        // its member allows. The platform turns an object pointer into a function pointer here and nowhere else
+        *(void **)&s_linker.create = platform_device_linker_entry(library, "Create");
+        *(void **)&s_linker.add = platform_device_linker_entry(library, "AddData");
+        *(void **)&s_linker.complete = platform_device_linker_entry(library, "Complete");
+        *(void **)&s_linker.cubin_size = platform_device_linker_entry(library, "GetLinkedCubinSize");
+        *(void **)&s_linker.cubin = platform_device_linker_entry(library, "GetLinkedCubin");
+        *(void **)&s_linker.log_size = platform_device_linker_entry(library, "GetErrorLogSize");
+        *(void **)&s_linker.log = platform_device_linker_entry(library, "GetErrorLog");
+        *(void **)&s_linker.destroy = platform_device_linker_entry(library, "Destroy");
+        s_linker_open = (s_linker.create != NULL) && (s_linker.add != NULL) && (s_linker.complete != NULL) &&
+                        (s_linker.cubin_size != NULL) && (s_linker.cubin != NULL) && (s_linker.log_size != NULL) &&
+                        (s_linker.log != NULL) && (s_linker.destroy != NULL);
+    }
+    return (s_linker_open != 0) ? &s_linker : NULL;
+}
+
 extern "C" int platform_device_library_loaded(const void *image, void **library)
 {
     *library = NULL;

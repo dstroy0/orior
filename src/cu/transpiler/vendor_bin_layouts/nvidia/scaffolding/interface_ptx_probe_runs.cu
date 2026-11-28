@@ -12,8 +12,10 @@ size_t probe_header(int major, int minor, char *header, size_t room)
 {
     const char question[] = "extern \"C\" __global__ void interface_header(void)\n{\n}\n";
     VerbaLinea lines = mmgr_line_over(header, room);
-    nvrtcProgram program = NULL;
-    if (nvrtcCreateProgram(&program, question, "interface_header.cu", 0, NULL, NULL) != NVRTC_SUCCESS)
+    const PlatformDeviceCompiler *const compiler = platform_device_compiler_opened();
+    void *program = NULL;
+    if ((compiler == NULL) || (compiler->ptx_size == NULL) || (compiler->ptx == NULL) ||
+        compiler->create(&program, question, "interface_header.cu", 0, NULL, NULL) != PLATFORM_DEVICE_COMPILER_DONE)
     {
         return mmgr_line_finish(&lines);
     }
@@ -27,12 +29,12 @@ size_t probe_header(int major, int minor, char *header, size_t room)
     }
     const char *const options[] = {architecture};
     size_t size = 0u;
-    if ((nvrtcCompileProgram(program, 1, options) == NVRTC_SUCCESS) &&
-        (nvrtcGetPTXSize(program, &size) == NVRTC_SUCCESS) && (size > 1u))
+    if ((compiler->compile(program, 1, options) == PLATFORM_DEVICE_COMPILER_DONE) &&
+        (compiler->ptx_size(program, &size) == PLATFORM_DEVICE_COMPILER_DONE) && (size > 1u))
     {
         // the PTX is ephemeral work, given back before the call returns
         char *const ptx = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if ((ptx != NULL) && (nvrtcGetPTX(program, ptx) == NVRTC_SUCCESS))
+        if ((ptx != NULL) && (compiler->ptx(program, ptx) == PLATFORM_DEVICE_COMPILER_DONE))
         {
             ptx[size - 1u] = '\0';
             const char *const wanted[] = {".version ", ".target ", ".address_size "};
@@ -54,7 +56,7 @@ size_t probe_header(int major, int minor, char *header, size_t room)
         }
         platform_cell_released(ptx, platform_place_g_program_owner);
     }
-    nvrtcDestroyProgram(&program);
+    compiler->destroy(&program);
     const size_t length = mmgr_line_finish(&lines);
     return mmgr_line_ok(&lines) ? length : 0u;
 }
@@ -164,8 +166,9 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
         (void)mmgr_line_finish(&buffer_line);
     }
     const char *options[] = {architecture};
-    nvJitLinkHandle handle = NULL;
-    if (nvJitLinkCreate(&handle, 1u, options) != NVJITLINK_SUCCESS)
+    const PlatformDeviceLinker *const linker = platform_device_linker_opened();
+    void *handle = NULL;
+    if ((linker == NULL) || (linker->create(&handle, 1u, options) != PLATFORM_DEVICE_LINKER_DONE))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -179,26 +182,26 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
     const char *const bytes = probe_text(text, &length);
     size_t linked_size = 0u;
     const int linked = (bytes != NULL) &&
-                       (nvJitLinkAddData(handle, NVJITLINK_INPUT_PTX, bytes, (size_t)length + 1u, "interface_probe") ==
-                        NVJITLINK_SUCCESS) &&
-                       (nvJitLinkComplete(handle) == NVJITLINK_SUCCESS) &&
-                       (nvJitLinkGetLinkedCubinSize(handle, &linked_size) == NVJITLINK_SUCCESS) && (linked_size != 0u);
+                       (linker->add(handle, PLATFORM_DEVICE_LINKER_PTX, bytes, (size_t)length + 1u,
+                                    "interface_probe") == PLATFORM_DEVICE_LINKER_DONE) &&
+                       (linker->complete(handle) == PLATFORM_DEVICE_LINKER_DONE) &&
+                       (linker->cubin_size(handle, &linked_size) == PLATFORM_DEVICE_LINKER_DONE) && (linked_size != 0u);
     char *const taken_cell =
         linked ? (char *)platform_cell_taken(linked_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                : NULL;
-    const int taken = (taken_cell != NULL) && (nvJitLinkGetLinkedCubin(handle, taken_cell) == NVJITLINK_SUCCESS);
+    const int taken = (taken_cell != NULL) && (linker->cubin(handle, taken_cell) == PLATFORM_DEVICE_LINKER_DONE);
     if (!taken)
     {
         platform_cell_released(taken_cell, platform_place_g_program_owner);
         size_t log_size = 0u;
         char *log = NULL;
-        if ((nvJitLinkGetErrorLogSize(handle, &log_size) == NVJITLINK_SUCCESS) && (log_size > 1u))
+        if ((linker->log_size(handle, &log_size) == PLATFORM_DEVICE_LINKER_DONE) && (log_size > 1u))
         {
             log = (char *)platform_cell_taken(log_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         }
         if (log != NULL)
         {
-            nvJitLinkGetErrorLog(handle, log);
+            linker->log(handle, log);
             log[log_size - 1u] = '\0';
         }
         {
@@ -215,7 +218,7 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
         *cubin = taken_cell;
         *size = linked_size;
     }
-    nvJitLinkDestroy(&handle);
+    linker->destroy(&handle);
     return taken;
 }
 

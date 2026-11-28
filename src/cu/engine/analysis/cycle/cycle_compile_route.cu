@@ -240,8 +240,13 @@ void cycle_program_release(void *kernel)
 // the target the code generator writes a lane for: the target's hash, its device, the NVRTC loaded, and the prelude
 static TargetInfo cycle_target_info(const CycleTarget *lane_target)
 {
-    return TargetInfo{lane_target->hash,      lane_target->major,     lane_target->minor,
-                      g_cycle_compiler.major, g_cycle_compiler.minor, g_cycle_prelude};
+    const PlatformDeviceCompiler *const compiler = platform_device_compiler_opened();
+    return TargetInfo{lane_target->hash,
+                      lane_target->major,
+                      lane_target->minor,
+                      (compiler != NULL) ? compiler->major : 0,
+                      (compiler != NULL) ? compiler->minor : 0,
+                      g_cycle_prelude};
 }
 
 // Rule (i): a program stored as PTX, routed between its two rulesets by its local frame against the device's stack
@@ -621,7 +626,7 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
     const int known = platform_device_facts_read(&facts);
     const int major = (known != 0) ? (int)facts.major : 0;
     const int minor = (known != 0) ? (int)facts.minor : 0;
-    if (!cycle_compiler_ready() || !cycle_linker_ready() || (known == 0))
+    if ((platform_device_compiler_opened() == NULL) || (platform_device_linker_opened() == NULL) || (known == 0))
     {
         if (report != 0)
         {

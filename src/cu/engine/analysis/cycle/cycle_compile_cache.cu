@@ -121,11 +121,11 @@ static void cycle_log_noted(const char *head, const char *log)
 int cycle_program_compile(const char *source, const char *name, int major, int minor, int lto, int report,
                           CycleImage *image)
 {
-    CycleCompiler *const compiler = &g_cycle_compiler;
+    const PlatformDeviceCompiler *const compiler = platform_device_compiler_opened();
     image->bytes = NULL;
     image->count = 0ULL;
-    nvrtcProgram program = NULL;
-    if (compiler->create(&program, source, name, 0, NULL, NULL) != NVRTC_SUCCESS)
+    void *program = NULL;
+    if ((compiler == NULL) || compiler->create(&program, source, name, 0, NULL, NULL) != PLATFORM_DEVICE_COMPILER_DONE)
     {
         return 0;
     }
@@ -138,29 +138,29 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
         (void)mmgr_line_finish(&buffer_line);
     }
     const char *const options[] = {architecture, "--std=c++17", "--relocatable-device-code=true", "-dlto"};
-    const nvrtcResult compiled = compiler->compile(program, (lto != 0) ? 4 : 3, options);
+    const int compiled = compiler->compile(program, (lto != 0) ? 4 : 3, options);
     size_t size = 0u;
-    const nvrtcResult sized = (lto != 0) ? compiler->ltoir_size(program, &size) : compiler->cubin_size(program, &size);
-    if ((compiled == NVRTC_SUCCESS) && (sized == NVRTC_SUCCESS) && (size != 0u))
+    const int sized = (lto != 0) ? compiler->ltoir_size(program, &size) : compiler->cubin_size(program, &size);
+    if ((compiled == PLATFORM_DEVICE_COMPILER_DONE) && (sized == PLATFORM_DEVICE_COMPILER_DONE) && (size != 0u))
     {
         image->bytes =
             (unsigned char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         // NVRTC writes the image as its own bytes, which a char pointer reads
-        const nvrtcResult taken = (image->bytes == NULL) ? NVRTC_ERROR_OUT_OF_MEMORY
-                                  : (lto != 0)           ? compiler->ltoir(program, (char *)image->bytes)
-                                                         : compiler->cubin(program, (char *)image->bytes);
-        image->count = (taken == NVRTC_SUCCESS) ? size : 0ULL;
-        if (taken != NVRTC_SUCCESS)
+        const int taken = (image->bytes == NULL) ? PLATFORM_DEVICE_COMPILER_OUT_OF_MEMORY
+                          : (lto != 0)           ? compiler->ltoir(program, (char *)image->bytes)
+                                                 : compiler->cubin(program, (char *)image->bytes);
+        image->count = (taken == PLATFORM_DEVICE_COMPILER_DONE) ? size : 0ULL;
+        if (taken != PLATFORM_DEVICE_COMPILER_DONE)
         {
             cycle_image_ended(image);
         }
     }
     size_t log_size = 0u;
-    if ((compiled != NVRTC_SUCCESS) && (report != 0) && (compiler->log_size(program, &log_size) == NVRTC_SUCCESS) &&
-        (log_size > 1u))
+    if ((compiled != PLATFORM_DEVICE_COMPILER_DONE) && (report != 0) &&
+        (compiler->log_size(program, &log_size) == PLATFORM_DEVICE_COMPILER_DONE) && (log_size > 1u))
     {
         char *const log = (char *)platform_cell_taken(log_size, platform_place_g_program_owner, 1);
-        if ((log != NULL) && (compiler->log(program, log) == NVRTC_SUCCESS))
+        if ((log != NULL) && (compiler->log(program, log) == PLATFORM_DEVICE_COMPILER_DONE))
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -185,7 +185,7 @@ int cycle_program_compile(const char *source, const char *name, int major, int m
 int cycle_program_link(const CycleTarget *lane_target, const void *object, unsigned long long count, int lto, int ptx,
                        int report, CycleImage *cubin)
 {
-    CycleLinker *const linker = &g_cycle_linker;
+    const PlatformDeviceLinker *const linker = platform_device_linker_opened();
     cubin->bytes = NULL;
     cubin->count = 0ULL;
     char architecture[32];
@@ -197,33 +197,34 @@ int cycle_program_link(const CycleTarget *lane_target, const void *object, unsig
         (void)mmgr_line_finish(&buffer_line);
     }
     const char *options[] = {architecture, "-lto"};
-    nvJitLinkHandle handle = NULL;
-    if (linker->create(&handle, (lto != 0) ? 2u : 1u, options) != NVJITLINK_SUCCESS)
+    void *handle = NULL;
+    if ((linker == NULL) || linker->create(&handle, (lto != 0) ? 2u : 1u, options) != PLATFORM_DEVICE_LINKER_DONE)
     {
         return 0;
     }
-    const nvJitLinkInputType type = (lto != 0) ? NVJITLINK_INPUT_LTOIR : NVJITLINK_INPUT_CUBIN;
-    const nvJitLinkInputType program_type = (ptx != 0) ? NVJITLINK_INPUT_PTX : type;
+    const int type = (lto != 0) ? PLATFORM_DEVICE_LINKER_LTOIR : PLATFORM_DEVICE_LINKER_CUBIN;
+    const int program_type = (ptx != 0) ? PLATFORM_DEVICE_LINKER_PTX : type;
     size_t size = 0u;
     const int linked =
-        (linker->add(handle, program_type, object, (size_t)count, "cycle_program") == NVJITLINK_SUCCESS) &&
-        (linker->complete(handle) == NVJITLINK_SUCCESS) && (linker->cubin_size(handle, &size) == NVJITLINK_SUCCESS) &&
-        (size != 0u);
+        (linker->add(handle, program_type, object, (size_t)count, "cycle_program") == PLATFORM_DEVICE_LINKER_DONE) &&
+        (linker->complete(handle) == PLATFORM_DEVICE_LINKER_DONE) &&
+        (linker->cubin_size(handle, &size) == PLATFORM_DEVICE_LINKER_DONE) && (size != 0u);
     if (linked)
     {
         cubin->bytes =
             (unsigned char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         cubin->count = size;
-        if ((cubin->bytes == NULL) || (linker->cubin(handle, cubin->bytes) != NVJITLINK_SUCCESS))
+        if ((cubin->bytes == NULL) || (linker->cubin(handle, cubin->bytes) != PLATFORM_DEVICE_LINKER_DONE))
         {
             cycle_image_ended(cubin);
         }
     }
     size_t log_size = 0u;
-    if (!linked && (report != 0) && (linker->log_size(handle, &log_size) == NVJITLINK_SUCCESS) && (log_size > 1u))
+    if (!linked && (report != 0) && (linker->log_size(handle, &log_size) == PLATFORM_DEVICE_LINKER_DONE) &&
+        (log_size > 1u))
     {
         char *const log = (char *)platform_cell_taken(log_size, platform_place_g_program_owner, 1);
-        if ((log != NULL) && (linker->log(handle, log) == NVJITLINK_SUCCESS))
+        if ((log != NULL) && (linker->log(handle, log) == PLATFORM_DEVICE_LINKER_DONE))
         {
             cycle_log_noted("  cycle: nvJitLink errored on a record program:\n", log);
         }
@@ -340,8 +341,8 @@ const char *cycle_ptx_header(int major, int minor, int report)
     header->major = major;
     header->minor = minor;
     header->lines[0] = '\0';
-    CycleCompiler *const compiler = &g_cycle_compiler;
-    if ((compiler->ptx_size == NULL) || (compiler->ptx == NULL))
+    const PlatformDeviceCompiler *const compiler = platform_device_compiler_opened();
+    if ((compiler == NULL) || (compiler->ptx_size == NULL) || (compiler->ptx == NULL))
     {
         return header->lines;
     }
@@ -382,8 +383,9 @@ const char *cycle_ptx_header(int major, int minor, int report)
         }
     }
     cycle_image_ended(&answer);
-    nvrtcProgram program = NULL;
-    if (!found && (compiler->create(&program, question, "cycle_probe.cu", 0, NULL, NULL) == NVRTC_SUCCESS))
+    void *program = NULL;
+    if (!found &&
+        (compiler->create(&program, question, "cycle_probe.cu", 0, NULL, NULL) == PLATFORM_DEVICE_COMPILER_DONE))
     {
         char architecture[48];
         {
@@ -395,11 +397,11 @@ const char *cycle_ptx_header(int major, int minor, int report)
         }
         const char *const options[] = {architecture};
         size_t size = 0u;
-        if ((compiler->compile(program, 1, options) == NVRTC_SUCCESS) &&
-            (compiler->ptx_size(program, &size) == NVRTC_SUCCESS) && (size > 1u))
+        if ((compiler->compile(program, 1, options) == PLATFORM_DEVICE_COMPILER_DONE) &&
+            (compiler->ptx_size(program, &size) == PLATFORM_DEVICE_COMPILER_DONE) && (size > 1u))
         {
             char *const ptx = (char *)platform_cell_taken(size, platform_place_g_program_owner, 1);
-            if ((ptx != NULL) && (compiler->ptx(program, ptx) == NVRTC_SUCCESS))
+            if ((ptx != NULL) && (compiler->ptx(program, ptx) == PLATFORM_DEVICE_COMPILER_DONE))
             {
                 ptx[size - 1u] = '\0';
                 cycle_ptx_header_lines(ptx, header->lines, sizeof(header->lines));

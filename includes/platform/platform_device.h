@@ -255,6 +255,57 @@ extern "C"
     // (Crossing/Reduce.lean). 1, or 0 where `count` is 0, or where the pool or the wait refuses
     PLATFORM_DEVICE_EXPORT int platform_device_most_i32(const int *in, int *out, unsigned long long count);
 
+// The status of a call of the compiler or the linker of the device that did its work. The status of the compiler
+// where the pool refuses a cell
+#define PLATFORM_DEVICE_COMPILER_DONE 0
+#define PLATFORM_DEVICE_COMPILER_OUT_OF_MEMORY 1
+#define PLATFORM_DEVICE_LINKER_DONE 0
+
+// The kinds of input of the linker of the device: a relocatable cubin, the text of PTX, and LTO-IR
+#define PLATFORM_DEVICE_LINKER_CUBIN 1
+#define PLATFORM_DEVICE_LINKER_PTX 2
+#define PLATFORM_DEVICE_LINKER_LTOIR 3
+
+    // The compiler of the device, NVRTC, opened by name once in a process, and its version. Each call answers
+    // PLATFORM_DEVICE_COMPILER_DONE where it did its work. The PTX calls are NULL where this NVRTC has none
+    typedef struct PlatformDeviceCompiler
+    {
+        int major;
+        int minor;
+        int (*create)(void **program, const char *source, const char *name, int headers, const char *const *texts,
+                      const char *const *names);
+        int (*compile)(void *program, int count, const char *const *options);
+        int (*cubin_size)(void *program, size_t *size);
+        int (*cubin)(void *program, char *bytes);
+        int (*ltoir_size)(void *program, size_t *size);
+        int (*ltoir)(void *program, char *bytes);
+        int (*ptx_size)(void *program, size_t *size);
+        int (*ptx)(void *program, char *bytes);
+        int (*log_size)(void *program, size_t *size);
+        int (*log)(void *program, char *bytes);
+        int (*destroy)(void **program);
+    } PlatformDeviceCompiler;
+
+    // The linker of the device, nvJitLink, opened by name once in a process. Each call goes by the versioned name of
+    // the toolkit of the build, and answers PLATFORM_DEVICE_LINKER_DONE where it did its work
+    typedef struct PlatformDeviceLinker
+    {
+        int (*create)(void **handle, unsigned int count, const char **options);
+        int (*add)(void *handle, int kind, const void *bytes, size_t size, const char *name);
+        int (*complete)(void *handle);
+        int (*cubin_size)(void *handle, size_t *size);
+        int (*cubin)(void *handle, void *bytes);
+        int (*log_size)(void *handle, size_t *size);
+        int (*log)(void *handle, char *bytes);
+        int (*destroy)(void **handle);
+    } PlatformDeviceLinker;
+
+    // The compiler of the device, opened at the first call of a process. NULL where the library or a call is not there
+    PLATFORM_DEVICE_EXPORT const PlatformDeviceCompiler *platform_device_compiler_opened(void);
+
+    // The linker of the device, opened at the first call of a process. NULL where the library or a call is not there
+    PLATFORM_DEVICE_EXPORT const PlatformDeviceLinker *platform_device_linker_opened(void);
+
     // The devices that the program reaches written into `*count`: 1 where the pool of the device comes from the system,
     // else 0. The platform runs on one device. The call gives 1
     PLATFORM_DEVICE_EXPORT int platform_device_counted(int *count);

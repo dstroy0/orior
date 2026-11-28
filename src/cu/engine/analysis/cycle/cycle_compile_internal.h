@@ -51,48 +51,6 @@
 
 static_assert(ENGINE_RECORD_MEMBERS_MAX == 3u, "cycle: the compiled program's launch carries three members");
 
-// NVRTC, loaded once a process first compiles
-struct CycleCompiler
-{
-    int tried;
-    int ready;
-    int major;
-    int minor;
-    decltype(&nvrtcCreateProgram) create;
-    decltype(&nvrtcCompileProgram) compile;
-    decltype(&nvrtcGetCUBINSize) cubin_size;
-    decltype(&nvrtcGetCUBIN) cubin;
-    decltype(&nvrtcGetLTOIRSize) ltoir_size;
-    decltype(&nvrtcGetLTOIR) ltoir;
-    // the program reads PTX once in a process, for its header alone (cycle_ptx_header). An NVRTC without it leaves the
-    // lane of every program to the C source
-    decltype(&nvrtcGetPTXSize) ptx_size;
-    decltype(&nvrtcGetPTX) ptx;
-    decltype(&nvrtcGetProgramLogSize) log_size;
-    decltype(&nvrtcGetProgramLog) log;
-    decltype(&nvrtcDestroyProgram) destroy;
-};
-
-extern CycleCompiler g_cycle_compiler;
-
-// nvJitLink, loaded once in a process, at the first link. Each call goes by the versioned name of the header that the
-// build used
-struct CycleLinker
-{
-    int tried;
-    int ready;
-    decltype(&nvJitLinkCreate) create;
-    decltype(&nvJitLinkAddData) add;
-    decltype(&nvJitLinkComplete) complete;
-    decltype(&nvJitLinkGetLinkedCubinSize) cubin_size;
-    decltype(&nvJitLinkGetLinkedCubin) cubin;
-    decltype(&nvJitLinkGetErrorLogSize) log_size;
-    decltype(&nvJitLinkGetErrorLog) log;
-    decltype(&nvJitLinkDestroy) destroy;
-};
-
-extern CycleLinker g_cycle_linker;
-
 // what the program writes a lane for, one device and one type of link, named once in a process. It has the device, and
 // the text that names it with the prelude that a C lane opens with. The first line of each program carries its hash.
 // The program compiles nothing for it. The text of every program holds its own resident (program_unit), and the
@@ -138,10 +96,6 @@ void cycle_image_ended(CycleImage *image);
 const void *cycle_kept(const void *from, unsigned long long count);
 
 int cycle_environment_set(const char *name);
-
-int cycle_compiler_ready(void);
-
-int cycle_linker_ready(void);
 
 // the target's text onto `text`, which the caller began empty
 void cycle_target_source(int major, int minor, int lto, PlatformText *text);

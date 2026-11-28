@@ -27,10 +27,6 @@
 #include "../../../engine/rmc/codegen_device.h"
 
 #include <cuda_runtime.h>
-// the prototypes of NVRTC and nvJitLink only. The program loads both libraries at run time, and a build links nothing
-// beyond them
-#include <nvJitLink.h>
-#include <nvrtc.h>
 
 #include <stdarg.h>
 #include <stdint.h>

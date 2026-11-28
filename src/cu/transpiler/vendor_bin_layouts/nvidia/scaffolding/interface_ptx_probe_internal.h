@@ -31,10 +31,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "ptx_target.h"
 
-#include <cuda_runtime.h>
-#include <nvJitLink.h>
-#include <nvrtc.h>
-
 #include <stddef.h>
 
 #define PROBE_CASES 65536u
