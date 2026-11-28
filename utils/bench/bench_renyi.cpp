@@ -49,6 +49,8 @@
  *          into fused operations. Thus the arithmetic that runs is the arithmetic written.
  */
 
+#include "../../includes/platform/platform.h"
+#include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_load_limit.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -62,11 +64,9 @@
 #endif
 
 #include <math.h>
-#include <random>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <vector>
 
 #include "bench_job_ring.h"
 
@@ -227,15 +227,21 @@ void fill_digest(const Job &job, Source source, uint32_t nonce, uint8_t *digest)
 /** @brief Everything one worker counts, merged into one set at the end. */
 struct Counts
 {
-    std::vector<uint64_t> byte_window; /**< [window][value], 32 by 256. */
-    std::vector<uint64_t> word_window; /**< [window][value], 16 by 65536. */
-    uint64_t leading_zero[257];        /**< How many digests carried exactly k leading zero bits. */
-
-    Counts() : byte_window((size_t)BYTE_WINDOWS * BYTE_BINS, 0u), word_window((size_t)WORD_WINDOWS * WORD_BINS, 0u)
-    {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = leading_zero, .bytes = sizeof(leading_zero), .val = 0);
-    }
+    uint64_t byte_window[(size_t)BYTE_WINDOWS * BYTE_BINS]; /**< [window][value], 32 by 256. */
+    uint64_t word_window[(size_t)WORD_WINDOWS * WORD_BINS]; /**< [window][value], 16 by 65536. */
+    uint64_t leading_zero[257]; /**< How many digests carried exactly k leading zero bits. */
 };
+
+/**
+ * @brief Returns `count` sets of counts, every count zero, in a cell of the temporary tier.
+ *
+ * @param[in] count The sets.
+ * @return          The cell, or null where the pool cannot meet it [RETURNS OWNERSHIP].
+ */
+Counts *counts_taken(size_t count)
+{
+    return (Counts *)platform_cell_cleared(count, sizeof(Counts), platform_place_g_program_owner, 1);
+}
 
 /**
  * @brief Reads a field of bits from the digest, from an arbitrary first bit, with the digest as a ring.
@@ -497,8 +503,7 @@ double predicted_deficit(size_t bins, uint64_t total, const Order &order)
         const double logs = 2.0 * log((double)bins);
         const double expected_peak =
             sqrt(variance) *
-            (sqrt(logs) -
-             ((log(log((double)bins)) + log(4.0 * 3.14159265358979)) / (2.0 * sqrt(logs))));
+            (sqrt(logs) - ((log(log((double)bins)) + log(4.0 * 3.14159265358979)) / (2.0 * sqrt(logs))));
         return log2(1.0 + expected_peak);
     }
 
@@ -715,20 +720,29 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
 {
     const size_t span_total = (size_t)1u << stages;
 
-    std::vector<int32_t> values(span_total, 0);
-    std::mt19937 generator(20260908u);
+    // the values of the test, in a cell of the temporary tier that the test gives back before it returns
+    int32_t *const values =
+        (int32_t *)platform_cell_cleared(span_total, sizeof(int32_t), platform_place_g_program_owner, 1);
+    if (values == nullptr)
+    {
+        printf("  [!] self test: the pool cannot meet 2^%u values\n", stages);
+        return 0;
+    }
+    TableDraw generator;
+    table_draw_seeded(&generator, 20260908u);
     uint64_t marked = 0u;
     for (size_t at = 0u; at < span_total; at += 1u)
     {
-        values[at] = ((generator() & 3u) == 0u) ? 1 : 0;
+        values[at] = ((table_draw_next(&generator) & 3u) == 0u) ? 1 : 0;
         marked += (uint64_t)values[at];
     }
 
-    walsh_transform(values.data(), span_total, stages, workers);
+    walsh_transform(values, span_total, stages, workers);
 
     if ((uint64_t)values[0] != marked)
     {
         printf("  [!] self test: mask zero reads %d against %llu marked\n", values[0], (unsigned long long)marked);
+        platform_cell_released(values, platform_place_g_program_owner);
         return 0;
     }
 
@@ -750,6 +764,7 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     {
         wide_add(&expected, marked);
     }
+    platform_cell_released(values, platform_place_g_program_owner);
     if (wide_same(&energy, &expected) == 0)
     {
         printf("  [!] self test: Parseval fails\n");
@@ -758,7 +773,7 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     if ((uint64_t)largest > marked)
     {
         printf("  [!] self test: a coefficient of %lld exceeds the marked count %llu\n", (long long)largest,
-                    (unsigned long long)marked);
+               (unsigned long long)marked);
         return 0;
     }
     return 1;
@@ -798,7 +813,9 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
     }
     printf("  %-46s %14s\n", "self test, 12 through 26 stages", "passed");
 
-    int32_t *const spectrum = new (std::nothrow) int32_t[bins];
+    // the spectrum, in a cell of the temporary tier that the pass gives back before it returns
+    int32_t *const spectrum =
+        (int32_t *)platform_cell_taken((unsigned long long)bins * sizeof(int32_t), platform_place_g_program_owner, 1);
     if (spectrum == nullptr)
     {
         printf("\n  [!] the allocation failed, so this pass is skipped.\n");
@@ -813,9 +830,9 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
     if (marked >= 2147483647ull)
     {
         printf("\n  [!] the smaller side still holds %llu values, which a signed 32-bit sum\n",
-                    (unsigned long long)marked);
+               (unsigned long long)marked);
         printf("      cannot carry. Skipped instead of wrapped.\n");
-        delete[] spectrum;
+        platform_cell_released(spectrum, platform_place_g_program_owner);
         return;
     }
 
@@ -838,9 +855,9 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
     if (filled != marked)
     {
         printf("\n  [!] the fill wrote %llu ones where %llu were expected, so the array was\n",
-                    (unsigned long long)filled, (unsigned long long)marked);
+               (unsigned long long)filled, (unsigned long long)marked);
         printf("      wrong before any transform touched it. Nothing printed.\n");
-        delete[] spectrum;
+        platform_cell_released(spectrum, platform_place_g_program_owner);
         return;
     }
 
@@ -874,19 +891,19 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
     {
         printf("\n  [!] the transform does not satisfy Parseval, or a coefficient exceeds the\n");
         printf("      marked count, which is impossible for a zero-one indicator. Largest\n");
-        printf("      coefficient %lld against a marked count of %llu. Nothing printed.\n",
-                    (long long)largest_seen, (unsigned long long)marked);
-        delete[] spectrum;
+        printf("      coefficient %lld against a marked count of %llu. Nothing printed.\n", (long long)largest_seen,
+               (unsigned long long)marked);
+        platform_cell_released(spectrum, platform_place_g_program_owner);
         return;
     }
 
     if ((uint64_t)spectrum[0] != marked)
     {
-        printf("\n  [!] the coefficient at mask zero is %lld and the marked count is %llu.\n",
-                    (long long)spectrum[0], (unsigned long long)marked);
+        printf("\n  [!] the coefficient at mask zero is %lld and the marked count is %llu.\n", (long long)spectrum[0],
+               (unsigned long long)marked);
         printf("      Those have to be equal, so the transform is wrong and nothing below\n");
         printf("      it means anything. Not printed.\n");
-        delete[] spectrum;
+        platform_cell_released(spectrum, platform_place_g_program_owner);
         return;
     }
 
@@ -915,20 +932,19 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
     // threshold anybody chose, and the count beside it is what a reader should weigh instead.
     const double logs = 2.0 * log((double)(bins - 1u));
     const double expected_worst =
-        sqrt(logs) -
-        ((log(log((double)(bins - 1u))) + log(4.0 * 3.14159265358979)) / (2.0 * sqrt(logs)));
+        sqrt(logs) - ((log(log((double)(bins - 1u))) + log(4.0 * 3.14159265358979)) / (2.0 * sqrt(logs)));
 
     printf("\n  %-46s %14llu\n", "masks tested, every nonzero one", (unsigned long long)(bins - 1u));
     printf("  %-46s %14.1f\n", "one standard deviation of a coefficient", deviation);
     printf("  %-46s %14.4f\n", "largest coefficient, in deviations", worst);
     printf("  %-46s %14.4f\n", "largest a random arrangement would give", expected_worst);
     printf("  %-46s   %08llx\n", "where the largest sits", (unsigned long long)worst_mask);
-    printf("  %-46s %14llu   expected %10.1f\n", "coefficients beyond five deviations",
-                (unsigned long long)beyond_five, (double)(bins - 1u) * 5.733031e-07);
-    printf("  %-46s %14llu   expected %10.4f\n", "coefficients beyond six deviations",
-                (unsigned long long)beyond_six, (double)(bins - 1u) * 1.973175e-09);
+    printf("  %-46s %14llu   expected %10.1f\n", "coefficients beyond five deviations", (unsigned long long)beyond_five,
+           (double)(bins - 1u) * 5.733031e-07);
+    printf("  %-46s %14llu   expected %10.4f\n", "coefficients beyond six deviations", (unsigned long long)beyond_six,
+           (double)(bins - 1u) * 1.973175e-09);
 
-    delete[] spectrum;
+    platform_cell_released(spectrum, platform_place_g_program_owner);
 }
 
 /**
@@ -952,20 +968,21 @@ void report_family(const char *title, const uint64_t *counts, unsigned windows, 
 
     printf("\n  %s\n", title);
     printf("  windows %u, bins %llu, mean count %.4g, one-window resolution %.3g of the "
-                "deficit\n",
-                windows, (unsigned long long)bins, mean, resolution);
+           "deficit\n",
+           windows, (unsigned long long)bins, mean, resolution);
     printf("  prediction: %s\n", (sparse != 0) ? "Poisson moments, summed here" : "alpha * var(e) / (2 ln 2)");
 
     printf("\n  %5s %16s %16s %12s %12s\n", "order", "mean deficit", "predicted", "ratio", "spread");
     printf("  %5s %16s %16s %12s %12s\n", "-----", "----------------", "----------------", "------------",
-                "------------");
+           "------------");
 
     double average_at[7];
 
     for (unsigned index = 0u; index < 7u; index += 1u)
     {
         const Order &order = ORDERS[index];
-        std::vector<double> per_window((size_t)windows, 0.0);
+        // the deficit of each window; a family holds at most BYTE_WINDOWS of them
+        double per_window[BYTE_WINDOWS] = {0.0};
         double sum = 0.0;
 
         for (unsigned window = 0u; window < windows; window += 1u)
@@ -996,8 +1013,7 @@ void report_family(const char *title, const uint64_t *counts, unsigned windows, 
         // that looks like a finding. Say that nothing is there to compare against.
         if (predicted > 1e-300)
         {
-            printf("  %5s %16.9g %16.9g %12.5f %12.4g\n", order.tag, average, predicted, average / predicted,
-                        spread);
+            printf("  %5s %16.9g %16.9g %12.5f %12.4g\n", order.tag, average, predicted, average / predicted, spread);
         }
         else
         {
@@ -1057,7 +1073,14 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (void *)wide_window, .bytes = (size_t)1u << 32, .val = 0);
     }
 
-    Counts merged;
+    // the counts of every worker merged, in a cell of the temporary tier that the run gives back before it returns
+    Counts *const merged_cell = counts_taken(1u);
+    if (merged_cell == nullptr)
+    {
+        printf("\n  [!] the pool cannot meet the counts of this run, so nothing was counted.\n");
+        return;
+    }
+    Counts &merged = *merged_cell;
     bool counted_on_device = false;
 
 #if BENCH_RENYI_HAS_CUDA
@@ -1074,10 +1097,11 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
 
         // The device fills the same three histograms that the host threads would, and only those.
         // The host code itself reads them for every deficit, prediction and control below.
-        if (renyi_cuda_count(&device_job, (int)source, domain, phase, merged.byte_window.data(),
-                             merged.word_window.data(), merged.leading_zero, (unsigned char *)wide_window) == 0)
+        if (renyi_cuda_count(&device_job, (int)source, domain, phase, merged.byte_window, merged.word_window,
+                             merged.leading_zero, (unsigned char *)wide_window) == 0)
         {
             printf("\n  [!] the device refused this run, so nothing was counted.\n");
+            platform_cell_released(merged_cell, platform_place_g_program_owner);
             return;
         }
         counted_on_device = true;
@@ -1087,8 +1111,15 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
     if (!counted_on_device)
     {
         const unsigned counters = workers;
-        std::vector<Counts> parts((size_t)counters);
-        CountShares shares = {&job, source, domain, phase, counters, parts.data(), wide_words};
+        // the counts of each worker, in a cell of the temporary tier that the merge gives back
+        Counts *const parts = counts_taken(counters);
+        if (parts == nullptr)
+        {
+            printf("\n  [!] the pool cannot meet the counts of %u workers, so nothing was counted.\n", counters);
+            platform_cell_released(merged_cell, platform_place_g_program_owner);
+            return;
+        }
+        CountShares shares = {&job, source, domain, phase, counters, parts, wide_words};
 
         bench_jobs_run(
             [](void *context, unsigned worker) {
@@ -1103,11 +1134,11 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
 
         for (unsigned worker = 0u; worker < counters; worker += 1u)
         {
-            for (size_t slot = 0u; slot < merged.byte_window.size(); slot += 1u)
+            for (size_t slot = 0u; slot < (size_t)BYTE_WINDOWS * BYTE_BINS; slot += 1u)
             {
                 merged.byte_window[slot] += parts[worker].byte_window[slot];
             }
-            for (size_t slot = 0u; slot < merged.word_window.size(); slot += 1u)
+            for (size_t slot = 0u; slot < (size_t)WORD_WINDOWS * WORD_BINS; slot += 1u)
             {
                 merged.word_window[slot] += parts[worker].word_window[slot];
             }
@@ -1116,12 +1147,13 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 merged.leading_zero[bit] += parts[worker].leading_zero[bit];
             }
         }
+        platform_cell_released(parts, platform_place_g_program_owner);
     }
 
     // From here down there is one reporting path, whichever arm did the counting. A device that
     // also computed its own deficits would be failure mode fifteen by construction.
-    report_family("byte windows, all 32 positions", merged.byte_window.data(), BYTE_WINDOWS, BYTE_BINS, domain);
-    report_family("sixteen-bit windows, all 16 positions", merged.word_window.data(), WORD_WINDOWS, WORD_BINS, domain);
+    report_family("byte windows, all 32 positions", merged.byte_window, BYTE_WINDOWS, BYTE_BINS, domain);
+    report_family("sixteen-bit windows, all 16 positions", merged.word_window, WORD_WINDOWS, WORD_BINS, domain);
 
     if (wide_window != nullptr)
     {
@@ -1134,7 +1166,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         // the bins once per order costs seven passes of transcendentals over 2^32. It takes hours
         // to produce the same numbers.
         const unsigned spectrum_span = 256u;
-        std::vector<uint64_t> spectrum(spectrum_span, 0u);
+        uint64_t spectrum[256] = {0u};
         for (size_t bin = 0u; bin < bins; bin += 1u)
         {
             const unsigned count = wide_window[bin];
@@ -1145,8 +1177,9 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             // The last bucket is a catch-all, and its members lose their counts. Thus every statistic
             // below would be wrong by an unknown amount. Say so, and do not print them.
             printf("\n  [!] %llu bins carry %u or more preimages, which the spectrum cannot\n",
-                        (unsigned long long)spectrum[spectrum_span - 1u], spectrum_span - 1u);
+                   (unsigned long long)spectrum[spectrum_span - 1u], spectrum_span - 1u);
             printf("      represent. The figures below would be wrong and are not printed.\n");
+            platform_cell_released(merged_cell, platform_place_g_program_owner);
             return;
         }
 
@@ -1164,11 +1197,11 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             }
             const double predicted = (double)weight * (double)bins;
             printf("  %6u %20llu %20.6g %12.6f\n", count, (unsigned long long)spectrum[count], predicted,
-                        (double)spectrum[count] / predicted);
+                   (double)spectrum[count] / predicted);
         }
 
         printf("\n  values never reached : %llu of %llu, a fraction of %.9f\n", (unsigned long long)spectrum[0],
-                    (unsigned long long)bins, (double)spectrum[0] / (double)bins);
+               (unsigned long long)bins, (double)spectrum[0] / (double)bins);
         printf("  a random function is unreachable on 1/e = %.9f of its range\n", exp(-1.0));
 
         printf("\n  Renyi profile of that window\n");
@@ -1212,8 +1245,8 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             }
             else
             {
-                measured = (double)(log1p(accumulated / (long double)bins) / log(2.0L) /
-                                    (long double)(order.alpha - 1.0));
+                measured =
+                    (double)(log1p(accumulated / (long double)bins) / log(2.0L) / (long double)(order.alpha - 1.0));
             }
 
             const double predicted = predicted_deficit_sparse(bins, domain, order);
@@ -1246,7 +1279,9 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             const unsigned PAIR_LEFT[6] = {0u, 0u, 0u, 1u, 1u, 2u};
             const unsigned PAIR_RIGHT[6] = {1u, 2u, 3u, 2u, 3u, 3u};
 
-            std::vector<int64_t> pair_counts((size_t)PAIR_COUNT * PAIR_BINS, 0);
+            // the counts of each pair of bytes, static for their size; one run reads them at a time
+            static int64_t pair_counts[(size_t)6u * 65536u];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = pair_counts, .bytes = sizeof(pair_counts), .val = 0);
             uint64_t hole_total = 0u;
 
             for (size_t bin = 0u; bin < bins; bin += 1u)
@@ -1320,7 +1355,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             printf("  %-46s %14.4f\n", "largest coefficient, in deviations", worst);
             printf("  %-46s %14u\n", "coefficients beyond five deviations", beyond_five);
             printf("  %-46s   bytes %u,%u mask %04x\n", "where the largest sits", PAIR_LEFT[worst_pair],
-                        PAIR_RIGHT[worst_pair], worst_mask);
+                   PAIR_RIGHT[worst_pair], worst_mask);
             // -------------------------------------------------------------------------------
             // A look at the holes, and not only a test of them.
             //
@@ -1387,7 +1422,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 printf("  random gives geometric gaps, so each bucket has an exact expectation.\n");
                 printf("\n  %10s %20s %20s %12s\n", "gap", "observed", "expected", "ratio");
                 printf("  %10s %20s %20s %12s\n", "----------", "--------------------", "--------------------",
-                            "------------");
+                       "------------");
 
                 for (unsigned slot = 0u; slot < 12u; slot += 1u)
                 {
@@ -1396,8 +1431,8 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                     const double high = pow(2.0, (double)slot + 1.0);
                     const double expected =
                         (double)hole_total * (pow(1.0 - rate, low - 1.0) - pow(1.0 - rate, high - 1.0));
-                    printf("  %10.0f %20llu %20.6g %12.6f\n", low, (unsigned long long)gap_histogram[slot],
-                                expected, (expected > 0.0) ? ((double)gap_histogram[slot] / expected) : 0.0);
+                    printf("  %10.0f %20llu %20.6g %12.6f\n", low, (unsigned long long)gap_histogram[slot], expected,
+                           (expected > 0.0) ? ((double)gap_histogram[slot] / expected) : 0.0);
                 }
 
                 // Runs are the other non-linear reading, and the prediction is exact. The longest
@@ -1407,9 +1442,9 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 const double gap_run_expected = log((double)bins * rate) / log(1.0 / (1.0 - rate));
 
                 printf("\n  %-40s %12llu   expected %8.2f\n", "longest run of holes",
-                            (unsigned long long)longest_hole_run, hole_run_expected);
+                       (unsigned long long)longest_hole_run, hole_run_expected);
                 printf("  %-40s %12llu   expected %8.2f\n", "longest run of reached values",
-                            (unsigned long long)longest_gap_run, gap_run_expected);
+                       (unsigned long long)longest_gap_run, gap_run_expected);
 
                 printf("\n  the first eight holes, printed instead of summarised :");
                 for (unsigned at = 0u; at < first_seen; at += 1u)
@@ -1455,12 +1490,12 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
 
                 printf("\n  How the counts flow around a hole, in every single-bit direction\n");
                 printf("\n  c(v) against c(v xor d) over all %llu values, using the whole count\n",
-                            (unsigned long long)bins);
+                       (unsigned long long)bins);
                 printf("  instead of the hole indicator. A random function correlates at zero\n");
                 printf("  in every direction. Mean count %.6f, variance %.6f.\n", mean_count, variance);
                 printf("\n  %10s %18s %14s %14s\n", "direction", "correlation", "in sigma", "verdict");
                 printf("  %10s %18s %14s %14s\n", "----------", "------------------", "--------------",
-                            "--------------");
+                       "--------------");
 
                 // The pass counts each pair once from each end. Thus the estimator sees 2^32 pairs,
                 // and its standard error is one over the square root of that.
@@ -1472,10 +1507,10 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 // of them cannot exceed 2^48. Thus a uint64 holds the sum exactly, and this
                 // statistic has no rounding anywhere. Floating point here would be both slower and
                 // less exact.
-                std::vector<uint64_t> joint_by_direction(32u, 0u);
+                uint64_t joint_by_direction[32] = {0u};
                 {
                     const unsigned flow_workers = (workers < 32u) ? workers : 32u;
-                    FlowShares shares = {wide_window, block_count, block_span, joint_by_direction.data(), flow_workers};
+                    FlowShares shares = {wide_window, block_count, block_span, joint_by_direction, flow_workers};
                     bench_jobs_run(
                         [](void *context, unsigned slice) {
                             const FlowShares *const flow = (const FlowShares *)context;
@@ -1524,12 +1559,12 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                     if ((bit < 4u) || (fabs(sigma) > 4.0))
                     {
                         printf("  %10llu %18.9f %14.3f %14s\n", (unsigned long long)direction, correlation, sigma,
-                                    (fabs(sigma) > 4.0) ? "LOOK" : "flat");
+                               (fabs(sigma) > 4.0) ? "LOOK" : "flat");
                     }
                 }
 
                 printf("\n  %-44s bit %u at %.3f sigma\n", "strongest of the 32 directions", worst_direction,
-                            worst_flow);
+                       worst_flow);
                 printf("  The largest of 32 standard normals sits near 2.2, a reading\n");
                 printf("  under about 3 is the absence of flow instead of a failure to look.\n");
                 printf("  Directions are printed only where they are the first four or where\n");
@@ -1546,22 +1581,22 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
 
         printf("\n  Arikan: expected guesses at most (2^H_{1/2} + 1)/2, so the measured\n");
         printf("  order one half deficit is worth a factor of %.6f off a blind search of\n", pow(2.0, [&]() {
-                        // ORDERS[1] is order one half. The code goes through deficit_term, and does
-                        // not write the sum again. A second copy of the same arithmetic can put a
-                        // wrong Shannon figure in the table above.
-                        long double accumulated = 0.0L;
-                        for (unsigned count = 0u; count < spectrum_span; count += 1u)
-                        {
-                            if (spectrum[count] == 0u)
-                            {
-                                continue;
-                            }
-                            const long double deviation = ((long double)count - (long double)mean) / (long double)mean;
-                            accumulated += (long double)spectrum[count] *
-                                           deficit_term(ORDERS[1], deviation, (count == 0u) ? 1 : 0);
-                        }
-                        return (double)(log1p(accumulated / (long double)bins) / log(2.0L) / -0.5L);
-                    }()));
+                   // ORDERS[1] is order one half. The code goes through deficit_term, and does
+                   // not write the sum again. A second copy of the same arithmetic can put a
+                   // wrong Shannon figure in the table above.
+                   long double accumulated = 0.0L;
+                   for (unsigned count = 0u; count < spectrum_span; count += 1u)
+                   {
+                       if (spectrum[count] == 0u)
+                       {
+                           continue;
+                       }
+                       const long double deviation = ((long double)count - (long double)mean) / (long double)mean;
+                       accumulated +=
+                           (long double)spectrum[count] * deficit_term(ORDERS[1], deviation, (count == 0u) ? 1 : 0);
+                   }
+                   return (double)(log1p(accumulated / (long double)bins) / log(2.0L) / -0.5L);
+               }()));
         printf("  this window's output. That is the whole of what the non-uniformity buys,\n");
         printf("  and it buys it against guessing the output, which is not what mining does.\n");
     }
@@ -1582,7 +1617,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         }
         const double expected = (double)domain * pow(2.0, -(double)bits);
         printf("  %6u %20llu %20.6g %12.6g\n", bits, (unsigned long long)at_least, expected,
-                    (double)at_least / expected);
+               (double)at_least / expected);
     }
 
     if (source == SOURCE_SHA256D)
@@ -1604,11 +1639,18 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         printf("  header alone. It is the strongest external check available here, and it\n");
         printf("  is worth more than the rows below it, which are ordinary statistics.\n");
     }
+    platform_cell_released(merged_cell, platform_place_g_program_owner);
 }
 
 } // namespace
 
-int main(int argc, char **argv)
+/**
+ * @brief The pool of the program. It holds the 32-bit window of four gigabytes and the full spectrum of sixteen. The
+ *        counts of the workers and the room of the self test go beside them.
+ */
+extern "C" const unsigned long long g_program_pool_bytes = 1ull << 35u;
+
+int program_main(int argc, char **argv)
 {
     const unsigned domain_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 32u;
     const int with_holes = (argc > 2) ? atoi(argv[2]) : 1;
@@ -1682,8 +1724,8 @@ int main(int argc, char **argv)
         const size_t given = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = supplied, .cap = ~(size_t)0);
         if (given != ((size_t)BITCOIN_HEADER_BYTES * 2u))
         {
-            printf("\n  [!] a supplied header must be exactly %u hex characters, not %zu.\n",
-                        BITCOIN_HEADER_BYTES * 2u, given);
+            printf("\n  [!] a supplied header must be exactly %u hex characters, not %zu.\n", BITCOIN_HEADER_BYTES * 2u,
+                   given);
             return 1;
         }
         for (unsigned at = 0u; at < BITCOIN_HEADER_BYTES; at += 1u)
@@ -1727,7 +1769,8 @@ int main(int argc, char **argv)
     if ((with_holes != 0) && (domain_bits >= 24u))
     {
         // 2^30 words, four byte counters to each word, one counter to each 32-bit value
-        wide_window = new (std::nothrow) embed_atomic_u32[(size_t)1u << 30];
+        wide_window = (embed_atomic_u32 *)platform_cell_taken((unsigned long long)sizeof(embed_atomic_u32) << 30u,
+                                                              platform_place_g_program_owner, 1);
         if (wide_window == nullptr)
         {
             printf("\n  [!] four gigabytes unavailable, the 32-bit window is skipped\n");
@@ -1762,7 +1805,7 @@ int main(int argc, char **argv)
     run_source("SHA256d over the whole header, the whole nonce domain enumerated", job, SOURCE_SHA256D, domain, workers,
                phase, on_device, wide_window);
 
-    delete[] wide_window;
+    platform_cell_released(wide_window, platform_place_g_program_owner);
 
     printf("\n================================================================\n");
     printf("  Reading it\n");
