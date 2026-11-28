@@ -20,15 +20,16 @@
  *       the boundary of the engine's applicability on this domain, expressed as a number.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_seed.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -58,9 +59,9 @@ unsigned state_distance(const Sha256State *left, const Sha256State *right)
  * @param[in]  rounds How many rounds.
  * @param[out] state  Where the result lands [BORROWS].
  */
-void evaluate(uint32_t nonce, unsigned rounds, Sha256State *state)
+void evaluate(embed_u32 nonce, unsigned rounds, Sha256State *state)
 {
-    uint32_t block[SHA256_BLOCK_WORDS];
+    embed_u32 block[SHA256_BLOCK_WORDS];
 
     sha256_state_init(state);
     block[0] = 0xc7f5d74du;
@@ -79,18 +80,25 @@ void evaluate(uint32_t nonce, unsigned rounds, Sha256State *state)
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  Does closeness imply closeness? The engine's premise, measured\n");
-    printf("================================================================\n");
-    printf("\n  The premise: know a corpus completely and everything close to it is true.\n");
-    printf("  Operationally that requires closeness in the input to survive into the output,\n");
-    printf("  because a representation where it does not carries no neighbourhoods and there\n");
-    printf("  is nothing for a sift to generalise across.\n");
-    printf("\n  Correlation between input distance and output distance, over 200,000 pairs at\n");
-    printf("  each round count. Pairs are drawn at every input distance from 1 to 32 so the\n");
-    printf("  correlation has a range to work with.\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Does closeness imply closeness? The engine's premise, measured\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The premise: know a corpus completely and everything close to it is true.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  Operationally that requires closeness in the input to survive into the output,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  because a representation where it does not carries no neighbourhoods and there\n");
+    mmgr_line_put(platform_line_out(), "  is nothing for a sift to generalise across.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Correlation between input distance and output distance, over 200,000 pairs at\n");
+    mmgr_line_put(platform_line_out(),
+                  "  each round count. Pairs are drawn at every input distance from 1 to 32 so the\n");
+    mmgr_line_put(platform_line_out(), "  correlation has a range to work with.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, bench_seed(20260908u));
@@ -106,15 +114,17 @@ int main()
     // reads it across all 256 output bits. It takes the difference from the whole, and does not
     // assemble it from parts.
     // -------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The whole function\n");
-    printf("================================================================\n");
-    printf("\n  Full SHA256d over the complete 80-byte header, all 128 rounds, and the whole\n");
-    printf("  256-bit digest read instead of a projection of it. The difference is taken\n");
-    printf("  from the whole, which is the natural direction.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The whole function\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Full SHA256d over the complete 80-byte header, all 128 rounds, and the whole\n");
+    mmgr_line_put(platform_line_out(),
+                  "  256-bit digest read instead of a projection of it. The difference is taken\n");
+    mmgr_line_put(platform_line_out(), "  from the whole, which is the natural direction.\n");
 
     {
-        const uint8_t base_header[80] = {
+        const embed_u8 base_header[80] = {
             0x01, 0x00, 0x00, 0x00, 0x81, 0xcd, 0x02, 0xab, 0x7e, 0x56, 0x9e, 0x8b, 0xcd, 0x93, 0x17, 0xe2,
             0xfe, 0x99, 0xf2, 0xde, 0x44, 0xd4, 0x9a, 0xb2, 0xb8, 0x85, 0x1b, 0xa4, 0xa3, 0x08, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0xe3, 0x20, 0xb6, 0xc2, 0xff, 0xfc, 0x8d, 0x75, 0x04, 0x23, 0xdb, 0x8b,
@@ -130,14 +140,14 @@ int main()
 
         for (unsigned trial = 0u; trial < pairs; trial += 1u)
         {
-            uint8_t left_header[80];
-            uint8_t right_header[80];
+            embed_u8 left_header[80];
+            embed_u8 right_header[80];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left_header, .src = base_header, .bytes = sizeof(left_header));
 
             // Vary the whole header, and not only one field. Any of the 640 bits may move.
             for (unsigned scatter = 0u; scatter < 8u; scatter += 1u)
             {
-                left_header[table_draw_next(&generator) % 80u] = (uint8_t)table_draw_next(&generator);
+                left_header[table_draw_next(&generator) % 80u] = (embed_u8)table_draw_next(&generator);
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = right_header, .src = left_header, .bytes = sizeof(right_header));
 
@@ -145,12 +155,12 @@ int main()
             // back. That produces an identical pair, and an output distance of zero that reads as
             // a collision.
             const unsigned wanted = 1u + (table_draw_next(&generator) % 64u);
-            uint8_t touched[80] = {0};
+            embed_u8 touched[80] = {0};
             unsigned placed = 0u;
             while (placed < wanted)
             {
                 const unsigned position = table_draw_next(&generator) % 640u;
-                const uint8_t bit = (uint8_t)(1u << (position % 8u));
+                const embed_u8 bit = (embed_u8)(1u << (position % 8u));
 
                 if ((touched[position / 8u] & bit) == 0u)
                 {
@@ -166,8 +176,8 @@ int main()
                 in_distance += (unsigned)__builtin_popcount((unsigned)(left_header[at] ^ right_header[at]));
             }
 
-            uint8_t left_digest[32];
-            uint8_t right_digest[32];
+            embed_u8 left_digest[32];
+            embed_u8 right_digest[32];
             sha256_double_hash(left_header, sizeof(left_header), left_digest);
             sha256_double_hash(right_header, sizeof(right_header), right_digest);
 
@@ -187,30 +197,66 @@ int main()
 
         const double count = (double)pairs;
         const double covariance = (sum_product / count) - ((sum_in / count) * (sum_out / count));
-        const double spread_in = sqrt((sum_in_squared / count) - ((sum_in / count) * (sum_in / count)));
-        const double spread_out = sqrt((sum_out_squared / count) - ((sum_out / count) * (sum_out / count)));
+        const double spread_in = arith_root((sum_in_squared / count) - ((sum_in / count) * (sum_in / count)));
+        const double spread_out = arith_root((sum_out_squared / count) - ((sum_out / count) * (sum_out / count)));
         const double correlation = covariance / (spread_in * spread_out);
 
-        printf("\n  pairs                       : %u, whole header varied, whole digest read\n", pairs);
-        printf("  mean input distance         : %.2f bits of 640\n", sum_in / count);
-        printf("  mean output distance        : %.2f bits of 256\n", sum_out / count);
-        printf("  smallest output distance    : %u bits\n", lowest_out);
-        printf("  correlation, input to output: %+.6f\n", correlation);
-        printf("  in standard errors          : %+.2f\n", correlation * sqrt(count));
-        printf("\n  An input pair one bit apart and an input pair sixty-four bits apart produce\n");
-        printf("  output pairs the same distance apart. The smallest output distance seen over\n");
-        printf("  %u pairs is %u bits, against 128 expected, so nothing came close to\n", pairs, lowest_out);
-        printf("  anything. On the whole function there are no neighbourhoods at all.\n");
+        mmgr_line_put(platform_line_out(), "\n  pairs                       : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(pairs), 1u);
+        mmgr_line_put(platform_line_out(), ", whole header varied, whole digest read\n");
+        mmgr_line_put(platform_line_out(), "  mean input distance         : ");
+        mmgr_line_fixed(platform_line_out(), (double)(sum_in / count), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " bits of 640\n");
+        mmgr_line_put(platform_line_out(), "  mean output distance        : ");
+        mmgr_line_fixed(platform_line_out(), (double)(sum_out / count), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " bits of 256\n");
+        mmgr_line_put(platform_line_out(), "  smallest output distance    : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(lowest_out), 1u);
+        mmgr_line_put(platform_line_out(), " bits\n");
+        mmgr_line_put(platform_line_out(), "  correlation, input to output: ");
+        mmgr_line_fixed(platform_line_out(), (double)(correlation), 6u, 0u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  in standard errors          : ");
+        mmgr_line_fixed(platform_line_out(), (double)(correlation * arith_root(count)), 2u, 0u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  An input pair one bit apart and an input pair sixty-four bits apart produce\n");
+        mmgr_line_put(platform_line_out(),
+                      "  output pairs the same distance apart. The smallest output distance seen over\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(pairs), 1u);
+        mmgr_line_put(platform_line_out(), " pairs is ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(lowest_out), 1u);
+        mmgr_line_put(platform_line_out(), " bits, against 128 expected, so nothing came close to\n");
+        mmgr_line_put(platform_line_out(), "  anything. On the whole function there are no neighbourhoods at all.\n");
     }
 
-    printf("\n================================================================\n");
-    printf("  The partial view, and where the premise actually dies\n");
-    printf("================================================================\n");
-    printf("\n  Reduced rounds are a partial and are labeled as one. They are useful for a\n");
-    printf("  single purpose: locating the round at which the whole stops carrying closeness.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The partial view, and where the premise actually dies\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Reduced rounds are a partial and are labeled as one. They are useful for a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  single purpose: locating the round at which the whole stops carrying closeness.\n");
 
-    printf("\n  %8s %16s %18s %18s\n", "rounds", "correlation", "mean out distance", "premise holds");
-    printf("  %8s %16s %18s %18s\n", "--------", "----------------", "------------------", "------------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "correlation", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "mean out distance", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "premise holds", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     const auto started = embed_clock_ns();
     unsigned last_holding = 0u;
@@ -226,14 +272,14 @@ int main()
 
         for (unsigned trial = 0u; trial < pairs; trial += 1u)
         {
-            const uint32_t base = table_draw_next(&generator);
+            const embed_u32 base = table_draw_next(&generator);
             // Draw an input distance uniformly. Thus the correlation covers more than one distance.
             const unsigned wanted = 1u + (table_draw_next(&generator) % 32u);
-            uint32_t moved = base;
+            embed_u32 moved = base;
             unsigned placed = 0u;
             while (placed < wanted)
             {
-                const uint32_t bit = 1u << (table_draw_next(&generator) % 32u);
+                const embed_u32 bit = 1u << (table_draw_next(&generator) % 32u);
                 if ((moved & bit) == (base & bit))
                 {
                     moved ^= bit;
@@ -258,8 +304,8 @@ int main()
 
         const double count = (double)pairs;
         const double covariance = (sum_product / count) - ((sum_in / count) * (sum_out / count));
-        const double spread_in = sqrt((sum_in_squared / count) - ((sum_in / count) * (sum_in / count)));
-        const double spread_out = sqrt((sum_out_squared / count) - ((sum_out / count) * (sum_out / count)));
+        const double spread_in = arith_root((sum_in_squared / count) - ((sum_in / count) * (sum_in / count)));
+        const double spread_out = arith_root((sum_out_squared / count) - ((sum_out / count) * (sum_out / count)));
         const double correlation =
             ((spread_in > 0.0) && (spread_out > 0.0)) ? (covariance / (spread_in * spread_out)) : 0.0;
 
@@ -267,36 +313,56 @@ int main()
         // the output never moves are a separate case. Do not label them as a measured absence.
         // The nonce sits at schedule word three, and does not reach the state until round three.
         // Thus those rows report that the input did not arrive yet.
-        const double score = correlation * sqrt(count);
+        const double score = correlation * arith_root(count);
         const bool arrived = ((sum_out / count) > 0.0);
-        const bool holds = arrived && (fabs(score) > 10.0);
+        const bool holds = arrived && (arith_abs(score) > 10.0);
         if (holds)
         {
             last_holding = rounds;
         }
 
-        printf("  %8u %16.6f %18.2f %18s\n", rounds, correlation, sum_out / count,
-               arrived ? (holds ? "yes" : "no") : "input absent");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(correlation), 6u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(sum_out / count), 2u, 18u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), arrived ? (holds ? "yes" : "no") : "input absent", 18u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     const auto finished = embed_clock_ns();
 
-    printf("\n================================================================\n");
-    printf("  Reading it\n");
-    printf("================================================================\n");
-    printf("\n  The premise holds through round %u and not past it.\n", last_holding);
-    printf("\n  Below that boundary the domain has neighbourhoods, closeness carries, and the\n");
-    printf("  engine's construction applies exactly as it does to a language corpus. Above it\n");
-    printf("  the correlation is gone and there is no manifold left to generalise across.\n");
-    printf("\n  A header hash runs 128 rounds. So the engine's premise is true of SHA-256 for\n");
-    printf("  the first few percent of the computation and false for the rest, and every\n");
-    printf("  negative result in this tree is a consequence of that single fact instead of\n");
-    printf("  an independent finding.\n");
-    printf("\n  This is not a defect in the engine. It is a statement about where the engine\n");
-    printf("  applies. The domains it was built for, language and crystal boundaries and\n");
-    printf("  protein constructs, all carry the premise. This one had it removed on purpose,\n");
-    printf("  and the avalanche criterion is the name of the removal.\n");
-    printf("\n  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Reading it\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  The premise holds through round ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(last_holding), 1u);
+    mmgr_line_put(platform_line_out(), " and not past it.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Below that boundary the domain has neighbourhoods, closeness carries, and the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  engine's construction applies exactly as it does to a language corpus. Above it\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the correlation is gone and there is no manifold left to generalise across.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A header hash runs 128 rounds. So the engine's premise is true of SHA-256 for\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the first few percent of the computation and false for the rest, and every\n");
+    mmgr_line_put(platform_line_out(),
+                  "  negative result in this tree is a consequence of that single fact instead of\n");
+    mmgr_line_put(platform_line_out(), "  an independent finding.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  This is not a defect in the engine. It is a statement about where the engine\n");
+    mmgr_line_put(platform_line_out(),
+                  "  applies. The domains it was built for, language and crystal boundaries and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  protein constructs, all carry the premise. This one had it removed on purpose,\n");
+    mmgr_line_put(platform_line_out(), "  and the avalanche criterion is the name of the removal.\n");
+    mmgr_line_put(platform_line_out(), "\n  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

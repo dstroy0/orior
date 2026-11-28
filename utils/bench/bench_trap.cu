@@ -26,9 +26,11 @@
 
 #include <cuda_runtime.h>
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
+#include "verba_scribo/verba_linea.h"
 
 namespace
 {
@@ -37,7 +39,7 @@ namespace
 const unsigned WINNING_ZEROS = 16u;
 
 /** @brief The standard's round constants. */
-__constant__ uint32_t d_constant[64] = {
+__constant__ embed_u32 d_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -48,20 +50,20 @@ __constant__ uint32_t d_constant[64] = {
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
 /** @brief The standard's initial chaining value. */
-__constant__ uint32_t d_start[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-                                    0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+__constant__ embed_u32 d_start[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+                                     0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
 
-__device__ __forceinline__ uint32_t turn(uint32_t value, uint32_t by)
+__device__ __forceinline__ embed_u32 turn(embed_u32 value, embed_u32 by)
 {
     return __funnelshift_r(value, value, by);
 }
 
-__device__ __forceinline__ uint32_t small_zero(uint32_t value)
+__device__ __forceinline__ embed_u32 small_zero(embed_u32 value)
 {
     return turn(value, 7u) ^ turn(value, 18u) ^ (value >> 3u);
 }
 
-__device__ __forceinline__ uint32_t small_one(uint32_t value)
+__device__ __forceinline__ embed_u32 small_one(embed_u32 value)
 {
     return turn(value, 17u) ^ turn(value, 19u) ^ (value >> 10u);
 }
@@ -69,11 +71,11 @@ __device__ __forceinline__ uint32_t small_one(uint32_t value)
 #define TRAP_ROUND(a_, b_, c_, d_, e_, f_, g_, h_, round_, word_)                                                      \
     do                                                                                                                 \
     {                                                                                                                  \
-        const uint32_t high = turn(e_, 6u) ^ turn(e_, 11u) ^ turn(e_, 25u);                                            \
-        const uint32_t choose = g_ ^ (e_ & (f_ ^ g_));                                                                 \
-        const uint32_t one = h_ + high + choose + d_constant[round_] + (word_);                                        \
-        const uint32_t low = turn(a_, 2u) ^ turn(a_, 13u) ^ turn(a_, 22u);                                             \
-        const uint32_t many = (a_ & b_) | (c_ & (a_ ^ b_));                                                            \
+        const embed_u32 high = turn(e_, 6u) ^ turn(e_, 11u) ^ turn(e_, 25u);                                           \
+        const embed_u32 choose = g_ ^ (e_ & (f_ ^ g_));                                                                \
+        const embed_u32 one = h_ + high + choose + d_constant[round_] + (word_);                                       \
+        const embed_u32 low = turn(a_, 2u) ^ turn(a_, 13u) ^ turn(a_, 22u);                                            \
+        const embed_u32 many = (a_ & b_) | (c_ & (a_ ^ b_));                                                           \
         h_ = g_;                                                                                                       \
         g_ = f_;                                                                                                       \
         f_ = e_;                                                                                                       \
@@ -98,10 +100,10 @@ __device__ __forceinline__ uint32_t small_one(uint32_t value)
  * @note The photograph is of the second block, because the test reads its output. A correlation in
  *       the first block would have to survive the second to be usable.
  */
-__global__ void look_for_the_trap(const uint32_t *midstate, const uint32_t *tail, uint32_t nonces, unsigned watch,
+__global__ void look_for_the_trap(const embed_u32 *midstate, const embed_u32 *tail, embed_u32 nonces, unsigned watch,
                                   unsigned long long *ones_all, unsigned long long *ones_win,
-                                  unsigned long long *winners, unsigned long long *walked, uint32_t *winner_photos,
-                                  uint32_t *control_photos, unsigned *kept_winners, unsigned *kept_control,
+                                  unsigned long long *winners, unsigned long long *walked, embed_u32 *winner_photos,
+                                  embed_u32 *control_photos, unsigned *kept_winners, unsigned *kept_control,
                                   unsigned keep_limit)
 {
     __shared__ unsigned long long tally_all[256];
@@ -113,13 +115,13 @@ __global__ void look_for_the_trap(const uint32_t *midstate, const uint32_t *tail
     }
     __syncthreads();
 
-    const uint32_t stride = gridDim.x * blockDim.x;
+    const embed_u32 stride = gridDim.x * blockDim.x;
     unsigned long long seen = 0u;
     unsigned long long won = 0u;
 
-    for (uint32_t index = (blockIdx.x * blockDim.x) + threadIdx.x; index < nonces; index += stride)
+    for (embed_u32 index = (blockIdx.x * blockDim.x) + threadIdx.x; index < nonces; index += stride)
     {
-        uint32_t schedule[64];
+        embed_u32 schedule[64];
         schedule[0] = tail[0];
         schedule[1] = tail[1];
         schedule[2] = tail[2];
@@ -137,8 +139,8 @@ __global__ void look_for_the_trap(const uint32_t *midstate, const uint32_t *tail
                              schedule[slot - 16u];
         }
 
-        uint32_t a = midstate[0], b = midstate[1], c = midstate[2], d = midstate[3];
-        uint32_t e = midstate[4], f = midstate[5], g = midstate[6], h = midstate[7];
+        embed_u32 a = midstate[0], b = midstate[1], c = midstate[2], d = midstate[3];
+        embed_u32 e = midstate[4], f = midstate[5], g = midstate[6], h = midstate[7];
         for (unsigned round = 0u; round < 64u; round += 1u)
         {
             TRAP_ROUND(a, b, c, d, e, f, g, h, round, schedule[round]);
@@ -173,7 +175,7 @@ __global__ void look_for_the_trap(const uint32_t *midstate, const uint32_t *tail
         g = d_start[6];
         h = d_start[7];
 
-        uint32_t photo[8];
+        embed_u32 photo[8];
         for (unsigned round = 0u; round < 64u; round += 1u)
         {
             if (round == watch)
@@ -192,12 +194,12 @@ __global__ void look_for_the_trap(const uint32_t *midstate, const uint32_t *tail
 
         // Bitcoin reads the hash as a little-endian number. Thus the leading zeros land in word seven,
         // and that word alone decides a rejection.
-        const uint32_t top = __byte_perm(d_start[7] + h, 0u, 0x0123u);
+        const embed_u32 top = __byte_perm(d_start[7] + h, 0u, 0x0123u);
         const int is_winner = (top >> (32u - WINNING_ZEROS)) == 0u;
 
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            uint32_t bits = photo[slot];
+            embed_u32 bits = photo[slot];
             while (bits != 0u)
             {
                 const unsigned bit = (unsigned)__ffs((int)bits) - 1u;
@@ -267,19 +269,19 @@ __global__ void look_for_the_trap(const uint32_t *midstate, const uint32_t *tail
  *       low weight wins more often than one of high weight, the search order is not arbitrary. The
  *       search should then try the cheap nonces first.
  */
-__global__ void which_nonces_win(const uint32_t *midstate, const uint32_t *tail, uint64_t nonces,
+__global__ void which_nonces_win(const embed_u32 *midstate, const embed_u32 *tail, embed_u64 nonces,
                                  unsigned long long *by_bit, unsigned long long *by_weight, unsigned long long *winners)
 {
-    // Sixty-four bits of counter. The whole nonce space is 2^32, and a uint32_t loop cannot express
+    // Sixty-four bits of counter. The whole nonce space is 2^32, and a embed_u32 loop cannot express
     // its own bound. A sweep of 2^31 leaves bit thirty-one zero in every sample. That reads as a
     // 180 sigma bias against an expectation over the full space: an artifact of the range, and not a
     // property of SHA-256.
-    const uint64_t stride = (uint64_t)gridDim.x * blockDim.x;
+    const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
 
-    for (uint64_t counter = (uint64_t)blockIdx.x * blockDim.x + threadIdx.x; counter < nonces; counter += stride)
+    for (embed_u64 counter = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; counter < nonces; counter += stride)
     {
-        const uint32_t index = (uint32_t)counter;
-        uint32_t schedule[64];
+        const embed_u32 index = (embed_u32)counter;
+        embed_u32 schedule[64];
         schedule[0] = tail[0];
         schedule[1] = tail[1];
         schedule[2] = tail[2];
@@ -296,8 +298,8 @@ __global__ void which_nonces_win(const uint32_t *midstate, const uint32_t *tail,
                              schedule[slot - 16u];
         }
 
-        uint32_t a = midstate[0], b = midstate[1], c = midstate[2], d = midstate[3];
-        uint32_t e = midstate[4], f = midstate[5], g = midstate[6], h = midstate[7];
+        embed_u32 a = midstate[0], b = midstate[1], c = midstate[2], d = midstate[3];
+        embed_u32 e = midstate[4], f = midstate[5], g = midstate[6], h = midstate[7];
         for (unsigned round = 0u; round < 64u; round += 1u)
         {
             TRAP_ROUND(a, b, c, d, e, f, g, h, round, schedule[round]);
@@ -336,7 +338,7 @@ __global__ void which_nonces_win(const uint32_t *midstate, const uint32_t *tail,
             TRAP_ROUND(a, b, c, d, e, f, g, h, round, schedule[round]);
         }
 
-        const uint32_t top = __byte_perm(d_start[7] + h, 0u, 0x0123u);
+        const embed_u32 top = __byte_perm(d_start[7] + h, 0u, 0x0123u);
         if ((top >> (32u - WINNING_ZEROS)) != 0u)
         {
             continue;
@@ -344,7 +346,7 @@ __global__ void which_nonces_win(const uint32_t *midstate, const uint32_t *tail,
 
         atomicAdd(winners, 1ull);
         atomicAdd(&by_weight[__popc(index)], 1ull);
-        uint32_t bits = index;
+        embed_u32 bits = index;
         while (bits != 0u)
         {
             const unsigned bit = (unsigned)__ffs((int)bits) - 1u;
@@ -356,42 +358,53 @@ __global__ void which_nonces_win(const uint32_t *midstate, const uint32_t *tail,
 
 } // namespace
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
-    const unsigned nonce_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 26u;
-    const uint32_t nonces = (uint32_t)1u << nonce_bits;
+    const unsigned nonce_bits =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 26u;
+    const embed_u32 nonces = (embed_u32)1u << nonce_bits;
 
     // An arbitrary fixed header. Arbitrary is correct, and not lazy. The question is about the
     // statistics of SHA-256 itself, and not about any block. A fixed header answers it exactly as a
     // published one would. A label of genesis on these would be a claim that the bench does not
     // check.
-    const uint32_t midstate[8] = {0x14a1f4d4u, 0x2a1bcd0cu, 0x0e2c6c6au, 0x6b4d7e78u,
-                                  0x6a0d0b47u, 0x8a4c4f1eu, 0xd1f2a5c7u, 0x0be3a6e2u};
-    const uint32_t tail[3] = {0x4b1e5e4au, 0x29ab5f49u, 0xffff001du};
+    const embed_u32 midstate[8] = {0x14a1f4d4u, 0x2a1bcd0cu, 0x0e2c6c6au, 0x6b4d7e78u,
+                                   0x6a0d0b47u, 0x8a4c4f1eu, 0xd1f2a5c7u, 0x0be3a6e2u};
+    const embed_u32 tail[3] = {0x4b1e5e4au, 0x29ab5f49u, 0xffff001du};
 
-    printf("================================================================\n");
-    printf("  Is the funnel visible from inside it\n");
-    printf("================================================================\n");
-    printf("\n  The round is a bijection and every mixing function has full rank, so the\n");
-    printf("  reachable set never narrows and there is no funnel in the counting sense. The\n");
-    printf("  question that is left is whether one is visible from inside: does the state at\n");
-    printf("  round r say anything about how the digest ends?\n");
-    printf("\n  If it does, a nonce can be refused at round r instead of at round 128 and the\n");
-    printf("  cost of mining falls by the rounds skipped. Every one of the 256 state bits is\n");
-    printf("  scored separately, anything a simple early-reject rule could use has to show\n");
-    printf("  up here as a bias on at least one bit.\n");
-    printf("\n  Winner means the digest's top %u bits are zero, which is far weaker than a\n", WINNING_ZEROS);
-    printf("  share and is what makes the question answerable at this sample size.\n");
-    printf("\n  Walking 2^%u nonces per watched round.\n", nonce_bits);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Is the funnel visible from inside it\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The round is a bijection and every mixing function has full rank, so the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  reachable set never narrows and there is no funnel in the counting sense. The\n");
+    mmgr_line_put(platform_line_out(),
+                  "  question that is left is whether one is visible from inside: does the state at\n");
+    mmgr_line_put(platform_line_out(), "  round r say anything about how the digest ends?\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  If it does, a nonce can be refused at round r instead of at round 128 and the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  cost of mining falls by the rounds skipped. Every one of the 256 state bits is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  scored separately, anything a simple early-reject rule could use has to show\n");
+    mmgr_line_put(platform_line_out(), "  up here as a bias on at least one bit.\n");
+    mmgr_line_put(platform_line_out(), "\n  Winner means the digest's top ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(WINNING_ZEROS), 1u);
+    mmgr_line_put(platform_line_out(), " bits are zero, which is far weaker than a\n");
+    mmgr_line_put(platform_line_out(), "  share and is what makes the question answerable at this sample size.\n");
+    mmgr_line_put(platform_line_out(), "\n  Walking 2^");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(nonce_bits), 1u);
+    mmgr_line_put(platform_line_out(), " nonces per watched round.\n");
 
-    uint32_t *device_midstate = nullptr;
-    uint32_t *device_tail = nullptr;
+    embed_u32 *device_midstate = nullptr;
+    embed_u32 *device_tail = nullptr;
     unsigned long long *device_all = nullptr;
     unsigned long long *device_win = nullptr;
     unsigned long long *device_winners = nullptr;
     unsigned long long *device_walked = nullptr;
-    cudaMalloc((void **)&device_midstate, 8u * sizeof(uint32_t));
-    cudaMalloc((void **)&device_tail, 3u * sizeof(uint32_t));
+    cudaMalloc((void **)&device_midstate, 8u * sizeof(embed_u32));
+    cudaMalloc((void **)&device_tail, 3u * sizeof(embed_u32));
     cudaMalloc((void **)&device_all, 256u * sizeof(unsigned long long));
     cudaMalloc((void **)&device_win, 256u * sizeof(unsigned long long));
     cudaMalloc((void **)&device_winners, sizeof(unsigned long long));
@@ -401,24 +414,43 @@ int main(int argc, char **argv)
     // on the device would be thirty-two thousand atomics per winner. The states cost a few megabytes
     // to carry back, and the host scores every pair exactly once.
     const unsigned KEEP_LIMIT = 40000u;
-    uint32_t *device_winner_photos = nullptr;
-    uint32_t *device_control_photos = nullptr;
+    embed_u32 *device_winner_photos = nullptr;
+    embed_u32 *device_control_photos = nullptr;
     unsigned *device_kept_winners = nullptr;
     unsigned *device_kept_control = nullptr;
-    cudaMalloc((void **)&device_winner_photos, (size_t)KEEP_LIMIT * 8u * sizeof(uint32_t));
-    cudaMalloc((void **)&device_control_photos, (size_t)KEEP_LIMIT * 8u * sizeof(uint32_t));
+    cudaMalloc((void **)&device_winner_photos, (size_t)KEEP_LIMIT * 8u * sizeof(embed_u32));
+    cudaMalloc((void **)&device_control_photos, (size_t)KEEP_LIMIT * 8u * sizeof(embed_u32));
     cudaMalloc((void **)&device_kept_winners, sizeof(unsigned));
     cudaMalloc((void **)&device_kept_control, sizeof(unsigned));
 
     // the photographs that come back, static for their size: KEEP_LIMIT a kind, eight words each
-    static uint32_t winner_photos[(size_t)KEEP_LIMIT * 8u];
-    static uint32_t control_photos[(size_t)KEEP_LIMIT * 8u];
+    static embed_u32 winner_photos[(size_t)KEEP_LIMIT * 8u];
+    static embed_u32 control_photos[(size_t)KEEP_LIMIT * 8u];
     cudaMemcpy(device_midstate, midstate, sizeof(midstate), cudaMemcpyHostToDevice);
     cudaMemcpy(device_tail, tail, sizeof(tail), cudaMemcpyHostToDevice);
 
-    printf("\n  %8s %12s %14s %14s %12s\n", "round", "winners", "strongest bit", "expected max", "verdict");
-    printf("  %8s %12s %14s %14s %12s\n", "--------", "------------", "--------------", "--------------",
-           "------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "round", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "winners", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "strongest bit", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "expected max", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "verdict", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     const unsigned WATCHED = 5u;
     const unsigned watch_at[WATCHED] = {8u, 16u, 32u, 48u, 56u};
@@ -457,7 +489,7 @@ int main(int argc, char **argv)
             {
                 const double overall = (double)ones_all[at] / (double)walked;
                 const double among = (double)ones_win[at] / (double)winners;
-                const double spread = sqrt((overall * (1.0 - overall)) / (double)winners);
+                const double spread = arith_root((overall * (1.0 - overall)) / (double)winners);
                 if (spread <= 0.0)
                 {
                     continue;
@@ -476,8 +508,19 @@ int main(int argc, char **argv)
         // strongest bit has to beat before it means anything.
         const double expected_max = 2.89;
         const char *verdict = (strongest > (expected_max + 1.5)) ? "SIGNAL" : "nothing";
-        printf("  %8u %12llu %8.2f (b%3u) %14.2f %12s\n", watch_at[which], winners, strongest, strongest_bit,
-               expected_max, verdict);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(watch_at[which]), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(winners), 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(strongest), 2u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " (b");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(strongest_bit), 3u);
+        mmgr_line_put(platform_line_out(), ") ");
+        mmgr_line_fixed(platform_line_out(), (double)(expected_max), 2u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), verdict, 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         // Pairs. Contamination would show there if it crossed a boundary, and did not sit on one
         // bit. Two positions that separately look ordinary can carry the outcome jointly. A per-bit
@@ -491,9 +534,9 @@ int main(int argc, char **argv)
 
         if ((kept_win > 200u) && (kept_con > 200u))
         {
-            cudaMemcpy(winner_photos, device_winner_photos, (size_t)kept_win * 8u * sizeof(uint32_t),
+            cudaMemcpy(winner_photos, device_winner_photos, (size_t)kept_win * 8u * sizeof(embed_u32),
                        cudaMemcpyDeviceToHost);
-            cudaMemcpy(control_photos, device_control_photos, (size_t)kept_con * 8u * sizeof(uint32_t),
+            cudaMemcpy(control_photos, device_control_photos, (size_t)kept_con * 8u * sizeof(embed_u32),
                        cudaMemcpyDeviceToHost);
 
             double loudest_pair = 0.0;
@@ -507,7 +550,7 @@ int main(int argc, char **argv)
                     unsigned won_ones = 0u;
                     for (unsigned at = 0u; at < kept_win; at += 1u)
                     {
-                        const uint32_t *photo = &winner_photos[(size_t)at * 8u];
+                        const embed_u32 *photo = &winner_photos[(size_t)at * 8u];
                         const unsigned one = (photo[left / 32u] >> (left % 32u)) & 1u;
                         const unsigned two = (photo[right / 32u] >> (right % 32u)) & 1u;
                         won_ones += (one ^ two);
@@ -515,7 +558,7 @@ int main(int argc, char **argv)
                     unsigned con_ones = 0u;
                     for (unsigned at = 0u; at < kept_con; at += 1u)
                     {
-                        const uint32_t *photo = &control_photos[(size_t)at * 8u];
+                        const embed_u32 *photo = &control_photos[(size_t)at * 8u];
                         const unsigned one = (photo[left / 32u] >> (left % 32u)) & 1u;
                         const unsigned two = (photo[right / 32u] >> (right % 32u)) & 1u;
                         con_ones += (one ^ two);
@@ -523,7 +566,7 @@ int main(int argc, char **argv)
 
                     const double won_rate = (double)won_ones / (double)kept_win;
                     const double con_rate = (double)con_ones / (double)kept_con;
-                    const double spread = sqrt((0.25 / (double)kept_win) + (0.25 / (double)kept_con));
+                    const double spread = arith_root((0.25 / (double)kept_win) + (0.25 / (double)kept_con));
                     if (spread <= 0.0)
                     {
                         continue;
@@ -541,10 +584,31 @@ int main(int argc, char **argv)
 
             // Detection reach for the largest of N draws is sqrt(2 ln N), as elsewhere in this tree.
             // There are 32640 pairs. Thus the null peaks near 4.56, whatever is or is not there.
-            const double pair_null = sqrt(2.0 * log(32640.0));
+            const double pair_null = arith_root(2.0 * arith_log(32640.0));
             const char *pair_verdict = (loudest_pair > (pair_null + 1.5)) ? "SIGNAL" : "nothing";
-            printf("  %8s %5u/%-6u %8.2f (%3u^%3u) %10.2f %12s\n", "  pairs", kept_win, kept_con, loudest_pair,
-                   loud_left, loud_right, pair_null, pair_verdict);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_right(platform_line_out(), "  pairs", 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(kept_win), 5u);
+            mmgr_line_put(platform_line_out(), "/");
+            {
+                char piece_1[64];
+                VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+                mmgr_line_decimal(&piece_1_line, (embed_u64)(unsigned)(kept_con), 1u);
+                (void)mmgr_line_finish(&piece_1_line);
+                mmgr_line_put_columns(platform_line_out(), piece_1, 6u);
+            }
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(loudest_pair), 2u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " (");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(loud_left), 3u);
+            mmgr_line_put(platform_line_out(), "^");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(loud_right), 3u);
+            mmgr_line_put(platform_line_out(), ") ");
+            mmgr_line_fixed(platform_line_out(), (double)(pair_null), 2u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), pair_verdict, 12u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 
@@ -559,12 +623,14 @@ int main(int argc, char **argv)
     // C(32,w) of it has weight w. Only winners need a count. A measured count against an exact total
     // is a stronger test than two measured counts against each other.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Which nonces win\n");
-    printf("================================================================\n");
-    printf("\n  If a nonce carrying few bits wins more often than one carrying many, the cheap\n");
-    printf("  nonces should be searched first. The totals here are exact instead of measured:\n");
-    printf("  half the space carries any given bit, and C(32,w) of it has weight w.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Which nonces win\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  If a nonce carrying few bits wins more often than one carrying many, the cheap\n");
+    mmgr_line_put(platform_line_out(),
+                  "  nonces should be searched first. The totals here are exact instead of measured:\n");
+    mmgr_line_put(platform_line_out(), "  half the space carries any given bit, and C(32,w) of it has weight w.\n");
 
     {
         unsigned long long *device_by_bit = nullptr;
@@ -579,7 +645,7 @@ int main(int argc, char **argv)
 
         // The whole space, always, whatever the sample size above. A partial sweep leaves the high
         // bits unrepresented, and every expectation here covers the full 2^32.
-        const uint64_t whole_space = (uint64_t)1u << 32;
+        const embed_u64 whole_space = (embed_u64)1u << 32;
         which_nonces_win<<<4096, 128>>>(device_midstate, device_tail, whole_space, device_by_bit, device_by_weight,
                                         device_won);
         cudaDeviceSynchronize();
@@ -591,7 +657,9 @@ int main(int argc, char **argv)
         cudaMemcpy(by_weight, device_by_weight, sizeof(by_weight), cudaMemcpyDeviceToHost);
         cudaMemcpy(&won, device_won, sizeof(won), cudaMemcpyDeviceToHost);
 
-        printf("\n  %llu winners over the whole 2^32 nonce space, exhaustively.\n", won);
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(won), 1u);
+        mmgr_line_put(platform_line_out(), " winners over the whole 2^32 nonce space, exhaustively.\n");
 
         // Half the space carries each nonce bit. Thus half the winners should carry it too.
         double loudest_bit = 0.0;
@@ -599,7 +667,7 @@ int main(int argc, char **argv)
         for (unsigned bit = 0u; bit < 32u; bit += 1u)
         {
             const double expected = (double)won / 2.0;
-            const double spread = sqrt((double)won * 0.25);
+            const double spread = arith_root((double)won * 0.25);
             if (spread <= 0.0)
             {
                 continue;
@@ -629,7 +697,7 @@ int main(int argc, char **argv)
             {
                 continue;
             }
-            const double spread = sqrt(expected * (1.0 - share));
+            const double spread = arith_root(expected * (1.0 - share));
             const double score = ((double)by_weight[weight] - expected) / spread;
             const double size = (score < 0.0) ? -score : score;
             if (size > loudest_weight)
@@ -639,23 +707,58 @@ int main(int argc, char **argv)
             }
         }
 
-        const double bit_null = sqrt(2.0 * log(32.0));
-        const double weight_null = sqrt(2.0 * log(33.0));
-        printf("\n  %-34s %10s %10s %12s\n", "what", "loudest", "null peak", "verdict");
-        printf("  %-34s %10s %10s %12s\n", "----------------------------------", "----------", "----------",
-               "------------");
-        printf("  %-34s %8.2f (b%2u) %10.2f %12s\n", "winners carrying each nonce bit", loudest_bit, loud_bit, bit_null,
-               (loudest_bit > (bit_null + 1.5)) ? "SIGNAL" : "nothing");
-        printf("  %-34s %8.2f (w%2u) %10.2f %12s\n", "winners at each nonce weight", loudest_weight, loud_weight,
-               weight_null, (loudest_weight > (weight_null + 1.5)) ? "SIGNAL" : "nothing");
+        const double bit_null = arith_root(2.0 * arith_log(32.0));
+        const double weight_null = arith_root(2.0 * arith_log(33.0));
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "what", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "loudest", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "null peak", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "verdict", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "----------------------------------", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "winners carrying each nonce bit", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(loudest_bit), 2u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " (b");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(loud_bit), 2u);
+        mmgr_line_put(platform_line_out(), ") ");
+        mmgr_line_fixed(platform_line_out(), (double)(bit_null), 2u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), (loudest_bit > (bit_null + 1.5)) ? "SIGNAL" : "nothing", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "winners at each nonce weight", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(loudest_weight), 2u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " (w");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(loud_weight), 2u);
+        mmgr_line_put(platform_line_out(), ") ");
+        mmgr_line_fixed(platform_line_out(), (double)(weight_null), 2u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), (loudest_weight > (weight_null + 1.5)) ? "SIGNAL" : "nothing", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         cudaFree(device_by_bit);
         cudaFree(device_by_weight);
         cudaFree(device_won);
 
-        printf("\n  A signal in either row would mean the nonce space is not flat and the\n");
-        printf("  search order matters. Nothing in both means every nonce is equally likely to\n");
-        printf("  win whatever it looks like, and enumeration order is free.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A signal in either row would mean the nonce space is not flat and the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  search order matters. Nothing in both means every nonce is equally likely to\n");
+        mmgr_line_put(platform_line_out(), "  win whatever it looks like, and enumeration order is free.\n");
     }
 
     cudaFree(device_midstate);
@@ -665,10 +768,14 @@ int main(int argc, char **argv)
     cudaFree(device_winners);
     cudaFree(device_walked);
 
-    printf("\n  The strongest of 256 bits is a maximum, and the largest of 256 standard normal\n");
-    printf("  draws sits near 2.89 whether or not anything is there, a column reading near\n");
-    printf("  three is the null and not a weak signal. Only a reading well clear of it would\n");
-    printf("  be a funnel visible from inside, and it would mean a nonce could be refused at\n");
-    printf("  that round instead of at the end.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The strongest of 256 bits is a maximum, and the largest of 256 standard normal\n");
+    mmgr_line_put(platform_line_out(),
+                  "  draws sits near 2.89 whether or not anything is there, a column reading near\n");
+    mmgr_line_put(platform_line_out(),
+                  "  three is the null and not a weak signal. Only a reading well clear of it would\n");
+    mmgr_line_put(platform_line_out(),
+                  "  be a funnel visible from inside, and it would mean a nonce could be refused at\n");
+    mmgr_line_put(platform_line_out(), "  that round instead of at the end.\n");
     return 0;
 }

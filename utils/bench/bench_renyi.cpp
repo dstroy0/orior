@@ -49,12 +49,14 @@
  *          into fused operations. Thus the arithmetic that runs is the arithmetic written.
  */
 
+#include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_load_limit.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 // Defined by the build that compiles the device arm alongside this one. Without it the file builds
 // and runs exactly as before, host only, which keeps a machine without a device able to reproduce
@@ -63,10 +65,7 @@
 #include "bench_renyi_cuda.h"
 #endif
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include "embed_types.h"
 
 #include "bench_job_ring.h"
 
@@ -89,13 +88,13 @@ const unsigned WORD_BINS = 65536u;
 const unsigned DIGEST_BYTES = 32u;
 
 /** @brief The padding word the standard appends after the message. */
-const uint32_t PADDING_LEAD_WORD = 0x80000000u;
+const embed_u32 PADDING_LEAD_WORD = 0x80000000u;
 
 /** @brief Length of a block header in bits, as the final schedule word carries it. */
-const uint32_t HEADER_LENGTH_BITS = 0x00000280u;
+const embed_u32 HEADER_LENGTH_BITS = 0x00000280u;
 
 /** @brief Length of a digest in bits, as the second hash's final schedule word carries it. */
-const uint32_t DIGEST_LENGTH_BITS = 0x00000100u;
+const embed_u32 DIGEST_LENGTH_BITS = 0x00000100u;
 
 /** @brief Which function fills the digest. Thus known answers can grade the estimator. */
 enum Source
@@ -112,7 +111,7 @@ enum Source
  * @param[in] value Word to reverse.
  * @return          The reversed word.
  */
-uint32_t reverse_word_bytes(uint32_t value)
+embed_u32 reverse_word_bytes(embed_u32 value)
 {
     return ((value & 0x000000ffu) << 24) | ((value & 0x0000ff00u) << 8) | ((value & 0x00ff0000u) >> 8) |
            ((value & 0xff000000u) >> 24);
@@ -124,10 +123,10 @@ uint32_t reverse_word_bytes(uint32_t value)
  * @param[in,out] state Generator state [BORROWS].
  * @return              Sixty-four output bits.
  */
-uint64_t splitmix64(uint64_t *state)
+embed_u64 splitmix64(embed_u64 *state)
 {
     *state += 0x9e3779b97f4a7c15ull;
-    uint64_t mixed = *state;
+    embed_u64 mixed = *state;
     mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
@@ -136,10 +135,10 @@ uint64_t splitmix64(uint64_t *state)
 /** @brief The header tail and midstate for the hash of a nonce. */
 struct Job
 {
-    Sha256State midstate;      /**< Chaining value after header bytes 0 through 63. */
-    uint32_t merkle_root_tail; /**< Header bytes 64 through 67, big-endian. */
-    uint32_t ntime;            /**< Header bytes 68 through 71, big-endian. */
-    uint32_t nbits;            /**< Header bytes 72 through 75, big-endian. */
+    Sha256State midstate;       /**< Chaining value after header bytes 0 through 63. */
+    embed_u32 merkle_root_tail; /**< Header bytes 64 through 67, big-endian. */
+    embed_u32 ntime;            /**< Header bytes 68 through 71, big-endian. */
+    embed_u32 nbits;            /**< Header bytes 72 through 75, big-endian. */
 };
 
 /**
@@ -152,7 +151,7 @@ struct Job
  * @note The nonce sits in the header little-endian, and SHA-256 reads its message big-endian. That
  *       is the reversal on the schedule word below. It is the easiest step to get wrong.
  */
-void fill_digest(const Job &job, Source source, uint32_t nonce, uint8_t *digest)
+void fill_digest(const Job &job, Source source, embed_u32 nonce, embed_u8 *digest)
 {
     if (source == SOURCE_CONSTANT)
     {
@@ -164,29 +163,29 @@ void fill_digest(const Job &job, Source source, uint32_t nonce, uint8_t *digest)
     {
         for (unsigned copy = 0u; copy < 8u; copy += 1u)
         {
-            digest[(copy * 4u) + 0u] = (uint8_t)(nonce >> 24);
-            digest[(copy * 4u) + 1u] = (uint8_t)(nonce >> 16);
-            digest[(copy * 4u) + 2u] = (uint8_t)(nonce >> 8);
-            digest[(copy * 4u) + 3u] = (uint8_t)nonce;
+            digest[(copy * 4u) + 0u] = (embed_u8)(nonce >> 24);
+            digest[(copy * 4u) + 1u] = (embed_u8)(nonce >> 16);
+            digest[(copy * 4u) + 2u] = (embed_u8)(nonce >> 8);
+            digest[(copy * 4u) + 3u] = (embed_u8)nonce;
         }
         return;
     }
 
     if (source == SOURCE_SPLITMIX)
     {
-        uint64_t state = (uint64_t)nonce;
+        embed_u64 state = (embed_u64)nonce;
         for (unsigned half = 0u; half < 4u; half += 1u)
         {
-            const uint64_t drawn = splitmix64(&state);
+            const embed_u64 drawn = splitmix64(&state);
             for (unsigned byte = 0u; byte < 8u; byte += 1u)
             {
-                digest[(half * 8u) + byte] = (uint8_t)(drawn >> (56u - (byte * 8u)));
+                digest[(half * 8u) + byte] = (embed_u8)(drawn >> (56u - (byte * 8u)));
             }
         }
         return;
     }
 
-    uint32_t message_block[SHA256_BLOCK_WORDS];
+    embed_u32 message_block[SHA256_BLOCK_WORDS];
     Sha256State first_pass = job.midstate;
 
     message_block[0] = job.merkle_root_tail;
@@ -217,19 +216,19 @@ void fill_digest(const Job &job, Source source, uint32_t nonce, uint8_t *digest)
 
     for (unsigned word = 0u; word < SHA256_STATE_WORDS; word += 1u)
     {
-        digest[(word * 4u) + 0u] = (uint8_t)(second_pass.word[word] >> 24);
-        digest[(word * 4u) + 1u] = (uint8_t)(second_pass.word[word] >> 16);
-        digest[(word * 4u) + 2u] = (uint8_t)(second_pass.word[word] >> 8);
-        digest[(word * 4u) + 3u] = (uint8_t)second_pass.word[word];
+        digest[(word * 4u) + 0u] = (embed_u8)(second_pass.word[word] >> 24);
+        digest[(word * 4u) + 1u] = (embed_u8)(second_pass.word[word] >> 16);
+        digest[(word * 4u) + 2u] = (embed_u8)(second_pass.word[word] >> 8);
+        digest[(word * 4u) + 3u] = (embed_u8)second_pass.word[word];
     }
 }
 
 /** @brief Everything one worker counts, merged into one set at the end. */
 struct Counts
 {
-    uint64_t byte_window[(size_t)BYTE_WINDOWS * BYTE_BINS]; /**< [window][value], 32 by 256. */
-    uint64_t word_window[(size_t)WORD_WINDOWS * WORD_BINS]; /**< [window][value], 16 by 65536. */
-    uint64_t leading_zero[257]; /**< How many digests carried exactly k leading zero bits. */
+    embed_u64 byte_window[(size_t)BYTE_WINDOWS * BYTE_BINS]; /**< [window][value], 32 by 256. */
+    embed_u64 word_window[(size_t)WORD_WINDOWS * WORD_BINS]; /**< [window][value], 16 by 65536. */
+    embed_u64 leading_zero[257]; /**< How many digests carried exactly k leading zero bits. */
 };
 
 /**
@@ -258,13 +257,13 @@ Counts *counts_taken(size_t count)
  *       run off the end into a short final window. A short window would make the last window of
  *       each phase incomparable with the others.
  */
-uint32_t extract_bits(const uint8_t *digest, unsigned start, unsigned width)
+embed_u32 extract_bits(const embed_u8 *digest, unsigned start, unsigned width)
 {
-    uint32_t value = 0u;
+    embed_u32 value = 0u;
     for (unsigned step = 0u; step < width; step += 1u)
     {
         const unsigned at = (start + step) & 255u;
-        value = (value << 1) | (uint32_t)((digest[at >> 3] >> (7u - (at & 7u))) & 1u);
+        value = (value << 1) | (embed_u32)((digest[at >> 3] >> (7u - (at & 7u))) & 1u);
     }
     return value;
 }
@@ -278,13 +277,13 @@ uint32_t extract_bits(const uint8_t *digest, unsigned start, unsigned width)
  *       This is the only statistic here in protocol order, and not standard order, because it
  *       decides whether a nonce is a share.
  */
-unsigned protocol_leading_zeros(const uint8_t *digest)
+unsigned protocol_leading_zeros(const embed_u8 *digest)
 {
     unsigned leading = 0u;
 
     for (unsigned step = 0u; step < DIGEST_BYTES; step += 1u)
     {
-        const uint8_t value = digest[(DIGEST_BYTES - 1u) - step];
+        const embed_u8 value = digest[(DIGEST_BYTES - 1u) - step];
         if (value != 0u)
         {
             unsigned bit = 0u;
@@ -309,14 +308,14 @@ unsigned protocol_leading_zeros(const uint8_t *digest)
  * @param[in,out] counts      Where the private histograms accumulate [BORROWS].
  * @param[in,out] wide_window Shared counter per 32-bit value of digest bytes 0 to 3, four to a word, or null.
  */
-void count_range(const Job &job, Source source, uint64_t first, uint64_t count, unsigned phase, Counts *counts,
+void count_range(const Job &job, Source source, embed_u64 first, embed_u64 count, unsigned phase, Counts *counts,
                  embed_atomic_u32 *wide_window)
 {
-    uint8_t digest[DIGEST_BYTES];
+    embed_u8 digest[DIGEST_BYTES];
 
-    for (uint64_t step = 0u; step < count; step += 1u)
+    for (embed_u64 step = 0u; step < count; step += 1u)
     {
-        const uint32_t nonce = (uint32_t)(first + step);
+        const embed_u32 nonce = (embed_u32)(first + step);
         fill_digest(job, source, nonce, digest);
 
         if (phase == 0u)
@@ -352,8 +351,8 @@ void count_range(const Job &job, Source source, uint64_t first, uint64_t count, 
 
         if (wide_window != nullptr)
         {
-            const uint32_t value = ((uint32_t)digest[0] << 24) | ((uint32_t)digest[1] << 16) |
-                                   ((uint32_t)digest[2] << 8) | (uint32_t)digest[3];
+            const embed_u32 value = ((embed_u32)digest[0] << 24) | ((embed_u32)digest[1] << 16) |
+                                    ((embed_u32)digest[2] << 8) | (embed_u32)digest[3];
             // Each word holds four byte counters, the lowest address in the low byte, as the device arm packs them
             (void)EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &wide_window[value >> 2],
                              1u << ((value & 3u) * 8u));
@@ -366,7 +365,7 @@ struct CountShares
 {
     const Job *job;               /**< Midstate and header tail [BORROWS]. */
     Source source;                /**< Which function to evaluate. */
-    uint64_t domain;              /**< How many nonces to enumerate, from zero. */
+    embed_u64 domain;             /**< How many nonces to enumerate, from zero. */
     unsigned phase;               /**< Bit offset every window starts at. */
     unsigned counters;            /**< The seats, which split the domain. */
     Counts *parts;                /**< The private histograms of each seat [BORROWS]. */
@@ -379,7 +378,7 @@ struct FlowShares
     const unsigned char *wide_window; /**< One counter to each 32-bit value [BORROWS]. */
     size_t block_count;               /**< The blocks of the window. */
     size_t block_span;                /**< The counters of each block. */
-    uint64_t *joint_by_direction;     /**< The joint sum of each of the 32 directions [BORROWS]. */
+    embed_u64 *joint_by_direction;    /**< The joint sum of each of the 32 directions [BORROWS]. */
     unsigned flow_workers;            /**< The seats, which step the directions. */
 };
 
@@ -413,9 +412,9 @@ long double deficit_term(const Order &order, long double deviation, int is_empty
 {
     if (order.alpha == 1.0)
     {
-        return (is_empty != 0) ? 0.0L : ((1.0L + deviation) * log1p(deviation));
+        return (is_empty != 0) ? 0.0L : ((1.0L + deviation) * arith_log1p(deviation));
     }
-    return (is_empty != 0) ? -1.0L : expm1((long double)order.alpha * log1p(deviation));
+    return (is_empty != 0) ? -1.0L : arith_expm1((long double)order.alpha * arith_log1p(deviation));
 }
 
 /**
@@ -431,7 +430,7 @@ long double deficit_term(const Order &order, long double deviation, int is_empty
  *       expm1. Thus a deviation of 1e-5 does not have to survive an addition to one and a
  *       subtraction again. The difference of two logarithms loses the answer.
  */
-double deficit_at(const uint64_t *counts, size_t bins, uint64_t total, const Order &order)
+double deficit_at(const embed_u64 *counts, size_t bins, embed_u64 total, const Order &order)
 {
     const double mean = (double)total / (double)bins;
 
@@ -442,17 +441,17 @@ double deficit_at(const uint64_t *counts, size_t bins, uint64_t total, const Ord
         {
             occupied += (counts[bin] != 0u) ? 1u : 0u;
         }
-        return -log2((double)occupied / (double)bins);
+        return -(arith_log((double)occupied / (double)bins) / arith_log(2.0));
     }
 
     if (order.is_peak != 0)
     {
-        uint64_t largest = 0u;
+        embed_u64 largest = 0u;
         for (size_t bin = 0u; bin < bins; bin += 1u)
         {
             largest = (counts[bin] > largest) ? counts[bin] : largest;
         }
-        return log2((double)largest / mean);
+        return (arith_log((double)largest / mean) / arith_log(2.0));
     }
 
     long double accumulated = 0.0L;
@@ -464,11 +463,11 @@ double deficit_at(const uint64_t *counts, size_t bins, uint64_t total, const Ord
 
     if (order.alpha == 1.0)
     {
-        return (double)(accumulated / (long double)bins / log(2.0L));
+        return (double)(accumulated / (long double)bins / arith_log(2.0L));
     }
 
     const long double mean_power = accumulated / (long double)bins;
-    return (double)(log1p(mean_power) / log(2.0L) / (long double)(order.alpha - 1.0));
+    return (double)(arith_log1p(mean_power) / arith_log(2.0L) / (long double)(order.alpha - 1.0));
 }
 
 /**
@@ -481,7 +480,7 @@ double deficit_at(const uint64_t *counts, size_t bins, uint64_t total, const Ord
  * @note This is the linearization, valid where the mean bin count is far above one. The variance
  *       of the relative deviation is exactly (r-1)/d for a multinomial. Thus the function fits nothing.
  */
-double predicted_deficit(size_t bins, uint64_t total, const Order &order)
+double predicted_deficit(size_t bins, embed_u64 total, const Order &order)
 {
     const double variance = ((double)bins - 1.0) / (double)total;
 
@@ -489,8 +488,8 @@ double predicted_deficit(size_t bins, uint64_t total, const Order &order)
     {
         // Expected empty bins are r exp(-m), which underflows to nothing once the mean count is
         // large. Left as it computes instead of rounded to zero by hand.
-        const double empty = (double)bins * exp(-(double)total / (double)bins);
-        const double deficit = -log2(1.0 - (empty / (double)bins));
+        const double empty = (double)bins * arith_exp(-(double)total / (double)bins);
+        const double deficit = -(arith_log(1.0 - (empty / (double)bins)) / arith_log(2.0));
         // Underflow leaves a signed zero, which prints as "-0" and reads as a sign convention
         // that does not exist here.
         return (deficit == 0.0) ? 0.0 : deficit;
@@ -500,14 +499,15 @@ double predicted_deficit(size_t bins, uint64_t total, const Order &order)
     {
         // The largest of r deviations, each near normal with this variance. Extreme value. Thus the
         // leading term with its first correction, and not a bare square root.
-        const double logs = 2.0 * log((double)bins);
+        const double logs = 2.0 * arith_log((double)bins);
         const double expected_peak =
-            sqrt(variance) *
-            (sqrt(logs) - ((log(log((double)bins)) + log(4.0 * 3.14159265358979)) / (2.0 * sqrt(logs))));
-        return log2(1.0 + expected_peak);
+            arith_root(variance) *
+            (arith_root(logs) -
+             ((arith_log(arith_log((double)bins)) + arith_log(4.0 * 3.14159265358979)) / (2.0 * arith_root(logs))));
+        return (arith_log(1.0 + expected_peak) / arith_log(2.0));
     }
 
-    return order.alpha * variance / (2.0 * log(2.0));
+    return order.alpha * variance / (2.0 * arith_log(2.0));
 }
 
 /**
@@ -522,13 +522,13 @@ double predicted_deficit(size_t bins, uint64_t total, const Order &order)
  *       this program. At mean one, the moments are the Bell numbers. That is a useful fact, but the
  *       function does not assume it.
  */
-double predicted_deficit_sparse(size_t bins, uint64_t total, const Order &order)
+double predicted_deficit_sparse(size_t bins, embed_u64 total, const Order &order)
 {
     const double mean = (double)total / (double)bins;
     // Enough terms that the tail left out is far below the smallest quantity read off this sum.
     const unsigned terms = 256u;
 
-    long double weight = exp(-(long double)mean);
+    long double weight = arith_exp(-(long double)mean);
     long double moment = 0.0L;
     long double occupied = 0.0L;
     long double above = 1.0L;
@@ -556,21 +556,21 @@ double predicted_deficit_sparse(size_t bins, uint64_t total, const Order &order)
         }
         if (order.alpha == 1.0)
         {
-            moment += weight * (long double)count * log((long double)count);
+            moment += weight * (long double)count * arith_log((long double)count);
         }
         else
         {
-            moment += weight * pow((long double)count, (long double)order.alpha);
+            moment += weight * arith_pow((long double)count, (long double)order.alpha);
         }
     }
 
     if (order.is_support != 0)
     {
-        return (double)(-log(occupied) / log(2.0L));
+        return (double)(-arith_log(occupied) / arith_log(2.0L));
     }
     if (order.is_peak != 0)
     {
-        return log2((double)peak / mean);
+        return (arith_log((double)peak / mean) / arith_log(2.0));
     }
     if (order.alpha == 1.0)
     {
@@ -578,9 +578,10 @@ double predicted_deficit_sparse(size_t bins, uint64_t total, const Order &order)
         // is one: the full-domain case. A version without it agrees at that operating point, and
         // disagrees everywhere else. A defect that hides exactly where the code runs is the worst
         // type.
-        return (double)((moment / (long double)mean / log(2.0L)) - log2((long double)mean));
+        return (double)((moment / (long double)mean / arith_log(2.0L)) -
+                        (arith_log((long double)mean) / arith_log(2.0)));
     }
-    return (double)(log(moment / pow((long double)mean, (long double)order.alpha)) / log(2.0L) /
+    return (double)(arith_log(moment / arith_pow((long double)mean, (long double)order.alpha)) / arith_log(2.0L) /
                     (long double)(order.alpha - 1.0));
 }
 
@@ -627,8 +628,8 @@ double predicted_deficit_sparse(size_t bins, uint64_t total, const Order &order)
  */
 struct WideSum
 {
-    uint64_t high; /**< Bits 64 and above. */
-    uint64_t low;  /**< Bits 0 through 63. */
+    embed_u64 high; /**< Bits 64 and above. */
+    embed_u64 low;  /**< Bits 0 through 63. */
 };
 
 /**
@@ -637,9 +638,9 @@ struct WideSum
  * @param[in,out] total Accumulator [BORROWS].
  * @param[in]     value What to add.
  */
-void wide_add(WideSum *total, uint64_t value)
+void wide_add(WideSum *total, embed_u64 value)
 {
-    const uint64_t before = total->low;
+    const embed_u64 before = total->low;
     total->low += value;
     // The carry is the purpose of the type. Thus the code tests it, and does not assume it.
     total->high += (total->low < before) ? 1u : 0u;
@@ -660,14 +661,14 @@ int wide_same(const WideSum *left, const WideSum *right)
 /** @brief The shares of the seats of one stage of walsh_transform. */
 struct WalshShares
 {
-    int32_t *values;    /**< The values that the stage transforms in place [BORROWS]. */
+    embed_i32 *values;  /**< The values that the stage transforms in place [BORROWS]. */
     size_t butterflies; /**< The butterflies of the stage. */
     size_t span;        /**< The distance between the two values of a butterfly. */
     unsigned stage;     /**< The stage, from 0. */
     unsigned movers;    /**< The seats, which split the butterflies. */
 };
 
-void walsh_transform(int32_t *values, size_t span_total, unsigned stages, unsigned workers)
+void walsh_transform(embed_i32 *values, size_t span_total, unsigned stages, unsigned workers)
 {
     const size_t butterflies = span_total / 2u;
     const unsigned movers = workers;
@@ -683,15 +684,15 @@ void walsh_transform(int32_t *values, size_t span_total, unsigned stages, unsign
                 const size_t span = walsh->span;
                 const unsigned stage = walsh->stage;
                 const unsigned workers = walsh->movers;
-                int32_t *const values = walsh->values;
+                embed_i32 *const values = walsh->values;
                 const size_t first = (butterflies / workers) * slice;
                 const size_t last = (slice + 1u == workers) ? butterflies : ((butterflies / workers) * (slice + 1u));
 
                 for (size_t step = first; step < last; step += 1u)
                 {
                     const size_t low = ((step >> stage) << (stage + 1u)) | (step & (span - 1u));
-                    const int32_t left = values[low];
-                    const int32_t right = values[low + span];
+                    const embed_i32 left = values[low];
+                    const embed_i32 right = values[low + span];
                     values[low] = left + right;
                     values[low + span] = left - right;
                 }
@@ -721,27 +722,33 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     const size_t span_total = (size_t)1u << stages;
 
     // the values of the test, in a cell of the temporary tier that the test gives back before it returns
-    int32_t *const values =
-        (int32_t *)platform_cell_cleared(span_total, sizeof(int32_t), platform_place_g_program_owner, 1);
+    embed_i32 *const values =
+        (embed_i32 *)platform_cell_cleared(span_total, sizeof(embed_i32), platform_place_g_program_owner, 1);
     if (values == nullptr)
     {
-        printf("  [!] self test: the pool cannot meet 2^%u values\n", stages);
+        mmgr_line_put(platform_line_out(), "  [!] self test: the pool cannot meet 2^");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(stages), 1u);
+        mmgr_line_put(platform_line_out(), " values\n");
         return 0;
     }
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
-    uint64_t marked = 0u;
+    embed_u64 marked = 0u;
     for (size_t at = 0u; at < span_total; at += 1u)
     {
         values[at] = ((table_draw_next(&generator) & 3u) == 0u) ? 1 : 0;
-        marked += (uint64_t)values[at];
+        marked += (embed_u64)values[at];
     }
 
     walsh_transform(values, span_total, stages, workers);
 
-    if ((uint64_t)values[0] != marked)
+    if ((embed_u64)values[0] != marked)
     {
-        printf("  [!] self test: mask zero reads %d against %llu marked\n", values[0], (unsigned long long)marked);
+        mmgr_line_put(platform_line_out(), "  [!] self test: mask zero reads ");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(values[0]));
+        mmgr_line_put(platform_line_out(), " against ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)marked), 1u);
+        mmgr_line_put(platform_line_out(), " marked\n");
         platform_cell_released(values, platform_place_g_program_owner);
         return 0;
     }
@@ -750,12 +757,12 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     // that squared, and the sum runs over every mask. On the full range, only 128 bits are certain to
     // hold it.
     WideSum energy = {0u, 0u};
-    int64_t largest = 0;
+    embed_i64 largest = 0;
     for (size_t mask = 0u; mask < span_total; mask += 1u)
     {
-        const int64_t here = (int64_t)values[mask];
-        const int64_t size = (here < 0) ? -here : here;
-        wide_add(&energy, (uint64_t)(size * size));
+        const embed_i64 here = (embed_i64)values[mask];
+        const embed_i64 size = (here < 0) ? -here : here;
+        wide_add(&energy, (embed_u64)(size * size));
         largest = (size > largest) ? size : largest;
     }
 
@@ -767,31 +774,43 @@ int walsh_transform_self_test(unsigned workers, unsigned stages)
     platform_cell_released(values, platform_place_g_program_owner);
     if (wide_same(&energy, &expected) == 0)
     {
-        printf("  [!] self test: Parseval fails\n");
+        mmgr_line_put(platform_line_out(), "  [!] self test: Parseval fails\n");
         return 0;
     }
-    if ((uint64_t)largest > marked)
+    if ((embed_u64)largest > marked)
     {
-        printf("  [!] self test: a coefficient of %lld exceeds the marked count %llu\n", (long long)largest,
-               (unsigned long long)marked);
+        mmgr_line_put(platform_line_out(), "  [!] self test: a coefficient of ");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)((long long)largest));
+        mmgr_line_put(platform_line_out(), " exceeds the marked count ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)marked), 1u);
+        mmgr_line_put(platform_line_out(), "\n");
         return 0;
     }
     return 1;
 }
 
-void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_t hole_total, unsigned workers)
+void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u64 hole_total, unsigned workers)
 {
-    const uint64_t wanted = (uint64_t)bins * sizeof(int32_t);
-    const uint64_t budget = bench_memory_budget();
+    const embed_u64 wanted = (embed_u64)bins * sizeof(embed_i32);
+    const embed_u64 budget = bench_memory_budget();
 
-    printf("\n  Every direction, not only the ones inside two bytes\n");
-    printf("\n  %-46s %14.2f GB\n", "the transform needs", (double)wanted / (1024.0 * 1024.0 * 1024.0));
-    printf("  %-46s %14.2f GB\n", "the budget allows", (double)budget / (1024.0 * 1024.0 * 1024.0));
+    mmgr_line_put(platform_line_out(), "\n  Every direction, not only the ones inside two bytes\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "the transform needs", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)((double)wanted / (1024.0 * 1024.0 * 1024.0)), 2u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " GB\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "the budget allows", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)((double)budget / (1024.0 * 1024.0 * 1024.0)), 2u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " GB\n");
 
     if ((budget != 0u) && (wanted > budget))
     {
-        printf("\n  [!] over budget, so this pass is skipped instead of paged. The byte-pair\n");
-        printf("      figures above stand and cover masks inside any two bytes only.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  [!] over budget, so this pass is skipped instead of paged. The byte-pair\n");
+        mmgr_line_put(platform_line_out(), "      figures above stand and cover masks inside any two bytes only.\n");
         return;
     }
 
@@ -805,38 +824,50 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
     {
         if (walsh_transform_self_test(workers, stages) == 0)
         {
-            printf("\n  [!] the transform failed its self test at %u stages, so this pass is\n", stages);
-            printf("      skipped. It passed at every smaller size, which is why the test\n");
-            printf("      sweeps instead of picking one.\n");
+            mmgr_line_put(platform_line_out(), "\n  [!] the transform failed its self test at ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(stages), 1u);
+            mmgr_line_put(platform_line_out(), " stages, so this pass is\n");
+            mmgr_line_put(platform_line_out(),
+                          "      skipped. It passed at every smaller size, which is why the test\n");
+            mmgr_line_put(platform_line_out(), "      sweeps instead of picking one.\n");
             return;
         }
     }
-    printf("  %-46s %14s\n", "self test, 12 through 26 stages", "passed");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "self test, 12 through 26 stages", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "passed", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     // the spectrum, in a cell of the temporary tier that the pass gives back before it returns
-    int32_t *const spectrum =
-        (int32_t *)platform_cell_taken((unsigned long long)bins * sizeof(int32_t), platform_place_g_program_owner, 1);
+    embed_i32 *const spectrum = (embed_i32 *)platform_cell_taken((unsigned long long)bins * sizeof(embed_i32),
+                                                                 platform_place_g_program_owner, 1);
     if (spectrum == nullptr)
     {
-        printf("\n  [!] the allocation failed, so this pass is skipped.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] the allocation failed, so this pass is skipped.\n");
         return;
     }
 
     // Whichever side is smaller. The two indicators differ by the constant one, which carries no
     // Walsh weight away from mask zero. Thus every coefficient that this reports is the same either way.
-    const int mark_holes = (hole_total <= (uint64_t)(bins / 2u)) ? 1 : 0;
-    const uint64_t marked = (mark_holes != 0) ? hole_total : ((uint64_t)bins - hole_total);
+    const int mark_holes = (hole_total <= (embed_u64)(bins / 2u)) ? 1 : 0;
+    const embed_u64 marked = (mark_holes != 0) ? hole_total : ((embed_u64)bins - hole_total);
 
     if (marked >= 2147483647ull)
     {
-        printf("\n  [!] the smaller side still holds %llu values, which a signed 32-bit sum\n",
-               (unsigned long long)marked);
-        printf("      cannot carry. Skipped instead of wrapped.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] the smaller side still holds ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)marked), 1u);
+        mmgr_line_put(platform_line_out(), " values, which a signed 32-bit sum\n");
+        mmgr_line_put(platform_line_out(), "      cannot carry. Skipped instead of wrapped.\n");
         platform_cell_released(spectrum, platform_place_g_program_owner);
         return;
     }
 
-    printf("  %-46s %14s\n", "transforming the smaller side", (mark_holes != 0) ? "the holes" : "the reached");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "transforming the smaller side", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), (mark_holes != 0) ? "the holes" : "the reached", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (size_t value = 0u; value < bins; value += 1u)
     {
@@ -847,16 +878,19 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
     // Count what the fill actually wrote, before the transform. This separates a bad fill from a bad
     // transform. A wrong answer that is not deterministic is a race or bad memory, and not wrong
     // arithmetic.
-    uint64_t filled = 0u;
+    embed_u64 filled = 0u;
     for (size_t value = 0u; value < bins; value += 1u)
     {
-        filled += (uint64_t)spectrum[value];
+        filled += (embed_u64)spectrum[value];
     }
     if (filled != marked)
     {
-        printf("\n  [!] the fill wrote %llu ones where %llu were expected, so the array was\n",
-               (unsigned long long)filled, (unsigned long long)marked);
-        printf("      wrong before any transform touched it. Nothing printed.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] the fill wrote ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)filled), 1u);
+        mmgr_line_put(platform_line_out(), " ones where ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)marked), 1u);
+        mmgr_line_put(platform_line_out(), " were expected, so the array was\n");
+        mmgr_line_put(platform_line_out(), "      wrong before any transform touched it. Nothing printed.\n");
         platform_cell_released(spectrum, platform_place_g_program_owner);
         return;
     }
@@ -870,12 +904,12 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
     // domain. Their sum runs to the length times the marked count, about 6.8e18. That fits in 64
     // bits only by a factor of one and a half, and does not fit once the marked count is larger.
     WideSum energy = {0u, 0u};
-    int64_t largest_seen = 0;
+    embed_i64 largest_seen = 0;
     for (size_t mask = 0u; mask < bins; mask += 1u)
     {
-        const int64_t here = (int64_t)spectrum[mask];
-        const int64_t size = (here < 0) ? -here : here;
-        wide_add(&energy, (uint64_t)(size * size));
+        const embed_i64 here = (embed_i64)spectrum[mask];
+        const embed_i64 size = (here < 0) ? -here : here;
+        wide_add(&energy, (embed_u64)(size * size));
         largest_seen = (size > largest_seen) ? size : largest_seen;
     }
 
@@ -887,38 +921,47 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
         wide_add(&expected_energy, marked);
     }
 
-    if ((wide_same(&energy, &expected_energy) == 0) || ((uint64_t)largest_seen > marked))
+    if ((wide_same(&energy, &expected_energy) == 0) || ((embed_u64)largest_seen > marked))
     {
-        printf("\n  [!] the transform does not satisfy Parseval, or a coefficient exceeds the\n");
-        printf("      marked count, which is impossible for a zero-one indicator. Largest\n");
-        printf("      coefficient %lld against a marked count of %llu. Nothing printed.\n", (long long)largest_seen,
-               (unsigned long long)marked);
+        mmgr_line_put(platform_line_out(),
+                      "\n  [!] the transform does not satisfy Parseval, or a coefficient exceeds the\n");
+        mmgr_line_put(platform_line_out(),
+                      "      marked count, which is impossible for a zero-one indicator. Largest\n");
+        mmgr_line_put(platform_line_out(), "      coefficient ");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)((long long)largest_seen));
+        mmgr_line_put(platform_line_out(), " against a marked count of ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)marked), 1u);
+        mmgr_line_put(platform_line_out(), ". Nothing printed.\n");
         platform_cell_released(spectrum, platform_place_g_program_owner);
         return;
     }
 
-    if ((uint64_t)spectrum[0] != marked)
+    if ((embed_u64)spectrum[0] != marked)
     {
-        printf("\n  [!] the coefficient at mask zero is %lld and the marked count is %llu.\n", (long long)spectrum[0],
-               (unsigned long long)marked);
-        printf("      Those have to be equal, so the transform is wrong and nothing below\n");
-        printf("      it means anything. Not printed.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] the coefficient at mask zero is ");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)((long long)spectrum[0]));
+        mmgr_line_put(platform_line_out(), " and the marked count is ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)marked), 1u);
+        mmgr_line_put(platform_line_out(), ".\n");
+        mmgr_line_put(platform_line_out(),
+                      "      Those have to be equal, so the transform is wrong and nothing below\n");
+        mmgr_line_put(platform_line_out(), "      it means anything. Not printed.\n");
         platform_cell_released(spectrum, platform_place_g_program_owner);
         return;
     }
 
     const double subset = (double)hole_total;
     const double population = (double)bins;
-    const double deviation = sqrt(subset * (population - subset) / (population - 1.0));
+    const double deviation = arith_root(subset * (population - subset) / (population - 1.0));
 
     double worst = 0.0;
     size_t worst_mask = 0u;
-    uint64_t beyond_five = 0u;
-    uint64_t beyond_six = 0u;
+    embed_u64 beyond_five = 0u;
+    embed_u64 beyond_six = 0u;
 
     for (size_t mask = 1u; mask < bins; mask += 1u)
     {
-        const double score = fabs((double)spectrum[mask]) / deviation;
+        const double score = arith_abs((double)spectrum[mask]) / deviation;
         beyond_five += (score > 5.0) ? 1u : 0u;
         beyond_six += (score > 6.0) ? 1u : 0u;
         if (score > worst)
@@ -930,19 +973,50 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
 
     // The largest of this many standard normals, to first order with its first correction. Not a
     // threshold anybody chose, and the count beside it is what a reader should weigh instead.
-    const double logs = 2.0 * log((double)(bins - 1u));
+    const double logs = 2.0 * arith_log((double)(bins - 1u));
     const double expected_worst =
-        sqrt(logs) - ((log(log((double)(bins - 1u))) + log(4.0 * 3.14159265358979)) / (2.0 * sqrt(logs)));
+        arith_root(logs) -
+        ((arith_log(arith_log((double)(bins - 1u))) + arith_log(4.0 * 3.14159265358979)) / (2.0 * arith_root(logs)));
 
-    printf("\n  %-46s %14llu\n", "masks tested, every nonzero one", (unsigned long long)(bins - 1u));
-    printf("  %-46s %14.1f\n", "one standard deviation of a coefficient", deviation);
-    printf("  %-46s %14.4f\n", "largest coefficient, in deviations", worst);
-    printf("  %-46s %14.4f\n", "largest a random arrangement would give", expected_worst);
-    printf("  %-46s   %08llx\n", "where the largest sits", (unsigned long long)worst_mask);
-    printf("  %-46s %14llu   expected %10.1f\n", "coefficients beyond five deviations", (unsigned long long)beyond_five,
-           (double)(bins - 1u) * 5.733031e-07);
-    printf("  %-46s %14llu   expected %10.4f\n", "coefficients beyond six deviations", (unsigned long long)beyond_six,
-           (double)(bins - 1u) * 1.973175e-09);
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "masks tested, every nonzero one", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)(bins - 1u)), 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "one standard deviation of a coefficient", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(deviation), 1u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "largest coefficient, in deviations", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(worst), 4u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "largest a random arrangement would give", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(expected_worst), 4u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "where the largest sits", 46u);
+    mmgr_line_put(platform_line_out(), "   ");
+    mmgr_line_hex(platform_line_out(), (embed_u64)((unsigned long long)worst_mask), 8u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "coefficients beyond five deviations", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)beyond_five), 14u);
+    mmgr_line_put(platform_line_out(), "   expected ");
+    mmgr_line_fixed(platform_line_out(), (double)((double)(bins - 1u) * 5.733031e-07), 1u, 10u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "coefficients beyond six deviations", 46u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)beyond_six), 14u);
+    mmgr_line_put(platform_line_out(), "   expected ");
+    mmgr_line_fixed(platform_line_out(), (double)((double)(bins - 1u) * 1.973175e-09), 4u, 10u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
 
     platform_cell_released(spectrum, platform_place_g_program_owner);
 }
@@ -956,7 +1030,7 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, uint64_
  * @param[in] bins    Bins per window.
  * @param[in] total   Domain size.
  */
-void report_family(const char *title, const uint64_t *counts, unsigned windows, size_t bins, uint64_t total)
+void report_family(const char *title, const embed_u64 *counts, unsigned windows, size_t bins, embed_u64 total)
 {
     const double mean = (double)total / (double)bins;
     // The linearized prediction is an expansion in the relative deviation, which is not small once
@@ -964,17 +1038,46 @@ void report_family(const char *title, const uint64_t *counts, unsigned windows, 
     const int sparse = (mean < 8.0) ? 1 : 0;
     // The chi-square statistic behind every deficit has variance twice its degrees of freedom. Thus
     // one window resolves its own deficit to this fraction, and no better.
-    const double resolution = sqrt(2.0 / ((double)bins - 1.0));
+    const double resolution = arith_root(2.0 / ((double)bins - 1.0));
 
-    printf("\n  %s\n", title);
-    printf("  windows %u, bins %llu, mean count %.4g, one-window resolution %.3g of the "
-           "deficit\n",
-           windows, (unsigned long long)bins, mean, resolution);
-    printf("  prediction: %s\n", (sparse != 0) ? "Poisson moments, summed here" : "alpha * var(e) / (2 ln 2)");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put(platform_line_out(), title);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  windows ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(windows), 1u);
+    mmgr_line_put(platform_line_out(), ", bins ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)bins), 1u);
+    mmgr_line_put(platform_line_out(), ", mean count ");
+    mmgr_line_general(platform_line_out(), (double)(mean), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ", one-window resolution ");
+    mmgr_line_general(platform_line_out(), (double)(resolution), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " of the deficit\n");
+    mmgr_line_put(platform_line_out(), "  prediction: ");
+    mmgr_line_put(platform_line_out(), (sparse != 0) ? "Poisson moments, summed here" : "alpha * var(e) / (2 ln 2)");
+    mmgr_line_put(platform_line_out(), "\n");
 
-    printf("\n  %5s %16s %16s %12s %12s\n", "order", "mean deficit", "predicted", "ratio", "spread");
-    printf("  %5s %16s %16s %12s %12s\n", "-----", "----------------", "----------------", "------------",
-           "------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "order", 5u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "mean deficit", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "predicted", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "ratio", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "spread", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "-----", 5u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double average_at[7];
 
@@ -1004,7 +1107,7 @@ void report_family(const char *title, const uint64_t *counts, unsigned windows, 
             const double offset = per_window[window] - average;
             square_sum += offset * offset;
         }
-        const double spread = sqrt(square_sum / (double)windows);
+        const double spread = arith_root(square_sum / (double)windows);
         const double predicted =
             (sparse != 0) ? predicted_deficit_sparse(bins, total, order) : predicted_deficit(bins, total, order);
         average_at[index] = average;
@@ -1013,11 +1116,31 @@ void report_family(const char *title, const uint64_t *counts, unsigned windows, 
         // that looks like a finding. Say that nothing is there to compare against.
         if (predicted > 1e-300)
         {
-            printf("  %5s %16.9g %16.9g %12.5f %12.4g\n", order.tag, average, predicted, average / predicted, spread);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_right(platform_line_out(), order.tag, 5u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(average), 9u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(predicted), 9u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(average / predicted), 5u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(spread), 4u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
         else
         {
-            printf("  %5s %16.9g %16.9g %12s %12.4g\n", order.tag, average, predicted, "--", spread);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_right(platform_line_out(), order.tag, 5u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(average), 9u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(predicted), 9u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "--", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(spread), 4u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 
@@ -1030,21 +1153,25 @@ void report_family(const char *title, const uint64_t *counts, unsigned windows, 
     // not four, and is not a failure to be four. It is nothing, and the code says so.
     if (at_half == 0.0)
     {
-        printf("\n  order two over order one half : both deficits are exactly zero, so the\n");
-        printf("  ratio is undefined. Exact flatness is the answer, not a ratio.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  order two over order one half : both deficits are exactly zero, so the\n");
+        mmgr_line_put(platform_line_out(), "  ratio is undefined. Exact flatness is the answer, not a ratio.\n");
         return;
     }
 
-    printf("\n  order two over order one half : %.6f", at_two / at_half);
+    mmgr_line_put(platform_line_out(), "\n  order two over order one half : ");
+    mmgr_line_fixed(platform_line_out(), (double)(at_two / at_half), 6u, 0u, EMBED_FALSE);
     if (sparse != 0)
     {
         const double expected =
             predicted_deficit_sparse(bins, total, ORDERS[3]) / predicted_deficit_sparse(bins, total, ORDERS[1]);
-        printf("   (Poisson says %.6f)\n", expected);
+        mmgr_line_put(platform_line_out(), "   (Poisson says ");
+        mmgr_line_fixed(platform_line_out(), (double)(expected), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), ")\n");
     }
     else
     {
-        printf("   (a random function says exactly 4)\n");
+        mmgr_line_put(platform_line_out(), "   (a random function says exactly 4)\n");
     }
 }
 
@@ -1059,14 +1186,16 @@ void report_family(const char *title, const uint64_t *counts, unsigned windows, 
  * @param[in] phase       Bit offset every window starts at, zero for byte-aligned.
  * @param[in] wide_words  Shared 32-bit-window counters, four to a word, or null to skip that family.
  */
-void run_source(const char *name, const Job &job, Source source, uint64_t domain, unsigned workers, unsigned phase,
+void run_source(const char *name, const Job &job, Source source, embed_u64 domain, unsigned workers, unsigned phase,
                 int on_device, embed_atomic_u32 *wide_words)
 {
     // The bytes of the words, one counter to a byte, which every read after the count takes
     unsigned char *const wide_window = (unsigned char *)wide_words;
-    printf("\n================================================================\n");
-    printf("  %s\n", name);
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put(platform_line_out(), name);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     if (wide_window != nullptr)
     {
@@ -1077,7 +1206,8 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
     Counts *const merged_cell = counts_taken(1u);
     if (merged_cell == nullptr)
     {
-        printf("\n  [!] the pool cannot meet the counts of this run, so nothing was counted.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  [!] the pool cannot meet the counts of this run, so nothing was counted.\n");
         return;
     }
     Counts &merged = *merged_cell;
@@ -1100,7 +1230,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         if (renyi_cuda_count(&device_job, (int)source, domain, phase, merged.byte_window, merged.word_window,
                              merged.leading_zero, (unsigned char *)wide_window) == 0)
         {
-            printf("\n  [!] the device refused this run, so nothing was counted.\n");
+            mmgr_line_put(platform_line_out(), "\n  [!] the device refused this run, so nothing was counted.\n");
             platform_cell_released(merged_cell, platform_place_g_program_owner);
             return;
         }
@@ -1115,7 +1245,9 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         Counts *const parts = counts_taken(counters);
         if (parts == nullptr)
         {
-            printf("\n  [!] the pool cannot meet the counts of %u workers, so nothing was counted.\n", counters);
+            mmgr_line_put(platform_line_out(), "\n  [!] the pool cannot meet the counts of ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(counters), 1u);
+            mmgr_line_put(platform_line_out(), " workers, so nothing was counted.\n");
             platform_cell_released(merged_cell, platform_place_g_program_owner);
             return;
         }
@@ -1124,9 +1256,10 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         bench_jobs_run(
             [](void *context, unsigned worker) {
                 const CountShares *const count_shares = (const CountShares *)context;
-                const uint64_t share = count_shares->domain / count_shares->counters;
-                const uint64_t first = (uint64_t)worker * share;
-                const uint64_t count = (worker + 1u == count_shares->counters) ? (count_shares->domain - first) : share;
+                const embed_u64 share = count_shares->domain / count_shares->counters;
+                const embed_u64 first = (embed_u64)worker * share;
+                const embed_u64 count =
+                    (worker + 1u == count_shares->counters) ? (count_shares->domain - first) : share;
                 count_range(*count_shares->job, count_shares->source, first, count, count_shares->phase,
                             &count_shares->parts[worker], count_shares->wide_words);
             },
@@ -1166,7 +1299,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         // the bins once per order costs seven passes of transcendentals over 2^32. It takes hours
         // to produce the same numbers.
         const unsigned spectrum_span = 256u;
-        uint64_t spectrum[256] = {0u};
+        embed_u64 spectrum[256] = {0u};
         for (size_t bin = 0u; bin < bins; bin += 1u)
         {
             const unsigned count = wide_window[bin];
@@ -1176,19 +1309,39 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         {
             // The last bucket is a catch-all, and its members lose their counts. Thus every statistic
             // below would be wrong by an unknown amount. Say so, and do not print them.
-            printf("\n  [!] %llu bins carry %u or more preimages, which the spectrum cannot\n",
-                   (unsigned long long)spectrum[spectrum_span - 1u], spectrum_span - 1u);
-            printf("      represent. The figures below would be wrong and are not printed.\n");
+            mmgr_line_put(platform_line_out(), "\n  [!] ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)spectrum[spectrum_span - 1u]), 1u);
+            mmgr_line_put(platform_line_out(), " bins carry ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(spectrum_span - 1u), 1u);
+            mmgr_line_put(platform_line_out(), " or more preimages, which the spectrum cannot\n");
+            mmgr_line_put(platform_line_out(),
+                          "      represent. The figures below would be wrong and are not printed.\n");
             platform_cell_released(merged_cell, platform_place_g_program_owner);
             return;
         }
 
-        printf("\n  32-bit window at digest bytes 0 to 3, preimage counts\n");
-        printf("\n  %6s %20s %20s %12s\n", "count", "bins observed", "Poisson predicts", "ratio");
-        printf("  %6s %20s %20s %12s\n", "------", "--------------------", "--------------------", "------------");
+        mmgr_line_put(platform_line_out(), "\n  32-bit window at digest bytes 0 to 3, preimage counts\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "count", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "bins observed", 20u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "Poisson predicts", 20u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "ratio", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------------", 20u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------------", 20u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         const double mean = (double)domain / (double)bins;
-        long double weight = exp(-(long double)mean);
+        long double weight = arith_exp(-(long double)mean);
         for (unsigned count = 0u; count < 8u; count += 1u)
         {
             if (count > 0u)
@@ -1196,23 +1349,53 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 weight *= (long double)mean / (long double)count;
             }
             const double predicted = (double)weight * (double)bins;
-            printf("  %6u %20llu %20.6g %12.6f\n", count, (unsigned long long)spectrum[count], predicted,
-                   (double)spectrum[count] / predicted);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(count), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)spectrum[count]), 20u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(predicted), 6u, 20u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)((double)spectrum[count] / predicted), 6u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  values never reached : %llu of %llu, a fraction of %.9f\n", (unsigned long long)spectrum[0],
-               (unsigned long long)bins, (double)spectrum[0] / (double)bins);
-        printf("  a random function is unreachable on 1/e = %.9f of its range\n", exp(-1.0));
+        mmgr_line_put(platform_line_out(), "\n  values never reached : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)spectrum[0]), 1u);
+        mmgr_line_put(platform_line_out(), " of ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)bins), 1u);
+        mmgr_line_put(platform_line_out(), ", a fraction of ");
+        mmgr_line_fixed(platform_line_out(), (double)((double)spectrum[0] / (double)bins), 9u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  a random function is unreachable on 1/e = ");
+        mmgr_line_fixed(platform_line_out(), (double)(arith_exp(-1.0)), 9u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " of its range\n");
 
-        printf("\n  Renyi profile of that window\n");
-        printf("\n  %5s %16s %16s %12s\n", "order", "deficit", "Poisson", "ratio");
-        printf("  %5s %16s %16s %12s\n", "-----", "----------------", "----------------", "------------");
+        mmgr_line_put(platform_line_out(), "\n  Renyi profile of that window\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "order", 5u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "deficit", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "Poisson", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "ratio", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "-----", 5u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
         size_t occupied = 0u;
-        uint64_t largest = 0u;
+        embed_u64 largest = 0u;
         for (unsigned count = 1u; count < spectrum_span; count += 1u)
         {
             occupied += (size_t)spectrum[count];
-            largest = (spectrum[count] != 0u) ? (uint64_t)count : largest;
+            largest = (spectrum[count] != 0u) ? (embed_u64)count : largest;
         }
 
         for (unsigned index = 0u; index < 7u; index += 1u)
@@ -1233,24 +1416,32 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             double measured;
             if (order.is_support != 0)
             {
-                measured = -log2((double)occupied / (double)bins);
+                measured = -(arith_log((double)occupied / (double)bins) / arith_log(2.0));
             }
             else if (order.is_peak != 0)
             {
-                measured = log2((double)largest / mean);
+                measured = (arith_log((double)largest / mean) / arith_log(2.0));
             }
             else if (order.alpha == 1.0)
             {
-                measured = (double)(accumulated / (long double)bins / log(2.0L));
+                measured = (double)(accumulated / (long double)bins / arith_log(2.0L));
             }
             else
             {
-                measured =
-                    (double)(log1p(accumulated / (long double)bins) / log(2.0L) / (long double)(order.alpha - 1.0));
+                measured = (double)(arith_log1p(accumulated / (long double)bins) / arith_log(2.0L) /
+                                    (long double)(order.alpha - 1.0));
             }
 
             const double predicted = predicted_deficit_sparse(bins, domain, order);
-            printf("  %5s %16.9g %16.9g %12.6f\n", order.tag, measured, predicted, measured / predicted);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_right(platform_line_out(), order.tag, 5u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(measured), 9u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_general(platform_line_out(), (double)(predicted), 9u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(measured / predicted), 6u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         // -------------------------------------------------------------------------------------
@@ -1280,9 +1471,9 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             const unsigned PAIR_RIGHT[6] = {1u, 2u, 3u, 2u, 3u, 3u};
 
             // the counts of each pair of bytes, static for their size; one run reads them at a time
-            static int64_t pair_counts[(size_t)6u * 65536u];
+            static embed_i64 pair_counts[(size_t)6u * 65536u];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = pair_counts, .bytes = sizeof(pair_counts), .val = 0);
-            uint64_t hole_total = 0u;
+            embed_u64 hole_total = 0u;
 
             for (size_t bin = 0u; bin < bins; bin += 1u)
             {
@@ -1304,7 +1495,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             // pattern, gives a coefficient of mean zero and this variance. The code fits nothing.
             const double subset = (double)hole_total;
             const double population = (double)bins;
-            const double deviation = sqrt(subset * (population - subset) / (population - 1.0));
+            const double deviation = arith_root(subset * (population - subset) / (population - 1.0));
 
             double worst = 0.0;
             unsigned worst_pair = 0u;
@@ -1314,7 +1505,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
 
             for (unsigned pair = 0u; pair < PAIR_COUNT; pair += 1u)
             {
-                int64_t *const row = &pair_counts[(size_t)pair * PAIR_BINS];
+                embed_i64 *const row = &pair_counts[(size_t)pair * PAIR_BINS];
                 // Fast Walsh-Hadamard in place. Afterwards row[m] is the sum over values of the
                 // hole indicator times minus one to the parity of value and m.
                 for (unsigned span = 1u; span < PAIR_BINS; span <<= 1)
@@ -1323,8 +1514,8 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                     {
                         for (unsigned step = start; step < (start + span); step += 1u)
                         {
-                            const int64_t low = row[step];
-                            const int64_t high = row[step + span];
+                            const embed_i64 low = row[step];
+                            const embed_i64 high = row[step + span];
                             row[step] = low + high;
                             row[step + span] = low - high;
                         }
@@ -1333,7 +1524,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
 
                 for (unsigned mask = 1u; mask < PAIR_BINS; mask += 1u)
                 {
-                    const double score = fabs((double)row[mask]) / deviation;
+                    const double score = arith_abs((double)row[mask]) / deviation;
                     tested += 1u;
                     beyond_five += (score > 5.0) ? 1u : 0u;
                     if (score > worst)
@@ -1345,17 +1536,46 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 }
             }
 
-            printf("\n  The arrangement of the holes, which nothing above can see\n");
-            printf("\n  Every figure above is a function of the count multiset alone, a\n");
-            printf("  permutation of which value carries which count leaves all of them exactly\n");
-            printf("  unchanged. Where the holes sit is a separate question and this is it.\n");
-            printf("\n  %-46s %14llu\n", "holes in the arrangement", (unsigned long long)hole_total);
-            printf("  %-46s %14.1f\n", "one standard deviation of a coefficient", deviation);
-            printf("  %-46s %14u\n", "masks tested, every one in any two bytes", tested);
-            printf("  %-46s %14.4f\n", "largest coefficient, in deviations", worst);
-            printf("  %-46s %14u\n", "coefficients beyond five deviations", beyond_five);
-            printf("  %-46s   bytes %u,%u mask %04x\n", "where the largest sits", PAIR_LEFT[worst_pair],
-                   PAIR_RIGHT[worst_pair], worst_mask);
+            mmgr_line_put(platform_line_out(), "\n  The arrangement of the holes, which nothing above can see\n");
+            mmgr_line_put(platform_line_out(), "\n  Every figure above is a function of the count multiset alone, a\n");
+            mmgr_line_put(platform_line_out(),
+                          "  permutation of which value carries which count leaves all of them exactly\n");
+            mmgr_line_put(platform_line_out(),
+                          "  unchanged. Where the holes sit is a separate question and this is it.\n");
+            mmgr_line_put(platform_line_out(), "\n  ");
+            mmgr_line_put_columns(platform_line_out(), "holes in the arrangement", 46u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)hole_total), 14u);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), "one standard deviation of a coefficient", 46u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(deviation), 1u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), "masks tested, every one in any two bytes", 46u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(tested), 14u);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), "largest coefficient, in deviations", 46u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(worst), 4u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), "coefficients beyond five deviations", 46u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(beyond_five), 14u);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), "where the largest sits", 46u);
+            mmgr_line_put(platform_line_out(), "   bytes ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(PAIR_LEFT[worst_pair]), 1u);
+            mmgr_line_put(platform_line_out(), ",");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(PAIR_RIGHT[worst_pair]), 1u);
+            mmgr_line_put(platform_line_out(), " mask ");
+            mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(worst_mask), 4u);
+            mmgr_line_put(platform_line_out(), "\n");
             // -------------------------------------------------------------------------------
             // A look at the holes, and not only a test of them.
             //
@@ -1370,16 +1590,16 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
             // -------------------------------------------------------------------------------
             {
                 const double rate = (double)hole_total / (double)bins;
-                uint64_t gap_histogram[24];
+                embed_u64 gap_histogram[24];
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = gap_histogram, .bytes = sizeof(gap_histogram), .val = 0);
 
-                uint64_t previous = 0u;
+                embed_u64 previous = 0u;
                 int seen_one = 0;
-                uint64_t longest_hole_run = 0u;
-                uint64_t longest_gap_run = 0u;
-                uint64_t current_hole_run = 0u;
-                uint64_t current_gap_run = 0u;
-                uint32_t first_holes[8];
+                embed_u64 longest_hole_run = 0u;
+                embed_u64 longest_gap_run = 0u;
+                embed_u64 current_hole_run = 0u;
+                embed_u64 current_gap_run = 0u;
+                embed_u32 first_holes[8];
                 unsigned first_seen = 0u;
 
                 for (size_t bin = 0u; bin < bins; bin += 1u)
@@ -1393,12 +1613,12 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                         longest_hole_run = (current_hole_run > longest_hole_run) ? current_hole_run : longest_hole_run;
                         if (first_seen < 8u)
                         {
-                            first_holes[first_seen] = (uint32_t)bin;
+                            first_holes[first_seen] = (embed_u32)bin;
                             first_seen += 1u;
                         }
                         if (seen_one != 0)
                         {
-                            const uint64_t gap = (uint64_t)bin - previous;
+                            const embed_u64 gap = (embed_u64)bin - previous;
                             unsigned slot = 0u;
                             while (((gap >> slot) > 1u) && (slot < 23u))
                             {
@@ -1406,7 +1626,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                             }
                             gap_histogram[slot] += 1u;
                         }
-                        previous = (uint64_t)bin;
+                        previous = (embed_u64)bin;
                         seen_one = 1;
                     }
                     else
@@ -1417,41 +1637,81 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                     }
                 }
 
-                printf("\n  Walking the holes in value order, which needs no mask at all\n");
-                printf("\n  Gaps between consecutive holes. A hole rate of %.6f scattered at\n", rate);
-                printf("  random gives geometric gaps, so each bucket has an exact expectation.\n");
-                printf("\n  %10s %20s %20s %12s\n", "gap", "observed", "expected", "ratio");
-                printf("  %10s %20s %20s %12s\n", "----------", "--------------------", "--------------------",
-                       "------------");
+                mmgr_line_put(platform_line_out(),
+                              "\n  Walking the holes in value order, which needs no mask at all\n");
+                mmgr_line_put(platform_line_out(), "\n  Gaps between consecutive holes. A hole rate of ");
+                mmgr_line_fixed(platform_line_out(), (double)(rate), 6u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), " scattered at\n");
+                mmgr_line_put(platform_line_out(),
+                              "  random gives geometric gaps, so each bucket has an exact expectation.\n");
+                mmgr_line_put(platform_line_out(), "\n  ");
+                mmgr_line_put_right(platform_line_out(), "gap", 10u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "observed", 20u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "expected", 20u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "ratio", 12u);
+                mmgr_line_put(platform_line_out(), "\n");
+                mmgr_line_put(platform_line_out(), "  ");
+                mmgr_line_put_right(platform_line_out(), "----------", 10u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "--------------------", 20u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "--------------------", 20u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "------------", 12u);
+                mmgr_line_put(platform_line_out(), "\n");
 
                 for (unsigned slot = 0u; slot < 12u; slot += 1u)
                 {
                     // A gap lands in bucket `slot` when it is at least 2^`slot` and below 2^(`slot`+1).
-                    const double low = pow(2.0, (double)slot);
-                    const double high = pow(2.0, (double)slot + 1.0);
+                    const double low = arith_pow(2.0, (double)slot);
+                    const double high = arith_pow(2.0, (double)slot + 1.0);
                     const double expected =
-                        (double)hole_total * (pow(1.0 - rate, low - 1.0) - pow(1.0 - rate, high - 1.0));
-                    printf("  %10.0f %20llu %20.6g %12.6f\n", low, (unsigned long long)gap_histogram[slot], expected,
-                           (expected > 0.0) ? ((double)gap_histogram[slot] / expected) : 0.0);
+                        (double)hole_total * (arith_pow(1.0 - rate, low - 1.0) - arith_pow(1.0 - rate, high - 1.0));
+                    mmgr_line_put(platform_line_out(), "  ");
+                    mmgr_line_fixed(platform_line_out(), (double)(low), 0u, 10u, EMBED_FALSE);
+                    mmgr_line_put(platform_line_out(), " ");
+                    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)gap_histogram[slot]),
+                                              20u);
+                    mmgr_line_put(platform_line_out(), " ");
+                    mmgr_line_general(platform_line_out(), (double)(expected), 6u, 20u, EMBED_FALSE);
+                    mmgr_line_put(platform_line_out(), " ");
+                    mmgr_line_fixed(platform_line_out(),
+                                    (double)((expected > 0.0) ? ((double)gap_histogram[slot] / expected) : 0.0), 6u,
+                                    12u, EMBED_FALSE);
+                    mmgr_line_put(platform_line_out(), "\n");
                 }
 
                 // Runs are the other non-linear reading, and the prediction is exact. The longest
                 // run of k independent events of probability p over n trials sits near
                 // log(n(1-p)) / log(1/p).
-                const double hole_run_expected = log((double)bins * (1.0 - rate)) / log(1.0 / rate);
-                const double gap_run_expected = log((double)bins * rate) / log(1.0 / (1.0 - rate));
+                const double hole_run_expected = arith_log((double)bins * (1.0 - rate)) / arith_log(1.0 / rate);
+                const double gap_run_expected = arith_log((double)bins * rate) / arith_log(1.0 / (1.0 - rate));
 
-                printf("\n  %-40s %12llu   expected %8.2f\n", "longest run of holes",
-                       (unsigned long long)longest_hole_run, hole_run_expected);
-                printf("  %-40s %12llu   expected %8.2f\n", "longest run of reached values",
-                       (unsigned long long)longest_gap_run, gap_run_expected);
+                mmgr_line_put(platform_line_out(), "\n  ");
+                mmgr_line_put_columns(platform_line_out(), "longest run of holes", 40u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)longest_hole_run), 12u);
+                mmgr_line_put(platform_line_out(), "   expected ");
+                mmgr_line_fixed(platform_line_out(), (double)(hole_run_expected), 2u, 8u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), "\n");
+                mmgr_line_put(platform_line_out(), "  ");
+                mmgr_line_put_columns(platform_line_out(), "longest run of reached values", 40u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)longest_gap_run), 12u);
+                mmgr_line_put(platform_line_out(), "   expected ");
+                mmgr_line_fixed(platform_line_out(), (double)(gap_run_expected), 2u, 8u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), "\n");
 
-                printf("\n  the first eight holes, printed instead of summarised :");
+                mmgr_line_put(platform_line_out(), "\n  the first eight holes, printed instead of summarised :");
                 for (unsigned at = 0u; at < first_seen; at += 1u)
                 {
-                    printf(" %08x", first_holes[at]);
+                    mmgr_line_put(platform_line_out(), " ");
+                    mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(first_holes[at]), 8u);
                 }
-                printf("\n");
+                mmgr_line_put(platform_line_out(), "\n");
             }
 
             // -------------------------------------------------------------------------------
@@ -1488,18 +1748,40 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 }
                 const double variance = mean_square - (mean_count * mean_count);
 
-                printf("\n  How the counts flow around a hole, in every single-bit direction\n");
-                printf("\n  c(v) against c(v xor d) over all %llu values, using the whole count\n",
-                       (unsigned long long)bins);
-                printf("  instead of the hole indicator. A random function correlates at zero\n");
-                printf("  in every direction. Mean count %.6f, variance %.6f.\n", mean_count, variance);
-                printf("\n  %10s %18s %14s %14s\n", "direction", "correlation", "in sigma", "verdict");
-                printf("  %10s %18s %14s %14s\n", "----------", "------------------", "--------------",
-                       "--------------");
+                mmgr_line_put(platform_line_out(),
+                              "\n  How the counts flow around a hole, in every single-bit direction\n");
+                mmgr_line_put(platform_line_out(), "\n  c(v) against c(v xor d) over all ");
+                mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)bins), 1u);
+                mmgr_line_put(platform_line_out(), " values, using the whole count\n");
+                mmgr_line_put(platform_line_out(),
+                              "  instead of the hole indicator. A random function correlates at zero\n");
+                mmgr_line_put(platform_line_out(), "  in every direction. Mean count ");
+                mmgr_line_fixed(platform_line_out(), (double)(mean_count), 6u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), ", variance ");
+                mmgr_line_fixed(platform_line_out(), (double)(variance), 6u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), ".\n");
+                mmgr_line_put(platform_line_out(), "\n  ");
+                mmgr_line_put_right(platform_line_out(), "direction", 10u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "correlation", 18u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "in sigma", 14u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "verdict", 14u);
+                mmgr_line_put(platform_line_out(), "\n");
+                mmgr_line_put(platform_line_out(), "  ");
+                mmgr_line_put_right(platform_line_out(), "----------", 10u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+                mmgr_line_put(platform_line_out(), "\n");
 
                 // The pass counts each pair once from each end. Thus the estimator sees 2^32 pairs,
                 // and its standard error is one over the square root of that.
-                const double error = 1.0 / sqrt((double)bins);
+                const double error = 1.0 / arith_root((double)bins);
                 double worst_flow = 0.0;
                 unsigned worst_direction = 0u;
 
@@ -1507,7 +1789,7 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 // of them cannot exceed 2^48. Thus a uint64 holds the sum exactly, and this
                 // statistic has no rounding anywhere. Floating point here would be both slower and
                 // less exact.
-                uint64_t joint_by_direction[32] = {0u};
+                embed_u64 joint_by_direction[32] = {0u};
                 {
                     const unsigned flow_workers = (workers < 32u) ? workers : 32u;
                     FlowShares shares = {wide_window, block_count, block_span, joint_by_direction, flow_workers};
@@ -1519,8 +1801,8 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                             const size_t block_span = flow->block_span;
                             for (unsigned bit = slice; bit < 32u; bit += flow->flow_workers)
                             {
-                                const uint64_t direction = (uint64_t)1u << bit;
-                                uint64_t joint = 0u;
+                                const embed_u64 direction = (embed_u64)1u << bit;
+                                embed_u64 joint = 0u;
 
                                 for (size_t block = 0u; block < block_count; block += 1u)
                                 {
@@ -1532,8 +1814,8 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                                     for (size_t offset = 0u; offset < block_span; offset += 1u)
                                     {
                                         const size_t mate = (bit < BLOCK_BITS) ? (offset ^ (size_t)direction) : offset;
-                                        joint += (uint64_t)wide_window[left_base + offset] *
-                                                 (uint64_t)wide_window[right_base + mate];
+                                        joint += (embed_u64)wide_window[left_base + offset] *
+                                                 (embed_u64)wide_window[right_base + mate];
                                     }
                                 }
                                 flow->joint_by_direction[bit] = joint;
@@ -1544,70 +1826,115 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
 
                 for (unsigned bit = 0u; bit < 32u; bit += 1u)
                 {
-                    const uint64_t direction = (uint64_t)1u << bit;
+                    const embed_u64 direction = (embed_u64)1u << bit;
                     const double correlation =
                         (variance > 0.0)
                             ? (((double)joint_by_direction[bit] / (double)bins) - (mean_count * mean_count)) / variance
                             : 0.0;
                     const double sigma = correlation / error;
-                    if (fabs(sigma) > fabs(worst_flow))
+                    if (arith_abs(sigma) > arith_abs(worst_flow))
                     {
                         worst_flow = sigma;
                         worst_direction = bit;
                     }
 
-                    if ((bit < 4u) || (fabs(sigma) > 4.0))
+                    if ((bit < 4u) || (arith_abs(sigma) > 4.0))
                     {
-                        printf("  %10llu %18.9f %14.3f %14s\n", (unsigned long long)direction, correlation, sigma,
-                               (fabs(sigma) > 4.0) ? "LOOK" : "flat");
+                        mmgr_line_put(platform_line_out(), "  ");
+                        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)direction), 10u);
+                        mmgr_line_put(platform_line_out(), " ");
+                        mmgr_line_fixed(platform_line_out(), (double)(correlation), 9u, 18u, EMBED_FALSE);
+                        mmgr_line_put(platform_line_out(), " ");
+                        mmgr_line_fixed(platform_line_out(), (double)(sigma), 3u, 14u, EMBED_FALSE);
+                        mmgr_line_put(platform_line_out(), " ");
+                        mmgr_line_put_right(platform_line_out(), (arith_abs(sigma) > 4.0) ? "LOOK" : "flat", 14u);
+                        mmgr_line_put(platform_line_out(), "\n");
                     }
                 }
 
-                printf("\n  %-44s bit %u at %.3f sigma\n", "strongest of the 32 directions", worst_direction,
-                       worst_flow);
-                printf("  The largest of 32 standard normals sits near 2.2, a reading\n");
-                printf("  under about 3 is the absence of flow instead of a failure to look.\n");
-                printf("  Directions are printed only where they are the first four or where\n");
-                printf("  they exceed four sigma, an empty middle means every one was flat.\n");
+                mmgr_line_put(platform_line_out(), "\n  ");
+                mmgr_line_put_columns(platform_line_out(), "strongest of the 32 directions", 44u);
+                mmgr_line_put(platform_line_out(), " bit ");
+                mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(worst_direction), 1u);
+                mmgr_line_put(platform_line_out(), " at ");
+                mmgr_line_fixed(platform_line_out(), (double)(worst_flow), 3u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), " sigma\n");
+                mmgr_line_put(platform_line_out(), "  The largest of 32 standard normals sits near 2.2, a reading\n");
+                mmgr_line_put(platform_line_out(),
+                              "  under about 3 is the absence of flow instead of a failure to look.\n");
+                mmgr_line_put(platform_line_out(),
+                              "  Directions are printed only where they are the first four or where\n");
+                mmgr_line_put(platform_line_out(),
+                              "  they exceed four sigma, an empty middle means every one was flat.\n");
             }
 
-            printf("\n  The largest of %u independent standard normals sits near 4.6, a\n", tested);
-            printf("  reading below about 5 is the absence of linear structure and not a\n");
-            printf("  failure to look. This runs on the control as well, and the control is\n");
-            printf("  what says which of those two it is.\n");
+            mmgr_line_put(platform_line_out(), "\n  The largest of ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(tested), 1u);
+            mmgr_line_put(platform_line_out(), " independent standard normals sits near 4.6, a\n");
+            mmgr_line_put(platform_line_out(),
+                          "  reading below about 5 is the absence of linear structure and not a\n");
+            mmgr_line_put(platform_line_out(),
+                          "  failure to look. This runs on the control as well, and the control is\n");
+            mmgr_line_put(platform_line_out(), "  what says which of those two it is.\n");
 
             report_full_spectrum(wide_window, bins, hole_total, workers);
         }
 
-        printf("\n  Arikan: expected guesses at most (2^H_{1/2} + 1)/2, so the measured\n");
-        printf("  order one half deficit is worth a factor of %.6f off a blind search of\n", pow(2.0, [&]() {
-                   // ORDERS[1] is order one half. The code goes through deficit_term, and does
-                   // not write the sum again. A second copy of the same arithmetic can put a
-                   // wrong Shannon figure in the table above.
-                   long double accumulated = 0.0L;
-                   for (unsigned count = 0u; count < spectrum_span; count += 1u)
-                   {
-                       if (spectrum[count] == 0u)
-                       {
-                           continue;
-                       }
-                       const long double deviation = ((long double)count - (long double)mean) / (long double)mean;
-                       accumulated +=
-                           (long double)spectrum[count] * deficit_term(ORDERS[1], deviation, (count == 0u) ? 1 : 0);
-                   }
-                   return (double)(log1p(accumulated / (long double)bins) / log(2.0L) / -0.5L);
-               }()));
-        printf("  this window's output. That is the whole of what the non-uniformity buys,\n");
-        printf("  and it buys it against guessing the output, which is not what mining does.\n");
+        mmgr_line_put(platform_line_out(), "\n  Arikan: expected guesses at most (2^H_{1/2} + 1)/2, so the measured\n");
+        mmgr_line_put(platform_line_out(), "  order one half deficit is worth a factor of ");
+        mmgr_line_fixed(platform_line_out(),
+                        (double)(arith_pow(2.0,
+                                           [&]() {
+                                               // ORDERS[1] is order one half. The code goes through deficit_term, and
+                                               // does not write the sum again. A second copy of the same arithmetic can
+                                               // put a wrong Shannon figure in the table above.
+                                               long double accumulated = 0.0L;
+                                               for (unsigned count = 0u; count < spectrum_span; count += 1u)
+                                               {
+                                                   if (spectrum[count] == 0u)
+                                                   {
+                                                       continue;
+                                                   }
+                                                   const long double deviation =
+                                                       ((long double)count - (long double)mean) / (long double)mean;
+                                                   accumulated +=
+                                                       (long double)spectrum[count] *
+                                                       deficit_term(ORDERS[1], deviation, (count == 0u) ? 1 : 0);
+                                               }
+                                               return (double)(arith_log1p(accumulated / (long double)bins) /
+                                                               arith_log(2.0L) / -0.5L);
+                                           }())),
+                        6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " off a blind search of\n");
+        mmgr_line_put(platform_line_out(),
+                      "  this window's output. That is the whole of what the non-uniformity buys,\n");
+        mmgr_line_put(platform_line_out(),
+                      "  and it buys it against guessing the output, which is not what mining does.\n");
     }
 
     // The statistic that the pool actually reads. Over a whole nonce range, this is complete. Thus
     // the comparison is against the exact binomial mean, and not against a sample of it.
-    printf("\n  leading zero bits, protocol order, over the whole enumerated domain\n");
-    printf("\n  %6s %20s %20s %12s\n", "bits", "nonces at least", "expected", "ratio");
-    printf("  %6s %20s %20s %12s\n", "------", "--------------------", "--------------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n  leading zero bits, protocol order, over the whole enumerated domain\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "bits", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "nonces at least", 20u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "expected", 20u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "ratio", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------------", 20u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------------", 20u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
-    uint64_t at_least = 0u;
+    embed_u64 at_least = 0u;
     for (unsigned bits = 68u; bits >= 20u; bits -= 4u)
     {
         at_least = 0u;
@@ -1615,9 +1942,16 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
         {
             at_least += merged.leading_zero[found];
         }
-        const double expected = (double)domain * pow(2.0, -(double)bits);
-        printf("  %6u %20llu %20.6g %12.6g\n", bits, (unsigned long long)at_least, expected,
-               (double)at_least / expected);
+        const double expected = (double)domain * arith_pow(2.0, -(double)bits);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(bits), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)at_least), 20u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_general(platform_line_out(), (double)(expected), 6u, 20u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_general(platform_line_out(), (double)((double)at_least / expected), 6u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     if (source == SOURCE_SHA256D)
@@ -1630,14 +1964,22 @@ void run_source(const char *name, const Job &job, Source source, uint64_t domain
                 deepest = found;
             }
         }
-        printf("\n  deepest nonce in the whole domain : %u leading zero bits\n", deepest);
-        printf("\n  That is not a fluctuation and the ratio column above should not be read\n");
-        printf("  as one. This is block 125552's own header, so its own solved nonce is in\n");
-        printf("  the domain being enumerated, and a run over every nonce is guaranteed to\n");
-        printf("  find it. The block's published hash carries 64 leading zero bits, a\n");
-        printf("  deepest of %u is the pipeline rediscovering a known 2011 answer from the\n", deepest);
-        printf("  header alone. It is the strongest external check available here, and it\n");
-        printf("  is worth more than the rows below it, which are ordinary statistics.\n");
+        mmgr_line_put(platform_line_out(), "\n  deepest nonce in the whole domain : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(deepest), 1u);
+        mmgr_line_put(platform_line_out(), " leading zero bits\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  That is not a fluctuation and the ratio column above should not be read\n");
+        mmgr_line_put(platform_line_out(),
+                      "  as one. This is block 125552's own header, so its own solved nonce is in\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the domain being enumerated, and a run over every nonce is guaranteed to\n");
+        mmgr_line_put(platform_line_out(), "  find it. The block's published hash carries 64 leading zero bits, a\n");
+        mmgr_line_put(platform_line_out(), "  deepest of ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(deepest), 1u);
+        mmgr_line_put(platform_line_out(), " is the pipeline rediscovering a known 2011 answer from the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  header alone. It is the strongest external check available here, and it\n");
+        mmgr_line_put(platform_line_out(), "  is worth more than the rows below it, which are ordinary statistics.\n");
     }
     platform_cell_released(merged_cell, platform_place_g_program_owner);
 }
@@ -1652,65 +1994,84 @@ extern "C" const unsigned long long g_program_pool_bytes = 1ull << 35u;
 
 int program_main(int argc, char **argv)
 {
-    const unsigned domain_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 32u;
-    const int with_holes = (argc > 2) ? atoi(argv[2]) : 1;
-    const int with_controls = (argc > 3) ? atoi(argv[3]) : 7;
+    const unsigned domain_bits =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 32u;
+    const int with_holes = (argc > 2) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[2]) : 1;
+    const int with_controls = (argc > 3) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[3]) : 7;
     // The bit where every window starts. Nothing tells a detector where the units begin. A slice of
     // the right width at the wrong offset splits every unit across two symbols. Thus eight phases
     // are eight different symbol choices on the same digest.
-    const unsigned phase = (argc > 4) ? ((unsigned)atoi(argv[4]) & 7u) : 0u;
-    const uint64_t domain = (uint64_t)1u << domain_bits;
+    const unsigned phase =
+        (argc > 4) ? ((unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[4]) & 7u) : 0u;
+    const embed_u64 domain = (embed_u64)1u << domain_bits;
     // This machine runs a desktop while a bench runs on it. Thus the bench takes the remainder, and
     // not everything but one core. bench_load_limit.h says why one spare core is not enough.
     bench_lower_priority();
-    const unsigned workers = bench_worker_count((argc > 5) ? (unsigned)atoi(argv[5]) : 0u);
-    int on_device = (argc > 6) ? atoi(argv[6]) : 0;
+    const unsigned workers =
+        bench_worker_count((argc > 5) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[5]) : 0u);
+    int on_device = (argc > 6) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[6]) : 0;
 
 #if BENCH_RENYI_HAS_CUDA
     char device_text[256];
     if ((on_device != 0) && (renyi_cuda_available(device_text, sizeof(device_text)) == 0))
     {
-        printf("\n  [!] no usable device, falling back to the host.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] no usable device, falling back to the host.\n");
         on_device = 0;
     }
 #else
     if (on_device != 0)
     {
-        printf("\n  [!] this binary was built without the device arm, using the host.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] this binary was built without the device arm, using the host.\n");
         on_device = 0;
     }
 #endif
 
-    printf("================================================================\n");
-    printf("  The Renyi order axis, over the whole nonce domain\n");
-    printf("================================================================\n");
-    printf("\n  Every entropy in this workbook so far has been order two, because a collision\n");
-    printf("  counter is what was to hand. Order is an axis and it has never been swept.\n");
-    printf("\n  order 0    counts values that never occur          the holes\n");
-    printf("  order 1/2  governs guessing, by Arikan's bound      the cost of search\n");
-    printf("  order 1    Shannon\n");
-    printf("  order 2    collision probability                    everything measured so far\n");
-    printf("  order inf  the single most over-represented value   the largest bump\n");
-    printf("\n  Domain: 2^%u nonces of one real header, enumerated instead of sampled.\n", domain_bits);
-    printf("  Function: whole SHA256d over all eighty bytes. A window is a readout of the\n");
-    printf("  whole 256-bit digest, never a truncation of the computation.\n");
-    printf("  Threads: %u.\n", workers);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The Renyi order axis, over the whole nonce domain\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Every entropy in this workbook so far has been order two, because a collision\n");
+    mmgr_line_put(platform_line_out(),
+                  "  counter is what was to hand. Order is an axis and it has never been swept.\n");
+    mmgr_line_put(platform_line_out(), "\n  order 0    counts values that never occur          the holes\n");
+    mmgr_line_put(platform_line_out(), "  order 1/2  governs guessing, by Arikan's bound      the cost of search\n");
+    mmgr_line_put(platform_line_out(), "  order 1    Shannon\n");
+    mmgr_line_put(platform_line_out(),
+                  "  order 2    collision probability                    everything measured so far\n");
+    mmgr_line_put(platform_line_out(), "  order inf  the single most over-represented value   the largest bump\n");
+    mmgr_line_put(platform_line_out(), "\n  Domain: 2^");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(domain_bits), 1u);
+    mmgr_line_put(platform_line_out(), " nonces of one real header, enumerated instead of sampled.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  Function: whole SHA256d over all eighty bytes. A window is a readout of the\n");
+    mmgr_line_put(platform_line_out(), "  whole 256-bit digest, never a truncation of the computation.\n");
+    mmgr_line_put(platform_line_out(), "  Threads: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(workers), 1u);
+    mmgr_line_put(platform_line_out(), ".\n");
 #if BENCH_RENYI_HAS_CUDA
     if (on_device != 0)
     {
-        printf("  Counting on the device: %s. Every statistic below is still the host's own\n", device_text);
-        printf("  code reading the same three histograms, computed once.\n");
+        mmgr_line_put(platform_line_out(), "  Counting on the device: ");
+        mmgr_line_put(platform_line_out(), device_text);
+        mmgr_line_put(platform_line_out(), ". Every statistic below is still the host's own\n");
+        mmgr_line_put(platform_line_out(), "  code reading the same three histograms, computed once.\n");
     }
 #endif
-    printf("  Window phase: %u. Every window starts %u bits into the digest, which is a\n", phase, phase);
-    printf("  different symbolisation of the same 256 bits instead of a different read of\n");
-    printf("  the same one. Eight phases exist and only phase zero has ever been looked at.\n");
+    mmgr_line_put(platform_line_out(), "  Window phase: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(phase), 1u);
+    mmgr_line_put(platform_line_out(), ". Every window starts ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(phase), 1u);
+    mmgr_line_put(platform_line_out(), " bits into the digest, which is a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  different symbolisation of the same 256 bits instead of a different read of\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the same one. Eight phases exist and only phase zero has ever been looked at.\n");
 
     // Block 125552 by default: the header that this tree validates against. Real, and a known
     // answer. The caller can supply a different one as 160 hex characters. The conservation check
     // needs that. One header is one corpus. A quantity that does not conserve across headers is a
     // fact about that header.
-    uint8_t header[BITCOIN_HEADER_BYTES] = {
+    embed_u8 header[BITCOIN_HEADER_BYTES] = {
         0x01, 0x00, 0x00, 0x00, 0x81, 0xcd, 0x02, 0xab, 0x7e, 0x56, 0x9e, 0x8b, 0xcd, 0x93, 0x17, 0xe2,
         0xfe, 0x99, 0xf2, 0xde, 0x44, 0xd4, 0x9a, 0xb2, 0xb8, 0x85, 0x1b, 0xa4, 0xa3, 0x08, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0xe3, 0x20, 0xb6, 0xc2, 0xff, 0xfc, 0x8d, 0x75, 0x04, 0x23, 0xdb, 0x8b,
@@ -1724,8 +2085,11 @@ int program_main(int argc, char **argv)
         const size_t given = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = supplied, .cap = ~(size_t)0);
         if (given != ((size_t)BITCOIN_HEADER_BYTES * 2u))
         {
-            printf("\n  [!] a supplied header must be exactly %u hex characters, not %zu.\n", BITCOIN_HEADER_BYTES * 2u,
-                   given);
+            mmgr_line_put(platform_line_out(), "\n  [!] a supplied header must be exactly ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(BITCOIN_HEADER_BYTES * 2u), 1u);
+            mmgr_line_put(platform_line_out(), " hex characters, not ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(given), 1u);
+            mmgr_line_put(platform_line_out(), ".\n");
             return 1;
         }
         for (unsigned at = 0u; at < BITCOIN_HEADER_BYTES; at += 1u)
@@ -1742,28 +2106,32 @@ int program_main(int argc, char **argv)
                                : ((digit >= 'A' && digit <= 'F') ? (unsigned)(digit - 'A' + 10) : 16u));
                 if (nibble > 15u)
                 {
-                    printf("\n  [!] '%c' is not a hex digit.\n", digit);
+                    mmgr_line_put(platform_line_out(), "\n  [!] '");
+                    mmgr_line_ch(platform_line_out(), (char)(digit));
+                    mmgr_line_put(platform_line_out(), "' is not a hex digit.\n");
                     return 1;
                 }
                 value = (value << 4) | nibble;
             }
-            header[at] = (uint8_t)value;
+            header[at] = (embed_u8)value;
         }
-        printf("  Header: supplied, %u bytes read from the command line.\n", BITCOIN_HEADER_BYTES);
+        mmgr_line_put(platform_line_out(), "  Header: supplied, ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(BITCOIN_HEADER_BYTES), 1u);
+        mmgr_line_put(platform_line_out(), " bytes read from the command line.\n");
     }
     else
     {
-        printf("  Header: block 125552, the tree's own known answer.\n");
+        mmgr_line_put(platform_line_out(), "  Header: block 125552, the tree's own known answer.\n");
     }
 
     Job job;
     sha256_header_midstate(&job.midstate, header);
-    job.merkle_root_tail = ((uint32_t)header[64] << 24) | ((uint32_t)header[65] << 16) | ((uint32_t)header[66] << 8) |
-                           (uint32_t)header[67];
-    job.ntime = ((uint32_t)header[68] << 24) | ((uint32_t)header[69] << 16) | ((uint32_t)header[70] << 8) |
-                (uint32_t)header[71];
-    job.nbits = ((uint32_t)header[72] << 24) | ((uint32_t)header[73] << 16) | ((uint32_t)header[74] << 8) |
-                (uint32_t)header[75];
+    job.merkle_root_tail = ((embed_u32)header[64] << 24) | ((embed_u32)header[65] << 16) |
+                           ((embed_u32)header[66] << 8) | (embed_u32)header[67];
+    job.ntime = ((embed_u32)header[68] << 24) | ((embed_u32)header[69] << 16) | ((embed_u32)header[70] << 8) |
+                (embed_u32)header[71];
+    job.nbits = ((embed_u32)header[72] << 24) | ((embed_u32)header[73] << 16) | ((embed_u32)header[74] << 8) |
+                (embed_u32)header[75];
 
     embed_atomic_u32 *wide_window = nullptr;
     if ((with_holes != 0) && (domain_bits >= 24u))
@@ -1773,7 +2141,7 @@ int program_main(int argc, char **argv)
                                                               platform_place_g_program_owner, 1);
         if (wide_window == nullptr)
         {
-            printf("\n  [!] four gigabytes unavailable, the 32-bit window is skipped\n");
+            mmgr_line_put(platform_line_out(), "\n  [!] four gigabytes unavailable, the 32-bit window is skipped\n");
         }
     }
 
@@ -1798,31 +2166,44 @@ int program_main(int argc, char **argv)
     }
     if (with_controls != 7)
     {
-        printf("\n  [!] controls %d of 7 were run. A control skipped here has to have been\n", with_controls);
-        printf("      run at this same domain in another pass, or the figures below grade\n");
-        printf("      against nothing. Skipping all of them grades nothing at all.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] controls ");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(with_controls));
+        mmgr_line_put(platform_line_out(), " of 7 were run. A control skipped here has to have been\n");
+        mmgr_line_put(platform_line_out(),
+                      "      run at this same domain in another pass, or the figures below grade\n");
+        mmgr_line_put(platform_line_out(), "      against nothing. Skipping all of them grades nothing at all.\n");
     }
     run_source("SHA256d over the whole header, the whole nonce domain enumerated", job, SOURCE_SHA256D, domain, workers,
                phase, on_device, wide_window);
 
     platform_cell_released(wide_window, platform_place_g_program_owner);
 
-    printf("\n================================================================\n");
-    printf("  Reading it\n");
-    printf("================================================================\n");
-    printf("\n  Control one must report exactly log2(bins) at every order, which is 8 for the\n");
-    printf("  byte windows and 16 for the sixteen-bit windows. It was handed a distribution\n");
-    printf("  on one point, and that answer does not depend on the domain size, so it grades\n");
-    printf("  the estimator at any run length including a short one.\n");
-    printf("\n  Control two must report zero at every order, but only where the domain fills\n");
-    printf("  the windows. At 2^32 it does. Below that a function of k bits cannot fill a\n");
-    printf("  wider window and the control correctly reports the shortfall instead.\n");
-    printf("\n  Control three must report the prediction, not zero. An estimator that reports\n");
-    printf("  flatness for a pseudorandom function is broken in the opposite direction, and\n");
-    printf("  one control alone cannot tell the two failures apart.\n");
-    printf("\n  Then SHA256d. The ratio column is the map. A flat plane reads 1.000 at every\n");
-    printf("  order and every window; a bump reads high at one position and a hole reads at\n");
-    printf("  order zero. The order two over order one half figure is the parameter-free\n");
-    printf("  test, because every common scale cancels out of a ratio between orders.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Reading it\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Control one must report exactly log2(bins) at every order, which is 8 for the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  byte windows and 16 for the sixteen-bit windows. It was handed a distribution\n");
+    mmgr_line_put(platform_line_out(),
+                  "  on one point, and that answer does not depend on the domain size, so it grades\n");
+    mmgr_line_put(platform_line_out(), "  the estimator at any run length including a short one.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Control two must report zero at every order, but only where the domain fills\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the windows. At 2^32 it does. Below that a function of k bits cannot fill a\n");
+    mmgr_line_put(platform_line_out(), "  wider window and the control correctly reports the shortfall instead.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Control three must report the prediction, not zero. An estimator that reports\n");
+    mmgr_line_put(platform_line_out(),
+                  "  flatness for a pseudorandom function is broken in the opposite direction, and\n");
+    mmgr_line_put(platform_line_out(), "  one control alone cannot tell the two failures apart.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Then SHA256d. The ratio column is the map. A flat plane reads 1.000 at every\n");
+    mmgr_line_put(platform_line_out(),
+                  "  order and every window; a bump reads high at one position and a hole reads at\n");
+    mmgr_line_put(platform_line_out(),
+                  "  order zero. The order two over order one half figure is the parameter-free\n");
+    mmgr_line_put(platform_line_out(), "  test, because every common scale cancels out of a ratio between orders.\n");
     return 0;
 }

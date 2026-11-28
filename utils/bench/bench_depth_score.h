@@ -17,7 +17,7 @@
 #ifndef BENCH_DEPTH_SCORE_H
 #define BENCH_DEPTH_SCORE_H
 
-#include <math.h>
+#include "../../includes/arith/arith.h"
 
 /** @brief Bits in the word whose Hamming distance the code reads. */
 #define BENCH_DEPTH_WORD_BITS 32.0
@@ -40,8 +40,8 @@ static inline double bench_depth_score_at_width(double total, double counted, do
         return 0.0;
     }
     const double mean = total / counted;
-    const double deviation = sqrt(bits) / 2.0;
-    const double standard_error = deviation / sqrt(counted);
+    const double deviation = arith_root(bits) / 2.0;
+    const double standard_error = deviation / arith_root(counted);
     return (mean - (bits / 2.0)) / standard_error;
 }
 
@@ -62,7 +62,7 @@ static inline double bench_depth_ceiling(double counted, double bits)
     {
         return 0.0;
     }
-    return (bits / 2.0) / ((sqrt(bits) / 2.0) / sqrt(counted));
+    return (bits / 2.0) / ((arith_root(bits) / 2.0) / arith_root(counted));
 }
 
 /**
@@ -101,7 +101,7 @@ static inline double bench_depth_bit_score(double differed, double counted)
         return 0.0;
     }
     const double rate = differed / counted;
-    const double standard_error = 0.5 / sqrt(counted);
+    const double standard_error = 0.5 / arith_root(counted);
     return (rate - 0.5) / standard_error;
 }
 

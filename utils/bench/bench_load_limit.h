@@ -21,40 +21,35 @@
 #ifndef BENCH_LOAD_LIMIT_H
 #define BENCH_LOAD_LIMIT_H
 
-#include <stdint.h>
-#include <stdlib.h>
+#include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_internal.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#else
-#include <unistd.h>
 #endif
 
 /** @brief The processors the system runs threads on, as the system counts them, 0 where it does not say. */
 static inline unsigned bench_processors(void)
 {
-#ifdef _WIN32
-    return (unsigned)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
-#else
-    const long online = sysconf(_SC_NPROCESSORS_ONLN);
-    return (online > 0l) ? (unsigned)online : 0u;
-#endif
+    return platform_processors();
 }
 
 /**
- * @brief Drops this process below normal priority so interactive work preempts it.
+ * @brief Drops the thread that calls to the guest level of the platform, below normal. Interactive work then preempts
+ *        it.
  *
- * @note Called once at the top of a bench. The function ignores failure deliberately. A bench that
- *       cannot lower its own priority should still run, and it will simply be ruder.
+ * @note A bench calls it once at the top, and each worker of the job ring calls it as it starts. The function ignores
+ *       failure deliberately. A bench that cannot lower its own priority should still run, and it will simply be
+ *       ruder.
  */
 static inline void bench_lower_priority(void)
 {
-#ifdef _WIN32
-    SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
-#endif
+    platform_thread_priority(PLATFORM_PRIORITY_GUEST);
 }
 
 /**
@@ -68,17 +63,17 @@ static inline void bench_lower_priority(void)
  *       lets the machine page, and that defeats the measurement. A paged run produces a number with
  *       an untrustworthy time, and a desktop that nobody can use.
  */
-static inline uint64_t bench_memory_budget(void)
+static inline embed_u64 bench_memory_budget(void)
 {
 #ifdef _WIN32
-    static uint64_t settled = 0u;
+    static embed_u64 settled = 0u;
     if (settled == 0u)
     {
         MEMORYSTATUSEX status;
         status.dwLength = sizeof(status);
         if (GlobalMemoryStatusEx(&status) != 0)
         {
-            settled = (uint64_t)((double)status.ullAvailPhys * 0.80);
+            settled = (embed_u64)((double)status.ullAvailPhys * 0.80);
         }
     }
     return settled;
@@ -106,11 +101,11 @@ static inline unsigned bench_worker_count(unsigned requested)
         return requested;
     }
 
-    const char *const asked = getenv("BENCH_THREADS");
-    if (asked != nullptr)
+    char asked[32];
+    if (platform_environment("BENCH_THREADS", asked, sizeof(asked)) != 0ull)
     {
-        const unsigned long parsed = strtoul(asked, nullptr, 10);
-        if (parsed > 0ul)
+        const embed_word parsed = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = asked, .base = 10u);
+        if (parsed > 0u)
         {
             return (unsigned)parsed;
         }

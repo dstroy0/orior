@@ -20,14 +20,15 @@
  *          where it stops for that reason, and not because of a finding there.
  */
 
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_hex.h"
 #include "bench_seed.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -38,9 +39,9 @@ const char *const HEADER_HEX =
     "db8b1eb942ae710e951ed797f7affc8892b0f1fc122bc7f5d74df2b9441a42a14695";
 
 Sha256State g_midstate;
-uint32_t g_merkle_tail = 0u;
-uint32_t g_ntime = 0u;
-uint32_t g_nbits = 0u;
+embed_u32 g_merkle_tail = 0u;
+embed_u32 g_ntime = 0u;
+embed_u32 g_nbits = 0u;
 
 /**
  * @brief Reads four header bytes as the big-endian word SHA-256 schedules.
@@ -48,9 +49,9 @@ uint32_t g_nbits = 0u;
  * @param[in] bytes Four bytes [BORROWS].
  * @return          The schedule word.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /**
@@ -60,9 +61,9 @@ uint32_t schedule_word_from_header(const uint8_t *bytes)
  * @param[in]  rounds How many rounds to run.
  * @param[out] state  The chaining value that results [BORROWS].
  */
-void evaluate(uint32_t nonce, unsigned rounds, Sha256State *state)
+void evaluate(embed_u32 nonce, unsigned rounds, Sha256State *state)
 {
-    uint32_t block[SHA256_BLOCK_WORDS];
+    embed_u32 block[SHA256_BLOCK_WORDS];
 
     *state = g_midstate;
     block[0] = g_merkle_tail;
@@ -90,14 +91,14 @@ void evaluate(uint32_t nonce, unsigned rounds, Sha256State *state)
  * @note The sum is over every one of the 2^k subsets. Thus this is an intersection measurement, and
  *       not k separate first-order ones.
  */
-bool differential_vanishes(uint32_t base, const uint32_t *directions, unsigned order, unsigned rounds)
+bool differential_vanishes(embed_u32 base, const embed_u32 *directions, unsigned order, unsigned rounds)
 {
-    uint32_t accumulated[SHA256_STATE_WORDS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-    const uint32_t subsets = 1u << order;
+    embed_u32 accumulated[SHA256_STATE_WORDS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    const embed_u32 subsets = 1u << order;
 
-    for (uint32_t subset = 0u; subset < subsets; subset += 1u)
+    for (embed_u32 subset = 0u; subset < subsets; subset += 1u)
     {
-        uint32_t point = base;
+        embed_u32 point = base;
         for (unsigned index = 0u; index < order; index += 1u)
         {
             if (((subset >> index) & 1u) != 0u)
@@ -126,12 +127,14 @@ bool differential_vanishes(uint32_t base, const uint32_t *directions, unsigned o
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  n dimensions at once: higher-order differentials\n");
-    printf("  The degree of reduced-round SHA-256 as a map from the nonce\n");
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  n dimensions at once: higher-order differentials\n");
+    mmgr_line_put(platform_line_out(), "  The degree of reduced-round SHA-256 as a map from the nonce\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const BenchHexBytes header = bench_hex_bytes(HEADER_HEX);
     sha256_header_midstate(&g_midstate, header.at);
@@ -139,37 +142,45 @@ int main()
     g_ntime = schedule_word_from_header(header.at + 68u);
     g_nbits = schedule_word_from_header(header.at + 72u);
 
-    printf("\n  A k-th order differential sums f over all 2^k corners of a k-dimensional\n");
-    printf("  cube of input differences. If the algebraic degree over GF(2) is below k it\n");
-    printf("  is identically zero, for every base point, exactly. a column of 'vanishes'\n");
-    printf("  is a proof of a degree bound, not a sampled bound.\n");
-    printf("\n  Directions are distinct single bits of the nonce, so the cube spans k of the\n");
-    printf("  32 input dimensions and every one of its intersections is visited.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A k-th order differential sums f over all 2^k corners of a k-dimensional\n");
+    mmgr_line_put(platform_line_out(),
+                  "  cube of input differences. If the algebraic degree over GF(2) is below k it\n");
+    mmgr_line_put(platform_line_out(),
+                  "  is identically zero, for every base point, exactly. a column of 'vanishes'\n");
+    mmgr_line_put(platform_line_out(), "  is a proof of a degree bound, not a sampled bound.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Directions are distinct single bits of the nonce, so the cube spans k of the\n");
+    mmgr_line_put(platform_line_out(), "  32 input dimensions and every one of its intersections is visited.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, bench_seed(20260908u));
     const unsigned base_points = 24u;
     const unsigned max_order = 12u;
 
-    printf("\n  vanishes at every base point tested = V, fails somewhere = .\n");
-    printf("\n  %6s", "rounds");
+    mmgr_line_put(platform_line_out(), "\n  vanishes at every base point tested = V, fails somewhere = .\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 6u);
     for (unsigned order = 1u; order <= max_order; order += 1u)
     {
-        printf(" %2u", order);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(order), 2u);
     }
-    printf("   degree is at least\n");
-    printf("  %6s", "------");
+    mmgr_line_put(platform_line_out(), "   degree is at least\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
     for (unsigned order = 1u; order <= max_order; order += 1u)
     {
-        printf(" --");
+        mmgr_line_put(platform_line_out(), " --");
     }
-    printf("   ------------------\n");
+    mmgr_line_put(platform_line_out(), "   ------------------\n");
 
     const auto started = embed_clock_ns();
 
     for (unsigned rounds = 1u; rounds <= 10u; rounds += 1u)
     {
-        printf("  %6u", rounds);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 6u);
         unsigned lowest_failing = 0u;
 
         for (unsigned order = 1u; order <= max_order; order += 1u)
@@ -179,9 +190,9 @@ int main()
             for (unsigned trial = 0u; trial < base_points; trial += 1u)
             {
                 // Distinct single-bit directions, drawn without replacement.
-                uint32_t directions[16];
+                embed_u32 directions[16];
                 unsigned chosen = 0u;
-                uint32_t used = 0u;
+                embed_u32 used = 0u;
 
                 while (chosen < order)
                 {
@@ -201,7 +212,8 @@ int main()
                 }
             }
 
-            printf("  %c", always_vanishes ? 'V' : '.');
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_ch(platform_line_out(), (char)(always_vanishes ? 'V' : '.'));
             // Order k vanishes exactly when the degree is below k. Thus the degree is the highest
             // order that fails. A report of the lowest order that fails would call every row with
             // any failure "degree 1".
@@ -213,38 +225,55 @@ int main()
 
         if (lowest_failing == 0u)
         {
-            printf("   0, the nonce has not entered\n");
+            mmgr_line_put(platform_line_out(), "   0, the nonce has not entered\n");
         }
         else if (lowest_failing == max_order)
         {
-            printf("   at least %u, past the table\n", max_order);
+            mmgr_line_put(platform_line_out(), "   at least ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(max_order), 1u);
+            mmgr_line_put(platform_line_out(), ", past the table\n");
         }
         else
         {
-            printf("   exactly %u\n", lowest_failing);
+            mmgr_line_put(platform_line_out(), "   exactly ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(lowest_failing), 1u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 
     const auto finished = embed_clock_ns();
 
-    printf("\n  Reading the table. A V means the differential was exactly zero at every base\n");
-    printf("  point, which for a genuine degree bound is what the algebra requires and is\n");
-    printf("  not a statistical statement. The first dot in a row is where the degree of the\n");
-    printf("  reduced function reaches that order.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Reading the table. A V means the differential was exactly zero at every base\n");
+    mmgr_line_put(platform_line_out(),
+                  "  point, which for a genuine degree bound is what the algebra requires and is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  not a statistical statement. The first dot in a row is where the degree of the\n");
+    mmgr_line_put(platform_line_out(), "  reduced function reaches that order.\n");
 
-    printf("\n  Why this is the exact measurement the other twenty were not. Every earlier\n");
-    printf("  result in this tree says 'no structure was observed at this sensitivity'. A\n");
-    printf("  vanishing higher-order differential says 'this function cannot have degree at\n");
-    printf("  or above k', which no amount of sampling can overturn. Where the row fills\n");
-    printf("  with dots, the degree has saturated and no algebraic attack of that order has\n");
-    printf("  anything left to work on.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Why this is the exact measurement the other twenty were not. Every earlier\n");
+    mmgr_line_put(platform_line_out(),
+                  "  result in this tree says 'no structure was observed at this sensitivity'. A\n");
+    mmgr_line_put(platform_line_out(),
+                  "  vanishing higher-order differential says 'this function cannot have degree at\n");
+    mmgr_line_put(platform_line_out(),
+                  "  or above k', which no amount of sampling can overturn. Where the row fills\n");
+    mmgr_line_put(platform_line_out(),
+                  "  with dots, the degree has saturated and no algebraic attack of that order has\n");
+    mmgr_line_put(platform_line_out(), "  anything left to work on.\n");
 
-    printf("\n  The nonce carries 32 bits, so degree 32 is the ceiling. A row that is all\n");
-    printf("  dots by order %u is within a factor of three of that ceiling after a handful\n", max_order);
-    printf("  of rounds, out of the 128 a header hash runs.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The nonce carries 32 bits, so degree 32 is the ceiling. A row that is all\n");
+    mmgr_line_put(platform_line_out(), "  dots by order ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(max_order), 1u);
+    mmgr_line_put(platform_line_out(), " is within a factor of three of that ceiling after a handful\n");
+    mmgr_line_put(platform_line_out(), "  of rounds, out of the 128 a header hash runs.\n");
 
-    printf("\n================================================================\n");
-    printf("  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

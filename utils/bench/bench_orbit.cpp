@@ -22,16 +22,17 @@
  *       of them and not the others.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_hex.h"
 #include "bench_seed.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 #include "bench_job_ring.h"
 #include "bench_load_limit.h"
@@ -52,9 +53,9 @@ Sha256ScanRequest g_base;
  * @param[in] bytes Four bytes [BORROWS].
  * @return          The schedule word.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /**
@@ -63,9 +64,9 @@ uint32_t schedule_word_from_header(const uint8_t *bytes)
  * @param[in]  nonce   The candidate.
  * @param[out] ordered Eight words, most significant first [BORROWS].
  */
-void digest_for_nonce(uint32_t nonce, uint32_t *ordered)
+void digest_for_nonce(embed_u32 nonce, embed_u32 *ordered)
 {
-    uint32_t block[SHA256_BLOCK_WORDS];
+    embed_u32 block[SHA256_BLOCK_WORDS];
     Sha256State first_pass = g_base.midstate;
 
     block[0] = g_base.merkle_root_tail;
@@ -97,7 +98,7 @@ void digest_for_nonce(uint32_t nonce, uint32_t *ordered)
 
     for (unsigned rank = 0u; rank < 8u; rank += 1u)
     {
-        const uint32_t word = second_pass.word[7u - rank];
+        const embed_u32 word = second_pass.word[7u - rank];
         ordered[rank] = ((word >> 24) & 0x000000FFu) | ((word >> 8) & 0x0000FF00u) | ((word << 8) & 0x00FF0000u) |
                         ((word << 24) & 0xFF000000u);
     }
@@ -195,8 +196,8 @@ Positions choose_positions(unsigned count, Placement placement, TableDraw &gener
 struct SurvivorShares
 {
     const Positions *positions; /**< Where the anchors sit [BORROWS]. */
-    uint64_t *tallies;          /**< A tally for each seat [BORROWS]. */
-    uint32_t share;             /**< The nonces of each seat. */
+    embed_u64 *tallies;         /**< A tally for each seat [BORROWS]. */
+    embed_u32 share;            /**< The nonces of each seat. */
 };
 
 /**
@@ -206,26 +207,35 @@ struct SurvivorShares
  * @param[in] span      How many nonces to test.
  * @return              How many survived every anchor.
  */
-uint64_t count_survivors(const Positions &positions, uint32_t span)
+embed_u64 count_survivors(const Positions &positions, embed_u32 span)
 {
     const unsigned workers = (bench_processors() > 1u) ? (bench_processors() - 1u) : 1u;
     // a tally for each seat, at most BENCH_JOBS_MAX of them
-    uint64_t tallies[BENCH_JOBS_MAX] = {0u};
+    embed_u64 tallies[BENCH_JOBS_MAX] = {0u};
     if (workers > BENCH_JOBS_MAX)
     {
-        fprintf(stderr, "bench_orbit: %u seats, past the %u the ring holds\n", workers, BENCH_JOBS_MAX);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "bench_orbit: ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(workers), 1u);
+            mmgr_line_put(&error_line, " seats, past the ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(BENCH_JOBS_MAX), 1u);
+            mmgr_line_put(&error_line, " the ring holds\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     SurvivorShares shares = {&positions, tallies, span / workers};
 
     bench_jobs_run(
         [](void *context, unsigned seat) {
             const SurvivorShares *const seat_shares = (const SurvivorShares *)context;
-            const uint32_t share = seat_shares->share;
-            uint64_t found = 0u;
-            for (uint32_t step = 0u; step < share; step += 1u)
+            const embed_u32 share = seat_shares->share;
+            embed_u64 found = 0u;
+            for (embed_u32 step = 0u; step < share; step += 1u)
             {
-                uint32_t ordered[8];
+                embed_u32 ordered[8];
                 digest_for_nonce((seat * share) + step, ordered);
 
                 bool held = true;
@@ -233,7 +243,7 @@ uint64_t count_survivors(const Positions &positions, uint32_t span)
                 {
                     const unsigned position = seat_shares->positions->at[at];
                     // Position zero is the most significant bit of the number the target reads.
-                    const uint32_t word = ordered[position / 32u];
+                    const embed_u32 word = ordered[position / 32u];
                     if (((word >> (31u - (position % 32u))) & 1u) != 0u)
                     {
                         held = false;
@@ -246,7 +256,7 @@ uint64_t count_survivors(const Positions &positions, uint32_t span)
         },
         &shares, workers, workers);
 
-    uint64_t total = 0u;
+    embed_u64 total = 0u;
     for (unsigned seat = 0u; seat < workers; seat += 1u)
     {
         total += tallies[seat];
@@ -256,17 +266,22 @@ uint64_t count_survivors(const Positions &positions, uint32_t span)
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  The orbit test: do independent anchors multiply?\n");
-    printf("================================================================\n");
-    printf("\n  anchor_sift's bench_scaling found the probe bound failing by 4096x on a\n");
-    printf("  periodic corpus, because every anchor offset cancels and four probes ask one\n");
-    printf("  question four times. H2 read exactly 4.0 throughout and could not see it.\n");
-    printf("\n  So H2 = 7.999999 on this domain rules out nothing, and the question has to be\n");
-    printf("  asked directly. k anchors, each demanding a zero bit. Independent anchors leave\n");
-    printf("  2^-k survivors. Anchors collapsed onto one orbit leave far more.\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The orbit test: do independent anchors multiply?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  anchor_sift's bench_scaling found the probe bound failing by 4096x on a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  periodic corpus, because every anchor offset cancels and four probes ask one\n");
+    mmgr_line_put(platform_line_out(), "  question four times. H2 read exactly 4.0 throughout and could not see it.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  So H2 = 7.999999 on this domain rules out nothing, and the question has to be\n");
+    mmgr_line_put(platform_line_out(),
+                  "  asked directly. k anchors, each demanding a zero bit. Independent anchors leave\n");
+    mmgr_line_put(platform_line_out(), "  2^-k survivors. Anchors collapsed onto one orbit leave far more.\n");
 
     const BenchHexBytes header = bench_hex_bytes(HEADER_HEX);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_base, .bytes = sizeof(g_base), .val = 0);
@@ -275,7 +290,7 @@ int main()
     g_base.ntime = schedule_word_from_header(header.at + 68u);
     g_base.nbits = schedule_word_from_header(header.at + 72u);
 
-    const uint32_t span = 1u << 24;
+    const embed_u32 span = 1u << 24;
     TableDraw generator;
     table_draw_seeded(&generator, bench_seed(20260908u));
     const auto started = embed_clock_ns();
@@ -294,36 +309,69 @@ int main()
 
     for (const auto &rule : rules)
     {
-        printf("\n================================================================\n");
-        printf("  %s\n", rule.name);
-        printf("================================================================\n");
-        printf("\n  %8s %16s %16s %12s\n", "anchors", "predicted", "survivors", "ratio");
-        printf("  %8s %16s %16s %12s\n", "--------", "----------------", "----------------", "------------");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put(platform_line_out(), rule.name);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "anchors", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "predicted", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "survivors", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "ratio", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned count = 1u; count <= rule.ceiling; count += (count < 4u) ? 1u : 4u)
         {
             const Positions positions = choose_positions(count, rule.placement, generator);
-            const uint64_t survivors = count_survivors(positions, span);
-            const double predicted = (double)span * pow(0.5, (double)count);
+            const embed_u64 survivors = count_survivors(positions, span);
+            const double predicted = (double)span * arith_pow(0.5, (double)count);
 
-            printf("  %8u %16.1f %16llu %12.4f\n", count, predicted, (unsigned long long)survivors,
-                   (predicted > 0.0) ? ((double)survivors / predicted) : 0.0);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(count), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(predicted), 1u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)survivors), 16u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)((predicted > 0.0) ? ((double)survivors / predicted) : 0.0),
+                            4u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 
     const auto finished = embed_clock_ns();
 
-    printf("\n================================================================\n");
-    printf("  Reading it\n");
-    printf("================================================================\n");
-    printf("\n  A ratio near 1.0 in every row means the anchors are independent and no orbit\n");
-    printf("  collapse is present at this placement. A ratio far above 1.0 in one placement\n");
-    printf("  and not the others names the group the orbit sits under, exactly as periodic16\n");
-    printf("  named translation.\n");
-    printf("\n  The nested row is the control. It must scale, because k=16 implies k=8 there,\n");
-    printf("  and it would scale on an orbit too. That is precisely why H1 could not answer\n");
-    printf("  this question and why the other three rows exist.\n");
-    printf("\n  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Reading it\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A ratio near 1.0 in every row means the anchors are independent and no orbit\n");
+    mmgr_line_put(platform_line_out(),
+                  "  collapse is present at this placement. A ratio far above 1.0 in one placement\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and not the others names the group the orbit sits under, exactly as periodic16\n");
+    mmgr_line_put(platform_line_out(), "  named translation.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The nested row is the control. It must scale, because k=16 implies k=8 there,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and it would scale on an orbit too. That is precisely why H1 could not answer\n");
+    mmgr_line_put(platform_line_out(), "  this question and why the other three rows exist.\n");
+    mmgr_line_put(platform_line_out(), "\n  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

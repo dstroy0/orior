@@ -19,15 +19,16 @@
  *       argument about it. Where the signal dies, the bench reports the round.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -59,15 +60,21 @@ void check(const char *name, bool passed, const char *detail = "")
     g_checks_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [PASS] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
     }
     else
     {
         g_checks_failed += 1;
-        printf("  [FAIL] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [FAIL] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
         if (detail[0] != '\0')
         {
-            printf("         %s\n", detail);
+            mmgr_line_put(platform_line_out(), "         ");
+            mmgr_line_put(platform_line_out(), detail);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 }
@@ -79,7 +86,7 @@ void check(const char *name, bool passed, const char *detail = "")
  * @param[in] distance How far.
  * @return             The rotated word.
  */
-uint32_t rotate_right(uint32_t value, unsigned distance)
+embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
@@ -92,7 +99,7 @@ uint32_t rotate_right(uint32_t value, unsigned distance)
  * @param[out] boundary Thirty-two values, plus or minus one [BORROWS].
  * @note Bipolar, and not zero and one. Thus a flat spectrum has no constant term that drowns the rest.
  */
-void project_word(uint32_t value, double *boundary)
+void project_word(embed_u32 value, double *boundary)
 {
     for (unsigned bit = 0u; bit < BOUNDARY_WIDTH; bit += 1u)
     {
@@ -119,8 +126,8 @@ void transform_row(const double *boundary, Complex *spectrum)
         {
             const double angle =
                 -2.0 * 3.14159265358979323846 * (double)frequency * (double)position / (double)BOUNDARY_WIDTH;
-            total_real += boundary[position] * cos(angle);
-            total_imaginary += boundary[position] * sin(angle);
+            total_real += boundary[position] * arith_cos(angle);
+            total_imaginary += boundary[position] * arith_sin(angle);
         }
         __real__ spectrum[frequency] = total_real;
         __imag__ spectrum[frequency] = total_imaginary;
@@ -135,9 +142,9 @@ void transform_row(const double *boundary, Complex *spectrum)
  */
 void check_rotation_identity()
 {
-    printf("\n================================================================\n");
-    printf("  0. Control. Does the boundary see a rotation at all?\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  0. Control. Does the boundary see a rotation at all?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -146,9 +153,9 @@ void check_rotation_identity()
 
     for (unsigned trial = 0u; trial < 256u; trial += 1u)
     {
-        const uint32_t value = table_draw_next(&generator);
+        const embed_u32 value = table_draw_next(&generator);
         const unsigned shift = 1u + (table_draw_next(&generator) % 31u);
-        const uint32_t rotated = rotate_right(value, shift);
+        const embed_u32 rotated = rotate_right(value, shift);
 
         double plain_boundary[BOUNDARY_WIDTH];
         double rotated_boundary[BOUNDARY_WIDTH];
@@ -163,7 +170,7 @@ void check_rotation_identity()
         for (unsigned frequency = 1u; frequency < BOUNDARY_WIDTH; frequency += 1u)
         {
             const double drift =
-                fabs(__builtin_cabs(plain_spectrum[frequency]) - __builtin_cabs(rotated_spectrum[frequency]));
+                arith_abs(__builtin_cabs(plain_spectrum[frequency]) - __builtin_cabs(rotated_spectrum[frequency]));
             worst_magnitude_drift = bench_max(worst_magnitude_drift, drift);
 
             if (__builtin_cabs(plain_spectrum[frequency]) > 1e-6)
@@ -182,19 +189,24 @@ void check_rotation_identity()
                 {
                     error += 2.0 * 3.14159265358979323846;
                 }
-                worst_phase_error = bench_max(worst_phase_error, fabs(error));
+                worst_phase_error = bench_max(worst_phase_error, arith_abs(error));
             }
         }
     }
 
-    printf("\n  Over 256 random words and random rotations:\n");
-    printf("    largest magnitude drift : %.3e  (identity predicts 0)\n", worst_magnitude_drift);
-    printf("    largest phase error     : %.3e rad  (identity predicts 0)\n", worst_phase_error);
+    mmgr_line_put(platform_line_out(), "\n  Over 256 random words and random rotations:\n");
+    mmgr_line_put(platform_line_out(), "    largest magnitude drift : ");
+    mmgr_line_exponent(platform_line_out(), (double)(worst_magnitude_drift), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "  (identity predicts 0)\n");
+    mmgr_line_put(platform_line_out(), "    largest phase error     : ");
+    mmgr_line_exponent(platform_line_out(), (double)(worst_phase_error), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " rad  (identity predicts 0)\n");
     check("magnitude spectrum is rotation invariant", worst_magnitude_drift < 1e-9);
     check("phase advances exactly as 2*pi*k*r/32", worst_phase_error < 1e-9);
-    printf("\n  So the representation does know when it was rotated. It reads r off the\n");
-    printf("  phase to machine precision, and the magnitude never moves. Everything after\n");
-    printf("  this asks how many rounds that survives.\n");
+    mmgr_line_put(platform_line_out(), "\n  So the representation does know when it was rotated. It reads r off the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  phase to machine precision, and the magnitude never moves. Everything after\n");
+    mmgr_line_put(platform_line_out(), "  this asks how many rounds that survives.\n");
 }
 
 /**
@@ -207,7 +219,7 @@ void check_rotation_identity()
  *       other. Thus this is the phase reading of the premise, computed in the cheapest domain. The
  *       convolution theorem makes the two identical.
  */
-unsigned recover_rotation(uint32_t left, uint32_t right)
+unsigned recover_rotation(embed_u32 left, embed_u32 right)
 {
     double left_boundary[BOUNDARY_WIDTH];
     double right_boundary[BOUNDARY_WIDTH];
@@ -244,7 +256,7 @@ unsigned recover_rotation(uint32_t left, uint32_t right)
  * @param[out] block Sixteen words [BORROWS].
  * @param[in]  nonce The nonce to carry.
  */
-void fill_tail_block(uint32_t *block, uint32_t nonce)
+void fill_tail_block(embed_u32 *block, embed_u32 nonce)
 {
     block[0] = 0xc7f5d74du;
     block[1] = 0xf2b9441au;
@@ -263,19 +275,34 @@ void fill_tail_block(uint32_t *block, uint32_t nonce)
  */
 void measure_rotation_memory()
 {
-    printf("\n================================================================\n");
-    printf("  1. How many rounds does it remember the rotation?\n");
-    printf("================================================================\n");
-    printf("\n  Two chaining values differing by a rotation of one word, same message block.\n");
-    printf("  Run both through r rounds, then read the rotation back off the boundary.\n");
-    printf("  Chance is 1/32 = 3.1%%. Round zero must read 100%% by construction, which is\n");
-    printf("  what makes this a decay curve instead of an assertion.\n");
-    printf("\n  The rotation is applied to the chaining value and not to the nonce. The\n");
-    printf("  nonce sits at schedule word three and does not enter until round three, so\n");
-    printf("  rotating it would report zero recovery for the first three rounds through\n");
-    printf("  absence instead of through diffusion, and read as a decay that never was.\n");
-    printf("\n  %8s %14s %12s\n", "rounds", "recovered", "vs chance");
-    printf("  %8s %14s %12s\n", "--------", "--------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. How many rounds does it remember the rotation?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Two chaining values differing by a rotation of one word, same message block.\n");
+    mmgr_line_put(platform_line_out(), "  Run both through r rounds, then read the rotation back off the boundary.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  Chance is 1/32 = 3.1%. Round zero must read 100% by construction, which is\n");
+    mmgr_line_put(platform_line_out(), "  what makes this a decay curve instead of an assertion.\n");
+    mmgr_line_put(platform_line_out(), "\n  The rotation is applied to the chaining value and not to the nonce. The\n");
+    mmgr_line_put(platform_line_out(),
+                  "  nonce sits at schedule word three and does not enter until round three, so\n");
+    mmgr_line_put(platform_line_out(), "  rotating it would report zero recovery for the first three rounds through\n");
+    mmgr_line_put(platform_line_out(), "  absence instead of through diffusion, and read as a decay that never was.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "recovered", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "vs chance", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -292,14 +319,14 @@ void measure_rotation_memory()
         {
             const unsigned shift = 1u + (table_draw_next(&generator) % 31u);
 
-            uint32_t block[SHA256_BLOCK_WORDS];
+            embed_u32 block[SHA256_BLOCK_WORDS];
             fill_tail_block(block, table_draw_next(&generator));
 
             Sha256State plain_state;
             Sha256State rotated_state;
             for (unsigned slot = 0u; slot < BOUNDARY_HEIGHT; slot += 1u)
             {
-                const uint32_t word = table_draw_next(&generator);
+                const embed_u32 word = table_draw_next(&generator);
                 plain_state.word[slot] = word;
                 rotated_state.word[slot] = word;
             }
@@ -318,7 +345,7 @@ void measure_rotation_memory()
 
         const double rate = (double)recovered / (double)trials;
         const double chance = 1.0 / (double)BOUNDARY_WIDTH;
-        const double standard_error = sqrt(chance * (1.0 - chance) / (double)trials);
+        const double standard_error = arith_root(chance * (1.0 - chance) / (double)trials);
         const double score = (rate - chance) / standard_error;
 
         if (score > 5.0)
@@ -326,19 +353,27 @@ void measure_rotation_memory()
             last_informative_round = rounds;
             ever_informative = true;
         }
-        printf("  %8u %13.2f%% %+11.1f sigma\n", rounds, rate * 100.0, score);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(rate * 100.0), 2u, 13u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_fixed(platform_line_out(), (double)(score), 1u, 11u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), " sigma\n");
     }
 
     if (ever_informative)
     {
-        printf("\n  Last round still above chance: %u.\n", last_informative_round);
+        mmgr_line_put(platform_line_out(), "\n  Last round still above chance: ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(last_informative_round), 1u);
+        mmgr_line_put(platform_line_out(), ".\n");
     }
     else
     {
-        printf("\n  Never above chance, which would mean the control itself is broken.\n");
+        mmgr_line_put(platform_line_out(), "\n  Never above chance, which would mean the control itself is broken.\n");
     }
-    printf("  SHA-256 runs 64 rounds and Bitcoin runs it twice, a header hash is 128\n");
-    printf("  rounds deep. Compare that against the round the signal died at.\n");
+    mmgr_line_put(platform_line_out(), "  SHA-256 runs 64 rounds and Bitcoin runs it twice, a header hash is 128\n");
+    mmgr_line_put(platform_line_out(), "  rounds deep. Compare that against the round the signal died at.\n");
 }
 
 /**
@@ -346,13 +381,21 @@ void measure_rotation_memory()
  */
 void measure_avalanche()
 {
-    printf("\n================================================================\n");
-    printf("  2. Diffusion. When does one flipped bit reach half the state?\n");
-    printf("================================================================\n");
-    printf("\n  Flip one bit of the nonce, run r rounds, count state bits that moved.\n");
-    printf("  A function with nothing left to leak sits at 50%% and stays there.\n");
-    printf("\n  %8s %14s\n", "rounds", "bits moved");
-    printf("  %8s %14s\n", "--------", "--------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Diffusion. When does one flipped bit reach half the state?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  Flip one bit of the nonce, run r rounds, count state bits that moved.\n");
+    mmgr_line_put(platform_line_out(), "  A function with nothing left to leak sits at 50% and stays there.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "bits moved", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -363,15 +406,15 @@ void measure_avalanche()
     const unsigned listed_rounds[] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 10u, 12u, 14u, 16u, 20u, 24u, 32u, 64u};
     for (unsigned rounds : listed_rounds)
     {
-        uint64_t moved_total = 0u;
+        embed_u64 moved_total = 0u;
 
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            const uint32_t nonce = table_draw_next(&generator);
+            const embed_u32 nonce = table_draw_next(&generator);
             const unsigned bit = table_draw_next(&generator) % 32u;
 
-            uint32_t plain_block[SHA256_BLOCK_WORDS];
-            uint32_t flipped_block[SHA256_BLOCK_WORDS];
+            embed_u32 plain_block[SHA256_BLOCK_WORDS];
+            embed_u32 flipped_block[SHA256_BLOCK_WORDS];
             fill_tail_block(plain_block, nonce);
             fill_tail_block(flipped_block, nonce ^ (1u << bit));
 
@@ -384,7 +427,7 @@ void measure_avalanche()
 
             for (unsigned slot = 0u; slot < BOUNDARY_HEIGHT; slot += 1u)
             {
-                moved_total += (uint64_t)__builtin_popcount(plain_state.word[slot] ^ flipped_state.word[slot]);
+                moved_total += (embed_u64)__builtin_popcount(plain_state.word[slot] ^ flipped_state.word[slot]);
             }
         }
 
@@ -394,11 +437,17 @@ void measure_avalanche()
             saturation_round = rounds;
             saturated = true;
         }
-        printf("  %8u %13.2f%%\n", rounds, fraction * 100.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(fraction * 100.0), 2u, 13u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "%\n");
     }
 
-    printf("\n  Half the state moves by round %u, and the header hash runs 128 rounds.\n", saturation_round);
-    printf("  Past saturation the output carries no readable trace of which bit moved.\n");
+    mmgr_line_put(platform_line_out(), "\n  Half the state moves by round ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(saturation_round), 1u);
+    mmgr_line_put(platform_line_out(), ", and the header hash runs 128 rounds.\n");
+    mmgr_line_put(platform_line_out(), "  Past saturation the output carries no readable trace of which bit moved.\n");
 }
 
 /**
@@ -406,13 +455,26 @@ void measure_avalanche()
  */
 void measure_spectral_flatness()
 {
-    printf("\n================================================================\n");
-    printf("  3. The boundary spectrum. Does any frequency stand up?\n");
-    printf("================================================================\n");
-    printf("\n  Mean power per frequency across the 8 by 32 boundary. A structured state\n");
-    printf("  concentrates power in a few bins. Flat spectral flatness is 1.0.\n");
-    printf("\n  %8s %18s %14s\n", "rounds", "spectral flatness", "peak / mean");
-    printf("  %8s %18s %14s\n", "--------", "------------------", "--------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. The boundary spectrum. Does any frequency stand up?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Mean power per frequency across the 8 by 32 boundary. A structured state\n");
+    mmgr_line_put(platform_line_out(), "  concentrates power in a few bins. Flat spectral flatness is 1.0.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "spectral flatness", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "peak / mean", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -429,7 +491,7 @@ void measure_spectral_flatness()
 
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            uint32_t block[SHA256_BLOCK_WORDS];
+            embed_u32 block[SHA256_BLOCK_WORDS];
             fill_tail_block(block, table_draw_next(&generator));
 
             Sha256State state;
@@ -460,21 +522,30 @@ void measure_spectral_flatness()
         for (unsigned frequency = 1u; frequency < BOUNDARY_WIDTH; frequency += 1u)
         {
             const double value = power[frequency];
-            log_sum += log(bench_max(value, 1e-300));
+            log_sum += arith_log(bench_max(value, 1e-300));
             linear_sum += value;
             peak = bench_max(peak, value);
         }
         const double count = (double)(BOUNDARY_WIDTH - 1u);
-        const double geometric = exp(log_sum / count);
+        const double geometric = arith_exp(log_sum / count);
         const double arithmetic = linear_sum / count;
         const double flatness = (arithmetic > 0.0) ? (geometric / arithmetic) : 0.0;
 
-        printf("  %8u %17.6f %14.4f\n", rounds, flatness, (arithmetic > 0.0) ? (peak / arithmetic) : 0.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(flatness), 6u, 17u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((arithmetic > 0.0) ? (peak / arithmetic) : 0.0), 4u, 14u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  The nonce enters at word three and the state starts on the fixed initial\n");
-    printf("  value, so round zero is highly structured and its flatness is far from one.\n");
-    printf("  By the round count a real hash uses there is no bin left standing up.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The nonce enters at word three and the state starts on the fixed initial\n");
+    mmgr_line_put(platform_line_out(),
+                  "  value, so round zero is highly structured and its flatness is far from one.\n");
+    mmgr_line_put(platform_line_out(), "  By the round count a real hash uses there is no bin left standing up.\n");
 }
 
 /**
@@ -482,9 +553,9 @@ void measure_spectral_flatness()
  */
 void check_instrument()
 {
-    printf("\n================================================================\n");
-    printf("  Instrument check\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Instrument check\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 1u);
@@ -492,7 +563,7 @@ void check_instrument()
 
     for (unsigned trial = 0u; trial < 512u; trial += 1u)
     {
-        uint32_t block[SHA256_BLOCK_WORDS];
+        embed_u32 block[SHA256_BLOCK_WORDS];
         for (unsigned slot = 0u; slot < SHA256_BLOCK_WORDS; slot += 1u)
         {
             block[slot] = table_draw_next(&generator);
@@ -513,8 +584,8 @@ void check_instrument()
     check("reduced-round instrument at 64 rounds equals the real compression", all_matched,
           "the instrument has drifted from the function it measures");
 
-    uint8_t digest[32];
-    sha256_hash((const uint8_t *)"abc", 3u, digest);
+    embed_u8 digest[32];
+    sha256_hash((const embed_u8 *)"abc", 3u, digest);
     const bool reference_holds =
         (digest[0] == 0xbau) && (digest[1] == 0x78u) && (digest[30] == 0x15u) && (digest[31] == 0xadu);
     check("SHA-256 still matches FIPS 180-4 B.1", reference_holds);
@@ -522,12 +593,14 @@ void check_instrument()
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  SHA-256 on its two dimensional boundary\n");
-    printf("  Rotation is a phase ramp. How far does the phase travel?\n");
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  SHA-256 on its two dimensional boundary\n");
+    mmgr_line_put(platform_line_out(), "  Rotation is a phase ramp. How far does the phase travel?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const auto started = embed_clock_ns();
 
@@ -539,9 +612,15 @@ int main()
 
     const auto finished = embed_clock_ns();
 
-    printf("\n================================================================\n");
-    printf("  %d checks run, %d failed\n", g_checks_run, g_checks_failed);
-    printf("  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_run));
+    mmgr_line_put(platform_line_out(), " checks run, ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_failed));
+    mmgr_line_put(platform_line_out(), " failed\n");
+    mmgr_line_put(platform_line_out(), "  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return (g_checks_failed == 0) ? 0 : 1;
 }

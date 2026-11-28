@@ -22,15 +22,16 @@
  * @note Pull three decides it. The bench measures it, and does not reason about it.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_tally.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -45,32 +46,32 @@ const unsigned FRAME = 31u;
  * @param[in] distance How far.
  * @return             The rotated word.
  */
-uint32_t rotate_right(uint32_t value, unsigned distance)
+embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
 }
 
 /** @brief The high mix function of the round. */
-uint32_t mix_high(uint32_t value)
+embed_u32 mix_high(embed_u32 value)
 {
     return rotate_right(value, 6u) ^ rotate_right(value, 11u) ^ rotate_right(value, 25u);
 }
 
 /** @brief The low mix function of the round. */
-uint32_t mix_low(uint32_t value)
+embed_u32 mix_low(embed_u32 value)
 {
     return rotate_right(value, 2u) ^ rotate_right(value, 13u) ^ rotate_right(value, 22u);
 }
 
 /** @brief The round's choice function. */
-uint32_t choose(uint32_t control, uint32_t when_set, uint32_t when_clear)
+embed_u32 choose(embed_u32 control, embed_u32 when_set, embed_u32 when_clear)
 {
     return when_clear ^ (control & (when_set ^ when_clear));
 }
 
 /** @brief The round's majority function. */
-uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 majority(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (left & middle) | (right & (left ^ middle));
 }
@@ -81,10 +82,10 @@ uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
  * @param[in,out] state         Eight working variables [BORROWS].
  * @param[in]     schedule_word The message word.
  */
-void run_round(uint32_t *state, uint32_t schedule_word)
+void run_round(embed_u32 *state, embed_u32 schedule_word)
 {
-    const uint32_t carry_one = state[7] + mix_high(state[4]) + choose(state[4], state[5], state[6]) + schedule_word;
-    const uint32_t carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
+    const embed_u32 carry_one = state[7] + mix_high(state[4]) + choose(state[4], state[5], state[6]) + schedule_word;
+    const embed_u32 carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
 
     state[7] = state[6];
     state[6] = state[5];
@@ -103,7 +104,7 @@ void run_round(uint32_t *state, uint32_t schedule_word)
  * @param[in] turned Eight words [BORROWS].
  * @return           True where every word still matches under the frame rotation.
  */
-bool still_related(const uint32_t *plain, const uint32_t *turned)
+bool still_related(const embed_u32 *plain, const embed_u32 *turned)
 {
     for (unsigned slot = 0u; slot < 8u; slot += 1u)
     {
@@ -118,8 +119,8 @@ bool still_related(const uint32_t *plain, const uint32_t *turned)
 /** @brief One state and the message words that drove it. The bench keeps it to examine survivors again. */
 struct Candidate
 {
-    uint32_t state[8];
-    uint32_t word;
+    embed_u32 state[8];
+    embed_u32 word;
 };
 
 /** @brief The candidates of the population at max. */
@@ -133,8 +134,8 @@ Candidate g_next[POPULATION_MAX];
 const size_t TRIALS_MAX = 4000000u;
 
 /** @brief The output deltas of the trials, and the room that their sort takes. */
-uint32_t g_deltas[TRIALS_MAX];
-uint32_t g_deltas_scratch[TRIALS_MAX];
+embed_u32 g_deltas[TRIALS_MAX];
+embed_u32 g_deltas_scratch[TRIALS_MAX];
 
 /** @brief The score of one input bit, and its place. */
 struct Ranked
@@ -170,12 +171,14 @@ int ranked_order(const void *left, const void *right)
  */
 void measure_conditional_survival()
 {
-    printf("\n================================================================\n");
-    printf("  1. Does the enhancement persist or decay?\n");
-    printf("================================================================\n");
-    printf("\n  Instead of waiting for rare deep survivors, condition at each depth: keep\n");
-    printf("  the survivors of round n and measure round n+1 on them directly. That gives\n");
-    printf("  every depth the same statistical weight instead of exponentially less.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Does the enhancement persist or decay?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Instead of waiting for rare deep survivors, condition at each depth: keep\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the survivors of round n and measure round n+1 on them directly. That gives\n");
+    mmgr_line_put(platform_line_out(), "  every depth the same statistical weight instead of exponentially less.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -196,8 +199,24 @@ void measure_conditional_survival()
         living_count += 1u;
     }
 
-    printf("\n  %8s %14s %16s %18s\n", "round", "survivors", "conditional", "vs base rate");
-    printf("  %8s %14s %16s %18s\n", "--------", "--------------", "----------------", "------------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "round", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "survivors", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "conditional", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "vs base rate", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double base_rate = 0.0;
 
@@ -209,8 +228,8 @@ void measure_conditional_survival()
         for (size_t at = 0u; at < living_count; at += 1u)
         {
             const Candidate &candidate = living[at];
-            uint32_t plain[8];
-            uint32_t turned[8];
+            embed_u32 plain[8];
+            embed_u32 turned[8];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plain, .src = candidate.state, .bytes = sizeof(plain));
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
@@ -236,8 +255,16 @@ void measure_conditional_survival()
             base_rate = conditional;
         }
 
-        printf("  %8u %14zu %15.6f%% %17.3fx\n", round, next_count, conditional * 100.0,
-               (base_rate > 0.0) ? (conditional / base_rate) : 0.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(round), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(next_count), 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(conditional * 100.0), 6u, 15u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_fixed(platform_line_out(), (double)((base_rate > 0.0) ? (conditional / base_rate) : 0.0), 3u, 17u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "x\n");
 
         Candidate *const turned_around = living;
         living = next;
@@ -245,7 +272,7 @@ void measure_conditional_survival()
         living_count = next_count;
         if (living_count == 0u)
         {
-            printf("\n  Nothing survived to this depth.\n");
+            mmgr_line_put(platform_line_out(), "\n  Nothing survived to this depth.\n");
             break;
         }
 
@@ -265,9 +292,12 @@ void measure_conditional_survival()
         }
     }
 
-    printf("\n  A ratio holding above 1.0 would mean the advantage compounds with depth,\n");
-    printf("  which is what makes a characteristic cheap. A ratio falling to 1.0 means the\n");
-    printf("  advantage is a one-time selection effect at the first round and nothing more.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A ratio holding above 1.0 would mean the advantage compounds with depth,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  which is what makes a characteristic cheap. A ratio falling to 1.0 means the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  advantage is a one-time selection effect at the first round and nothing more.\n");
 }
 
 /**
@@ -275,32 +305,34 @@ void measure_conditional_survival()
  */
 void measure_survivor_signature()
 {
-    printf("\n================================================================\n");
-    printf("  2. What distinguishes a survivor?\n");
-    printf("================================================================\n");
-    printf("\n  Per-bit rate at which each of the 256 state bits and 32 message bits is set,\n");
-    printf("  among survivors of one round against the population they came from. A bit that\n");
-    printf("  is set far more often in survivors is a predictor.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. What distinguishes a survivor?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Per-bit rate at which each of the 256 state bits and 32 message bits is set,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  among survivors of one round against the population they came from. A bit that\n");
+    mmgr_line_put(platform_line_out(), "  is set far more often in survivors is a predictor.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 777u);
     const unsigned population = 4000000u;
-    uint64_t survivor_bits[288] = {0u};
-    uint64_t all_bits[288] = {0u};
-    uint64_t survivors = 0u;
+    embed_u64 survivor_bits[288] = {0u};
+    embed_u64 all_bits[288] = {0u};
+    embed_u64 survivors = 0u;
 
     for (unsigned trial = 0u; trial < population; trial += 1u)
     {
-        uint32_t original[8];
-        uint32_t plain[8];
-        uint32_t turned[8];
+        embed_u32 original[8];
+        embed_u32 plain[8];
+        embed_u32 turned[8];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
             original[slot] = table_draw_next(&generator);
             plain[slot] = original[slot];
             turned[slot] = rotate_right(original[slot], FRAME);
         }
-        const uint32_t word = table_draw_next(&generator);
+        const embed_u32 word = table_draw_next(&generator);
 
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
@@ -334,26 +366,43 @@ void measure_survivor_signature()
         }
     }
 
-    printf("\n  %llu survivors of %u, base rate %.4f%%\n", (unsigned long long)survivors, population,
-           100.0 * (double)survivors / (double)population);
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)survivors), 1u);
+    mmgr_line_put(platform_line_out(), " survivors of ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(population), 1u);
+    mmgr_line_put(platform_line_out(), ", base rate ");
+    mmgr_line_fixed(platform_line_out(), (double)(100.0 * (double)survivors / (double)population), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "%\n");
 
     // A predictor shows as a survivor rate far from one half at some input bit.
-    const double standard_error = 0.5 / sqrt((double)survivors);
+    const double standard_error = 0.5 / arith_root((double)survivors);
     Ranked ranked[288];
     Ranked ranked_scratch[288];
 
     for (unsigned index = 0u; index < 288u; index += 1u)
     {
         const double rate = (double)survivor_bits[index] / (double)survivors;
-        ranked[index].score = fabs(rate - 0.5) / standard_error;
+        ranked[index].score = arith_abs(rate - 0.5) / standard_error;
         ranked[index].index = index;
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = sizeof(Ranked), .scratch = ranked_scratch,
                      .count = 288u, .order = ranked_order);
 
-    printf("\n  strongest predictors among 288 input bits:\n");
-    printf("  %28s %14s %12s\n", "bit", "set in survivors", "sigma");
-    printf("  %28s %14s %12s\n", "----------------------------", "--------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n  strongest predictors among 288 input bits:\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "bit", 28u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "set in survivors", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "sigma", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------------------------", 28u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned rank = 0u; rank < 8u; rank += 1u)
     {
@@ -363,17 +412,36 @@ void measure_survivor_signature()
 
         if (index < 256u)
         {
-            snprintf(label, sizeof(label), "state word %u bit %u", index / 32u, index % 32u);
+            {
+                VerbaLinea text_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&text_line, "state word ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(index / 32u), 1u);
+                mmgr_line_put(&text_line, " bit ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(index % 32u), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
         else
         {
-            snprintf(label, sizeof(label), "message bit %u", index - 256u);
+            {
+                VerbaLinea text_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&text_line, "message bit ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(index - 256u), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
-        printf("  %28s %13.4f%% %+12.1f\n", label, rate * 100.0, ranked[rank].score);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), label, 28u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(rate * 100.0), 4u, 13u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_fixed(platform_line_out(), (double)(ranked[rank].score), 1u, 12u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  Expected largest over 288 tests under no structure is near 3.3 sigma. Any\n");
-    printf("  bit far above that is a real predictor and section 3 tries to use it.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Expected largest over 288 tests under no structure is near 3.3 sigma. Any\n");
+    mmgr_line_put(platform_line_out(), "  bit far above that is a real predictor and section 3 tries to use it.\n");
 }
 
 /**
@@ -381,15 +449,20 @@ void measure_survivor_signature()
  */
 void measure_steering()
 {
-    printf("\n================================================================\n");
-    printf("  3. Can survivors be constructed?\n");
-    printf("================================================================\n");
-    printf("\n  This is the pull that decides it. An enhancement visible only after the fact\n");
-    printf("  is worth nothing, because recognising a survivor costs the same round that\n");
-    printf("  produced it. An enhancement you can steer into is an attack.\n");
-    printf("\n  The rotational condition on a sum under a frame turning by %u concerns the\n", FRAME);
-    printf("  bit that wraps. Construct states whose wrapping bits are set to cooperate and\n");
-    printf("  measure the survival rate against unconstrained states.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. Can survivors be constructed?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  This is the pull that decides it. An enhancement visible only after the fact\n");
+    mmgr_line_put(platform_line_out(),
+                  "  is worth nothing, because recognising a survivor costs the same round that\n");
+    mmgr_line_put(platform_line_out(), "  produced it. An enhancement you can steer into is an attack.\n");
+    mmgr_line_put(platform_line_out(), "\n  The rotational condition on a sum under a frame turning by ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(FRAME), 1u);
+    mmgr_line_put(platform_line_out(), " concerns the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  bit that wraps. Construct states whose wrapping bits are set to cooperate and\n");
+    mmgr_line_put(platform_line_out(), "  measure the survival rate against unconstrained states.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 31337u);
@@ -400,8 +473,8 @@ void measure_steering()
     struct Strategy
     {
         const char *name;
-        uint32_t clear_mask;
-        uint32_t set_mask;
+        embed_u32 clear_mask;
+        embed_u32 set_mask;
     };
 
     const Strategy strategies[] = {
@@ -413,8 +486,20 @@ void measure_steering()
         {"low half cleared", 0x0000FFFFu, 0x00000000u},
     };
 
-    printf("\n  %34s %16s %12s\n", "construction", "survival", "vs control");
-    printf("  %34s %16s %12s\n", "----------------------------------", "----------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "construction", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "survival", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "vs control", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------------------------------", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double control_rate = 0.0;
 
@@ -424,17 +509,17 @@ void measure_steering()
 
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            uint32_t plain[8];
-            uint32_t turned[8];
+            embed_u32 plain[8];
+            embed_u32 turned[8];
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                uint32_t word = table_draw_next(&generator);
+                embed_u32 word = table_draw_next(&generator);
                 word &= ~strategy.clear_mask;
                 word |= strategy.set_mask;
                 plain[slot] = word;
                 turned[slot] = rotate_right(word, FRAME);
             }
-            uint32_t message = table_draw_next(&generator);
+            embed_u32 message = table_draw_next(&generator);
             message &= ~strategy.clear_mask;
             message |= strategy.set_mask;
 
@@ -452,35 +537,64 @@ void measure_steering()
         {
             control_rate = rate;
         }
-        printf("  %34s %15.6f%% %11.3fx\n", strategy.name, rate * 100.0,
-               (control_rate > 0.0) ? (rate / control_rate) : 0.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), strategy.name, 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(rate * 100.0), 6u, 15u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_fixed(platform_line_out(), (double)((control_rate > 0.0) ? (rate / control_rate) : 0.0), 3u, 11u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "x\n");
     }
 
-    printf("\n  Steering works, and the signature in section 2 says why: every predictor is\n");
-    printf("  bit 31, the wrap position for a frame turning by 31. Clearing it lifts survival\n");
-    printf("  nine and a half fold; setting it destroys the relation entirely.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Steering works, and the signature in section 2 says why: every predictor is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  bit 31, the wrap position for a frame turning by 31. Clearing it lifts survival\n");
+    mmgr_line_put(platform_line_out(), "  nine and a half fold; setting it destroys the relation entirely.\n");
 
     // Extrapolate honestly before the decisive test. Thus no one reads the decisive test as an
     // excuse afterwards.
     const double steered = 0.21247450;
-    printf("\n  Extrapolated on the constant-free variant, which is what was measured above:\n");
-    printf("    steered per round : %.6f\n", steered);
-    printf("    over 64 rounds    : %.3e\n", pow(steered, 64.0));
-    printf("    unsteered over 64 : %.3e\n", pow(0.02226850, 64.0));
-    printf("    brute force       : %.3e   (2^-256)\n", pow(2.0, -256.0));
-    printf("\n  That is a real and large gain, and on the constant-free variant it beats\n");
-    printf("  brute force by roughly thirty orders of magnitude. Which makes the next\n");
-    printf("  measurement the one that matters.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Extrapolated on the constant-free variant, which is what was measured above:\n");
+    mmgr_line_put(platform_line_out(), "    steered per round : ");
+    mmgr_line_fixed(platform_line_out(), (double)(steered), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    over 64 rounds    : ");
+    mmgr_line_exponent(platform_line_out(), (double)(arith_pow(steered, 64.0)), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    unsteered over 64 : ");
+    mmgr_line_exponent(platform_line_out(), (double)(arith_pow(0.02226850, 64.0)), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    brute force       : ");
+    mmgr_line_exponent(platform_line_out(), (double)(arith_pow(2.0, -256.0)), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "   (2^-256)\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  That is a real and large gain, and on the constant-free variant it beats\n");
+    mmgr_line_put(platform_line_out(), "  brute force by roughly thirty orders of magnitude. Which makes the next\n");
+    mmgr_line_put(platform_line_out(), "  measurement the one that matters.\n");
 
-    printf("\n================================================================\n");
-    printf("  3b. The same steering against the real function\n");
-    printf("================================================================\n");
-    printf("\n  Everything above removed the round constants, because that is the setting the\n");
-    printf("  signal was found in. SHA-256 has them. Repeat the best construction with them\n");
-    printf("  present, since a gain that only exists in a variant nobody uses is not a gain.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3b. The same steering against the real function\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Everything above removed the round constants, because that is the setting the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  signal was found in. SHA-256 has them. Repeat the best construction with them\n");
+    mmgr_line_put(platform_line_out(),
+                  "  present, since a gain that only exists in a variant nobody uses is not a gain.\n");
 
-    printf("\n  %34s %16s\n", "construction", "survival");
-    printf("  %34s %16s\n", "----------------------------------", "----------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "construction", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "survival", 16u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------------------------------", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (const Strategy &strategy : strategies)
     {
@@ -488,17 +602,17 @@ void measure_steering()
 
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            uint32_t plain[8];
-            uint32_t turned[8];
+            embed_u32 plain[8];
+            embed_u32 turned[8];
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                uint32_t word = table_draw_next(&generator);
+                embed_u32 word = table_draw_next(&generator);
                 word &= ~strategy.clear_mask;
                 word |= strategy.set_mask;
                 plain[slot] = word;
                 turned[slot] = rotate_right(word, FRAME);
             }
-            uint32_t message = table_draw_next(&generator);
+            embed_u32 message = table_draw_next(&generator);
             message &= ~strategy.clear_mask;
             message |= strategy.set_mask;
 
@@ -507,7 +621,7 @@ void measure_steering()
             // the constant with the frame. That keeps the relation by construction. It measures the
             // rotation-invariant variant, and not the real function. Its survival rate near 25.8% is
             // not evidence against the ablation.
-            const uint32_t constant = 0x428a2f98u;
+            const embed_u32 constant = 0x428a2f98u;
             plain[7] += constant;
             turned[7] += constant;
 
@@ -519,14 +633,22 @@ void measure_steering()
                 survived += 1u;
             }
         }
-        printf("  %34s %15.6f%%\n", strategy.name, 100.0 * (double)survived / (double)trials);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), strategy.name, 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(100.0 * (double)survived / (double)trials), 6u, 15u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "%\n");
     }
 
-    printf("\n  The constant is not part of the state, so no construction on the state can\n");
-    printf("  remove it, and it differs every round so it cannot be absorbed into the frame.\n");
-    printf("  That is the wall the ablation already located from a different direction: both\n");
-    printf("  the additions and the constants are load-bearing, and steering only addresses\n");
-    printf("  the additions.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The constant is not part of the state, so no construction on the state can\n");
+    mmgr_line_put(platform_line_out(),
+                  "  remove it, and it differs every round so it cannot be absorbed into the frame.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  That is the wall the ablation already located from a different direction: both\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the additions and the constants are load-bearing, and steering only addresses\n");
+    mmgr_line_put(platform_line_out(), "  the additions.\n");
 }
 
 /**
@@ -545,33 +667,37 @@ void measure_steering()
  */
 void measure_rotational_xor()
 {
-    printf("\n================================================================\n");
-    printf("  4. Keep the delta. Rotational-XOR against the real constants.\n");
-    printf("================================================================\n");
-    printf("\n  Requiring the delta to be zero is what the constants defeat. Track it instead:\n");
-    printf("  delta = y xor rotr(x, %u), measured after one real round with a real constant.\n", FRAME);
-    printf("  If delta concentrates on a few values, those are characteristics. If it spreads\n");
-    printf("  over 2^32, the delta carries nothing that a guess does not.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  4. Keep the delta. Rotational-XOR against the real constants.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Requiring the delta to be zero is what the constants defeat. Track it instead:\n");
+    mmgr_line_put(platform_line_out(), "  delta = y xor rotr(x, ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(FRAME), 1u);
+    mmgr_line_put(platform_line_out(), "), measured after one real round with a real constant.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  If delta concentrates on a few values, those are characteristics. If it spreads\n");
+    mmgr_line_put(platform_line_out(), "  over 2^32, the delta carries nothing that a guess does not.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
     const unsigned trials = 4000000u;
 
     // The offset the theory predicts a constant contributes to the delta.
-    const uint32_t constant = 0x428a2f98u;
-    const uint32_t predicted_offset = constant ^ rotate_right(constant, FRAME);
+    const embed_u32 constant = 0x428a2f98u;
+    const embed_u32 predicted_offset = constant ^ rotate_right(constant, FRAME);
 
     for (unsigned trial = 0u; trial < trials; trial += 1u)
     {
-        uint32_t plain[8];
-        uint32_t turned[8];
+        embed_u32 plain[8];
+        embed_u32 turned[8];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            const uint32_t word = table_draw_next(&generator);
+            const embed_u32 word = table_draw_next(&generator);
             plain[slot] = word;
             turned[slot] = rotate_right(word, FRAME);
         }
-        const uint32_t message = table_draw_next(&generator);
+        const embed_u32 message = table_draw_next(&generator);
 
         plain[7] += constant;
         turned[7] += constant;
@@ -583,8 +709,8 @@ void measure_rotational_xor()
     }
     bench_tally_sorted(g_deltas, g_deltas_scratch, trials);
 
-    uint32_t best_delta = 0u;
-    uint32_t best_count = 0u;
+    embed_u32 best_delta = 0u;
+    embed_u32 best_count = 0u;
     size_t distinct = 0u;
     for (size_t at = 0u; at < trials;)
     {
@@ -600,27 +726,52 @@ void measure_rotational_xor()
     const double best_rate = (double)best_count / (double)trials;
     const double uniform_rate = 1.0 / 4294967296.0;
 
-    printf("\n  distinct deltas seen      : %zu of %u trials\n", distinct, trials);
-    printf("  most common delta         : 0x%08x\n", best_delta);
-    printf("  its probability           : %.6f%%  (%u occurrences)\n", best_rate * 100.0, best_count);
-    printf("  uniform would give        : %.3e%%\n", uniform_rate * 100.0);
-    printf("  concentration over uniform: %.3e\n", best_rate / uniform_rate);
-    printf("\n  theory's predicted offset : 0x%08x  (K xor rotr(K,%u))\n", predicted_offset, FRAME);
-    printf("  observed matches predicted: %s\n", (best_delta == predicted_offset) ? "yes" : "no");
+    mmgr_line_put(platform_line_out(), "\n  distinct deltas seen      : ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(distinct), 1u);
+    mmgr_line_put(platform_line_out(), " of ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(trials), 1u);
+    mmgr_line_put(platform_line_out(), " trials\n");
+    mmgr_line_put(platform_line_out(), "  most common delta         : 0x");
+    mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(best_delta), 8u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  its probability           : ");
+    mmgr_line_fixed(platform_line_out(), (double)(best_rate * 100.0), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "%  (");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(best_count), 1u);
+    mmgr_line_put(platform_line_out(), " occurrences)\n");
+    mmgr_line_put(platform_line_out(), "  uniform would give        : ");
+    mmgr_line_exponent(platform_line_out(), (double)(uniform_rate * 100.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "%\n");
+    mmgr_line_put(platform_line_out(), "  concentration over uniform: ");
+    mmgr_line_exponent(platform_line_out(), (double)(best_rate / uniform_rate), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "\n  theory's predicted offset : 0x");
+    mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(predicted_offset), 8u);
+    mmgr_line_put(platform_line_out(), "  (K xor rotr(K,");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(FRAME), 1u);
+    mmgr_line_put(platform_line_out(), "))\n");
+    mmgr_line_put(platform_line_out(), "  observed matches predicted: ");
+    mmgr_line_put(platform_line_out(), (best_delta == predicted_offset) ? "yes" : "no");
+    mmgr_line_put(platform_line_out(), "\n");
 
-    printf("\n  A concentrated delta is a usable characteristic and its probability is the\n");
-    printf("  per-round cost. Compare it against the steered rotational rate of 0.212 that\n");
-    printf("  section 3 measured on the constant-free variant, and against the 0.000000 that\n");
-    printf("  section 3b measured for exact equality against the real one.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A concentrated delta is a usable characteristic and its probability is the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  per-round cost. Compare it against the steered rotational rate of 0.212 that\n");
+    mmgr_line_put(platform_line_out(),
+                  "  section 3 measured on the constant-free variant, and against the 0.000000 that\n");
+    mmgr_line_put(platform_line_out(), "  section 3b measured for exact equality against the real one.\n");
 }
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  Pulling the thread: the frame-31 round correlation\n");
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Pulling the thread: the frame-31 round correlation\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const auto started = embed_clock_ns();
 
@@ -630,8 +781,10 @@ int main()
     measure_rotational_xor();
 
     const auto finished = embed_clock_ns();
-    printf("\n================================================================\n");
-    printf("  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

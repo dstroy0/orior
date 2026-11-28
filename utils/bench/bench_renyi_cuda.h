@@ -26,16 +26,15 @@ extern "C"
 {
 #endif
 
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 
     /** @brief The midstate and header tail for the hash of a nonce, as the device needs them. */
     typedef struct
     {
-        uint32_t midstate[8];      /**< Chaining value after header bytes 0 through 63. */
-        uint32_t merkle_root_tail; /**< Header bytes 64 through 67, big-endian. */
-        uint32_t ntime;            /**< Header bytes 68 through 71, big-endian. */
-        uint32_t nbits;            /**< Header bytes 72 through 75, big-endian. */
+        embed_u32 midstate[8];      /**< Chaining value after header bytes 0 through 63. */
+        embed_u32 merkle_root_tail; /**< Header bytes 64 through 67, big-endian. */
+        embed_u32 ntime;            /**< Header bytes 68 through 71, big-endian. */
+        embed_u32 nbits;            /**< Header bytes 72 through 75, big-endian. */
     } RenyiCudaJob;
 
     /**
@@ -66,8 +65,8 @@ extern "C"
      *          device cannot allocate it, the call fails, and does not silently skip it. A family
      *          that the call silently skips reads as an absent one.
      */
-    int renyi_cuda_count(const RenyiCudaJob *job, int source, uint64_t domain, unsigned phase, uint64_t *byte_window,
-                         uint64_t *word_window, uint64_t *leading_zero, unsigned char *wide_window);
+    int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 domain, unsigned phase, embed_u64 *byte_window,
+                         embed_u64 *word_window, embed_u64 *leading_zero, unsigned char *wide_window);
 
 #ifdef __cplusplus
 }

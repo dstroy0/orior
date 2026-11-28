@@ -21,14 +21,14 @@
  *       chaining value at the end, and it cancels in the exclusive-or exactly.
  */
 
+#include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_linea.h"
 #include <cuda_runtime.h>
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -39,7 +39,7 @@ const unsigned INPUT_BITS = 512u;
 /** @brief Bits in the chaining value, the output side. */
 const unsigned OUTPUT_BITS = 256u;
 
-__constant__ uint32_t d_constant[64] = {
+__constant__ embed_u32 d_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -49,12 +49,12 @@ __constant__ uint32_t d_constant[64] = {
     0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
-__constant__ uint32_t d_start[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-                                    0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+__constant__ embed_u32 d_start[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+                                     0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
 
 // The same table on the host. The miner arm runs its comparison in ordinary C++, because it is a few thousand hashes
 // and not a few billion. Host code cannot reach __constant__ memory.
-static const uint32_t host_constant[64] = {
+static const embed_u32 host_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -64,15 +64,15 @@ static const uint32_t host_constant[64] = {
     0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
-__device__ __forceinline__ uint32_t turn(uint32_t value, uint32_t by)
+__device__ __forceinline__ embed_u32 turn(embed_u32 value, embed_u32 by)
 {
     return __funnelshift_r(value, value, by);
 }
 
-__device__ __forceinline__ uint64_t splitmix(uint64_t &state)
+__device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 {
     state += 0x9e3779b97f4a7c15ull;
-    uint64_t mixed = state;
+    embed_u64 mixed = state;
     mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
@@ -97,9 +97,9 @@ __device__ __forceinline__ uint64_t splitmix(uint64_t &state)
 #define KEEP_CONSTANT 64u
 #define KEEP_EVERYTHING 127u
 
-__device__ __forceinline__ void compress_to(const uint32_t *message, unsigned rounds, uint32_t *state, unsigned keep)
+__device__ __forceinline__ void compress_to(const embed_u32 *message, unsigned rounds, embed_u32 *state, unsigned keep)
 {
-    uint32_t schedule[64];
+    embed_u32 schedule[64];
     for (unsigned slot = 0u; slot < 16u; slot += 1u)
     {
         schedule[slot] = message[slot];
@@ -111,10 +111,10 @@ __device__ __forceinline__ void compress_to(const uint32_t *message, unsigned ro
     {
         for (unsigned slot = 16u; slot < 64u; slot += 1u)
         {
-            const uint32_t fifteen = schedule[slot - 15u];
-            const uint32_t two = schedule[slot - 2u];
-            const uint32_t low = turn(fifteen, 7u) ^ turn(fifteen, 18u) ^ (fifteen >> 3u);
-            const uint32_t high = turn(two, 17u) ^ turn(two, 19u) ^ (two >> 10u);
+            const embed_u32 fifteen = schedule[slot - 15u];
+            const embed_u32 two = schedule[slot - 2u];
+            const embed_u32 low = turn(fifteen, 7u) ^ turn(fifteen, 18u) ^ (fifteen >> 3u);
+            const embed_u32 high = turn(two, 17u) ^ turn(two, 19u) ^ (two >> 10u);
             schedule[slot] = ((keep & KEEP_ADDITION) != 0u) ? (high + schedule[slot - 7u] + low + schedule[slot - 16u])
                                                             : (high ^ schedule[slot - 7u] ^ low ^ schedule[slot - 16u]);
         }
@@ -127,22 +127,22 @@ __device__ __forceinline__ void compress_to(const uint32_t *message, unsigned ro
         }
     }
 
-    uint32_t a = d_start[0], b = d_start[1], c = d_start[2], d = d_start[3];
-    uint32_t e = d_start[4], f = d_start[5], g = d_start[6], h = d_start[7];
+    embed_u32 a = d_start[0], b = d_start[1], c = d_start[2], d = d_start[3];
+    embed_u32 e = d_start[4], f = d_start[5], g = d_start[6], h = d_start[7];
 
     for (unsigned round = 0u; round < rounds; round += 1u)
     {
         // Integer addition carries and exclusive-or does not. That carry is the only difference between them here.
         // Every other sub-function is simply present or absent.
-        const uint32_t big_one = ((keep & KEEP_BIG_ONE) != 0u) ? (turn(e, 6u) ^ turn(e, 11u) ^ turn(e, 25u)) : 0u;
-        const uint32_t choose = ((keep & KEEP_CHOOSE) != 0u) ? (g ^ (e & (f ^ g))) : 0u;
-        const uint32_t big_zero = ((keep & KEEP_BIG_ZERO) != 0u) ? (turn(a, 2u) ^ turn(a, 13u) ^ turn(a, 22u)) : 0u;
-        const uint32_t many = ((keep & KEEP_MAJORITY) != 0u) ? ((a & b) | (c & (a ^ b))) : 0u;
-        const uint32_t rounder = ((keep & KEEP_CONSTANT) != 0u) ? d_constant[round] : 0u;
+        const embed_u32 big_one = ((keep & KEEP_BIG_ONE) != 0u) ? (turn(e, 6u) ^ turn(e, 11u) ^ turn(e, 25u)) : 0u;
+        const embed_u32 choose = ((keep & KEEP_CHOOSE) != 0u) ? (g ^ (e & (f ^ g))) : 0u;
+        const embed_u32 big_zero = ((keep & KEEP_BIG_ZERO) != 0u) ? (turn(a, 2u) ^ turn(a, 13u) ^ turn(a, 22u)) : 0u;
+        const embed_u32 many = ((keep & KEEP_MAJORITY) != 0u) ? ((a & b) | (c & (a ^ b))) : 0u;
+        const embed_u32 rounder = ((keep & KEEP_CONSTANT) != 0u) ? d_constant[round] : 0u;
 
-        uint32_t first;
-        uint32_t next_e;
-        uint32_t next_a;
+        embed_u32 first;
+        embed_u32 next_e;
+        embed_u32 next_a;
         if ((keep & KEEP_ADDITION) != 0u)
         {
             first = h + big_one + choose + rounder + schedule[round];
@@ -187,7 +187,8 @@ __device__ __forceinline__ void compress_to(const uint32_t *message, unsigned ro
  *       shared memory. A thread per (trial, bit) pair over the whole matrix would need half a megabyte of counters, and
  *       would make every increment a global atomic.
  */
-__global__ void fill_sac_row(uint64_t trials, uint64_t seed, unsigned rounds, unsigned long long *matrix, unsigned keep)
+__global__ void fill_sac_row(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned long long *matrix,
+                             unsigned keep)
 {
     __shared__ unsigned long long tally[OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
@@ -198,27 +199,27 @@ __global__ void fill_sac_row(uint64_t trials, uint64_t seed, unsigned rounds, un
 
     const unsigned input_bit = blockIdx.x;
 
-    for (uint64_t trial = threadIdx.x; trial < trials; trial += blockDim.x)
+    for (embed_u64 trial = threadIdx.x; trial < trials; trial += blockDim.x)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull);
 
-        uint32_t message[16];
-        uint32_t flipped[16];
+        embed_u32 message[16];
+        embed_u32 flipped[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
-            message[slot] = (uint32_t)splitmix(generator);
+            message[slot] = (embed_u32)splitmix(generator);
             flipped[slot] = message[slot];
         }
         flipped[input_bit / 32u] ^= (1u << (input_bit % 32u));
 
-        uint32_t plain[8];
-        uint32_t other[8];
+        embed_u32 plain[8];
+        embed_u32 other[8];
         compress_to(message, rounds, plain, keep);
         compress_to(flipped, rounds, other, keep);
 
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            uint32_t apart = plain[slot] ^ other[slot];
+            embed_u32 apart = plain[slot] ^ other[slot];
             while (apart != 0u)
             {
                 const unsigned bit = (unsigned)__ffs((int)apart) - 1u;
@@ -247,7 +248,7 @@ __global__ void fill_sac_row(uint64_t trials, uint64_t seed, unsigned rounds, un
  *       z that the instrument produces when the answer is zero by construction. A deficit here is the sampler's, and
  *       not the function's.
  */
-__global__ void fill_null_row(uint64_t trials, uint64_t seed, unsigned long long *matrix, unsigned shape)
+__global__ void fill_null_row(embed_u64 trials, embed_u64 seed, unsigned long long *matrix, unsigned shape)
 {
     __shared__ unsigned long long tally[OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
@@ -258,26 +259,26 @@ __global__ void fill_null_row(uint64_t trials, uint64_t seed, unsigned long long
 
     const unsigned input_bit = blockIdx.x;
 
-    for (uint64_t trial = threadIdx.x; trial < trials; trial += blockDim.x)
+    for (embed_u64 trial = threadIdx.x; trial < trials; trial += blockDim.x)
     {
         // Not 0x9e3779b97f4a7c15 for the row offset: that is splitmix's own increment. With it, position j+1 of row b
         // would be the identical draw to position j of row b+1. Adjacent rows would then share seven words of eight,
         // and the measured spread of this control would rise to 6.93 times the analytic variance. The control would
         // then be useless as a null.
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull) + ((uint64_t)input_bit * 0xd1b54a32d192ed03ull);
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull) + ((embed_u64)input_bit * 0xd1b54a32d192ed03ull);
 
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
             // Shape 1 gives every word its own stream, and does not take eight in a row from one. If the sequential
             // draw causes the chi-square deficit of the harness, the deficit goes away here. If it survives both
             // shapes, the access pattern is not the cause.
-            uint64_t apart_from = generator;
+            embed_u64 apart_from = generator;
             if (shape == 1u)
             {
-                apart_from = seed + (trial * 0x2545f4914f6cdd1dull) + ((uint64_t)input_bit * 0xd1b54a32d192ed03ull) +
-                             ((uint64_t)slot * 0xa24baed4963ee407ull);
+                apart_from = seed + (trial * 0x2545f4914f6cdd1dull) + ((embed_u64)input_bit * 0xd1b54a32d192ed03ull) +
+                             ((embed_u64)slot * 0xa24baed4963ee407ull);
             }
-            uint32_t apart = (uint32_t)splitmix(apart_from);
+            embed_u32 apart = (embed_u32)splitmix(apart_from);
             if (shape == 0u)
             {
                 generator = apart_from;
@@ -313,55 +314,55 @@ __global__ void fill_null_row(uint64_t trials, uint64_t seed, unsigned long long
  * @note The rest of the function stays as it is. Only Sigma1 takes parameters, and a difference in the result therefore
  *       belongs to the rotation amounts alone.
  */
-__global__ void fill_rotated_row(uint64_t trials, uint64_t seed, unsigned rounds, unsigned turn_a, unsigned turn_b,
+__global__ void fill_rotated_row(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned turn_a, unsigned turn_b,
                                  unsigned turn_c, unsigned long long *matrix)
 {
     const unsigned input_bit = blockIdx.x;
 
-    for (uint64_t trial = threadIdx.x; trial < trials; trial += blockDim.x)
+    for (embed_u64 trial = threadIdx.x; trial < trials; trial += blockDim.x)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull);
 
-        uint32_t message[16];
-        uint32_t flipped[16];
+        embed_u32 message[16];
+        embed_u32 flipped[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
-            message[slot] = (uint32_t)splitmix(generator);
+            message[slot] = (embed_u32)splitmix(generator);
             flipped[slot] = message[slot];
         }
         flipped[input_bit / 32u] ^= (1u << (input_bit % 32u));
 
-        uint32_t plain[8];
-        uint32_t other[8];
+        embed_u32 plain[8];
+        embed_u32 other[8];
 
         for (unsigned side = 0u; side < 2u; side += 1u)
         {
-            const uint32_t *source = (side == 0u) ? message : flipped;
-            uint32_t schedule[64];
+            const embed_u32 *source = (side == 0u) ? message : flipped;
+            embed_u32 schedule[64];
             for (unsigned slot = 0u; slot < 16u; slot += 1u)
             {
                 schedule[slot] = source[slot];
             }
             for (unsigned slot = 16u; slot < 64u; slot += 1u)
             {
-                const uint32_t two = schedule[slot - 2u];
-                const uint32_t fifteen = schedule[slot - 15u];
-                const uint32_t low = turn(fifteen, 7u) ^ turn(fifteen, 18u) ^ (fifteen >> 3u);
-                const uint32_t high = turn(two, 17u) ^ turn(two, 19u) ^ (two >> 10u);
+                const embed_u32 two = schedule[slot - 2u];
+                const embed_u32 fifteen = schedule[slot - 15u];
+                const embed_u32 low = turn(fifteen, 7u) ^ turn(fifteen, 18u) ^ (fifteen >> 3u);
+                const embed_u32 high = turn(two, 17u) ^ turn(two, 19u) ^ (two >> 10u);
                 schedule[slot] = schedule[slot - 16u] + low + schedule[slot - 7u] + high;
             }
 
-            uint32_t a = d_start[0], b = d_start[1], c = d_start[2], d = d_start[3];
-            uint32_t e = d_start[4], f = d_start[5], g = d_start[6], h = d_start[7];
+            embed_u32 a = d_start[0], b = d_start[1], c = d_start[2], d = d_start[3];
+            embed_u32 e = d_start[4], f = d_start[5], g = d_start[6], h = d_start[7];
 
             for (unsigned round = 0u; round < rounds; round += 1u)
             {
-                const uint32_t big_one = turn(e, turn_a) ^ turn(e, turn_b) ^ turn(e, turn_c);
-                const uint32_t choose = g ^ (e & (f ^ g));
-                const uint32_t big_zero = turn(a, 2u) ^ turn(a, 13u) ^ turn(a, 22u);
-                const uint32_t many = (a & b) | (c & (a ^ b));
-                const uint32_t one = h + big_one + choose + d_constant[round] + schedule[round];
-                const uint32_t two = big_zero + many;
+                const embed_u32 big_one = turn(e, turn_a) ^ turn(e, turn_b) ^ turn(e, turn_c);
+                const embed_u32 choose = g ^ (e & (f ^ g));
+                const embed_u32 big_zero = turn(a, 2u) ^ turn(a, 13u) ^ turn(a, 22u);
+                const embed_u32 many = (a & b) | (c & (a ^ b));
+                const embed_u32 one = h + big_one + choose + d_constant[round] + schedule[round];
+                const embed_u32 two = big_zero + many;
                 h = g;
                 g = f;
                 f = e;
@@ -372,7 +373,7 @@ __global__ void fill_rotated_row(uint64_t trials, uint64_t seed, unsigned rounds
                 a = one + two;
             }
 
-            uint32_t *const into = (side == 0u) ? plain : other;
+            embed_u32 *const into = (side == 0u) ? plain : other;
             into[0] = a;
             into[1] = b;
             into[2] = c;
@@ -386,7 +387,7 @@ __global__ void fill_rotated_row(uint64_t trials, uint64_t seed, unsigned rounds
         unsigned long long *const row = &matrix[(size_t)input_bit * OUTPUT_BITS];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            uint32_t apart = plain[slot] ^ other[slot];
+            embed_u32 apart = plain[slot] ^ other[slot];
             while (apart != 0u)
             {
                 const unsigned bit = (unsigned)__ffs((int)apart) - 1u;
@@ -412,10 +413,10 @@ __global__ void fill_rotated_row(uint64_t trials, uint64_t seed, unsigned rounds
  * @note One thread. It runs once per depth. A computation on the device avoids a second copy of the round function on
  *       the host, where the rotation intrinsic is unavailable anyway.
  */
-__global__ void make_reference(unsigned rounds, unsigned where, uint32_t *out)
+__global__ void make_reference(unsigned rounds, unsigned where, embed_u32 *out)
 {
-    uint32_t clear[16];
-    uint32_t marked[16];
+    embed_u32 clear[16];
+    embed_u32 marked[16];
     for (unsigned slot = 0u; slot < 16u; slot += 1u)
     {
         clear[slot] = 0u;
@@ -423,8 +424,8 @@ __global__ void make_reference(unsigned rounds, unsigned where, uint32_t *out)
     }
     marked[where / 32u] ^= (1u << (where % 32u));
 
-    uint32_t base_state[8];
-    uint32_t marked_state[8];
+    embed_u32 base_state[8];
+    embed_u32 marked_state[8];
     compress_to(clear, rounds, base_state, REFERENCE_KEEP);
     compress_to(marked, rounds, marked_state, REFERENCE_KEEP);
 
@@ -451,39 +452,39 @@ __global__ void make_reference(unsigned rounds, unsigned where, uint32_t *out)
  * @note The bench reads the gate from the *base* message only, and both members of a pair then land in the same half. A
  *       gate on each member separately would split pairs across the two matrices, and measure nothing.
  */
-__global__ void fill_conditional_row(uint64_t trials, uint64_t seed, unsigned rounds, unsigned gate_at,
+__global__ void fill_conditional_row(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned gate_at,
                                      unsigned gate_bit, unsigned long long *matrix)
 {
     const unsigned input_bit = blockIdx.x;
     const size_t plane = (size_t)INPUT_BITS * OUTPUT_BITS;
 
-    for (uint64_t trial = threadIdx.x; trial < trials; trial += blockDim.x)
+    for (embed_u64 trial = threadIdx.x; trial < trials; trial += blockDim.x)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull);
 
-        uint32_t message[16];
-        uint32_t flipped[16];
+        embed_u32 message[16];
+        embed_u32 flipped[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
-            message[slot] = (uint32_t)splitmix(generator);
+            message[slot] = (embed_u32)splitmix(generator);
             flipped[slot] = message[slot];
         }
         flipped[input_bit / 32u] ^= (1u << (input_bit % 32u));
 
         // The selector: bit gate_bit of e, the word that Choose reads, at the gate round.
-        uint32_t gate_state[8];
+        embed_u32 gate_state[8];
         compress_to(message, gate_at, gate_state, KEEP_EVERYTHING);
         const unsigned which = (unsigned)((gate_state[4] >> gate_bit) & 1u);
 
-        uint32_t plain[8];
-        uint32_t other[8];
+        embed_u32 plain[8];
+        embed_u32 other[8];
         compress_to(message, rounds, plain, KEEP_EVERYTHING);
         compress_to(flipped, rounds, other, KEEP_EVERYTHING);
 
         unsigned long long *const row = &matrix[(which * plane) + ((size_t)input_bit * OUTPUT_BITS)];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            uint32_t apart = plain[slot] ^ other[slot];
+            embed_u32 apart = plain[slot] ^ other[slot];
             while (apart != 0u)
             {
                 const unsigned bit = (unsigned)__ffs((int)apart) - 1u;
@@ -497,20 +498,20 @@ __global__ void fill_conditional_row(uint64_t trials, uint64_t seed, unsigned ro
 /**
  * @brief Counts how many messages fell each side of the gate, for the normalization of the halves.
  */
-__global__ void count_gate(uint64_t trials, uint64_t seed, unsigned gate_at, unsigned gate_bit,
+__global__ void count_gate(embed_u64 trials, embed_u64 seed, unsigned gate_at, unsigned gate_bit,
                            unsigned long long *counts)
 {
     unsigned long long mine = 0ull;
-    for (uint64_t trial = ((uint64_t)blockIdx.x * blockDim.x) + threadIdx.x; trial < trials;
-         trial += (uint64_t)gridDim.x * blockDim.x)
+    for (embed_u64 trial = ((embed_u64)blockIdx.x * blockDim.x) + threadIdx.x; trial < trials;
+         trial += (embed_u64)gridDim.x * blockDim.x)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull);
-        uint32_t message[16];
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull);
+        embed_u32 message[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
-            message[slot] = (uint32_t)splitmix(generator);
+            message[slot] = (embed_u32)splitmix(generator);
         }
-        uint32_t gate_state[8];
+        embed_u32 gate_state[8];
         compress_to(message, gate_at, gate_state, KEEP_EVERYTHING);
         mine += (unsigned long long)((gate_state[4] >> gate_bit) & 1u);
     }
@@ -538,8 +539,8 @@ __global__ void sweep_linear_weight(unsigned rounds, unsigned pairs, unsigned lo
     const unsigned long long stride = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at < total; at += stride)
     {
-        uint32_t clear[16];
-        uint32_t marked[16];
+        embed_u32 clear[16];
+        embed_u32 marked[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
             clear[slot] = 0u;
@@ -566,8 +567,8 @@ __global__ void sweep_linear_weight(unsigned rounds, unsigned pairs, unsigned lo
             marked[second / 32u] ^= (1u << (second % 32u));
         }
 
-        uint32_t base_state[8];
-        uint32_t marked_state[8];
+        embed_u32 base_state[8];
+        embed_u32 marked_state[8];
         compress_to(clear, rounds, base_state, REFERENCE_KEEP);
         compress_to(marked, rounds, marked_state, REFERENCE_KEEP);
 
@@ -596,8 +597,8 @@ __global__ void sweep_linear_weight(unsigned rounds, unsigned pairs, unsigned lo
  * @note Rotation preserves population count. All thirty-two rotations therefore share one denominator, and compare
  *       directly with no second normalization.
  */
-__global__ void lock_against_reference(uint64_t trials, uint64_t seed, unsigned rounds, unsigned where,
-                                       const uint32_t *reference, unsigned long long *tally)
+__global__ void lock_against_reference(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned where,
+                                       const embed_u32 *reference, unsigned long long *tally)
 {
     __shared__ unsigned long long agree[32];
     for (unsigned at = threadIdx.x; at < 32u; at += blockDim.x)
@@ -606,32 +607,32 @@ __global__ void lock_against_reference(uint64_t trials, uint64_t seed, unsigned 
     }
     __syncthreads();
 
-    uint32_t held[8];
+    embed_u32 held[8];
     for (unsigned slot = 0u; slot < 8u; slot += 1u)
     {
         held[slot] = reference[slot];
     }
 
-    const uint64_t stride = (uint64_t)gridDim.x * (uint64_t)blockDim.x;
-    for (uint64_t trial = ((uint64_t)blockIdx.x * blockDim.x) + threadIdx.x; trial < trials; trial += stride)
+    const embed_u64 stride = (embed_u64)gridDim.x * (embed_u64)blockDim.x;
+    for (embed_u64 trial = ((embed_u64)blockIdx.x * blockDim.x) + threadIdx.x; trial < trials; trial += stride)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull);
 
-        uint32_t message[16];
-        uint32_t flipped[16];
+        embed_u32 message[16];
+        embed_u32 flipped[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
-            message[slot] = (uint32_t)splitmix(generator);
+            message[slot] = (embed_u32)splitmix(generator);
             flipped[slot] = message[slot];
         }
         flipped[where / 32u] ^= (1u << (where % 32u));
 
-        uint32_t plain[8];
-        uint32_t other[8];
+        embed_u32 plain[8];
+        embed_u32 other[8];
         compress_to(message, rounds, plain, KEEP_EVERYTHING);
         compress_to(flipped, rounds, other, KEEP_EVERYTHING);
 
-        uint32_t truth[8];
+        embed_u32 truth[8];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
             truth[slot] = plain[slot] ^ other[slot];
@@ -671,7 +672,7 @@ __global__ void lock_against_reference(uint64_t trials, uint64_t seed, unsigned 
  *       that, a faint wave would cost the most, which is backwards. At large strength, the words are almost always zero
  *       after four or five ands.
  */
-__global__ void fill_wave_row(uint64_t trials, uint64_t seed, unsigned long long *matrix, unsigned frequency,
+__global__ void fill_wave_row(embed_u64 trials, embed_u64 seed, unsigned long long *matrix, unsigned frequency,
                               unsigned strength, unsigned shift)
 {
     __shared__ unsigned long long tally[OUTPUT_BITS];
@@ -684,10 +685,10 @@ __global__ void fill_wave_row(uint64_t trials, uint64_t seed, unsigned long long
     const unsigned input_bit = blockIdx.x;
 
     // Which output bits the wave pushes up, as eight words of thirty-two, built once per block.
-    uint32_t upward[8];
+    embed_u32 upward[8];
     for (unsigned slot = 0u; slot < 8u; slot += 1u)
     {
-        uint32_t word = 0u;
+        embed_u32 word = 0u;
         for (unsigned bit = 0u; bit < 32u; bit += 1u)
         {
             const unsigned out_bit = (slot * 32u) + bit;
@@ -700,24 +701,24 @@ __global__ void fill_wave_row(uint64_t trials, uint64_t seed, unsigned long long
         upward[slot] = word;
     }
 
-    for (uint64_t trial = threadIdx.x; trial < trials; trial += blockDim.x)
+    for (embed_u64 trial = threadIdx.x; trial < trials; trial += blockDim.x)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull) + ((uint64_t)input_bit * 0xd1b54a32d192ed03ull);
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull) + ((embed_u64)input_bit * 0xd1b54a32d192ed03ull);
 
-        uint32_t base[8];
-        uint32_t rare[8];
+        embed_u32 base[8];
+        embed_u32 rare[8];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            base[slot] = (uint32_t)splitmix(generator);
-            rare[slot] = (uint32_t)splitmix(generator);
+            base[slot] = (embed_u32)splitmix(generator);
+            rare[slot] = (embed_u32)splitmix(generator);
         }
 
         for (unsigned step = 1u; step < strength; step += 1u)
         {
-            uint32_t standing = 0u;
+            embed_u32 standing = 0u;
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                rare[slot] &= (uint32_t)splitmix(generator);
+                rare[slot] &= (embed_u32)splitmix(generator);
                 standing |= rare[slot];
             }
             if (standing == 0u)
@@ -728,9 +729,9 @@ __global__ void fill_wave_row(uint64_t trials, uint64_t seed, unsigned long long
 
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            const uint32_t pushed_up = base[slot] | rare[slot];
-            const uint32_t pushed_down = base[slot] & ~rare[slot];
-            uint32_t apart = (pushed_up & upward[slot]) | (pushed_down & ~upward[slot]);
+            const embed_u32 pushed_up = base[slot] | rare[slot];
+            const embed_u32 pushed_down = base[slot] & ~rare[slot];
+            embed_u32 apart = (pushed_up & upward[slot]) | (pushed_down & ~upward[slot]);
             while (apart != 0u)
             {
                 const unsigned bit = (unsigned)__ffs((int)apart) - 1u;
@@ -764,15 +765,15 @@ __global__ void fill_wave_row(uint64_t trials, uint64_t seed, unsigned long long
  * @note One thread per corner, combined by exclusive-or with atomics, and not one thread that walks the whole cube. At
  *       dimension twenty, that is a million corners, and no thread should walk them alone.
  */
-__global__ void fold_cube(const uint32_t *base, const unsigned *positions, unsigned dimension, unsigned rounds,
-                          unsigned keep, uint32_t *folded)
+__global__ void fold_cube(const embed_u32 *base, const unsigned *positions, unsigned dimension, unsigned rounds,
+                          unsigned keep, embed_u32 *folded)
 {
-    const uint64_t corners = (uint64_t)1u << dimension;
-    const uint64_t stride = (uint64_t)gridDim.x * blockDim.x;
+    const embed_u64 corners = (embed_u64)1u << dimension;
+    const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
 
-    for (uint64_t corner = (uint64_t)blockIdx.x * blockDim.x + threadIdx.x; corner < corners; corner += stride)
+    for (embed_u64 corner = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; corner < corners; corner += stride)
     {
-        uint32_t message[16];
+        embed_u32 message[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
             message[slot] = base[slot];
@@ -786,7 +787,7 @@ __global__ void fold_cube(const uint32_t *base, const unsigned *positions, unsig
             }
         }
 
-        uint32_t state[8];
+        embed_u32 state[8];
         compress_to(message, rounds, state, keep);
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
@@ -810,7 +811,7 @@ __global__ void fold_cube(const uint32_t *base, const unsigned *positions, unsig
  * @note Every block hashes the same messages again, which is 512 times redundant and simplest. The hash is cheap next
  *       to the alternative, which is 131072 global counters touched per trial.
  */
-__global__ void fill_linear_row(uint64_t trials, uint64_t seed, unsigned rounds, unsigned keep,
+__global__ void fill_linear_row(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned keep,
                                 unsigned long long *agree)
 {
     __shared__ unsigned long long tally[OUTPUT_BITS];
@@ -822,22 +823,22 @@ __global__ void fill_linear_row(uint64_t trials, uint64_t seed, unsigned rounds,
 
     const unsigned input_bit = blockIdx.x;
 
-    for (uint64_t trial = threadIdx.x; trial < trials; trial += blockDim.x)
+    for (embed_u64 trial = threadIdx.x; trial < trials; trial += blockDim.x)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull);
-        uint32_t message[16];
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull);
+        embed_u32 message[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
-            message[slot] = (uint32_t)splitmix(generator);
+            message[slot] = (embed_u32)splitmix(generator);
         }
 
-        uint32_t state[8];
+        embed_u32 state[8];
         compress_to(message, rounds, state, keep);
 
         const unsigned carried = (message[input_bit / 32u] >> (input_bit % 32u)) & 1u;
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            uint32_t word = state[slot];
+            embed_u32 word = state[slot];
             for (unsigned bit = 0u; bit < 32u; bit += 1u)
             {
                 if (((word >> bit) & 1u) == carried)
@@ -870,13 +871,13 @@ __global__ void fill_linear_row(uint64_t trials, uint64_t seed, unsigned rounds,
  * @note One statistic measures the forward and backward describability. The two directions differ in depth and in
  *       shape. The question is whether they differ in how long a polynomial describes them.
  */
-__device__ __forceinline__ void decompress_to(const uint32_t *start, const uint32_t *message, unsigned rounds,
-                                              unsigned keep, uint32_t *state)
+__device__ __forceinline__ void decompress_to(const embed_u32 *start, const embed_u32 *message, unsigned rounds,
+                                              unsigned keep, embed_u32 *state)
 {
     // The schedule expands here, and does not come from the caller. The sixteen-word message alone serves rounds up to
     // fifteen, where the schedule and the message coincide. From round sixteen on, a read of it would run past the
     // array. The round trip check catches that: at round twenty-two, every trip fails.
-    uint32_t schedule[64];
+    embed_u32 schedule[64];
     for (unsigned slot = 0u; slot < 16u; slot += 1u)
     {
         schedule[slot] = message[slot];
@@ -885,10 +886,10 @@ __device__ __forceinline__ void decompress_to(const uint32_t *start, const uint3
     {
         for (unsigned slot = 16u; slot < 64u; slot += 1u)
         {
-            const uint32_t fifteen = schedule[slot - 15u];
-            const uint32_t two = schedule[slot - 2u];
-            const uint32_t low = turn(fifteen, 7u) ^ turn(fifteen, 18u) ^ (fifteen >> 3u);
-            const uint32_t high = turn(two, 17u) ^ turn(two, 19u) ^ (two >> 10u);
+            const embed_u32 fifteen = schedule[slot - 15u];
+            const embed_u32 two = schedule[slot - 2u];
+            const embed_u32 low = turn(fifteen, 7u) ^ turn(fifteen, 18u) ^ (fifteen >> 3u);
+            const embed_u32 high = turn(two, 17u) ^ turn(two, 19u) ^ (two >> 10u);
             schedule[slot] = ((keep & KEEP_ADDITION) != 0u) ? (high + schedule[slot - 7u] + low + schedule[slot - 16u])
                                                             : (high ^ schedule[slot - 7u] ^ low ^ schedule[slot - 16u]);
         }
@@ -901,31 +902,31 @@ __device__ __forceinline__ void decompress_to(const uint32_t *start, const uint3
         }
     }
 
-    uint32_t a = start[0], b = start[1], c = start[2], d = start[3];
-    uint32_t e = start[4], f = start[5], g = start[6], h = start[7];
+    embed_u32 a = start[0], b = start[1], c = start[2], d = start[3];
+    embed_u32 e = start[4], f = start[5], g = start[6], h = start[7];
 
     for (int round = (int)rounds - 1; round >= 0; round -= 1)
     {
         // The shift runs backwards first. The words that choice and majority read are then the ones that they came from
         // on the way forward.
-        const uint32_t was_a = b;
-        const uint32_t was_b = c;
-        const uint32_t was_c = d;
-        const uint32_t was_e = f;
-        const uint32_t was_f = g;
-        const uint32_t was_g = h;
+        const embed_u32 was_a = b;
+        const embed_u32 was_b = c;
+        const embed_u32 was_c = d;
+        const embed_u32 was_e = f;
+        const embed_u32 was_f = g;
+        const embed_u32 was_g = h;
 
-        const uint32_t big_zero =
+        const embed_u32 big_zero =
             ((keep & KEEP_BIG_ZERO) != 0u) ? (turn(was_a, 2u) ^ turn(was_a, 13u) ^ turn(was_a, 22u)) : 0u;
-        const uint32_t many = ((keep & KEEP_MAJORITY) != 0u) ? ((was_a & was_b) | (was_c & (was_a ^ was_b))) : 0u;
-        const uint32_t big_one =
+        const embed_u32 many = ((keep & KEEP_MAJORITY) != 0u) ? ((was_a & was_b) | (was_c & (was_a ^ was_b))) : 0u;
+        const embed_u32 big_one =
             ((keep & KEEP_BIG_ONE) != 0u) ? (turn(was_e, 6u) ^ turn(was_e, 11u) ^ turn(was_e, 25u)) : 0u;
-        const uint32_t choose = ((keep & KEEP_CHOOSE) != 0u) ? (was_g ^ (was_e & (was_f ^ was_g))) : 0u;
-        const uint32_t rounder = ((keep & KEEP_CONSTANT) != 0u) ? d_constant[round] : 0u;
+        const embed_u32 choose = ((keep & KEEP_CHOOSE) != 0u) ? (was_g ^ (was_e & (was_f ^ was_g))) : 0u;
+        const embed_u32 rounder = ((keep & KEEP_CONSTANT) != 0u) ? d_constant[round] : 0u;
 
-        uint32_t first;
-        uint32_t was_d;
-        uint32_t was_h;
+        embed_u32 first;
+        embed_u32 was_d;
+        embed_u32 was_h;
         if ((keep & KEEP_ADDITION) != 0u)
         {
             first = a - big_zero - many;
@@ -973,26 +974,26 @@ __device__ __forceinline__ void decompress_to(const uint32_t *start, const uint3
  * @note The check covers both variants. Exclusive-or is its own inverse, and the carry-free arm should therefore be
  *       exact trivially. The full arm should be exact because the round is a bijection.
  */
-__global__ void round_trip_check(uint64_t trials, uint64_t seed, unsigned rounds, unsigned long long *failed)
+__global__ void round_trip_check(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned long long *failed)
 {
-    const uint64_t stride = (uint64_t)gridDim.x * blockDim.x;
+    const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
 
-    for (uint64_t trial = (uint64_t)blockIdx.x * blockDim.x + threadIdx.x; trial < trials; trial += stride)
+    for (embed_u64 trial = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; trial < trials; trial += stride)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull);
 
-        uint32_t message[16];
+        embed_u32 message[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
-            message[slot] = (uint32_t)splitmix(generator);
+            message[slot] = (embed_u32)splitmix(generator);
         }
 
         for (unsigned arm = 0u; arm < 2u; arm += 1u)
         {
             const unsigned keep = (arm == 0u) ? KEEP_EVERYTHING : (KEEP_EVERYTHING & ~KEEP_ADDITION);
 
-            uint32_t went[8];
-            uint32_t came[8];
+            embed_u32 went[8];
+            embed_u32 came[8];
             compress_to(message, rounds, went, keep);
             decompress_to(went, message, rounds, keep, came);
 
@@ -1026,32 +1027,32 @@ __global__ void round_trip_check(uint64_t trials, uint64_t seed, unsigned rounds
  *       and it is exact whenever no carry fires. Agreement starts at one and falls to one half, which is chance for a
  *       bit. Where it reaches one half, the polynomial description stops working, and the polynomial is still true.
  */
-__global__ void carry_free_agreement(uint64_t trials, uint64_t seed, unsigned rounds, unsigned long long *agreed,
+__global__ void carry_free_agreement(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned long long *agreed,
                                      unsigned long long *counted, int backward, unsigned long long *by_position)
 {
-    const uint64_t stride = (uint64_t)gridDim.x * blockDim.x;
+    const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
     unsigned long long matched = 0u;
     unsigned long long compared = 0u;
 
-    for (uint64_t trial = (uint64_t)blockIdx.x * blockDim.x + threadIdx.x; trial < trials; trial += stride)
+    for (embed_u64 trial = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; trial < trials; trial += stride)
     {
-        uint64_t generator = seed + (trial * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (trial * 0x2545f4914f6cdd1dull);
 
-        uint32_t plain[16];
-        uint32_t flipped[16];
+        embed_u32 plain[16];
+        embed_u32 flipped[16];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
-            plain[slot] = (uint32_t)splitmix(generator);
+            plain[slot] = (embed_u32)splitmix(generator);
             flipped[slot] = plain[slot];
         }
         const unsigned where = (unsigned)(splitmix(generator) % 512ull);
         flipped[where / 32u] ^= (1u << (where % 32u));
 
         // The real function, and the same pair through the carry-free one.
-        uint32_t real_a[8];
-        uint32_t real_b[8];
-        uint32_t free_a[8];
-        uint32_t free_b[8];
+        embed_u32 real_a[8];
+        embed_u32 real_b[8];
+        embed_u32 free_a[8];
+        embed_u32 free_b[8];
 
         if (backward == 0)
         {
@@ -1064,8 +1065,8 @@ __global__ void carry_free_agreement(uint64_t trials, uint64_t seed, unsigned ro
         {
             // Backwards, the difference goes in the state instead of the message, because the state is the input of the
             // inverse. Both members share the message words, exactly as they do forwards.
-            uint32_t state_a[8];
-            uint32_t state_b[8];
+            embed_u32 state_a[8];
+            embed_u32 state_b[8];
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
                 state_a[slot] = plain[slot];
@@ -1081,11 +1082,11 @@ __global__ void carry_free_agreement(uint64_t trials, uint64_t seed, unsigned ro
 
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            const uint32_t real_difference = real_a[slot] ^ real_b[slot];
-            const uint32_t free_difference = free_a[slot] ^ free_b[slot];
+            const embed_u32 real_difference = real_a[slot] ^ real_b[slot];
+            const embed_u32 free_difference = free_a[slot] ^ free_b[slot];
 
             // Bits where the two differences agree. Complement of the exclusive-or, counted.
-            const uint32_t same = ~(real_difference ^ free_difference);
+            const embed_u32 same = ~(real_difference ^ free_difference);
             matched += (unsigned long long)__popc(same);
             compared += 32u;
 
@@ -1116,9 +1117,9 @@ __global__ void carry_free_agreement(uint64_t trials, uint64_t seed, unsigned ro
  * @note Under the null, each z is standard normal, and the field is white noise. Everything below asks whether it is,
  *       and a hash has no business with anything else.
  */
-static void fill_deviation_field(const unsigned long long *matrix, uint64_t trials, double *field)
+static void fill_deviation_field(const unsigned long long *matrix, embed_u64 trials, double *field)
 {
-    const double per_cell = 0.5 / sqrt((double)trials);
+    const double per_cell = 0.5 / arith_root((double)trials);
     for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
     {
         const double rate = (double)matrix[at] / (double)trials;
@@ -1203,7 +1204,7 @@ static void fold_onto_residue(const double *field, double *folded)
     {
         if (counted[at] > 0.0)
         {
-            folded[at] /= sqrt(counted[at]);
+            folded[at] /= arith_root(counted[at]);
         }
     }
 }
@@ -1226,8 +1227,8 @@ static void residue_spectrum_line(const double *folded, unsigned frequency, doub
     for (unsigned at = 0u; at < 32u; at += 1u)
     {
         const double angle = 6.283185307179586 * (double)(frequency * at) / 32.0;
-        summed_real += folded[at] * cos(angle);
-        summed_imaginary -= folded[at] * sin(angle);
+        summed_real += folded[at] * arith_cos(angle);
+        summed_imaginary -= folded[at] * arith_sin(angle);
     }
     *real_part = summed_real / 4.0;
     *imaginary = summed_imaginary / 4.0;
@@ -1251,10 +1252,10 @@ static double loudest_residue_tone(const double *folded, unsigned *at_what)
         for (unsigned at = 0u; at < 32u; at += 1u)
         {
             const double angle = 6.283185307179586 * (double)(frequency * at) / 32.0;
-            real_part += folded[at] * cos(angle);
-            imaginary -= folded[at] * sin(angle);
+            real_part += folded[at] * arith_cos(angle);
+            imaginary -= folded[at] * arith_sin(angle);
         }
-        const double magnitude = sqrt(((real_part * real_part) + (imaginary * imaginary)) / 16.0);
+        const double magnitude = arith_root(((real_part * real_part) + (imaginary * imaginary)) / 16.0);
         if (magnitude > loudest)
         {
             loudest = magnitude;
@@ -1266,12 +1267,15 @@ static double loudest_residue_tone(const double *folded, unsigned *at_what)
 
 } // namespace
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
-    const unsigned trial_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 20u;
-    const unsigned first_round = (argc > 2) ? (unsigned)atoi(argv[2]) : 45u;
-    const unsigned last_round = (argc > 3) ? (unsigned)atoi(argv[3]) : 64u;
-    const uint64_t trials = (uint64_t)1u << trial_bits;
+    const unsigned trial_bits =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 20u;
+    const unsigned first_round =
+        (argc > 2) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[2]) : 45u;
+    const unsigned last_round =
+        (argc > 3) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[3]) : 64u;
+    const embed_u64 trials = (embed_u64)1u << trial_bits;
 
     // The arm "waves" runs the spatial arm alone. Every other arm here has a settled result. A run of all of them to
     // reach the last one costs ten minutes a look. An instrument with that cost gets guessed at, and one without it
@@ -1313,23 +1317,34 @@ int main(int argc, char **argv)
         (argc > 4) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[4], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                   .other = "rotations", .ci = EMBED_FALSE));
 
-    printf("================================================================\n");
-    printf("  The strict avalanche criterion, sampled hard\n");
-    printf("================================================================\n");
-    printf("\n  Vaughn and Borowczak report SHA-256 satisfying the SAC from round 23 to 53,\n");
-    printf("  failing it from 54 to 57, and satisfying it again from 58. A measured\n");
-    printf("  non-monotonicity in the diffusion of a function this studied is worth\n");
-    printf("  reproducing before it is believed.\n");
-    printf("\n  Their margin is thin: 0.49728 against a threshold of 0.49734, six parts in a\n");
-    printf("  hundred thousand, at a million trials where one standard deviation is 0.0005.\n");
-    printf("  That is 5.44 standard deviations at their sample and would be far more at ours,\n");
-    printf("  so the question is answerable by sampling harder.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The strict avalanche criterion, sampled hard\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Vaughn and Borowczak report SHA-256 satisfying the SAC from round 23 to 53,\n");
+    mmgr_line_put(platform_line_out(), "  failing it from 54 to 57, and satisfying it again from 58. A measured\n");
+    mmgr_line_put(platform_line_out(), "  non-monotonicity in the diffusion of a function this studied is worth\n");
+    mmgr_line_put(platform_line_out(), "  reproducing before it is believed.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Their margin is thin: 0.49728 against a threshold of 0.49734, six parts in a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  hundred thousand, at a million trials where one standard deviation is 0.0005.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  That is 5.44 standard deviations at their sample and would be far more at ours,\n");
+    mmgr_line_put(platform_line_out(), "  so the question is answerable by sampling harder.\n");
 
-    const double deviation = 0.5 / sqrt((double)trials);
-    printf("\n  Trials per cell: 2^%u = %llu. One standard deviation is %.8f, against their\n", trial_bits,
-           (unsigned long long)trials, deviation);
-    printf("  0.00050000. Their reported dip of 0.00272 below one half would read %.1f\n", 0.00272 / deviation);
-    printf("  standard deviations here if it is real.\n");
+    const double deviation = 0.5 / arith_root((double)trials);
+    mmgr_line_put(platform_line_out(), "\n  Trials per cell: 2^");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(trial_bits), 1u);
+    mmgr_line_put(platform_line_out(), " = ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)trials), 1u);
+    mmgr_line_put(platform_line_out(), ". One standard deviation is ");
+    mmgr_line_fixed(platform_line_out(), (double)(deviation), 8u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ", against their\n");
+    mmgr_line_put(platform_line_out(), "  0.00050000. Their reported dip of 0.00272 below one half would read ");
+    mmgr_line_fixed(platform_line_out(), (double)(0.00272 / deviation), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  standard deviations here if it is real.\n");
 
     unsigned long long *device_matrix = nullptr;
     cudaMalloc((void **)&device_matrix, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
@@ -1356,16 +1371,21 @@ int main(int argc, char **argv)
         // the average cost nothing, and every earlier reading stands. If they differ, the unconditional matrix reports
         // the mean of two different objects.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  Conditioned on the selector, not averaged over it\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Conditioned on the selector, not averaged over it\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         const unsigned GATE_AT = 8u;
         const unsigned GATE_BIT = 16u;
 
-        printf("\n  Gate: bit %u of e at round %u, which is the bit Choose reads to decide\n", GATE_BIT, GATE_AT);
-        printf("  whether that position passes f or g. Both members of a pair are gated on\n");
-        printf("  the base message, so a pair never splits across the two halves.\n");
+        mmgr_line_put(platform_line_out(), "\n  Gate: bit ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(GATE_BIT), 1u);
+        mmgr_line_put(platform_line_out(), " of e at round ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(GATE_AT), 1u);
+        mmgr_line_put(platform_line_out(), ", which is the bit Choose reads to decide\n");
+        mmgr_line_put(platform_line_out(),
+                      "  whether that position passes f or g. Both members of a pair are gated on\n");
+        mmgr_line_put(platform_line_out(), "  the base message, so a pair never splits across the two halves.\n");
 
         const size_t plane = (size_t)INPUT_BITS * OUTPUT_BITS;
         unsigned long long *device_pair = nullptr;
@@ -1377,13 +1397,36 @@ int main(int argc, char **argv)
         unsigned long long *device_counts = nullptr;
         cudaMalloc((void **)&device_counts, sizeof(unsigned long long));
 
-        printf("\n  %6s %12s %12s %12s %12s %10s\n", "round", "fold |0", "fold |1", "difference", "error", "sigmas");
-        printf("  %6s %12s %12s %12s %12s %10s\n", "------", "------------", "------------", "------------",
-               "------------", "----------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "round", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "fold |0", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "fold |1", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "difference", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "error", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "sigmas", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned at_round = 10u; at_round <= 30u; at_round += 2u)
         {
-            const uint64_t seed = 353535001ull + ((uint64_t)at_round * 1000003ull);
+            const embed_u64 seed = 353535001ull + ((embed_u64)at_round * 1000003ull);
 
             unsigned long long ones = 0ull;
             cudaMemset(device_counts, 0, sizeof(unsigned long long));
@@ -1434,8 +1477,8 @@ int main(int argc, char **argv)
                 {
                     continue;
                 }
-                const double gap = (folded_low[at] - folded_high[at]) / sqrt(counted[at]);
-                if (fabs(gap) > fabs(loudest))
+                const double gap = (folded_low[at] - folded_high[at]) / arith_root(counted[at]);
+                if (arith_abs(gap) > arith_abs(loudest))
                 {
                     loudest = gap;
                 }
@@ -1443,22 +1486,40 @@ int main(int argc, char **argv)
 
             // A difference of two independent rates has the variance of both. The error is therefore the per-cell error
             // of each half, added in quadrature.
-            const double error = 0.5 * sqrt((1.0 / (low > 0.0 ? low : 1.0)) + (1.0 / (high > 0.0 ? high : 1.0)));
+            const double error = 0.5 * arith_root((1.0 / (low > 0.0 ? low : 1.0)) + (1.0 / (high > 0.0 ? high : 1.0)));
             const double sigmas = loudest / error;
 
-            printf("  %6u %12.0f %12.0f %12.6f %12.6f %10.2f\n", at_round, low, high, loudest, error, sigmas);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(at_round), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(low), 0u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(high), 0u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(loudest), 6u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(error), 6u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(sigmas), 2u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         cudaFree(device_pair);
         cudaFree(device_counts);
         cudaFree(device_matrix);
 
-        printf("\n  The largest of 32 residue classes peaks near %.2f sigmas under a null,\n", sqrt(2.0 * log(32.0)));
-        printf("  and 11 depths were read, so the union peaks near %.2f.\n", sqrt(2.0 * log(32.0 * 11.0)));
-        printf("\n  A difference standing above that says the unconditional matrix has been\n");
-        printf("  reporting the mean of two different objects, and every reading built on it\n");
-        printf("  is an average across a regime boundary. A difference at zero says the\n");
-        printf("  averaging cost nothing and the earlier readings stand as they are.\n");
+        mmgr_line_put(platform_line_out(), "\n  The largest of 32 residue classes peaks near ");
+        mmgr_line_fixed(platform_line_out(), (double)(arith_root(2.0 * arith_log(32.0))), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " sigmas under a null,\n");
+        mmgr_line_put(platform_line_out(), "  and 11 depths were read, so the union peaks near ");
+        mmgr_line_fixed(platform_line_out(), (double)(arith_root(2.0 * arith_log(32.0 * 11.0))), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), ".\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A difference standing above that says the unconditional matrix has been\n");
+        mmgr_line_put(platform_line_out(),
+                      "  reporting the mean of two different objects, and every reading built on it\n");
+        mmgr_line_put(platform_line_out(), "  is an average across a regime boundary. A difference at zero says the\n");
+        mmgr_line_put(platform_line_out(), "  averaging cost nothing and the earlier readings stand as they are.\n");
         return 0;
     }
 
@@ -1480,24 +1541,53 @@ int main(int argc, char **argv)
         // This sweep covers every member of its set, and is not a sample. The answer is therefore a true minimum, and
         // not the smallest thing that a sample happened to contain.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  Constructed differences: the sparsest the linear model carries\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Constructed differences: the sparsest the linear model carries\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
-        printf("\n  Sampling asks what deviates from chance and stops at round 23. This asks\n");
-        printf("  what an attacker could choose, which is a different question and the one the\n");
-        printf("  published attacks answer. The linearised function is deterministic, so every\n");
-        printf("  candidate is evaluated exactly and the minimum is a true minimum.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Sampling asks what deviates from chance and stops at round 23. This asks\n");
+        mmgr_line_put(platform_line_out(),
+                      "  what an attacker could choose, which is a different question and the one the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  published attacks answer. The linearised function is deterministic, so every\n");
+        mmgr_line_put(platform_line_out(), "  candidate is evaluated exactly and the minimum is a true minimum.\n");
 
-        printf("\n  Weight of the output difference, over all 512 single-bit message\n");
-        printf("  differences and all %llu pairs.\n", (unsigned long long)((INPUT_BITS * (INPUT_BITS - 1u)) / 2u));
+        mmgr_line_put(platform_line_out(), "\n  Weight of the output difference, over all 512 single-bit message\n");
+        mmgr_line_put(platform_line_out(), "  differences and all ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)((INPUT_BITS * (INPUT_BITS - 1u)) / 2u)),
+                          1u);
+        mmgr_line_put(platform_line_out(), " pairs.\n");
 
         unsigned long long *device_best = nullptr;
         cudaMalloc((void **)&device_best, sizeof(unsigned long long));
 
-        printf("\n  %6s %10s %10s %12s %10s %12s\n", "round", "best 1", "at bit", "best 2", "at pair", "random 1");
-        printf("  %6s %10s %10s %12s %10s %12s\n", "------", "----------", "----------", "------------", "----------",
-               "------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "round", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "best 1", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "at bit", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "best 2", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "at pair", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "random 1", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         const unsigned long long SINGLES = INPUT_BITS;
         const unsigned long long PAIRS = ((unsigned long long)INPUT_BITS * (INPUT_BITS - 1u)) / 2u;
@@ -1525,20 +1615,37 @@ int main(int argc, char **argv)
 
             // A random 256-bit difference has weight 128. A characteristic must beat that to be worth anything, and the
             // column puts the comparison on the page.
-            printf("  %6u %10u %10llu %12u %10llu %12u\n", at_round, one_weight, one_where, two_weight, two_where,
-                   128u);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(at_round), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(one_weight), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(one_where), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(two_weight), 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(two_where), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(128u), 12u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         cudaFree(device_best);
         cudaFree(device_matrix);
 
-        printf("\n  A weight far below 128 is a characteristic worth having: the difference\n");
-        printf("  stays sparse, so the conditions an attacker must force are few. A weight at\n");
-        printf("  128 means the linear model has diffused completely and offers nothing to\n");
-        printf("  build on at that depth.\n");
-        printf("\n  This is the linear model only. The real function's probability of following\n");
-        printf("  any of these is a separate and much smaller number, which is exactly the\n");
-        printf("  'low-probability uncontrolled part' the published work names as its wall.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A weight far below 128 is a characteristic worth having: the difference\n");
+        mmgr_line_put(platform_line_out(),
+                      "  stays sparse, so the conditions an attacker must force are few. A weight at\n");
+        mmgr_line_put(platform_line_out(),
+                      "  128 means the linear model has diffused completely and offers nothing to\n");
+        mmgr_line_put(platform_line_out(), "  build on at that depth.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  This is the linear model only. The real function's probability of following\n");
+        mmgr_line_put(platform_line_out(),
+                      "  any of these is a separate and much smaller number, which is exactly the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  'low-probability uncontrolled part' the published work names as its wall.\n");
         return 0;
     }
 
@@ -1565,9 +1672,9 @@ int main(int argc, char **argv)
         // What remains after the de-rotation, the true difference exclusive-ored with the rotated reference, is
         // everything that the carries contributed, and only that.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  Coherent detection against a generated reference\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Coherent detection against a generated reference\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // The reference keeps only what is linear over GF(2): the rotations and the schedule. With addition, Choose and
         // Majority removed, the map is linear. The propagated difference is then a function of the input difference
@@ -1575,16 +1682,46 @@ int main(int argc, char **argv)
         const unsigned DEEPEST = 26u;
         const unsigned WHERE = 0u;
 
-        printf("\n  Reference: the same difference through the GF(2)-linear round function,\n");
-        printf("  which is exact because a linear map sends a difference to a difference\n");
-        printf("  whatever the message is. Input difference is bit %u.\n", WHERE);
-        printf("\n  Lock is the rotation of the reference that agrees best with the true\n");
-        printf("  difference. The largest of 32 agreements peaks near %.2f sigmas under a\n", sqrt(2.0 * log(32.0)));
-        printf("  null whatever the data does, so a lock is only a lock above that.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Reference: the same difference through the GF(2)-linear round function,\n");
+        mmgr_line_put(platform_line_out(),
+                      "  which is exact because a linear map sends a difference to a difference\n");
+        mmgr_line_put(platform_line_out(), "  whatever the message is. Input difference is bit ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(WHERE), 1u);
+        mmgr_line_put(platform_line_out(), ".\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Lock is the rotation of the reference that agrees best with the true\n");
+        mmgr_line_put(platform_line_out(), "  difference. The largest of 32 agreements peaks near ");
+        mmgr_line_fixed(platform_line_out(), (double)(arith_root(2.0 * arith_log(32.0))), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " sigmas under a\n");
+        mmgr_line_put(platform_line_out(), "  null whatever the data does, so a lock is only a lock above that.\n");
 
-        printf("\n  %6s %8s %10s %12s %10s %12s\n", "round", "lock", "agreement", "sigmas", "ref weight", "walked");
-        printf("  %6s %8s %10s %12s %10s %12s\n", "------", "--------", "----------", "------------", "----------",
-               "------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "round", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "lock", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "agreement", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "sigmas", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "ref weight", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "walked", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         unsigned long long *device_tally = nullptr;
         cudaMalloc((void **)&device_tally, 32u * sizeof(unsigned long long));
@@ -1597,18 +1734,18 @@ int main(int argc, char **argv)
         {
             // The reference, computed on the device once per depth. It is linear, and the base message is therefore
             // irrelevant: it carries no sampling error at all.
-            uint32_t *device_reference = nullptr;
-            cudaMalloc((void **)&device_reference, 8u * sizeof(uint32_t));
+            embed_u32 *device_reference = nullptr;
+            cudaMalloc((void **)&device_reference, 8u * sizeof(embed_u32));
             make_reference<<<1, 1>>>(at_round, WHERE, device_reference);
             cudaDeviceSynchronize();
 
-            uint32_t reference[8];
-            cudaMemcpy(reference, device_reference, 8u * sizeof(uint32_t), cudaMemcpyDeviceToHost);
+            embed_u32 reference[8];
+            cudaMemcpy(reference, device_reference, 8u * sizeof(embed_u32), cudaMemcpyDeviceToHost);
 
             unsigned reference_weight = 0u;
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                uint32_t left = reference[slot];
+                embed_u32 left = reference[slot];
                 while (left != 0u)
                 {
                     reference_weight += 1u;
@@ -1634,13 +1771,13 @@ int main(int argc, char **argv)
             for (unsigned turn_by = 0u; turn_by < 32u; turn_by += 1u)
             {
                 const double rate = (compared > 0.0) ? ((double)tally[turn_by] / compared) : 0.5;
-                if (fabs(rate - 0.5) > fabs(best_rate - 0.5))
+                if (arith_abs(rate - 0.5) > arith_abs(best_rate - 0.5))
                 {
                     best_rate = rate;
                     best = turn_by;
                 }
             }
-            const double spread = 0.5 / sqrt(compared > 0.0 ? compared : 1.0);
+            const double spread = 0.5 / arith_root(compared > 0.0 ? compared : 1.0);
             const double sigmas = (best_rate - 0.5) / spread;
 
             const char *walked = "";
@@ -1651,19 +1788,37 @@ int main(int argc, char **argv)
             }
             last_lock = (int)best;
 
-            printf("  %6u %8u %10.5f %12.1f %10u %12s\n", at_round, best, best_rate, sigmas, reference_weight, walked);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(at_round), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(best), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(best_rate), 5u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(sigmas), 1u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(reference_weight), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), walked, 12u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         cudaFree(device_tally);
         cudaFree(device_matrix);
 
-        printf("\n  A lock that stays at one rotation is a difference that keeps its linear\n");
-        printf("  part's orientation: linear polarisation, the carries adding magnitude only.\n");
-        printf("  A lock that walks with depth is the difference vector rotating in the plane\n");
-        printf("  its linear part and its carry part span, and the direction is a handedness.\n");
-        printf("\n  The reference weight is the linear part's own growth, which is exact and\n");
-        printf("  owes nothing to sampling. Where it saturates the reference stops carrying\n");
-        printf("  phase and the lock below it means nothing.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A lock that stays at one rotation is a difference that keeps its linear\n");
+        mmgr_line_put(platform_line_out(),
+                      "  part's orientation: linear polarisation, the carries adding magnitude only.\n");
+        mmgr_line_put(platform_line_out(),
+                      "  A lock that walks with depth is the difference vector rotating in the plane\n");
+        mmgr_line_put(platform_line_out(),
+                      "  its linear part and its carry part span, and the direction is a handedness.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The reference weight is the linear part's own growth, which is exact and\n");
+        mmgr_line_put(platform_line_out(),
+                      "  owes nothing to sampling. Where it saturates the reference stops carrying\n");
+        mmgr_line_put(platform_line_out(), "  phase and the lock below it means nothing.\n");
         return 0;
     }
 
@@ -1688,9 +1843,9 @@ int main(int argc, char **argv)
         // A variant that removes a named rotation and keeps its residue would refute the reading of the spectrum
         // entirely. That makes this worth a run.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  Compositional assay: the spectrum of known variants\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Compositional assay: the spectrum of known variants\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
@@ -1717,23 +1872,29 @@ int main(int argc, char **argv)
         };
         const unsigned HOW_MANY = (unsigned)(sizeof(variants) / sizeof(variants[0]));
 
-        FILE *const handle = fopen("assay.csv", "w");
+        PlatformFile *const handle = platform_file_open("assay.csv", "w");
         if (handle == nullptr)
         {
-            printf("\n  could not open assay.csv\n");
+            mmgr_line_put(platform_line_out(), "\n  could not open assay.csv\n");
             cudaFree(device_matrix);
             return 1;
         }
-        fprintf(handle, "variant,residue,round,value\n");
+        mmgr_line_put(platform_file_line(handle), "variant,residue,round,value\n");
 
-        printf("\n  %u variants across rounds %u to %u, each round on its own seed.\n", HOW_MANY, FROM, UNTIL);
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(HOW_MANY), 1u);
+        mmgr_line_put(platform_line_out(), " variants across rounds ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(FROM), 1u);
+        mmgr_line_put(platform_line_out(), " to ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(UNTIL), 1u);
+        mmgr_line_put(platform_line_out(), ", each round on its own seed.\n");
 
         for (unsigned which = 0u; which < HOW_MANY; which += 1u)
         {
             for (unsigned at_round = FROM; at_round <= UNTIL; at_round += 1u)
             {
                 cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-                fill_sac_row<<<INPUT_BITS, 256>>>(trials, 616161001ull + ((uint64_t)at_round * 1000003ull), at_round,
+                fill_sac_row<<<INPUT_BITS, 256>>>(trials, 616161001ull + ((embed_u64)at_round * 1000003ull), at_round,
                                                   device_matrix, variants[which].keep);
                 cudaDeviceSynchronize();
                 cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
@@ -1743,15 +1904,24 @@ int main(int argc, char **argv)
 
                 for (unsigned at = 0u; at < 32u; at += 1u)
                 {
-                    fprintf(handle, "%s,%u,%u,%.4f\n", variants[which].name, at, at_round, folded[at]);
+                    mmgr_line_put(platform_file_line(handle), variants[which].name);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_fixed(platform_file_line(handle), (double)(folded[at]), 4u, 0u, EMBED_FALSE);
+                    mmgr_line_put(platform_file_line(handle), "\n");
                 }
             }
-            printf("  %-14s done\n", variants[which].name);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), variants[which].name, 14u);
+            mmgr_line_put(platform_line_out(), " done\n");
         }
-        fclose(handle);
+        platform_file_close(handle);
         cudaFree(device_matrix);
 
-        printf("\n  Written to assay.csv. Process with utils/maint/radar/radar_assay.py\n");
+        mmgr_line_put(platform_line_out(), "\n  Written to assay.csv. Process with utils/maint/radar/radar_assay.py\n");
         return 0;
     }
 
@@ -1773,9 +1943,9 @@ int main(int argc, char **argv)
         //
         // Only Sigma1 changes. A difference in the result belongs to the rotation amounts alone.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  Sigma1's rotation amounts, varied\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Sigma1's rotation amounts, varied\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         struct Variant
         {
@@ -1793,12 +1963,33 @@ int main(int argc, char **argv)
         const unsigned HOW_MANY = (unsigned)(sizeof(tried) / sizeof(tried[0]));
         const unsigned AT_ROUND = 12u;
 
-        printf("\n  Certain cells at round %u, by where they sit. The diagonal at residue 0 is\n", AT_ROUND);
-        printf("  addition and is expected in every row; the question is the rest.\n");
+        mmgr_line_put(platform_line_out(), "\n  Certain cells at round ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(AT_ROUND), 1u);
+        mmgr_line_put(platform_line_out(), ", by where they sit. The diagonal at residue 0 is\n");
+        mmgr_line_put(platform_line_out(), "  addition and is expected in every row; the question is the rest.\n");
 
-        printf("\n  %-26s %8s %8s %10s %s\n", "Sigma1", "certain", "aligned", "skewed", "skewed residues");
-        printf("  %-26s %8s %8s %10s %s\n", "--------------------------", "--------", "--------", "----------",
-               "----------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "Sigma1", 26u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "certain", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "aligned", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "skewed", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put(platform_line_out(), "skewed residues");
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "--------------------------", 26u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put(platform_line_out(), "----------------");
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned which = 0u; which < HOW_MANY; which += 1u)
         {
@@ -1836,31 +2027,61 @@ int main(int argc, char **argv)
             }
 
             char where[128];
-            unsigned used = 0u;
+            VerbaLinea where_line = mmgr_line_over(where, sizeof(where));
             for (unsigned at = 1u; at < 32u; at += 1u)
             {
-                if ((by_residue[at] != 0u) && (used < 100u))
+                if ((by_residue[at] != 0u) && (where_line.at < 100u))
                 {
-                    used += (unsigned)snprintf(&where[used], sizeof(where) - used, "%u:%u ", at, by_residue[at]);
+                    mmgr_line_decimal(&where_line, at, 1u);
+                    mmgr_line_ch(&where_line, ':');
+                    mmgr_line_decimal(&where_line, by_residue[at], 1u);
+                    mmgr_line_ch(&where_line, ' ');
                 }
             }
+            const size_t used = mmgr_line_finish(&where_line);
             if (used == 0u)
             {
-                snprintf(where, sizeof(where), "none");
+                {
+                    VerbaLinea text_line = mmgr_line_over(where, sizeof(where));
+                    mmgr_line_put(&text_line, "none");
+                    (void)mmgr_line_finish(&text_line);
+                }
             }
 
             char label[40];
-            snprintf(label, sizeof(label), "%u,%u,%u  %s", tried[which].a, tried[which].b, tried[which].c,
-                     tried[which].note);
-            printf("  %-26s %8u %8u %10u %s\n", label, total, aligned, total - aligned, where);
+            {
+                VerbaLinea text_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(tried[which].a), 1u);
+                mmgr_line_put(&text_line, ",");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(tried[which].b), 1u);
+                mmgr_line_put(&text_line, ",");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(tried[which].c), 1u);
+                mmgr_line_put(&text_line, "  ");
+                mmgr_line_put(&text_line, tried[which].note);
+                (void)mmgr_line_finish(&text_line);
+            }
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), label, 26u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(total), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(aligned), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(total - aligned), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put(platform_line_out(), where);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         cudaFree(device_matrix);
 
-        printf("\n  If the skewed residue follows the largest amount in every row, the reading\n");
-        printf("  is that the largest wins and 25 is incidental. If it stays near 25 while the\n");
-        printf("  amounts move, it is not. A row where the skew vanishes says the effect needs\n");
-        printf("  a relation between the three and not any one of them.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  If the skewed residue follows the largest amount in every row, the reading\n");
+        mmgr_line_put(platform_line_out(),
+                      "  is that the largest wins and 25 is incidental. If it stays near 25 while the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  amounts move, it is not. A row where the skew vanishes says the effect needs\n");
+        mmgr_line_put(platform_line_out(), "  a relation between the three and not any one of them.\n");
         return 0;
     }
 
@@ -1883,23 +2104,23 @@ int main(int argc, char **argv)
         //
         // The arm checks both. It varies only the nonce, and finds the first word and the first round that ever move.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  The miner's shared work, measured\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  The miner's shared work, measured\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // The header tail of block 125552. The numbers below are then about a real header, and not a convenient
         // pattern.
-        const uint32_t TAIL[4] = {0x9d10aa52u, 0x4dcc1dd0u, 0x1b04864cu, 0x9895d4b1u};
+        const embed_u32 TAIL[4] = {0x9d10aa52u, 0x4dcc1dd0u, 0x1b04864cu, 0x9895d4b1u};
 
         const unsigned TRIES = 4096u;
         unsigned first_schedule_move = 64u;
         unsigned first_round_move = 64u;
 
-        uint32_t base_schedule[64];
+        embed_u32 base_schedule[64];
 
         for (unsigned attempt = 0u; attempt <= TRIES; attempt += 1u)
         {
-            uint32_t message[16];
+            embed_u32 message[16];
             for (unsigned slot = 0u; slot < 16u; slot += 1u)
             {
                 message[slot] = 0u;
@@ -1912,39 +2133,39 @@ int main(int argc, char **argv)
             message[4] = 0x80000000u;
             message[15] = 640u;
 
-            uint32_t schedule[64];
+            embed_u32 schedule[64];
             for (unsigned slot = 0u; slot < 16u; slot += 1u)
             {
                 schedule[slot] = message[slot];
             }
             for (unsigned slot = 16u; slot < 64u; slot += 1u)
             {
-                const uint32_t two = schedule[slot - 2u];
-                const uint32_t fifteen = schedule[slot - 15u];
-                const uint32_t low =
+                const embed_u32 two = schedule[slot - 2u];
+                const embed_u32 fifteen = schedule[slot - 15u];
+                const embed_u32 low =
                     ((fifteen >> 7u) | (fifteen << 25u)) ^ ((fifteen >> 18u) | (fifteen << 14u)) ^ (fifteen >> 3u);
-                const uint32_t high = ((two >> 17u) | (two << 15u)) ^ ((two >> 19u) | (two << 13u)) ^ (two >> 10u);
+                const embed_u32 high = ((two >> 17u) | (two << 15u)) ^ ((two >> 19u) | (two << 13u)) ^ (two >> 10u);
                 schedule[slot] = schedule[slot - 16u] + low + schedule[slot - 7u] + high;
             }
 
             // The chaining value from the first block is irrelevant to which words move. The standard initial value
             // therefore stands in for it.
-            uint32_t state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-                                 0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
-            uint32_t rounds_seen[64][8];
+            embed_u32 state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+                                  0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+            embed_u32 rounds_seen[64][8];
 
             for (unsigned round = 0u; round < 64u; round += 1u)
             {
-                const uint32_t e = state[4];
-                const uint32_t a = state[0];
-                const uint32_t big_one =
+                const embed_u32 e = state[4];
+                const embed_u32 a = state[0];
+                const embed_u32 big_one =
                     ((e >> 6u) | (e << 26u)) ^ ((e >> 11u) | (e << 21u)) ^ ((e >> 25u) | (e << 7u));
-                const uint32_t choose = state[6] ^ (e & (state[5] ^ state[6]));
-                const uint32_t big_zero =
+                const embed_u32 choose = state[6] ^ (e & (state[5] ^ state[6]));
+                const embed_u32 big_zero =
                     ((a >> 2u) | (a << 30u)) ^ ((a >> 13u) | (a << 19u)) ^ ((a >> 22u) | (a << 10u));
-                const uint32_t many = (a & state[1]) | (state[2] & (a ^ state[1]));
-                const uint32_t one = state[7] + big_one + choose + host_constant[round] + schedule[round];
-                const uint32_t two = big_zero + many;
+                const embed_u32 many = (a & state[1]) | (state[2] & (a ^ state[1]));
+                const embed_u32 one = state[7] + big_one + choose + host_constant[round] + schedule[round];
+                const embed_u32 two = big_zero + many;
 
                 state[7] = state[6];
                 state[6] = state[5];
@@ -1982,20 +2203,20 @@ int main(int argc, char **argv)
 
             // A round moved when any of its eight state words differs from the same round of the reference nonce. The
             // test compares against the reference on each attempt.
-            uint32_t reference[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-                                     0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+            embed_u32 reference[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+                                      0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
             for (unsigned round = 0u; round < 64u; round += 1u)
             {
-                const uint32_t e = reference[4];
-                const uint32_t a = reference[0];
-                const uint32_t big_one =
+                const embed_u32 e = reference[4];
+                const embed_u32 a = reference[0];
+                const embed_u32 big_one =
                     ((e >> 6u) | (e << 26u)) ^ ((e >> 11u) | (e << 21u)) ^ ((e >> 25u) | (e << 7u));
-                const uint32_t choose = reference[6] ^ (e & (reference[5] ^ reference[6]));
-                const uint32_t big_zero =
+                const embed_u32 choose = reference[6] ^ (e & (reference[5] ^ reference[6]));
+                const embed_u32 big_zero =
                     ((a >> 2u) | (a << 30u)) ^ ((a >> 13u) | (a << 19u)) ^ ((a >> 22u) | (a << 10u));
-                const uint32_t many = (a & reference[1]) | (reference[2] & (a ^ reference[1]));
-                const uint32_t one = reference[7] + big_one + choose + host_constant[round] + base_schedule[round];
-                const uint32_t two = big_zero + many;
+                const embed_u32 many = (a & reference[1]) | (reference[2] & (a ^ reference[1]));
+                const embed_u32 one = reference[7] + big_one + choose + host_constant[round] + base_schedule[round];
+                const embed_u32 two = big_zero + many;
                 reference[7] = reference[6];
                 reference[6] = reference[5];
                 reference[5] = reference[4];
@@ -2020,22 +2241,59 @@ int main(int argc, char **argv)
             }
         }
 
-        printf("\n  Header: block 125552, nonce varied over %u draws, everything else fixed.\n", TRIES);
-        printf("  The nonce is W[3] of the second block.\n");
+        mmgr_line_put(platform_line_out(), "\n  Header: block 125552, nonce varied over ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(TRIES), 1u);
+        mmgr_line_put(platform_line_out(), " draws, everything else fixed.\n");
+        mmgr_line_put(platform_line_out(), "  The nonce is W[3] of the second block.\n");
 
-        printf("\n  %-34s %10s %10s %8s\n", "quantity", "measured", "in miner", "verdict");
-        printf("  %-34s %10s %10s %8s\n", "----------------------------------", "----------", "----------", "--------");
-        printf("  %-34s %10u %10u %8s\n", "first schedule word that moves", first_schedule_move, 18u,
-               (first_schedule_move == 18u) ? "match" : "MISMATCH");
-        printf("  %-34s %10u %10u %8s\n", "first round that moves", first_round_move, 3u,
-               (first_round_move == 3u) ? "match" : "MISMATCH");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "quantity", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "measured", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "in miner", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "verdict", 8u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "----------------------------------", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "first schedule word that moves", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(first_schedule_move), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(18u), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), (first_schedule_move == 18u) ? "match" : "MISMATCH", 8u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "first round that moves", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(first_round_move), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(3u), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), (first_round_move == 3u) ? "match" : "MISMATCH", 8u);
+        mmgr_line_put(platform_line_out(), "\n");
 
-        printf("\n  Words 0 to %u and rounds 0 to %u cannot see the nonce, so a miner may\n", first_schedule_move - 1u,
-               first_round_move - 1u);
-        printf("  compute them once per header. A miner that shares 18 schedule words and 3 rounds\n");
-        printf("  claims exactly that. A mismatch above is a miner\n");
-        printf("  reusing work the nonce does change, which submits wrong shares instead of\n");
-        printf("  slow ones.\n");
+        mmgr_line_put(platform_line_out(), "\n  Words 0 to ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(first_schedule_move - 1u), 1u);
+        mmgr_line_put(platform_line_out(), " and rounds 0 to ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(first_round_move - 1u), 1u);
+        mmgr_line_put(platform_line_out(), " cannot see the nonce, so a miner may\n");
+        mmgr_line_put(platform_line_out(),
+                      "  compute them once per header. A miner that shares 18 schedule words and 3 rounds\n");
+        mmgr_line_put(platform_line_out(), "  claims exactly that. A mismatch above is a miner\n");
+        mmgr_line_put(platform_line_out(),
+                      "  reusing work the nonce does change, which submits wrong shares instead of\n");
+        mmgr_line_put(platform_line_out(), "  slow ones.\n");
 
         cudaFree(device_matrix);
         return 0;
@@ -2059,9 +2317,9 @@ int main(int argc, char **argv)
         // measurement says 312 over 135. The model is close, and wrong by a stated amount: the useful type of wrong.
         // The identities settle it.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  Which cells are certain, and where they sit\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Which cells are certain, and where they sit\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         const unsigned LOOKS[] = {8u, 10u, 12u};
         const unsigned HOW_MANY = 3u;
@@ -2070,7 +2328,7 @@ int main(int argc, char **argv)
         {
             const unsigned at_round = LOOKS[which];
             cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 686868001ull + ((uint64_t)at_round * 1000003ull), at_round,
+            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 686868001ull + ((embed_u64)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
             cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
@@ -2114,23 +2372,43 @@ int main(int argc, char **argv)
                 }
             }
 
-            printf("\n  Round %u: %u certain cells\n", at_round, total);
-            printf("    by state word   ");
+            mmgr_line_put(platform_line_out(), "\n  Round ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(at_round), 1u);
+            mmgr_line_put(platform_line_out(), ": ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(total), 1u);
+            mmgr_line_put(platform_line_out(), " certain cells\n");
+            mmgr_line_put(platform_line_out(), "    by state word   ");
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                printf("%c:%-5u", (char)('a' + slot), by_state[slot]);
+                mmgr_line_ch(platform_line_out(), (char)((char)('a' + slot)));
+                mmgr_line_put(platform_line_out(), ":");
+                {
+                    char piece_1[64];
+                    VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+                    mmgr_line_decimal(&piece_1_line, (embed_u64)(unsigned)(by_state[slot]), 1u);
+                    (void)mmgr_line_finish(&piece_1_line);
+                    mmgr_line_put_columns(platform_line_out(), piece_1, 5u);
+                }
             }
-            printf("\n");
-            printf("    positions       %u aligned (bit k drives bit k), %u skewed\n", aligned, skewed);
-            printf("    by message word ");
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "    positions       ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(aligned), 1u);
+            mmgr_line_put(platform_line_out(), " aligned (bit k drives bit k), ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(skewed), 1u);
+            mmgr_line_put(platform_line_out(), " skewed\n");
+            mmgr_line_put(platform_line_out(), "    by message word ");
             for (unsigned slot = 0u; slot < 16u; slot += 1u)
             {
                 if (per_word[slot] != 0u)
                 {
-                    printf("W%u:%u ", slot, per_word[slot]);
+                    mmgr_line_put(platform_line_out(), "W");
+                    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(slot), 1u);
+                    mmgr_line_put(platform_line_out(), ":");
+                    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(per_word[slot]), 1u);
+                    mmgr_line_put(platform_line_out(), " ");
                 }
             }
-            printf("\n");
+            mmgr_line_put(platform_line_out(), "\n");
 
             // Every skewed cell by its residue. Sigma1 has three rotation amounts, and a sample of eight would not tell
             // one of them from all three. The count covers the amounts of Sigma0 too, and assumes no answer.
@@ -2158,7 +2436,7 @@ int main(int argc, char **argv)
                         by_word_out[column / 32u] += 1u;
                     }
                 }
-                printf("    skewed by residue  ");
+                mmgr_line_put(platform_line_out(), "    skewed by residue  ");
                 for (unsigned slot = 0u; slot < 32u; slot += 1u)
                 {
                     if (by_residue[slot] != 0u)
@@ -2176,26 +2454,35 @@ int main(int argc, char **argv)
                         {
                             what = "=carry";
                         }
-                        printf("%u%s:%u  ", slot, what, by_residue[slot]);
+                        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(slot), 1u);
+                        mmgr_line_put(platform_line_out(), what);
+                        mmgr_line_put(platform_line_out(), ":");
+                        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(by_residue[slot]), 1u);
+                        mmgr_line_put(platform_line_out(), "  ");
                     }
                 }
-                printf("\n    skewed land in     ");
+                mmgr_line_put(platform_line_out(), "\n    skewed land in     ");
                 for (unsigned slot = 0u; slot < 8u; slot += 1u)
                 {
                     if (by_word_out[slot] != 0u)
                     {
-                        printf("%c:%u  ", (char)('a' + slot), by_word_out[slot]);
+                        mmgr_line_ch(platform_line_out(), (char)((char)('a' + slot)));
+                        mmgr_line_put(platform_line_out(), ":");
+                        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(by_word_out[slot]), 1u);
+                        mmgr_line_put(platform_line_out(), "  ");
                     }
                 }
-                printf("\n");
+                mmgr_line_put(platform_line_out(), "\n");
             }
         }
 
         cudaFree(device_matrix);
-        printf("\n  The model predicts every certain cell is aligned and lands in a or e and\n");
-        printf("  their copies, two per input bit over four words. Anything skewed, or in a\n");
-        printf("  word the copy chain cannot reach, is the model being wrong somewhere\n");
-        printf("  specific.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The model predicts every certain cell is aligned and lands in a or e and\n");
+        mmgr_line_put(platform_line_out(),
+                      "  their copies, two per input bit over four words. Anything skewed, or in a\n");
+        mmgr_line_put(platform_line_out(), "  word the copy chain cannot reach, is the model being wrong somewhere\n");
+        mmgr_line_put(platform_line_out(), "  specific.\n");
         return 0;
     }
 
@@ -2219,30 +2506,52 @@ int main(int argc, char **argv)
         //   - always: nonzero marks a bit whose effect is still deterministic.
         //   - mixed: rises as the function loses predictability, and is the real frontier.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  The signed projection: never, always, and mixed counted apart\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  The signed projection: never, always, and mixed counted apart\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         const unsigned DEEPEST = 40u;
 
-        FILE *const handle = fopen("signed.csv", "w");
+        PlatformFile *const handle = platform_file_open("signed.csv", "w");
         if (handle == nullptr)
         {
-            printf("\n  could not open signed.csv\n");
+            mmgr_line_put(platform_line_out(), "\n  could not open signed.csv\n");
             cudaFree(device_matrix);
             return 1;
         }
-        fprintf(handle, "type,axis,index,round,value\n");
+        mmgr_line_put(platform_file_line(handle), "type,axis,index,round,value\n");
 
-        printf("\n  %u rounds, each on its own seed. A cell is never, always or mixed, and\n", DEEPEST);
-        printf("  those are exclusive, so nothing cancels the way a signed sum would.\n");
-        printf("\n  %6s %10s %10s %10s %10s\n", "round", "never", "always", "mixed", "det. bits");
-        printf("  %6s %10s %10s %10s %10s\n", "------", "----------", "----------", "----------", "----------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(DEEPEST), 1u);
+        mmgr_line_put(platform_line_out(), " rounds, each on its own seed. A cell is never, always or mixed, and\n");
+        mmgr_line_put(platform_line_out(), "  those are exclusive, so nothing cancels the way a signed sum would.\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "round", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "never", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "always", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "mixed", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "det. bits", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned at_round = 1u; at_round <= DEEPEST; at_round += 1u)
         {
             cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 575757001ull + ((uint64_t)at_round * 1000003ull), at_round,
+            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 575757001ull + ((embed_u64)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
             cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
@@ -2271,9 +2580,27 @@ int main(int argc, char **argv)
                 }
                 const unsigned mixed_here = OUTPUT_BITS - never_here - always_here;
 
-                fprintf(handle, "never,inbit,%u,%u,%u\n", row, at_round, never_here);
-                fprintf(handle, "always,inbit,%u,%u,%u\n", row, at_round, always_here);
-                fprintf(handle, "mixed,inbit,%u,%u,%u\n", row, at_round, mixed_here);
+                mmgr_line_put(platform_file_line(handle), "never,inbit,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(never_here), 1u);
+                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(platform_file_line(handle), "always,inbit,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(always_here), 1u);
+                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(platform_file_line(handle), "mixed,inbit,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(mixed_here), 1u);
+                mmgr_line_put(platform_file_line(handle), "\n");
 
                 never_all += never_here;
                 always_all += always_here;
@@ -2301,22 +2628,53 @@ int main(int argc, char **argv)
                         always_here += 1u;
                     }
                 }
-                fprintf(handle, "never,outbit,%u,%u,%u\n", column, at_round, never_here);
-                fprintf(handle, "always,outbit,%u,%u,%u\n", column, at_round, always_here);
-                fprintf(handle, "mixed,outbit,%u,%u,%u\n", column, at_round, INPUT_BITS - never_here - always_here);
+                mmgr_line_put(platform_file_line(handle), "never,outbit,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(never_here), 1u);
+                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(platform_file_line(handle), "always,outbit,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(always_here), 1u);
+                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(platform_file_line(handle), "mixed,outbit,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_decimal(platform_file_line(handle),
+                                  (embed_u64)(unsigned)(INPUT_BITS - never_here - always_here), 1u);
+                mmgr_line_put(platform_file_line(handle), "\n");
             }
 
-            printf("  %6u %10llu %10llu %10llu %10u\n", at_round, never_all, always_all, mixed_all, deterministic_rows);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(at_round), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(never_all), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(always_all), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(mixed_all), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(deterministic_rows), 10u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        fclose(handle);
+        platform_file_close(handle);
         cudaFree(device_matrix);
 
-        printf("\n  'det. bits' counts input bits whose every output cell is still at an\n");
-        printf("  extreme, so the bit's whole effect is predictable. That is the bedrock, and\n");
-        printf("  it is now split into the part that changes nothing and the part that\n");
-        printf("  changes something every time.\n");
-        printf("\n  Written to signed.csv.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  'det. bits' counts input bits whose every output cell is still at an\n");
+        mmgr_line_put(platform_line_out(),
+                      "  extreme, so the bit's whole effect is predictable. That is the bedrock, and\n");
+        mmgr_line_put(platform_line_out(), "  it is now split into the part that changes nothing and the part that\n");
+        mmgr_line_put(platform_line_out(), "  changes something every time.\n");
+        mmgr_line_put(platform_line_out(), "\n  Written to signed.csv.\n");
         return 0;
     }
 
@@ -2333,9 +2691,9 @@ int main(int argc, char **argv)
         // words in place of the compression. Anything that the two have in common is the harness. Anything that only
         // SHA-256 has is SHA-256.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  The same field from several sources\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  The same field from several sources\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
@@ -2358,22 +2716,26 @@ int main(int argc, char **argv)
         };
         const unsigned HOW_MANY = (unsigned)(sizeof(sources) / sizeof(sources[0]));
 
-        FILE *const handle = fopen("sources.csv", "w");
+        PlatformFile *const handle = platform_file_open("sources.csv", "w");
         if (handle == nullptr)
         {
-            printf("\n  could not open sources.csv\n");
+            mmgr_line_put(platform_line_out(), "\n  could not open sources.csv\n");
             cudaFree(device_matrix);
             return 1;
         }
-        fprintf(handle, "source,type,a,b,round,value\n");
+        mmgr_line_put(platform_file_line(handle), "source,type,a,b,round,value\n");
 
-        printf("\n  %u sources across %u rounds, each round on its own seed.\n", HOW_MANY, DEEPEST);
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(HOW_MANY), 1u);
+        mmgr_line_put(platform_line_out(), " sources across ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(DEEPEST), 1u);
+        mmgr_line_put(platform_line_out(), " rounds, each round on its own seed.\n");
 
         for (unsigned which = 0u; which < HOW_MANY; which += 1u)
         {
             for (unsigned at_round = 1u; at_round <= DEEPEST; at_round += 1u)
             {
-                const uint64_t seed = 464646001ull + ((uint64_t)at_round * 1000003ull);
+                const embed_u64 seed = 464646001ull + ((embed_u64)at_round * 1000003ull);
                 cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (sources[which].random)
                 {
@@ -2391,7 +2753,14 @@ int main(int argc, char **argv)
                 fold_onto_residue(field, folded);
                 for (unsigned at = 0u; at < 32u; at += 1u)
                 {
-                    fprintf(handle, "%s,residue,%u,0,%u,%.4f\n", sources[which].name, at, at_round, folded[at]);
+                    mmgr_line_put(platform_file_line(handle), sources[which].name);
+                    mmgr_line_put(platform_file_line(handle), ",residue,");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",0,");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_fixed(platform_file_line(handle), (double)(folded[at]), 4u, 0u, EMBED_FALSE);
+                    mmgr_line_put(platform_file_line(handle), "\n");
                 }
 
                 for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
@@ -2402,8 +2771,15 @@ int main(int argc, char **argv)
                         const double here = field[((size_t)row * OUTPUT_BITS) + column];
                         along += here * here;
                     }
-                    fprintf(handle, "%s,inbit,%u,0,%u,%.2f\n", sources[which].name, row, at_round,
-                            along - (double)OUTPUT_BITS);
+                    mmgr_line_put(platform_file_line(handle), sources[which].name);
+                    mmgr_line_put(platform_file_line(handle), ",inbit,");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",0,");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_fixed(platform_file_line(handle), (double)(along - (double)OUTPUT_BITS), 2u, 0u,
+                                    EMBED_FALSE);
+                    mmgr_line_put(platform_file_line(handle), "\n");
                 }
 
                 for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
@@ -2414,16 +2790,26 @@ int main(int argc, char **argv)
                         const double here = field[((size_t)row * OUTPUT_BITS) + column];
                         along += here * here;
                     }
-                    fprintf(handle, "%s,outbit,%u,0,%u,%.2f\n", sources[which].name, column, at_round,
-                            along - (double)INPUT_BITS);
+                    mmgr_line_put(platform_file_line(handle), sources[which].name);
+                    mmgr_line_put(platform_file_line(handle), ",outbit,");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",0,");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_fixed(platform_file_line(handle), (double)(along - (double)INPUT_BITS), 2u, 0u,
+                                    EMBED_FALSE);
+                    mmgr_line_put(platform_file_line(handle), "\n");
                 }
             }
-            printf("  %-14s done\n", sources[which].name);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), sources[which].name, 14u);
+            mmgr_line_put(platform_line_out(), " done\n");
         }
-        fclose(handle);
+        platform_file_close(handle);
         cudaFree(device_matrix);
 
-        printf("\n  Written to sources.csv. Render with examples/00_blob_viz_tools/build_sources_view.py\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Written to sources.csv. Render with examples/00_blob_viz_tools/build_sources_view.py\n");
         return 0;
     }
 
@@ -2449,9 +2835,9 @@ int main(int argc, char **argv)
         // Signed where a sign exists, because magnitudes first would fold noise into a positive bias, and manufacture a
         // shape in every cell.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  The object, dumped as its shadows\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  The object, dumped as its shadows\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
@@ -2472,15 +2858,18 @@ int main(int argc, char **argv)
         static double word_by_word[(size_t)16u * 8u * DEEPEST];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = word_by_word, .bytes = sizeof(word_by_word), .val = 0);
 
-        printf("\n  Filling %u rounds. Each is its own seed, so the noise between rounds is\n", DEEPEST);
-        printf("  independent and any shape that crosses rounds is the object instead of a\n");
-        printf("  fluctuation carried along.\n");
+        mmgr_line_put(platform_line_out(), "\n  Filling ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(DEEPEST), 1u);
+        mmgr_line_put(platform_line_out(), " rounds. Each is its own seed, so the noise between rounds is\n");
+        mmgr_line_put(platform_line_out(),
+                      "  independent and any shape that crosses rounds is the object instead of a\n");
+        mmgr_line_put(platform_line_out(), "  fluctuation carried along.\n");
 
         for (unsigned at_round = 1u; at_round <= DEEPEST; at_round += 1u)
         {
             const unsigned slot = at_round - 1u;
             cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 929292001ull + ((uint64_t)at_round * 1000003ull), at_round,
+            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 929292001ull + ((embed_u64)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
             cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
@@ -2539,34 +2928,53 @@ int main(int argc, char **argv)
 
         cudaFree(device_matrix);
 
-        FILE *const handle = fopen("shadows.csv", "w");
+        PlatformFile *const handle = platform_file_open("shadows.csv", "w");
         if (handle == nullptr)
         {
-            printf("\n  could not open shadows.csv\n");
+            mmgr_line_put(platform_line_out(), "\n  could not open shadows.csv\n");
             return 1;
         }
-        fprintf(handle, "type,a,b,round,value\n");
+        mmgr_line_put(platform_file_line(handle), "type,a,b,round,value\n");
         for (unsigned at = 0u; at < 32u; at += 1u)
         {
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
-                fprintf(handle, "residue,%u,0,%u,%.4f\n", at, slot + 1u,
-                        residue_by_round[((size_t)at * DEEPEST) + slot]);
+                mmgr_line_put(platform_file_line(handle), "residue,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at), 1u);
+                mmgr_line_put(platform_file_line(handle), ",0,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(slot + 1u), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_fixed(platform_file_line(handle), (double)(residue_by_round[((size_t)at * DEEPEST) + slot]),
+                                4u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_file_line(handle), "\n");
             }
         }
         for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
         {
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
-                fprintf(handle, "inbit,%u,0,%u,%.2f\n", row, slot + 1u, inbit_by_round[((size_t)row * DEEPEST) + slot]);
+                mmgr_line_put(platform_file_line(handle), "inbit,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
+                mmgr_line_put(platform_file_line(handle), ",0,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(slot + 1u), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_fixed(platform_file_line(handle), (double)(inbit_by_round[((size_t)row * DEEPEST) + slot]),
+                                2u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_file_line(handle), "\n");
             }
         }
         for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
         {
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
-                fprintf(handle, "outbit,%u,0,%u,%.2f\n", column, slot + 1u,
-                        outbit_by_round[((size_t)column * DEEPEST) + slot]);
+                mmgr_line_put(platform_file_line(handle), "outbit,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
+                mmgr_line_put(platform_file_line(handle), ",0,");
+                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(slot + 1u), 1u);
+                mmgr_line_put(platform_file_line(handle), ",");
+                mmgr_line_fixed(platform_file_line(handle),
+                                (double)(outbit_by_round[((size_t)column * DEEPEST) + slot]), 2u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_file_line(handle), "\n");
             }
         }
         for (unsigned in_word = 0u; in_word < 16u; in_word += 1u)
@@ -2576,15 +2984,32 @@ int main(int argc, char **argv)
                 for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
                 {
                     const size_t where = ((((size_t)in_word * 8u) + out_word) * DEEPEST) + slot;
-                    fprintf(handle, "word,%u,%u,%u,%.2f\n", in_word, out_word, slot + 1u, word_by_word[where]);
+                    mmgr_line_put(platform_file_line(handle), "word,");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(in_word), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(out_word), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(slot + 1u), 1u);
+                    mmgr_line_put(platform_file_line(handle), ",");
+                    mmgr_line_fixed(platform_file_line(handle), (double)(word_by_word[where]), 2u, 0u, EMBED_FALSE);
+                    mmgr_line_put(platform_file_line(handle), "\n");
                 }
             }
         }
-        fclose(handle);
+        platform_file_close(handle);
 
-        printf("\n  Written to shadows.csv: %u residue rows, %u input bits, %u output bits\n", 32u, INPUT_BITS,
-               OUTPUT_BITS);
-        printf("  and %u word pairs, each across %u rounds.\n", 16u * 8u, DEEPEST);
+        mmgr_line_put(platform_line_out(), "\n  Written to shadows.csv: ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(32u), 1u);
+        mmgr_line_put(platform_line_out(), " residue rows, ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(INPUT_BITS), 1u);
+        mmgr_line_put(platform_line_out(), " input bits, ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(OUTPUT_BITS), 1u);
+        mmgr_line_put(platform_line_out(), " output bits\n");
+        mmgr_line_put(platform_line_out(), "  and ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(16u * 8u), 1u);
+        mmgr_line_put(platform_line_out(), " word pairs, each across ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(DEEPEST), 1u);
+        mmgr_line_put(platform_line_out(), " rounds.\n");
         return 0;
     }
 
@@ -2610,9 +3035,9 @@ int main(int argc, char **argv)
         // and this therefore locates structure. Nothing here recovers the value of any bit, and the table below makes
         // no such claim.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  The dispersion relation, rounds 10 to 23\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  The dispersion relation, rounds 10 to 23\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
@@ -2627,10 +3052,14 @@ int main(int argc, char **argv)
         // above the floor that the log of the amplitude is still the log of a signal.
         const double FLOOR_AT = 10.0;
 
-        printf("\n  Fitting Z_f(r) across %u rounds, each on its own seed. Drift is the phase\n", WALK);
-        printf("  advance per round turned into residues per round; decay is the amplitude\n");
-        printf("  fall per round. Position is where the component sits, which phase carries\n");
-        printf("  and magnitude does not.\n");
+        mmgr_line_put(platform_line_out(), "\n  Fitting Z_f(r) across ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(WALK), 1u);
+        mmgr_line_put(platform_line_out(), " rounds, each on its own seed. Drift is the phase\n");
+        mmgr_line_put(platform_line_out(),
+                      "  advance per round turned into residues per round; decay is the amplitude\n");
+        mmgr_line_put(platform_line_out(),
+                      "  fall per round. Position is where the component sits, which phase carries\n");
+        mmgr_line_put(platform_line_out(), "  and magnitude does not.\n");
 
         for (unsigned source = 0u; source < 2u; source += 1u)
         {
@@ -2645,7 +3074,7 @@ int main(int argc, char **argv)
             for (unsigned step = 0u; step < WALK; step += 1u)
             {
                 const unsigned at_round = FROM + step;
-                const uint64_t seed = 818181001ull + ((uint64_t)at_round * 1000003ull);
+                const embed_u64 seed = 818181001ull + ((embed_u64)at_round * 1000003ull);
 
                 cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (source == 0u)
@@ -2674,11 +3103,39 @@ int main(int argc, char **argv)
                 }
             }
 
-            printf("\n  %s\n", label);
-            printf("  %6s %12s %12s %12s %12s %8s %8s\n", "freq", "amplitude", "position", "drift", "decay/round",
-                   "fitted", "holds");
-            printf("  %6s %12s %12s %12s %12s %8s %8s\n", "------", "------------", "------------", "------------",
-                   "------------", "--------", "--------");
+            mmgr_line_put(platform_line_out(), "\n  ");
+            mmgr_line_put(platform_line_out(), label);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_right(platform_line_out(), "freq", 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "amplitude", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "position", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "drift", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "decay/round", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "fitted", 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "holds", 8u);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_right(platform_line_out(), "------", 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "------------", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "------------", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "------------", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "------------", 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "--------", 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "--------", 8u);
+            mmgr_line_put(platform_line_out(), "\n");
 
             for (unsigned tone = 1u; tone < TONES; tone += 1u)
             {
@@ -2696,7 +3153,7 @@ int main(int argc, char **argv)
                     turned_real += (next_real * here_real) + (next_imaginary * here_imaginary);
                     turned_imaginary += (next_imaginary * here_real) - (next_real * here_imaginary);
                 }
-                const double advance = atan2(turned_imaginary, turned_real);
+                const double advance = arith_atan2(turned_imaginary, turned_real);
                 const double drift = (advance * 32.0) / (6.283185307179586 * (double)tone);
 
                 // Decay from a straight-line fit of the log amplitude. The table also reports the amplitude at the
@@ -2711,7 +3168,7 @@ int main(int argc, char **argv)
                 {
                     const double here_real = line_real[((size_t)tone * WALK) + at];
                     const double here_imaginary = line_imaginary[((size_t)tone * WALK) + at];
-                    const double size = sqrt((here_real * here_real) + (here_imaginary * here_imaginary));
+                    const double size = arith_root((here_real * here_real) + (here_imaginary * here_imaginary));
                     if (at == 0u)
                     {
                         first_size = size;
@@ -2729,8 +3186,8 @@ int main(int argc, char **argv)
                     }
                     const double when = (double)at;
                     sum_at += when;
-                    sum_log += log(size);
-                    sum_at_log += when * log(size);
+                    sum_log += arith_log(size);
+                    sum_at_log += when * arith_log(size);
                     sum_at_at += when * when;
                     counted += 1.0;
                 }
@@ -2746,7 +3203,7 @@ int main(int argc, char **argv)
 
                 const double where = line_imaginary[((size_t)tone * WALK)];
                 const double whence = line_real[((size_t)tone * WALK)];
-                double position = (atan2(where, whence) * 32.0) / (6.283185307179586 * (double)tone);
+                double position = (arith_atan2(where, whence) * 32.0) / (6.283185307179586 * (double)tone);
                 const double wrap = 32.0 / (double)tone;
                 while (position < 0.0)
                 {
@@ -2758,15 +3215,31 @@ int main(int argc, char **argv)
                 // wants amplitude to carry a phase. The table reports both, so that a row that says nothing visibly
                 // says nothing.
                 const char *holds = ((first_size > 20.0) && (counted >= 4.0)) ? "yes" : "-";
-                printf("  %6u %12.1f %12.3f %12.3f %12.4f %8.0f %8s\n", tone, first_size, position, drift, decay,
-                       counted, holds);
+                mmgr_line_put(platform_line_out(), "  ");
+                mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(tone), 6u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(first_size), 1u, 12u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(position), 3u, 12u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(drift), 3u, 12u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(decay), 4u, 12u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(counted), 0u, 8u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), holds, 8u);
+                mmgr_line_put(platform_line_out(), "\n");
             }
         }
 
-        printf("\n  The control must read drift 1.000 and decay near zero at frequency 3, or\n");
-        printf("  the fit is wrong and the SHA-256 table above means nothing. Where a row is\n");
-        printf("  marked '-' the component was too faint to carry a phase and its drift is the\n");
-        printf("  argument of noise, which is uniform.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The control must read drift 1.000 and decay near zero at frequency 3, or\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the fit is wrong and the SHA-256 table above means nothing. Where a row is\n");
+        mmgr_line_put(platform_line_out(),
+                      "  marked '-' the component was too faint to carry a phase and its drift is the\n");
+        mmgr_line_put(platform_line_out(), "  argument of noise, which is uniform.\n");
 
         cudaFree(device_matrix);
         return 0;
@@ -2792,20 +3265,25 @@ int main(int argc, char **argv)
         // Smoothness that appears in the third and not the first is SHA-256's. Smoothness that appears in both is the
         // harness's, and that still deserves a record.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  Waves in, and whether the field is smooth\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Waves in, and whether the field is smooth\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         // static for its size, and cleared here as a vector clears each element
         static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
-        const double white_error = 1.0 / sqrt((double)(INPUT_BITS * OUTPUT_BITS));
+        const double white_error = 1.0 / arith_root((double)(INPUT_BITS * OUTPUT_BITS));
 
-        printf("\n  A white field correlates with itself at zero for every nonzero lag, with a\n");
-        printf("  standard error of %.6f on %u pairs. Anything standing clear of that is a\n", white_error,
-               INPUT_BITS * OUTPUT_BITS);
-        printf("  field with a length scale, which is what smooth means when it is measured.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A white field correlates with itself at zero for every nonzero lag, with a\n");
+        mmgr_line_put(platform_line_out(), "  standard error of ");
+        mmgr_line_fixed(platform_line_out(), (double)(white_error), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " on ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(INPUT_BITS * OUTPUT_BITS), 1u);
+        mmgr_line_put(platform_line_out(), " pairs. Anything standing clear of that is a\n");
+        mmgr_line_put(platform_line_out(),
+                      "  field with a length scale, which is what smooth means when it is measured.\n");
 
         // -- The calibration ladder ------------------------------------------------------------
         //
@@ -2815,12 +3293,37 @@ int main(int argc, char **argv)
         const unsigned WAVE_FREQUENCY = 3u;
         const unsigned FAINTEST = 16u;
 
-        printf("\n  Calibration: a plane wave at frequency %u across the residues, faded until\n", WAVE_FREQUENCY);
-        printf("  the readout loses it. Amplitude is the bias driven into each cell's rate.\n");
-        printf("\n  %10s %14s %16s %12s %10s %10s\n", "amplitude", "excess chi2", "chi2 sigmas", "loudest", "at freq",
-               "found");
-        printf("  %10s %14s %16s %12s %10s %10s\n", "----------", "--------------", "----------------", "------------",
-               "----------", "----------");
+        mmgr_line_put(platform_line_out(), "\n  Calibration: a plane wave at frequency ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(WAVE_FREQUENCY), 1u);
+        mmgr_line_put(platform_line_out(), " across the residues, faded until\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the readout loses it. Amplitude is the bias driven into each cell's rate.\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "amplitude", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "excess chi2", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "chi2 sigmas", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "loudest", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "at freq", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "found", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned strength = 8u; strength <= FAINTEST; strength += 1u)
         {
@@ -2838,32 +3341,52 @@ int main(int argc, char **argv)
                 total += field[at] * field[at];
             }
             const double excess = total - (double)(INPUT_BITS * OUTPUT_BITS);
-            const double chi_sigmas = excess / sqrt(2.0 * (double)(INPUT_BITS * OUTPUT_BITS));
+            const double chi_sigmas = excess / arith_root(2.0 * (double)(INPUT_BITS * OUTPUT_BITS));
 
             fold_onto_residue(field, folded);
             unsigned tone_at = 0u;
             const double tone = loudest_residue_tone(folded, &tone_at);
 
-            const double amplitude = pow(0.5, (double)(strength + 1u));
+            const double amplitude = arith_pow(0.5, (double)(strength + 1u));
             const char *found = ((tone_at == WAVE_FREQUENCY) && (tone > 5.0)) ? "yes" : "-";
-            printf("  %10.2e %14.1f %16.2f %12.2f %10u %10s\n", amplitude, excess, chi_sigmas, tone, tone_at, found);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_exponent(platform_line_out(), (double)(amplitude), 2u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(excess), 1u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(chi_sigmas), 2u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(tone), 2u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(tone_at), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), found, 10u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         // -- The three fields, side by side ------------------------------------------------------
         const unsigned LAGS = 8u;
-        printf("\n  Correlation of the field with itself, shifted. Zero is white.\n");
-        printf("\n  %-22s %8s", "field", "axis");
+        mmgr_line_put(platform_line_out(), "\n  Correlation of the field with itself, shifted. Zero is white.\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "field", 22u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "axis", 8u);
         for (unsigned lag = 1u; lag <= LAGS; lag += 1u)
         {
-            printf(" %8u", lag);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(lag), 8u);
         }
-        printf("\n");
-        printf("  %-22s %8s", "----------------------", "--------");
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "----------------------", 22u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
         for (unsigned lag = 1u; lag <= LAGS; lag += 1u)
         {
-            printf(" %8s", "--------");
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "--------", 8u);
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned which = 0u; which < 4u; which += 1u)
         {
@@ -2894,26 +3417,40 @@ int main(int argc, char **argv)
                        cudaMemcpyDeviceToHost);
             fill_deviation_field(matrix, trials, field);
 
-            printf("  %-22s %8s", label, "output");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), label, 22u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "output", 8u);
             for (unsigned lag = 1u; lag <= LAGS; lag += 1u)
             {
-                printf(" %8.2f", correlate_along_output(field, lag) / white_error);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(correlate_along_output(field, lag) / white_error), 2u, 8u,
+                                EMBED_FALSE);
             }
-            printf("\n");
+            mmgr_line_put(platform_line_out(), "\n");
 
-            printf("  %-22s %8s", "", "input");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), "", 22u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "input", 8u);
             for (unsigned lag = 1u; lag <= LAGS; lag += 1u)
             {
-                printf(" %8.2f", correlate_along_input(field, lag) / white_error);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(correlate_along_input(field, lag) / white_error), 2u, 8u,
+                                EMBED_FALSE);
             }
-            printf("\n");
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  Every number above is in standard errors of a white field. The wave row is\n");
-        printf("  the positive control: it must light up, or the readout cannot see anything\n");
-        printf("  and the other rows mean nothing. The harness row is the null: whatever it\n");
-        printf("  carries is the instrument's own, and SHA-256 only claims what stands above\n");
-        printf("  it instead of above zero.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Every number above is in standard errors of a white field. The wave row is\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the positive control: it must light up, or the readout cannot see anything\n");
+        mmgr_line_put(platform_line_out(),
+                      "  and the other rows mean nothing. The harness row is the null: whatever it\n");
+        mmgr_line_put(platform_line_out(),
+                      "  carries is the instrument's own, and SHA-256 only claims what stands above\n");
+        mmgr_line_put(platform_line_out(), "  it instead of above zero.\n");
 
         // ---------------------------------------------------------------------------------------
         // Doppler: what moves, visible at rest or not.
@@ -2935,9 +3472,9 @@ int main(int argc, char **argv)
         // coherent across rounds whatever the seed. The seeds make the sampling noise independent, and it decoheres.
         // One shared seed would keep the noise coherent too, and the gain would be nothing.
         // ---------------------------------------------------------------------------------------
-        printf("\n================================================================\n");
-        printf("  Doppler: what is moving, seen or not\n");
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Doppler: what is moving, seen or not\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         const unsigned FIRST_ROUND = 23u;
         const unsigned SPAN = 42u;
@@ -2947,11 +3484,20 @@ int main(int argc, char **argv)
         const double SLOWEST = -8.0;
         const double FASTEST = 8.0;
 
-        printf("\n  Rounds %u to %u, each on its own seed. A structure standing still holds its\n", FIRST_ROUND,
-               (FIRST_ROUND + SPAN) - 1u);
-        printf("  phase, one drifting advances it, noise does neither. Summing coherently over\n");
-        printf("  %u rounds gains sqrt(%u) = %.2f on whatever moves at the tried velocity.\n", SPAN, SPAN,
-               sqrt((double)SPAN));
+        mmgr_line_put(platform_line_out(), "\n  Rounds ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(FIRST_ROUND), 1u);
+        mmgr_line_put(platform_line_out(), " to ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)((FIRST_ROUND + SPAN) - 1u), 1u);
+        mmgr_line_put(platform_line_out(), ", each on its own seed. A structure standing still holds its\n");
+        mmgr_line_put(platform_line_out(),
+                      "  phase, one drifting advances it, noise does neither. Summing coherently over\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(SPAN), 1u);
+        mmgr_line_put(platform_line_out(), " rounds gains sqrt(");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(SPAN), 1u);
+        mmgr_line_put(platform_line_out(), ") = ");
+        mmgr_line_fixed(platform_line_out(), (double)(arith_root((double)SPAN)), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " on whatever moves at the tried velocity.\n");
 
         // Three sources through the same scan. The harness alone is the null, a wave that walks one residue per round
         // is the positive control, and the third is SHA-256.
@@ -2968,7 +3514,7 @@ int main(int argc, char **argv)
             for (unsigned step = 0u; step < SPAN; step += 1u)
             {
                 const unsigned at_round = FIRST_ROUND + step;
-                const uint64_t seed = 515151001ull + ((uint64_t)at_round * 1000003ull);
+                const embed_u64 seed = 515151001ull + ((embed_u64)at_round * 1000003ull);
 
                 cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (source == 0u)
@@ -3048,21 +3594,22 @@ int main(int argc, char **argv)
                         const double turn = 6.283185307179586 * drift * (double)at / 32.0;
                         const double here_real = line_real[((size_t)tone * SPAN) + at];
                         const double here_imaginary = line_imaginary[((size_t)tone * SPAN) + at];
-                        const double rotated_real = (here_real * cos(turn)) + (here_imaginary * sin(turn));
-                        const double rotated_imaginary = (here_imaginary * cos(turn)) - (here_real * sin(turn));
+                        const double rotated_real = (here_real * arith_cos(turn)) + (here_imaginary * arith_sin(turn));
+                        const double rotated_imaginary =
+                            (here_imaginary * arith_cos(turn)) - (here_real * arith_sin(turn));
                         summed_real += rotated_real;
                         summed_imaginary += rotated_imaginary;
 
                         const double length =
-                            sqrt((rotated_real * rotated_real) + (rotated_imaginary * rotated_imaginary));
+                            arith_root((rotated_real * rotated_real) + (rotated_imaginary * rotated_imaginary));
                         if (length > 0.0)
                         {
                             turned_real += rotated_real / length;
                             turned_imaginary += rotated_imaginary / length;
                         }
                     }
-                    const double magnitude =
-                        sqrt(((summed_real * summed_real) + (summed_imaginary * summed_imaginary)) / (double)SPAN);
+                    const double magnitude = arith_root(
+                        ((summed_real * summed_real) + (summed_imaginary * summed_imaginary)) / (double)SPAN);
                     if (magnitude > loudest)
                     {
                         loudest = magnitude;
@@ -3076,7 +3623,7 @@ int main(int argc, char **argv)
 
                     // Unit vectors summed. Under the null, the phases are uniform, and each part has variance SPAN/2.
                     // This reads as a Rayleigh magnitude with unit parts, on the same scale as the magnitude channel.
-                    const double concentration = sqrt(
+                    const double concentration = arith_root(
                         ((turned_real * turned_real) + (turned_imaginary * turned_imaginary)) / ((double)SPAN / 2.0));
                     if (concentration > tightest)
                     {
@@ -3107,13 +3654,13 @@ int main(int argc, char **argv)
             }
             const double cells = (double)((TONES - 1u) * DRIFTS);
             const double every_cell = (cells * 2.0) + (double)STEPS + windows_searched;
-            const double peaks_at = sqrt(2.0 * log(every_cell));
+            const double peaks_at = arith_root(2.0 * arith_log(every_cell));
 
             // A sum of R unit vectors cannot exceed R. The phase channel therefore has an upper bound of sqrt(2R)
             // whatever the data does: 9.17 at forty-two rounds. Against a null peak near 4.7, that is barely a factor
             // of two of range. It is a weak instrument at this baseline, however good the idea is. The table reports
             // it, so that the ceiling is visible.
-            const double phase_ceiling = sqrt(2.0 * (double)SPAN);
+            const double phase_ceiling = arith_root(2.0 * (double)SPAN);
 
             // -- Radius instead of a single cone -------------------------------------------
             //
@@ -3141,8 +3688,8 @@ int main(int argc, char **argv)
                         const double turn = 6.283185307179586 * (double)tone * speed * (double)at / 32.0;
                         const double here_real = line_real[((size_t)tone * SPAN) + at];
                         const double here_imaginary = line_imaginary[((size_t)tone * SPAN) + at];
-                        summed_real += (here_real * cos(turn)) + (here_imaginary * sin(turn));
-                        summed_imaginary += (here_imaginary * cos(turn)) - (here_real * sin(turn));
+                        summed_real += (here_real * arith_cos(turn)) + (here_imaginary * arith_sin(turn));
+                        summed_imaginary += (here_imaginary * arith_cos(turn)) - (here_real * arith_sin(turn));
                     }
                     pooled += ((summed_real * summed_real) + (summed_imaginary * summed_imaginary)) / (double)SPAN;
                 }
@@ -3156,7 +3703,7 @@ int main(int argc, char **argv)
             // Fifteen frequencies, two unit-normal parts each. The pooled power is therefore chi-square with thirty
             // degrees of freedom: mean 30, spread sqrt(60). The harness row is the honest null for it regardless, and
             // the SHA-256 row reads against it.
-            const double pooled_sigmas = (loudest_radius - 30.0) / sqrt(60.0);
+            const double pooled_sigmas = (loudest_radius - 30.0) / arith_root(60.0);
 
             // -- Every position of the sphere ------------------------------------------------
             //
@@ -3188,10 +3735,10 @@ int main(int argc, char **argv)
                                 const double turn = 6.283185307179586 * (double)tone * speed * (double)where / 32.0;
                                 const double here_real = line_real[((size_t)tone * SPAN) + where];
                                 const double here_imaginary = line_imaginary[((size_t)tone * SPAN) + where];
-                                summed_real += (here_real * cos(turn)) + (here_imaginary * sin(turn));
-                                summed_imaginary += (here_imaginary * cos(turn)) - (here_real * sin(turn));
+                                summed_real += (here_real * arith_cos(turn)) + (here_imaginary * arith_sin(turn));
+                                summed_imaginary += (here_imaginary * arith_cos(turn)) - (here_real * arith_sin(turn));
                             }
-                            const double magnitude = sqrt(
+                            const double magnitude = arith_root(
                                 ((summed_real * summed_real) + (summed_imaginary * summed_imaginary)) / (double)width);
                             if (magnitude > windowed_best)
                             {
@@ -3204,19 +3751,51 @@ int main(int argc, char **argv)
                 }
             }
 
-            printf("\n  %s\n", label);
-            printf("    loudest         %8.2f at frequency %u, velocity %+.3f residues/round\n", loudest, loud_tone,
-                   loud_speed);
-            printf("    phase only      %8.2f at frequency %u, velocity %+.3f  (amplitude\n", tightest, tight_tone,
-                   tight_speed);
-            printf("                             thrown away; ceiling is %.2f at %u rounds)\n", phase_ceiling, SPAN);
-            printf("    pooled radius   %8.2f at velocity %+.3f  (%.2f sigmas of chi2(30))\n", loudest_radius,
-                   radius_speed, pooled_sigmas);
-            printf("    best window     %8.2f over rounds %u to %u\n", windowed_best, windowed_start,
-                   (windowed_start + windowed_span) - 1u);
-            printf("    standing still  %8.2f  (velocity zero, the best any single-round\n", standing_best);
-            printf("                             reading could ever pool to)\n");
-            printf("    null peak       %8.2f  (maximum over %.0f cells, all four channels)\n", peaks_at, every_cell);
+            mmgr_line_put(platform_line_out(), "\n  ");
+            mmgr_line_put(platform_line_out(), label);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "    loudest         ");
+            mmgr_line_fixed(platform_line_out(), (double)(loudest), 2u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " at frequency ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(loud_tone), 1u);
+            mmgr_line_put(platform_line_out(), ", velocity ");
+            mmgr_line_fixed(platform_line_out(), (double)(loud_speed), 3u, 0u, EMBED_TRUE);
+            mmgr_line_put(platform_line_out(), " residues/round\n");
+            mmgr_line_put(platform_line_out(), "    phase only      ");
+            mmgr_line_fixed(platform_line_out(), (double)(tightest), 2u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " at frequency ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(tight_tone), 1u);
+            mmgr_line_put(platform_line_out(), ", velocity ");
+            mmgr_line_fixed(platform_line_out(), (double)(tight_speed), 3u, 0u, EMBED_TRUE);
+            mmgr_line_put(platform_line_out(), "  (amplitude\n");
+            mmgr_line_put(platform_line_out(), "                             thrown away; ceiling is ");
+            mmgr_line_fixed(platform_line_out(), (double)(phase_ceiling), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " at ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(SPAN), 1u);
+            mmgr_line_put(platform_line_out(), " rounds)\n");
+            mmgr_line_put(platform_line_out(), "    pooled radius   ");
+            mmgr_line_fixed(platform_line_out(), (double)(loudest_radius), 2u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " at velocity ");
+            mmgr_line_fixed(platform_line_out(), (double)(radius_speed), 3u, 0u, EMBED_TRUE);
+            mmgr_line_put(platform_line_out(), "  (");
+            mmgr_line_fixed(platform_line_out(), (double)(pooled_sigmas), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " sigmas of chi2(30))\n");
+            mmgr_line_put(platform_line_out(), "    best window     ");
+            mmgr_line_fixed(platform_line_out(), (double)(windowed_best), 2u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " over rounds ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(windowed_start), 1u);
+            mmgr_line_put(platform_line_out(), " to ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)((windowed_start + windowed_span) - 1u), 1u);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "    standing still  ");
+            mmgr_line_fixed(platform_line_out(), (double)(standing_best), 2u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "  (velocity zero, the best any single-round\n");
+            mmgr_line_put(platform_line_out(), "                             reading could ever pool to)\n");
+            mmgr_line_put(platform_line_out(), "    null peak       ");
+            mmgr_line_fixed(platform_line_out(), (double)(peaks_at), 2u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "  (maximum over ");
+            mmgr_line_fixed(platform_line_out(), (double)(every_cell), 0u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " cells, all four channels)\n");
 
             double largest = loudest;
             if (tightest > largest)
@@ -3227,21 +3806,47 @@ int main(int argc, char **argv)
             {
                 largest = windowed_best;
             }
-            printf("    %s\n", (largest > peaks_at) ? "ABOVE the null peak: something is moving."
-                                                    : "under the null peak: nothing is moving that this can see.");
+            mmgr_line_put(platform_line_out(), "    ");
+            mmgr_line_put(platform_line_out(), (largest > peaks_at)
+                                                   ? "ABOVE the null peak: something is moving."
+                                                   : "under the null peak: nothing is moving that this can see.");
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  The walking wave is the positive control and is set below the standing\n");
-        printf("  floor on purpose: it cannot be found in any single round, so if the scan\n");
-        printf("  recovers it, the gain is real and came from the motion. If it does not, this\n");
-        printf("  instrument is blind and the SHA-256 line below it means nothing.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The walking wave is the positive control and is set below the standing\n");
+        mmgr_line_put(platform_line_out(),
+                      "  floor on purpose: it cannot be found in any single round, so if the scan\n");
+        mmgr_line_put(platform_line_out(),
+                      "  recovers it, the gain is real and came from the motion. If it does not, this\n");
+        mmgr_line_put(platform_line_out(), "  instrument is blind and the SHA-256 line below it means nothing.\n");
 
         cudaFree(device_matrix);
         return 0;
     }
 
-    printf("\n  %8s %14s %14s %12s %10s\n", "round", "SAC value", "from half", "sigmas", "verdict");
-    printf("  %8s %14s %14s %12s %10s\n", "--------", "--------------", "--------------", "------------", "----------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "round", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "SAC value", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "from half", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "sigmas", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "verdict", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned rounds = first_round; rounds <= last_round; rounds += 1u)
     {
@@ -3272,9 +3877,19 @@ int main(int argc, char **argv)
         // The matrix holds 131072 entries. The largest deviation among them therefore peaks near sqrt(2 ln 131072) =
         // 4.85 standard deviations, with or without anything there. Anything at or under that is the null, however
         // small the probability of one entry alone.
-        const double null_peak = sqrt(2.0 * log((double)(sizeof(matrix) / sizeof(matrix[0]))));
+        const double null_peak = arith_root(2.0 * arith_log((double)(sizeof(matrix) / sizeof(matrix[0]))));
         const char *verdict = (sigmas > (null_peak + 2.0)) ? "OFF" : "flat";
-        printf("  %8u %14.8f %14.8f %12.1f %10s\n", rounds, furthest, widest, sigmas, verdict);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(furthest), 8u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(widest), 8u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(sigmas), 1u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), verdict, 10u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -3293,15 +3908,19 @@ int main(int argc, char **argv)
     // chain. In bench_words, the depths per position of the a half are irregular, and the e half is clean at k + 3
     // exactly.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Do Choose and Majority dampen each other\n");
-    printf("================================================================\n");
-    printf("\n  The published SAC-mean ratio for this pair is 0.508, meaning the two together\n");
-    printf("  deliver about half the diffusion each gives alone. That is a mean over the whole\n");
-    printf("  matrix instead of a maximum of it, so the argument that disposes of the 54-57\n");
-    printf("  dip does not touch it.\n");
-    printf("\n  Their model has each sub-function flipping a bit independently, so two of them\n");
-    printf("  flip it when exactly one does: Expect(A,B) = A + B - 2AB.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Do Choose and Majority dampen each other\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The published SAC-mean ratio for this pair is 0.508, meaning the two together\n");
+    mmgr_line_put(platform_line_out(),
+                  "  deliver about half the diffusion each gives alone. That is a mean over the whole\n");
+    mmgr_line_put(platform_line_out(),
+                  "  matrix instead of a maximum of it, so the argument that disposes of the 54-57\n");
+    mmgr_line_put(platform_line_out(), "  dip does not touch it.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Their model has each sub-function flipping a bit independently, so two of them\n");
+    mmgr_line_put(platform_line_out(), "  flip it when exactly one does: Expect(A,B) = A + B - 2AB.\n");
 
     {
         const unsigned VARIANTS = 3u;
@@ -3310,8 +3929,16 @@ int main(int argc, char **argv)
         const unsigned at_round = 64u;
 
         double means[VARIANTS];
-        printf("\n  %-18s %16s\n", "variant", "SAC-mean");
-        printf("  %-18s %16s\n", "------------------", "----------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "variant", 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "SAC-mean", 16u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "------------------", 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned which = 0u; which < VARIANTS; which += 1u)
         {
@@ -3327,25 +3954,53 @@ int main(int argc, char **argv)
                 total += (double)matrix[at] / (double)trials;
             }
             means[which] = total / (double)(sizeof(matrix) / sizeof(matrix[0]));
-            printf("  %-18s %16.8f\n", named[which], means[which]);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), named[which], 18u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(means[which]), 8u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         const double expected = means[0] + means[1] - (2.0 * means[0] * means[1]);
         const double ratio = (expected > 0.0) ? (means[2] / expected) : 0.0;
-        printf("\n  %-34s %16.8f\n", "expected from the two alone", expected);
-        printf("  %-34s %16.8f\n", "measured together", means[2]);
-        printf("  %-34s %16.4f\n", "ratio", ratio);
-        printf("  %-34s %16.4f\n", "published ratio", 0.508);
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "expected from the two alone", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(expected), 8u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "measured together", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(means[2]), 8u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "ratio", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(ratio), 4u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "published ratio", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(0.508), 4u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
 
         const char *verdict =
             (ratio < 0.75) ? "dampening reproduces" : ((ratio > 1.25) ? "amplifies instead" : "neither");
-        printf("  %-34s %16s\n", "verdict", verdict);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "verdict", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), verdict, 16u);
+        mmgr_line_put(platform_line_out(), "\n");
 
-        printf("\n  A ratio near the published 0.508 reproduces the dampening and makes these\n");
-        printf("  two functions worth attacking together instead of separately. A ratio near\n");
-        printf("  one says the composition model is doing the work instead of SHA-256, since\n");
-        printf("  that model assumes independence which two functions reading overlapping\n");
-        printf("  state words do not have.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A ratio near the published 0.508 reproduces the dampening and makes these\n");
+        mmgr_line_put(platform_line_out(),
+                      "  two functions worth attacking together instead of separately. A ratio near\n");
+        mmgr_line_put(platform_line_out(),
+                      "  one says the composition model is doing the work instead of SHA-256, since\n");
+        mmgr_line_put(platform_line_out(),
+                      "  that model assumes independence which two functions reading overlapping\n");
+        mmgr_line_put(platform_line_out(), "  state words do not have.\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -3361,22 +4016,39 @@ int main(int argc, char **argv)
     // An instrument that reports it as diffused is broken. One that reports it pinned at a deviation of one half reads
     // correctly. This is the first control here with an answer known before the run.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  A null whose answer is known before the run\n");
-    printf("================================================================\n");
-    printf("\n  Removing integer addition leaves the function GF(2)-linear, so a one-bit input\n");
-    printf("  difference gives a deterministic output difference - the same one for every\n");
-    printf("  message. Every matrix entry is then exactly 0 or exactly 1, never one half, and\n");
-    printf("  the deviation is pinned at 0.5 forever whatever the round.\n");
-    printf("\n  That is an analytic control instead of a statistical one. Every other null in\n");
-    printf("  this document is a distribution to compare against; this one has an answer.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  A null whose answer is known before the run\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Removing integer addition leaves the function GF(2)-linear, so a one-bit input\n");
+    mmgr_line_put(platform_line_out(),
+                  "  difference gives a deterministic output difference - the same one for every\n");
+    mmgr_line_put(platform_line_out(),
+                  "  message. Every matrix entry is then exactly 0 or exactly 1, never one half, and\n");
+    mmgr_line_put(platform_line_out(), "  the deviation is pinned at 0.5 forever whatever the round.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  That is an analytic control instead of a statistical one. Every other null in\n");
+    mmgr_line_put(platform_line_out(),
+                  "  this document is a distribution to compare against; this one has an answer.\n");
 
     {
         const unsigned CHECKED = 4u;
         const unsigned rounds_at[CHECKED] = {8u, 23u, 40u, 64u};
 
-        printf("\n  %8s %20s %20s\n", "round", "full function", "linear variant");
-        printf("  %8s %20s %20s\n", "--------", "--------------------", "--------------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "round", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "full function", 20u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "linear variant", 20u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------------", 20u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------------", 20u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         int carry_holds = 1;
         for (unsigned which = 0u; which < CHECKED; which += 1u)
@@ -3412,28 +4084,44 @@ int main(int argc, char **argv)
             {
                 carry_holds = 0;
             }
-            printf("  %8u %20.8f %20.8f\n", rounds_at[which], reading[0], reading[1]);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds_at[which]), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(reading[0]), 8u, 20u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(reading[1]), 8u, 20u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         if (carry_holds != 0)
         {
-            printf("\n  The linear arm reads exactly 0.5 at every round, which is what a\n");
-            printf("  deterministic difference must give and confirms the instrument reads a\n");
-            printf("  known answer correctly.\n");
-            printf("\n  What it does not show is that the carry causes the diffusion. Removing\n");
-            printf("  addition alone leaves Choose and Majority, which use AND and stay\n");
-            printf("  nonlinear, and that variant still reaches 0.0093 by round 64 - the same\n");
-            printf("  plateau as the full function. So the nonlinearity is what makes diffusion\n");
-            printf("  happen at all, and the carry changes how fast instead of whether. That\n");
-            printf("  matches the published finding that removing addition costs about two\n");
-            printf("  rounds instead of stopping the function diffusing.\n");
+            mmgr_line_put(platform_line_out(),
+                          "\n  The linear arm reads exactly 0.5 at every round, which is what a\n");
+            mmgr_line_put(platform_line_out(),
+                          "  deterministic difference must give and confirms the instrument reads a\n");
+            mmgr_line_put(platform_line_out(), "  known answer correctly.\n");
+            mmgr_line_put(platform_line_out(),
+                          "\n  What it does not show is that the carry causes the diffusion. Removing\n");
+            mmgr_line_put(platform_line_out(), "  addition alone leaves Choose and Majority, which use AND and stay\n");
+            mmgr_line_put(platform_line_out(),
+                          "  nonlinear, and that variant still reaches 0.0093 by round 64 - the same\n");
+            mmgr_line_put(platform_line_out(),
+                          "  plateau as the full function. So the nonlinearity is what makes diffusion\n");
+            mmgr_line_put(platform_line_out(),
+                          "  happen at all, and the carry changes how fast instead of whether. That\n");
+            mmgr_line_put(platform_line_out(),
+                          "  matches the published finding that removing addition costs about two\n");
+            mmgr_line_put(platform_line_out(), "  rounds instead of stopping the function diffusing.\n");
         }
         else
         {
-            printf("\n  [!] The linear arm did not read exactly 0.5. A GF(2)-linear function\n");
-            printf("  cannot produce a matrix entry strictly between 0 and 1, so either the\n");
-            printf("  variant is not actually linear or the measurement is wrong. Nothing else\n");
-            printf("  in this bench should be believed until that is settled.\n");
+            mmgr_line_put(platform_line_out(),
+                          "\n  [!] The linear arm did not read exactly 0.5. A GF(2)-linear function\n");
+            mmgr_line_put(platform_line_out(),
+                          "  cannot produce a matrix entry strictly between 0 and 1, so either the\n");
+            mmgr_line_put(platform_line_out(),
+                          "  variant is not actually linear or the measurement is wrong. Nothing else\n");
+            mmgr_line_put(platform_line_out(), "  in this bench should be believed until that is settled.\n");
         }
     }
 
@@ -3452,16 +4140,20 @@ int main(int argc, char **argv)
     // its own null peak whatever the function does. A speed from maxima would read that peak as it wanders from round
     // to round.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Diffusion speed, against a null whose speed is exactly zero\n");
-    printf("================================================================\n");
-    printf("\n  Everything above reads where a variant arrives. This reads how fast it travels,\n");
-    printf("  and the two need not order the same way - a variant can start later and move\n");
-    printf("  quicker, which a level measurement cannot see.\n");
-    printf("\n  The linear variant's speed is analytically zero: its deviation is pinned at 0.5\n");
-    printf("  and cannot move, so a ratio of exactly 1.000 is the known null.\n");
-    printf("\n  Mean deviation, not the largest, because a maximum over 131072 entries sits at\n");
-    printf("  its own null peak whatever the function does and its wander is not speed.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Diffusion speed, against a null whose speed is exactly zero\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Everything above reads where a variant arrives. This reads how fast it travels,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and the two need not order the same way - a variant can start later and move\n");
+    mmgr_line_put(platform_line_out(), "  quicker, which a level measurement cannot see.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The linear variant's speed is analytically zero: its deviation is pinned at 0.5\n");
+    mmgr_line_put(platform_line_out(), "  and cannot move, so a ratio of exactly 1.000 is the known null.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Mean deviation, not the largest, because a maximum over 131072 entries sits at\n");
+    mmgr_line_put(platform_line_out(), "  its own null peak whatever the function does and its wander is not speed.\n");
 
     {
         const unsigned ARMS = 5u;
@@ -3473,23 +4165,28 @@ int main(int argc, char **argv)
         const unsigned FIRST_SPEED = 17u;
         const unsigned LAST_SPEED = 24u;
 
-        printf("\n  Mean deviation from one half, by round\n");
-        printf("\n  %8s", "round");
+        mmgr_line_put(platform_line_out(), "\n  Mean deviation from one half, by round\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "round", 8u);
         for (unsigned arm = 0u; arm < ARMS; arm += 1u)
         {
-            printf(" %13s", arm_name[arm]);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), arm_name[arm], 13u);
         }
-        printf("\n  %8s", "--------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
         for (unsigned arm = 0u; arm < ARMS; arm += 1u)
         {
-            printf(" %13s", "-------------");
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "-------------", 13u);
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
 
         double held[ARMS][32];
         for (unsigned rounds = FIRST_SPEED; rounds <= LAST_SPEED; rounds += 1u)
         {
-            printf("  %8u", rounds);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
                 cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
@@ -3505,42 +4202,55 @@ int main(int argc, char **argv)
                     total += (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
                 }
                 held[arm][rounds - FIRST_SPEED] = total / (double)(sizeof(matrix) / sizeof(matrix[0]));
-                printf(" %13.8f", held[arm][rounds - FIRST_SPEED]);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(held[arm][rounds - FIRST_SPEED]), 8u, 13u, EMBED_FALSE);
             }
-            printf("\n");
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  Speed, as the ratio of one round's deviation to the next. Above one is\n");
-        printf("  travelling; exactly one is standing still.\n");
-        printf("\n  %8s", "round");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Speed, as the ratio of one round's deviation to the next. Above one is\n");
+        mmgr_line_put(platform_line_out(), "  travelling; exactly one is standing still.\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "round", 8u);
         for (unsigned arm = 0u; arm < ARMS; arm += 1u)
         {
-            printf(" %13s", arm_name[arm]);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), arm_name[arm], 13u);
         }
-        printf("\n  %8s", "--------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
         for (unsigned arm = 0u; arm < ARMS; arm += 1u)
         {
-            printf(" %13s", "-------------");
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "-------------", 13u);
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned step = 1u; step <= (LAST_SPEED - FIRST_SPEED); step += 1u)
         {
-            printf("  %5u->%2u", FIRST_SPEED + step - 1u, FIRST_SPEED + step);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(FIRST_SPEED + step - 1u), 5u);
+            mmgr_line_put(platform_line_out(), "->");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(FIRST_SPEED + step), 2u);
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
                 const double before = held[arm][step - 1u];
                 const double after = held[arm][step];
                 const double speed = (after > 0.0) ? (before / after) : 0.0;
-                printf(" %13.4f", speed);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(speed), 4u, 13u, EMBED_FALSE);
             }
-            printf("\n");
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  The linear column must read 1.0000 throughout, since its deviation cannot\n");
-        printf("  move. Any other column's excess over that is the speed the sub-functions in\n");
-        printf("  it actually contribute, measured against a baseline that is known rather\n");
-        printf("  than estimated.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The linear column must read 1.0000 throughout, since its deviation cannot\n");
+        mmgr_line_put(platform_line_out(),
+                      "  move. Any other column's excess over that is the speed the sub-functions in\n");
+        mmgr_line_put(platform_line_out(),
+                      "  it actually contribute, measured against a baseline that is known rather\n");
+        mmgr_line_put(platform_line_out(), "  than estimated.\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -3558,16 +4268,21 @@ int main(int argc, char **argv)
     // The arm uses several bases per measurement. A single unlucky base can give an impossible order, such as dimension
     // 8 that reaches further than dimension 10, with a correct kernel.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  What is Majority for\n");
-    printf("================================================================\n");
-    printf("\n  Three diffusion statistics now agree that Majority contributes nothing\n");
-    printf("  measurable, and both published papers agree. A sub-function that does nothing\n");
-    printf("  detectable is either redundant or doing something else, and algebraic degree is\n");
-    printf("  the candidate: degree resists algebraic attack instead of differential probing.\n");
-    printf("\n  Degree is proved, not sampled. A function of degree below d has every d-th\n");
-    printf("  order derivative zero, and that derivative is the exclusive-or of the output over\n");
-    printf("  a d-dimensional input cube. One nonzero fold settles it.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  What is Majority for\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  Three diffusion statistics now agree that Majority contributes nothing\n");
+    mmgr_line_put(platform_line_out(),
+                  "  measurable, and both published papers agree. A sub-function that does nothing\n");
+    mmgr_line_put(platform_line_out(),
+                  "  detectable is either redundant or doing something else, and algebraic degree is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the candidate: degree resists algebraic attack instead of differential probing.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Degree is proved, not sampled. A function of degree below d has every d-th\n");
+    mmgr_line_put(platform_line_out(),
+                  "  order derivative zero, and that derivative is the exclusive-or of the output over\n");
+    mmgr_line_put(platform_line_out(), "  a d-dimensional input cube. One nonzero fold settles it.\n");
 
     {
         // A removal of one nonlinear source at a time cannot discriminate, because the others cover for it. Full,
@@ -3584,29 +4299,34 @@ int main(int argc, char **argv)
         const unsigned MOST_DIMENSION = 18u;
         const unsigned BASES = 6u;
 
-        uint32_t *device_base = nullptr;
+        embed_u32 *device_base = nullptr;
         unsigned *device_positions = nullptr;
-        uint32_t *device_folded = nullptr;
-        cudaMalloc((void **)&device_base, 16u * sizeof(uint32_t));
+        embed_u32 *device_folded = nullptr;
+        cudaMalloc((void **)&device_base, 16u * sizeof(embed_u32));
         cudaMalloc((void **)&device_positions, MOST_DIMENSION * sizeof(unsigned));
-        cudaMalloc((void **)&device_folded, 8u * sizeof(uint32_t));
+        cudaMalloc((void **)&device_folded, 8u * sizeof(embed_u32));
 
-        printf("\n  Degree lower bound, the smallest dimension whose fold is nonzero\n");
-        printf("\n  %8s", "rounds");
+        mmgr_line_put(platform_line_out(), "\n  Degree lower bound, the smallest dimension whose fold is nonzero\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
         for (unsigned arm = 0u; arm < ARMS; arm += 1u)
         {
-            printf(" %14s", arm_name[arm]);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), arm_name[arm], 14u);
         }
-        printf("\n  %8s", "--------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
         for (unsigned arm = 0u; arm < ARMS; arm += 1u)
         {
-            printf(" %14s", "--------------");
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "--------------", 14u);
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned rounds = 2u; rounds <= 7u; rounds += 1u)
         {
-            printf("  %8u", rounds);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
                 // The derivative vanishes *above* the degree, and not below it. The answer is therefore the largest
@@ -3618,16 +4338,16 @@ int main(int argc, char **argv)
                     int any_nonzero = 0;
                     for (unsigned base_at = 0u; base_at < BASES; base_at += 1u)
                     {
-                        uint32_t base[16];
+                        embed_u32 base[16];
                         unsigned positions[MOST_DIMENSION];
-                        uint64_t stream = 20260909ull + (base_at * 104729ull) + (rounds * 31ull);
+                        embed_u64 stream = 20260909ull + (base_at * 104729ull) + (rounds * 31ull);
                         for (unsigned slot = 0u; slot < 16u; slot += 1u)
                         {
                             stream += 0x9e3779b97f4a7c15ull;
-                            uint64_t mixed = stream;
+                            embed_u64 mixed = stream;
                             mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
                             mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
-                            base[slot] = (uint32_t)(mixed ^ (mixed >> 31));
+                            base[slot] = (embed_u32)(mixed ^ (mixed >> 31));
                         }
                         // Distinct bit positions, drawn from the first message words so the cube
                         // sits where the nonce would.
@@ -3638,14 +4358,14 @@ int main(int argc, char **argv)
 
                         cudaMemcpy(device_base, base, sizeof(base), cudaMemcpyHostToDevice);
                         cudaMemcpy(device_positions, positions, dimension * sizeof(unsigned), cudaMemcpyHostToDevice);
-                        cudaMemset(device_folded, 0, 8u * sizeof(uint32_t));
+                        cudaMemset(device_folded, 0, 8u * sizeof(embed_u32));
 
                         const unsigned blocks = (unsigned)(((1ull << dimension) + 255ull) / 256ull);
                         fold_cube<<<(blocks > 0u) ? blocks : 1u, 256>>>(device_base, device_positions, dimension,
                                                                         rounds, arm_mask[arm], device_folded);
                         cudaDeviceSynchronize();
 
-                        uint32_t folded[8];
+                        embed_u32 folded[8];
                         cudaMemcpy(folded, device_folded, sizeof(folded), cudaMemcpyDeviceToHost);
                         for (unsigned slot = 0u; slot < 8u; slot += 1u)
                         {
@@ -3670,25 +4390,30 @@ int main(int argc, char **argv)
                 }
                 if (found >= MOST_DIMENSION)
                 {
-                    printf(" %14s", ">= 18");
+                    mmgr_line_put(platform_line_out(), " ");
+                    mmgr_line_put_right(platform_line_out(), ">= 18", 14u);
                 }
                 else
                 {
-                    printf(" %14u", found);
+                    mmgr_line_put(platform_line_out(), " ");
+                    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(found), 14u);
                 }
             }
-            printf("\n");
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         cudaFree(device_base);
         cudaFree(device_positions);
         cudaFree(device_folded);
 
-        printf("\n  A no-Majority column matching the full one says Majority adds no degree\n");
-        printf("  either, and that it is redundant on every measure this tree can make. A\n");
-        printf("  column reading lower says Majority is carrying degree instead of diffusion,\n");
-        printf("  which is a real job and would explain why it is in the standard while\n");
-        printf("  contributing nothing a diffusion statistic can see.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A no-Majority column matching the full one says Majority adds no degree\n");
+        mmgr_line_put(platform_line_out(),
+                      "  either, and that it is redundant on every measure this tree can make. A\n");
+        mmgr_line_put(platform_line_out(),
+                      "  column reading lower says Majority is carrying degree instead of diffusion,\n");
+        mmgr_line_put(platform_line_out(), "  which is a real job and would explain why it is in the standard while\n");
+        mmgr_line_put(platform_line_out(), "  contributing nothing a diffusion statistic can see.\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -3703,15 +4428,20 @@ int main(int argc, char **argv)
     // Isolation again, and not removal, because removal cannot discriminate. The operations mix, and a removal of one
     // leaves the others to cover for it, and every arm reads the same.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The linear axis, which the differential tests cannot see\n");
-    printf("================================================================\n");
-    printf("\n  Everything above is differential: what a change in the input does. This asks\n");
-    printf("  whether an output bit agrees with an input bit more often than chance, which is\n");
-    printf("  what linear cryptanalysis attacks. A function can be strong against one and weak\n");
-    printf("  against the other.\n");
-    printf("\n  Isolated instead of removed, because the operations mix: taking one out leaves\n");
-    printf("  the others covering for it, which is why every removal arm read the same degree.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The linear axis, which the differential tests cannot see\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Everything above is differential: what a change in the input does. This asks\n");
+    mmgr_line_put(platform_line_out(),
+                  "  whether an output bit agrees with an input bit more often than chance, which is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  what linear cryptanalysis attacks. A function can be strong against one and weak\n");
+    mmgr_line_put(platform_line_out(), "  against the other.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Isolated instead of removed, because the operations mix: taking one out leaves\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the others covering for it, which is why every removal arm read the same degree.\n");
 
     {
         const unsigned SPINE = KEEP_SCHEDULE | KEEP_BIG_ZERO | KEEP_BIG_ONE | KEEP_CONSTANT;
@@ -3726,22 +4456,27 @@ int main(int argc, char **argv)
         static unsigned long long agree[(size_t)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = agree, .bytes = sizeof(agree), .val = 0);
 
-        printf("\n  Largest linear correlation, |2p-1| over the 512 by 256 masks\n");
-        printf("\n  %8s", "rounds");
+        mmgr_line_put(platform_line_out(), "\n  Largest linear correlation, |2p-1| over the 512 by 256 masks\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
         for (unsigned arm = 0u; arm < ARMS; arm += 1u)
         {
-            printf(" %13s", arm_name[arm]);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), arm_name[arm], 13u);
         }
-        printf("\n  %8s", "--------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
         for (unsigned arm = 0u; arm < ARMS; arm += 1u)
         {
-            printf(" %13s", "-------------");
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "-------------", 13u);
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned rounds = 4u; rounds <= 24u; rounds += 4u)
         {
-            printf("  %8u", rounds);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
                 cudaMemset(device_agree, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
@@ -3758,18 +4493,23 @@ int main(int argc, char **argv)
                     const double size = (correlation < 0.0) ? -correlation : correlation;
                     loudest = (size > loudest) ? size : loudest;
                 }
-                printf(" %13.8f", loudest);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_fixed(platform_line_out(), (double)(loudest), 8u, 13u, EMBED_FALSE);
             }
-            printf("\n");
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         cudaFree(device_agree);
 
-        printf("\n  The linear arm should sit near 1.0, since a GF(2)-linear function's output\n");
-        printf("  bit is an exclusive-or of input bits and agrees with one of them perfectly\n");
-        printf("  or not at all. A correlation that falls with rounds is the operation in that\n");
-        printf("  arm destroying linear structure, and one that stays high is an operation not\n");
-        printf("  doing that job whatever it does differentially.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The linear arm should sit near 1.0, since a GF(2)-linear function's output\n");
+        mmgr_line_put(platform_line_out(),
+                      "  bit is an exclusive-or of input bits and agrees with one of them perfectly\n");
+        mmgr_line_put(platform_line_out(),
+                      "  or not at all. A correlation that falls with rounds is the operation in that\n");
+        mmgr_line_put(platform_line_out(),
+                      "  arm destroying linear structure, and one that stays high is an operation not\n");
+        mmgr_line_put(platform_line_out(), "  doing that job whatever it does differentially.\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -3788,16 +4528,22 @@ int main(int argc, char **argv)
     // aggregate 64 times more sensitive than a single cell. It is unboundedly more sensitive than a maximum, which gets
     // no benefit from the other cells at all.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The matrix read spectrally instead of by its maximum\n");
-    printf("================================================================\n");
-    printf("\n  Every reading above takes the largest of 131072 cells and discards the rest,\n");
-    printf("  which is why it peaks at sqrt(2 ln N) whatever the function does. A structure\n");
-    printf("  spread thinly across many cells is invisible to a maximum and plain to a sum.\n");
-    printf("\n  SHA-256 is built from rotations, and a rotation makes bit j depend on bit j-r,\n");
-    printf("  so surviving rotational structure appears as a function of (input bit - output\n");
-    printf("  bit) mod 32 spread over every word pair. Folding onto that residue puts 4096\n");
-    printf("  cells behind each measurement instead of one.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The matrix read spectrally instead of by its maximum\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Every reading above takes the largest of 131072 cells and discards the rest,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  which is why it peaks at sqrt(2 ln N) whatever the function does. A structure\n");
+    mmgr_line_put(platform_line_out(),
+                  "  spread thinly across many cells is invisible to a maximum and plain to a sum.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  SHA-256 is built from rotations, and a rotation makes bit j depend on bit j-r,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  so surviving rotational structure appears as a function of (input bit - output\n");
+    mmgr_line_put(platform_line_out(),
+                  "  bit) mod 32 spread over every word pair. Folding onto that residue puts 4096\n");
+    mmgr_line_put(platform_line_out(), "  cells behind each measurement instead of one.\n");
 
     {
         // A sweep round by round through the window where the ridge lives, and not a sample at a few depths. If the
@@ -3810,17 +4556,49 @@ int main(int argc, char **argv)
 
         // 4096 cells per residue class. The standard error of the aggregate is therefore the per-cell one divided by
         // 64.
-        const double per_cell = 0.5 / sqrt((double)trials);
-        const double per_class = per_cell / sqrt(4096.0);
-        const double class_null = sqrt(2.0 * log((double)RESIDUES));
+        const double per_cell = 0.5 / arith_root((double)trials);
+        const double per_class = per_cell / arith_root(4096.0);
+        const double class_null = arith_root(2.0 * arith_log((double)RESIDUES));
 
-        printf("\n  Per-cell standard error %.8f, per-class %.8f, %u cells per class.\n", per_cell, per_class, 4096u);
-        printf("  The largest of %u residues peaks near %.2f sigmas under the null.\n", RESIDUES, class_null);
+        mmgr_line_put(platform_line_out(), "\n  Per-cell standard error ");
+        mmgr_line_fixed(platform_line_out(), (double)(per_cell), 8u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), ", per-class ");
+        mmgr_line_fixed(platform_line_out(), (double)(per_class), 8u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), ", ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(4096u), 1u);
+        mmgr_line_put(platform_line_out(), " cells per class.\n");
+        mmgr_line_put(platform_line_out(), "  The largest of ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(RESIDUES), 1u);
+        mmgr_line_put(platform_line_out(), " residues peaks near ");
+        mmgr_line_fixed(platform_line_out(), (double)(class_null), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " sigmas under the null.\n");
 
-        printf("\n  %8s %16s %14s %10s %12s %8s\n", "rounds", "loudest residue", "its sigmas", "null peak", "verdict",
-               "walked");
-        printf("  %8s %16s %14s %10s %12s %8s\n", "--------", "----------------", "--------------", "----------",
-               "------------", "--------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "loudest residue", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "its sigmas", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "null peak", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "verdict", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "walked", 8u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         unsigned last_residue = 0u;
 
@@ -3881,16 +4659,46 @@ int main(int argc, char **argv)
             if ((which > 0u) && (loudest > (class_null + 2.0)))
             {
                 const unsigned step = (loud_residue + 32u - last_residue) % 32u;
-                snprintf(walked, sizeof(walked), "%+d", (step <= 16u) ? (int)step : ((int)step - 32));
+                {
+                    VerbaLinea text_line = mmgr_line_over(walked, sizeof(walked));
+                    {
+                        char piece_1[64];
+                        VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+                        if ((embed_i64)(int)((step <= 16u) ? (int)step : ((int)step - 32)) >= 0)
+                        {
+                            mmgr_line_ch(&piece_1_line, '+');
+                        }
+                        mmgr_line_decimal_signed(&piece_1_line,
+                                                 (embed_i64)(int)((step <= 16u) ? (int)step : ((int)step - 32)));
+                        (void)mmgr_line_finish(&piece_1_line);
+                        mmgr_line_put_right(&text_line, piece_1, 0u);
+                    }
+                    (void)mmgr_line_finish(&text_line);
+                }
             }
             else
             {
-                snprintf(walked, sizeof(walked), "%s", "-");
+                {
+                    VerbaLinea text_line = mmgr_line_over(walked, sizeof(walked));
+                    mmgr_line_put(&text_line, "-");
+                    (void)mmgr_line_finish(&text_line);
+                }
             }
             last_residue = loud_residue;
 
-            printf("  %8u %16u %14.2f %10.2f %12s %8s\n", rounds_at[which], loud_residue, loudest, class_null, verdict,
-                   walked);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds_at[which]), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(loud_residue), 16u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(loudest), 2u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(class_null), 2u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), verdict, 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), walked, 8u);
+            mmgr_line_put(platform_line_out(), "\n");
 
             // The loudest residue alone is the same error in miniature: one number from thirty-two. The table prints
             // the whole profile, so that peaks and valleys are both visible. It also takes the discrete transform, so
@@ -3898,21 +4706,23 @@ int main(int argc, char **argv)
             // appears at frequency 32/p, and its harmonics appear at multiples of that.
             if (which == 2u)
             {
-                printf("\n  Full residue profile at round %u, in sigmas\n", rounds_at[which]);
-                printf("  ");
+                mmgr_line_put(platform_line_out(), "\n  Full residue profile at round ");
+                mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(rounds_at[which]), 1u);
+                mmgr_line_put(platform_line_out(), ", in sigmas\n");
+                mmgr_line_put(platform_line_out(), "  ");
                 for (unsigned at = 0u; at < RESIDUES; at += 1u)
                 {
                     const double mean = folded[at] / counted_in[at];
-                    printf("%+6.2f", mean / per_class);
+                    mmgr_line_fixed(platform_line_out(), (double)(mean / per_class), 2u, 6u, EMBED_TRUE);
                     if (((at + 1u) % 8u) == 0u)
                     {
-                        printf("\n  ");
+                        mmgr_line_put(platform_line_out(), "\n  ");
                     }
                 }
 
                 double loudest_tone = 0.0;
                 unsigned loud_tone = 0u;
-                printf("\n  Transform of that profile, magnitude by frequency\n  ");
+                mmgr_line_put(platform_line_out(), "\n  Transform of that profile, magnitude by frequency\n  ");
                 for (unsigned tone = 1u; tone <= (RESIDUES / 2u); tone += 1u)
                 {
                     double real_part = 0.0;
@@ -3921,38 +4731,58 @@ int main(int argc, char **argv)
                     {
                         const double mean = (folded[at] / counted_in[at]) / per_class;
                         const double angle = (-6.283185307179586 * (double)tone * (double)at) / (double)RESIDUES;
-                        real_part += mean * cos(angle);
-                        other_part += mean * sin(angle);
+                        real_part += mean * arith_cos(angle);
+                        other_part += mean * arith_sin(angle);
                     }
                     const double size =
-                        sqrt((real_part * real_part) + (other_part * other_part)) / sqrt((double)RESIDUES);
+                        arith_root((real_part * real_part) + (other_part * other_part)) / arith_root((double)RESIDUES);
                     if (size > loudest_tone)
                     {
                         loudest_tone = size;
                         loud_tone = tone;
                     }
-                    printf("f%02u %5.2f  ", tone, size);
+                    mmgr_line_put(platform_line_out(), "f");
+                    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(tone), 2u);
+                    mmgr_line_put(platform_line_out(), " ");
+                    mmgr_line_fixed(platform_line_out(), (double)(size), 2u, 5u, EMBED_FALSE);
+                    mmgr_line_put(platform_line_out(), "  ");
                     if ((tone % 4u) == 0u)
                     {
-                        printf("\n  ");
+                        mmgr_line_put(platform_line_out(), "\n  ");
                     }
                 }
 
                 // A transform of white noise has magnitudes near one after this normalization. The largest of sixteen
                 // peaks near sqrt(2 ln 16) = 2.35 by itself.
-                const double tone_null = sqrt(2.0 * log((double)(RESIDUES / 2u)));
-                printf("\n  loudest tone f%02u at %.2f, null peak %.2f, period %.1f residues\n", loud_tone,
-                       loudest_tone, tone_null, (loud_tone > 0u) ? ((double)RESIDUES / (double)loud_tone) : 0.0);
-                printf("  %s\n", (loudest_tone > (tone_null + 2.0)) ? "a repeating trend stands clear of the null"
-                                                                    : "no repeating trend above the null");
+                const double tone_null = arith_root(2.0 * arith_log((double)(RESIDUES / 2u)));
+                mmgr_line_put(platform_line_out(), "\n  loudest tone f");
+                mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(loud_tone), 2u);
+                mmgr_line_put(platform_line_out(), " at ");
+                mmgr_line_fixed(platform_line_out(), (double)(loudest_tone), 2u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), ", null peak ");
+                mmgr_line_fixed(platform_line_out(), (double)(tone_null), 2u, 0u, EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), ", period ");
+                mmgr_line_fixed(platform_line_out(),
+                                (double)((loud_tone > 0u) ? ((double)RESIDUES / (double)loud_tone) : 0.0), 1u, 0u,
+                                EMBED_FALSE);
+                mmgr_line_put(platform_line_out(), " residues\n");
+                mmgr_line_put(platform_line_out(), "  ");
+                mmgr_line_put(platform_line_out(), (loudest_tone > (tone_null + 2.0))
+                                                       ? "a repeating trend stands clear of the null"
+                                                       : "no repeating trend above the null");
+                mmgr_line_put(platform_line_out(), "\n");
             }
         }
 
-        printf("\n  A residue standing clear of the null peak is rotational structure surviving\n");
-        printf("  into the dependency matrix, and it would be invisible to the maximum this\n");
-        printf("  document has been reading. A flat column says the rotations leave no trace\n");
-        printf("  the fold can find, which is a stronger statement than the maximum could make\n");
-        printf("  because it is made with 4096 cells behind each number instead of one.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A residue standing clear of the null peak is rotational structure surviving\n");
+        mmgr_line_put(platform_line_out(),
+                      "  into the dependency matrix, and it would be invisible to the maximum this\n");
+        mmgr_line_put(platform_line_out(),
+                      "  document has been reading. A flat column says the rotations leave no trace\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the fold can find, which is a stronger statement than the maximum could make\n");
+        mmgr_line_put(platform_line_out(), "  because it is made with 4096 cells behind each number instead of one.\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -3973,25 +4803,47 @@ int main(int argc, char **argv)
     // The arm assumes neither, and the measurement says which. A center that does not move while R collapses is
     // diffusion with no drift at all. That would mean that the rotations cancel in aggregate, and transport nothing.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Particle transfer: where the mass is and how wide\n");
-    printf("================================================================\n");
-    printf("\n  The fold reports the loudest residue, which is one number about a distribution\n");
-    printf("  of thirty-two. Treating the profile as a mass distribution instead gives what a\n");
-    printf("  transported particle has: a position and a width.\n");
-    printf("\n  Residues are a circle so the moments are circular. R is one for mass on a\n");
-    printf("  single residue and zero for mass spread evenly over all of them.\n");
-    printf("\n  Ballistic transport drifts at a constant rate with R holding. Diffusive\n");
-    printf("  transport stays put with R falling. The measurement says which.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Particle transfer: where the mass is and how wide\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The fold reports the loudest residue, which is one number about a distribution\n");
+    mmgr_line_put(platform_line_out(),
+                  "  of thirty-two. Treating the profile as a mass distribution instead gives what a\n");
+    mmgr_line_put(platform_line_out(), "  transported particle has: a position and a width.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Residues are a circle so the moments are circular. R is one for mass on a\n");
+    mmgr_line_put(platform_line_out(), "  single residue and zero for mass spread evenly over all of them.\n");
+    mmgr_line_put(platform_line_out(), "\n  Ballistic transport drifts at a constant rate with R holding. Diffusive\n");
+    mmgr_line_put(platform_line_out(), "  transport stays put with R falling. The measurement says which.\n");
 
     {
         const unsigned RESIDUES = 32u;
         const unsigned FIRST_SEEN = 12u;
         const unsigned LAST_SEEN = 24u;
 
-        printf("\n  %8s %14s %12s %12s %14s\n", "rounds", "center", "drift", "R", "mass");
-        printf("  %8s %14s %12s %12s %14s\n", "--------", "--------------", "------------", "------------",
-               "--------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "center", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "drift", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "R", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "mass", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         double last_centre = 0.0;
         int have_last = 0;
@@ -4030,16 +4882,16 @@ int main(int argc, char **argv)
             {
                 const double angle = (6.283185307179586 * (double)at) / (double)RESIDUES;
                 total += mass[at];
-                along += mass[at] * cos(angle);
-                across += mass[at] * sin(angle);
+                along += mass[at] * arith_cos(angle);
+                across += mass[at] * arith_sin(angle);
             }
             if (total <= 0.0)
             {
                 continue;
             }
 
-            const double concentration = sqrt((along * along) + (across * across)) / total;
-            double center = atan2(across, along) * (double)RESIDUES / 6.283185307179586;
+            const double concentration = arith_root((along * along) + (across * across)) / total;
+            double center = arith_atan2(across, along) * (double)RESIDUES / 6.283185307179586;
             if (center < 0.0)
             {
                 center += (double)RESIDUES;
@@ -4057,23 +4909,45 @@ int main(int argc, char **argv)
                 {
                     moved += 32.0;
                 }
-                snprintf(drift, sizeof(drift), "%+.3f", moved);
+                {
+                    VerbaLinea text_line = mmgr_line_over(drift, sizeof(drift));
+                    mmgr_line_fixed(&text_line, (double)(moved), 3u, 0u, EMBED_TRUE);
+                    (void)mmgr_line_finish(&text_line);
+                }
             }
             else
             {
-                snprintf(drift, sizeof(drift), "%s", "-");
+                {
+                    VerbaLinea text_line = mmgr_line_over(drift, sizeof(drift));
+                    mmgr_line_put(&text_line, "-");
+                    (void)mmgr_line_finish(&text_line);
+                }
             }
             last_centre = center;
             have_last = 1;
 
-            printf("  %8u %14.3f %12s %12.6f %14.2f\n", rounds, center, drift, concentration, total);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(center), 3u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), drift, 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(concentration), 6u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(total), 2u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  A drift column holding one value is ballistic transport and names the rate.\n");
-        printf("  A drift near zero with R falling is diffusion in place, which would mean the\n");
-        printf("  rotations cancel in aggregate instead of carrying the mass anywhere. R\n");
-        printf("  approaching zero is the particle spread evenly over every residue, which is\n");
-        printf("  where a difference stops being locatable at all.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A drift column holding one value is ballistic transport and names the rate.\n");
+        mmgr_line_put(platform_line_out(),
+                      "  A drift near zero with R falling is diffusion in place, which would mean the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  rotations cancel in aggregate instead of carrying the mass anywhere. R\n");
+        mmgr_line_put(platform_line_out(),
+                      "  approaching zero is the particle spread evenly over every residue, which is\n");
+        mmgr_line_put(platform_line_out(), "  where a difference stops being locatable at all.\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -4090,22 +4964,42 @@ int main(int argc, char **argv)
     // and an end: bit thirty-one carries into nothing. The arithmetic is therefore not rotation-equivariant, even
     // though the rotations are. How much that shows is the measurement.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Is the transport circular\n");
-    printf("================================================================\n");
-    printf("\n  If a bit's path is its neighbor's shifted by one, the whole matrix is one row\n");
-    printf("  and thirty-two rotations of it. That is where a signature would come from: one\n");
-    printf("  path reused at every offset.\n");
-    printf("\n  SHA-256 has reason to fail this. Its rotations are circular but its additions\n");
-    printf("  carry, and a carry has a direction and an end - bit thirty-one carries into\n");
-    printf("  nothing. The arithmetic is not equivariant even though the rotations are.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Is the transport circular\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  If a bit's path is its neighbor's shifted by one, the whole matrix is one row\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and thirty-two rotations of it. That is where a signature would come from: one\n");
+    mmgr_line_put(platform_line_out(), "  path reused at every offset.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  SHA-256 has reason to fail this. Its rotations are circular but its additions\n");
+    mmgr_line_put(platform_line_out(),
+                  "  carry, and a carry has a direction and an end - bit thirty-one carries into\n");
+    mmgr_line_put(platform_line_out(), "  nothing. The arithmetic is not equivariant even though the rotations are.\n");
 
     {
         const unsigned CHECKED = 6u;
         const unsigned rounds_at[CHECKED] = {8u, 12u, 16u, 20u, 23u, 64u};
 
-        printf("\n  %8s %16s %16s %12s\n", "rounds", "equivariance", "shuffled control", "verdict");
-        printf("  %8s %16s %16s %12s\n", "--------", "----------------", "----------------", "------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "equivariance", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "shuffled control", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "verdict", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
@@ -4165,7 +5059,7 @@ int main(int argc, char **argv)
                             }
                         }
 
-                        const double spread = sqrt(first_square * other_square);
+                        const double spread = arith_root(first_square * other_square);
                         if (spread <= 0.0)
                         {
                             continue;
@@ -4185,13 +5079,24 @@ int main(int argc, char **argv)
             const double control = control_total / counted_pairs;
 
             const char *verdict = (equivariance > (control + 0.05)) ? "CIRCULAR" : "not circular";
-            printf("  %8u %16.6f %16.6f %12s\n", rounds_at[which], equivariance, control, verdict);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds_at[which]), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(equivariance), 6u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(control), 6u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), verdict, 12u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  The control is the same two rows paired without the rotation, which is the\n");
-        printf("  identical data with the claimed symmetry removed. Equivariance standing above\n");
-        printf("  it is a path reused at every offset; the two agreeing is the rotation buying\n");
-        printf("  nothing, which is what a carry that ends at bit thirty-one would do.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The control is the same two rows paired without the rotation, which is the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  identical data with the claimed symmetry removed. Equivariance standing above\n");
+        mmgr_line_put(platform_line_out(),
+                      "  it is a path reused at every offset; the two agreeing is the rotation buying\n");
+        mmgr_line_put(platform_line_out(), "  nothing, which is what a carry that ends at bit thirty-one would do.\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -4209,15 +5114,18 @@ int main(int argc, char **argv)
     // Agreement starts at one and falls to one half, which is chance for a bit. Where it reaches one half, the
     // polynomial description stops working, and the polynomial is still true.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Buried or destroyed: how long the carry-free prediction holds\n");
-    printf("================================================================\n");
-    printf("\n  The polynomial part is absolute. Sigma0 is x^2 + x^13 + x^22 in\n");
-    printf("  GF(2)[x]/(x^32+1) independently of any message, round or run, its rank is 32 at\n");
-    printf("  round one and at round sixty-four, and the linear variant reads 0.50000000 at\n");
-    printf("  both. It does not decay and cannot.\n");
-    printf("\n  What decays is whether a prediction built from it still describes the real\n");
-    printf("  function. Agreement of one is exact description; one half is chance.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Buried or destroyed: how long the carry-free prediction holds\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  The polynomial part is absolute. Sigma0 is x^2 + x^13 + x^22 in\n");
+    mmgr_line_put(platform_line_out(),
+                  "  GF(2)[x]/(x^32+1) independently of any message, round or run, its rank is 32 at\n");
+    mmgr_line_put(platform_line_out(),
+                  "  round one and at round sixty-four, and the linear variant reads 0.50000000 at\n");
+    mmgr_line_put(platform_line_out(), "  both. It does not decay and cannot.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  What decays is whether a prediction built from it still describes the real\n");
+    mmgr_line_put(platform_line_out(), "  function. Agreement of one is exact description; one half is chance.\n");
 
     {
         unsigned long long *device_agreed = nullptr;
@@ -4232,9 +5140,18 @@ int main(int argc, char **argv)
         {
             unsigned long long *device_failed = nullptr;
             cudaMalloc((void **)&device_failed, sizeof(unsigned long long));
-            printf("\n  Round trip, both variants, before anything is read from the inverse\n");
-            printf("\n  %8s %16s\n", "rounds", "failed");
-            printf("  %8s %16s\n", "--------", "----------------");
+            mmgr_line_put(platform_line_out(),
+                          "\n  Round trip, both variants, before anything is read from the inverse\n");
+            mmgr_line_put(platform_line_out(), "\n  ");
+            mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "failed", 16u);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_right(platform_line_out(), "--------", 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+            mmgr_line_put(platform_line_out(), "\n");
 
             unsigned long long any_failed = 0u;
             for (unsigned rounds = 1u; rounds <= 24u; rounds += 7u)
@@ -4245,32 +5162,65 @@ int main(int argc, char **argv)
                 unsigned long long failed = 0u;
                 cudaMemcpy(&failed, device_failed, sizeof(failed), cudaMemcpyDeviceToHost);
                 any_failed += failed;
-                printf("  %8u %16llu\n", rounds, (unsigned long long)failed);
+                mmgr_line_put(platform_line_out(), "  ");
+                mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)failed), 16u);
+                mmgr_line_put(platform_line_out(), "\n");
             }
             cudaFree(device_failed);
 
             if (any_failed != 0u)
             {
-                printf("\n  [!] The inverse does not invert. Every direction figure below is\n");
-                printf("  meaningless and the anti-correlation it reports is this defect and\n");
-                printf("  not a property of SHA-256.\n");
+                mmgr_line_put(platform_line_out(),
+                              "\n  [!] The inverse does not invert. Every direction figure below is\n");
+                mmgr_line_put(platform_line_out(),
+                              "  meaningless and the anti-correlation it reports is this defect and\n");
+                mmgr_line_put(platform_line_out(), "  not a property of SHA-256.\n");
             }
             else
             {
-                printf("\n  The inverse inverts exactly, in both variants, at every depth\n");
-                printf("  checked. What follows is measuring the function instead of the\n");
-                printf("  instrument.\n");
+                mmgr_line_put(platform_line_out(),
+                              "\n  The inverse inverts exactly, in both variants, at every depth\n");
+                mmgr_line_put(platform_line_out(),
+                              "  checked. What follows is measuring the function instead of the\n");
+                mmgr_line_put(platform_line_out(), "  instrument.\n");
             }
         }
 
-        printf("\n  A walk from wholly unnatural to wholly natural. One is a polynomial\n");
-        printf("  describing the object exactly; zero is chance, where no polynomial helps.\n");
-        printf("  Both directions are run, because the two are known to differ in depth and in\n");
-        printf("  shape and the question is whether they differ in describability too.\n");
+        mmgr_line_put(platform_line_out(), "\n  A walk from wholly unnatural to wholly natural. One is a polynomial\n");
+        mmgr_line_put(platform_line_out(),
+                      "  describing the object exactly; zero is chance, where no polynomial helps.\n");
+        mmgr_line_put(platform_line_out(),
+                      "  Both directions are run, because the two are known to differ in depth and in\n");
+        mmgr_line_put(platform_line_out(), "  shape and the question is whether they differ in describability too.\n");
 
-        printf("\n  %8s %14s %12s %14s %12s %10s\n", "rounds", "forward", "step", "inverse", "step", "apart");
-        printf("  %8s %14s %12s %14s %12s %10s\n", "--------", "--------------", "------------", "--------------",
-               "------------", "----------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "forward", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "step", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "inverse", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "step", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "apart", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         double last_seen[2] = {0.0, 0.0};
         for (unsigned rounds = 1u; rounds <= 24u; rounds += 1u)
@@ -4295,28 +5245,72 @@ int main(int argc, char **argv)
             char inverse_step[16];
             if (rounds > 1u)
             {
-                snprintf(forward_step, sizeof(forward_step), "%+.4f", above[0] - last_seen[0]);
-                snprintf(inverse_step, sizeof(inverse_step), "%+.4f", above[1] - last_seen[1]);
+                {
+                    VerbaLinea text_line = mmgr_line_over(forward_step, sizeof(forward_step));
+                    mmgr_line_fixed(&text_line, (double)(above[0] - last_seen[0]), 4u, 0u, EMBED_TRUE);
+                    (void)mmgr_line_finish(&text_line);
+                }
+                {
+                    VerbaLinea text_line = mmgr_line_over(inverse_step, sizeof(inverse_step));
+                    mmgr_line_fixed(&text_line, (double)(above[1] - last_seen[1]), 4u, 0u, EMBED_TRUE);
+                    (void)mmgr_line_finish(&text_line);
+                }
             }
             else
             {
-                snprintf(forward_step, sizeof(forward_step), "%s", "-");
-                snprintf(inverse_step, sizeof(inverse_step), "%s", "-");
+                {
+                    VerbaLinea text_line = mmgr_line_over(forward_step, sizeof(forward_step));
+                    mmgr_line_put(&text_line, "-");
+                    (void)mmgr_line_finish(&text_line);
+                }
+                {
+                    VerbaLinea text_line = mmgr_line_over(inverse_step, sizeof(inverse_step));
+                    mmgr_line_put(&text_line, "-");
+                    (void)mmgr_line_finish(&text_line);
+                }
             }
             last_seen[0] = above[0];
             last_seen[1] = above[1];
 
-            printf("  %8u %14.8f %12s %14.8f %12s %10.4f\n", rounds, above[0], forward_step, above[1], inverse_step,
-                   above[1] - above[0]);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(above[0]), 8u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), forward_step, 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(above[1]), 8u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), inverse_step, 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(above[1] - above[0]), 4u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         // Is the wrap what makes the two directions differ? A carry runs upward from bit zero to bit thirty-one. Bit
         // zero has no carry-in, and the prediction must describe it exactly. Bit thirty-one carries the most
         // accumulated uncertainty, and then wraps into nothing. If the wrap is the cause, the two directions wear
         // different profiles across bit position. If not, they wear the same one, and the asymmetry is somewhere else.
-        printf("\n  Describability by bit position, at the round each direction is halfway\n");
-        printf("\n  %6s %14s %14s %12s\n", "bit", "forward r11", "inverse r6", "apart");
-        printf("  %6s %14s %14s %12s\n", "------", "--------------", "--------------", "------------");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Describability by bit position, at the round each direction is halfway\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "bit", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "forward r11", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "inverse r6", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "apart", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         double profile[2][32];
         const unsigned halfway[2] = {11u, 6u};
@@ -4346,25 +5340,39 @@ int main(int argc, char **argv)
 
         for (unsigned bit = 0u; bit < 32u; bit += 1u)
         {
-            printf("  %6u %14.6f %14.6f %12.6f\n", bit, profile[0][bit], profile[1][bit],
-                   profile[1][bit] - profile[0][bit]);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(bit), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(profile[0][bit]), 6u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(profile[1][bit]), 6u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(profile[1][bit] - profile[0][bit]), 6u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  Bit zero has no carry-in and should be described exactly in both\n");
-        printf("  directions. A profile that climbs away from bit zero is the carry chain\n");
-        printf("  accumulating, and the two directions differing in that climb is the wrap\n");
-        printf("  being responsible for the asymmetry. The same climb in both is the wrap\n");
-        printf("  being symmetric and the asymmetry living somewhere else.\n");
+        mmgr_line_put(platform_line_out(), "\n  Bit zero has no carry-in and should be described exactly in both\n");
+        mmgr_line_put(platform_line_out(),
+                      "  directions. A profile that climbs away from bit zero is the carry chain\n");
+        mmgr_line_put(platform_line_out(),
+                      "  accumulating, and the two directions differing in that climb is the wrap\n");
+        mmgr_line_put(platform_line_out(),
+                      "  being responsible for the asymmetry. The same climb in both is the wrap\n");
+        mmgr_line_put(platform_line_out(), "  being symmetric and the asymmetry living somewhere else.\n");
 
         cudaFree(device_agreed);
         cudaFree(device_compared);
         cudaFree(device_position);
 
-        printf("\n  Agreement falling to one half is the description failing, and the round it\n");
-        printf("  reaches it is the depth at which the polynomial stops being usable as a\n");
-        printf("  prediction. The polynomial itself is unchanged there and is still exactly as\n");
-        printf("  true as it was at round one, which is the difference between buried and\n");
-        printf("  destroyed stated as a measurement instead of as a position.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Agreement falling to one half is the description failing, and the round it\n");
+        mmgr_line_put(platform_line_out(),
+                      "  reaches it is the depth at which the polynomial stops being usable as a\n");
+        mmgr_line_put(platform_line_out(),
+                      "  prediction. The polynomial itself is unchanged there and is still exactly as\n");
+        mmgr_line_put(platform_line_out(),
+                      "  true as it was at round one, which is the difference between buried and\n");
+        mmgr_line_put(platform_line_out(), "  destroyed stated as a measurement instead of as a position.\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -4382,15 +5390,19 @@ int main(int argc, char **argv)
     //
     // A design that punishes wide samples would be least prepared for this test.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Every cell, without extremising\n");
-    printf("================================================================\n");
-    printf("\n  A maximum uses one cell of 131072 and discards the rest. A fold sums them into\n");
-    printf("  thirty-two bins and sees only what lines up with it. The sum of squared z uses\n");
-    printf("  all of them and extremises nothing.\n");
-    printf("\n  Under the null it is chi-square with 131072 degrees of freedom: mean 131072,\n");
-    printf("  standard deviation 512. That detects a per-cell bias near 0.06 standard errors,\n");
-    printf("  where a maximum needs 4.85 in one cell before it says anything.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Every cell, without extremising\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A maximum uses one cell of 131072 and discards the rest. A fold sums them into\n");
+    mmgr_line_put(platform_line_out(),
+                  "  thirty-two bins and sees only what lines up with it. The sum of squared z uses\n");
+    mmgr_line_put(platform_line_out(), "  all of them and extremises nothing.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Under the null it is chi-square with 131072 degrees of freedom: mean 131072,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  standard deviation 512. That detects a per-cell bias near 0.06 standard errors,\n");
+    mmgr_line_put(platform_line_out(), "  where a maximum needs 4.85 in one cell before it says anything.\n");
 
     {
         // The control first, because a statistic this sensitive is worth nothing until the instrument reads a known
@@ -4399,7 +5411,7 @@ int main(int argc, char **argv)
         // arm only means something after the arm subtracts it.
         const unsigned CONTROLS = 42u;
         const double cells_null = (double)(INPUT_BITS * OUTPUT_BITS);
-        const double spread_null = sqrt(2.0 * cells_null);
+        const double spread_null = arith_root(2.0 * cells_null);
 
         double control_excess = 0.0;
         double control_square = 0.0;
@@ -4412,7 +5424,7 @@ int main(int argc, char **argv)
             cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
-            const double per_cell = 0.5 / sqrt((double)trials);
+            const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
             for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
@@ -4427,14 +5439,24 @@ int main(int argc, char **argv)
 
         const double control_mean = control_excess / (double)CONTROLS;
         const double control_var = (control_square / (double)CONTROLS) - (control_mean * control_mean);
-        const double control_sd = sqrt(control_var * (double)CONTROLS / (double)(CONTROLS - 1u));
+        const double control_sd = arith_root(control_var * (double)CONTROLS / (double)(CONTROLS - 1u));
 
-        printf("\n  Control: %u draws of a matrix that is binomial by construction, through the\n", CONTROLS);
-        printf("  same kernel and the same arithmetic.\n");
-        printf("    mean excess     %12.1f  (analytic null says 0)\n", control_mean);
-        printf("    spread of one   %12.1f  (analytic null says %.1f)\n", control_sd, spread_null);
-        printf("    that mean is    %12.2f sigmas off zero, on the measured spread\n",
-               control_mean / (control_sd / sqrt((double)CONTROLS)));
+        mmgr_line_put(platform_line_out(), "\n  Control: ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(CONTROLS), 1u);
+        mmgr_line_put(platform_line_out(), " draws of a matrix that is binomial by construction, through the\n");
+        mmgr_line_put(platform_line_out(), "  same kernel and the same arithmetic.\n");
+        mmgr_line_put(platform_line_out(), "    mean excess     ");
+        mmgr_line_fixed(platform_line_out(), (double)(control_mean), 1u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "  (analytic null says 0)\n");
+        mmgr_line_put(platform_line_out(), "    spread of one   ");
+        mmgr_line_fixed(platform_line_out(), (double)(control_sd), 1u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "  (analytic null says ");
+        mmgr_line_fixed(platform_line_out(), (double)(spread_null), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), ")\n");
+        mmgr_line_put(platform_line_out(), "    that mean is    ");
+        mmgr_line_fixed(platform_line_out(), (double)(control_mean / (control_sd / arith_root((double)CONTROLS))), 2u,
+                        12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " sigmas off zero, on the measured spread\n");
 
         // The synthetic control says whether the arithmetic and the analytic 512 are right when the cells really are
         // independent. In the real arm they are not independent: all 131072 come from one message set. Its spread per
@@ -4453,7 +5475,7 @@ int main(int argc, char **argv)
             cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
-            const double per_cell = 0.5 / sqrt((double)trials);
+            const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
             for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
@@ -4468,13 +5490,24 @@ int main(int argc, char **argv)
 
         const double real_mean = real_excess / (double)CONTROLS;
         const double real_var = (real_square / (double)CONTROLS) - (real_mean * real_mean);
-        const double real_sd = sqrt(real_var * (double)CONTROLS / (double)(CONTROLS - 1u));
+        const double real_sd = arith_root(real_var * (double)CONTROLS / (double)(CONTROLS - 1u));
 
-        printf("\n  SHA-256 at round %u, %u seeds, to measure this statistic's own spread when\n", SPREAD_AT, CONTROLS);
-        printf("  the cells share one message set as they really do.\n");
-        printf("    mean excess     %12.1f\n", real_mean);
-        printf("    spread of one   %12.1f  (analytic null says %.1f, ratio %.2f)\n", real_sd, spread_null,
-               real_sd / spread_null);
+        mmgr_line_put(platform_line_out(), "\n  SHA-256 at round ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(SPREAD_AT), 1u);
+        mmgr_line_put(platform_line_out(), ", ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(CONTROLS), 1u);
+        mmgr_line_put(platform_line_out(), " seeds, to measure this statistic's own spread when\n");
+        mmgr_line_put(platform_line_out(), "  the cells share one message set as they really do.\n");
+        mmgr_line_put(platform_line_out(), "    mean excess     ");
+        mmgr_line_fixed(platform_line_out(), (double)(real_mean), 1u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    spread of one   ");
+        mmgr_line_fixed(platform_line_out(), (double)(real_sd), 1u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "  (analytic null says ");
+        mmgr_line_fixed(platform_line_out(), (double)(spread_null), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), ", ratio ");
+        mmgr_line_fixed(platform_line_out(), (double)(real_sd / spread_null), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), ")\n");
 
         // Every round from twenty-three to sixty-four, and not a handful. Six depths give a standard error of 209,
         // where a mean of -323 is only -1.55 sigmas, and settles nothing. Forty-two depths put the error on the mean at
@@ -4489,11 +5522,30 @@ int main(int argc, char **argv)
             rounds_at[at] = 22u + at;
         }
         const double cells = (double)(INPUT_BITS * OUTPUT_BITS);
-        const double null_spread = sqrt(2.0 * cells);
+        const double null_spread = arith_root(2.0 * cells);
 
-        printf("\n  %8s %18s %14s %12s %12s\n", "rounds", "sum of z^2", "excess", "sigmas", "verdict");
-        printf("  %8s %18s %14s %12s %12s\n", "--------", "------------------", "--------------", "------------",
-               "------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "sum of z^2", 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "excess", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "sigmas", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "verdict", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         double pooled_excess = 0.0;
         double pooled_count = 0.0;
@@ -4510,7 +5562,7 @@ int main(int argc, char **argv)
             cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
-            const double per_cell = 0.5 / sqrt((double)trials);
+            const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
             for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
@@ -4522,7 +5574,17 @@ int main(int argc, char **argv)
             const double excess = total - cells;
             const double sigmas = excess / null_spread;
             const char *verdict = (sigmas > 5.0) ? "STRUCTURE" : "flat";
-            printf("  %8u %18.1f %14.1f %12.2f %12s\n", rounds_at[which], total, excess, sigmas, verdict);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds_at[which]), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(total), 1u, 18u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(excess), 1u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(sigmas), 2u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), verdict, 12u);
+            mmgr_line_put(platform_line_out(), "\n");
 
             // The arm pools the rounds past the collapse, because the question is whether their mean sits off zero, and
             // one depth cannot answer it.
@@ -4536,36 +5598,61 @@ int main(int argc, char **argv)
         if (pooled_count > 1.0)
         {
             const double mean_excess = pooled_excess / pooled_count;
-            const double mean_error = null_spread / sqrt(pooled_count);
+            const double mean_error = null_spread / arith_root(pooled_count);
 
             // Against the measured spread, and not the analytic one. The analytic 512 assumes independent cells, and
             // they are not: all 131072 come from one set of messages. The seed sweep at a fixed depth measures the
             // actual spread on this matrix, and it is the honest denominator.
-            const double honest_error = real_sd / sqrt(pooled_count);
+            const double honest_error = real_sd / arith_root(pooled_count);
             const double against_control = mean_excess / honest_error;
 
-            printf("\n  Pooled over %.0f depths past the collapse: mean excess %.1f.\n", pooled_count, mean_excess);
-            printf("    against the analytic null   %8.1f  ->  %6.2f sigmas\n", mean_error, mean_excess / mean_error);
-            printf("    against the measured null   %8.1f  ->  %6.2f sigmas\n", honest_error, against_control);
-            printf("  %s\n", (fabs(against_control) > 3.0)
-                                 ? "  Off zero against its own control: the matrix is not carrying binomial variance."
-                                 : "  On zero against its own control: the tendency is the instrument, not SHA-256.");
+            mmgr_line_put(platform_line_out(), "\n  Pooled over ");
+            mmgr_line_fixed(platform_line_out(), (double)(pooled_count), 0u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " depths past the collapse: mean excess ");
+            mmgr_line_fixed(platform_line_out(), (double)(mean_excess), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), ".\n");
+            mmgr_line_put(platform_line_out(), "    against the analytic null   ");
+            mmgr_line_fixed(platform_line_out(), (double)(mean_error), 1u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "  ->  ");
+            mmgr_line_fixed(platform_line_out(), (double)(mean_excess / mean_error), 2u, 6u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " sigmas\n");
+            mmgr_line_put(platform_line_out(), "    against the measured null   ");
+            mmgr_line_fixed(platform_line_out(), (double)(honest_error), 1u, 8u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "  ->  ");
+            mmgr_line_fixed(platform_line_out(), (double)(against_control), 2u, 6u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " sigmas\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put(platform_line_out(),
+                          (arith_abs(against_control) > 3.0)
+                              ? "  Off zero against its own control: the matrix is not carrying binomial variance."
+                              : "  On zero against its own control: the tendency is the instrument, not SHA-256.");
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  An excess standing clear of the null is structure spread across every cell,\n");
-        printf("  invisible to a maximum and to a fold alike, and it would be the first thing\n");
-        printf("  found past round twenty-three by anything here. A sum sitting on 131072 is\n");
-        printf("  the matrix carrying nothing at all, measured the most sensitive way this\n");
-        printf("  data allows instead of the most convenient.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  An excess standing clear of the null is structure spread across every cell,\n");
+        mmgr_line_put(platform_line_out(),
+                      "  invisible to a maximum and to a fold alike, and it would be the first thing\n");
+        mmgr_line_put(platform_line_out(),
+                      "  found past round twenty-three by anything here. A sum sitting on 131072 is\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the matrix carrying nothing at all, measured the most sensitive way this\n");
+        mmgr_line_put(platform_line_out(), "  data allows instead of the most convenient.\n");
     }
 
     cudaFree(device_matrix);
 
-    printf("\n  The matrix holds %u entries, so its largest deviation peaks near %.2f sigmas\n",
-           INPUT_BITS * OUTPUT_BITS, sqrt(2.0 * log(131072.0)));
-    printf("  whatever SHA-256 does - the strictest entry of a large matrix is a maximum and\n");
-    printf("  behaves like one. A round reading near that is flat. A dip at 54 to 57 that is\n");
-    printf("  real would stand far above it at this sample, and one that is a fluctuation of\n");
-    printf("  their smaller sample will not appear at all.\n");
+    mmgr_line_put(platform_line_out(), "\n  The matrix holds ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(INPUT_BITS * OUTPUT_BITS), 1u);
+    mmgr_line_put(platform_line_out(), " entries, so its largest deviation peaks near ");
+    mmgr_line_fixed(platform_line_out(), (double)(arith_root(2.0 * arith_log(131072.0))), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " sigmas\n");
+    mmgr_line_put(platform_line_out(),
+                  "  whatever SHA-256 does - the strictest entry of a large matrix is a maximum and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  behaves like one. A round reading near that is flat. A dip at 54 to 57 that is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  real would stand far above it at this sample, and one that is a fluctuation of\n");
+    mmgr_line_put(platform_line_out(), "  their smaller sample will not appear at all.\n");
     return 0;
 }

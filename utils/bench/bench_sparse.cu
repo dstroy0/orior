@@ -20,9 +20,10 @@
 
 #include <cuda_runtime.h>
 
-#include <stdint.h>
-#include <stdio.h>
-#include <string>
+#include "../../includes/platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
+#include "verba_scribo/verba_linea.h"
 
 namespace
 {
@@ -34,15 +35,15 @@ const unsigned BLOCK_WORDS = 16u;
 const unsigned NONCE_WORD = 3u;
 
 /** @brief Expands sixteen words to sixty-four by the standard's rule. */
-__device__ __forceinline__ void expand(uint32_t *schedule)
+__device__ __forceinline__ void expand(embed_u32 *schedule)
 {
     for (unsigned at = 16u; at < 64u; at += 1u)
     {
-        const uint32_t behind_fifteen = schedule[at - 15u];
-        const uint32_t behind_two = schedule[at - 2u];
-        const uint32_t low = ((behind_fifteen >> 7) | (behind_fifteen << 25)) ^
-                             ((behind_fifteen >> 18) | (behind_fifteen << 14)) ^ (behind_fifteen >> 3);
-        const uint32_t high =
+        const embed_u32 behind_fifteen = schedule[at - 15u];
+        const embed_u32 behind_two = schedule[at - 2u];
+        const embed_u32 low = ((behind_fifteen >> 7) | (behind_fifteen << 25)) ^
+                              ((behind_fifteen >> 18) | (behind_fifteen << 14)) ^ (behind_fifteen >> 3);
+        const embed_u32 high =
             ((behind_two >> 17) | (behind_two << 15)) ^ ((behind_two >> 19) | (behind_two << 13)) ^ (behind_two >> 10);
         schedule[at] = schedule[at - 16u] + low + schedule[at - 7u] + high;
     }
@@ -62,20 +63,20 @@ __device__ __forceinline__ void expand(uint32_t *schedule)
  * @note One thread per nonce and bit position. Both members of a pair share every word but the
  *       nonce: the difference that a miner actually steps through.
  */
-__global__ void walk_sparse(const uint32_t *base, uint32_t nonces, uint32_t start, unsigned *lightest,
+__global__ void walk_sparse(const embed_u32 *base, embed_u32 nonces, embed_u32 start, unsigned *lightest,
                             unsigned *deepest, unsigned long long *total, unsigned long long *counted,
                             unsigned *at_word, unsigned carries_in)
 {
-    const uint64_t span = (uint64_t)nonces * 32ull;
-    const uint64_t stride = (uint64_t)gridDim.x * blockDim.x;
+    const embed_u64 span = (embed_u64)nonces * 32ull;
+    const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
 
-    for (uint64_t at = (uint64_t)blockIdx.x * blockDim.x + threadIdx.x; at < span; at += stride)
+    for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < span; at += stride)
     {
-        const uint32_t nonce = start + (uint32_t)(at / 32ull);
+        const embed_u32 nonce = start + (embed_u32)(at / 32ull);
         const unsigned bit = (unsigned)(at % 32ull);
 
-        uint32_t left[64];
-        uint32_t right[64];
+        embed_u32 left[64];
+        embed_u32 right[64];
         for (unsigned slot = 0u; slot < BLOCK_WORDS; slot += 1u)
         {
             left[slot] = base[slot];
@@ -86,7 +87,7 @@ __global__ void walk_sparse(const uint32_t *base, uint32_t nonces, uint32_t star
         // which moves word one. A miner really has those difference positions, as well as word
         // three.
         left[carries_in] = nonce;
-        right[carries_in] = nonce ^ ((uint32_t)1u << bit);
+        right[carries_in] = nonce ^ ((embed_u32)1u << bit);
 
         expand(left);
         expand(right);
@@ -126,7 +127,7 @@ __global__ void walk_sparse(const uint32_t *base, uint32_t nonces, uint32_t star
 struct Vector
 {
     const char *header_hex;
-    uint32_t nonce;
+    embed_u32 nonce;
     const char *source;
 };
 
@@ -148,16 +149,16 @@ const Vector VECTORS[2] = {
  *       words, and the length in bits. Ten of the sixteen inputs are zero, and one more is a
  *       constant. For that reason, this is not the same experiment as sixteen random words.
  */
-void fill_block(uint32_t *block, const char *header_hex)
+void fill_block(embed_u32 *block, const char *header_hex)
 {
     for (unsigned slot = 0u; slot < 4u; slot += 1u)
     {
-        uint32_t word = 0u;
+        embed_u32 word = 0u;
         for (unsigned byte_at = 0u; byte_at < 4u; byte_at += 1u)
         {
             const unsigned offset = ((64u + (slot * 4u) + byte_at) * 2u);
             char pair[3] = {header_hex[offset], header_hex[offset + 1u], '\0'};
-            word = (word << 8) | (uint32_t)strtoul(pair, nullptr, 16);
+            word = (word << 8) | (embed_u32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = pair, .base = 16u);
         }
         block[slot] = word;
     }
@@ -170,13 +171,13 @@ void fill_block(uint32_t *block, const char *header_hex)
 }
 
 /** @brief The mix functions of the schedule itself, on the host, for the exact trace. */
-uint32_t small_sigma_zero(uint32_t value)
+embed_u32 small_sigma_zero(embed_u32 value)
 {
     return ((value >> 7) | (value << 25)) ^ ((value >> 18) | (value << 14)) ^ (value >> 3);
 }
 
 /** @brief The other one. */
-uint32_t small_sigma_one(uint32_t value)
+embed_u32 small_sigma_one(embed_u32 value)
 {
     return ((value >> 17) | (value << 15)) ^ ((value >> 19) | (value << 13)) ^ (value >> 10);
 }
@@ -216,12 +217,12 @@ void trace_linear(unsigned from, unsigned bit, unsigned *weight, int *tainted)
         tainted[at] = reaches[at];
     }
 
-    uint32_t difference[64];
+    embed_u32 difference[64];
     for (unsigned at = 0u; at < 16u; at += 1u)
     {
         difference[at] = 0u;
     }
-    difference[from] = (uint32_t)1u << bit;
+    difference[from] = (embed_u32)1u << bit;
 
     for (unsigned at = 16u; at < 64u; at += 1u)
     {
@@ -233,7 +234,7 @@ void trace_linear(unsigned from, unsigned bit, unsigned *weight, int *tainted)
     for (unsigned at = 0u; at < 64u; at += 1u)
     {
         unsigned counted_bits = 0u;
-        uint32_t remaining = difference[at];
+        embed_u32 remaining = difference[at];
         while (remaining != 0u)
         {
             counted_bits += 1u;
@@ -245,38 +246,67 @@ void trace_linear(unsigned from, unsigned bit, unsigned *weight, int *tainted)
 
 } // namespace
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
-    const unsigned nonce_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 20u;
-    const uint32_t nonces = (uint32_t)1u << nonce_bits;
+    const unsigned nonce_bits =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 20u;
+    const embed_u32 nonces = (embed_u32)1u << nonce_bits;
 
-    printf("================================================================\n");
-    printf("  How sparse a nonce difference stays in a real header\n");
-    printf("================================================================\n");
-    printf("\n  bench_space asked this with sixteen random schedule words and found a one-bit\n");
-    printf("  difference surviving to W27. A real mining block is not sixteen random words:\n");
-    printf("  four words of header, then 0x80000000, ten zero words, and the length. Ten of\n");
-    printf("  sixteen inputs are zero and one more is a constant.\n");
-    printf("\n  The headers are the tree's own known-answer vectors, so these are blocks that\n");
-    printf("  really were solved. Sparsity is the total weight of the expanded difference over\n");
-    printf("  all sixty-four words, which is what a schedule differential costs.\n");
-    printf("\n  Walking 2^%u nonces by 32 bit positions each.\n", nonce_bits);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  How sparse a nonce difference stays in a real header\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  bench_space asked this with sixteen random schedule words and found a one-bit\n");
+    mmgr_line_put(platform_line_out(),
+                  "  difference surviving to W27. A real mining block is not sixteen random words:\n");
+    mmgr_line_put(platform_line_out(),
+                  "  four words of header, then 0x80000000, ten zero words, and the length. Ten of\n");
+    mmgr_line_put(platform_line_out(), "  sixteen inputs are zero and one more is a constant.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The headers are the tree's own known-answer vectors, so these are blocks that\n");
+    mmgr_line_put(platform_line_out(),
+                  "  really were solved. Sparsity is the total weight of the expanded difference over\n");
+    mmgr_line_put(platform_line_out(), "  all sixty-four words, which is what a schedule differential costs.\n");
+    mmgr_line_put(platform_line_out(), "\n  Walking 2^");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(nonce_bits), 1u);
+    mmgr_line_put(platform_line_out(), " nonces by 32 bit positions each.\n");
 
     // The exact trace first. It costs nothing, and it decides what the sample below can mean. A word
     // whose linearized weight is one carries a real path. A word whose linearized weight is nine,
     // and reaches one, is a cancel of carries, and costs what that costs.
-    printf("\n================================================================\n");
-    printf("  The path with no carries, traced exactly\n");
-    printf("================================================================\n");
-    printf("\n  Addition replaced by exclusive-or, which is exact whenever no carry fires. A\n");
-    printf("  word cannot come out below its linearised weight except by a carry cancelling\n");
-    printf("  something, so this is the floor and it needs no pairs at all.\n");
-    printf("\n  Smallest linearised weight over the 32 input bits, by difference position.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The path with no carries, traced exactly\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Addition replaced by exclusive-or, which is exact whenever no carry fires. A\n");
+    mmgr_line_put(platform_line_out(),
+                  "  word cannot come out below its linearised weight except by a carry cancelling\n");
+    mmgr_line_put(platform_line_out(), "  something, so this is the floor and it needs no pairs at all.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Smallest linearised weight over the 32 input bits, by difference position.\n");
 
-    printf("\n  %6s %14s %14s %14s %14s\n", "word", "in W0 (merkle)", "in W1 (time)", "in W2 (nbits)",
-                "in W3 (nonce)");
-    printf("  %6s %14s %14s %14s %14s\n", "------", "--------------", "--------------", "--------------",
-                "--------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "word", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "in W0 (merkle)", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "in W1 (time)", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "in W2 (nbits)", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "in W3 (nonce)", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     unsigned floor_at[4][64];
     int reached[4][64];
@@ -305,55 +335,80 @@ int main(int argc, char **argv)
 
     for (unsigned at = 16u; at < 40u; at += 1u)
     {
-        printf("  %6u", at);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(at), 6u);
         for (unsigned from = 0u; from < 4u; from += 1u)
         {
             if (reached[from][at] == 0)
             {
-                printf(" %14s", "untouched");
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "untouched", 14u);
             }
             else if (floor_at[from][at] == 33u)
             {
                 // Reached, but every one of the thirty-two input bits cancels to zero over GF(2).
                 // The real word still differs, through the carries that the linearization drops.
-                printf(" %14s", "cancels");
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), "cancels", 14u);
             }
             else
             {
-                printf(" %14u", floor_at[from][at]);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(floor_at[from][at]), 14u);
             }
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  A one in this table is a word that carries a genuine one-bit path. Anything\n");
-    printf("  larger reaching one bit in the sampled table below is carries cancelling, and\n");
-    printf("  the two must not be read as the same finding.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A one in this table is a word that carries a genuine one-bit path. Anything\n");
+    mmgr_line_put(platform_line_out(),
+                  "  larger reaching one bit in the sampled table below is carries cancelling, and\n");
+    mmgr_line_put(platform_line_out(), "  the two must not be read as the same finding.\n");
 
-    uint32_t *device_base = nullptr;
+    embed_u32 *device_base = nullptr;
     unsigned *device_lightest = nullptr;
     unsigned *device_deepest = nullptr;
     unsigned long long *device_total = nullptr;
     unsigned long long *device_counted = nullptr;
     unsigned *device_at_word = nullptr;
-    cudaMalloc((void **)&device_base, BLOCK_WORDS * sizeof(uint32_t));
+    cudaMalloc((void **)&device_base, BLOCK_WORDS * sizeof(embed_u32));
     cudaMalloc((void **)&device_lightest, sizeof(unsigned));
     cudaMalloc((void **)&device_deepest, sizeof(unsigned));
     cudaMalloc((void **)&device_total, sizeof(unsigned long long));
     cudaMalloc((void **)&device_counted, sizeof(unsigned long long));
     cudaMalloc((void **)&device_at_word, 64u * sizeof(unsigned));
 
-    printf("\n  %-26s %10s %10s %10s %12s\n", "block", "min bits", "mean bits", "deepest", "at nonce");
-    printf("  %-26s %10s %10s %10s %12s\n", "--------------------------", "----------", "----------", "----------",
-                "------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "block", 26u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "min bits", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "mean bits", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "deepest", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "at nonce", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "--------------------------", 26u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     unsigned per_word[3][64];
 
     for (unsigned which = 0u; which < 3u; which += 1u)
     {
-        uint32_t block[BLOCK_WORDS];
+        embed_u32 block[BLOCK_WORDS];
         const char *label = nullptr;
-        uint32_t start = 0u;
+        embed_u32 start = 0u;
 
         if (which < 2u)
         {
@@ -399,34 +454,74 @@ int main(int argc, char **argv)
         char where[16];
         if (which < 2u)
         {
-            snprintf(where, sizeof(where), "%u", VECTORS[which].nonce);
+            {
+                VerbaLinea text_line = mmgr_line_over(where, sizeof(where));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(VECTORS[which].nonce), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
         else
         {
-            snprintf(where, sizeof(where), "%s", "-");
+            {
+                VerbaLinea text_line = mmgr_line_over(where, sizeof(where));
+                mmgr_line_put(&text_line, "-");
+                (void)mmgr_line_finish(&text_line);
+            }
         }
-        printf("  %-26s %10u %10.1f %10u %12s\n", label, lightest,
-                    (counted > 0u) ? ((double)total / (double)counted) : 0.0, deepest, where);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), label, 26u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(lightest), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((counted > 0u) ? ((double)total / (double)counted) : 0.0), 1u,
+                        10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(deepest), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), where, 12u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // The trace is exact. Thus it predicts, and does not only describe. A word that it floors at one
     // should show a large count below. A word that it floors at two should show a small one, or
     // none. That check is the difference between a law and a story.
-    printf("\n================================================================\n");
-    printf("  The trace against the sampling, on genesis\n");
-    printf("================================================================\n");
-    printf("\n  A word the trace floors at one carries a real path and should show a large\n");
-    printf("  count. A word it floors at two can only reach one bit by a carry cancelling,\n");
-    printf("  and should show few or none. A disagreement means one of the two is wrong.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The trace against the sampling, on genesis\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A word the trace floors at one carries a real path and should show a large\n");
+    mmgr_line_put(platform_line_out(),
+                  "  count. A word it floors at two can only reach one bit by a carry cancelling,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and should show few or none. A disagreement means one of the two is wrong.\n");
 
     {
-        uint32_t block[BLOCK_WORDS];
+        embed_u32 block[BLOCK_WORDS];
         fill_block(block, VECTORS[0].header_hex);
         cudaMemcpy(device_base, block, sizeof(block), cudaMemcpyHostToDevice);
 
-        printf("\n  %-14s %8s %10s %14s %12s\n", "difference in", "word", "trace", "counted", "agrees");
-        printf("  %-14s %8s %10s %14s %12s\n", "--------------", "--------", "----------", "--------------",
-                    "------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "difference in", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "word", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "trace", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "counted", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "agrees", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         const char *named[4] = {"W0 merkle", "W1 time", "W2 nbits", "W3 nonce"};
         for (unsigned from = 0u; from < 4u; from += 1u)
@@ -477,25 +572,49 @@ int main(int argc, char **argv)
                 char trace_text[16];
                 if (reached[from][at] == 0)
                 {
-                    snprintf(trace_text, sizeof(trace_text), "%s", "untouched");
+                    {
+                        VerbaLinea text_line = mmgr_line_over(trace_text, sizeof(trace_text));
+                        mmgr_line_put(&text_line, "untouched");
+                        (void)mmgr_line_finish(&text_line);
+                    }
                 }
                 else if (floored == 33u)
                 {
-                    snprintf(trace_text, sizeof(trace_text), "%s", "cancels");
+                    {
+                        VerbaLinea text_line = mmgr_line_over(trace_text, sizeof(trace_text));
+                        mmgr_line_put(&text_line, "cancels");
+                        (void)mmgr_line_finish(&text_line);
+                    }
                 }
                 else
                 {
-                    snprintf(trace_text, sizeof(trace_text), "%u", floored);
+                    {
+                        VerbaLinea text_line = mmgr_line_over(trace_text, sizeof(trace_text));
+                        mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(floored), 1u);
+                        (void)mmgr_line_finish(&text_line);
+                    }
                 }
-                printf("  %-14s %8u %10s %14u %12s\n", named[from], at, trace_text, counts[at],
-                            (agrees != 0) ? "yes" : "NO");
+                mmgr_line_put(platform_line_out(), "  ");
+                mmgr_line_put_columns(platform_line_out(), named[from], 14u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(at), 8u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), trace_text, 10u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(counts[at]), 14u);
+                mmgr_line_put(platform_line_out(), " ");
+                mmgr_line_put_right(platform_line_out(), (agrees != 0) ? "yes" : "NO", 12u);
+                mmgr_line_put(platform_line_out(), "\n");
             }
         }
 
-        printf("\n  Every row agreeing means the trace is the law and the sampling was only\n");
-        printf("  ever reading it through carries. The deepest one-bit path a miner can reach\n");
-        printf("  is then a fact about which header word is moved, not about how many nonces\n");
-        printf("  are tried.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Every row agreeing means the trace is the law and the sampling was only\n");
+        mmgr_line_put(platform_line_out(),
+                      "  ever reading it through carries. The deepest one-bit path a miner can reach\n");
+        mmgr_line_put(platform_line_out(),
+                      "  is then a fact about which header word is moved, not about how many nonces\n");
+        mmgr_line_put(platform_line_out(), "  are tried.\n");
     }
 
     cudaFree(device_base);
@@ -515,15 +634,41 @@ int main(int argc, char **argv)
     const double pairs = (double)nonces * 32.0;
     const double by_chance = pairs * (33.0 / 4294967296.0);
 
-    printf("\n  How often each word comes out at one bit or fewer\n");
-    printf("\n  Pairs per word: %.0f. Chance alone gives %.3f such words, since 33 of the\n", pairs, by_chance);
-    printf("  2^32 possible differences weigh zero or one. A count near that is no path; a\n");
-    printf("  count far above it is a difference the schedule is carrying instead of mixing.\n");
-    printf("\n  Only words beating chance by tenfold are listed, plus every word up to 27.\n");
+    mmgr_line_put(platform_line_out(), "\n  How often each word comes out at one bit or fewer\n");
+    mmgr_line_put(platform_line_out(), "\n  Pairs per word: ");
+    mmgr_line_fixed(platform_line_out(), (double)(pairs), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ". Chance alone gives ");
+    mmgr_line_fixed(platform_line_out(), (double)(by_chance), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " such words, since 33 of the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  2^32 possible differences weigh zero or one. A count near that is no path; a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  count far above it is a difference the schedule is carrying instead of mixing.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Only words beating chance by tenfold are listed, plus every word up to 27.\n");
 
-    printf("\n  %6s %14s %14s %14s %12s\n", "word", "genesis", "125552", "invented", "vs chance");
-    printf("  %6s %14s %14s %14s %12s\n", "------", "--------------", "--------------", "--------------",
-                "------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "word", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "genesis", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "125552", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "invented", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "vs chance", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
     for (unsigned at = 0u; at < 64u; at += 1u)
     {
         const unsigned most = (per_word[0][at] > per_word[1][at]) ? per_word[0][at] : per_word[1][at];
@@ -533,13 +678,27 @@ int main(int argc, char **argv)
             continue;
         }
         const double ratio = (by_chance > 0.0) ? ((double)highest / by_chance) : 0.0;
-        printf("  %6u %14u %14u %14u %12.1fx\n", at, per_word[0][at], per_word[1][at], per_word[2][at], ratio);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(at), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(per_word[0][at]), 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(per_word[1][at]), 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(per_word[2][at]), 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(ratio), 1u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "x\n");
     }
 
-    printf("\n  bench_space read one bit through W27 with sixteen random words, at 131072\n");
-    printf("  pairs per word where chance gives 0.001 - so those were real. This asks the\n");
-    printf("  same question of a real block at a sample where chance gives a quarter, which\n");
-    printf("  is why it counts instead of minimising. A word only carries a path where its\n");
-    printf("  count stands clear of the chance figure printed above.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  bench_space read one bit through W27 with sixteen random words, at 131072\n");
+    mmgr_line_put(platform_line_out(),
+                  "  pairs per word where chance gives 0.001 - so those were real. This asks the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  same question of a real block at a sample where chance gives a quarter, which\n");
+    mmgr_line_put(platform_line_out(),
+                  "  is why it counts instead of minimising. A word only carries a path where its\n");
+    mmgr_line_put(platform_line_out(), "  count stands clear of the chance figure printed above.\n");
     return 0;
 }

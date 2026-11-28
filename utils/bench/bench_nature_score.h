@@ -17,9 +17,11 @@
 #ifndef BENCH_NATURE_SCORE_H
 #define BENCH_NATURE_SCORE_H
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
-#include <stdint.h>
+#include "verba_scribo/verba_linea.h"
 
 /**
  * @brief Collision entropy shortfall of a 256-bin distribution, in bits below flat.
@@ -30,7 +32,7 @@
  * @note The unbiased estimator. The naive sum of squared frequencies has an upward bias at sparsity,
  *       and would report grip that is not there.
  */
-static inline double bench_nature_shortfall(const uint64_t *counts, uint64_t total)
+static inline double bench_nature_shortfall(const embed_u64 *counts, embed_u64 total)
 {
     if (total < 2u)
     {
@@ -48,7 +50,7 @@ static inline double bench_nature_shortfall(const uint64_t *counts, uint64_t tot
     {
         return 8.0;
     }
-    return 8.0 + log2((double)(collisions / possible));
+    return 8.0 + (arith_log((double)(collisions / possible)) / arith_log(2.0));
 }
 
 /**
@@ -61,7 +63,7 @@ static inline double bench_nature_shortfall(const uint64_t *counts, uint64_t tot
  * @note Without replacement, matching both a shuffle and the live reading, where positions i and
  *       i+lag are distinct and never one member counted twice.
  */
-static inline double bench_nature_baseline(const uint64_t *marginal, uint64_t total, int additive)
+static inline double bench_nature_baseline(const embed_u64 *marginal, embed_u64 total, int additive)
 {
     const double count = (double)total;
     const double pairs = count * (count - 1.0);
@@ -92,7 +94,7 @@ static inline double bench_nature_baseline(const uint64_t *marginal, uint64_t to
     {
         collisions += spread[bin] * spread[bin];
     }
-    return (collisions > 0.0) ? (8.0 + log2(collisions)) : 8.0;
+    return (collisions > 0.0) ? (8.0 + (arith_log(collisions) / arith_log(2.0))) : 8.0;
 }
 
 #endif

@@ -20,10 +20,10 @@
 #ifndef BENCH_JOB_RING_H
 #define BENCH_JOB_RING_H
 
+#include "../../includes/platform/platform.h"
+#include "bench_load_limit.h"
 #include "embed_ticket_ring.h"
-
-#include <stdio.h>
-#include <stdlib.h>
+#include "verba_scribo/verba_linea.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -56,14 +56,14 @@ typedef struct
 {
     EmbedTicketRingSlot places[BENCH_JOBS_MAX]; /**< One EmbedTicketRingSlot to each job of the ring. */
     EmbedTicketRing ring;                       /**< The ring over the EmbedTicketRingSlot array. */
-    EmbedTurnstiles turnstiles;                /**< The turnstiles of each grant, push and pop. */
-    BenchJob jobs[BENCH_JOBS_MAX];             /**< The job of each EmbedTicketRingSlot. */
-    embed_word epoch;                          /**< The epoch of each stamp of the run. */
-    embed_word first_ticket;                   /**< The ticket of the first job of the run. */
-    embed_word next_ticket;                    /**< The ticket of the first job of the next run. */
-    unsigned job_count;                        /**< The jobs of the run. */
-    embed_atomic_u32 taken;                    /**< The tickets that the workers took. */
-    embed_atomic_u32 refused;                  /**< The pops that the ring refused. */
+    EmbedTurnstiles turnstiles;                 /**< The turnstiles of each grant, push and pop. */
+    BenchJob jobs[BENCH_JOBS_MAX];              /**< The job of each EmbedTicketRingSlot. */
+    embed_word epoch;                           /**< The epoch of each stamp of the run. */
+    embed_word first_ticket;                    /**< The ticket of the first job of the run. */
+    embed_word next_ticket;                     /**< The ticket of the first job of the next run. */
+    unsigned job_count;                         /**< The jobs of the run. */
+    embed_atomic_u32 taken;                     /**< The tickets that the workers took. */
+    embed_atomic_u32 refused;                   /**< The pops that the ring refused. */
 } BenchJobRing;
 
 /** @brief The one job ring of the bench. */
@@ -83,10 +83,11 @@ static inline embed_word bench_job_stamp(embed_word ticket)
 /** @brief The work of one worker: each ticket that it takes popped inside a pass, and the job of the pop run. */
 static inline void bench_jobs_worked(void)
 {
+    bench_lower_priority();
     BenchJobRing *const run = &s_bench_job_ring;
     embed_word found = 0u;
     // Explicit cast carries the address of a local of this worker as the place that its passes enter at
-    const embed_atomic_uptr_value worker = (embed_atomic_uptr_value)(uintptr_t)&found;
+    const embed_atomic_uptr_value worker = (embed_atomic_uptr_value)(embed_word)&found;
 
     for (;;)
     {
@@ -119,8 +120,15 @@ static inline void bench_jobs_worked(void)
  */
 static inline void bench_jobs_refused(const char *reason)
 {
-    fprintf(stderr, "bench_jobs_run: %s\n", reason);
-    exit(1);
+    {
+        char error_text[512];
+        VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+        mmgr_line_put(&error_line, "bench_jobs_run: ");
+        mmgr_line_put(&error_line, reason);
+        mmgr_line_put(&error_line, "\n");
+        platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+    }
+    platform_process_ended(1);
 }
 
 /**
@@ -137,7 +145,7 @@ static inline void bench_jobs_run(BenchShare share, void *context, unsigned jobs
     BenchJobRing *const run = &s_bench_job_ring;
     embed_word found = 0u;
     // Explicit cast carries the address of a local of the grantor as the place that its passes enter at
-    const embed_atomic_uptr_value grantor = (embed_atomic_uptr_value)(uintptr_t)&found;
+    const embed_atomic_uptr_value grantor = (embed_atomic_uptr_value)(embed_word)&found;
 
     if ((jobs == 0u) || (jobs > BENCH_JOBS_MAX))
     {

@@ -30,14 +30,15 @@
  *       0.9213.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "bench_load_limit.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 #include "bench_job_ring.h"
 
@@ -59,7 +60,7 @@ const size_t SAMPLE_CAP = 2000000u;
  * @note The unbiased estimator. The naive sum of squared frequencies has an upward bias, and would
  *       report grip that is not there.
  */
-double shortfall_of(const uint64_t *counts, uint64_t total)
+double shortfall_of(const embed_u64 *counts, embed_u64 total)
 {
     if (total < 2u)
     {
@@ -77,7 +78,7 @@ double shortfall_of(const uint64_t *counts, uint64_t total)
     {
         return 8.0;
     }
-    return 8.0 + log2((double)(collisions / possible));
+    return 8.0 + (arith_log((double)(collisions / possible)) / arith_log(2.0));
 }
 
 /**
@@ -92,7 +93,7 @@ double shortfall_of(const uint64_t *counts, uint64_t total)
  *       is exact, identical at every lag, and carries no seed. That is better than one shuffle, which
  *       carries the noise of its draw.
  */
-double baseline_of(const uint64_t *marginal, uint64_t total, int additive)
+double baseline_of(const embed_u64 *marginal, embed_u64 total, int additive)
 {
     // Without replacement, as a shuffle actually draws, and as the live reading does too. Positions
     // i and i+lag are distinct. Thus the pair is two distinct members of the multiset, and never one
@@ -132,7 +133,7 @@ double baseline_of(const uint64_t *marginal, uint64_t total, int additive)
     {
         collisions += spread[bin] * spread[bin];
     }
-    return (collisions > 0.0) ? (8.0 + log2(collisions)) : 8.0;
+    return (collisions > 0.0) ? (8.0 + (arith_log(collisions) / arith_log(2.0))) : 8.0;
 }
 
 /** @brief How the code takes the nonce out of the digest byte, or not. */
@@ -166,7 +167,7 @@ enum Removal
  */
 size_t digest_stream(unsigned char *out, size_t length, Removal removal, unsigned rounds, unsigned word)
 {
-    const uint8_t header[BITCOIN_HEADER_BYTES] = {
+    const embed_u8 header[BITCOIN_HEADER_BYTES] = {
         0x01, 0x00, 0x00, 0x00, 0x81, 0xcd, 0x02, 0xab, 0x7e, 0x56, 0x9e, 0x8b, 0xcd, 0x93, 0x17, 0xe2,
         0xfe, 0x99, 0xf2, 0xde, 0x44, 0xd4, 0x9a, 0xb2, 0xb8, 0x85, 0x1b, 0xa4, 0xa3, 0x08, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0xe3, 0x20, 0xb6, 0xc2, 0xff, 0xfc, 0x8d, 0x75, 0x04, 0x23, 0xdb, 0x8b,
@@ -176,23 +177,23 @@ size_t digest_stream(unsigned char *out, size_t length, Removal removal, unsigne
     Sha256State midstate;
     sha256_header_midstate(&midstate, header);
 
-    const uint32_t merkle_tail = ((uint32_t)header[64] << 24) | ((uint32_t)header[65] << 16) |
-                                 ((uint32_t)header[66] << 8) | (uint32_t)header[67];
-    const uint32_t ntime = ((uint32_t)header[68] << 24) | ((uint32_t)header[69] << 16) | ((uint32_t)header[70] << 8) |
-                           (uint32_t)header[71];
-    const uint32_t nbits = ((uint32_t)header[72] << 24) | ((uint32_t)header[73] << 16) | ((uint32_t)header[74] << 8) |
-                           (uint32_t)header[75];
+    const embed_u32 merkle_tail = ((embed_u32)header[64] << 24) | ((embed_u32)header[65] << 16) |
+                                  ((embed_u32)header[66] << 8) | (embed_u32)header[67];
+    const embed_u32 ntime = ((embed_u32)header[68] << 24) | ((embed_u32)header[69] << 16) |
+                            ((embed_u32)header[70] << 8) | (embed_u32)header[71];
+    const embed_u32 nbits = ((embed_u32)header[72] << 24) | ((embed_u32)header[73] << 16) |
+                            ((embed_u32)header[74] << 8) | (embed_u32)header[75];
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = length, .val = 0);
     for (size_t nonce = 0u; nonce < length; nonce += 1u)
     {
-        uint32_t block[SHA256_BLOCK_WORDS];
+        embed_u32 block[SHA256_BLOCK_WORDS];
         Sha256State first = midstate;
 
         block[0] = merkle_tail;
         block[1] = ntime;
         block[2] = nbits;
-        const uint32_t value = (uint32_t)nonce;
+        const embed_u32 value = (embed_u32)nonce;
         block[3] = ((value & 0x000000ffu) << 24) | ((value & 0x0000ff00u) << 8) | ((value & 0x00ff0000u) >> 8) |
                    ((value & 0xff000000u) >> 24);
         block[4] = 0x80000000u;
@@ -279,15 +280,15 @@ struct LagShares
  */
 Reading sweep(const unsigned char *seats, size_t length, unsigned workers)
 {
-    uint64_t marginal[256];
+    embed_u64 marginal[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
     for (size_t at = 0u; at < length; at += 1u)
     {
         marginal[seats[at]] += 1u;
     }
 
-    const double xor_baseline = baseline_of(marginal, (uint64_t)length, 0);
-    const double add_baseline = baseline_of(marginal, (uint64_t)length, 1);
+    const double xor_baseline = baseline_of(marginal, (embed_u64)length, 0);
+    const double add_baseline = baseline_of(marginal, (embed_u64)length, 1);
 
     double by_xor[LAG_LIMIT + 1u] = {0.0};
     double by_add[LAG_LIMIT + 1u] = {0.0};
@@ -305,8 +306,8 @@ Reading sweep(const unsigned char *seats, size_t length, unsigned workers)
                 {
                     break;
                 }
-                uint64_t xor_counts[256];
-                uint64_t add_counts[256];
+                embed_u64 xor_counts[256];
+                embed_u64 add_counts[256];
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = xor_counts, .bytes = sizeof(xor_counts), .val = 0);
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = add_counts, .bytes = sizeof(add_counts), .val = 0);
 
@@ -317,8 +318,8 @@ Reading sweep(const unsigned char *seats, size_t length, unsigned workers)
                     add_counts[(unsigned char)(seats[at] - seats[at + lag])] += 1u;
                 }
 
-                lag_shares->by_xor[lag] = shortfall_of(xor_counts, (uint64_t)pairs) - lag_shares->xor_baseline;
-                lag_shares->by_add[lag] = shortfall_of(add_counts, (uint64_t)pairs) - lag_shares->add_baseline;
+                lag_shares->by_xor[lag] = shortfall_of(xor_counts, (embed_u64)pairs) - lag_shares->xor_baseline;
+                lag_shares->by_add[lag] = shortfall_of(add_counts, (embed_u64)pairs) - lag_shares->add_baseline;
             }
         },
         &shares, hands, hands);
@@ -346,7 +347,7 @@ size_t built_control(unsigned char *out, int additive, size_t length, unsigned p
     size_t made = 0u;
 
     unsigned char block[64];
-    uint32_t state = 20260908u;
+    embed_u32 state = 20260908u;
     for (unsigned at = 0u; at < period; at += 1u)
     {
         state = (state * 1103515245u) + 12345u;
@@ -375,25 +376,61 @@ unsigned char g_mixed[SAMPLE_CAP];
 
 } // namespace
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
     bench_lower_priority();
     const unsigned workers = bench_worker_count(0u);
 
-    printf("================================================================================\n");
-    printf("  Which linear language has grip on natural data, over every lag to %u\n", LAG_LIMIT);
-    printf("================================================================================\n");
-    printf("\n  Grip is bits of structure a language sees at some lag beyond what the alphabet\n");
-    printf("  alone accounts for. The baseline is exact: for a shuffle every lag gives the\n");
-    printf("  difference of two independent draws from the marginal, which is that marginal\n");
-    printf("  convolved with itself and needs no seed and no sampling.\n");
-    printf("\n  The lag is swept instead of picked. Six hand-chosen lags was the first attempt\n");
-    printf("  and fixing a scale is the defect the symbol-width posit exists to prevent.\n");
-    printf("\n  Bytes per corpus: %zu. Threads: %u.\n", SAMPLE_CAP, workers);
+    mmgr_line_put(platform_line_out(),
+                  "================================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Which linear language has grip on natural data, over every lag to ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(LAG_LIMIT), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(),
+                  "================================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Grip is bits of structure a language sees at some lag beyond what the alphabet\n");
+    mmgr_line_put(platform_line_out(),
+                  "  alone accounts for. The baseline is exact: for a shuffle every lag gives the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  difference of two independent draws from the marginal, which is that marginal\n");
+    mmgr_line_put(platform_line_out(), "  convolved with itself and needs no seed and no sampling.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The lag is swept instead of picked. Six hand-chosen lags was the first attempt\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and fixing a scale is the defect the symbol-width posit exists to prevent.\n");
+    mmgr_line_put(platform_line_out(), "\n  Bytes per corpus: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(SAMPLE_CAP), 1u);
+    mmgr_line_put(platform_line_out(), ". Threads: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(workers), 1u);
+    mmgr_line_put(platform_line_out(), ".\n");
 
-    printf("\n  %-34s %10s %10s %8s %8s %8s\n", "corpus", "xor", "add", "xor lag", "add lag", "which");
-    printf("  %-34s %10s %10s %8s %8s %8s\n", "----------------------------------", "----------", "----------",
-           "--------", "--------", "--------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "corpus", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "xor", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "add", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "xor lag", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "add lag", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "which", 8u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------------------", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     // -------------------------------------------------------------------------------------
     // Does the analytic baseline actually equal a shuffle?
@@ -408,10 +445,25 @@ int main(int argc, char **argv)
     // measures that "ought to". The method here checks a null, and does not reason about it.
     // -------------------------------------------------------------------------------------
     {
-        printf("\n  Checking the analytic baseline against an actual shuffle\n");
-        printf("\n  %-28s %14s %14s %14s\n", "sequence", "mean diff", "spread", "in sigma");
-        printf("  %-28s %14s %14s %14s\n", "----------------------------", "--------------", "--------------",
-               "--------------");
+        mmgr_line_put(platform_line_out(), "\n  Checking the analytic baseline against an actual shuffle\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "sequence", 28u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "mean diff", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "spread", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "in sigma", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "----------------------------", 28u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (int which = 0; which < 2; which += 1)
         {
@@ -427,7 +479,7 @@ int main(int argc, char **argv)
                 }
             }
 
-            uint64_t marginal[256];
+            embed_u64 marginal[256];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
             for (size_t at = 0u; at < body_size; at += 1u)
             {
@@ -446,18 +498,18 @@ int main(int argc, char **argv)
                 unsigned char *const mixed = g_mixed;
                 const size_t mixed_size = body_size;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mixed, .src = body, .bytes = body_size);
-                uint32_t state = 20260908u + (draw * 7919u);
+                embed_u32 state = 20260908u + (draw * 7919u);
                 for (size_t at = mixed_size - 1u; at > 0u; at -= 1u)
                 {
                     state = (state * 1103515245u) + 12345u;
-                    const size_t swap = (size_t)((state >> 8) % (uint32_t)(at + 1u));
+                    const size_t swap = (size_t)((state >> 8) % (embed_u32)(at + 1u));
                     const unsigned char keep = mixed[at];
                     mixed[at] = mixed[swap];
                     mixed[swap] = keep;
                 }
 
-                uint64_t xor_counts[256];
-                uint64_t add_counts[256];
+                embed_u64 xor_counts[256];
+                embed_u64 add_counts[256];
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = xor_counts, .bytes = sizeof(xor_counts), .val = 0);
                 EMBED_CALL(memor.set, MemoriaCfg, .dst = add_counts, .bytes = sizeof(add_counts), .val = 0);
                 const size_t pairs = mixed_size - 1u;
@@ -468,9 +520,9 @@ int main(int argc, char **argv)
                 }
 
                 const double xor_gap =
-                    shortfall_of(xor_counts, (uint64_t)pairs) - baseline_of(marginal, (uint64_t)body_size, 0);
+                    shortfall_of(xor_counts, (embed_u64)pairs) - baseline_of(marginal, (embed_u64)body_size, 0);
                 const double add_gap =
-                    shortfall_of(add_counts, (uint64_t)pairs) - baseline_of(marginal, (uint64_t)body_size, 1);
+                    shortfall_of(add_counts, (embed_u64)pairs) - baseline_of(marginal, (embed_u64)body_size, 1);
                 differential[draw] = add_gap - xor_gap;
                 mean_differential += differential[draw];
             }
@@ -482,20 +534,32 @@ int main(int argc, char **argv)
                 const double offset = differential[draw] - mean_differential;
                 square_sum += offset * offset;
             }
-            const double spread = sqrt(square_sum / (double)draws);
+            const double spread = arith_root(square_sum / (double)draws);
 
             // The conclusion downstream is a comparison between the two languages, a baseline
             // error only bends it where the error differs between them. A shared error cancels out
             // of the difference and is harmless however large it is; a differential one does not.
-            printf("  %-28s %14.6f %14.6f %14.2f\n", (which == 0) ? "16 byte values" : "26 byte values",
-                   mean_differential, spread, (spread > 0.0) ? (mean_differential / spread) : 0.0);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), (which == 0) ? "16 byte values" : "26 byte values", 28u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(mean_differential), 6u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(spread), 6u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)((spread > 0.0) ? (mean_differential / spread) : 0.0), 2u, 14u,
+                            EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
-        printf("\n  The first two columns are what a shuffled sequence reads against the\n");
-        printf("  analytic baseline, per language, and both should be zero because a shuffle\n");
-        printf("  has no arrangement. The third is the one that matters: the conclusion is a\n");
-        printf("  comparison between the languages, a shared error cancels out of it and\n");
-        printf("  only a differential error bends it. Read the third column against the\n");
-        printf("  add-minus-xor gaps below, which run from about 0.04 to 0.16 bits.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The first two columns are what a shuffled sequence reads against the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  analytic baseline, per language, and both should be zero because a shuffle\n");
+        mmgr_line_put(platform_line_out(),
+                      "  has no arrangement. The third is the one that matters: the conclusion is a\n");
+        mmgr_line_put(platform_line_out(),
+                      "  comparison between the languages, a shared error cancels out of it and\n");
+        mmgr_line_put(platform_line_out(), "  only a differential error bends it. Read the third column against the\n");
+        mmgr_line_put(platform_line_out(), "  add-minus-xor gaps below, which run from about 0.04 to 0.16 bits.\n");
     }
 
     // The two built controls first. Every row below them is readable only if they behave.
@@ -519,15 +583,15 @@ int main(int argc, char **argv)
         unsigned char *const made = g_stream;
         const size_t made_size = built_control(made, additive, SAMPLE_CAP, designed);
 
-        uint64_t marginal[256];
+        embed_u64 marginal[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
         for (size_t at = 0u; at < made_size; at += 1u)
         {
             marginal[made[at]] += 1u;
         }
 
-        uint64_t xor_counts[256];
-        uint64_t add_counts[256];
+        embed_u64 xor_counts[256];
+        embed_u64 add_counts[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = xor_counts, .bytes = sizeof(xor_counts), .val = 0);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = add_counts, .bytes = sizeof(add_counts), .val = 0);
         const size_t pairs = made_size - designed;
@@ -537,12 +601,26 @@ int main(int argc, char **argv)
             add_counts[(unsigned char)(made[at] - made[at + designed])] += 1u;
         }
 
-        const double at_xor = shortfall_of(xor_counts, (uint64_t)pairs) - baseline_of(marginal, (uint64_t)made_size, 0);
-        const double at_add = shortfall_of(add_counts, (uint64_t)pairs) - baseline_of(marginal, (uint64_t)made_size, 1);
+        const double at_xor =
+            shortfall_of(xor_counts, (embed_u64)pairs) - baseline_of(marginal, (embed_u64)made_size, 0);
+        const double at_add =
+            shortfall_of(add_counts, (embed_u64)pairs) - baseline_of(marginal, (embed_u64)made_size, 1);
 
-        printf("  %-34s %10.4f %10.4f %8u %8u %8s\n",
-               (additive != 0) ? "[built] add at its own lag" : "[built] xor at its own lag", at_xor, at_add, designed,
-               designed, (at_xor > (at_add + 0.02)) ? "xor" : ((at_add > (at_xor + 0.02)) ? "add" : "level"));
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(),
+                              (additive != 0) ? "[built] add at its own lag" : "[built] xor at its own lag", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(at_xor), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(at_add), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(designed), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(designed), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(),
+                            (at_xor > (at_add + 0.02)) ? "xor" : ((at_add > (at_xor + 0.02)) ? "add" : "level"), 8u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // SHA256d against its own nonce, raw, and with the nonce taken back out in each language. A
@@ -556,11 +634,23 @@ int main(int argc, char **argv)
         {
             const size_t stream_size = digest_stream(g_stream, SAMPLE_CAP, removals[which], 64u, 7u);
             const Reading found = sweep(g_stream, stream_size, workers);
-            printf("  %-34s %10.4f %10.4f %8u %8u %8s\n", names[which], found.best_xor, found.best_add, found.xor_lag,
-                   found.add_lag,
-                   (found.best_xor > (found.best_add + 0.02))
-                       ? "xor"
-                       : ((found.best_add > (found.best_xor + 0.02)) ? "add" : "level"));
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), names[which], 34u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(found.best_xor), 4u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(found.best_add), 4u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(found.xor_lag), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(found.add_lag), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(),
+                                (found.best_xor > (found.best_add + 0.02))
+                                    ? "xor"
+                                    : ((found.best_add > (found.best_xor + 0.02)) ? "add" : "level"),
+                                8u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         // Unwound, to find the round where the grip disappears. At the full function, everything
@@ -593,40 +683,70 @@ int main(int argc, char **argv)
                 }
             }
             char label[44];
-            snprintf(label, sizeof(label), "[sha] unwound to %2u rounds, w%u", rounds, best_word);
-            printf("  %-34s %10.4f %10.4f %8u %8u %8s\n", label, best.best_xor, best.best_add, best.xor_lag,
-                   best.add_lag,
-                   (best.best_xor > (best.best_add + 0.02))
-                       ? "xor"
-                       : ((best.best_add > (best.best_xor + 0.02)) ? "add" : "level"));
+            {
+                VerbaLinea text_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&text_line, "[sha] unwound to ");
+                mmgr_line_decimal_columns(&text_line, (embed_u64)(unsigned)(rounds), 2u);
+                mmgr_line_put(&text_line, " rounds, w");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(best_word), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), label, 34u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(best.best_xor), 4u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(best.best_add), 4u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(best.xor_lag), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(best.add_lag), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(),
+                                (best.best_xor > (best.best_add + 0.02))
+                                    ? "xor"
+                                    : ((best.best_add > (best.best_xor + 0.02)) ? "add" : "level"),
+                                8u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
         unsigned char *const mixed = g_mixed;
         const size_t mixed_size = digest_stream(mixed, SAMPLE_CAP, REMOVAL_NONE, 64u, 7u);
-        uint32_t state = 20260908u;
+        embed_u32 state = 20260908u;
         for (size_t at = mixed_size - 1u; at > 0u; at -= 1u)
         {
             state = (state * 1103515245u) + 12345u;
-            const size_t swap = (size_t)((state >> 8) % (uint32_t)(at + 1u));
+            const size_t swap = (size_t)((state >> 8) % (embed_u32)(at + 1u));
             const unsigned char keep = mixed[at];
             mixed[at] = mixed[swap];
             mixed[swap] = keep;
         }
         const Reading shuffled = sweep(mixed, mixed_size, workers);
-        printf("  %-34s %10.4f %10.4f %8u %8u %8s\n", "[sha] the same bytes shuffled", shuffled.best_xor,
-               shuffled.best_add, shuffled.xor_lag, shuffled.add_lag, "floor");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "[sha] the same bytes shuffled", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(shuffled.best_xor), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(shuffled.best_add), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(shuffled.xor_lag), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(shuffled.add_lag), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "floor", 8u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     for (int at = 1; at < argc; at += 1)
     {
-        FILE *const handle = fopen(argv[at], "rb");
+        PlatformFile *const handle = platform_file_open(argv[at], "rb");
         if (handle == nullptr)
         {
             continue;
         }
         unsigned char *const body = g_stream;
-        const size_t read = fread(body, 1u, SAMPLE_CAP, handle);
-        fclose(handle);
+        const size_t read = platform_file_read_items(body, 1u, SAMPLE_CAP, handle);
+        platform_file_close(handle);
         if (read < 100000u)
         {
             continue;
@@ -647,28 +767,59 @@ int main(int argc, char **argv)
         const int shown = (int)((kept < 34u) ? kept : 34u);
 
         const Reading found = sweep(body, read, workers);
-        printf("  %-34.*s %10.4f %10.4f %8u %8u %8s\n", shown, label, found.best_xor, found.best_add, found.xor_lag,
-               found.add_lag,
-               (found.best_xor > (found.best_add + 0.02))
-                   ? "xor"
-                   : ((found.best_add > (found.best_xor + 0.02)) ? "add" : "level"));
+        mmgr_line_put(platform_line_out(), "  ");
+        {
+            char piece_1[64];
+            VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+            mmgr_line_put_max(&piece_1_line, label, (size_t)(shown));
+            (void)mmgr_line_finish(&piece_1_line);
+            mmgr_line_put_columns(platform_line_out(), piece_1, 34u);
+        }
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(found.best_xor), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(found.best_add), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(found.xor_lag), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(found.add_lag), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(),
+                            (found.best_xor > (found.best_add + 0.02))
+                                ? "xor"
+                                : ((found.best_add > (found.best_xor + 0.02)) ? "add" : "level"),
+                            8u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  The two built rows must come out lopsided in opposite directions. If they do\n");
-    printf("  not, this instrument is measuring neither language and no row below them means\n");
-    printf("  anything. That is not a formality: the first version of this test failed on\n");
-    printf("  three separate controls and its natural rows looked entirely plausible.\n");
-    printf("\n  The two are lopsided by different amounts, 2.19 bits against 3.84, and that is\n");
-    printf("  not a tilt in the statistic. Each control saturates its own ceiling exactly. A\n");
-    printf("  grip cannot exceed eight bits less that corpus's own baseline, and the two\n");
-    printf("  controls have different alphabets: the exclusive-or one uses 16 byte values and\n");
-    printf("  carries a baseline of 2.4594, so its ceiling is 5.5406 and it reads 5.5406; the\n");
-    printf("  additive one walks all 256 values, carries a baseline of zero, so its ceiling is\n");
-    printf("  8.0000 and it reads 8.0000.\n");
-    printf("\n  Expecting two differently built objects to give equal magnitudes was the error,\n");
-    printf("  and it was alphabet size read as instrument bias - the same confound this tool\n");
-    printf("  had already been corrected for twice. These are entropy differences over\n");
-    printf("  distributions with different supports. What is calibrated is each against its\n");
-    printf("  own ceiling, and both are exact, so the natural magnitudes below are readable.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The two built rows must come out lopsided in opposite directions. If they do\n");
+    mmgr_line_put(platform_line_out(),
+                  "  not, this instrument is measuring neither language and no row below them means\n");
+    mmgr_line_put(platform_line_out(),
+                  "  anything. That is not a formality: the first version of this test failed on\n");
+    mmgr_line_put(platform_line_out(), "  three separate controls and its natural rows looked entirely plausible.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The two are lopsided by different amounts, 2.19 bits against 3.84, and that is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  not a tilt in the statistic. Each control saturates its own ceiling exactly. A\n");
+    mmgr_line_put(platform_line_out(),
+                  "  grip cannot exceed eight bits less that corpus's own baseline, and the two\n");
+    mmgr_line_put(platform_line_out(),
+                  "  controls have different alphabets: the exclusive-or one uses 16 byte values and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  carries a baseline of 2.4594, so its ceiling is 5.5406 and it reads 5.5406; the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  additive one walks all 256 values, carries a baseline of zero, so its ceiling is\n");
+    mmgr_line_put(platform_line_out(), "  8.0000 and it reads 8.0000.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Expecting two differently built objects to give equal magnitudes was the error,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and it was alphabet size read as instrument bias - the same confound this tool\n");
+    mmgr_line_put(platform_line_out(), "  had already been corrected for twice. These are entropy differences over\n");
+    mmgr_line_put(platform_line_out(),
+                  "  distributions with different supports. What is calibrated is each against its\n");
+    mmgr_line_put(platform_line_out(),
+                  "  own ceiling, and both are exact, so the natural magnitudes below are readable.\n");
     return 0;
 }

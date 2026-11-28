@@ -15,12 +15,13 @@
  *       quantity. The two differ wherever the survivor rate of the anchor differs between arms.
  */
 
+#include "../../includes/platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <stdio.h>
-#include <string>
 
 namespace
 {
@@ -31,31 +32,32 @@ const char *const GENESIS_HEADER =
     "2c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a29ab5f49ffff001d1dac2b7c";
 
 /** @brief Turns a hex header into bytes. */
-void bytes_of(const char *hex, uint8_t *header)
+void bytes_of(const char *hex, embed_u8 *header)
 {
     for (unsigned at = 0u; at < 80u; at += 1u)
     {
         char pair[3] = {hex[at * 2u], hex[(at * 2u) + 1u], '\0'};
-        header[at] = (uint8_t)strtoul(pair, nullptr, 16);
+        header[at] = (embed_u8)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = pair, .base = 16u);
     }
 }
 
 /** @brief Reads four header bytes as one big-endian word. */
-uint32_t word_at(const uint8_t *header, unsigned offset)
+embed_u32 word_at(const embed_u8 *header, unsigned offset)
 {
-    return ((uint32_t)header[offset] << 24) | ((uint32_t)header[offset + 1u] << 16) |
-           ((uint32_t)header[offset + 2u] << 8) | (uint32_t)header[offset + 3u];
+    return ((embed_u32)header[offset] << 24) | ((embed_u32)header[offset + 1u] << 16) |
+           ((embed_u32)header[offset + 2u] << 8) | (embed_u32)header[offset + 3u];
 }
 
 } // namespace
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
-    const unsigned scan_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 22u;
-    const uint32_t count = (uint32_t)1u << scan_bits;
-    const double difficulty = (argc > 2) ? atof(argv[2]) : 1.0;
+    const unsigned scan_bits =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 22u;
+    const embed_u32 count = (embed_u32)1u << scan_bits;
+    const double difficulty = (argc > 2) ? EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[2]) : 1.0;
 
-    uint8_t header[80];
+    embed_u8 header[80];
     bytes_of(GENESIS_HEADER, header);
 
     Sha256ScanRequest request;
@@ -69,54 +71,65 @@ int main(int argc, char **argv)
     request.abandon = nullptr;
     sha256_share_target_from_difficulty(request.share_target, difficulty);
 
-    printf("================================================================\n");
-    printf("  The hoisted scan against the conventional one\n");
-    printf("================================================================\n");
-    printf("\n  Two exact savings, spent for the first time. The nonce is message word three\n");
-    printf("  and W[at] draws on at-16, at-15, at-7 and at-2, so the first eighteen schedule\n");
-    printf("  words and the first three rounds of the first block are the same for every\n");
-    printf("  nonce and are hoisted out of the loop. And the round moves e to f to g to h, so\n");
-    printf("  the anchor word is the e of sixty-one rounds and the last three rounds of the\n");
-    printf("  second block cannot change it and are not run.\n");
-    printf("\n  Scanning 2^%u nonces at difficulty %.4f.\n", scan_bits, difficulty);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The hoisted scan against the conventional one\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Two exact savings, spent for the first time. The nonce is message word three\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and W[at] draws on at-16, at-15, at-7 and at-2, so the first eighteen schedule\n");
+    mmgr_line_put(platform_line_out(),
+                  "  words and the first three rounds of the first block are the same for every\n");
+    mmgr_line_put(platform_line_out(),
+                  "  nonce and are hoisted out of the loop. And the round moves e to f to g to h, so\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the anchor word is the e of sixty-one rounds and the last three rounds of the\n");
+    mmgr_line_put(platform_line_out(), "  second block cannot change it and are not run.\n");
+    mmgr_line_put(platform_line_out(), "\n  Scanning 2^");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(scan_bits), 1u);
+    mmgr_line_put(platform_line_out(), " nonces at difficulty ");
+    mmgr_line_fixed(platform_line_out(), (double)(difficulty), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ".\n");
 
     // Check the shortcut against the full arithmetic on every nonce. A scan that finds no survivor
     // does not test it. An anchor survives about once in four billion nonces. Thus an agreement of
     // two arms on a range with no share says nothing about whether the shortcut is right.
-    printf("\n  The shortcut against the full arithmetic, on every nonce\n");
-    printf("\n  An anchor survives about once in 2^32 nonces, a scan that finds none has\n");
-    printf("  not exercised the shortcut. This compares the anchor word itself against word\n");
-    printf("  seven of the fully computed digest, nonce by nonce.\n");
+    mmgr_line_put(platform_line_out(), "\n  The shortcut against the full arithmetic, on every nonce\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  An anchor survives about once in 2^32 nonces, a scan that finds none has\n");
+    mmgr_line_put(platform_line_out(),
+                  "  not exercised the shortcut. This compares the anchor word itself against word\n");
+    mmgr_line_put(platform_line_out(), "  seven of the fully computed digest, nonce by nonce.\n");
 
     {
-        const uint32_t checked = (count < 200000u) ? count : 200000u;
-        uint32_t wrong = 0u;
-        uint32_t first_wrong = 0u;
+        const embed_u32 checked = (count < 200000u) ? count : 200000u;
+        embed_u32 wrong = 0u;
+        embed_u32 first_wrong = 0u;
 
-        for (uint32_t step = 0u; step < checked; step += 1u)
+        for (embed_u32 step = 0u; step < checked; step += 1u)
         {
-            const uint32_t nonce = request.nonce_start + step;
+            const embed_u32 nonce = request.nonce_start + step;
 
-            uint32_t message_block[SHA256_BLOCK_WORDS];
+            embed_u32 message_block[SHA256_BLOCK_WORDS];
             Sha256State first_pass = request.midstate;
             Sha256ScanRequest one = request;
             one.nonce_start = nonce;
             one.nonce_count = 1u;
 
             // The conventional route, in full, with nothing skipped.
-            uint8_t built[80];
+            embed_u8 built[80];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = built, .src = header, .bytes = sizeof(built));
-            built[76] = (uint8_t)(nonce & 0xffu);
-            built[77] = (uint8_t)((nonce >> 8) & 0xffu);
-            built[78] = (uint8_t)((nonce >> 16) & 0xffu);
-            built[79] = (uint8_t)((nonce >> 24) & 0xffu);
+            built[76] = (embed_u8)(nonce & 0xffu);
+            built[77] = (embed_u8)((nonce >> 8) & 0xffu);
+            built[78] = (embed_u8)((nonce >> 16) & 0xffu);
+            built[79] = (embed_u8)((nonce >> 24) & 0xffu);
 
-            uint8_t digest[32];
+            embed_u8 digest[32];
             sha256_double_hash(built, sizeof(built), digest);
-            const uint32_t truth = ((uint32_t)digest[28] << 24) | ((uint32_t)digest[29] << 16) |
-                                   ((uint32_t)digest[30] << 8) | (uint32_t)digest[31];
+            const embed_u32 truth = ((embed_u32)digest[28] << 24) | ((embed_u32)digest[29] << 16) |
+                                    ((embed_u32)digest[30] << 8) | (embed_u32)digest[31];
 
-            const uint32_t shortcut = sha256_anchor_word(&one, nonce);
+            const embed_u32 shortcut = sha256_anchor_word(&one, nonce);
             if (shortcut != truth)
             {
                 if (wrong == 0u)
@@ -129,20 +142,34 @@ int main(int argc, char **argv)
             (void)first_pass;
         }
 
-        printf("\n  %-40s %14u\n", "nonces checked against the full digest", checked);
-        printf("  %-40s %14u\n", "anchor words that disagreed", wrong);
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "nonces checked against the full digest", 40u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(checked), 14u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "anchor words that disagreed", 40u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(wrong), 14u);
+        mmgr_line_put(platform_line_out(), "\n");
         if (wrong != 0u)
         {
-            printf("  %-40s %14u\n", "first disagreeing nonce", first_wrong);
-            printf("\n  [!] the shortcut does not reproduce the digest, so it is wrong and\n");
-            printf("  nothing below this line is worth reading.\n");
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), "first disagreeing nonce", 40u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(first_wrong), 14u);
+            mmgr_line_put(platform_line_out(), "\n");
+            mmgr_line_put(platform_line_out(),
+                          "\n  [!] the shortcut does not reproduce the digest, so it is wrong and\n");
+            mmgr_line_put(platform_line_out(), "  nothing below this line is worth reading.\n");
             return 1;
         }
-        printf("\n  Every one matches, so the shortcut computes the same anchor word the long\n");
-        printf("  route does and the two savings are sound instead of merely fast.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Every one matches, so the shortcut computes the same anchor word the long\n");
+        mmgr_line_put(platform_line_out(), "  route does and the two savings are sound instead of merely fast.\n");
     }
 
-    printf("\n  Agreement of the two scans over the whole range\n");
+    mmgr_line_put(platform_line_out(), "\n  Agreement of the two scans over the whole range\n");
 
     Sha256ScanResult plain;
     Sha256ScanResult early;
@@ -176,47 +203,142 @@ int main(int argc, char **argv)
     const int same_evaluated = (plain.nonces_evaluated == early.nonces_evaluated) ? 1 : 0;
     const int same_survivors = (plain.anchors_survived == early.anchors_survived) ? 1 : 0;
 
-    printf("\n  %-30s %16s %16s %10s\n", "quantity", "conventional", "hoisted", "agrees");
-    printf("  %-30s %16s %16s %10s\n", "------------------------------", "----------------", "----------------",
-                "----------");
-    printf("  %-30s %16llu %16llu %10s\n", "nonces evaluated", (unsigned long long)plain.nonces_evaluated,
-                (unsigned long long)early.nonces_evaluated, (same_evaluated != 0) ? "yes" : "NO");
-    printf("  %-30s %16llu %16llu %10s\n", "anchors survived", (unsigned long long)plain.anchors_survived,
-                (unsigned long long)early.anchors_survived, (same_survivors != 0) ? "yes" : "NO");
-    printf("  %-30s %16d %16d %10s\n", "found a share", plain.found, early.found,
-                (same_found != 0) ? "yes" : "NO");
-    printf("  %-30s %16u %16u %10s\n", "winning nonce", plain.winning_nonce, early.winning_nonce,
-                (same_nonce != 0) ? "yes" : "NO");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "quantity", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "conventional", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "hoisted", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "agrees", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "------------------------------", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "nonces evaluated", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)plain.nonces_evaluated), 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)early.nonces_evaluated), 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), (same_evaluated != 0) ? "yes" : "NO", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "anchors survived", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)plain.anchors_survived), 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)early.anchors_survived), 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), (same_survivors != 0) ? "yes" : "NO", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "found a share", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    {
+        char piece_1[64];
+        VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+        mmgr_line_decimal_signed(&piece_1_line, (embed_i64)(int)(plain.found));
+        (void)mmgr_line_finish(&piece_1_line);
+        mmgr_line_put_right(platform_line_out(), piece_1, 16u);
+    }
+    mmgr_line_put(platform_line_out(), " ");
+    {
+        char piece_2[64];
+        VerbaLinea piece_2_line = mmgr_line_over(piece_2, sizeof(piece_2));
+        mmgr_line_decimal_signed(&piece_2_line, (embed_i64)(int)(early.found));
+        (void)mmgr_line_finish(&piece_2_line);
+        mmgr_line_put_right(platform_line_out(), piece_2, 16u);
+    }
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), (same_found != 0) ? "yes" : "NO", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "winning nonce", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(plain.winning_nonce), 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(early.winning_nonce), 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), (same_nonce != 0) ? "yes" : "NO", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     const int agrees = (same_found & same_nonce & same_evaluated & same_survivors);
     if (agrees == 0)
     {
-        printf("\n  [!] the arms disagree, so nothing below this line means anything and the\n");
-        printf("  hoisted arm must not be used. A saving that changes an answer is not a\n");
-        printf("  saving.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  [!] the arms disagree, so nothing below this line means anything and the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  hoisted arm must not be used. A saving that changes an answer is not a\n");
+        mmgr_line_put(platform_line_out(), "  saving.\n");
         return 1;
     }
-    printf("\n  Both arms agree on every quantity, including the survivor count, which is the\n");
-    printf("  one that would move first if the anchor shortcut were wrong.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Both arms agree on every quantity, including the survivor count, which is the\n");
+    mmgr_line_put(platform_line_out(), "  one that would move first if the anchor shortcut were wrong.\n");
 
-    printf("\n  Throughput and mean time to share\n");
-    printf("\n  %-30s %16s %16s %10s\n", "quantity", "conventional", "hoisted", "ratio");
-    printf("  %-30s %16s %16s %10s\n", "------------------------------", "----------------", "----------------",
-                "----------");
+    mmgr_line_put(platform_line_out(), "\n  Throughput and mean time to share\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "quantity", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "conventional", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "hoisted", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "ratio", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "------------------------------", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     const double plain_rate = (double)count / plain_seconds;
     const double early_rate = (double)count / early_seconds;
-    printf("  %-30s %16.3f %16.3f %10s\n", "seconds for the range", plain_seconds, early_seconds, "");
-    printf("  %-30s %16.3f %16.3f %9.3fx\n", "megahashes per second", plain_rate / 1000000.0,
-                early_rate / 1000000.0, early_rate / plain_rate);
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "seconds for the range", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(plain_seconds), 3u, 16u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(early_seconds), 3u, 16u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "megahashes per second", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(plain_rate / 1000000.0), 3u, 16u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(early_rate / 1000000.0), 3u, 16u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(early_rate / plain_rate), 3u, 9u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "x\n");
 
     // A pool pays on the mean time to a share. At difficulty d, a share wants 2^32 * d hashes on
     // average. Thus the rate of the arm turns straight into a wait time.
     const double wanted = 4294967296.0 * difficulty;
     const double plain_wait = wanted / plain_rate;
     const double early_wait = wanted / early_rate;
-    printf("  %-30s %16.2f %16.2f %9.3fx\n", "mean seconds to a share", plain_wait, early_wait,
-                plain_wait / early_wait);
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "mean seconds to a share", 30u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(plain_wait), 2u, 16u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(early_wait), 2u, 16u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(plain_wait / early_wait), 3u, 9u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "x\n");
 
     // The arm that the miner actually runs. btc_miner.cpp dispatches to sha256_scan_avx2, and
     // reaches the scalar arm only as a fallback. A scalar speedup is a result about a path that the
@@ -236,21 +358,42 @@ int main(int argc, char **argv)
         const double wide_rate = (double)count / wide_seconds;
         const int wide_agrees = ((wide.found == plain.found) && (wide.winning_nonce == plain.winning_nonce)) ? 1 : 0;
 
-        printf("\n  The arm the miner actually runs\n");
-        printf("\n  btc_miner dispatches to the eight-lane arm and reaches the scalar one only\n");
-        printf("  as a fallback, so the ratio above is about a path the miner does not take.\n");
-        printf("\n  %-30s %16.3f %16s %9.3fx\n", "eight-lane megahashes/sec", wide_rate / 1000000.0, "",
-                    wide_rate / plain_rate);
-        printf("  %-30s %16.2f %16s %10s\n", "  mean seconds to a share", wanted / wide_rate, "",
-                    (wide_agrees != 0) ? "agrees" : "DISAGREES");
-        printf("\n  The two savings have not been carried into that arm, so the miner does not\n");
-        printf("  have them yet. Porting them is the remaining work and the scalar ratio is\n");
-        printf("  the best available guess at what they would be worth there.\n");
+        mmgr_line_put(platform_line_out(), "\n  The arm the miner actually runs\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  btc_miner dispatches to the eight-lane arm and reaches the scalar one only\n");
+        mmgr_line_put(platform_line_out(),
+                      "  as a fallback, so the ratio above is about a path the miner does not take.\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "eight-lane megahashes/sec", 30u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(wide_rate / 1000000.0), 3u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(wide_rate / plain_rate), 3u, 9u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "x\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "  mean seconds to a share", 30u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(wanted / wide_rate), 2u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), (wide_agrees != 0) ? "agrees" : "DISAGREES", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  The two savings have not been carried into that arm, so the miner does not\n");
+        mmgr_line_put(platform_line_out(),
+                      "  have them yet. Porting them is the remaining work and the scalar ratio is\n");
+        mmgr_line_put(platform_line_out(), "  the best available guess at what they would be worth there.\n");
     }
 
-    printf("\n  The predicted saving was 5.0%% of the arithmetic, counted in word-rounds: 24\n");
-    printf("  of 1024 for the shared front and 27 for the tail no rejection reads. Word-rounds\n");
-    printf("  are not instructions, so the measured ratio above is the finding and the 5.0%%\n");
-    printf("  was only ever a bound on what could be removed.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The predicted saving was 5.0% of the arithmetic, counted in word-rounds: 24\n");
+    mmgr_line_put(platform_line_out(),
+                  "  of 1024 for the shared front and 27 for the tail no rejection reads. Word-rounds\n");
+    mmgr_line_put(platform_line_out(),
+                  "  are not instructions, so the measured ratio above is the finding and the 5.0%\n");
+    mmgr_line_put(platform_line_out(), "  was only ever a bound on what could be removed.\n");
     return 0;
 }

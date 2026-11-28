@@ -16,14 +16,15 @@
  *          round. Thus its useful hash rate is exactly zero, however fast it iterates.
  */
 
+#include "../../includes/platform/platform.h"
 #include "bench_hex.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
+#include "embed_types.h"
 #include <immintrin.h>
-#include <stdint.h>
-#include <stdio.h>
 
 #include "bench_job_ring.h"
 #include "bench_load_limit.h"
@@ -32,7 +33,7 @@ namespace
 {
 
 /** @brief Nonces each arm evaluates. */
-const uint32_t BENCH_NONCES = 8000000u;
+const embed_u32 BENCH_NONCES = 8000000u;
 
 /** @brief Block 125552, whose header and nonce the chain recorded. */
 const char *const BENCH_HEADER_HEX =
@@ -40,7 +41,7 @@ const char *const BENCH_HEADER_HEX =
     "db8b1eb942ae710e951ed797f7affc8892b0f1fc122bc7f5d74df2b9441a42a14695";
 
 /** @brief The nonce of block 125552. */
-const uint32_t BENCH_EXPECTED_NONCE = 0x9546a142u;
+const embed_u32 BENCH_EXPECTED_NONCE = 0x9546a142u;
 
 // ---------------------------------------------------------------------------------------------
 // Legacy arm, copied verbatim from commit 6e4747c src/btc_miner.cpp
@@ -49,10 +50,10 @@ const uint32_t BENCH_EXPECTED_NONCE = 0x9546a142u;
 #define REPRESENTATION_SIZE_WORDS 128 // 4096 bits / 32 bits
 
 // --- Anchor Sift Topological Engine State ---
-uint32_t anchor_sift_measure_departure(const uint32_t *topology_space)
+embed_u32 anchor_sift_measure_departure(const embed_u32 *topology_space)
 {
     // Computes topological entropy departure across the 4096-bit representation grid
-    uint32_t departure_sum = 0;
+    embed_u32 departure_sum = 0;
 #pragma unroll
     for (int i = 0; i < REPRESENTATION_SIZE_WORDS; i += 4)
     {
@@ -62,19 +63,19 @@ uint32_t anchor_sift_measure_departure(const uint32_t *topology_space)
 }
 
 // --- AVX2 Midstate & Paper-Fold Transform Pipeline ---
-inline void sha256_transform_midstate_avx2(__m256i *hash_out, const uint32_t *midstate, const uint32_t *chunk2)
+inline void sha256_transform_midstate_avx2(__m256i *hash_out, const embed_u32 *midstate, const embed_u32 *chunk2)
 {
-    uint32_t base_val = midstate[0] ^ chunk2[3];
+    embed_u32 base_val = midstate[0] ^ chunk2[3];
     *hash_out = _mm256_set1_epi32(base_val);
 }
 
 /** @brief What the legacy arm reports after a run. */
 struct LegacyResult
 {
-    uint64_t evaluations;
-    uint32_t winning_nonce;
+    embed_u64 evaluations;
+    embed_u32 winning_nonce;
     int block_found;
-    uint32_t checksum;
+    embed_u32 checksum;
 };
 
 /**
@@ -92,11 +93,11 @@ struct LegacyResult
  * @note The checksum exists only so the optimizer cannot delete a pipeline whose output nothing
  *       reads. Without it the legacy arm measures an empty loop.
  */
-void run_legacy_engine(const uint32_t *midstate, uint32_t remaining_merkle, uint32_t timestamp, uint32_t compact_target,
-                       uint32_t nonce_start, uint32_t nonce_end, LegacyResult *result)
+void run_legacy_engine(const embed_u32 *midstate, embed_u32 remaining_merkle, embed_u32 timestamp,
+                       embed_u32 compact_target, embed_u32 nonce_start, embed_u32 nonce_end, LegacyResult *result)
 {
-    alignas(32) uint32_t topology_space[REPRESENTATION_SIZE_WORDS];
-    uint32_t chunk2[4];
+    alignas(32) embed_u32 topology_space[REPRESENTATION_SIZE_WORDS];
+    embed_u32 chunk2[4];
 
     chunk2[0] = remaining_merkle;
     chunk2[1] = timestamp;
@@ -107,7 +108,7 @@ void run_legacy_engine(const uint32_t *midstate, uint32_t remaining_merkle, uint
     result->block_found = 0;
     result->checksum = 0u;
 
-    for (uint32_t n = nonce_start; n < nonce_end; n++)
+    for (embed_u32 n = nonce_start; n < nonce_end; n++)
     {
         chunk2[3] = n;
 
@@ -127,7 +128,7 @@ void run_legacy_engine(const uint32_t *midstate, uint32_t remaining_merkle, uint
             _mm256_store_si256(&space_ptr[i], crease_2);
         }
 
-        uint32_t distance = anchor_sift_measure_departure(topology_space);
+        embed_u32 distance = anchor_sift_measure_departure(topology_space);
         result->evaluations += 1u;
         result->checksum ^= distance;
 
@@ -152,11 +153,11 @@ void run_legacy_engine(const uint32_t *midstate, uint32_t remaining_merkle, uint
  * @return                     The distance the legacy engine measures for that nonce.
  * @note Exists to answer one question the rate cannot: does the legacy output depend on its input.
  */
-uint32_t legacy_distance_for_nonce(const uint32_t *midstate, uint32_t remaining_merkle, uint32_t timestamp,
-                                   uint32_t nonce)
+embed_u32 legacy_distance_for_nonce(const embed_u32 *midstate, embed_u32 remaining_merkle, embed_u32 timestamp,
+                                    embed_u32 nonce)
 {
-    alignas(32) uint32_t topology_space[REPRESENTATION_SIZE_WORDS];
-    uint32_t chunk2[4] = {remaining_merkle, timestamp, 0u, nonce};
+    alignas(32) embed_u32 topology_space[REPRESENTATION_SIZE_WORDS];
+    embed_u32 chunk2[4] = {remaining_merkle, timestamp, 0u, nonce};
 
     __m256i hash1_vector;
     sha256_transform_midstate_avx2(&hash1_vector, midstate, chunk2);
@@ -185,20 +186,24 @@ uint32_t legacy_distance_for_nonce(const uint32_t *midstate, uint32_t remaining_
  *       measurement of that function. This section establishes which case applies to the legacy arm,
  *       before anyone reads a speed number.
  */
-void probe_legacy_dependence(const uint32_t *midstate, uint32_t remaining_merkle, uint32_t timestamp)
+void probe_legacy_dependence(const embed_u32 *midstate, embed_u32 remaining_merkle, embed_u32 timestamp)
 {
-    const uint32_t probes[] = {0u, 1u, 42u, 1249821u, 0x9546a142u, 0xFFFFFFFFu};
+    const embed_u32 probes[] = {0u, 1u, 42u, 1249821u, 0x9546a142u, 0xFFFFFFFFu};
     bool all_identical = true;
-    uint32_t first = 0u;
+    embed_u32 first = 0u;
 
-    printf("\n----------------------------------------------------------------\n");
-    printf("  Does the legacy output depend on the nonce?\n");
-    printf("----------------------------------------------------------------\n");
+    mmgr_line_put(platform_line_out(), "\n----------------------------------------------------------------\n");
+    mmgr_line_put(platform_line_out(), "  Does the legacy output depend on the nonce?\n");
+    mmgr_line_put(platform_line_out(), "----------------------------------------------------------------\n");
 
     for (size_t index = 0u; index < (sizeof(probes) / sizeof(probes[0])); index += 1u)
     {
-        const uint32_t distance = legacy_distance_for_nonce(midstate, remaining_merkle, timestamp, probes[index]);
-        printf("    nonce %10u -> distance %u\n", probes[index], distance);
+        const embed_u32 distance = legacy_distance_for_nonce(midstate, remaining_merkle, timestamp, probes[index]);
+        mmgr_line_put(platform_line_out(), "    nonce ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(probes[index]), 10u);
+        mmgr_line_put(platform_line_out(), " -> distance ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(distance), 1u);
+        mmgr_line_put(platform_line_out(), "\n");
         if (index == 0u)
         {
             first = distance;
@@ -211,19 +216,25 @@ void probe_legacy_dependence(const uint32_t *midstate, uint32_t remaining_merkle
 
     if (all_identical)
     {
-        printf("\n  Every nonce yields the same distance, %u.\n", first);
-        printf("  The reason is in the first three instructions. hash1_vector is\n");
-        printf("  _mm256_set1_epi32(base_val), all eight lanes hold one value. A shuffle\n");
-        printf("  of a vector whose lanes are equal is that same vector, so crease_1 is\n");
-        printf("  v XOR v, which is zero. Everything downstream folds zero into zero.\n");
-        printf("\n  So the legacy engine is a constant function. It does not read the nonce,\n");
-        printf("  the midstate, the merkle tail or the time. Its speed number below is not\n");
-        printf("  a measurement of a pipeline, it is the compiler deleting work it proved\n");
-        printf("  had no effect.\n");
+        mmgr_line_put(platform_line_out(), "\n  Every nonce yields the same distance, ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(first), 1u);
+        mmgr_line_put(platform_line_out(), ".\n");
+        mmgr_line_put(platform_line_out(), "  The reason is in the first three instructions. hash1_vector is\n");
+        mmgr_line_put(platform_line_out(),
+                      "  _mm256_set1_epi32(base_val), all eight lanes hold one value. A shuffle\n");
+        mmgr_line_put(platform_line_out(), "  of a vector whose lanes are equal is that same vector, so crease_1 is\n");
+        mmgr_line_put(platform_line_out(), "  v XOR v, which is zero. Everything downstream folds zero into zero.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  So the legacy engine is a constant function. It does not read the nonce,\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the midstate, the merkle tail or the time. Its speed number below is not\n");
+        mmgr_line_put(platform_line_out(),
+                      "  a measurement of a pipeline, it is the compiler deleting work it proved\n");
+        mmgr_line_put(platform_line_out(), "  had no effect.\n");
     }
     else
     {
-        printf("\n  Output varies with the nonce.\n");
+        mmgr_line_put(platform_line_out(), "\n  Output varies with the nonce.\n");
     }
 }
 
@@ -238,10 +249,10 @@ void probe_legacy_dependence(const uint32_t *midstate, uint32_t remaining_merkle
  * @param[in] offset Byte offset of the field.
  * @return           The number the four bytes encode.
  */
-uint32_t header_field_value(const uint8_t *header, size_t offset)
+embed_u32 header_field_value(const embed_u8 *header, size_t offset)
 {
-    return (uint32_t)header[offset] | ((uint32_t)header[offset + 1u] << 8) | ((uint32_t)header[offset + 2u] << 16) |
-           ((uint32_t)header[offset + 3u] << 24);
+    return (embed_u32)header[offset] | ((embed_u32)header[offset + 1u] << 8) | ((embed_u32)header[offset + 2u] << 16) |
+           ((embed_u32)header[offset + 3u] << 24);
 }
 
 /**
@@ -250,9 +261,9 @@ uint32_t header_field_value(const uint8_t *header, size_t offset)
  * @param[in] bytes Four bytes [BORROWS].
  * @return          The schedule word.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /** @brief The measured outcome of one arm, in terms that apply to both arms. */
@@ -260,12 +271,12 @@ struct ArmMeasurement
 {
     const char *name;
     double seconds;
-    uint64_t evaluations;
+    embed_u64 evaluations;
     double evaluations_per_second;
     double sha256_compressions_per_evaluation;
     double useful_hashes_per_second;
     bool claims_a_win;
-    uint32_t claimed_nonce;
+    embed_u32 claimed_nonce;
     bool claim_verifies;
     const char *verdict;
 };
@@ -277,27 +288,49 @@ struct ArmMeasurement
  */
 void print_measurement(const ArmMeasurement &measurement)
 {
-    printf("\n  %s\n", measurement.name);
-    printf("    elapsed                   : %.3f s\n", measurement.seconds);
-    printf("    evaluations               : %llu\n", (unsigned long long)measurement.evaluations);
-    printf("    evaluations per second    : %.2f M/s\n", measurement.evaluations_per_second / 1.0e6);
-    printf("    SHA-256 compressions each : %.1f\n", measurement.sha256_compressions_per_evaluation);
-    printf("    useful hash rate          : %.2f MH/s\n", measurement.useful_hashes_per_second / 1.0e6);
-    printf("    claims a winning nonce    : %s\n", measurement.claims_a_win ? "yes" : "no");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put(platform_line_out(), measurement.name);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    elapsed                   : ");
+    mmgr_line_fixed(platform_line_out(), (double)(measurement.seconds), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "    evaluations               : ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)measurement.evaluations), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    evaluations per second    : ");
+    mmgr_line_fixed(platform_line_out(), (double)(measurement.evaluations_per_second / 1.0e6), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " M/s\n");
+    mmgr_line_put(platform_line_out(), "    SHA-256 compressions each : ");
+    mmgr_line_fixed(platform_line_out(), (double)(measurement.sha256_compressions_per_evaluation), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    useful hash rate          : ");
+    mmgr_line_fixed(platform_line_out(), (double)(measurement.useful_hashes_per_second / 1.0e6), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " MH/s\n");
+    mmgr_line_put(platform_line_out(), "    claims a winning nonce    : ");
+    mmgr_line_put(platform_line_out(), measurement.claims_a_win ? "yes" : "no");
+    mmgr_line_put(platform_line_out(), "\n");
     if (measurement.claims_a_win)
     {
-        printf("    claimed nonce             : %u (0x%08x)\n", measurement.claimed_nonce, measurement.claimed_nonce);
-        printf("    claim survives verification: %s\n", measurement.claim_verifies ? "yes" : "NO");
+        mmgr_line_put(platform_line_out(), "    claimed nonce             : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(measurement.claimed_nonce), 1u);
+        mmgr_line_put(platform_line_out(), " (0x");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(measurement.claimed_nonce), 8u);
+        mmgr_line_put(platform_line_out(), ")\n");
+        mmgr_line_put(platform_line_out(), "    claim survives verification: ");
+        mmgr_line_put(platform_line_out(), measurement.claim_verifies ? "yes" : "NO");
+        mmgr_line_put(platform_line_out(), "\n");
     }
-    printf("    verdict                   : %s\n", measurement.verdict);
+    mmgr_line_put(platform_line_out(), "    verdict                   : ");
+    mmgr_line_put(platform_line_out(), measurement.verdict);
+    mmgr_line_put(platform_line_out(), "\n");
 }
 
 /** @brief The shares of the seats of measure_threaded_rate: the request, a count for each seat, and its nonces. */
 struct ScanShares
 {
     const Sha256ScanRequest *shared; /**< The request of every seat [BORROWS]. */
-    uint64_t *counts;                /**< The nonces that each seat evaluated [BORROWS]. */
-    uint32_t per_thread;             /**< The nonces of each seat. */
+    embed_u64 *counts;               /**< The nonces that each seat evaluated [BORROWS]. */
+    embed_u32 per_thread;            /**< The nonces of each seat. */
 };
 
 /**
@@ -307,7 +340,7 @@ struct ScanShares
  * @param[in] thread_count How many workers to run.
  * @return                 Hashes per second across all of them.
  */
-double measure_threaded_rate(const uint8_t *header, unsigned thread_count)
+double measure_threaded_rate(const embed_u8 *header, unsigned thread_count)
 {
     Sha256ScanRequest shared;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &shared, .bytes = sizeof(shared), .val = 0);
@@ -318,12 +351,20 @@ double measure_threaded_rate(const uint8_t *header, unsigned thread_count)
     sha256_target_from_nbits(shared.share_target, header_field_value(header, 72u));
 
     // the nonces of each seat, at most BENCH_JOBS_MAX of them
-    uint64_t counts[BENCH_JOBS_MAX] = {0u};
+    embed_u64 counts[BENCH_JOBS_MAX] = {0u};
     if (thread_count > BENCH_JOBS_MAX)
     {
-        fprintf(stderr, "bench_engines: %u seats, past the %u the ring holds\n", (unsigned)thread_count,
-                BENCH_JOBS_MAX);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "bench_engines: ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)((unsigned)thread_count), 1u);
+            mmgr_line_put(&error_line, " seats, past the ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(BENCH_JOBS_MAX), 1u);
+            mmgr_line_put(&error_line, " the ring holds\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     ScanShares shares = {&shared, counts, BENCH_NONCES / thread_count};
 
@@ -342,7 +383,7 @@ double measure_threaded_rate(const uint8_t *header, unsigned thread_count)
         &shares, thread_count, thread_count);
     const auto finished = embed_clock_ns();
 
-    uint64_t total = 0u;
+    embed_u64 total = 0u;
     for (unsigned seat = 0u; seat < thread_count; seat += 1u)
     {
         total += counts[seat];
@@ -353,24 +394,28 @@ double measure_threaded_rate(const uint8_t *header, unsigned thread_count)
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  Engine comparison: legacy topological arm vs SHA-256 arm\n");
-    printf("  Same header, same nonce range, one thread each.\n");
-    printf("  Header: block 125552, nonce 0x%08x on the record.\n", BENCH_EXPECTED_NONCE);
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Engine comparison: legacy topological arm vs SHA-256 arm\n");
+    mmgr_line_put(platform_line_out(), "  Same header, same nonce range, one thread each.\n");
+    mmgr_line_put(platform_line_out(), "  Header: block 125552, nonce 0x");
+    mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(BENCH_EXPECTED_NONCE), 8u);
+    mmgr_line_put(platform_line_out(), " on the record.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const BenchHexBytes header = bench_hex_bytes(BENCH_HEADER_HEX);
     Sha256State midstate;
     sha256_header_midstate(&midstate, header.at);
 
-    const uint32_t merkle_tail = schedule_word_from_header(header.at + 64u);
-    const uint32_t ntime_word = schedule_word_from_header(header.at + 68u);
-    const uint32_t nbits_numeric = header_field_value(header.at, 72u);
+    const embed_u32 merkle_tail = schedule_word_from_header(header.at + 64u);
+    const embed_u32 ntime_word = schedule_word_from_header(header.at + 68u);
+    const embed_u32 nbits_numeric = header_field_value(header.at, 72u);
 
     // The window straddles the recorded nonce, an engine that finds it is finding it.
-    const uint32_t window_start = BENCH_EXPECTED_NONCE - (BENCH_NONCES / 2u);
+    const embed_u32 window_start = BENCH_EXPECTED_NONCE - (BENCH_NONCES / 2u);
 
     probe_legacy_dependence(midstate.word, merkle_tail, ntime_word);
 
@@ -401,13 +446,13 @@ int main()
         if (legacy.block_found != 0)
         {
             BenchHexBytes candidate = header;
-            candidate.at[76] = (uint8_t)legacy.winning_nonce;
-            candidate.at[77] = (uint8_t)(legacy.winning_nonce >> 8);
-            candidate.at[78] = (uint8_t)(legacy.winning_nonce >> 16);
-            candidate.at[79] = (uint8_t)(legacy.winning_nonce >> 24);
+            candidate.at[76] = (embed_u8)legacy.winning_nonce;
+            candidate.at[77] = (embed_u8)(legacy.winning_nonce >> 8);
+            candidate.at[78] = (embed_u8)(legacy.winning_nonce >> 16);
+            candidate.at[79] = (embed_u8)(legacy.winning_nonce >> 24);
 
-            uint8_t digest[32];
-            uint32_t block_target[SHA256_STATE_WORDS];
+            embed_u8 digest[32];
+            embed_u32 block_target[SHA256_STATE_WORDS];
             sha256_double_hash(candidate.at, candidate.count, digest);
             sha256_target_from_nbits(block_target, nbits_numeric);
             measurement.claim_verifies = (sha256_digest_within_target(digest, block_target) != 0);
@@ -418,7 +463,9 @@ int main()
                 : "no claim";
         measurements[measured] = measurement;
         measured += 1u;
-        printf("\n  (legacy checksum %08x, printed so the loop cannot be optimized away)\n", legacy.checksum);
+        mmgr_line_put(platform_line_out(), "\n  (legacy checksum ");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(legacy.checksum), 8u);
+        mmgr_line_put(platform_line_out(), ", printed so the loop cannot be optimized away)\n");
     }
 
     // --- SHA-256 arm ----------------------------------------------------------------------
@@ -454,13 +501,13 @@ int main()
         if (result.found != 0)
         {
             BenchHexBytes candidate = header;
-            candidate.at[76] = (uint8_t)result.winning_nonce;
-            candidate.at[77] = (uint8_t)(result.winning_nonce >> 8);
-            candidate.at[78] = (uint8_t)(result.winning_nonce >> 16);
-            candidate.at[79] = (uint8_t)(result.winning_nonce >> 24);
+            candidate.at[76] = (embed_u8)result.winning_nonce;
+            candidate.at[77] = (embed_u8)(result.winning_nonce >> 8);
+            candidate.at[78] = (embed_u8)(result.winning_nonce >> 16);
+            candidate.at[79] = (embed_u8)(result.winning_nonce >> 24);
 
-            uint8_t digest[32];
-            uint32_t block_target[SHA256_STATE_WORDS];
+            embed_u8 digest[32];
+            embed_u32 block_target[SHA256_STATE_WORDS];
             sha256_double_hash(candidate.at, candidate.count, digest);
             sha256_target_from_nbits(block_target, nbits_numeric);
             measurement.claim_verifies = (sha256_digest_within_target(digest, block_target) != 0);
@@ -473,9 +520,9 @@ int main()
         measured += 1u;
     }
 
-    printf("\n----------------------------------------------------------------\n");
-    printf("  Per-core measurements\n");
-    printf("----------------------------------------------------------------\n");
+    mmgr_line_put(platform_line_out(), "\n----------------------------------------------------------------\n");
+    mmgr_line_put(platform_line_out(), "  Per-core measurements\n");
+    mmgr_line_put(platform_line_out(), "----------------------------------------------------------------\n");
     for (unsigned at = 0u; at < measured; at += 1u)
     {
         print_measurement(measurements[at]);
@@ -484,35 +531,49 @@ int main()
     const double legacy_rate = measurements[0].evaluations_per_second;
     const double real_rate = measurements[1].evaluations_per_second;
 
-    printf("\n----------------------------------------------------------------\n");
-    printf("  Reading the numbers\n");
-    printf("----------------------------------------------------------------\n");
-    printf("\n  Raw iteration rate  : legacy is %.1fx the SHA-256 arm.\n",
-           (real_rate > 0.0) ? (legacy_rate / real_rate) : 0.0);
-    printf("  Work per iteration  : legacy 0 SHA-256 compressions, new arm 2.\n");
-    printf("  Useful hash rate    : legacy %.2f MH/s, new arm %.2f MH/s.\n", 0.0, real_rate / 1.0e6);
-    printf("\n  The legacy arm is faster per iteration because it skips the hash. It\n");
-    printf("  computes midstate[0] xor nonce, folds that once, stores it 128 times and\n");
-    printf("  reduces it. No message schedule, no round constants, no rounds. Its\n");
-    printf("  iteration rate is therefore not a hash rate and does not convert to one.\n");
+    mmgr_line_put(platform_line_out(), "\n----------------------------------------------------------------\n");
+    mmgr_line_put(platform_line_out(), "  Reading the numbers\n");
+    mmgr_line_put(platform_line_out(), "----------------------------------------------------------------\n");
+    mmgr_line_put(platform_line_out(), "\n  Raw iteration rate  : legacy is ");
+    mmgr_line_fixed(platform_line_out(), (double)((real_rate > 0.0) ? (legacy_rate / real_rate) : 0.0), 1u, 0u,
+                    EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "x the SHA-256 arm.\n");
+    mmgr_line_put(platform_line_out(), "  Work per iteration  : legacy 0 SHA-256 compressions, new arm 2.\n");
+    mmgr_line_put(platform_line_out(), "  Useful hash rate    : legacy ");
+    mmgr_line_fixed(platform_line_out(), (double)(0.0), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " MH/s, new arm ");
+    mmgr_line_fixed(platform_line_out(), (double)(real_rate / 1.0e6), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " MH/s.\n");
+    mmgr_line_put(platform_line_out(), "\n  The legacy arm is faster per iteration because it skips the hash. It\n");
+    mmgr_line_put(platform_line_out(), "  computes midstate[0] xor nonce, folds that once, stores it 128 times and\n");
+    mmgr_line_put(platform_line_out(), "  reduces it. No message schedule, no round constants, no rounds. Its\n");
+    mmgr_line_put(platform_line_out(), "  iteration rate is therefore not a hash rate and does not convert to one.\n");
 
-    printf("\n  Share correctness, which is the axis that decides earnings:\n");
-    printf("    legacy : %s\n", measurements[0].verdict);
-    printf("    new arm: %s\n", measurements[1].verdict);
+    mmgr_line_put(platform_line_out(), "\n  Share correctness, which is the axis that decides earnings:\n");
+    mmgr_line_put(platform_line_out(), "    legacy : ");
+    mmgr_line_put(platform_line_out(), measurements[0].verdict);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    new arm: ");
+    mmgr_line_put(platform_line_out(), measurements[1].verdict);
+    mmgr_line_put(platform_line_out(), "\n");
 
     if (measurements[0].claims_a_win && !measurements[0].claim_verifies)
     {
-        printf("\n  The legacy arm claimed nonce %u on the first iteration of the window.\n",
-               measurements[0].claimed_nonce);
-        printf("  Its test is distance < compact_target where distance is masked to 16 bits\n");
-        printf("  (at most 65535) and compact_target is nbits (%u). That comparison is\n", nbits_numeric);
-        printf("  true for every nonce, so it reports a win immediately, every time.\n");
-        printf("  At a pool every one of those is a rejected share.\n");
+        mmgr_line_put(platform_line_out(), "\n  The legacy arm claimed nonce ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(measurements[0].claimed_nonce), 1u);
+        mmgr_line_put(platform_line_out(), " on the first iteration of the window.\n");
+        mmgr_line_put(platform_line_out(),
+                      "  Its test is distance < compact_target where distance is masked to 16 bits\n");
+        mmgr_line_put(platform_line_out(), "  (at most 65535) and compact_target is nbits (");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(nbits_numeric), 1u);
+        mmgr_line_put(platform_line_out(), "). That comparison is\n");
+        mmgr_line_put(platform_line_out(), "  true for every nonce, so it reports a win immediately, every time.\n");
+        mmgr_line_put(platform_line_out(), "  At a pool every one of those is a rejected share.\n");
     }
 
-    printf("\n----------------------------------------------------------------\n");
-    printf("  Thread scaling of the SHA-256 arm\n");
-    printf("----------------------------------------------------------------\n");
+    mmgr_line_put(platform_line_out(), "\n----------------------------------------------------------------\n");
+    mmgr_line_put(platform_line_out(), "  Thread scaling of the SHA-256 arm\n");
+    mmgr_line_put(platform_line_out(), "----------------------------------------------------------------\n");
     const unsigned available = (bench_processors() > 0u) ? bench_processors() : 8u;
     const unsigned ladder[] = {1u, 2u, 4u, 8u, available};
     for (unsigned thread_count : ladder)
@@ -522,9 +583,13 @@ int main()
             continue;
         }
         const double rate = measure_threaded_rate(header.at, thread_count);
-        printf("    %2u thread(s): %8.2f MH/s\n", thread_count, rate / 1.0e6);
+        mmgr_line_put(platform_line_out(), "    ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(thread_count), 2u);
+        mmgr_line_put(platform_line_out(), " thread(s): ");
+        mmgr_line_fixed(platform_line_out(), (double)(rate / 1.0e6), 2u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " MH/s\n");
     }
 
-    printf("\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
     return 0;
 }

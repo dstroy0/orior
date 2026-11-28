@@ -36,23 +36,39 @@
 
 #include "../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
-#include <stdlib.h>
+#include "verba_scribo/verba_linea.h"
 #ifdef _WIN32
-#include <io.h>
-#include <fcntl.h>
 #endif
-#include <stdint.h>
-#include <vector>
+#include "embed_types.h"
+
+/**
+ * @brief Writes a failed call of the device to the error stream, its file, its line and the reason, and stops.
+ *
+ * @param[in] file   The file of the call [BORROWS].
+ * @param[in] line   The line of the call.
+ * @param[in] status What the device answered.
+ */
+static void ntt_cuda_failed(const char *file, int line, cudaError_t status)
+{
+    char error_text[512];
+    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+    mmgr_line_put(&error_line, file);
+    mmgr_line_put(&error_line, ":");
+    mmgr_line_decimal_signed(&error_line, (embed_i64)line);
+    mmgr_line_put(&error_line, " ");
+    mmgr_line_put(&error_line, cudaGetErrorString(status));
+    mmgr_line_put(&error_line, "\n");
+    platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+    platform_process_ended(1);
+}
 
 #define CHECK(call)                                                                                                    \
     do                                                                                                                 \
     {                                                                                                                  \
-        cudaError_t status_ = (call);                                                                                  \
+        const cudaError_t status_ = (call);                                                                            \
         if (status_ != cudaSuccess)                                                                                    \
         {                                                                                                              \
-            fprintf(stderr, "%s:%d %s\n", __FILE__, __LINE__, cudaGetErrorString(status_));                       \
-            exit(1);                                                                                              \
+            ntt_cuda_failed(__FILE__, __LINE__, status_);                                                              \
         }                                                                                                              \
     } while (0)
 
@@ -62,10 +78,10 @@
  */
 struct Modulus
 {
-    uint32_t prime;
-    uint32_t generator;
-    uint32_t witness; /* Proth witness: a^((p-1)/2) = -1 mod p. */
-    uint32_t adic;    /* Two adic order of p-1: the cap on the length. */
+    embed_u32 prime;
+    embed_u32 generator;
+    embed_u32 witness; /* Proth witness: a^((p-1)/2) = -1 mod p. */
+    embed_u32 adic;    /* Two adic order of p-1: the cap on the length. */
 };
 
 static const Modulus MODULI[3] = {
@@ -75,16 +91,16 @@ static const Modulus MODULI[3] = {
 };
 
 /** @brief One modular multiply. Both inputs are below 2^32, and the product therefore fits an unsigned 64. */
-__host__ __device__ __forceinline__ uint32_t mul_mod(uint32_t left, uint32_t right, uint32_t prime)
+__host__ __device__ __forceinline__ embed_u32 mul_mod(embed_u32 left, embed_u32 right, embed_u32 prime)
 {
-    return (uint32_t)(((uint64_t)left * (uint64_t)right) % (uint64_t)prime);
+    return (embed_u32)(((embed_u64)left * (embed_u64)right) % (embed_u64)prime);
 }
 
 /** @brief Modular exponentiation by repeated squares, for twiddles and for the inverse length. */
-__host__ __device__ uint32_t pow_mod(uint32_t base, uint64_t power, uint32_t prime)
+__host__ __device__ embed_u32 pow_mod(embed_u32 base, embed_u64 power, embed_u32 prime)
 {
-    uint32_t out = 1u;
-    uint32_t walk = base % prime;
+    embed_u32 out = 1u;
+    embed_u32 walk = base % prime;
     while (power > 0u)
     {
         if ((power & 1u) != 0u)
@@ -98,10 +114,10 @@ __host__ __device__ uint32_t pow_mod(uint32_t base, uint64_t power, uint32_t pri
 }
 
 /** @brief Reverse the low `bits` bits of `value`: the order that a decimation in time wants. */
-__host__ __device__ __forceinline__ uint32_t reversed(uint32_t value, uint32_t bits)
+__host__ __device__ __forceinline__ embed_u32 reversed(embed_u32 value, embed_u32 bits)
 {
-    uint32_t out = 0u;
-    for (uint32_t at = 0u; at < bits; ++at)
+    embed_u32 out = 0u;
+    for (embed_u32 at = 0u; at < bits; ++at)
     {
         out = (out << 1) | ((value >> at) & 1u);
     }
@@ -114,9 +130,9 @@ __host__ __device__ __forceinline__ uint32_t reversed(uint32_t value, uint32_t b
  * Out of place. In place would need each swap exactly once, and a thread that cannot see whether its partner already
  * ran undoes the swap.
  */
-__global__ void scatter(const uint32_t *from, uint32_t *into, uint32_t length, uint32_t bits)
+__global__ void scatter(const embed_u32 *from, embed_u32 *into, embed_u32 length, embed_u32 bits)
 {
-    uint32_t at = blockIdx.x * blockDim.x + threadIdx.x;
+    embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
     {
         into[reversed(at, bits)] = from[at];
@@ -144,17 +160,17 @@ __global__ void scatter(const uint32_t *from, uint32_t *into, uint32_t length, u
  *
  * Stage s occupies [2^s - 1, 2^(s+1) - 1), and the whole table is therefore length - 1.
  */
-__global__ void fill_twiddles(uint32_t *table, uint32_t root, uint32_t length, uint32_t stages, uint32_t prime)
+__global__ void fill_twiddles(embed_u32 *table, embed_u32 root, embed_u32 length, embed_u32 stages, embed_u32 prime)
 {
-    uint32_t at = blockIdx.x * blockDim.x + threadIdx.x;
+    embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at >= length - 1u)
     {
         return;
     }
-    uint32_t stage = 31u - __clz(at + 1u);
-    uint32_t inside = (at + 1u) - (1u << stage);
-    uint32_t step = 1u << (stages - 1u - stage);
-    table[at] = pow_mod(root, (uint64_t)inside * (uint64_t)step, prime);
+    embed_u32 stage = 31u - __clz(at + 1u);
+    embed_u32 inside = (at + 1u) - (1u << stage);
+    embed_u32 step = 1u << (stages - 1u - stage);
+    table[at] = pow_mod(root, (embed_u64)inside * (embed_u64)step, prime);
 }
 
 /**
@@ -165,43 +181,43 @@ __global__ void fill_twiddles(uint32_t *table, uint32_t root, uint32_t length, u
  * write of the whole array. Here they cost one read and one write between them. The code knows the schedule in advance,
  * and nothing in it depends on a value.
  */
-__global__ void fused_low(uint32_t *values, const uint32_t *table, uint32_t here, uint32_t prime)
+__global__ void fused_low(embed_u32 *values, const embed_u32 *table, embed_u32 here, embed_u32 prime)
 {
-    extern __shared__ uint32_t buf[];
-    uint32_t tid = threadIdx.x;
-    uint32_t wide = blockDim.x;
-    uint32_t base = blockIdx.x * (wide << 1);
+    extern __shared__ embed_u32 buf[];
+    embed_u32 tid = threadIdx.x;
+    embed_u32 wide = blockDim.x;
+    embed_u32 base = blockIdx.x * (wide << 1);
 
     buf[tid] = values[base + tid];
     buf[tid + wide] = values[base + tid + wide];
     __syncthreads();
 
-    for (uint32_t stage = 0u; stage < here; ++stage)
+    for (embed_u32 stage = 0u; stage < here; ++stage)
     {
-        uint32_t half = 1u << stage;
-        uint32_t inside = tid & (half - 1u);
-        uint32_t block = (tid / half) * (half << 1);
-        uint32_t upper_at = block + inside;
-        uint32_t lower_at = upper_at + half;
+        embed_u32 half = 1u << stage;
+        embed_u32 inside = tid & (half - 1u);
+        embed_u32 block = (tid / half) * (half << 1);
+        embed_u32 upper_at = block + inside;
+        embed_u32 lower_at = upper_at + half;
 
-        uint32_t twiddle = table[(1u << stage) - 1u + inside];
-        uint64_t upper = buf[upper_at];
-        uint64_t lower = mul_mod(buf[lower_at], twiddle, prime);
+        embed_u32 twiddle = table[(1u << stage) - 1u + inside];
+        embed_u64 upper = buf[upper_at];
+        embed_u64 lower = mul_mod(buf[lower_at], twiddle, prime);
 
-        uint64_t sum = upper + lower;
-        if (sum >= (uint64_t)prime)
+        embed_u64 sum = upper + lower;
+        if (sum >= (embed_u64)prime)
         {
-            sum -= (uint64_t)prime;
+            sum -= (embed_u64)prime;
         }
-        uint64_t difference = upper + (uint64_t)prime - lower;
-        if (difference >= (uint64_t)prime)
+        embed_u64 difference = upper + (embed_u64)prime - lower;
+        if (difference >= (embed_u64)prime)
         {
-            difference -= (uint64_t)prime;
+            difference -= (embed_u64)prime;
         }
 
         __syncthreads();
-        buf[upper_at] = (uint32_t)sum;
-        buf[lower_at] = (uint32_t)difference;
+        buf[upper_at] = (embed_u32)sum;
+        buf[lower_at] = (embed_u32)difference;
         __syncthreads();
     }
 
@@ -209,25 +225,25 @@ __global__ void fused_low(uint32_t *values, const uint32_t *table, uint32_t here
     values[base + tid + wide] = buf[tid + wide];
 }
 
-__global__ void butterfly(uint32_t *values, const uint32_t *table, uint32_t length, uint32_t half, uint32_t offset,
-                          uint32_t prime)
+__global__ void butterfly(embed_u32 *values, const embed_u32 *table, embed_u32 length, embed_u32 half, embed_u32 offset,
+                          embed_u32 prime)
 {
-    uint32_t at = blockIdx.x * blockDim.x + threadIdx.x;
-    uint32_t total = length >> 1;
+    embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
+    embed_u32 total = length >> 1;
     if (at >= total)
     {
         return;
     }
 
-    uint32_t inside = at & (half - 1u);
-    uint32_t block = (at / half) * (half << 1);
-    uint32_t upper_at = block + inside;
-    uint32_t lower_at = upper_at + half;
+    embed_u32 inside = at & (half - 1u);
+    embed_u32 block = (at / half) * (half << 1);
+    embed_u32 upper_at = block + inside;
+    embed_u32 lower_at = upper_at + half;
 
     /* One sequential load from this stage's own run of the table. */
-    uint32_t twiddle = table[offset + inside];
-    uint32_t upper = values[upper_at];
-    uint32_t lower = mul_mod(values[lower_at], twiddle, prime);
+    embed_u32 twiddle = table[offset + inside];
+    embed_u32 upper = values[upper_at];
+    embed_u32 lower = mul_mod(values[lower_at], twiddle, prime);
 
     /*
      * WIDENED DELIBERATELY. Two residues below a modulus above 2^31 sum past 2^32, and the same is true of the borrow
@@ -235,25 +251,25 @@ __global__ void butterfly(uint32_t *values, const uint32_t *table, uint32_t leng
      * not the convolution of anything. Only the smallest of the three moduli here is under 2^31. A 32-bit run therefore
      * agrees on that modulus, and differs on the other two in every element.
      */
-    uint64_t sum = (uint64_t)upper + (uint64_t)lower;
-    if (sum >= (uint64_t)prime)
+    embed_u64 sum = (embed_u64)upper + (embed_u64)lower;
+    if (sum >= (embed_u64)prime)
     {
-        sum -= (uint64_t)prime;
+        sum -= (embed_u64)prime;
     }
-    uint64_t difference = (uint64_t)upper + (uint64_t)prime - (uint64_t)lower;
-    if (difference >= (uint64_t)prime)
+    embed_u64 difference = (embed_u64)upper + (embed_u64)prime - (embed_u64)lower;
+    if (difference >= (embed_u64)prime)
     {
-        difference -= (uint64_t)prime;
+        difference -= (embed_u64)prime;
     }
 
-    values[upper_at] = (uint32_t)sum;
-    values[lower_at] = (uint32_t)difference;
+    values[upper_at] = (embed_u32)sum;
+    values[lower_at] = (embed_u32)difference;
 }
 
 /** @brief Pointwise product of two transforms, which is where the convolution actually happens. */
-__global__ void pointwise(uint32_t *into, const uint32_t *other, uint32_t length, uint32_t prime)
+__global__ void pointwise(embed_u32 *into, const embed_u32 *other, embed_u32 length, embed_u32 prime)
 {
-    uint32_t at = blockIdx.x * blockDim.x + threadIdx.x;
+    embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
     {
         into[at] = mul_mod(into[at], other[at], prime);
@@ -261,18 +277,18 @@ __global__ void pointwise(uint32_t *into, const uint32_t *other, uint32_t length
 }
 
 /** @brief Scale by the inverse length, which the inverse transform owes at the end. */
-__global__ void rescale(uint32_t *values, uint32_t length, uint32_t factor, uint32_t prime)
+__global__ void rescale(embed_u32 *values, embed_u32 length, embed_u32 factor, embed_u32 prime)
 {
-    uint32_t at = blockIdx.x * blockDim.x + threadIdx.x;
+    embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
     {
         values[at] = mul_mod(values[at], factor, prime);
     }
 }
 
-static uint32_t bits_of(uint32_t length)
+static embed_u32 bits_of(embed_u32 length)
 {
-    uint32_t out = 0u;
+    embed_u32 out = 0u;
     while ((1u << out) < length)
     {
         ++out;
@@ -281,48 +297,48 @@ static uint32_t bits_of(uint32_t length)
 }
 
 /** @brief The transform of `values` in place on the device, forward or inverse. */
-static void transform(uint32_t *values, uint32_t *scratch, uint32_t *table, uint32_t length, const Modulus &modulus,
+static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, embed_u32 length, const Modulus &modulus,
                       bool inverse)
 {
-    uint32_t bits = bits_of(length);
-    uint32_t threads = 256u;
-    uint32_t blocks = (length + threads - 1u) / threads;
+    embed_u32 bits = bits_of(length);
+    embed_u32 threads = 256u;
+    embed_u32 blocks = (length + threads - 1u) / threads;
 
-    CHECK(cudaMemcpy(scratch, values, (size_t)length * sizeof(uint32_t), cudaMemcpyDeviceToDevice));
+    CHECK(cudaMemcpy(scratch, values, (size_t)length * sizeof(embed_u32), cudaMemcpyDeviceToDevice));
     scatter<<<blocks, threads>>>(scratch, values, length, bits);
     CHECK(cudaGetLastError());
 
     /* The root of unity of order `length`, from a generator whose order is the whole group. */
-    uint32_t root = pow_mod(modulus.generator, (modulus.prime - 1u) / length, modulus.prime);
+    embed_u32 root = pow_mod(modulus.generator, (modulus.prime - 1u) / length, modulus.prime);
     if (inverse)
     {
-        root = pow_mod(root, (uint64_t)modulus.prime - 2u, modulus.prime);
+        root = pow_mod(root, (embed_u64)modulus.prime - 2u, modulus.prime);
     }
 
     /*
      * EVERY TWIDDLE, ONCE, LAID OUT PER STAGE. Built here, and not inside the butterfly. The group law says that they
      * are the powers of one root, and the law has a proof.
      */
-    uint32_t fill_blocks = (length + threads - 1u) / threads;
+    embed_u32 fill_blocks = (length + threads - 1u) / threads;
     fill_twiddles<<<fill_blocks, threads>>>(table, root, length, bits, modulus.prime);
     CHECK(cudaGetLastError());
 
-    uint32_t half_count = length >> 1;
-    uint32_t pair_blocks = (half_count + threads - 1u) / threads;
+    embed_u32 half_count = length >> 1;
+    embed_u32 pair_blocks = (half_count + threads - 1u) / threads;
 
     /*
      * The stages that fit inside one block, run together in shared memory. `threads` butterflies cover twice that many
      * elements, and the first log2(2 * threads) stages therefore never leave the block.
      */
-    uint32_t here = 0u;
+    embed_u32 here = 0u;
     while ((1u << here) < (threads << 1) && here < bits)
     {
         ++here;
     }
-    uint32_t low_blocks = length / (threads << 1);
+    embed_u32 low_blocks = length / (threads << 1);
     if (low_blocks >= 1u && here > 0u)
     {
-        size_t shared = (size_t)(threads << 1) * sizeof(uint32_t);
+        size_t shared = (size_t)(threads << 1) * sizeof(embed_u32);
         fused_low<<<low_blocks, threads, shared>>>(values, table, here, modulus.prime);
         CHECK(cudaGetLastError());
     }
@@ -331,16 +347,16 @@ static void transform(uint32_t *values, uint32_t *scratch, uint32_t *table, uint
         here = 0u;
     }
 
-    for (uint32_t stage = here; stage < bits; ++stage)
+    for (embed_u32 stage = here; stage < bits; ++stage)
     {
-        uint32_t half = 1u << stage;
+        embed_u32 half = 1u << stage;
         butterfly<<<pair_blocks, threads>>>(values, table, length, half, (1u << stage) - 1u, modulus.prime);
         CHECK(cudaGetLastError());
     }
 
     if (inverse)
     {
-        uint32_t factor = pow_mod(length, (uint64_t)modulus.prime - 2u, modulus.prime);
+        embed_u32 factor = pow_mod(length, (embed_u64)modulus.prime - 2u, modulus.prime);
         rescale<<<blocks, threads>>>(values, length, factor, modulus.prime);
         CHECK(cudaGetLastError());
     }
@@ -348,12 +364,12 @@ static void transform(uint32_t *values, uint32_t *scratch, uint32_t *table, uint
 }
 
 /** @brief Reduce a limb array modulo a prime, since a limb runs to 2^32 and a residue does not. */
-__global__ void reduce_into(const uint32_t *from, uint32_t *into, uint32_t length, uint32_t used, uint32_t prime)
+__global__ void reduce_into(const embed_u32 *from, embed_u32 *into, embed_u32 length, embed_u32 used, embed_u32 prime)
 {
-    uint32_t at = blockIdx.x * blockDim.x + threadIdx.x;
+    embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
     {
-        into[at] = (at < used) ? (uint32_t)((uint64_t)from[at] % (uint64_t)prime) : 0u;
+        into[at] = (at < used) ? (embed_u32)((embed_u64)from[at] % (embed_u64)prime) : 0u;
     }
 }
 
@@ -368,19 +384,19 @@ __global__ void reduce_into(const uint32_t *from, uint32_t *into, uint32_t lengt
  * difference between this and `reduce_into`. They stay separate, and do not share a flag. A caller who picks the wrong
  * one gets an answer of the ordinary shape either way.
  */
-__global__ void reduce_signed(const int32_t *from, uint32_t *into, uint32_t length, uint32_t used, uint32_t prime)
+__global__ void reduce_signed(const embed_i32 *from, embed_u32 *into, embed_u32 length, embed_u32 used, embed_u32 prime)
 {
-    uint32_t at = blockIdx.x * blockDim.x + threadIdx.x;
+    embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
     {
         if (at < used)
         {
-            int64_t value = (int64_t)from[at] % (int64_t)prime;
+            embed_i64 value = (embed_i64)from[at] % (embed_i64)prime;
             if (value < 0)
             {
-                value += (int64_t)prime;
+                value += (embed_i64)prime;
             }
-            into[at] = (uint32_t)value;
+            into[at] = (embed_u32)value;
         }
         else
         {
@@ -396,62 +412,113 @@ __global__ void reduce_signed(const int32_t *from, uint32_t *into, uint32_t leng
  * because the two corrections are each below a modulus. The kernel does NOT assemble the full-width value. The caller
  * does that for the whole array at once, as three integer reads, and not a hundred million times over.
  */
-__global__ void garner(const uint32_t *first, const uint32_t *second, const uint32_t *third, uint32_t *base,
-                       uint32_t *step, uint32_t *rest, uint32_t length, uint32_t prime0, uint32_t prime1,
-                       uint32_t prime2, uint32_t into1, uint32_t into2, uint32_t across)
+__global__ void garner(const embed_u32 *first, const embed_u32 *second, const embed_u32 *third, embed_u32 *base,
+                       embed_u32 *step, embed_u32 *rest, embed_u32 length, embed_u32 prime0, embed_u32 prime1,
+                       embed_u32 prime2, embed_u32 into1, embed_u32 into2, embed_u32 across)
 {
-    uint32_t at = blockIdx.x * blockDim.x + threadIdx.x;
+    embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at >= length)
     {
         return;
     }
 
-    uint64_t low = (uint64_t)first[at];
-    uint64_t one = ((uint64_t)second[at] + (uint64_t)prime1 - (low % (uint64_t)prime1)) % (uint64_t)prime1;
-    one = (one * (uint64_t)into1) % (uint64_t)prime1;
+    embed_u64 low = (embed_u64)first[at];
+    embed_u64 one = ((embed_u64)second[at] + (embed_u64)prime1 - (low % (embed_u64)prime1)) % (embed_u64)prime1;
+    one = (one * (embed_u64)into1) % (embed_u64)prime1;
 
-    uint64_t two = ((uint64_t)third[at] + (uint64_t)prime2 - (low % (uint64_t)prime2)) % (uint64_t)prime2;
-    two = (two * (uint64_t)into2) % (uint64_t)prime2;
-    two = (two + (uint64_t)prime2 - (one % (uint64_t)prime2)) % (uint64_t)prime2;
-    two = (two * (uint64_t)across) % (uint64_t)prime2;
+    embed_u64 two = ((embed_u64)third[at] + (embed_u64)prime2 - (low % (embed_u64)prime2)) % (embed_u64)prime2;
+    two = (two * (embed_u64)into2) % (embed_u64)prime2;
+    two = (two + (embed_u64)prime2 - (one % (embed_u64)prime2)) % (embed_u64)prime2;
+    two = (two * (embed_u64)across) % (embed_u64)prime2;
 
-    base[at] = (uint32_t)low;
-    step[at] = (uint32_t)one;
-    rest[at] = (uint32_t)two;
+    base[at] = (embed_u32)low;
+    step[at] = (embed_u32)one;
+    rest[at] = (embed_u32)two;
 }
 
-/** @brief Read a whole file into a limb vector, or stop with a message naming the file. */
-static std::vector<uint32_t> limbs_from(const char *path)
+/** @brief `count` limbs in a cell of the temporary tier, or no cell where `count` is 0. Its owner gives it back. */
+struct NttLimbs
 {
-    std::FILE *handle = fopen(path, "rb");
-    if (handle == nullptr)
+    embed_u32 *at;
+    size_t count;
+};
+
+/** @brief `count` wide values in a cell of the temporary tier, or no cell where `count` is 0. */
+struct NttWide
+{
+    embed_u64 *at;
+    size_t count;
+};
+
+/** @brief The input stream of the process, read as its bytes are: the requests of the pipe and of the domain. */
+static PlatformFile *g_requests = nullptr;
+
+/**
+ * @brief Stops the program with a reason on the error stream.
+ *
+ * @param[in] reason The reason, ended by a zero byte [BORROWS].
+ * @param[in] what   A text after it, ended by a zero byte, or an empty one [BORROWS].
+ */
+static void ntt_stopped(const char *reason, const char *what)
+{
+    char error_text[512];
+    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+    mmgr_line_put(&error_line, reason);
+    mmgr_line_put(&error_line, what);
+    mmgr_line_put(&error_line, "\n");
+    platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+    platform_process_ended(1);
+}
+
+/** @brief `count` limbs, each zero, in a cell of the temporary tier. A pool that cannot meet them stops the program. */
+static NttLimbs ntt_limbs_taken(size_t count)
+{
+    NttLimbs limbs = {nullptr, count};
+    if (count != 0u)
     {
-        fprintf(stderr, "cannot open %s\n", path);
-        exit(1);
+        limbs.at = (embed_u32 *)platform_cell_cleared(count, sizeof(embed_u32), platform_place_g_program_owner, 1);
+        if (limbs.at == nullptr)
+        {
+            ntt_stopped("the pool cannot meet the limbs of an operand", "");
+        }
     }
-    fseek(handle, 0, SEEK_END);
-    long size = ftell(handle);
-    fseek(handle, 0, SEEK_SET);
-    std::vector<uint32_t> out((size_t)size / sizeof(uint32_t), 0u);
-    if (fread(out.data(), 1, (size_t)size, handle) != (size_t)size)
+    return limbs;
+}
+
+static void ntt_limbs_released(NttLimbs *limbs)
+{
+    if (limbs->at != nullptr)
     {
-        fprintf(stderr, "short read on %s\n", path);
-        exit(1);
+        platform_cell_released(limbs->at, platform_place_g_program_owner);
     }
-    fclose(handle);
+    limbs->at = nullptr;
+    limbs->count = 0u;
+}
+
+/** @brief Read a whole file into limbs, or stop with a message naming the file. */
+static NttLimbs limbs_from(const char *path)
+{
+    unsigned long long size = 0ull;
+    if (platform_file_size(path, &size) == 0)
+    {
+        ntt_stopped("cannot open ", path);
+    }
+    NttLimbs out = ntt_limbs_taken((size_t)size / sizeof(embed_u32));
+    unsigned long long read = 0ull;
+    if ((platform_file_read(path, out.at, out.count * sizeof(embed_u32), &read) == 0) ||
+        (read != out.count * sizeof(embed_u32)))
+    {
+        ntt_stopped("short read on ", path);
+    }
     return out;
 }
 
-static void limbs_into(const char *path, const std::vector<uint32_t> &values)
+static void limbs_into(const char *path, const embed_u32 *values, size_t count)
 {
-    std::FILE *handle = fopen(path, "wb");
-    if (handle == nullptr)
+    if (platform_file_written(path, values, count * sizeof(embed_u32)) == 0)
     {
-        fprintf(stderr, "cannot write %s\n", path);
-        exit(1);
+        ntt_stopped("cannot write ", path);
     }
-    fwrite(values.data(), sizeof(uint32_t), values.size(), handle);
-    fclose(handle);
 }
 
 /**
@@ -461,57 +528,75 @@ static void limbs_into(const char *path, const std::vector<uint32_t> &values)
  * that is two gigabytes onto a disk and back for every single multiply: 8.6 seconds against 1.77 seconds of actual
  * transform. A pipe keeps it in memory.
  */
-static std::vector<uint32_t> limbs_from_stream(size_t count)
+static NttLimbs limbs_from_stream(size_t count)
 {
-    std::vector<uint32_t> out(count, 0u);
-    size_t want = count * sizeof(uint32_t);
+    NttLimbs out = ntt_limbs_taken(count);
+    size_t want = count * sizeof(embed_u32);
     size_t got = 0u;
-    char *into = (char *)out.data();
+    char *into = (char *)out.at;
     while (got < want)
     {
-        size_t step = fread(into + got, 1, want - got, stdin);
+        size_t step = platform_file_read_items(into + got, 1, want - got, g_requests);
         if (step == 0u)
         {
-            fprintf(stderr, "short read on stdin, wanted %zu got %zu\n", want, got);
-            exit(1);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line, "short read on stdin, wanted ");
+                mmgr_line_decimal(&error_line, (embed_u64)(want), 1u);
+                mmgr_line_put(&error_line, " got ");
+                mmgr_line_decimal(&error_line, (embed_u64)(got), 1u);
+                mmgr_line_put(&error_line, "\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
+            platform_process_ended(1);
         }
         got += step;
     }
     return out;
 }
 
-static void limbs_to_stream(const std::vector<uint32_t> &values)
+static void limbs_to_stream(const embed_u32 *values, size_t count)
 {
-    size_t want = values.size() * sizeof(uint32_t);
+    size_t want = count * sizeof(embed_u32);
     size_t put = 0u;
-    const char *from = (const char *)values.data();
+    const char *from = (const char *)values;
     while (put < want)
     {
-        size_t step = fwrite(from + put, 1, want - put, stdout);
+        size_t step = (size_t)platform_line_out_put(from + put, want - put);
         if (step == 0u)
         {
-            fprintf(stderr, "short write on stdout\n");
-            exit(1);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line, "short write on stdout\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
+            platform_process_ended(1);
         }
         put += step;
     }
 }
 
 /** @brief The convolution of two limb arrays on the host, exactly, for lengths small enough to. */
-static std::vector<uint64_t> host_convolve(const std::vector<uint32_t> &left, const std::vector<uint32_t> &right,
-                                           uint32_t prime)
+static NttWide host_convolve(const NttLimbs &left, const NttLimbs &right, embed_u32 prime)
 {
-    std::vector<uint64_t> out(left.size(), 0u);
-    for (size_t one = 0u; one < left.size(); ++one)
+    NttWide out = {(embed_u64 *)platform_cell_cleared(left.count, sizeof(embed_u64), platform_place_g_program_owner, 1),
+                   left.count};
+    if (out.at == nullptr)
     {
-        if (left[one] == 0u)
+        ntt_stopped("the pool cannot meet the convolution of the host", "");
+    }
+    for (size_t one = 0u; one < left.count; ++one)
+    {
+        if (left.at[one] == 0u)
         {
             continue;
         }
-        for (size_t two = 0u; two < right.size(); ++two)
+        for (size_t two = 0u; two < right.count; ++two)
         {
-            size_t at = (one + two) % out.size();
-            out[at] = (out[at] + (uint64_t)left[one] * (uint64_t)right[two]) % (uint64_t)prime;
+            size_t at = (one + two) % out.count;
+            out.at[at] = (out.at[at] + (embed_u64)left.at[one] * (embed_u64)right.at[two]) % (embed_u64)prime;
         }
     }
     return out;
@@ -544,8 +629,8 @@ static std::vector<uint64_t> host_convolve(const std::vector<uint32_t> &left, co
  */
 struct Resident
 {
-    uint32_t *residues[3]; /**< the three moduli, forward transformed, on the device */
-    size_t used;           /**< coefficients the caller supplied, before padding */
+    embed_u32 *residues[3]; /**< the three moduli, forward transformed, on the device */
+    size_t used;            /**< coefficients the caller supplied, before padding */
     bool live;
 };
 
@@ -561,12 +646,12 @@ struct Resident
  */
 static float run_multiply(const char *left_path, const char *right_path, const char *prefix, bool piped)
 {
-    std::vector<uint32_t> left;
-    std::vector<uint32_t> right;
+    NttLimbs left = {nullptr, 0u};
+    NttLimbs right = {nullptr, 0u};
     if (piped)
     {
-        uint64_t counts[2] = {0u, 0u};
-        if (fread(counts, sizeof(uint64_t), 2u, stdin) != 2u)
+        embed_u64 counts[2] = {0u, 0u};
+        if (platform_file_read_items(counts, sizeof(embed_u64), 2u, g_requests) != 2u)
         {
             return -1.0f; /* the caller closed the pipe: a run ends that way */
         }
@@ -582,30 +667,40 @@ static float run_multiply(const char *left_path, const char *right_path, const c
         left = limbs_from(left_path);
         right = limbs_from(right_path);
     }
-    size_t wanted = left.size() + right.size();
+    size_t wanted = left.count + right.count;
 
-    uint32_t length = 2u;
+    embed_u32 length = 2u;
     while ((size_t)length < wanted)
     {
         length <<= 1;
     }
-    for (uint32_t at = 0u; at < 3u; ++at)
+    for (embed_u32 at = 0u; at < 3u; ++at)
     {
         if (length > (1u << MODULI[at].adic))
         {
-            fprintf(stderr, "length %u exceeds modulus %u, whose order is 2^%u\n", length, MODULI[at].prime,
-                         MODULI[at].adic);
-            exit(1);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line, "length ");
+                mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
+                mmgr_line_put(&error_line, " exceeds modulus ");
+                mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(MODULI[at].prime), 1u);
+                mmgr_line_put(&error_line, ", whose order is 2^");
+                mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(MODULI[at].adic), 1u);
+                mmgr_line_put(&error_line, "\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
+            platform_process_ended(1);
         }
     }
 
-    size_t bytes = (size_t)length * sizeof(uint32_t);
-    uint32_t *residues[3] = {nullptr, nullptr, nullptr};
-    uint32_t *other = nullptr;
-    uint32_t *scratch = nullptr;
-    uint32_t *raw = nullptr;
-    uint32_t *table = nullptr;
-    for (uint32_t at = 0u; at < 3u; ++at)
+    size_t bytes = (size_t)length * sizeof(embed_u32);
+    embed_u32 *residues[3] = {nullptr, nullptr, nullptr};
+    embed_u32 *other = nullptr;
+    embed_u32 *scratch = nullptr;
+    embed_u32 *raw = nullptr;
+    embed_u32 *table = nullptr;
+    for (embed_u32 at = 0u; at < 3u; ++at)
     {
         CHECK(cudaMalloc(&residues[at], bytes));
     }
@@ -615,8 +710,8 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     // The per stage table holds length - 1 entries, one run for each of the stages.
     CHECK(cudaMalloc(&table, bytes));
 
-    uint32_t threads = 256u;
-    uint32_t blocks = (length + threads - 1u) / threads;
+    embed_u32 threads = 256u;
+    embed_u32 blocks = (length + threads - 1u) / threads;
 
     cudaEvent_t started;
     cudaEvent_t stopped;
@@ -624,16 +719,16 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     CHECK(cudaEventCreate(&stopped));
     CHECK(cudaEventRecord(started));
 
-    for (uint32_t at = 0u; at < 3u; ++at)
+    for (embed_u32 at = 0u; at < 3u; ++at)
     {
         const Modulus modulus = MODULI[at];
 
-        CHECK(cudaMemcpy(raw, left.data(), left.size() * sizeof(uint32_t), cudaMemcpyHostToDevice));
-        reduce_into<<<blocks, threads>>>(raw, residues[at], length, (uint32_t)left.size(), modulus.prime);
+        CHECK(cudaMemcpy(raw, left.at, left.count * sizeof(embed_u32), cudaMemcpyHostToDevice));
+        reduce_into<<<blocks, threads>>>(raw, residues[at], length, (embed_u32)left.count, modulus.prime);
         CHECK(cudaGetLastError());
 
-        CHECK(cudaMemcpy(raw, right.data(), right.size() * sizeof(uint32_t), cudaMemcpyHostToDevice));
-        reduce_into<<<blocks, threads>>>(raw, other, length, (uint32_t)right.size(), modulus.prime);
+        CHECK(cudaMemcpy(raw, right.at, right.count * sizeof(embed_u32), cudaMemcpyHostToDevice));
+        reduce_into<<<blocks, threads>>>(raw, other, length, (embed_u32)right.count, modulus.prime);
         CHECK(cudaGetLastError());
 
         transform(residues[at], scratch, table, length, modulus, false);
@@ -647,12 +742,12 @@ static float run_multiply(const char *left_path, const char *right_path, const c
      * Garner in place. Each thread reads all three residues at its own index, and writes all three outputs at that same
      * index. The arrays may therefore alias, and no thread sees the write of another.
      */
-    uint32_t prime0 = MODULI[0].prime;
-    uint32_t prime1 = MODULI[1].prime;
-    uint32_t prime2 = MODULI[2].prime;
-    uint32_t into1 = pow_mod(prime0, (uint64_t)prime1 - 2u, prime1);
-    uint32_t into2 = pow_mod(prime0, (uint64_t)prime2 - 2u, prime2);
-    uint32_t across = pow_mod(prime1, (uint64_t)prime2 - 2u, prime2);
+    embed_u32 prime0 = MODULI[0].prime;
+    embed_u32 prime1 = MODULI[1].prime;
+    embed_u32 prime2 = MODULI[2].prime;
+    embed_u32 into1 = pow_mod(prime0, (embed_u64)prime1 - 2u, prime1);
+    embed_u32 into2 = pow_mod(prime0, (embed_u64)prime2 - 2u, prime2);
+    embed_u32 across = pow_mod(prime1, (embed_u64)prime2 - 2u, prime2);
     garner<<<blocks, threads>>>(residues[0], residues[1], residues[2], residues[0], residues[1], residues[2], length,
                                 prime0, prime1, prime2, into1, into2, across);
     CHECK(cudaGetLastError());
@@ -668,28 +763,35 @@ static float run_multiply(const char *left_path, const char *right_path, const c
      * nothing.
      */
     static const char *names[3] = {"base", "step", "rest"};
-    size_t carried = left.size() + right.size();
+    size_t carried = left.count + right.count;
     if (carried > (size_t)length)
     {
         carried = (size_t)length;
     }
-    std::vector<uint32_t> back(carried, 0u);
-    for (uint32_t at = 0u; at < 3u; ++at)
+    NttLimbs back = ntt_limbs_taken(carried);
+    for (embed_u32 at = 0u; at < 3u; ++at)
     {
-        CHECK(cudaMemcpy(back.data(), residues[at], carried * sizeof(uint32_t), cudaMemcpyDeviceToHost));
+        CHECK(cudaMemcpy(back.at, residues[at], carried * sizeof(embed_u32), cudaMemcpyDeviceToHost));
         if (piped)
         {
-            limbs_to_stream(back);
+            limbs_to_stream(back.at, back.count);
         }
         else
         {
             char path[1024];
-            snprintf(path, sizeof(path), "%s.%s.bin", prefix, names[at]);
-            limbs_into(path, back);
+            {
+                VerbaLinea text_line = mmgr_line_over(path, sizeof(path));
+                mmgr_line_put(&text_line, prefix);
+                mmgr_line_put(&text_line, ".");
+                mmgr_line_put(&text_line, names[at]);
+                mmgr_line_put(&text_line, ".bin");
+                (void)mmgr_line_finish(&text_line);
+            }
+            limbs_into(path, back.at, back.count);
         }
     }
 
-    for (uint32_t at = 0u; at < 3u; ++at)
+    for (embed_u32 at = 0u; at < 3u; ++at)
     {
         CHECK(cudaFree(residues[at]));
     }
@@ -699,13 +801,35 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     CHECK(cudaFree(table));
     if (piped)
     {
-        fflush(stdout);
-        fprintf(stderr, "%u %zu %zu %.3f multiplied\n", length, left.size(), right.size(), spent);
+        platform_line_flushed();
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
+            mmgr_line_put(&error_line, " ");
+            mmgr_line_decimal(&error_line, (embed_u64)(left.count), 1u);
+            mmgr_line_put(&error_line, " ");
+            mmgr_line_decimal(&error_line, (embed_u64)(right.count), 1u);
+            mmgr_line_put(&error_line, " ");
+            mmgr_line_fixed(&error_line, (double)(spent), 3u, 0u, EMBED_FALSE);
+            mmgr_line_put(&error_line, " multiplied\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
     }
     else
     {
-        printf("%u %zu %zu %.3f multiplied\n", length, left.size(), right.size(), spent);
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(length), 1u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(left.count), 1u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(right.count), 1u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(spent), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " multiplied\n");
     }
+    ntt_limbs_released(&back);
+    ntt_limbs_released(&right);
+    ntt_limbs_released(&left);
     return spent;
 }
 
@@ -734,16 +858,18 @@ static float run_multiply(const char *left_path, const char *right_path, const c
  */
 static void run_domain(void)
 {
-    uint64_t word = 0u;
-    uint32_t length = 0u;
-    std::vector<Resident> slots;
-    uint32_t *scratch = nullptr;
-    uint32_t *table = nullptr;
-    uint32_t *raw = nullptr;
-    uint32_t threads = 256u;
-    uint32_t blocks = 0u;
+    embed_u64 word = 0u;
+    embed_u32 length = 0u;
+    // the resident operands, a cell of the count that OPEN declares
+    Resident *slots = nullptr;
+    size_t slot_count = 0u;
+    embed_u32 *scratch = nullptr;
+    embed_u32 *table = nullptr;
+    embed_u32 *raw = nullptr;
+    embed_u32 threads = 256u;
+    embed_u32 blocks = 0u;
 
-    while (fread(&word, sizeof(uint64_t), 1u, stdin) == 1u)
+    while (platform_file_read_items(&word, sizeof(embed_u64), 1u, g_requests) == 1u)
     {
         if (word == 0u)
         {
@@ -751,32 +877,56 @@ static void run_domain(void)
         }
         if (word == 1u)
         {
-            uint64_t header[2] = {0u, 0u};
-            if (fread(header, sizeof(uint64_t), 2u, stdin) != 2u)
+            embed_u64 header[2] = {0u, 0u};
+            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
-            length = (uint32_t)header[0];
+            length = (embed_u32)header[0];
             if ((length & (length - 1u)) != 0u || length < 2u)
             {
-                fprintf(stderr, "a transform length is a power of two\n");
-                exit(1);
+                {
+                    char error_text[512];
+                    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                    mmgr_line_put(&error_line, "a transform length is a power of two\n");
+                    platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+                }
+                platform_process_ended(1);
             }
-            for (uint32_t at = 0u; at < 3u; ++at)
+            for (embed_u32 at = 0u; at < 3u; ++at)
             {
                 if (length > (1u << MODULI[at].adic))
                 {
-                    fprintf(stderr, "length %u exceeds modulus %u, whose order is 2^%u\n", length,
-                                 MODULI[at].prime, MODULI[at].adic);
-                    exit(1);
+                    {
+                        char error_text[512];
+                        VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                        mmgr_line_put(&error_line, "length ");
+                        mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
+                        mmgr_line_put(&error_line, " exceeds modulus ");
+                        mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(MODULI[at].prime), 1u);
+                        mmgr_line_put(&error_line, ", whose order is 2^");
+                        mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(MODULI[at].adic), 1u);
+                        mmgr_line_put(&error_line, "\n");
+                        platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+                    }
+                    platform_process_ended(1);
                 }
             }
-            size_t bytes = (size_t)length * sizeof(uint32_t);
+            size_t bytes = (size_t)length * sizeof(embed_u32);
             blocks = (length + threads - 1u) / threads;
-            slots.assign((size_t)header[1], Resident());
-            for (size_t slot = 0u; slot < slots.size(); ++slot)
+            if (slots != nullptr)
             {
-                for (uint32_t at = 0u; at < 3u; ++at)
+                ntt_stopped("a second OPEN, which the session does not take", "");
+            }
+            slot_count = (size_t)header[1];
+            slots = (Resident *)platform_cell_cleared(slot_count, sizeof(Resident), platform_place_g_program_owner, 1);
+            if ((slots == nullptr) && (slot_count != 0u))
+            {
+                ntt_stopped("the pool cannot meet the resident operands", "");
+            }
+            for (size_t slot = 0u; slot < slot_count; ++slot)
+            {
+                for (embed_u32 at = 0u; at < 3u; ++at)
                 {
                     CHECK(cudaMalloc(&slots[slot].residues[at], bytes));
                 }
@@ -786,28 +936,37 @@ static void run_domain(void)
             CHECK(cudaMalloc(&scratch, bytes));
             CHECK(cudaMalloc(&table, bytes));
             CHECK(cudaMalloc(&raw, bytes));
-            fprintf(stderr, "%u %zu opened\n", length, slots.size());
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
+                mmgr_line_put(&error_line, " ");
+                mmgr_line_decimal(&error_line, (embed_u64)(slot_count), 1u);
+                mmgr_line_put(&error_line, " opened\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
             continue;
         }
         if (word == 2u)
         {
-            uint64_t header[2] = {0u, 0u};
-            if (fread(header, sizeof(uint64_t), 2u, stdin) != 2u)
+            embed_u64 header[2] = {0u, 0u};
+            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
             size_t slot = (size_t)header[0];
-            std::vector<uint32_t> values = limbs_from_stream((size_t)header[1]);
-            CHECK(cudaMemcpy(raw, values.data(), values.size() * sizeof(uint32_t), cudaMemcpyHostToDevice));
-            for (uint32_t at = 0u; at < 3u; ++at)
+            NttLimbs values = limbs_from_stream((size_t)header[1]);
+            CHECK(cudaMemcpy(raw, values.at, values.count * sizeof(embed_u32), cudaMemcpyHostToDevice));
+            for (embed_u32 at = 0u; at < 3u; ++at)
             {
-                reduce_into<<<blocks, threads>>>(raw, slots[slot].residues[at], length, (uint32_t)values.size(),
+                reduce_into<<<blocks, threads>>>(raw, slots[slot].residues[at], length, (embed_u32)values.count,
                                                  MODULI[at].prime);
                 CHECK(cudaGetLastError());
                 transform(slots[slot].residues[at], scratch, table, length, MODULI[at], false);
             }
             slots[slot].live = true;
-            slots[slot].used = values.size();
+            slots[slot].used = values.count;
+            ntt_limbs_released(&values);
             continue;
         }
         if (word == 6u)
@@ -817,35 +976,36 @@ static void run_domain(void)
              * polynomial carry signs, and a limb does not. The two doors stay apart, because the wrong one returns a
              * value of the ordinary shape.
              */
-            uint64_t header[2] = {0u, 0u};
-            if (fread(header, sizeof(uint64_t), 2u, stdin) != 2u)
+            embed_u64 header[2] = {0u, 0u};
+            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
             size_t slot = (size_t)header[0];
-            std::vector<uint32_t> values = limbs_from_stream((size_t)header[1]);
-            CHECK(cudaMemcpy(raw, values.data(), values.size() * sizeof(uint32_t), cudaMemcpyHostToDevice));
-            for (uint32_t at = 0u; at < 3u; ++at)
+            NttLimbs values = limbs_from_stream((size_t)header[1]);
+            CHECK(cudaMemcpy(raw, values.at, values.count * sizeof(embed_u32), cudaMemcpyHostToDevice));
+            for (embed_u32 at = 0u; at < 3u; ++at)
             {
-                reduce_signed<<<blocks, threads>>>((const int32_t *)raw, slots[slot].residues[at], length,
-                                                   (uint32_t)values.size(), MODULI[at].prime);
+                reduce_signed<<<blocks, threads>>>((const embed_i32 *)raw, slots[slot].residues[at], length,
+                                                   (embed_u32)values.count, MODULI[at].prime);
                 CHECK(cudaGetLastError());
                 transform(slots[slot].residues[at], scratch, table, length, MODULI[at], false);
             }
             slots[slot].live = true;
-            slots[slot].used = values.size();
+            slots[slot].used = values.count;
+            ntt_limbs_released(&values);
             continue;
         }
         if (word == 3u)
         {
-            uint64_t header[2] = {0u, 0u};
-            if (fread(header, sizeof(uint64_t), 2u, stdin) != 2u)
+            embed_u64 header[2] = {0u, 0u};
+            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
             size_t into = (size_t)header[0];
             size_t from = (size_t)header[1];
-            for (uint32_t at = 0u; at < 3u; ++at)
+            for (embed_u32 at = 0u; at < 3u; ++at)
             {
                 pointwise<<<blocks, threads>>>(slots[into].residues[at], slots[from].residues[at], length,
                                                MODULI[at].prime);
@@ -857,8 +1017,8 @@ static void run_domain(void)
         }
         if (word == 4u)
         {
-            uint64_t header[2] = {0u, 0u};
-            if (fread(header, sizeof(uint64_t), 2u, stdin) != 2u)
+            embed_u64 header[2] = {0u, 0u};
+            if (platform_file_read_items(header, sizeof(embed_u64), 2u, g_requests) != 2u)
             {
                 break;
             }
@@ -868,52 +1028,64 @@ static void run_domain(void)
             {
                 carried = (size_t)length;
             }
-            for (uint32_t at = 0u; at < 3u; ++at)
+            for (embed_u32 at = 0u; at < 3u; ++at)
             {
                 transform(slots[slot].residues[at], scratch, table, length, MODULI[at], true);
             }
-            uint32_t prime0 = MODULI[0].prime;
-            uint32_t prime1 = MODULI[1].prime;
-            uint32_t prime2 = MODULI[2].prime;
+            embed_u32 prime0 = MODULI[0].prime;
+            embed_u32 prime1 = MODULI[1].prime;
+            embed_u32 prime2 = MODULI[2].prime;
             garner<<<blocks, threads>>>(slots[slot].residues[0], slots[slot].residues[1], slots[slot].residues[2],
                                         slots[slot].residues[0], slots[slot].residues[1], slots[slot].residues[2],
-                                        length, prime0, prime1, prime2, pow_mod(prime0, (uint64_t)prime1 - 2u, prime1),
-                                        pow_mod(prime0, (uint64_t)prime2 - 2u, prime2),
-                                        pow_mod(prime1, (uint64_t)prime2 - 2u, prime2));
+                                        length, prime0, prime1, prime2, pow_mod(prime0, (embed_u64)prime1 - 2u, prime1),
+                                        pow_mod(prime0, (embed_u64)prime2 - 2u, prime2),
+                                        pow_mod(prime1, (embed_u64)prime2 - 2u, prime2));
             CHECK(cudaGetLastError());
             CHECK(cudaDeviceSynchronize());
 
-            std::vector<uint32_t> back(carried, 0u);
-            for (uint32_t at = 0u; at < 3u; ++at)
+            NttLimbs back = ntt_limbs_taken(carried);
+            for (embed_u32 at = 0u; at < 3u; ++at)
             {
-                CHECK(cudaMemcpy(back.data(), slots[slot].residues[at], carried * sizeof(uint32_t),
-                                 cudaMemcpyDeviceToHost));
-                limbs_to_stream(back);
+                CHECK(
+                    cudaMemcpy(back.at, slots[slot].residues[at], carried * sizeof(embed_u32), cudaMemcpyDeviceToHost));
+                limbs_to_stream(back.at, back.count);
             }
-            fflush(stdout);
+            ntt_limbs_released(&back);
+            platform_line_flushed();
             slots[slot].live = false;
             continue;
         }
         if (word == 5u)
         {
-            uint64_t header[1] = {0u};
-            if (fread(header, sizeof(uint64_t), 1u, stdin) != 1u)
+            embed_u64 header[1] = {0u};
+            if (platform_file_read_items(header, sizeof(embed_u64), 1u, g_requests) != 1u)
             {
                 break;
             }
             slots[(size_t)header[0]].live = false;
             continue;
         }
-        fprintf(stderr, "unknown command %llu\n", (unsigned long long)word);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "unknown command ");
+            mmgr_line_decimal(&error_line, (embed_u64)((unsigned long long)word), 1u);
+            mmgr_line_put(&error_line, "\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
 
-    for (size_t slot = 0u; slot < slots.size(); ++slot)
+    for (size_t slot = 0u; slot < slot_count; ++slot)
     {
-        for (uint32_t at = 0u; at < 3u; ++at)
+        for (embed_u32 at = 0u; at < 3u; ++at)
         {
             CHECK(cudaFree(slots[slot].residues[at]));
         }
+    }
+    if (slots != nullptr)
+    {
+        platform_cell_released(slots, platform_place_g_program_owner);
     }
     if (scratch != nullptr)
     {
@@ -929,10 +1101,16 @@ static void run_domain(void)
     }
 }
 
-int main(int argc, char **argv)
+/**
+ * @brief The pool of the program. Two operands of a billion digits take half a gigabyte, and the three arrays of their
+ *        product a gigabyte and a half. Room goes beside them.
+ */
+extern "C" const unsigned long long g_program_pool_bytes = 1ull << 33u;
+
+int program_main(int argc, char **argv)
 {
-    uint32_t length = 1u << 12;
-    uint32_t which = 0u;
+    embed_u32 length = 1u << 12;
+    embed_u32 which = 0u;
     bool grading = false;
     const char *left_path = nullptr;
     const char *right_path = nullptr;
@@ -946,13 +1124,13 @@ int main(int argc, char **argv)
                        .other = "--length", .ci = EMBED_FALSE) &&
             at + 1 < argc)
         {
-            length = (uint32_t)strtoul(argv[++at], nullptr, 10);
+            length = (embed_u32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[++at], .base = 10u);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--modulus", .ci = EMBED_FALSE) &&
                  at + 1 < argc)
         {
-            which = (uint32_t)strtoul(argv[++at], nullptr, 10);
+            which = (embed_u32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[++at], .base = 10u);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--check", .ci = EMBED_FALSE))
@@ -991,10 +1169,7 @@ int main(int argc, char **argv)
 
     if (resident)
     {
-#ifdef _WIN32
-        _setmode(_fileno(stdin), _O_BINARY);
-        _setmode(_fileno(stdout), _O_BINARY);
-#endif
+        g_requests = platform_file_input(1);
         /* The same one context argument the multiply pipe makes, for the same measured reason. */
         CHECK(cudaFree(nullptr));
         run_domain();
@@ -1003,10 +1178,7 @@ int main(int argc, char **argv)
 
     if (piped)
     {
-#ifdef _WIN32
-        _setmode(_fileno(stdin), _O_BINARY);
-        _setmode(_fileno(stdout), _O_BINARY);
-#endif
+        g_requests = platform_file_input(1);
         /*
          * ONE CONTEXT, MANY MULTIPLIES. A CUDA context costs 192 ms to create, measured. A run of pi to a million
          * places launches this process 56 times. Context setup is 10.76 s of the 19.55 s wall clock, against 0.25 s of
@@ -1026,46 +1198,65 @@ int main(int argc, char **argv)
 
     if (which > 2u)
     {
-        fprintf(stderr, "there are three moduli, 0 through 2\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "there are three moduli, 0 through 2\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
     if ((length & (length - 1u)) != 0u || length < 2u)
     {
-        fprintf(stderr, "a transform length is a power of two\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "a transform length is a power of two\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
 
     const Modulus modulus = MODULI[which];
     if (length > (1u << modulus.adic))
     {
-        fprintf(stderr, "modulus %u admits no root of unity of order %u\n", modulus.prime, length);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "modulus ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(modulus.prime), 1u);
+            mmgr_line_put(&error_line, " admits no root of unity of order ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
+            mmgr_line_put(&error_line, "\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
 
     /* Two inputs whose convolution the host can also compute, so that the bench can check agreement. */
-    std::vector<uint32_t> left(length, 0u);
-    std::vector<uint32_t> right(length, 0u);
-    uint32_t filled = grading ? (length >> 1) : (length >> 1);
-    uint64_t state = 0x51F7u;
-    for (uint32_t at = 0u; at < filled; ++at)
+    NttLimbs left = ntt_limbs_taken(length);
+    NttLimbs right = ntt_limbs_taken(length);
+    embed_u32 filled = grading ? (length >> 1) : (length >> 1);
+    embed_u64 state = 0x51F7u;
+    for (embed_u32 at = 0u; at < filled; ++at)
     {
         state = state * 6364136223846793005ull + 1442695040888963407ull;
-        left[at] = (uint32_t)((state >> 33) % modulus.prime);
+        left.at[at] = (embed_u32)((state >> 33) % modulus.prime);
         state = state * 6364136223846793005ull + 1442695040888963407ull;
-        right[at] = (uint32_t)((state >> 33) % modulus.prime);
+        right.at[at] = (embed_u32)((state >> 33) % modulus.prime);
     }
 
-    uint32_t *one = nullptr;
-    uint32_t *two = nullptr;
-    uint32_t *scratch = nullptr;
-    uint32_t *table = nullptr;
-    size_t bytes = (size_t)length * sizeof(uint32_t);
+    embed_u32 *one = nullptr;
+    embed_u32 *two = nullptr;
+    embed_u32 *scratch = nullptr;
+    embed_u32 *table = nullptr;
+    size_t bytes = (size_t)length * sizeof(embed_u32);
     CHECK(cudaMalloc(&one, bytes));
     CHECK(cudaMalloc(&two, bytes));
     CHECK(cudaMalloc(&scratch, bytes));
     CHECK(cudaMalloc(&table, bytes));
-    CHECK(cudaMemcpy(one, left.data(), bytes, cudaMemcpyHostToDevice));
-    CHECK(cudaMemcpy(two, right.data(), bytes, cudaMemcpyHostToDevice));
+    CHECK(cudaMemcpy(one, left.at, bytes, cudaMemcpyHostToDevice));
+    CHECK(cudaMemcpy(two, right.at, bytes, cudaMemcpyHostToDevice));
 
     cudaEvent_t started;
     cudaEvent_t stopped;
@@ -1075,8 +1266,8 @@ int main(int argc, char **argv)
 
     transform(one, scratch, table, length, modulus, false);
     transform(two, scratch, table, length, modulus, false);
-    uint32_t threads = 256u;
-    uint32_t blocks = (length + threads - 1u) / threads;
+    embed_u32 threads = 256u;
+    embed_u32 blocks = (length + threads - 1u) / threads;
     pointwise<<<blocks, threads>>>(one, two, length, modulus.prime);
     CHECK(cudaGetLastError());
     transform(one, scratch, table, length, modulus, true);
@@ -1086,17 +1277,17 @@ int main(int argc, char **argv)
     float spent = 0.0f;
     CHECK(cudaEventElapsedTime(&spent, started, stopped));
 
-    std::vector<uint32_t> back(length, 0u);
-    CHECK(cudaMemcpy(back.data(), one, bytes, cudaMemcpyDeviceToHost));
+    NttLimbs back = ntt_limbs_taken(length);
+    CHECK(cudaMemcpy(back.at, one, bytes, cudaMemcpyDeviceToHost));
 
     const char *verdict = "not-graded";
     if (grading)
     {
-        std::vector<uint64_t> wanted = host_convolve(left, right, modulus.prime);
+        NttWide wanted = host_convolve(left, right, modulus.prime);
         size_t wrong = 0u;
-        for (uint32_t at = 0u; at < length; ++at)
+        for (embed_u32 at = 0u; at < length; ++at)
         {
-            if ((uint64_t)back[at] != wanted[at])
+            if ((embed_u64)back.at[at] != wanted.at[at])
             {
                 ++wrong;
             }
@@ -1104,20 +1295,44 @@ int main(int argc, char **argv)
         verdict = (wrong == 0u) ? "agrees" : "DISAGREES";
         if (wrong != 0u)
         {
-            fprintf(stderr, "%zu of %u slots differ\n", wrong, length);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_decimal(&error_line, (embed_u64)(wrong), 1u);
+                mmgr_line_put(&error_line, " of ");
+                mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length), 1u);
+                mmgr_line_put(&error_line, " slots differ\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
         }
+        platform_cell_released(wanted.at, platform_place_g_program_owner);
     }
 
     /* A digest that changes if any element changes, so that two runs compare without a print of the data. */
-    uint64_t digest = 1469598103934665603ull;
-    for (uint32_t at = 0u; at < length; ++at)
+    embed_u64 digest = 1469598103934665603ull;
+    for (embed_u32 at = 0u; at < length; ++at)
     {
-        digest ^= (uint64_t)back[at];
+        digest ^= (embed_u64)back.at[at];
         digest *= 1099511628211ull;
     }
+    ntt_limbs_released(&back);
+    ntt_limbs_released(&right);
+    ntt_limbs_released(&left);
 
-    printf("%u %u %u %u %016llx %.3f %s\n", length, modulus.prime, modulus.witness, bits_of(length),
-                (unsigned long long)digest, spent, verdict);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(length), 1u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(modulus.prime), 1u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(modulus.witness), 1u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(bits_of(length)), 1u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_hex(platform_line_out(), (embed_u64)((unsigned long long)digest), 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(spent), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), verdict);
+    mmgr_line_put(platform_line_out(), "\n");
 
     CHECK(cudaFree(one));
     CHECK(cudaFree(two));

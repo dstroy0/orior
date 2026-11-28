@@ -20,15 +20,16 @@
  *       leading indicator must lead.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"
 #include "bench_seed.h"
 #include "bench_tally.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -37,7 +38,7 @@ namespace
 const unsigned FRAME = 31u;
 
 /** @brief The standard's round constants. */
-const uint32_t ROUND_CONSTANT[64] = {
+const embed_u32 ROUND_CONSTANT[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -54,32 +55,32 @@ const uint32_t ROUND_CONSTANT[64] = {
  * @param[in] distance How far.
  * @return             The rotated word.
  */
-uint32_t rotate_right(uint32_t value, unsigned distance)
+embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
 }
 
 /** @brief The high mix function of the round. */
-uint32_t mix_high(uint32_t value)
+embed_u32 mix_high(embed_u32 value)
 {
     return rotate_right(value, 6u) ^ rotate_right(value, 11u) ^ rotate_right(value, 25u);
 }
 
 /** @brief The low mix function of the round. */
-uint32_t mix_low(uint32_t value)
+embed_u32 mix_low(embed_u32 value)
 {
     return rotate_right(value, 2u) ^ rotate_right(value, 13u) ^ rotate_right(value, 22u);
 }
 
 /** @brief The round's choice function. */
-uint32_t choose(uint32_t control, uint32_t when_set, uint32_t when_clear)
+embed_u32 choose(embed_u32 control, embed_u32 when_set, embed_u32 when_clear)
 {
     return when_clear ^ (control & (when_set ^ when_clear));
 }
 
 /** @brief The round's majority function. */
-uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 majority(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (left & middle) | (right & (left ^ middle));
 }
@@ -91,11 +92,11 @@ uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
  * @param[in]     round         Which round. It selects the constant.
  * @param[in]     schedule_word The message word.
  */
-void run_round(uint32_t *state, unsigned round, uint32_t schedule_word)
+void run_round(embed_u32 *state, unsigned round, embed_u32 schedule_word)
 {
-    const uint32_t carry_one =
+    const embed_u32 carry_one =
         state[7] + mix_high(state[4]) + choose(state[4], state[5], state[6]) + ROUND_CONSTANT[round] + schedule_word;
-    const uint32_t carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
+    const embed_u32 carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
 
     state[7] = state[6];
     state[6] = state[5];
@@ -111,8 +112,8 @@ void run_round(uint32_t *state, unsigned round, uint32_t schedule_word)
 const size_t DRAWS_MAX = 400000u;
 
 /** @brief The output deltas of a step, and the room that their sort takes. One step fills them at a time. */
-uint32_t g_deltas[DRAWS_MAX];
-uint32_t g_deltas_scratch[DRAWS_MAX];
+embed_u32 g_deltas[DRAWS_MAX];
+embed_u32 g_deltas_scratch[DRAWS_MAX];
 
 /** @brief The distinct deltas of a step with their counts, and the room that their sort takes. */
 BenchTallyRun g_ranked[DRAWS_MAX];
@@ -139,11 +140,11 @@ int rank_order(const void *left, const void *right)
 /** @brief What one step through delta space reports back. */
 struct Step
 {
-    double peak;        /**< Probability of the most common output delta. */
-    double tail_error;  /**< Good-Turing unseen mass, f1 over N. The canary. */
-    uint32_t best_peak; /**< The delta the peak objective would follow. */
-    uint32_t best_tail; /**< The delta the tail objective would follow. */
-    size_t tied;        /**< How many deltas share the maximum count. */
+    double peak;         /**< Probability of the most common output delta. */
+    double tail_error;   /**< Good-Turing unseen mass, f1 over N. The canary. */
+    embed_u32 best_peak; /**< The delta the peak objective would follow. */
+    embed_u32 best_tail; /**< The delta the tail objective would follow. */
+    size_t tied;         /**< How many deltas share the maximum count. */
 };
 
 /**
@@ -158,19 +159,19 @@ struct Step
  *       that leaves the *next* distribution with the least unseen mass. That look-ahead makes it a
  *       different walk, and not a new label on the same one.
  */
-Step take_step(TableDraw &generator, uint32_t input_delta, unsigned round, unsigned draws)
+Step take_step(TableDraw &generator, embed_u32 input_delta, unsigned round, unsigned draws)
 {
     for (unsigned draw = 0u; draw < draws; draw += 1u)
     {
-        uint32_t plain[8];
-        uint32_t turned[8];
+        embed_u32 plain[8];
+        embed_u32 turned[8];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            const uint32_t value = table_draw_next(&generator);
+            const embed_u32 value = table_draw_next(&generator);
             plain[slot] = value;
             turned[slot] = rotate_right(value, FRAME) ^ input_delta;
         }
-        const uint32_t message = table_draw_next(&generator);
+        const embed_u32 message = table_draw_next(&generator);
 
         run_round(plain, round, message);
         run_round(turned, round, rotate_right(message, FRAME));
@@ -228,15 +229,15 @@ Step take_step(TableDraw &generator, uint32_t input_delta, unsigned round, unsig
 
         for (unsigned draw = 0u; draw < probe; draw += 1u)
         {
-            uint32_t plain[8];
-            uint32_t turned[8];
+            embed_u32 plain[8];
+            embed_u32 turned[8];
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                const uint32_t value = table_draw_next(&generator);
+                const embed_u32 value = table_draw_next(&generator);
                 plain[slot] = value;
                 turned[slot] = rotate_right(value, FRAME) ^ ranked[candidate].value;
             }
-            const uint32_t message = table_draw_next(&generator);
+            const embed_u32 message = table_draw_next(&generator);
 
             run_round(plain, (round + 1u) & 63u, message);
             run_round(turned, (round + 1u) & 63u, rotate_right(message, FRAME));
@@ -266,17 +267,23 @@ Step take_step(TableDraw &generator, uint32_t input_delta, unsigned round, unsig
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  The vector walk through delta space, tail error as canary\n");
-    printf("================================================================\n");
-    printf("\n  H13 walked nonce space by fitness and found it flat. This walks delta space,\n");
-    printf("  and the signal is the tail error of the distribution a step produces rather\n");
-    printf("  than the height of its peak.\n");
-    printf("\n  H30's chain was greedy on the peak and collapsed 300-fold right after round\n");
-    printf("  zero. If the tail error leads, steering by it should chain further, and the\n");
-    printf("  tail should show the collapse arriving before the probability does.\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The vector walk through delta space, tail error as canary\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  H13 walked nonce space by fitness and found it flat. This walks delta space,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and the signal is the tail error of the distribution a step produces rather\n");
+    mmgr_line_put(platform_line_out(), "  than the height of its peak.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  H30's chain was greedy on the peak and collapsed 300-fold right after round\n");
+    mmgr_line_put(platform_line_out(),
+                  "  zero. If the tail error leads, steering by it should chain further, and the\n");
+    mmgr_line_put(platform_line_out(), "  tail should show the collapse arriving before the probability does.\n");
 
     const unsigned draws = 400000u;
     const unsigned depth = 7u;
@@ -284,16 +291,37 @@ int main()
     for (int strategy = 0; strategy < 2; strategy += 1)
     {
         const bool by_tail = (strategy == 1);
-        printf("\n================================================================\n");
-        printf("  Walk steered by %s\n", by_tail ? "tail error" : "the peak");
-        printf("================================================================\n");
-        printf("\n  %6s %16s %18s %18s %14s\n", "round", "peak", "tail error", "compound", "tied at peak");
-        printf("  %6s %16s %18s %18s %14s\n", "------", "----------------", "------------------", "------------------",
-               "--------------");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Walk steered by ");
+        mmgr_line_put(platform_line_out(), by_tail ? "tail error" : "the peak");
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "round", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "peak", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "tail error", 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "compound", 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "tied at peak", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         TableDraw generator;
         table_draw_seeded(&generator, bench_seed(20260908u));
-        uint32_t carried = 0u;
+        embed_u32 carried = 0u;
         double compound = 1.0;
 
         for (unsigned round = 0u; round < depth; round += 1u)
@@ -301,32 +329,61 @@ int main()
             const Step step = take_step(generator, carried, round, draws);
             compound *= step.peak;
 
-            printf("  %6u %16.8f %18.8f %18.6e %14zu\n", round, step.peak, step.tail_error, compound, step.tied);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(round), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(step.peak), 8u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(step.tail_error), 8u, 18u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_exponent(platform_line_out(), (double)(compound), 6u, 18u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(step.tied), 14u);
+            mmgr_line_put(platform_line_out(), "\n");
 
             carried = by_tail ? step.best_tail : step.best_peak;
         }
 
-        printf("\n  compound over %u rounds : %.6e\n", depth, compound);
-        printf("  geometric mean per round: %.8f  (2^%.2f)\n", pow(compound, 1.0 / (double)depth),
-               log2(pow(compound, 1.0 / (double)depth)));
+        mmgr_line_put(platform_line_out(), "\n  compound over ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(depth), 1u);
+        mmgr_line_put(platform_line_out(), " rounds : ");
+        mmgr_line_exponent(platform_line_out(), (double)(compound), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  geometric mean per round: ");
+        mmgr_line_fixed(platform_line_out(), (double)(arith_pow(compound, 1.0 / (double)depth)), 8u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "  (2^");
+        mmgr_line_fixed(platform_line_out(),
+                        (double)((arith_log(arith_pow(compound, 1.0 / (double)depth)) / arith_log(2.0))), 2u, 0u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), ")\n");
     }
 
-    printf("\n================================================================\n");
-    printf("  Reading it\n");
-    printf("================================================================\n");
-    printf("\n  Two things are being tested and they are separable.\n");
-    printf("\n  Is the tail a canary? It leads if it moves before the peak does. Compare the\n");
-    printf("  round where tail error jumps against the round where the peak falls, in the\n");
-    printf("  peak-steered table. A canary that moves at the same time is a thermometer.\n");
-    printf("\n  Is it a better objective? The two compound figures answer that directly, and\n");
-    printf("  they were produced over identical candidate sets with the same seed, so the\n");
-    printf("  only difference between the runs is which delta got followed.\n");
-    printf("\n  Read the tied column before either of those. It counts how many deltas share\n");
-    printf("  the top count. Where it is above one there is no single most common delta, and\n");
-    printf("  whichever one gets followed is picked by the sort's tiebreak on numeric value\n");
-    printf("  instead of by anything measured. A walk steered by an argmax over a tied set\n");
-    printf("  is steered by its tiebreak, and comparing two such walks compares two\n");
-    printf("  tiebreaks. The peak figure itself is unaffected, since a tie does not change\n");
-    printf("  the height of the maximum, only which delta carries it.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Reading it\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  Two things are being tested and they are separable.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Is the tail a canary? It leads if it moves before the peak does. Compare the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  round where tail error jumps against the round where the peak falls, in the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  peak-steered table. A canary that moves at the same time is a thermometer.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Is it a better objective? The two compound figures answer that directly, and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  they were produced over identical candidate sets with the same seed, so the\n");
+    mmgr_line_put(platform_line_out(), "  only difference between the runs is which delta got followed.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Read the tied column before either of those. It counts how many deltas share\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the top count. Where it is above one there is no single most common delta, and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  whichever one gets followed is picked by the sort's tiebreak on numeric value\n");
+    mmgr_line_put(platform_line_out(),
+                  "  instead of by anything measured. A walk steered by an argmax over a tied set\n");
+    mmgr_line_put(platform_line_out(), "  is steered by its tiebreak, and comparing two such walks compares two\n");
+    mmgr_line_put(platform_line_out(),
+                  "  tiebreaks. The peak figure itself is unaffected, since a tie does not change\n");
+    mmgr_line_put(platform_line_out(), "  the height of the maximum, only which delta carries it.\n");
     return 0;
 }

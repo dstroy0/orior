@@ -26,18 +26,20 @@
  *       twice.
  */
 
-#include <cufft.h>
 #include <cuda_runtime.h>
+#include <cufft.h>
 
-#include <math.h>
-#include <stdio.h>
-#include <vector>
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
+#include "verba_scribo/verba_linea.h"
 
 namespace
 {
 
 /** @brief The standard's round constants. */
-__constant__ uint32_t d_round_constant[64] = {
+__constant__ embed_u32 d_round_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -48,8 +50,8 @@ __constant__ uint32_t d_round_constant[64] = {
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
 /** @brief The standard's initial chaining value. */
-__constant__ uint32_t d_initial_state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-                                            0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+__constant__ embed_u32 d_initial_state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+                                             0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
 
 /** @brief Which stream to build. */
 enum Stream
@@ -67,23 +69,23 @@ enum Stream
  */
 #define COMB_PERIOD 4241.0
 
-__device__ __forceinline__ uint32_t turn_right(uint32_t value, uint32_t distance)
+__device__ __forceinline__ embed_u32 turn_right(embed_u32 value, embed_u32 distance)
 {
     return __funnelshift_r(value, value, distance);
 }
 
-__device__ __forceinline__ uint32_t spread_low(uint32_t value)
+__device__ __forceinline__ embed_u32 spread_low(embed_u32 value)
 {
     return turn_right(value, 7u) ^ turn_right(value, 18u) ^ (value >> 3u);
 }
 
-__device__ __forceinline__ uint32_t spread_high(uint32_t value)
+__device__ __forceinline__ embed_u32 spread_high(embed_u32 value)
 {
     return turn_right(value, 17u) ^ turn_right(value, 19u) ^ (value >> 10u);
 }
 
 /** @brief Compresses one block, with an optional early stop. */
-__device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedule, unsigned rounds)
+__device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *schedule, unsigned rounds)
 {
 #pragma unroll
     for (int slot = 16; slot < 64; slot += 1)
@@ -92,7 +94,7 @@ __device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedu
                          schedule[slot - 16];
     }
 
-    uint32_t working[8];
+    embed_u32 working[8];
 #pragma unroll
     for (int slot = 0; slot < 8; slot += 1)
     {
@@ -101,12 +103,13 @@ __device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedu
 
     for (unsigned round = 0u; round < rounds; round += 1u)
     {
-        const uint32_t mix_high =
+        const embed_u32 mix_high =
             turn_right(working[4], 6u) ^ turn_right(working[4], 11u) ^ turn_right(working[4], 25u);
-        const uint32_t choose = working[6] ^ (working[4] & (working[5] ^ working[6]));
-        const uint32_t carry_one = working[7] + mix_high + choose + d_round_constant[round] + schedule[round];
-        const uint32_t mix_low = turn_right(working[0], 2u) ^ turn_right(working[0], 13u) ^ turn_right(working[0], 22u);
-        const uint32_t majority = (working[0] & working[1]) | (working[2] & (working[0] ^ working[1]));
+        const embed_u32 choose = working[6] ^ (working[4] & (working[5] ^ working[6]));
+        const embed_u32 carry_one = working[7] + mix_high + choose + d_round_constant[round] + schedule[round];
+        const embed_u32 mix_low =
+            turn_right(working[0], 2u) ^ turn_right(working[0], 13u) ^ turn_right(working[0], 22u);
+        const embed_u32 majority = (working[0] & working[1]) | (working[2] & (working[0] ^ working[1]));
 
         working[7] = working[6];
         working[6] = working[5];
@@ -125,10 +128,10 @@ __device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedu
     }
 }
 
-__device__ __forceinline__ uint64_t splitmix64(uint64_t &state)
+__device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
 {
     state += 0x9e3779b97f4a7c15ull;
-    uint64_t mixed = state;
+    embed_u64 mixed = state;
     mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
@@ -149,7 +152,7 @@ __device__ __forceinline__ uint64_t splitmix64(uint64_t &state)
  *       the oldest mistake of the instrument.
  */
 __global__ void fill_stream(cufftReal *samples, size_t length, int which, unsigned rounds, unsigned word,
-                            const uint32_t *midstate, const uint32_t *tail)
+                            const embed_u32 *midstate, const embed_u32 *tail)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t nonce = (size_t)blockIdx.x * blockDim.x + threadIdx.x; nonce < length; nonce += stride)
@@ -158,12 +161,12 @@ __global__ void fill_stream(cufftReal *samples, size_t length, int which, unsign
 
         if (which == STREAM_SPLITMIX)
         {
-            uint64_t state = (uint64_t)nonce;
+            embed_u64 state = (embed_u64)nonce;
             value = (unsigned char)splitmix64(state);
         }
         else if (which == STREAM_COMB)
         {
-            uint64_t state = (uint64_t)nonce;
+            embed_u64 state = (embed_u64)nonce;
             const int noise = (int)(splitmix64(state) & 0xffu);
             const double wave = 6.0 * sin(2.0 * 3.14159265358979 * (double)nonce / COMB_PERIOD);
             int mixed = noise + (int)wave;
@@ -172,8 +175,8 @@ __global__ void fill_stream(cufftReal *samples, size_t length, int which, unsign
         }
         else
         {
-            uint32_t schedule[64];
-            uint32_t state[8];
+            embed_u32 schedule[64];
+            embed_u32 state[8];
 #pragma unroll
             for (int slot = 0; slot < 8; slot += 1)
             {
@@ -182,7 +185,7 @@ __global__ void fill_stream(cufftReal *samples, size_t length, int which, unsign
             schedule[0] = tail[0];
             schedule[1] = tail[1];
             schedule[2] = tail[2];
-            schedule[3] = __byte_perm((uint32_t)nonce, 0u, 0x0123u);
+            schedule[3] = __byte_perm((embed_u32)nonce, 0u, 0x0123u);
             schedule[4] = 0x80000000u;
 #pragma unroll
             for (int slot = 5; slot < 15; slot += 1)
@@ -272,37 +275,62 @@ const char *stream_name(int which)
 
 } // namespace
 
-int main(int argc, char **argv)
+/** @brief The pool of the program: the spectrum and the fold of 2^24 samples on the host, with room beside them. */
+extern "C" const unsigned long long g_program_pool_bytes = 1ull << 30u;
+
+int program_main(int argc, char **argv)
 {
-    const unsigned length_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 24u;
-    const unsigned rounds = (argc > 2) ? (unsigned)atoi(argv[2]) : 64u;
-    const unsigned word = (argc > 3) ? (unsigned)atoi(argv[3]) : 7u;
+    const unsigned length_bits =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 24u;
+    const unsigned rounds =
+        (argc > 2) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[2]) : 64u;
+    const unsigned word = (argc > 3) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[3]) : 7u;
     const size_t length = (size_t)1u << length_bits;
     const size_t bins = (length / 2u) + 1u;
     const double claimed_rate = 1000000.0;
 
-    printf("================================================================\n");
-    printf("  The digest on a spectrum analyser, and folded on itself\n");
-    printf("================================================================\n");
-    printf("\n  One transform gives both instruments. The power spectrum is the analyser;\n");
-    printf("  its inverse is the autocorrelation, which is the signal folded on itself at\n");
-    printf("  every offset at once. Computing the fold directly would be quadratic in the\n");
-    printf("  length; through the transform it is another n log n.\n");
-    printf("\n  Samples: 2^%u = %zu, one per nonce, on the device.\n", length_bits, length);
-    printf("  Band: every period from 2 samples to %zu. Calling the rate 1 MHz puts that\n", length);
-    printf("  at %.4f Hz to %.0f Hz in one sweep, and the rate is a label instead of a\n",
-                claimed_rate / (double)length, claimed_rate / 2.0);
-    printf("  property, since the stream has no native one.\n");
-    printf("  Rounds: %u. Word read: %u.\n", rounds, word);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The digest on a spectrum analyser, and folded on itself\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  One transform gives both instruments. The power spectrum is the analyser;\n");
+    mmgr_line_put(platform_line_out(),
+                  "  its inverse is the autocorrelation, which is the signal folded on itself at\n");
+    mmgr_line_put(platform_line_out(),
+                  "  every offset at once. Computing the fold directly would be quadratic in the\n");
+    mmgr_line_put(platform_line_out(), "  length; through the transform it is another n log n.\n");
+    mmgr_line_put(platform_line_out(), "\n  Samples: 2^");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(length_bits), 1u);
+    mmgr_line_put(platform_line_out(), " = ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(length), 1u);
+    mmgr_line_put(platform_line_out(), ", one per nonce, on the device.\n");
+    mmgr_line_put(platform_line_out(), "  Band: every period from 2 samples to ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(length), 1u);
+    mmgr_line_put(platform_line_out(), ". Calling the rate 1 MHz puts that\n");
+    mmgr_line_put(platform_line_out(), "  at ");
+    mmgr_line_fixed(platform_line_out(), (double)(claimed_rate / (double)length), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " Hz to ");
+    mmgr_line_fixed(platform_line_out(), (double)(claimed_rate / 2.0), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " Hz in one sweep, and the rate is a label instead of a\n");
+    mmgr_line_put(platform_line_out(), "  property, since the stream has no native one.\n");
+    mmgr_line_put(platform_line_out(), "  Rounds: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(rounds), 1u);
+    mmgr_line_put(platform_line_out(), ". Word read: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(word), 1u);
+    mmgr_line_put(platform_line_out(), ".\n");
 
     cudaDeviceProp properties;
     if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
     {
-        printf("\n  [!] no device.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] no device.\n");
         return 1;
     }
-    printf("  Device: %s, %.1f GB.\n", properties.name,
-                (double)properties.totalGlobalMem / (1024.0 * 1024.0 * 1024.0));
+    mmgr_line_put(platform_line_out(), "  Device: ");
+    mmgr_line_put(platform_line_out(), properties.name);
+    mmgr_line_put(platform_line_out(), ", ");
+    mmgr_line_fixed(platform_line_out(), (double)((double)properties.totalGlobalMem / (1024.0 * 1024.0 * 1024.0)), 1u,
+                    0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " GB.\n");
 
     // Block 125552, the header this tree validates against.
     const unsigned char header[80] = {
@@ -314,10 +342,10 @@ int main(int argc, char **argv)
 
     // The midstate, computed on the host with the reference arm of this tree, and not with a second
     // copy of SHA-256 in this file.
-    uint32_t midstate[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-                            0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+    embed_u32 midstate[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+                             0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
     {
-        static const uint32_t constant[64] = {
+        static const embed_u32 constant[64] = {
             0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
             0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
             0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -326,35 +354,36 @@ int main(int argc, char **argv)
             0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
             0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
             0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
-        uint32_t schedule[64];
+        embed_u32 schedule[64];
         for (unsigned word_at = 0u; word_at < 16u; word_at += 1u)
         {
-            schedule[word_at] = ((uint32_t)header[word_at * 4u] << 24) | ((uint32_t)header[(word_at * 4u) + 1u] << 16) |
-                                ((uint32_t)header[(word_at * 4u) + 2u] << 8) | (uint32_t)header[(word_at * 4u) + 3u];
+            schedule[word_at] = ((embed_u32)header[word_at * 4u] << 24) |
+                                ((embed_u32)header[(word_at * 4u) + 1u] << 16) |
+                                ((embed_u32)header[(word_at * 4u) + 2u] << 8) | (embed_u32)header[(word_at * 4u) + 3u];
         }
         for (unsigned word_at = 16u; word_at < 64u; word_at += 1u)
         {
-            const uint32_t two = schedule[word_at - 2u];
-            const uint32_t fifteen = schedule[word_at - 15u];
-            const uint32_t high = ((two >> 17) | (two << 15)) ^ ((two >> 19) | (two << 13)) ^ (two >> 10);
-            const uint32_t low =
+            const embed_u32 two = schedule[word_at - 2u];
+            const embed_u32 fifteen = schedule[word_at - 15u];
+            const embed_u32 high = ((two >> 17) | (two << 15)) ^ ((two >> 19) | (two << 13)) ^ (two >> 10);
+            const embed_u32 low =
                 ((fifteen >> 7) | (fifteen << 25)) ^ ((fifteen >> 18) | (fifteen << 14)) ^ (fifteen >> 3);
             schedule[word_at] = high + schedule[word_at - 7u] + low + schedule[word_at - 16u];
         }
-        uint32_t working[8];
+        embed_u32 working[8];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
             working[slot] = midstate[slot];
         }
         for (unsigned round = 0u; round < 64u; round += 1u)
         {
-            const uint32_t high = ((working[4] >> 6) | (working[4] << 26)) ^ ((working[4] >> 11) | (working[4] << 21)) ^
-                                  ((working[4] >> 25) | (working[4] << 7));
-            const uint32_t choose = working[6] ^ (working[4] & (working[5] ^ working[6]));
-            const uint32_t carry_one = working[7] + high + choose + constant[round] + schedule[round];
-            const uint32_t low = ((working[0] >> 2) | (working[0] << 30)) ^ ((working[0] >> 13) | (working[0] << 19)) ^
-                                 ((working[0] >> 22) | (working[0] << 10));
-            const uint32_t majority = (working[0] & working[1]) | (working[2] & (working[0] ^ working[1]));
+            const embed_u32 high = ((working[4] >> 6) | (working[4] << 26)) ^
+                                   ((working[4] >> 11) | (working[4] << 21)) ^ ((working[4] >> 25) | (working[4] << 7));
+            const embed_u32 choose = working[6] ^ (working[4] & (working[5] ^ working[6]));
+            const embed_u32 carry_one = working[7] + high + choose + constant[round] + schedule[round];
+            const embed_u32 low = ((working[0] >> 2) | (working[0] << 30)) ^ ((working[0] >> 13) | (working[0] << 19)) ^
+                                  ((working[0] >> 22) | (working[0] << 10));
+            const embed_u32 majority = (working[0] & working[1]) | (working[2] & (working[0] ^ working[1]));
             working[7] = working[6];
             working[6] = working[5];
             working[5] = working[4];
@@ -370,16 +399,16 @@ int main(int argc, char **argv)
         }
     }
 
-    uint32_t tail[3];
+    embed_u32 tail[3];
     for (unsigned at = 0u; at < 3u; at += 1u)
     {
         const unsigned base = 64u + (at * 4u);
-        tail[at] = ((uint32_t)header[base] << 24) | ((uint32_t)header[base + 1u] << 16) |
-                   ((uint32_t)header[base + 2u] << 8) | (uint32_t)header[base + 3u];
+        tail[at] = ((embed_u32)header[base] << 24) | ((embed_u32)header[base + 1u] << 16) |
+                   ((embed_u32)header[base + 2u] << 8) | (embed_u32)header[base + 3u];
     }
 
-    uint32_t *device_midstate = nullptr;
-    uint32_t *device_tail = nullptr;
+    embed_u32 *device_midstate = nullptr;
+    embed_u32 *device_tail = nullptr;
     cudaMalloc((void **)&device_midstate, sizeof(midstate));
     cudaMalloc((void **)&device_tail, sizeof(tail));
     cudaMemcpy(device_midstate, midstate, sizeof(midstate), cudaMemcpyHostToDevice);
@@ -390,7 +419,9 @@ int main(int argc, char **argv)
     if ((cudaMalloc((void **)&samples, length * sizeof(cufftReal)) != cudaSuccess) ||
         (cudaMalloc((void **)&spectrum, bins * sizeof(cufftComplex)) != cudaSuccess))
     {
-        printf("\n  [!] device memory refused %zu samples.\n", length);
+        mmgr_line_put(platform_line_out(), "\n  [!] device memory refused ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(length), 1u);
+        mmgr_line_put(platform_line_out(), " samples.\n");
         return 1;
     }
 
@@ -399,10 +430,32 @@ int main(int argc, char **argv)
     cufftPlan1d(&forward, (int)length, CUFFT_R2C, 1);
     cufftPlan1d(&backward, (int)length, CUFFT_C2R, 1);
 
-    printf("\n  %-22s %14s %14s %12s %14s %12s\n", "stream", "top line", "at period", "in sigma", "top fold",
-                "at lag");
-    printf("  %-22s %14s %14s %12s %14s %12s\n", "----------------------", "--------------", "--------------",
-                "------------", "--------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "stream", 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "top line", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "at period", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "in sigma", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "top fold", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "at lag", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------", 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (int which = 0; which < 3; which += 1)
     {
@@ -412,8 +465,18 @@ int main(int argc, char **argv)
         cufftExecR2C(forward, samples, spectrum);
         cudaDeviceSynchronize();
 
-        std::vector<cufftComplex> read_back(bins);
-        cudaMemcpy(read_back.data(), spectrum, bins * sizeof(cufftComplex), cudaMemcpyDeviceToHost);
+        // the spectrum and then the fold on the host, each in a cell of the temporary tier that the pass gives back
+        cufftComplex *const read_back =
+            (cufftComplex *)platform_cell_taken(bins * sizeof(cufftComplex), platform_place_g_program_owner, 1);
+        cufftReal *const fold =
+            (cufftReal *)platform_cell_taken(length * sizeof(cufftReal), platform_place_g_program_owner, 1);
+        if ((read_back == nullptr) || (fold == nullptr))
+        {
+            const char refused[] = "bench_scope: the pool cannot meet the spectrum of the stream\n";
+            platform_terminal_write(1, refused, sizeof(refused) - 1u);
+            platform_process_ended(1);
+        }
+        cudaMemcpy(read_back, spectrum, bins * sizeof(cufftComplex), cudaMemcpyDeviceToHost);
 
         // Bin zero is the mean, which the center step already removed. The code skips it, and does
         // not trust it. The floor is the mean power of every other bin.
@@ -445,8 +508,7 @@ int main(int argc, char **argv)
         cufftExecC2R(backward, spectrum, samples);
         cudaDeviceSynchronize();
 
-        std::vector<cufftReal> fold(length);
-        cudaMemcpy(fold.data(), samples, length * sizeof(cufftReal), cudaMemcpyDeviceToHost);
+        cudaMemcpy(fold, samples, length * sizeof(cufftReal), cudaMemcpyDeviceToHost);
 
         // Lag zero is the signal against itself, and is always the largest. Thus it is the scale, and
         // not a finding. Everything else reads against it.
@@ -454,7 +516,7 @@ int main(int argc, char **argv)
         Peak folded = {0.0, 0u};
         for (size_t lag = 1u; lag < (length / 2u); lag += 1u)
         {
-            const double here = fabs((double)fold[lag] / at_zero);
+            const double here = arith_abs((double)fold[lag] / at_zero);
             if (here > folded.height)
             {
                 folded.height = here;
@@ -462,13 +524,27 @@ int main(int argc, char **argv)
             }
         }
 
+        platform_cell_released(fold, platform_place_g_program_owner);
+        platform_cell_released(read_back, platform_place_g_program_owner);
+
         // For a flat spectrum, each bin has an exponential distribution about the mean. Thus the
         // largest of n sits near ln(n). That is the reference, derived, and not chosen.
-        const double expected = log((double)(bins - 1u));
+        const double expected = arith_log((double)(bins - 1u));
 
-        printf("  %-22s %14.1f %14.1f %12.2f %14.6f %12zu\n", stream_name(which), line.height,
-                    (line.at > 0u) ? ((double)length / (double)line.at) : 0.0, line.height / expected, folded.height,
-                    folded.at);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), stream_name(which), 22u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(line.height), 1u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((line.at > 0u) ? ((double)length / (double)line.at) : 0.0), 1u,
+                        14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(line.height / expected), 2u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(folded.height), 6u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(folded.at), 12u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -483,18 +559,40 @@ int main(int argc, char **argv)
     // in period. A trial period off by one sample smears the spike across the profile, and reads
     // as nothing. Coarse-then-fine searches a wide band, and does not pay for every period in it.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The fold sweep: stacking cycles in phase to amplify\n");
-    printf("================================================================\n");
-    printf("\n  A transform spreads a spiky periodic signal across every harmonic. A fold\n");
-    printf("  stacks them back into one profile, so signal adds linearly over the cycles\n");
-    printf("  stacked while noise adds as a square root. Nothing cancels: cycles are summed\n");
-    printf("  in phase, a coherent component reinforces and an incoherent one averages\n");
-    printf("  toward zero instead of subtracting from anything.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The fold sweep: stacking cycles in phase to amplify\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A transform spreads a spiky periodic signal across every harmonic. A fold\n");
+    mmgr_line_put(platform_line_out(),
+                  "  stacks them back into one profile, so signal adds linearly over the cycles\n");
+    mmgr_line_put(platform_line_out(),
+                  "  stacked while noise adds as a square root. Nothing cancels: cycles are summed\n");
+    mmgr_line_put(platform_line_out(), "  in phase, a coherent component reinforces and an incoherent one averages\n");
+    mmgr_line_put(platform_line_out(), "  toward zero instead of subtracting from anything.\n");
 
-    printf("\n  %-22s %14s %12s %14s %14s\n", "stream", "best period", "in sigma", "cycles stacked", "gain");
-    printf("  %-22s %14s %12s %14s %14s\n", "----------------------", "--------------", "------------",
-                "--------------", "--------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "stream", 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "best period", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "in sigma", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "cycles stacked", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "gain", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------", 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     {
         double *device_profile = nullptr;
@@ -528,8 +626,8 @@ int main(int argc, char **argv)
                     fold_at<<<512, 256>>>(samples, length, period, device_profile);
                     cudaDeviceSynchronize();
 
-                    std::vector<double> profile(period);
-                    cudaMemcpy(profile.data(), device_profile, period * sizeof(double), cudaMemcpyDeviceToHost);
+                    double profile[8192];
+                    cudaMemcpy(profile, device_profile, period * sizeof(double), cudaMemcpyDeviceToHost);
 
                     // Each bin normalized by its own count, and not by the average. The length is
                     // not a multiple of the period. Thus the last cycle is partial, and the first
@@ -541,7 +639,7 @@ int main(int argc, char **argv)
                     // control at several lengths, and can beat the planted period of the comb. A
                     // spurious attractor that survives a change of data comes from the instrument,
                     // and not from the data.
-                    const double whole = floor((double)length / (double)period);
+                    const double whole = arith_floor((double)length / (double)period);
                     const unsigned longer = (unsigned)((size_t)length % (size_t)period);
                     const double spread_one = 255.0 * 255.0 / 12.0;
                     double chi = 0.0;
@@ -558,7 +656,7 @@ int main(int argc, char **argv)
                     // Chi-square with period-minus-one degrees of freedom has that mean, and twice it
                     // for variance. Thus this is the count of standard deviations from expectation.
                     const double freedom = (double)period - 1.0;
-                    const double score = (chi - freedom) / sqrt(2.0 * freedom);
+                    const double score = (chi - freedom) / arith_root(2.0 * freedom);
                     if (score > best_score)
                     {
                         best_score = score;
@@ -583,25 +681,46 @@ int main(int argc, char **argv)
             }
 
             const double cycles = (best_period > 0u) ? ((double)length / (double)best_period) : 0.0;
-            printf("  %-22s %14u %12.2f %14.0f %14.1f\n", stream_name(which), best_period, best_score, cycles,
-                        sqrt(cycles));
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), stream_name(which), 22u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(best_period), 14u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(best_score), 2u, 12u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(cycles), 0u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(arith_root(cycles)), 1u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
         cudaFree(device_profile);
     }
 
-    printf("\n  The comb row must find its planted period here as well as in the spectrum,\n");
-    printf("  and at a larger significance, because that is the whole claim about folding.\n");
-    printf("  The gain column is the square root of the cycles stacked, which is what the\n");
-    printf("  amplification is worth before any of it is read.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The comb row must find its planted period here as well as in the spectrum,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and at a larger significance, because that is the whole claim about folding.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  The gain column is the square root of the cycles stacked, which is what the\n");
+    mmgr_line_put(platform_line_out(), "  amplification is worth before any of it is read.\n");
 
-    printf("\n  The comb row must show a line at period %.0f and nowhere else. If it does\n", COMB_PERIOD);
-    printf("  not, this analyser cannot find a period that was deliberately written in and a\n");
-    printf("  flat reading on SHA256d means nothing. The splitmix row must come out near the\n");
-    printf("  expected column, because an analyser that finds a line in everything is as\n");
-    printf("  useless as one that finds none.\n");
-    printf("\n  The fold column is the autocorrelation at its strongest lag, as a fraction of\n");
-    printf("  lag zero. A stream with no repeat at any offset reads near the reciprocal of\n");
-    printf("  the square root of the length, which here is %.6f.\n", 1.0 / sqrt((double)length));
+    mmgr_line_put(platform_line_out(), "\n  The comb row must show a line at period ");
+    mmgr_line_fixed(platform_line_out(), (double)(COMB_PERIOD), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " and nowhere else. If it does\n");
+    mmgr_line_put(platform_line_out(),
+                  "  not, this analyser cannot find a period that was deliberately written in and a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  flat reading on SHA256d means nothing. The splitmix row must come out near the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  expected column, because an analyser that finds a line in everything is as\n");
+    mmgr_line_put(platform_line_out(), "  useless as one that finds none.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The fold column is the autocorrelation at its strongest lag, as a fraction of\n");
+    mmgr_line_put(platform_line_out(),
+                  "  lag zero. A stream with no repeat at any offset reads near the reciprocal of\n");
+    mmgr_line_put(platform_line_out(), "  the square root of the length, which here is ");
+    mmgr_line_fixed(platform_line_out(), (double)(1.0 / arith_root((double)length)), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ".\n");
 
     cufftDestroy(forward);
     cufftDestroy(backward);

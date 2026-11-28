@@ -40,12 +40,10 @@
  *       time. Thus the reader can see that launch overhead dominates it.
  */
 
-#include <cuda_runtime.h>
+#include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
-
-#include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include "verba_scribo/verba_linea.h"
+#include <cuda_runtime.h>
 
 /* The placement, ceiling and rotations that `examples/proofing/precision_floor.py` runs. Thus the
  * numbers printed here sit on the same axis as the arbitrary-precision ladder of that tool. */
@@ -275,9 +273,9 @@ template <typename T> static double worst_between(const T *first, const T *secon
     double scale = 0.0;
     for (int entry = 0; entry < ROTATION_COUNT * COEFFICIENT_COUNT; entry++)
     {
-        if (fabs((double)first[entry]) > scale)
+        if (arith_abs((double)first[entry]) > scale)
         {
-            scale = fabs((double)first[entry]);
+            scale = arith_abs((double)first[entry]);
         }
     }
     if (scale <= 0.0)
@@ -288,7 +286,7 @@ template <typename T> static double worst_between(const T *first, const T *secon
     double worst = 0.0;
     for (int entry = 0; entry < ROTATION_COUNT * COEFFICIENT_COUNT; entry++)
     {
-        const double gap = fabs((double)second[entry] - (double)first[entry]) / scale;
+        const double gap = arith_abs((double)second[entry] - (double)first[entry]) / scale;
         if (gap > worst)
         {
             worst = gap;
@@ -314,7 +312,7 @@ template <typename T> static int slots_near_zero(const T *values, double share, 
     double smallest = 0.0;
     for (int entry = 0; entry < ROTATION_COUNT * COEFFICIENT_COUNT; entry++)
     {
-        const double size = fabs((double)values[entry]);
+        const double size = arith_abs((double)values[entry]);
         if (size > largest)
         {
             largest = size;
@@ -329,7 +327,7 @@ template <typename T> static int slots_near_zero(const T *values, double share, 
     int counted = 0;
     for (int entry = 0; entry < ROTATION_COUNT * COEFFICIENT_COUNT; entry++)
     {
-        if (fabs((double)values[entry]) < share * largest)
+        if (arith_abs((double)values[entry]) < share * largest)
         {
             counted++;
         }
@@ -357,12 +355,22 @@ static int run_width(const char *name, double digits, const int *live, int live_
     T *device = NULL;
     if (!host || !back)
     {
-        fprintf(stderr, "out of host memory\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "out of host memory\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
     if (cudaMalloc((void **)&device, bytes) != cudaSuccess)
     {
-        fprintf(stderr, "cudaMalloc failed\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "cudaMalloc failed\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
 
@@ -372,22 +380,56 @@ static int run_width(const char *name, double digits, const int *live, int live_
     const cudaError_t launched = cudaDeviceSynchronize();
     if (launched != cudaSuccess)
     {
-        fprintf(stderr, "kernel failed: %s\n", cudaGetErrorString(launched));
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "kernel failed: ");
+            mmgr_line_put(&error_line, cudaGetErrorString(launched));
+            mmgr_line_put(&error_line, "\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
     if (cudaMemcpy(back, device, bytes, cudaMemcpyDeviceToHost) != cudaSuccess)
     {
-        fprintf(stderr, "copy back failed\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "copy back failed\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
 
-    printf("%s\thost\t%.4f\t%.6e\n", name, digits, worst_relative<T>(host));
-    printf("%s\tdevice\t%.4f\t%.6e\n", name, digits, worst_relative<T>(back));
-    printf("%s\tbetween\t%.4f\t%.6e\n", name, digits, worst_between<T>(host, back));
+    mmgr_line_put(platform_line_out(), name);
+    mmgr_line_put(platform_line_out(), "\thost\t");
+    mmgr_line_fixed(platform_line_out(), (double)(digits), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\t");
+    mmgr_line_exponent(platform_line_out(), (double)(worst_relative<T>(host)), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), name);
+    mmgr_line_put(platform_line_out(), "\tdevice\t");
+    mmgr_line_fixed(platform_line_out(), (double)(digits), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\t");
+    mmgr_line_exponent(platform_line_out(), (double)(worst_relative<T>(back)), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), name);
+    mmgr_line_put(platform_line_out(), "\tbetween\t");
+    mmgr_line_fixed(platform_line_out(), (double)(digits), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\t");
+    mmgr_line_exponent(platform_line_out(), (double)(worst_between<T>(host, back)), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
     double spread = 0.0;
     const int quiet = slots_near_zero<T>(host, 1e-6, &spread);
-    printf("# %s\t%d of %d slots under a millionth of the largest\tspread largest to smallest %.3e\n", name, quiet,
-           ROTATION_COUNT * COEFFICIENT_COUNT, spread);
+    mmgr_line_put(platform_line_out(), "# ");
+    mmgr_line_put(platform_line_out(), name);
+    mmgr_line_put(platform_line_out(), "\t");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(quiet));
+    mmgr_line_put(platform_line_out(), " of ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(ROTATION_COUNT * COEFFICIENT_COUNT));
+    mmgr_line_put(platform_line_out(), " slots under a millionth of the largest\tspread largest to smallest ");
+    mmgr_line_exponent(platform_line_out(), (double)(spread), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
 
     cudaFree(device);
     platform_cell_released(host, platform_place_g_program_owner);
@@ -424,7 +466,12 @@ int program_main(int argc, char **argv)
     if (cudaMalloc((void **)&on_device, sizeof(live)) != cudaSuccess ||
         cudaMalloc((void **)&rotations, sizeof(ROTATION_STEPS)) != cudaSuccess)
     {
-        fprintf(stderr, "cudaMalloc failed\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "cudaMalloc failed\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
     cudaMemcpy(on_device, live, sizeof(live), cudaMemcpyHostToDevice);
@@ -433,12 +480,27 @@ int program_main(int argc, char **argv)
     cudaDeviceProp about;
     if (cudaGetDeviceProperties(&about, 0) == cudaSuccess)
     {
-        printf("# device\t%s\tcompute %d.%d\n", about.name, about.major, about.minor);
+        mmgr_line_put(platform_line_out(), "# device\t");
+        mmgr_line_put(platform_line_out(), about.name);
+        mmgr_line_put(platform_line_out(), "\tcompute ");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(about.major));
+        mmgr_line_put(platform_line_out(), ".");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(about.minor));
+        mmgr_line_put(platform_line_out(), "\n");
     }
-    printf("# placement\t%d rings by %d\tdegree ceiling %d\t%d coefficients\t%d lit\n", PLACEMENT_RINGS,
-           PLACEMENT_WIDTH, DEGREE_CEILING, COEFFICIENT_COUNT, live_count);
-    printf("# the law puts every residual below at exactly zero\n");
-    printf("width\tarm\tdigits\tresidual\n");
+    mmgr_line_put(platform_line_out(), "# placement\t");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(PLACEMENT_RINGS));
+    mmgr_line_put(platform_line_out(), " rings by ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(PLACEMENT_WIDTH));
+    mmgr_line_put(platform_line_out(), "\tdegree ceiling ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(DEGREE_CEILING));
+    mmgr_line_put(platform_line_out(), "\t");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(COEFFICIENT_COUNT));
+    mmgr_line_put(platform_line_out(), " coefficients\t");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(live_count));
+    mmgr_line_put(platform_line_out(), " lit\n");
+    mmgr_line_put(platform_line_out(), "# the law puts every residual below at exactly zero\n");
+    mmgr_line_put(platform_line_out(), "width\tarm\tdigits\tresidual\n");
 
     /* Decimal digits of the mantissa: 24 bits and 53 bits over log2(10). */
     int failed = run_width<float>("float32", 24.0 / 3.321928094887362, live, live_count, on_device, rotations);

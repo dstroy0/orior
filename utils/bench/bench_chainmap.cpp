@@ -22,13 +22,14 @@
  *       fail.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "bench_bound.h"
 #include "bench_chain_records.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -48,15 +49,21 @@ void check(const char *name, bool passed, const char *detail = "")
     g_checks_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [PASS] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
     }
     else
     {
         g_checks_failed += 1;
-        printf("  [FAIL] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [FAIL] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
         if (detail[0] != '\0')
         {
-            printf("         %s\n", detail);
+            mmgr_line_put(platform_line_out(), "         ");
+            mmgr_line_put(platform_line_out(), detail);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 }
@@ -64,13 +71,13 @@ void check(const char *name, bool passed, const char *detail = "")
 /** @brief One block as the corpus records it, oldest first after sorting. */
 struct ChainBlock
 {
-    uint32_t height;
-    uint64_t free_bits; /**< The low 64 bits of the hash, which the target does not constrain. */
-    unsigned leading;   /**< Leading zero bits of the hash. */
-    uint32_t nonce;
-    uint32_t timestamp;
-    uint32_t version;
-    uint32_t nbits;
+    embed_u32 height;
+    embed_u64 free_bits; /**< The low 64 bits of the hash, which the target does not constrain. */
+    unsigned leading;    /**< Leading zero bits of the hash. */
+    embed_u32 nonce;
+    embed_u32 timestamp;
+    embed_u32 version;
+    embed_u32 nbits;
 };
 
 /** @brief The blocks of the chain, oldest first, and their count. */
@@ -86,8 +93,8 @@ size_t g_chain_count = 0u;
  */
 int height_order(const void *left, const void *right)
 {
-    const uint32_t one = ((const ChainBlock *)left)->height;
-    const uint32_t other = ((const ChainBlock *)right)->height;
+    const embed_u32 one = ((const ChainBlock *)left)->height;
+    const embed_u32 other = ((const ChainBlock *)right)->height;
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
@@ -117,7 +124,7 @@ bool load_chain(const char *path)
         unsigned zeros = 0u;
         for (unsigned nibble = 0u; nibble < 64u; nibble += 1u)
         {
-            const uint8_t byte = record.id[31u - (nibble / 2u)];
+            const embed_u8 byte = record.id[31u - (nibble / 2u)];
             const unsigned value = ((nibble % 2u) == 0u) ? (unsigned)(byte >> 4u) : (unsigned)(byte & 0x0Fu);
             if (value != 0u)
             {
@@ -146,15 +153,29 @@ bool load_chain(const char *path)
  */
 void measure_chain_autocorrelation(const ChainBlock *blocks, size_t count)
 {
-    printf("\n================================================================\n");
-    printf("  1. Do consecutive block hashes agree beyond chance?\n");
-    printf("================================================================\n");
-    printf("\n  Bit agreement between the free 64 bits of block n and block n+lag. Under an\n");
-    printf("  unstructured chain this is 0.5. Block n's hash is an input field of block n+1,\n");
-    printf("  so if that dependence leaves any trace it should show at lag 1 first.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Do consecutive block hashes agree beyond chance?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Bit agreement between the free 64 bits of block n and block n+lag. Under an\n");
+    mmgr_line_put(platform_line_out(),
+                  "  unstructured chain this is 0.5. Block n's hash is an input field of block n+1,\n");
+    mmgr_line_put(platform_line_out(), "  so if that dependence leaves any trace it should show at lag 1 first.\n");
 
-    printf("\n  %8s %16s %12s\n", "lag", "bit agreement", "z");
-    printf("  %8s %16s %12s\n", "--------", "----------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "lag", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "bit agreement", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "z", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double worst = 0.0;
     unsigned worst_lag = 0u;
@@ -166,29 +187,41 @@ void measure_chain_autocorrelation(const ChainBlock *blocks, size_t count)
         {
             continue;
         }
-        uint64_t agreeing = 0u;
+        embed_u64 agreeing = 0u;
         const size_t pairs = count - lag;
 
         for (size_t at = 0u; at < pairs; at += 1u)
         {
-            const uint64_t difference = blocks[at].free_bits ^ blocks[at + lag].free_bits;
-            agreeing += (uint64_t)(64 - __builtin_popcountll(difference));
+            const embed_u64 difference = blocks[at].free_bits ^ blocks[at + lag].free_bits;
+            agreeing += (embed_u64)(64 - __builtin_popcountll(difference));
         }
 
         const double total_bits = (double)pairs * 64.0;
         const double agreement = (double)agreeing / total_bits;
-        const double score = (agreement - 0.5) / (0.5 / sqrt(total_bits));
+        const double score = (agreement - 0.5) / (0.5 / arith_root(total_bits));
 
-        if (fabs(score) > fabs(worst))
+        if (arith_abs(score) > arith_abs(worst))
         {
             worst = score;
             worst_lag = lag;
         }
-        printf("  %8u %16.8f %+12.2f\n", lag, agreement, score);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(lag), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(agreement), 8u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(score), 2u, 12u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  largest departure: lag %u at %+.2f sigma over %u lags tested\n", worst_lag, worst, 12u);
-    check("no lag shows agreement beyond chance", fabs(worst) < 4.0);
+    mmgr_line_put(platform_line_out(), "\n  largest departure: lag ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(worst_lag), 1u);
+    mmgr_line_put(platform_line_out(), " at ");
+    mmgr_line_fixed(platform_line_out(), (double)(worst), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), " sigma over ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(12u), 1u);
+    mmgr_line_put(platform_line_out(), " lags tested\n");
+    check("no lag shows agreement beyond chance", arith_abs(worst) < 4.0);
 }
 
 /**
@@ -199,20 +232,25 @@ void measure_chain_autocorrelation(const ChainBlock *blocks, size_t count)
  */
 void measure_excess_zeros(const ChainBlock *blocks, size_t count)
 {
-    printf("\n================================================================\n");
-    printf("  2. Is the excess beyond the target geometric?\n");
-    printf("================================================================\n");
-    printf("\n  A block only needs to clear the target. How far it overshoots is free, and an\n");
-    printf("  unstructured source overshoots geometrically: half the blocks by 0 extra bits,\n");
-    printf("  a quarter by 1, an eighth by 2. Any other shape would be a finding.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Is the excess beyond the target geometric?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A block only needs to clear the target. How far it overshoots is free, and an\n");
+    mmgr_line_put(platform_line_out(),
+                  "  unstructured source overshoots geometrically: half the blocks by 0 extra bits,\n");
+    mmgr_line_put(platform_line_out(), "  a quarter by 1, an eighth by 2. Any other shape would be a finding.\n");
 
     // The target is not at a nibble boundary. A nibble model of it produces a spectacular fake
     // finding. nbits 0x1702355e gives a target near 2^177.14. Thus the probability to clear 80
     // leading zero bits is 2^176 / 2^177.14 = 0.454, and not one in sixteen. The nibble model
     // predicts 58.6 blocks where 426 appear: a 7.27x excess that comes entirely from the boundary.
-    printf("\n  The target is not at a nibble boundary, so the overshoot is not geometric in\n");
-    printf("  nibbles. Each block's own nbits gives its own target, and the probability of\n");
-    printf("  clearing k leading zero bits is 2^(256-k) over that target, capped at one.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The target is not at a nibble boundary, so the overshoot is not geometric in\n");
+    mmgr_line_put(platform_line_out(),
+                  "  nibbles. Each block's own nbits gives its own target, and the probability of\n");
+    mmgr_line_put(platform_line_out(),
+                  "  clearing k leading zero bits is 2^(256-k) over that target, capped at one.\n");
 
     unsigned lowest = 256u;
     for (size_t place = 0u; place < count; place += 1u)
@@ -221,8 +259,24 @@ void measure_excess_zeros(const ChainBlock *blocks, size_t count)
         lowest = bench_min(lowest, block.leading);
     }
 
-    printf("\n  %10s %12s %14s %10s\n", "zero bits", "blocks", "predicted", "ratio");
-    printf("  %10s %12s %14s %10s\n", "----------", "------------", "--------------", "----------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "zero bits", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "blocks", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "predicted", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "ratio", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double chi_square = 0.0;
     unsigned cells = 0u;
@@ -242,7 +296,7 @@ void measure_excess_zeros(const ChainBlock *blocks, size_t count)
 
             // Expand the own target of the block, and read its position as a power of two. Thus the
             // probability accounts for where the threshold actually sits.
-            uint32_t target[SHA256_STATE_WORDS];
+            embed_u32 target[SHA256_STATE_WORDS];
             sha256_target_from_nbits(target, block.nbits);
 
             double target_log2 = 0.0;
@@ -251,13 +305,15 @@ void measure_excess_zeros(const ChainBlock *blocks, size_t count)
                 if (target[rank] != 0u)
                 {
                     const unsigned high = 31u - (unsigned)__builtin_clz(target[rank]);
-                    target_log2 = (double)((7u - rank) * 32u + high) +
-                                  log2(1.0 + ((double)(target[rank] & ((1u << high) - 1u)) / (double)(1u << high)));
+                    target_log2 =
+                        (double)((7u - rank) * 32u + high) +
+                        (arith_log(1.0 + ((double)(target[rank] & ((1u << high) - 1u)) / (double)(1u << high))) /
+                         arith_log(2.0));
                     break;
                 }
             }
 
-            const double clears = pow(2.0, (double)(256u - bits) - target_log2);
+            const double clears = arith_pow(2.0, (double)(256u - bits) - target_log2);
             predicted += (clears > 1.0) ? 1.0 : clears;
         }
 
@@ -266,12 +322,28 @@ void measure_excess_zeros(const ChainBlock *blocks, size_t count)
             chi_square += (((double)measured - predicted) * ((double)measured - predicted)) / predicted;
             cells += 1u;
         }
-        printf("  %10u %12u %14.1f %10.4f\n", bits, measured, predicted,
-               (predicted > 0.0) ? ((double)measured / predicted) : 0.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(bits), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(measured), 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(predicted), 1u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((predicted > 0.0) ? ((double)measured / predicted) : 0.0), 4u,
+                        10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     char detail[96];
-    snprintf(detail, sizeof(detail), "chi-square %f on %u cells", chi_square, cells);
+    {
+        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        mmgr_line_put(&text_line, "chi-square ");
+        mmgr_line_fixed(&text_line, (double)(chi_square), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(&text_line, " on ");
+        mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(cells), 1u);
+        mmgr_line_put(&text_line, " cells");
+        (void)mmgr_line_finish(&text_line);
+    }
     check("the overshoot matches uniform-below-target", (cells == 0u) || (chi_square < (double)cells * 8.0), detail);
 }
 
@@ -283,12 +355,14 @@ void measure_excess_zeros(const ChainBlock *blocks, size_t count)
  */
 void measure_nonce_sequence(const ChainBlock *blocks, size_t count)
 {
-    printf("\n================================================================\n");
-    printf("  3. Do the nonces that solved consecutive blocks relate?\n");
-    printf("================================================================\n");
-    printf("\n  These are the answers other people's hardware found, in chain order. If the\n");
-    printf("  search space carried a preferred direction, consecutive answers would drift\n");
-    printf("  instead of scatter.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. Do the nonces that solved consecutive blocks relate?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  These are the answers other people's hardware found, in chain order. If the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  search space carried a preferred direction, consecutive answers would drift\n");
+    mmgr_line_put(platform_line_out(), "  instead of scatter.\n");
 
     double sum_left = 0.0;
     double sum_right = 0.0;
@@ -311,13 +385,20 @@ void measure_nonce_sequence(const ChainBlock *blocks, size_t count)
 
     const double paired = (double)pairs;
     const double covariance = (sum_product / paired) - ((sum_left / paired) * (sum_right / paired));
-    const double spread_left = sqrt((sum_left_squared / paired) - ((sum_left / paired) * (sum_left / paired)));
-    const double spread_right = sqrt((sum_right_squared / paired) - ((sum_right / paired) * (sum_right / paired)));
+    const double spread_left = arith_root((sum_left_squared / paired) - ((sum_left / paired) * (sum_left / paired)));
+    const double spread_right =
+        arith_root((sum_right_squared / paired) - ((sum_right / paired) * (sum_right / paired)));
     const double correlation = covariance / (spread_left * spread_right);
 
-    printf("\n  consecutive nonce correlation : %+.6f\n", correlation);
-    printf("  in standard errors            : %+.2f over %zu pairs\n", correlation * sqrt(paired), pairs);
-    check("consecutive winning nonces are uncorrelated", fabs(correlation * sqrt(paired)) < 4.0);
+    mmgr_line_put(platform_line_out(), "\n  consecutive nonce correlation : ");
+    mmgr_line_fixed(platform_line_out(), (double)(correlation), 6u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  in standard errors            : ");
+    mmgr_line_fixed(platform_line_out(), (double)(correlation * arith_root(paired)), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), " over ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(pairs), 1u);
+    mmgr_line_put(platform_line_out(), " pairs\n");
+    check("consecutive winning nonces are uncorrelated", arith_abs(correlation * arith_root(paired)) < 4.0);
 }
 
 /**
@@ -330,12 +411,15 @@ void measure_nonce_sequence(const ChainBlock *blocks, size_t count)
  */
 void measure_chain_period(const ChainBlock *blocks, size_t count)
 {
-    printf("\n================================================================\n");
-    printf("  4. Longer patterns, even if repeating\n");
-    printf("================================================================\n");
-    printf("\n  Power spectrum of the free-bit sequence across %zu blocks. A repeat at any\n", count);
-    printf("  period would stand up as a peak. Under no structure the spectrum is flat and\n");
-    printf("  the largest peak of N/2 bins lands near 2*ln(N/2) times the mean.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  4. Longer patterns, even if repeating\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  Power spectrum of the free-bit sequence across ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(count), 1u);
+    mmgr_line_put(platform_line_out(), " blocks. A repeat at any\n");
+    mmgr_line_put(platform_line_out(),
+                  "  period would stand up as a peak. Under no structure the spectrum is flat and\n");
+    mmgr_line_put(platform_line_out(), "  the largest peak of N/2 bins lands near 2*ln(N/2) times the mean.\n");
 
     // Map each block to a centred value so the constant bin does not dominate.
     double series[BENCH_CHAIN_BLOCKS_MAX];
@@ -357,8 +441,8 @@ void measure_chain_period(const ChainBlock *blocks, size_t count)
         for (size_t at = 0u; at < length; at += 1u)
         {
             const double angle = -2.0 * 3.14159265358979323846 * (double)bin * (double)at / (double)length;
-            sum_real += series[at] * cos(angle);
-            sum_imaginary += series[at] * sin(angle);
+            sum_real += series[at] * arith_cos(angle);
+            sum_imaginary += series[at] * arith_sin(angle);
         }
         const double power = (sum_real * sum_real) + (sum_imaginary * sum_imaginary);
         total_power += power;
@@ -371,46 +455,76 @@ void measure_chain_period(const ChainBlock *blocks, size_t count)
 
     const double mean_power = total_power / (double)(bins - 1u);
     const double ratio = (mean_power > 0.0) ? (peak_power / mean_power) : 0.0;
-    const double expected_peak = 2.0 * log((double)bins);
+    const double expected_peak = 2.0 * arith_log((double)bins);
 
-    printf("\n  strongest bin       : %zu, which is a period of %.1f blocks\n", peak_bin,
-           (peak_bin > 0u) ? ((double)length / (double)peak_bin) : 0.0);
-    printf("  its power over mean : %.3f\n", ratio);
-    printf("  expected largest    : %.3f under no structure\n", expected_peak);
+    mmgr_line_put(platform_line_out(), "\n  strongest bin       : ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(peak_bin), 1u);
+    mmgr_line_put(platform_line_out(), ", which is a period of ");
+    mmgr_line_fixed(platform_line_out(), (double)((peak_bin > 0u) ? ((double)length / (double)peak_bin) : 0.0), 1u, 0u,
+                    EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " blocks\n");
+    mmgr_line_put(platform_line_out(), "  its power over mean : ");
+    mmgr_line_fixed(platform_line_out(), (double)(ratio), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  expected largest    : ");
+    mmgr_line_fixed(platform_line_out(), (double)(expected_peak), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " under no structure\n");
     char detail[96];
-    snprintf(detail, sizeof(detail), "peak/mean %f against expected %f", ratio, expected_peak);
+    {
+        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        mmgr_line_put(&text_line, "peak/mean ");
+        mmgr_line_fixed(&text_line, (double)(ratio), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(&text_line, " against expected ");
+        mmgr_line_fixed(&text_line, (double)(expected_peak), 6u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&text_line);
+    }
     check("no period stands above what chance produces over this many bins", ratio < (expected_peak * 1.5), detail);
 }
 
 } // namespace
 
-int main(int argument_count, char **arguments)
+int program_main(int argument_count, char **arguments)
 {
     const char *const path = (argument_count > 1) ? arguments[1] : "utils/maint/chain/blocks.bin";
 
-    printf("================================================================\n");
-    printf("  The chain as an iterated map\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The chain as an iterated map\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     if (!load_chain(path))
     {
-        printf("\nCould not read %s. Run utils/maint/chain/fetch_blocks.py first.\n", path);
+        mmgr_line_put(platform_line_out(), "\nCould not read ");
+        mmgr_line_put(platform_line_out(), path);
+        mmgr_line_put(platform_line_out(), ". Run utils/maint/chain/fetch_blocks.py first.\n");
         return 1;
     }
-    printf("\n  %zu blocks, heights %u to %u\n", g_chain_count, g_chain[0].height, g_chain[g_chain_count - 1u].height);
-    printf("\n  Stated before any measurement: a block hash is not a uniform 256-bit value.\n");
-    printf("  It is conditioned on clearing the target, so its top bits are forced to zero\n");
-    printf("  and only the remainder is free. Every test below uses the free bits, because a\n");
-    printf("  test on the whole hash would find enormous structure that is entirely the\n");
-    printf("  conditioning and nothing to do with the chain.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(g_chain_count), 1u);
+    mmgr_line_put(platform_line_out(), " blocks, heights ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(g_chain[0].height), 1u);
+    mmgr_line_put(platform_line_out(), " to ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(g_chain[g_chain_count - 1u].height), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Stated before any measurement: a block hash is not a uniform 256-bit value.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  It is conditioned on clearing the target, so its top bits are forced to zero\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and only the remainder is free. Every test below uses the free bits, because a\n");
+    mmgr_line_put(platform_line_out(), "  test on the whole hash would find enormous structure that is entirely the\n");
+    mmgr_line_put(platform_line_out(), "  conditioning and nothing to do with the chain.\n");
 
     measure_chain_autocorrelation(g_chain, g_chain_count);
     measure_excess_zeros(g_chain, g_chain_count);
     measure_nonce_sequence(g_chain, g_chain_count);
     measure_chain_period(g_chain, g_chain_count);
 
-    printf("\n================================================================\n");
-    printf("  %d checks run, %d failed\n", g_checks_run, g_checks_failed);
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_run));
+    mmgr_line_put(platform_line_out(), " checks run, ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_failed));
+    mmgr_line_put(platform_line_out(), " failed\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return (g_checks_failed == 0) ? 0 : 1;
 }

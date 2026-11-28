@@ -31,30 +31,31 @@
  *          output.
  */
 
+#include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "bench_load_limit.h"
 #include "bench_seed.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
 
 /** @brief The padding word the standard appends after the message. */
-const uint32_t PADDING_LEAD_WORD = 0x80000000u;
+const embed_u32 PADDING_LEAD_WORD = 0x80000000u;
 
 /** @brief Length of a block header in bits. */
-const uint32_t HEADER_LENGTH_BITS = 0x00000280u;
+const embed_u32 HEADER_LENGTH_BITS = 0x00000280u;
 
 /** @brief Length of a digest in bits. */
-const uint32_t DIGEST_LENGTH_BITS = 0x00000100u;
+const embed_u32 DIGEST_LENGTH_BITS = 0x00000100u;
 
 /** @brief Samples per second the wav files claim, chosen to match the vocalization corpora. */
-const uint32_t SAMPLE_RATE = 8000u;
+const embed_u32 SAMPLE_RATE = 8000u;
 
 /** @brief Where silence sits in an unsigned byte sample, as anchor_sift's envelope has it. */
 const int MIDPOINT = 128;
@@ -71,9 +72,9 @@ enum Source
 struct Job
 {
     Sha256State midstate;
-    uint32_t merkle_root_tail;
-    uint32_t ntime;
-    uint32_t nbits;
+    embed_u32 merkle_root_tail;
+    embed_u32 ntime;
+    embed_u32 nbits;
 };
 
 /**
@@ -82,7 +83,7 @@ struct Job
  * @param[in] value Word to reverse.
  * @return          The reversed word.
  */
-uint32_t reverse_word_bytes(uint32_t value)
+embed_u32 reverse_word_bytes(embed_u32 value)
 {
     return ((value & 0x000000ffu) << 24) | ((value & 0x0000ff00u) << 8) | ((value & 0x00ff0000u) >> 8) |
            ((value & 0xff000000u) >> 24);
@@ -94,10 +95,10 @@ uint32_t reverse_word_bytes(uint32_t value)
  * @param[in,out] state Generator state [BORROWS].
  * @return              Sixty-four output bits.
  */
-uint64_t splitmix64(uint64_t *state)
+embed_u64 splitmix64(embed_u64 *state)
 {
     *state += 0x9e3779b97f4a7c15ull;
-    uint64_t mixed = *state;
+    embed_u64 mixed = *state;
     mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
@@ -114,14 +115,14 @@ uint64_t splitmix64(uint64_t *state)
  *       little-endian, and a share threshold looks at the leading bits. A read of the other end keeps
  *       the signal away from the part of the digest that the threshold examines.
  */
-void digest_for_nonce(const Job &job, Source source, uint32_t nonce, unsigned char *digest)
+void digest_for_nonce(const Job &job, Source source, embed_u32 nonce, unsigned char *digest)
 {
     if (source == SOURCE_SPLITMIX)
     {
-        uint64_t state = (uint64_t)nonce;
+        embed_u64 state = (embed_u64)nonce;
         for (unsigned half = 0u; half < 4u; half += 1u)
         {
-            const uint64_t drawn = splitmix64(&state);
+            const embed_u64 drawn = splitmix64(&state);
             for (unsigned byte = 0u; byte < 8u; byte += 1u)
             {
                 digest[(half * 8u) + byte] = (unsigned char)(drawn >> (56u - (byte * 8u)));
@@ -136,24 +137,24 @@ void digest_for_nonce(const Job &job, Source source, uint32_t nonce, unsigned ch
         // spectrum cannot find this, it cannot find anything, and a flat reading on the real signal
         // would mean nothing. The period in one byte of thirty-two also grades the unit sweep. With a
         // fixed byte, a run will miss it thirty-one times out of thirty-two.
-        uint64_t state = (uint64_t)nonce;
+        embed_u64 state = (embed_u64)nonce;
         for (unsigned half = 0u; half < 4u; half += 1u)
         {
-            const uint64_t drawn = splitmix64(&state);
+            const embed_u64 drawn = splitmix64(&state);
             for (unsigned byte = 0u; byte < 8u; byte += 1u)
             {
                 digest[(half * 8u) + byte] = (unsigned char)(drawn >> (56u - (byte * 8u)));
             }
         }
         const double period = 137.0;
-        const double wave = 6.0 * sin(2.0 * 3.14159265358979 * (double)nonce / period);
+        const double wave = 6.0 * arith_sin(2.0 * 3.14159265358979 * (double)nonce / period);
         int mixed = (int)digest[19] + (int)wave;
         mixed = (mixed < 0) ? 0 : ((mixed > 255) ? 255 : mixed);
         digest[19] = (unsigned char)mixed;
         return;
     }
 
-    uint32_t message_block[SHA256_BLOCK_WORDS];
+    embed_u32 message_block[SHA256_BLOCK_WORDS];
     Sha256State first_pass = job.midstate;
 
     message_block[0] = job.merkle_root_tail;
@@ -219,7 +220,7 @@ size_t envelope(const unsigned char *samples, size_t count, size_t block, unsign
             const double offset = (double)samples[at] - (double)MIDPOINT;
             total += offset * offset;
         }
-        out[made] = (unsigned char)(int)sqrt(total / (double)block);
+        out[made] = (unsigned char)(int)arith_root(total / (double)block);
         made += 1u;
     }
 
@@ -275,8 +276,8 @@ void fourier_transform(double *real, double *imaginary, size_t length)
     for (size_t span = 2u; span <= length; span <<= 1)
     {
         const double angle = -2.0 * 3.14159265358979323846 / (double)span;
-        const double step_real = cos(angle);
-        const double step_imaginary = sin(angle);
+        const double step_real = arith_cos(angle);
+        const double step_imaginary = arith_sin(angle);
 
         for (size_t base = 0u; base < length; base += span)
         {
@@ -380,37 +381,37 @@ Peak spectrum_peak(const unsigned char *samples, size_t count, double *real, dou
  * @param[in] rate    Samples per second to claim.
  * @return            Nonzero on success.
  */
-int write_wav(const char *path, const unsigned char *samples, size_t count, uint32_t rate)
+int write_wav(const char *path, const unsigned char *samples, size_t count, embed_u32 rate)
 {
-    FILE *const handle = fopen(path, "wb");
+    PlatformFile *const handle = platform_file_open(path, "wb");
     if (handle == nullptr)
     {
         return 0;
     }
 
-    const uint32_t data_bytes = (uint32_t)count;
-    const uint32_t riff_bytes = 36u + data_bytes;
-    const uint32_t format_bytes = 16u;
-    const uint16_t format_tag = 1u;
-    const uint16_t channels = 1u;
-    const uint32_t byte_rate = rate;
-    const uint16_t block_align = 1u;
-    const uint16_t bits = 8u;
+    const embed_u32 data_bytes = (embed_u32)count;
+    const embed_u32 riff_bytes = 36u + data_bytes;
+    const embed_u32 format_bytes = 16u;
+    const embed_u16 format_tag = 1u;
+    const embed_u16 channels = 1u;
+    const embed_u32 byte_rate = rate;
+    const embed_u16 block_align = 1u;
+    const embed_u16 bits = 8u;
 
-    fwrite("RIFF", 1u, 4u, handle);
-    fwrite(&riff_bytes, 4u, 1u, handle);
-    fwrite("WAVEfmt ", 1u, 8u, handle);
-    fwrite(&format_bytes, 4u, 1u, handle);
-    fwrite(&format_tag, 2u, 1u, handle);
-    fwrite(&channels, 2u, 1u, handle);
-    fwrite(&rate, 4u, 1u, handle);
-    fwrite(&byte_rate, 4u, 1u, handle);
-    fwrite(&block_align, 2u, 1u, handle);
-    fwrite(&bits, 2u, 1u, handle);
-    fwrite("data", 1u, 4u, handle);
-    fwrite(&data_bytes, 4u, 1u, handle);
-    fwrite(samples, 1u, count, handle);
-    fclose(handle);
+    platform_file_write_items("RIFF", 1u, 4u, handle);
+    platform_file_write_items(&riff_bytes, 4u, 1u, handle);
+    platform_file_write_items("WAVEfmt ", 1u, 8u, handle);
+    platform_file_write_items(&format_bytes, 4u, 1u, handle);
+    platform_file_write_items(&format_tag, 2u, 1u, handle);
+    platform_file_write_items(&channels, 2u, 1u, handle);
+    platform_file_write_items(&rate, 4u, 1u, handle);
+    platform_file_write_items(&byte_rate, 4u, 1u, handle);
+    platform_file_write_items(&block_align, 2u, 1u, handle);
+    platform_file_write_items(&bits, 2u, 1u, handle);
+    platform_file_write_items("data", 1u, 4u, handle);
+    platform_file_write_items(&data_bytes, 4u, 1u, handle);
+    platform_file_write_items(samples, 1u, count, handle);
+    platform_file_close(handle);
     return 1;
 }
 
@@ -431,26 +432,36 @@ int program_main(int argc, char **argv)
 {
     bench_lower_priority();
 
-    const unsigned length_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 22u;
+    const unsigned length_bits =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 22u;
     const size_t length = (size_t)1u << length_bits;
 
-    printf("================================================================\n");
-    printf("  The digest heard against its own nonce\n");
-    printf("================================================================\n");
-    printf("\n  Every statistic in this workbook is a histogram, and a histogram throws away\n");
-    printf("  the order its inputs arrived in. The arrangement work in H35 walked the value\n");
-    printf("  axis in all 4.29 billion linear directions. The nonce axis is a different axis\n");
-    printf("  and it is the one the miner walks, and nothing here has ever looked along it,\n");
-    printf("  because no histogram can.\n");
-    printf("\n  Nonce is time and the digest is the waveform. One sample is the last byte of\n");
-    printf("  one digest, which is the end of the digest the protocol reads as least\n");
-    printf("  significant and the part nothing else here has examined.\n");
-    printf("\n  Two scales, after vocalization_scale.py, where reading at the wrong one was\n");
-    printf("  wrong by four orders of magnitude. And a Fourier spectrum, which sees periodic\n");
-    printf("  structure where every Walsh test run here sees only dyadic.\n");
-    printf("\n  Samples: 2^%u nonces from zero.\n", length_bits);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The digest heard against its own nonce\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Every statistic in this workbook is a histogram, and a histogram throws away\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the order its inputs arrived in. The arrangement work in H35 walked the value\n");
+    mmgr_line_put(platform_line_out(),
+                  "  axis in all 4.29 billion linear directions. The nonce axis is a different axis\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and it is the one the miner walks, and nothing here has ever looked along it,\n");
+    mmgr_line_put(platform_line_out(), "  because no histogram can.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Nonce is time and the digest is the waveform. One sample is the last byte of\n");
+    mmgr_line_put(platform_line_out(), "  one digest, which is the end of the digest the protocol reads as least\n");
+    mmgr_line_put(platform_line_out(), "  significant and the part nothing else here has examined.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Two scales, after vocalization_scale.py, where reading at the wrong one was\n");
+    mmgr_line_put(platform_line_out(),
+                  "  wrong by four orders of magnitude. And a Fourier spectrum, which sees periodic\n");
+    mmgr_line_put(platform_line_out(), "  structure where every Walsh test run here sees only dyadic.\n");
+    mmgr_line_put(platform_line_out(), "\n  Samples: 2^");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(length_bits), 1u);
+    mmgr_line_put(platform_line_out(), " nonces from zero.\n");
 
-    const uint8_t header[BITCOIN_HEADER_BYTES] = {
+    const embed_u8 header[BITCOIN_HEADER_BYTES] = {
         0x01, 0x00, 0x00, 0x00, 0x81, 0xcd, 0x02, 0xab, 0x7e, 0x56, 0x9e, 0x8b, 0xcd, 0x93, 0x17, 0xe2,
         0xfe, 0x99, 0xf2, 0xde, 0x44, 0xd4, 0x9a, 0xb2, 0xb8, 0x85, 0x1b, 0xa4, 0xa3, 0x08, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0xe3, 0x20, 0xb6, 0xc2, 0xff, 0xfc, 0x8d, 0x75, 0x04, 0x23, 0xdb, 0x8b,
@@ -459,12 +470,12 @@ int program_main(int argc, char **argv)
 
     Job job;
     sha256_header_midstate(&job.midstate, header);
-    job.merkle_root_tail = ((uint32_t)header[64] << 24) | ((uint32_t)header[65] << 16) | ((uint32_t)header[66] << 8) |
-                           (uint32_t)header[67];
-    job.ntime = ((uint32_t)header[68] << 24) | ((uint32_t)header[69] << 16) | ((uint32_t)header[70] << 8) |
-                (uint32_t)header[71];
-    job.nbits = ((uint32_t)header[72] << 24) | ((uint32_t)header[73] << 16) | ((uint32_t)header[74] << 8) |
-                (uint32_t)header[75];
+    job.merkle_root_tail = ((embed_u32)header[64] << 24) | ((embed_u32)header[65] << 16) |
+                           ((embed_u32)header[66] << 8) | (embed_u32)header[67];
+    job.ntime = ((embed_u32)header[68] << 24) | ((embed_u32)header[69] << 16) | ((embed_u32)header[70] << 8) |
+                (embed_u32)header[71];
+    job.nbits = ((embed_u32)header[72] << 24) | ((embed_u32)header[73] << 16) | ((embed_u32)header[74] << 8) |
+                (embed_u32)header[75];
 
     const Source sources[3] = {SOURCE_SHA256D, SOURCE_SPLITMIX, SOURCE_COMB};
 
@@ -475,12 +486,37 @@ int program_main(int argc, char **argv)
     // and unit stay free until the answer is final.
     const size_t ladder[12] = {1u, 2u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, 1024u, 4096u, 16384u};
 
-    printf("\n  Sweeping the unit over all 32 digest bytes and the scale over 12 blocks,\n");
-    printf("  which is 384 readings per signal instead of the 3 a fixed grid would give.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Sweeping the unit over all 32 digest bytes and the scale over 12 blocks,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  which is 384 readings per signal instead of the 3 a fixed grid would give.\n");
 
-    printf("\n  %-28s %8s %8s %14s %12s %12s\n", "signal", "byte", "block", "largest peak", "expected", "period");
-    printf("  %-28s %8s %8s %14s %12s %12s\n", "----------------------------", "--------", "--------", "--------------",
-           "------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "signal", 28u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "byte", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "block", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "largest peak", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "expected", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "period", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------------", 28u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     // The track of each digest byte, `length` samples each, one after another. Then the envelope of a track and the
     // parts of its transform. Each cell is on the temporary tier, and the program gives it back before it returns
@@ -491,7 +527,14 @@ int program_main(int argc, char **argv)
     double *const imaginary = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, 1);
     if ((tracks == nullptr) || (shaped_room == nullptr) || (real == nullptr) || (imaginary == nullptr))
     {
-        fprintf(stderr, "bench_sound: the pool cannot meet the tracks of 2^%u samples\n", length_bits);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "bench_sound: the pool cannot meet the tracks of 2^");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(length_bits), 1u);
+            mmgr_line_put(&error_line, " samples\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
 
@@ -503,7 +546,7 @@ int program_main(int argc, char **argv)
         for (size_t at = 0u; at < length; at += 1u)
         {
             unsigned char digest[32];
-            digest_for_nonce(job, source, (uint32_t)at, digest);
+            digest_for_nonce(job, source, (embed_u32)at, digest);
             for (unsigned byte = 0u; byte < 32u; byte += 1u)
             {
                 tracks[(byte * length) + at] = digest[byte];
@@ -540,8 +583,19 @@ int program_main(int argc, char **argv)
             }
         }
 
-        printf("  %-28s %8u %8zu %14.3f %12.3f %12.1f\n", source_name(source), best_byte, best_block, best_height,
-               log(bins_examined), best_period);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), source_name(source), 28u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(best_byte), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(best_block), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(best_height), 3u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(arith_log(bins_examined)), 3u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(best_period), 1u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
 
         // Five seconds of the byte that the sweep settles on. Thus anyone can listen to the report.
         const size_t heard = (size_t)SAMPLE_RATE * 5u;
@@ -551,10 +605,18 @@ int program_main(int argc, char **argv)
             // the root.
             (void)platform_folders_made("build/bench", 0777u);
             char path[64];
-            snprintf(path, sizeof(path), "build/bench/sound_%u.wav", which);
+            {
+                VerbaLinea text_line = mmgr_line_over(path, sizeof(path));
+                mmgr_line_put(&text_line, "build/bench/sound_");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(which), 1u);
+                mmgr_line_put(&text_line, ".wav");
+                (void)mmgr_line_finish(&text_line);
+            }
             if (write_wav(path, &tracks[best_byte * length], heard, SAMPLE_RATE) == 0)
             {
-                printf("  could not write %s\n", path);
+                mmgr_line_put(platform_line_out(), "  could not write ");
+                mmgr_line_put(platform_line_out(), path);
+                mmgr_line_put(platform_line_out(), "\n");
             }
         }
     }
@@ -563,20 +625,29 @@ int program_main(int argc, char **argv)
     platform_cell_released(shaped_room, platform_place_g_program_owner);
     platform_cell_released(tracks, platform_place_g_program_owner);
 
-    printf("\n================================================================\n");
-    printf("  Reading it\n");
-    printf("================================================================\n");
-    printf("\n  For a white signal every spectral bin is exponentially distributed about the\n");
-    printf("  mean power, so the largest of n bins sits near ln(n) times the mean. That is\n");
-    printf("  the expected column, and it is derived instead of chosen.\n");
-    printf("\n  The comb control must show a peak at period 137 and a height far above the\n");
-    printf("  expected column. If it does not, the spectrum cannot find a period that was\n");
-    printf("  deliberately written in, and a flat reading on SHA256d would mean nothing at\n");
-    printf("  all. That control is the whole reason the other two rows are readable.\n");
-    printf("\n  The splitmix row is the other direction: it must come out near the expected\n");
-    printf("  column, because a tool that reports a peak for everything is as useless as one\n");
-    printf("  that reports none.\n");
-    printf("\n  In build/bench, sound_0.wav is SHA256d, sound_1.wav the pseudorandom control, and\n");
-    printf("  sound_2.wav the comb. The third should be audibly different from the first two.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Reading it\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  For a white signal every spectral bin is exponentially distributed about the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  mean power, so the largest of n bins sits near ln(n) times the mean. That is\n");
+    mmgr_line_put(platform_line_out(), "  the expected column, and it is derived instead of chosen.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The comb control must show a peak at period 137 and a height far above the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  expected column. If it does not, the spectrum cannot find a period that was\n");
+    mmgr_line_put(platform_line_out(),
+                  "  deliberately written in, and a flat reading on SHA256d would mean nothing at\n");
+    mmgr_line_put(platform_line_out(), "  all. That control is the whole reason the other two rows are readable.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The splitmix row is the other direction: it must come out near the expected\n");
+    mmgr_line_put(platform_line_out(),
+                  "  column, because a tool that reports a peak for everything is as useless as one\n");
+    mmgr_line_put(platform_line_out(), "  that reports none.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  In build/bench, sound_0.wav is SHA256d, sound_1.wav the pseudorandom control, and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  sound_2.wav the comb. The third should be audibly different from the first two.\n");
     return 0;
 }

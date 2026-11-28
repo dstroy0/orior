@@ -19,15 +19,16 @@
  *       invisible. The bench prints the floor beside every verdict.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "bench_hex.h"
 #include "bench_tally.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 #include "bench_job_ring.h"
 #include "bench_load_limit.h"
@@ -46,9 +47,9 @@ const char *const CORPUS_HEADER_HEX =
  * @param[in] bytes Four bytes [BORROWS].
  * @return          The schedule word.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /**
@@ -57,7 +58,7 @@ uint32_t schedule_word_from_header(const uint8_t *bytes)
  * @param[out] request Where it lands [BORROWS].
  * @param[in]  header  Eighty header bytes [BORROWS].
  */
-void request_from_header(Sha256ScanRequest *request, const uint8_t *header)
+void request_from_header(Sha256ScanRequest *request, const embed_u8 *header)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
     sha256_header_midstate(&request->midstate, header);
@@ -98,7 +99,7 @@ struct SurveyShares
 {
     const Sha256ScanRequest *base; /**< Scan request with the header [BORROWS]. */
     Sha256Survey *partials;        /**< A survey for each seat [BORROWS]. */
-    uint32_t per_thread;           /**< The nonces of each seat. */
+    embed_u32 per_thread;          /**< The nonces of each seat. */
 };
 
 /**
@@ -108,15 +109,24 @@ struct SurveyShares
  * @param[in]  count   How many nonces to survey.
  * @param[out] survey  Where the counts land [BORROWS].
  */
-void survey_threaded(const Sha256ScanRequest &base, uint32_t count, Sha256Survey &survey)
+void survey_threaded(const Sha256ScanRequest &base, embed_u32 count, Sha256Survey &survey)
 {
     const unsigned threads = (bench_processors() > 0u) ? bench_processors() : 8u;
     // a survey for each seat, at most BENCH_JOBS_MAX of them. bench_jobs_run refuses more seats
     static Sha256Survey partials[BENCH_JOBS_MAX];
     if (threads > BENCH_JOBS_MAX)
     {
-        fprintf(stderr, "bench_corpus: %u seats, past the %u the ring holds\n", threads, BENCH_JOBS_MAX);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "bench_corpus: ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(threads), 1u);
+            mmgr_line_put(&error_line, " seats, past the ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(BENCH_JOBS_MAX), 1u);
+            mmgr_line_put(&error_line, " the ring holds\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     SurveyShares shares = {&base, partials, (count / threads) & ~7u};
 
@@ -146,17 +156,38 @@ void survey_threaded(const Sha256ScanRequest &base, uint32_t count, Sha256Survey
  */
 void test_corpus_size(const Sha256ScanRequest &base)
 {
-    printf("\n================================================================\n");
-    printf("  1. Corpus size. Does survivor count track N * 2^-k?\n");
-    printf("================================================================\n");
-    printf("\n  Section 2.5 prices an anchor at q = 2^-H2 per symbol. For a flat digest a\n");
-    printf("  k-bit anchor has q = 2^-k, a range of N should leave N*2^-k survivors.\n");
-    printf("\n  %10s %6s %14s %14s %10s\n", "N", "k bits", "predicted", "measured", "ratio");
-    printf("  %10s %6s %14s %14s %10s\n", "----------", "------", "--------------", "--------------", "----------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Corpus size. Does survivor count track N * 2^-k?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Section 2.5 prices an anchor at q = 2^-H2 per symbol. For a flat digest a\n");
+    mmgr_line_put(platform_line_out(), "  k-bit anchor has q = 2^-k, a range of N should leave N*2^-k survivors.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "N", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "k bits", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "predicted", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "measured", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "ratio", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned magnitude = 20u; magnitude <= 26u; magnitude += 2u)
     {
-        const uint32_t count = 1u << magnitude;
+        const embed_u32 count = 1u << magnitude;
         Sha256Survey survey;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = sizeof(survey), .val = 0);
         survey_threaded(base, count, survey);
@@ -164,17 +195,29 @@ void test_corpus_size(const Sha256ScanRequest &base)
         const unsigned listed_width[] = {8u, 12u, 16u, 20u};
         for (unsigned width : listed_width)
         {
-            const double predicted = (double)survey.nonces_evaluated / pow(2.0, (double)width);
+            const double predicted = (double)survey.nonces_evaluated / arith_pow(2.0, (double)width);
             const double measured = (double)survey.leading_zero_count[width];
             const double ratio = (predicted > 0.0) ? (measured / predicted) : 0.0;
 
-            printf("  %10llu %6u %14.1f %14.0f %10.4f\n", (unsigned long long)survey.nonces_evaluated, width, predicted,
-                   measured, ratio);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)survey.nonces_evaluated),
+                                      10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(width), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(predicted), 1u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(measured), 0u, 14u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(ratio), 4u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
     }
-    printf("  A ratio near one means the anchor behaves exactly as a flat domain predicts.\n");
-    printf("  A ratio persistently away from one at some k would be structure worth mining.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  A ratio near one means the anchor behaves exactly as a flat domain predicts.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  A ratio persistently away from one at some k would be structure worth mining.\n");
 }
 
 /**
@@ -184,17 +227,20 @@ void test_corpus_size(const Sha256ScanRequest &base)
  */
 void test_entropy_eddies(const Sha256Survey &survey)
 {
-    printf("\n================================================================\n");
-    printf("  2. Entropy eddies. Is any position in the whole digest not flat?\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Entropy eddies. Is any position in the whole digest not flat?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const double samples = (double)survey.nonces_evaluated;
-    printf("\n  Sample size: %llu digests, %llu bits per position.\n", (unsigned long long)survey.nonces_evaluated,
-           (unsigned long long)survey.nonces_evaluated);
+    mmgr_line_put(platform_line_out(), "\n  Sample size: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)survey.nonces_evaluated), 1u);
+    mmgr_line_put(platform_line_out(), " digests, ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)survey.nonces_evaluated), 1u);
+    mmgr_line_put(platform_line_out(), " bits per position.\n");
 
     // Bit bias. Under a flat model, each position is a fair coin. Thus the count of ones has standard
     // error sqrt(N)/2, and the z score below is directly comparable across positions.
-    const double bit_standard_error = sqrt(samples) / 2.0;
+    const double bit_standard_error = arith_root(samples) / 2.0;
     double worst_bit_z = 0.0;
     unsigned worst_bit_position = 0u;
 
@@ -204,19 +250,28 @@ void test_entropy_eddies(const Sha256Survey &survey)
         const double deviation = ones - (samples / 2.0);
         const double score = (bit_standard_error > 0.0) ? (deviation / bit_standard_error) : 0.0;
 
-        if (fabs(score) > fabs(worst_bit_z))
+        if (arith_abs(score) > arith_abs(worst_bit_z))
         {
             worst_bit_z = score;
             worst_bit_position = position;
         }
     }
 
-    printf("\n  Per-bit bias across all 256 positions:\n");
-    printf("    largest deviation : bit %u, z = %+.2f\n", worst_bit_position, worst_bit_z);
-    printf("    detection floor   : a bias of %.2e would show at 4 sigma\n", 4.0 / (2.0 * sqrt(samples)));
-    printf("    expected worst |z| over 256 fair coins is about 3.0\n");
-    printf("    verdict           : %s\n", (fabs(worst_bit_z) < 5.0) ? "no bit position departs from flat"
-                                                                     : "A BIT POSITION IS BIASED, worth investigating");
+    mmgr_line_put(platform_line_out(), "\n  Per-bit bias across all 256 positions:\n");
+    mmgr_line_put(platform_line_out(), "    largest deviation : bit ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(worst_bit_position), 1u);
+    mmgr_line_put(platform_line_out(), ", z = ");
+    mmgr_line_fixed(platform_line_out(), (double)(worst_bit_z), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    detection floor   : a bias of ");
+    mmgr_line_exponent(platform_line_out(), (double)(4.0 / (2.0 * arith_root(samples))), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " would show at 4 sigma\n");
+    mmgr_line_put(platform_line_out(), "    expected worst |z| over 256 fair coins is about 3.0\n");
+    mmgr_line_put(platform_line_out(), "    verdict           : ");
+    mmgr_line_put(platform_line_out(), (arith_abs(worst_bit_z) < 5.0)
+                                           ? "no bit position departs from flat"
+                                           : "A BIT POSITION IS BIASED, worth investigating");
+    mmgr_line_put(platform_line_out(), "\n");
 
     // Byte distribution per position, by chi-square against uniform over 256 values.
     double worst_chi = 0.0;
@@ -246,12 +301,20 @@ void test_entropy_eddies(const Sha256Survey &survey)
     }
 
     // Chi-square with 255 degrees of freedom has mean 255 and standard deviation sqrt(510).
-    const double chi_z = (worst_chi - 255.0) / sqrt(510.0);
-    printf("\n  Per-byte-position distribution, chi-square against uniform (255 df):\n");
-    printf("    largest           : position %u, X2 = %.1f (z = %+.2f)\n", worst_chi_position, worst_chi, chi_z);
-    printf("    expected under flat: X2 near 255\n");
-    printf("    verdict           : %s\n",
-           (chi_z < 5.0) ? "no byte position departs from flat" : "A BYTE POSITION IS SKEWED, worth investigating");
+    const double chi_z = (worst_chi - 255.0) / arith_root(510.0);
+    mmgr_line_put(platform_line_out(), "\n  Per-byte-position distribution, chi-square against uniform (255 df):\n");
+    mmgr_line_put(platform_line_out(), "    largest           : position ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(worst_chi_position), 1u);
+    mmgr_line_put(platform_line_out(), ", X2 = ");
+    mmgr_line_fixed(platform_line_out(), (double)(worst_chi), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " (z = ");
+    mmgr_line_fixed(platform_line_out(), (double)(chi_z), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), ")\n");
+    mmgr_line_put(platform_line_out(), "    expected under flat: X2 near 255\n");
+    mmgr_line_put(platform_line_out(), "    verdict           : ");
+    mmgr_line_put(platform_line_out(), (chi_z < 5.0) ? "no byte position departs from flat"
+                                                     : "A BYTE POSITION IS SKEWED, worth investigating");
+    mmgr_line_put(platform_line_out(), "\n");
 
     // Global collision entropy, the quantity section 2.5 prices anchors with.
     double total_bytes = 0.0;
@@ -265,24 +328,30 @@ void test_entropy_eddies(const Sha256Survey &survey)
         const double share = (double)survey.byte_histogram[value] / total_bytes;
         collision_probability += share * share;
     }
-    const double collision_entropy = -log2(collision_probability);
+    const double collision_entropy = -(arith_log(collision_probability) / arith_log(2.0));
 
-    printf("\n  Collision entropy of the digest byte stream:\n");
-    printf("    H2 measured       : %.6f bits per byte\n", collision_entropy);
-    printf("    H2 maximum        : 8.000000 bits per byte\n");
-    printf("    shortfall         : %.2e bits\n", 8.0 - collision_entropy);
-    printf("\n  Section 2.4 calls maximum entropy the base case for this construction. The\n");
-    printf("  digest domain sits on it. That is the case where an informed anchor measure\n");
-    printf("  can buy nothing over an uninformed one, because there is nothing to be\n");
-    printf("  informed about.\n");
+    mmgr_line_put(platform_line_out(), "\n  Collision entropy of the digest byte stream:\n");
+    mmgr_line_put(platform_line_out(), "    H2 measured       : ");
+    mmgr_line_fixed(platform_line_out(), (double)(collision_entropy), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " bits per byte\n");
+    mmgr_line_put(platform_line_out(), "    H2 maximum        : 8.000000 bits per byte\n");
+    mmgr_line_put(platform_line_out(), "    shortfall         : ");
+    mmgr_line_exponent(platform_line_out(), (double)(8.0 - collision_entropy), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " bits\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Section 2.4 calls maximum entropy the base case for this construction. The\n");
+    mmgr_line_put(platform_line_out(),
+                  "  digest domain sits on it. That is the case where an informed anchor measure\n");
+    mmgr_line_put(platform_line_out(), "  can buy nothing over an uninformed one, because there is nothing to be\n");
+    mmgr_line_put(platform_line_out(), "  informed about.\n");
 }
 
 /** @brief The shares of the seats of test_repeating_curve: the request, the prefixes, and the nonces of each seat. */
 struct PrefixShares
 {
     const Sha256ScanRequest *base; /**< Scan request with the header [BORROWS]. */
-    uint64_t *digest_prefix;       /**< The leading 64 bits of each digest [BORROWS]. */
-    uint32_t per_thread;           /**< The nonces of each seat. */
+    embed_u64 *digest_prefix;      /**< The leading 64 bits of each digest [BORROWS]. */
+    embed_u32 per_thread;          /**< The nonces of each seat. */
 };
 
 /**
@@ -292,16 +361,16 @@ struct PrefixShares
  */
 void test_repeating_curve(const Sha256ScanRequest &base)
 {
-    printf("\n================================================================\n");
-    printf("  3. A repeating curve. Do the rotations leave a period in the nonce?\n");
-    printf("================================================================\n");
-    printf("\n  SHA-256 rotates by 2, 6, 7, 10, 11, 13, 17, 18, 19, 22 and 25. Each is\n");
-    printf("  periodic on its own. If that periodicity survived composition, digests at\n");
-    printf("  some nonce lag would agree on more than half their bits.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. A repeating curve. Do the rotations leave a period in the nonce?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  SHA-256 rotates by 2, 6, 7, 10, 11, 13, 17, 18, 19, 22 and 25. Each is\n");
+    mmgr_line_put(platform_line_out(), "  periodic on its own. If that periodicity survived composition, digests at\n");
+    mmgr_line_put(platform_line_out(), "  some nonce lag would agree on more than half their bits.\n");
 
-    const uint32_t sample_count = 1u << 22;
+    const embed_u32 sample_count = 1u << 22;
     // the leading 64 bits of each sample, static for its size
-    static uint64_t digest_prefix[1u << 22];
+    static embed_u64 digest_prefix[1u << 22];
 
     // Take the leading 64 bits of each digest. Those bits decide a share anyway.
     const unsigned threads = (bench_processors() > 0u) ? bench_processors() : 8u;
@@ -311,15 +380,15 @@ void test_repeating_curve(const Sha256ScanRequest &base)
         [](void *context, unsigned seat) {
             const PrefixShares *const seat_shares = (const PrefixShares *)context;
             const Sha256ScanRequest &base = *seat_shares->base;
-            const uint32_t per_thread = seat_shares->per_thread;
-            for (uint32_t at = 0u; at < per_thread; at += 1u)
+            const embed_u32 per_thread = seat_shares->per_thread;
+            for (embed_u32 at = 0u; at < per_thread; at += 1u)
             {
-                const uint32_t nonce = (seat * per_thread) + at;
+                const embed_u32 nonce = (seat * per_thread) + at;
 
                 // Take the digest directly, and not through the scan. The scan early-exits, and would
                 // leave gaps in a stream that must be contiguous to correlate.
                 Sha256State first_pass = base.midstate;
-                uint32_t block[16];
+                embed_u32 block[16];
                 block[0] = base.merkle_root_tail;
                 block[1] = base.ntime;
                 block[2] = base.nbits;
@@ -348,58 +417,87 @@ void test_repeating_curve(const Sha256ScanRequest &base)
                 sha256_block_compress(&second_pass, block);
 
                 seat_shares->digest_prefix[nonce] =
-                    ((uint64_t)second_pass.word[0] << 32) | (uint64_t)second_pass.word[1];
+                    ((embed_u64)second_pass.word[0] << 32) | (embed_u64)second_pass.word[1];
             }
         },
         &shares, threads, threads);
 
-    printf("\n  Bit agreement between digest(n) and digest(n+lag), over %u pairs.\n", sample_count / 2u);
-    printf("  Under independence this is 0.5 with standard error %.2e.\n",
-           0.5 / sqrt((double)(sample_count / 2u) * 64.0));
-    printf("\n  %8s %14s %10s\n", "lag", "agreement", "z");
-    printf("  %8s %14s %10s\n", "--------", "--------------", "----------");
+    mmgr_line_put(platform_line_out(), "\n  Bit agreement between digest(n) and digest(n+lag), over ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(sample_count / 2u), 1u);
+    mmgr_line_put(platform_line_out(), " pairs.\n");
+    mmgr_line_put(platform_line_out(), "  Under independence this is 0.5 with standard error ");
+    mmgr_line_exponent(platform_line_out(), (double)(0.5 / arith_root((double)(sample_count / 2u) * 64.0)), 2u, 0u,
+                       EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ".\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "lag", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "agreement", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "z", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
-    const uint32_t lags[] = {1u,  2u,  3u,  6u,  7u,  10u,  11u,   13u,   17u,    18u,
-                             19u, 22u, 25u, 32u, 64u, 256u, 1024u, 4096u, 65536u, 1048576u};
+    const embed_u32 lags[] = {1u,  2u,  3u,  6u,  7u,  10u,  11u,   13u,   17u,    18u,
+                              19u, 22u, 25u, 32u, 64u, 256u, 1024u, 4096u, 65536u, 1048576u};
     double worst_z = 0.0;
-    uint32_t worst_lag = 0u;
+    embed_u32 worst_lag = 0u;
 
-    for (uint32_t lag : lags)
+    for (embed_u32 lag : lags)
     {
         if (lag >= (sample_count / 2u))
         {
             continue;
         }
-        uint64_t agreeing_bits = 0u;
-        const uint32_t pairs = (sample_count / 2u);
+        embed_u64 agreeing_bits = 0u;
+        const embed_u32 pairs = (sample_count / 2u);
 
-        for (uint32_t at = 0u; at < pairs; at += 1u)
+        for (embed_u32 at = 0u; at < pairs; at += 1u)
         {
             // Agreement is 64 minus the Hamming distance of the two prefixes.
-            const uint64_t difference = digest_prefix[at] ^ digest_prefix[at + lag];
-            agreeing_bits += (uint64_t)(64 - __builtin_popcountll(difference));
+            const embed_u64 difference = digest_prefix[at] ^ digest_prefix[at + lag];
+            agreeing_bits += (embed_u64)(64 - __builtin_popcountll(difference));
         }
 
         const double total_bits = (double)pairs * 64.0;
         const double agreement = (double)agreeing_bits / total_bits;
-        const double standard_error = 0.5 / sqrt(total_bits);
+        const double standard_error = 0.5 / arith_root(total_bits);
         const double score = (agreement - 0.5) / standard_error;
 
-        if (fabs(score) > fabs(worst_z))
+        if (arith_abs(score) > arith_abs(worst_z))
         {
             worst_z = score;
             worst_lag = lag;
         }
-        printf("  %8u %14.8f %+10.2f\n", lag, agreement, score);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(lag), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(agreement), 8u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(score), 2u, 10u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  largest deviation: lag %u at z = %+.2f\n", worst_lag, worst_z);
-    printf("  verdict          : %s\n",
-           (fabs(worst_z) < 5.0) ? "no lag shows a repeating curve" : "A LAG REPEATS, worth investigating");
-    printf("\n  Why the rotations do not survive. Each round mixes rotation with addition\n");
-    printf("  mod 2^32, whose carries do not commute with rotation, and adds a round\n");
-    printf("  constant that differs every round. A period would have to survive 64 such\n");
-    printf("  rounds twice. The measurement above is what that costs in practice.\n");
+    mmgr_line_put(platform_line_out(), "\n  largest deviation: lag ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(worst_lag), 1u);
+    mmgr_line_put(platform_line_out(), " at z = ");
+    mmgr_line_fixed(platform_line_out(), (double)(worst_z), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  verdict          : ");
+    mmgr_line_put(platform_line_out(),
+                  (arith_abs(worst_z) < 5.0) ? "no lag shows a repeating curve" : "A LAG REPEATS, worth investigating");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Why the rotations do not survive. Each round mixes rotation with addition\n");
+    mmgr_line_put(platform_line_out(), "  mod 2^32, whose carries do not commute with rotation, and adds a round\n");
+    mmgr_line_put(platform_line_out(), "  constant that differs every round. A period would have to survive 64 such\n");
+    mmgr_line_put(platform_line_out(), "  rounds twice. The measurement above is what that costs in practice.\n");
 }
 
 /**
@@ -409,15 +507,16 @@ void test_repeating_curve(const Sha256ScanRequest &base)
  */
 void test_hitting_time(const Sha256ScanRequest &base)
 {
-    printf("\n================================================================\n");
-    printf("  4. Hitting time. Is first success geometric with mean 1/q?\n");
-    printf("================================================================\n");
-    printf("\n  Section 2.5 reads E[S] = 1/q as Kac's lemma, the expected return time to a\n");
-    printf("  set of measure q. Here q = 2^-16, so first success should average 65536.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  4. Hitting time. Is first success geometric with mean 1/q?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Section 2.5 reads E[S] = 1/q as Kac's lemma, the expected return time to a\n");
+    mmgr_line_put(platform_line_out(), "  set of measure q. Here q = 2^-16, so first success should average 65536.\n");
 
     const unsigned trials = 512u;
     // the first success of each trial that succeeds, at most one a trial
-    uint32_t first_success[512];
+    embed_u32 first_success[512];
     size_t succeeded = 0u;
 
     // Each trial uses a different ntime. That gives an independent digest stream from the same
@@ -443,7 +542,7 @@ void test_hitting_time(const Sha256ScanRequest &base)
 
     if (succeeded == 0u)
     {
-        printf("\n  No trial succeeded, which itself contradicts the model.\n");
+        mmgr_line_put(platform_line_out(), "\n  No trial succeeded, which itself contradicts the model.\n");
         return;
     }
 
@@ -460,33 +559,51 @@ void test_hitting_time(const Sha256ScanRequest &base)
         const double deviation = (double)first_success[at] - mean;
         variance_sum += deviation * deviation;
     }
-    const double standard_deviation = sqrt(variance_sum / (double)succeeded);
+    const double standard_deviation = arith_root(variance_sum / (double)succeeded);
 
-    uint32_t sorted[512];
-    uint32_t sorted_scratch[512];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = first_success, .bytes = succeeded * sizeof(uint32_t));
+    embed_u32 sorted[512];
+    embed_u32 sorted_scratch[512];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = first_success, .bytes = succeeded * sizeof(embed_u32));
     bench_tally_sorted(sorted, sorted_scratch, succeeded);
     const double median = (double)sorted[succeeded / 2u];
 
-    printf("\n  trials succeeding : %zu of %u\n", succeeded, trials);
-    printf("  mean first success: %.0f   (predicted 65536)\n", mean);
-    printf("  ratio to predicted: %.4f\n", mean / 65536.0);
-    printf("  std deviation     : %.0f   (geometric predicts ~mean, 65536)\n", standard_deviation);
-    printf("  median            : %.0f   (geometric predicts %.0f)\n", median, 65536.0 * log(2.0));
-    printf("\n  A geometric distribution has standard deviation equal to its mean and a\n");
-    printf("  median at ln(2) times the mean. Both hold here, which is what a memoryless\n");
-    printf("  source looks like. It also means the search cannot be shortened: every nonce\n");
-    printf("  is a fresh draw and no history predicts the next one.\n");
+    mmgr_line_put(platform_line_out(), "\n  trials succeeding : ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(succeeded), 1u);
+    mmgr_line_put(platform_line_out(), " of ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(trials), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  mean first success: ");
+    mmgr_line_fixed(platform_line_out(), (double)(mean), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "   (predicted 65536)\n");
+    mmgr_line_put(platform_line_out(), "  ratio to predicted: ");
+    mmgr_line_fixed(platform_line_out(), (double)(mean / 65536.0), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  std deviation     : ");
+    mmgr_line_fixed(platform_line_out(), (double)(standard_deviation), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "   (geometric predicts ~mean, 65536)\n");
+    mmgr_line_put(platform_line_out(), "  median            : ");
+    mmgr_line_fixed(platform_line_out(), (double)(median), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "   (geometric predicts ");
+    mmgr_line_fixed(platform_line_out(), (double)(65536.0 * arith_log(2.0)), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ")\n");
+    mmgr_line_put(platform_line_out(), "\n  A geometric distribution has standard deviation equal to its mean and a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  median at ln(2) times the mean. Both hold here, which is what a memoryless\n");
+    mmgr_line_put(platform_line_out(),
+                  "  source looks like. It also means the search cannot be shortened: every nonce\n");
+    mmgr_line_put(platform_line_out(), "  is a fresh draw and no history predicts the next one.\n");
 }
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  The digest domain as a corpus\n");
-    printf("  Testing four hypotheses about structure in SHA256d over nonces\n");
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The digest domain as a corpus\n");
+    mmgr_line_put(platform_line_out(), "  Testing four hypotheses about structure in SHA256d over nonces\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const BenchHexBytes header = bench_hex_bytes(CORPUS_HEADER_HEX);
     Sha256ScanRequest base;
@@ -497,7 +614,7 @@ int main()
 
     test_corpus_size(base);
 
-    printf("\n  Surveying the full digest for the eddy test...\n");
+    mmgr_line_put(platform_line_out(), "\n  Surveying the full digest for the eddy test...\n");
     Sha256Survey survey;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = sizeof(survey), .val = 0);
     survey_threaded(base, 1u << 24, survey);
@@ -507,8 +624,10 @@ int main()
     test_hitting_time(base);
 
     const auto finished = embed_clock_ns();
-    printf("\n================================================================\n");
-    printf("  total elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  total elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

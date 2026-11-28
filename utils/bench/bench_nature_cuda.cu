@@ -16,13 +16,13 @@
  *       mode fifteen.
  */
 
+#include "../../includes/platform/platform.h"
 #include "bench_nature_score.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_linea.h"
 
 #include <cuda_runtime.h>
-
-#include <stdio.h>
 
 namespace
 {
@@ -94,14 +94,14 @@ struct Reading
  */
 Reading sweep(const unsigned char *seats, size_t length)
 {
-    uint64_t marginal[256];
+    embed_u64 marginal[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
     for (size_t at = 0u; at < length; at += 1u)
     {
         marginal[seats[at]] += 1u;
     }
-    const double xor_baseline = bench_nature_baseline(marginal, (uint64_t)length, 0);
-    const double add_baseline = bench_nature_baseline(marginal, (uint64_t)length, 1);
+    const double xor_baseline = bench_nature_baseline(marginal, (embed_u64)length, 0);
+    const double add_baseline = bench_nature_baseline(marginal, (embed_u64)length, 1);
 
     unsigned char *device_seats = nullptr;
     unsigned *device_counts = nullptr;
@@ -127,14 +127,14 @@ Reading sweep(const unsigned char *seats, size_t length)
             break;
         }
         const unsigned *const row = &counts[(size_t)(lag - 1u) * 512u];
-        uint64_t wide_xor[256];
-        uint64_t wide_add[256];
+        embed_u64 wide_xor[256];
+        embed_u64 wide_add[256];
         for (unsigned bin = 0u; bin < 256u; bin += 1u)
         {
-            wide_xor[bin] = (uint64_t)row[bin];
-            wide_add[bin] = (uint64_t)row[256u + bin];
+            wide_xor[bin] = (embed_u64)row[bin];
+            wide_add[bin] = (embed_u64)row[256u + bin];
         }
-        const uint64_t pairs = (uint64_t)(length - lag);
+        const embed_u64 pairs = (embed_u64)(length - lag);
 
         const double by_xor = bench_nature_shortfall(wide_xor, pairs) - xor_baseline;
         const double by_add = bench_nature_shortfall(wide_add, pairs) - add_baseline;
@@ -158,7 +158,7 @@ size_t built_control(unsigned char *out, int additive, size_t length, unsigned p
     size_t made = 0u;
 
     unsigned char block[64];
-    uint32_t state = 20260908u;
+    embed_u32 state = 20260908u;
     for (unsigned at = 0u; at < period; at += 1u)
     {
         state = (state * 1103515245u) + 12345u;
@@ -186,21 +186,47 @@ size_t built_control(unsigned char *out, int additive, size_t length, unsigned p
 /** @brief The stream under read, SAMPLE_CAP bytes. */
 static unsigned char g_stream[SAMPLE_CAP];
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  The two-language lag sweep, on the device\n");
-    printf("================================================================\n");
-    printf("\n  One block per lag, both languages histogrammed in shared memory at once, so\n");
-    printf("  the corpus is read once for both instead of twice and the sixteen billion\n");
-    printf("  global round trips a naive version would make never happen.\n");
-    printf("\n  Every statistic is the host's own, from bench_nature_score.h, included by both\n");
-    printf("  arms. A device computing its own grip would be the same statistic implemented\n");
-    printf("  twice, which has already cost this tree two wrong numbers.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The two-language lag sweep, on the device\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  One block per lag, both languages histogrammed in shared memory at once, so\n");
+    mmgr_line_put(platform_line_out(), "  the corpus is read once for both instead of twice and the sixteen billion\n");
+    mmgr_line_put(platform_line_out(), "  global round trips a naive version would make never happen.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Every statistic is the host's own, from bench_nature_score.h, included by both\n");
+    mmgr_line_put(platform_line_out(),
+                  "  arms. A device computing its own grip would be the same statistic implemented\n");
+    mmgr_line_put(platform_line_out(), "  twice, which has already cost this tree two wrong numbers.\n");
 
-    printf("\n  %-34s %10s %10s %8s %8s %8s\n", "corpus", "xor", "add", "xor lag", "add lag", "which");
-    printf("  %-34s %10s %10s %8s %8s %8s\n", "----------------------------------", "----------", "----------",
-           "--------", "--------", "--------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "corpus", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "xor", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "add", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "xor lag", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "add lag", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "which", 8u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------------------", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     // The built controls first, read at their own period. Every row below them is readable only if
     // they behave, and they must fail in opposite directions.
@@ -210,15 +236,15 @@ int main(int argc, char **argv)
         unsigned char *const made = g_stream;
         const size_t made_size = built_control(made, additive, SAMPLE_CAP, designed);
 
-        uint64_t marginal[256];
+        embed_u64 marginal[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
         for (size_t at = 0u; at < made_size; at += 1u)
         {
             marginal[made[at]] += 1u;
         }
 
-        uint64_t by_xor[256];
-        uint64_t by_add[256];
+        embed_u64 by_xor[256];
+        embed_u64 by_add[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = by_xor, .bytes = sizeof(by_xor), .val = 0);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = by_add, .bytes = sizeof(by_add), .val = 0);
         const size_t pairs = made_size - designed;
@@ -229,25 +255,37 @@ int main(int argc, char **argv)
         }
 
         const double at_xor =
-            bench_nature_shortfall(by_xor, (uint64_t)pairs) - bench_nature_baseline(marginal, (uint64_t)made_size, 0);
+            bench_nature_shortfall(by_xor, (embed_u64)pairs) - bench_nature_baseline(marginal, (embed_u64)made_size, 0);
         const double at_add =
-            bench_nature_shortfall(by_add, (uint64_t)pairs) - bench_nature_baseline(marginal, (uint64_t)made_size, 1);
+            bench_nature_shortfall(by_add, (embed_u64)pairs) - bench_nature_baseline(marginal, (embed_u64)made_size, 1);
 
-        printf("  %-34s %10.4f %10.4f %8u %8u %8s\n",
-               (additive != 0) ? "[built] add at its own lag" : "[built] xor at its own lag", at_xor, at_add, designed,
-               designed, (at_xor > (at_add + 0.02)) ? "xor" : ((at_add > (at_xor + 0.02)) ? "add" : "level"));
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(),
+                              (additive != 0) ? "[built] add at its own lag" : "[built] xor at its own lag", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(at_xor), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(at_add), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(designed), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(designed), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(),
+                            (at_xor > (at_add + 0.02)) ? "xor" : ((at_add > (at_xor + 0.02)) ? "add" : "level"), 8u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     for (int at = 1; at < argc; at += 1)
     {
-        FILE *const handle = fopen(argv[at], "rb");
+        PlatformFile *const handle = platform_file_open(argv[at], "rb");
         if (handle == nullptr)
         {
             continue;
         }
         unsigned char *const body = g_stream;
-        const size_t read = fread(body, 1u, SAMPLE_CAP, handle);
-        fclose(handle);
+        const size_t read = platform_file_read_items(body, 1u, SAMPLE_CAP, handle);
+        platform_file_close(handle);
         if (read < 100000u)
         {
             continue;
@@ -268,16 +306,38 @@ int main(int argc, char **argv)
         const int shown = (int)((kept < 34u) ? kept : 34u);
 
         const Reading found = sweep(body, read);
-        printf("  %-34.*s %10.4f %10.4f %8u %8u %8s\n", shown, label, found.best_xor, found.best_add, found.xor_lag,
-               found.add_lag,
-               (found.best_xor > (found.best_add + 0.02))
-                   ? "xor"
-                   : ((found.best_add > (found.best_xor + 0.02)) ? "add" : "level"));
+        mmgr_line_put(platform_line_out(), "  ");
+        {
+            char piece_1[64];
+            VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+            mmgr_line_put_max(&piece_1_line, label, (size_t)(shown));
+            (void)mmgr_line_finish(&piece_1_line);
+            mmgr_line_put_columns(platform_line_out(), piece_1, 34u);
+        }
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(found.best_xor), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(found.best_add), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(found.xor_lag), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(found.add_lag), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(),
+                            (found.best_xor > (found.best_add + 0.02))
+                                ? "xor"
+                                : ((found.best_add > (found.best_xor + 0.02)) ? "add" : "level"),
+                            8u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  The two built rows must come out lopsided in opposite directions, and they are\n");
-    printf("  lopsided by different amounts because each saturates its own ceiling: a grip\n");
-    printf("  cannot exceed eight bits less that corpus's baseline, and the two controls have\n");
-    printf("  different alphabets. That is scarcity setting what can be measured at all.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The two built rows must come out lopsided in opposite directions, and they are\n");
+    mmgr_line_put(platform_line_out(),
+                  "  lopsided by different amounts because each saturates its own ceiling: a grip\n");
+    mmgr_line_put(platform_line_out(),
+                  "  cannot exceed eight bits less that corpus's baseline, and the two controls have\n");
+    mmgr_line_put(platform_line_out(),
+                  "  different alphabets. That is scarcity setting what can be measured at all.\n");
     return 0;
 }

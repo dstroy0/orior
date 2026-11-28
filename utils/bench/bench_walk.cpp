@@ -17,16 +17,17 @@
  *       that, and the anchor filters exactly on it. Nothing here is a proxy for the real objective.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"
 #include "bench_hex.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -40,7 +41,7 @@ const char *const WALK_HEADER_HEX =
 const unsigned STEP_COUNT = 32u;
 
 Sha256ScanRequest g_base;
-uint64_t g_hashes_spent = 0u;
+embed_u64 g_hashes_spent = 0u;
 
 /**
  * @brief Reads four header bytes as the big-endian word SHA-256 schedules.
@@ -48,9 +49,9 @@ uint64_t g_hashes_spent = 0u;
  * @param[in] bytes Four bytes [BORROWS].
  * @return          The schedule word.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /**
@@ -61,9 +62,9 @@ uint32_t schedule_word_from_header(const uint8_t *bytes)
  * @note Every call is one full SHA256d, and the bench counts it. The comparison in section 4 rests
  *       on the budget.
  */
-unsigned fitness(uint32_t nonce)
+unsigned fitness(embed_u32 nonce)
 {
-    uint32_t block[SHA256_BLOCK_WORDS];
+    embed_u32 block[SHA256_BLOCK_WORDS];
     Sha256State first_pass = g_base.midstate;
 
     g_hashes_spent += 1u;
@@ -98,11 +99,11 @@ unsigned fitness(uint32_t nonce)
     unsigned leading = 0u;
     for (unsigned rank = 0u; rank < 8u; rank += 1u)
     {
-        const uint32_t word = second_pass.word[7u - rank];
+        const embed_u32 word = second_pass.word[7u - rank];
         // The protocol reads the digest little-endian. Thus the most significant word is word seven,
         // byte-reversed. Counting from there makes this the same quantity the target compares.
-        const uint32_t ordered = ((word >> 24) & 0x000000FFu) | ((word >> 8) & 0x0000FF00u) |
-                                 ((word << 8) & 0x00FF0000u) | ((word << 24) & 0xFF000000u);
+        const embed_u32 ordered = ((word >> 24) & 0x000000FFu) | ((word >> 8) & 0x0000FF00u) |
+                                  ((word << 8) & 0x00FF0000u) | ((word << 24) & 0xFF000000u);
         if (ordered != 0u)
         {
             for (int bit = 31; bit >= 0; bit -= 1)
@@ -126,13 +127,25 @@ unsigned fitness(uint32_t nonce)
  */
 void measure_landscape_correlation()
 {
-    printf("\n================================================================\n");
-    printf("  1. Does a step land near where it started?\n");
-    printf("================================================================\n");
-    printf("\n  A walk needs f(neighbor) to carry information about f(current). Pearson\n");
-    printf("  correlation between the two, over 200000 pairs, for each step definition.\n");
-    printf("\n  %-28s %14s %12s\n", "step", "correlation", "z");
-    printf("  %-28s %14s %12s\n", "----------------------------", "--------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Does a step land near where it started?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  A walk needs f(neighbor) to carry information about f(current). Pearson\n");
+    mmgr_line_put(platform_line_out(), "  correlation between the two, over 200000 pairs, for each step definition.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "step", 28u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "correlation", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "z", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------------", 28u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -148,8 +161,8 @@ void measure_landscape_correlation()
 
         for (unsigned trial = 0u; trial < pairs; trial += 1u)
         {
-            const uint32_t here = table_draw_next(&generator);
-            uint32_t there = here;
+            const embed_u32 here = table_draw_next(&generator);
+            embed_u32 there = here;
 
             if (mode == 0)
             {
@@ -176,20 +189,29 @@ void measure_landscape_correlation()
 
         const double count = (double)pairs;
         const double covariance = (sum_product / count) - ((sum_here / count) * (sum_there / count));
-        const double spread_here = sqrt((sum_here_squared / count) - ((sum_here / count) * (sum_here / count)));
-        const double spread_there = sqrt((sum_there_squared / count) - ((sum_there / count) * (sum_there / count)));
+        const double spread_here = arith_root((sum_here_squared / count) - ((sum_here / count) * (sum_here / count)));
+        const double spread_there =
+            arith_root((sum_there_squared / count) - ((sum_there / count) * (sum_there / count)));
         const double correlation = covariance / (spread_here * spread_there);
-        const double score = correlation * sqrt(count);
+        const double score = correlation * arith_root(count);
 
         const char *name = (mode == 0)   ? "nonce + 1"
                            : (mode == 1) ? "flip one nonce bit"
                                          : "an unrelated nonce (control)";
-        printf("  %-28s %14.6f %+12.2f\n", name, correlation, score);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), name, 28u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(correlation), 6u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(score), 2u, 12u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  The control is two unrelated nonces and must read zero. A step that carried\n");
-    printf("  information would read above it. If every row matches the control, the domain\n");
-    printf("  has no neighbourhoods and a step is a fresh draw.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The control is two unrelated nonces and must read zero. A step that carried\n");
+    mmgr_line_put(platform_line_out(),
+                  "  information would read above it. If every row matches the control, the domain\n");
+    mmgr_line_put(platform_line_out(), "  has no neighbourhoods and a step is a fresh draw.\n");
 }
 
 /**
@@ -197,12 +219,13 @@ void measure_landscape_correlation()
  */
 void measure_step_magnitude()
 {
-    printf("\n================================================================\n");
-    printf("  2. Is the most probable step larger in magnitude than the rest?\n");
-    printf("================================================================\n");
-    printf("\n  At each position, score all 32 single-bit steps. If the landscape has slope,\n");
-    printf("  the best step stands out from its 31 siblings by more than 32 unrelated\n");
-    printf("  candidates would. Both distributions measured over 20000 positions.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Is the most probable step larger in magnitude than the rest?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  At each position, score all 32 single-bit steps. If the landscape has slope,\n");
+    mmgr_line_put(platform_line_out(), "  the best step stands out from its 31 siblings by more than 32 unrelated\n");
+    mmgr_line_put(platform_line_out(), "  candidates would. Both distributions measured over 20000 positions.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -214,7 +237,7 @@ void measure_step_magnitude()
 
     for (unsigned trial = 0u; trial < positions; trial += 1u)
     {
-        const uint32_t here = table_draw_next(&generator);
+        const embed_u32 here = table_draw_next(&generator);
         // the largest score of each kind and the next below it, a score equal to the largest among them
         unsigned neighbour_scores[2] = {0u, 0u};
         unsigned random_scores[2] = {0u, 0u};
@@ -238,14 +261,38 @@ void measure_step_magnitude()
     }
 
     const double count = (double)positions;
-    printf("\n  %-34s %14s %14s\n", "", "32 neighbors", "32 unrelated");
-    printf("  %-34s %14s %14s\n", "----------------------------------", "--------------", "--------------");
-    printf("  %-34s %14.4f %14.4f\n", "mean best score", neighbour_best_total / count, random_best_total / count);
-    printf("  %-34s %14.4f %14.4f\n", "mean gap, best to second", neighbour_gap_total / count,
-           random_gap_total / count);
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "32 neighbors", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "32 unrelated", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------------------", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "mean best score", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(neighbour_best_total / count), 4u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(random_best_total / count), 4u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "mean gap, best to second", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(neighbour_gap_total / count), 4u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(random_gap_total / count), 4u, 14u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
 
-    printf("\n  Matching columns mean the best of 32 neighbors is exactly the best of 32\n");
-    printf("  unrelated draws, so choosing a step by score is choosing at random.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Matching columns mean the best of 32 neighbors is exactly the best of 32\n");
+    mmgr_line_put(platform_line_out(), "  unrelated draws, so choosing a step by score is choosing at random.\n");
 }
 
 /**
@@ -257,11 +304,11 @@ void measure_step_magnitude()
  */
 void measure_walk_against_enumeration()
 {
-    printf("\n================================================================\n");
-    printf("  3. Head to head. Walk against enumeration, equal budget.\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. Head to head. Walk against enumeration, equal budget.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
-    const uint64_t budget = 1u << 20;
+    const embed_u64 budget = 1u << 20;
     const unsigned runs = 24u;
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -272,21 +319,33 @@ void measure_walk_against_enumeration()
     unsigned enumerate_wins = 0u;
     unsigned ties = 0u;
 
-    printf("\n  %6s %18s %18s\n", "run", "walk best", "enumeration best");
-    printf("  %6s %18s %18s\n", "------", "------------------", "------------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "run", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "walk best", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "enumeration best", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned run = 0u; run < runs; run += 1u)
     {
         // Arm one: a steepest-ascent hill climb with restarts.
         g_hashes_spent = 0u;
         unsigned walk_best = 0u;
-        uint32_t position = table_draw_next(&generator);
+        embed_u32 position = table_draw_next(&generator);
         unsigned position_score = fitness(position);
 
         while (g_hashes_spent < budget)
         {
             unsigned best_step_score = 0u;
-            uint32_t best_step = position;
+            embed_u32 best_step = position;
 
             for (unsigned step = 0u; step < STEP_COUNT; step += 1u)
             {
@@ -294,7 +353,7 @@ void measure_walk_against_enumeration()
                 {
                     break;
                 }
-                const uint32_t candidate = position ^ (1u << step);
+                const embed_u32 candidate = position ^ (1u << step);
                 const unsigned score = fitness(candidate);
 
                 if (score > best_step_score)
@@ -323,7 +382,7 @@ void measure_walk_against_enumeration()
         // Arm two: plain enumeration from a random start, same budget.
         g_hashes_spent = 0u;
         unsigned enumerate_best = 0u;
-        uint32_t cursor = table_draw_next(&generator);
+        embed_u32 cursor = table_draw_next(&generator);
 
         while (g_hashes_spent < budget)
         {
@@ -348,20 +407,49 @@ void measure_walk_against_enumeration()
 
         if (run < 8u)
         {
-            printf("  %6u %18u %18u\n", run, walk_best, enumerate_best);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(run), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(walk_best), 18u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(enumerate_best), 18u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 
-    printf("  %6s %18s %18s\n", "...", "", "");
-    printf("\n  Over %u runs of %llu hashes each:\n", runs, (unsigned long long)budget);
-    printf("    walk, mean best leading zeros        : %.3f\n", walk_total / (double)runs);
-    printf("    enumeration, mean best leading zeros : %.3f\n", enumerate_total / (double)runs);
-    printf("    walk wins %u, enumeration wins %u, ties %u\n", walk_wins, enumerate_wins, ties);
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "...", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "\n  Over ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(runs), 1u);
+    mmgr_line_put(platform_line_out(), " runs of ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)budget), 1u);
+    mmgr_line_put(platform_line_out(), " hashes each:\n");
+    mmgr_line_put(platform_line_out(), "    walk, mean best leading zeros        : ");
+    mmgr_line_fixed(platform_line_out(), (double)(walk_total / (double)runs), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    enumeration, mean best leading zeros : ");
+    mmgr_line_fixed(platform_line_out(), (double)(enumerate_total / (double)runs), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "    walk wins ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(walk_wins), 1u);
+    mmgr_line_put(platform_line_out(), ", enumeration wins ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(enumerate_wins), 1u);
+    mmgr_line_put(platform_line_out(), ", ties ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(ties), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
 
-    const double expected = log2((double)budget);
-    printf("\n  Both arms should land near %.1f, which is log2 of the budget: the best of N\n", expected);
-    printf("  draws from a flat digest carries about log2(N) leading zeros. An arm that\n");
-    printf("  beat that would be extracting information the domain is not supposed to have.\n");
+    const double expected = (arith_log((double)budget) / arith_log(2.0));
+    mmgr_line_put(platform_line_out(), "\n  Both arms should land near ");
+    mmgr_line_fixed(platform_line_out(), (double)(expected), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ", which is log2 of the budget: the best of N\n");
+    mmgr_line_put(platform_line_out(), "  draws from a flat digest carries about log2(N) leading zeros. An arm that\n");
+    mmgr_line_put(platform_line_out(),
+                  "  beat that would be extracting information the domain is not supposed to have.\n");
 }
 
 /**
@@ -372,7 +460,7 @@ void measure_walk_against_enumeration()
  * @note Written out, and not through a builtin. Thus the ladder below means the same thing on every
  *       compiler that grades it.
  */
-unsigned set_bits(uint32_t value)
+unsigned set_bits(embed_u32 value)
 {
     unsigned count = 0u;
     while (value != 0u)
@@ -411,20 +499,44 @@ unsigned set_bits(uint32_t value)
  */
 void measure_injection_floor()
 {
-    printf("\n================================================================\n");
-    printf("  5. Sensitivity floor. Inject a gradient, fade it until this bench loses it.\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "  5. Sensitivity floor. Inject a gradient, fade it until this bench loses it.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const unsigned pairs = 200000u;
     const double ladder[] = {1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0};
     const unsigned rungs = (unsigned)(sizeof(ladder) / sizeof(ladder[0]));
 
-    printf("\n  alpha is the injected gradient in leading-zero bits per single-bit step.\n");
-    printf("  alpha = 0 is the un-injected bench, which is the result being calibrated.\n");
-    printf("\n  %10s %14s %12s %14s %12s %10s\n", "alpha", "flip corr", "flip z", "control corr", "control z",
-           "verdict");
-    printf("  %10s %14s %12s %14s %12s %10s\n", "----------", "--------------", "------------", "--------------",
-           "------------", "----------");
+    mmgr_line_put(platform_line_out(),
+                  "\n  alpha is the injected gradient in leading-zero bits per single-bit step.\n");
+    mmgr_line_put(platform_line_out(), "  alpha = 0 is the un-injected bench, which is the result being calibrated.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "alpha", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "flip corr", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "flip z", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "control corr", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "control z", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "verdict", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double floor_found = 0.0;
     for (unsigned rung = 0u; rung < rungs; rung += 1u)
@@ -446,8 +558,8 @@ void measure_injection_floor()
 
             for (unsigned trial = 0u; trial < pairs; trial += 1u)
             {
-                const uint32_t here = table_draw_next(&generator);
-                const uint32_t there =
+                const embed_u32 here = table_draw_next(&generator);
+                const embed_u32 there =
                     (mode == 0u) ? (here ^ (1u << (table_draw_next(&generator) % 32u))) : table_draw_next(&generator);
 
                 const double left = (double)fitness(here) + alpha * (double)set_bits(here);
@@ -462,39 +574,61 @@ void measure_injection_floor()
 
             const double count = (double)pairs;
             const double covariance = (sum_product / count) - ((sum_here / count) * (sum_there / count));
-            const double spread_here = sqrt((sum_here_squared / count) - ((sum_here / count) * (sum_here / count)));
-            const double spread_there = sqrt((sum_there_squared / count) - ((sum_there / count) * (sum_there / count)));
-            score[mode] = (covariance / (spread_here * spread_there)) * sqrt(count);
+            const double spread_here =
+                arith_root((sum_here_squared / count) - ((sum_here / count) * (sum_here / count)));
+            const double spread_there =
+                arith_root((sum_there_squared / count) - ((sum_there / count) * (sum_there / count)));
+            score[mode] = (covariance / (spread_here * spread_there)) * arith_root(count);
         }
 
         // The control is the bar. The bench DRAWS it, and does not derive it. Whatever the injection does to the
         // spread, it does to both columns. Thus the control carries it too.
-        const bool seen = score[0] > (fabs(score[1]) + 5.0);
+        const bool seen = score[0] > (arith_abs(score[1]) + 5.0);
         if (seen)
         {
             floor_found = alpha;
         }
-        printf("  %10.6f %14.6f %12.2f %14.6f %12.2f %10s\n", alpha, score[0] / sqrt((double)pairs), score[0],
-               score[1] / sqrt((double)pairs), score[1], seen ? "SEEN" : "lost");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_fixed(platform_line_out(), (double)(alpha), 6u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(score[0] / arith_root((double)pairs)), 6u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(score[0]), 2u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(score[1] / arith_root((double)pairs)), 6u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(score[1]), 2u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), seen ? "SEEN" : "lost", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  The smallest alpha still marked SEEN is this bench's detection floor.\n");
+    mmgr_line_put(platform_line_out(), "\n  The smallest alpha still marked SEEN is this bench's detection floor.\n");
     if (floor_found > 0.0)
     {
-        printf("  Floor: %.6f leading-zero bits per single-bit step.\n", floor_found);
-        printf("\n  So sections 1 and 3 exclude a gradient of that size and larger, and say\n");
-        printf("  NOTHING about a weaker one, or about any structure that does not show up in\n");
-        printf("  the leading-zero count at all. That is the honest scope of the flat result,\n");
-        printf("  and it is narrower than 'the landscape is flat'.\n");
+        mmgr_line_put(platform_line_out(), "  Floor: ");
+        mmgr_line_fixed(platform_line_out(), (double)(floor_found), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " leading-zero bits per single-bit step.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  So sections 1 and 3 exclude a gradient of that size and larger, and say\n");
+        mmgr_line_put(platform_line_out(),
+                      "  NOTHING about a weaker one, or about any structure that does not show up in\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the leading-zero count at all. That is the honest scope of the flat result,\n");
+        mmgr_line_put(platform_line_out(), "  and it is narrower than 'the landscape is flat'.\n");
     }
     else
     {
-        printf("  Nothing on the ladder was seen, which makes the whole bench uninformative\n");
-        printf("  and is itself the finding. Do not quote the flat result until this fires.\n");
+        mmgr_line_put(platform_line_out(),
+                      "  Nothing on the ladder was seen, which makes the whole bench uninformative\n");
+        mmgr_line_put(platform_line_out(),
+                      "  and is itself the finding. Do not quote the flat result until this fires.\n");
     }
-    printf("\n  For mining specifically the narrower claim is still the whole answer, because\n");
-    printf("  the target test IS the leading-zero count: a landscape invisible to this readout\n");
-    printf("  is a landscape that cannot lower the cost of finding a block.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  For mining specifically the narrower claim is still the whole answer, because\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the target test IS the leading-zero count: a landscape invisible to this readout\n");
+    mmgr_line_put(platform_line_out(), "  is a landscape that cannot lower the cost of finding a block.\n");
 }
 
 /**
@@ -511,19 +645,43 @@ void measure_injection_floor()
  */
 void measure_pin_retention()
 {
-    printf("\n================================================================\n");
-    printf("  4. Does the lock retain a set pin?\n");
-    printf("================================================================\n");
-    printf("\n  Find a nonce whose digest already has k leading zeros, perturb it, and ask\n");
-    printf("  whether the zeros survive. Chance is 2^-k. Anything above chance is a pin\n");
-    printf("  that stays set, which is what a rake exploits.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  4. Does the lock retain a set pin?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Find a nonce whose digest already has k leading zeros, perturb it, and ask\n");
+    mmgr_line_put(platform_line_out(), "  whether the zeros survive. Chance is 2^-k. Anything above chance is a pin\n");
+    mmgr_line_put(platform_line_out(), "  that stays set, which is what a rake exploits.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
 
-    printf("\n  %6s %12s %14s %14s %14s %10s\n", "k", "chance", "flip 1 bit", "nonce + 1", "unrelated", "verdict");
-    printf("  %6s %12s %14s %14s %14s %10s\n", "------", "------------", "--------------", "--------------",
-           "--------------", "----------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "k", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "chance", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "flip 1 bit", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "nonce + 1", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "unrelated", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "verdict", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     // The k values serve statistical power alone. A test at k=16 with a few hundred set states
     // expects 0.006 retained hits under chance. Thus a column of zeros there says nothing. These
@@ -534,10 +692,10 @@ void measure_pin_retention()
     {
         // Collect nonces that already clear k zeros. These are the "pins already set" states.
         // the states that clear the zeros, at most `wanted` of them
-        uint32_t set_states[5000];
+        embed_u32 set_states[5000];
         size_t set_count = 0u;
         const unsigned wanted = 5000u;
-        uint32_t cursor = table_draw_next(&generator);
+        embed_u32 cursor = table_draw_next(&generator);
 
         while ((set_count < wanted) && (cursor < 0xFFFFFF00u))
         {
@@ -559,7 +717,7 @@ void measure_pin_retention()
 
         for (size_t at = 0u; at < set_count; at += 1u)
         {
-            const uint32_t state = set_states[at];
+            const embed_u32 state = set_states[at];
             if (fitness(state ^ (1u << (table_draw_next(&generator) % 32u))) >= zeros)
             {
                 held_flip += 1u;
@@ -575,45 +733,72 @@ void measure_pin_retention()
         }
 
         const double count = (double)set_count;
-        const double chance = pow(0.5, (double)zeros);
+        const double chance = arith_pow(0.5, (double)zeros);
         const double flip_rate = (double)held_flip / count;
         const double step_rate = (double)held_step / count;
         const double free_rate = (double)held_free / count;
 
         // A retained pin would show as a rate above chance by more than sampling allows.
-        const double standard_error = sqrt(chance * (1.0 - chance) / count);
+        const double standard_error = arith_root(chance * (1.0 - chance) / count);
         const bool retained =
             ((flip_rate - chance) > (5.0 * standard_error)) || ((step_rate - chance) > (5.0 * standard_error));
 
-        printf("  %6u %11.4f%% %13.4f%% %13.4f%% %13.4f%% %10s\n", zeros, chance * 100.0, flip_rate * 100.0,
-               step_rate * 100.0, free_rate * 100.0, retained ? "RETAINED" : "none");
-        printf("  %6s %11s  (%zu set states, %.0f expected under chance, detects a %.1fx "
-               "effect at 5 sigma)\n",
-               "", "", set_count, chance * count, 1.0 + ((5.0 * standard_error) / chance));
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(zeros), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(chance * 100.0), 4u, 11u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_fixed(platform_line_out(), (double)(flip_rate * 100.0), 4u, 13u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_fixed(platform_line_out(), (double)(step_rate * 100.0), 4u, 13u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_fixed(platform_line_out(), (double)(free_rate * 100.0), 4u, 13u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_put_right(platform_line_out(), retained ? "RETAINED" : "none", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "", 11u);
+        mmgr_line_put(platform_line_out(), "  (");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(set_count), 1u);
+        mmgr_line_put(platform_line_out(), " set states, ");
+        mmgr_line_fixed(platform_line_out(), (double)(chance * count), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " expected under chance, detects a ");
+        mmgr_line_fixed(platform_line_out(), (double)(1.0 + ((5.0 * standard_error) / chance)), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "x effect at 5 sigma)\n");
     }
 
-    printf("\n  Every perturbation column sits on the chance column, and on the unrelated\n");
-    printf("  control. A nonce that already clears k zeros gives its neighbors no better\n");
-    printf("  odds of clearing them than a nonce picked at random does.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Every perturbation column sits on the chance column, and on the unrelated\n");
+    mmgr_line_put(platform_line_out(),
+                  "  control. A nonce that already clears k zeros gives its neighbors no better\n");
+    mmgr_line_put(platform_line_out(), "  odds of clearing them than a nonce picked at random does.\n");
 
-    printf("\n  So the lock has no binding order, no feedback, and no retention. All 76 or\n");
-    printf("  so pins must be set in the same instant, and setting 40 of them is worth\n");
-    printf("  exactly nothing toward the next one. That is the same fact the geometric\n");
-    printf("  hitting time reports from the other side: a memoryless process is precisely\n");
-    printf("  one with no partial progress to retain.\n");
-    printf("\n  A rake beats a lock whose tolerances leak information about which pin is\n");
-    printf("  binding. This lock has no tolerances. It is closer to a combination dial with\n");
-    printf("  no click, where the only way to know is to try the whole combination.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  So the lock has no binding order, no feedback, and no retention. All 76 or\n");
+    mmgr_line_put(platform_line_out(), "  so pins must be set in the same instant, and setting 40 of them is worth\n");
+    mmgr_line_put(platform_line_out(), "  exactly nothing toward the next one. That is the same fact the geometric\n");
+    mmgr_line_put(platform_line_out(),
+                  "  hitting time reports from the other side: a memoryless process is precisely\n");
+    mmgr_line_put(platform_line_out(), "  one with no partial progress to retain.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A rake beats a lock whose tolerances leak information about which pin is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  binding. This lock has no tolerances. It is closer to a combination dial with\n");
+    mmgr_line_put(platform_line_out(), "  no click, where the only way to know is to try the whole combination.\n");
 }
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  Vector walk against the digest domain\n");
-    printf("  Does this domain have the neighbourhoods a walk needs?\n");
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Vector walk against the digest domain\n");
+    mmgr_line_put(platform_line_out(), "  Does this domain have the neighbourhoods a walk needs?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const BenchHexBytes header = bench_hex_bytes(WALK_HEADER_HEX);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_base, .bytes = sizeof(g_base), .val = 0);
@@ -631,8 +816,10 @@ int main()
     measure_injection_floor();
 
     const auto finished = embed_clock_ns();
-    printf("\n================================================================\n");
-    printf("  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

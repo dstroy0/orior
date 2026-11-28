@@ -24,7 +24,7 @@
 #include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <stdint.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -68,11 +68,11 @@ void check(const char *name, bool passed, const char *detail = "")
  *
  * @param[in] hash Thirty-two bytes in the order SHA256d gives them [BORROWS].
  */
-void print_hash(const uint8_t *hash)
+void print_hash(const embed_u8 *hash)
 {
     for (size_t at = 0u; at < 32u; at += 1u)
     {
-        mmgr_line_hex(platform_line_out(), (uint64_t)(unsigned)(hash[31u - at]), 2u);
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(hash[31u - at]), 2u);
     }
 }
 
@@ -87,19 +87,19 @@ void test_every_block_hashes()
 {
     mmgr_line_put(platform_line_out(), "\n================================================================\n");
     mmgr_line_put(platform_line_out(), "  1. Hashing ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(g_block_count), 1u);
     mmgr_line_put(platform_line_out(), " real solves\n");
     mmgr_line_put(platform_line_out(), "================================================================\n");
 
     size_t hash_matches = 0u;
     size_t target_matches = 0u;
     const BenchChainBlock *first_failure = nullptr;
-    uint8_t failed_digest[32];
+    embed_u8 failed_digest[32];
 
     for (size_t at = 0u; at < g_block_count; at += 1u)
     {
         const BenchChainBlock &block = g_blocks[at];
-        uint8_t digest[32];
+        embed_u8 digest[32];
         sha256_double_hash(block.header, BITCOIN_HEADER_BYTES, digest);
 
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = block.id, .bytes = sizeof(digest)) == 0)
@@ -114,7 +114,7 @@ void test_every_block_hashes()
 
         // Every real solve must satisfy its own nbits, which exercises the target expansion and the
         // ordering the share check depends on.
-        uint32_t target[SHA256_STATE_WORDS];
+        embed_u32 target[SHA256_STATE_WORDS];
         sha256_target_from_nbits(target, bench_chain_word(block.header, 72u));
         if (sha256_digest_within_target(digest, target) != 0)
         {
@@ -125,9 +125,9 @@ void test_every_block_hashes()
     char detail[64];
     {
         VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
-        mmgr_line_decimal(&text_line, (uint64_t)(hash_matches), 1u);
+        mmgr_line_decimal(&text_line, (embed_u64)(hash_matches), 1u);
         mmgr_line_put(&text_line, " of ");
-        mmgr_line_decimal(&text_line, (uint64_t)(g_block_count), 1u);
+        mmgr_line_decimal(&text_line, (embed_u64)(g_block_count), 1u);
         (void)mmgr_line_finish(&text_line);
     }
     check("every header hashes to the hash the chain recorded", hash_matches == g_block_count,
@@ -135,7 +135,7 @@ void test_every_block_hashes()
     if (first_failure != nullptr)
     {
         mmgr_line_put(platform_line_out(), "         height ");
-        mmgr_line_decimal(platform_line_out(), (uint64_t)(unsigned)(first_failure->height), 1u);
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(first_failure->height), 1u);
         mmgr_line_put(platform_line_out(), ": got ");
         print_hash(failed_digest);
         mmgr_line_put(platform_line_out(), ", chain says ");
@@ -144,9 +144,9 @@ void test_every_block_hashes()
     }
     {
         VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
-        mmgr_line_decimal(&text_line, (uint64_t)(target_matches), 1u);
+        mmgr_line_decimal(&text_line, (embed_u64)(target_matches), 1u);
         mmgr_line_put(&text_line, " of ");
-        mmgr_line_decimal(&text_line, (uint64_t)(g_block_count), 1u);
+        mmgr_line_decimal(&text_line, (embed_u64)(g_block_count), 1u);
         (void)mmgr_line_finish(&text_line);
     }
     check("every solve satisfies its own nbits target", target_matches == g_block_count, detail);
@@ -184,9 +184,9 @@ void test_chain_links()
     char detail[64];
     {
         VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
-        mmgr_line_decimal(&text_line, (uint64_t)(links), 1u);
+        mmgr_line_decimal(&text_line, (embed_u64)(links), 1u);
         mmgr_line_put(&text_line, " of ");
-        mmgr_line_decimal(&text_line, (uint64_t)(checked), 1u);
+        mmgr_line_decimal(&text_line, (embed_u64)(checked), 1u);
         (void)mmgr_line_finish(&text_line);
     }
     check("every block names its predecessor's hash as its parent", links == checked, detail);
@@ -223,16 +223,16 @@ void analyse_winning_nonces()
     }
 
     mmgr_line_put(platform_line_out(), "\n  Nonce space split into ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(unsigned)(buckets), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(buckets), 1u);
     mmgr_line_put(platform_line_out(), " buckets, ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(g_block_count), 1u);
     mmgr_line_put(platform_line_out(), " solves, ");
     mmgr_line_fixed(platform_line_out(), (double)(expected), 1u, 0u, EMBED_FALSE);
     mmgr_line_put(platform_line_out(), " expected each:\n");
     mmgr_line_put(platform_line_out(), "\n  ");
     for (size_t bucket = 0u; bucket < buckets; bucket += 1u)
     {
-        mmgr_line_decimal_columns(platform_line_out(), (uint64_t)(counts[bucket]), 4u);
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(counts[bucket]), 4u);
     }
     mmgr_line_put(platform_line_out(), "\n");
 
@@ -247,8 +247,8 @@ void analyse_winning_nonces()
           "a preferred region would mean every miner should start there");
 
     // A version roll shows up as many distinct versions across a short span of blocks.
-    uint32_t versions[BENCH_CHAIN_BLOCKS_MAX];
-    uint32_t versions_room[BENCH_CHAIN_BLOCKS_MAX];
+    embed_u32 versions[BENCH_CHAIN_BLOCKS_MAX];
+    embed_u32 versions_room[BENCH_CHAIN_BLOCKS_MAX];
     for (size_t at = 0u; at < g_block_count; at += 1u)
     {
         versions[at] = bench_chain_word(g_blocks[at].header, 0u);
@@ -262,9 +262,9 @@ void analyse_winning_nonces()
     }
 
     mmgr_line_put(platform_line_out(), "\n  distinct version values across ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(g_block_count), 1u);
     mmgr_line_put(platform_line_out(), " blocks: ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(distinct), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(distinct), 1u);
     mmgr_line_put(platform_line_out(), "\n");
     mmgr_line_put(platform_line_out(),
                   "  That is BIP320 version rolling in use. It is a real search dimension and it\n");
@@ -285,8 +285,8 @@ void report_work()
         return;
     }
 
-    const uint32_t newest_bits = bench_chain_word(g_blocks[0].header, 72u);
-    uint32_t target[SHA256_STATE_WORDS];
+    const embed_u32 newest_bits = bench_chain_word(g_blocks[0].header, 72u);
+    embed_u32 target[SHA256_STATE_WORDS];
     sha256_target_from_nbits(target, newest_bits);
 
     // Expected hashes per solve is 2^256 / (target + 1), which for these targets is very close to
@@ -299,7 +299,7 @@ void report_work()
     const double expected_hashes = arith_pow(2.0, 256.0) / (difficulty_scale + 1.0);
 
     mmgr_line_put(platform_line_out(), "\n  nbits on the newest block : ");
-    mmgr_line_hex(platform_line_out(), (uint64_t)(unsigned)(newest_bits), 8u);
+    mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(newest_bits), 8u);
     mmgr_line_put(platform_line_out(), "\n");
     mmgr_line_put(platform_line_out(), "  expected hashes per solve : ");
     mmgr_line_exponent(platform_line_out(), (double)(expected_hashes), 3u, 0u, EMBED_FALSE);
@@ -317,11 +317,11 @@ void report_work()
     mmgr_line_exponent(platform_line_out(), (double)(expected_hashes / 1885.79e6 / 31557600.0), 2u, 0u, EMBED_FALSE);
     mmgr_line_put(platform_line_out(), " years.\n");
     mmgr_line_put(platform_line_out(), "\n  These ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(g_block_count), 1u);
     mmgr_line_put(platform_line_out(), " blocks were found in roughly ");
     mmgr_line_decimal(platform_line_out(),
-                      (uint64_t)(unsigned)(bench_chain_word(g_blocks[0].header, 68u) -
-                                           bench_chain_word(g_blocks[g_block_count - 1u].header, 68u)),
+                      (embed_u64)(unsigned)(bench_chain_word(g_blocks[0].header, 68u) -
+                                            bench_chain_word(g_blocks[g_block_count - 1u].header, 68u)),
                       1u);
     mmgr_line_put(platform_line_out(), " seconds of wall clock by the\n");
     mmgr_line_put(platform_line_out(),
@@ -349,11 +349,11 @@ int program_main(int argument_count, char **arguments)
         return 1;
     }
     mmgr_line_put(platform_line_out(), "\nloaded ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(g_block_count), 1u);
     mmgr_line_put(platform_line_out(), " blocks, heights ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(unsigned)(g_blocks[g_block_count - 1u].height), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(g_blocks[g_block_count - 1u].height), 1u);
     mmgr_line_put(platform_line_out(), " to ");
-    mmgr_line_decimal(platform_line_out(), (uint64_t)(unsigned)(g_blocks[0].height), 1u);
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(g_blocks[0].height), 1u);
     mmgr_line_put(platform_line_out(), "\n");
 
     const auto started = embed_clock_ns();
@@ -366,9 +366,9 @@ int program_main(int argument_count, char **arguments)
     const auto finished = embed_clock_ns();
     mmgr_line_put(platform_line_out(), "\n================================================================\n");
     mmgr_line_put(platform_line_out(), "  ");
-    mmgr_line_decimal_signed(platform_line_out(), (int64_t)(int)(g_checks_run));
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_run));
     mmgr_line_put(platform_line_out(), " checks run, ");
-    mmgr_line_decimal_signed(platform_line_out(), (int64_t)(int)(g_checks_failed));
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_failed));
     mmgr_line_put(platform_line_out(), " failed\n");
     mmgr_line_put(platform_line_out(), "  elapsed ");
     mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 2u, 0u, EMBED_FALSE);

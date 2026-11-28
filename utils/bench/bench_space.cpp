@@ -18,8 +18,9 @@
  *       and Sigma1.
  */
 
-#include <stdint.h>
-#include <stdio.h>
+#include "../../includes/platform/platform.h"
+#include "embed_types.h"
+#include "verba_scribo/verba_linea.h"
 
 namespace
 {
@@ -28,9 +29,9 @@ namespace
 const unsigned WORD_BITS = 32u;
 
 /** @brief Rotates right within a stated width. */
-uint32_t turn_right(uint32_t value, unsigned by, unsigned width)
+embed_u32 turn_right(embed_u32 value, unsigned by, unsigned width)
 {
-    const uint32_t mask = (width >= 32u) ? 0xffffffffu : ((1u << width) - 1u);
+    const embed_u32 mask = (width >= 32u) ? 0xffffffffu : ((1u << width) - 1u);
     const unsigned amount = by % width;
     if (amount == 0u)
     {
@@ -40,9 +41,9 @@ uint32_t turn_right(uint32_t value, unsigned by, unsigned width)
 }
 
 /** @brief Shifts right within a stated width. */
-uint32_t shift_right(uint32_t value, unsigned by, unsigned width)
+embed_u32 shift_right(embed_u32 value, unsigned by, unsigned width)
 {
-    const uint32_t mask = (width >= 32u) ? 0xffffffffu : ((1u << width) - 1u);
+    const embed_u32 mask = (width >= 32u) ? 0xffffffffu : ((1u << width) - 1u);
     if (by >= width)
     {
         return 0u;
@@ -71,12 +72,12 @@ struct Mixer
  * @note The function scales the amounts as bench_narrow scales the state functions. Thus a narrowed
  *       sigma is the same type of object as a narrowed Sigma, and the two sweeps are comparable.
  */
-uint32_t apply(const Mixer &mixer, uint32_t value, unsigned width)
+embed_u32 apply(const Mixer &mixer, embed_u32 value, unsigned width)
 {
-    const uint32_t first = turn_right(value, ((mixer.first * width) + 16u) / 32u, width);
-    const uint32_t second = turn_right(value, ((mixer.second * width) + 16u) / 32u, width);
+    const embed_u32 first = turn_right(value, ((mixer.first * width) + 16u) / 32u, width);
+    const embed_u32 second = turn_right(value, ((mixer.second * width) + 16u) / 32u, width);
     const unsigned third_amount = ((mixer.third * width) + 16u) / 32u;
-    const uint32_t third =
+    const embed_u32 third =
         (mixer.third_is_shift != 0) ? shift_right(value, third_amount, width) : turn_right(value, third_amount, width);
     return first ^ second ^ third;
 }
@@ -137,9 +138,9 @@ void clamped_amounts(const Mixer &mixer, unsigned width, unsigned *amounts)
  *       or an exclusive-or. Thus the images of the basis vectors determine it completely. Nothing
  *       here is an approximation.
  */
-unsigned rank_of(const uint32_t *columns, unsigned width)
+unsigned rank_of(const embed_u32 *columns, unsigned width)
 {
-    uint32_t working[32];
+    embed_u32 working[32];
     for (unsigned at = 0u; at < width; at += 1u)
     {
         working[at] = columns[at];
@@ -157,7 +158,7 @@ unsigned rank_of(const uint32_t *columns, unsigned width)
         {
             continue;
         }
-        const uint32_t swap = working[found];
+        const embed_u32 swap = working[found];
         working[found] = working[pivot];
         working[pivot] = swap;
 
@@ -179,12 +180,12 @@ unsigned rank_of(const uint32_t *columns, unsigned width)
  * @param[in] polynomial Bit i is the coefficient of x to the i.
  * @return               The degree, or zero for the zero polynomial.
  */
-unsigned degree_of(uint64_t polynomial)
+unsigned degree_of(embed_u64 polynomial)
 {
     unsigned highest = 0u;
     for (unsigned at = 0u; at < 64u; at += 1u)
     {
-        if ((polynomial & ((uint64_t)1u << at)) != 0u)
+        if ((polynomial & ((embed_u64)1u << at)) != 0u)
         {
             highest = at;
         }
@@ -201,7 +202,7 @@ unsigned degree_of(uint64_t polynomial)
  * @note Euclid, with remainder by repeated shift-and-exclusive-or. That is division, where the
  *       coefficients are bits and subtraction is exclusive-or.
  */
-uint64_t common_divisor(uint64_t left, uint64_t right)
+embed_u64 common_divisor(embed_u64 left, embed_u64 right)
 {
     while (right != 0u)
     {
@@ -209,7 +210,7 @@ uint64_t common_divisor(uint64_t left, uint64_t right)
         {
             left ^= (right << (degree_of(left) - degree_of(right)));
         }
-        const uint64_t carry = left;
+        const embed_u64 carry = left;
         left = right;
         right = carry;
     }
@@ -235,18 +236,18 @@ unsigned predicted_kernel(const Mixer &mixer, unsigned width)
     const unsigned amounts[3] = {((mixer.first * width) + 16u) / 32u, ((mixer.second * width) + 16u) / 32u,
                                  ((mixer.third * width) + 16u) / 32u};
 
-    uint64_t polynomial = 0u;
+    embed_u64 polynomial = 0u;
     for (unsigned at = 0u; at < 3u; at += 1u)
     {
         const unsigned exponent = (width - (amounts[at] % width)) % width;
-        polynomial ^= ((uint64_t)1u << exponent);
+        polynomial ^= ((embed_u64)1u << exponent);
     }
     if (polynomial == 0u)
     {
         return width;
     }
 
-    const uint64_t cycle = ((uint64_t)1u << width) ^ (uint64_t)1u;
+    const embed_u64 cycle = ((embed_u64)1u << width) ^ (embed_u64)1u;
     return degree_of(common_divisor(polynomial, cycle));
 }
 
@@ -261,137 +262,241 @@ unsigned predicted_kernel(const Mixer &mixer, unsigned width)
  */
 unsigned kernel_from_amounts(const unsigned *amounts, unsigned width)
 {
-    uint64_t polynomial = 0u;
+    embed_u64 polynomial = 0u;
     for (unsigned at = 0u; at < 3u; at += 1u)
     {
-        polynomial ^= ((uint64_t)1u << ((width - (amounts[at] % width)) % width));
+        polynomial ^= ((embed_u64)1u << ((width - (amounts[at] % width)) % width));
     }
     if (polynomial == 0u)
     {
         return width;
     }
-    const uint64_t cycle = ((uint64_t)1u << width) ^ (uint64_t)1u;
+    const embed_u64 cycle = ((embed_u64)1u << width) ^ (embed_u64)1u;
     return degree_of(common_divisor(polynomial, cycle));
 }
 
 } // namespace
 
-int main(void)
+int program_main(int argc, char **argv)
 {
+    (void)argc;
+    (void)argv;
     const Mixer every[4] = {{"Sigma0", 2u, 13u, 22u, 0, "state"},
                             {"Sigma1", 6u, 11u, 25u, 0, "state"},
                             {"sigma0", 7u, 18u, 3u, 1, "schedule"},
                             {"sigma1", 17u, 19u, 10u, 1, "schedule"}};
 
-    printf("================================================================\n");
-    printf("  How much space each mixing function throws away\n");
-    printf("================================================================\n");
-    printf("\n  All four are GF(2)-linear, so none of this is sampled. Each is a 32 by 32\n");
-    printf("  matrix over GF(2), its rank is an elimination away, and the size of its image\n");
-    printf("  is two to that rank exactly.\n");
-    printf("\n  The state functions are rotations only. A rotation permutes bit positions and\n");
-    printf("  loses nothing. The schedule functions each carry a shift, which does not.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  How much space each mixing function throws away\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  All four are GF(2)-linear, so none of this is sampled. Each is a 32 by 32\n");
+    mmgr_line_put(platform_line_out(),
+                  "  matrix over GF(2), its rank is an elimination away, and the size of its image\n");
+    mmgr_line_put(platform_line_out(), "  is two to that rank exactly.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The state functions are rotations only. A rotation permutes bit positions and\n");
+    mmgr_line_put(platform_line_out(), "  loses nothing. The schedule functions each carry a shift, which does not.\n");
 
-    printf("\n  %-8s %-10s %-18s %8s %8s %14s\n", "function", "serves", "terms", "rank", "kernel", "image");
-    printf("  %-8s %-10s %-18s %8s %8s %14s\n", "--------", "----------", "------------------", "--------",
-                "--------", "--------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "function", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_columns(platform_line_out(), "serves", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_columns(platform_line_out(), "terms", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "rank", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "kernel", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "image", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_columns(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_columns(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned which = 0u; which < 4u; which += 1u)
     {
         const Mixer &mixer = every[which];
-        uint32_t columns[32];
+        embed_u32 columns[32];
         for (unsigned bit = 0u; bit < WORD_BITS; bit += 1u)
         {
-            columns[bit] = apply(mixer, (uint32_t)1u << bit, WORD_BITS);
+            columns[bit] = apply(mixer, (embed_u32)1u << bit, WORD_BITS);
         }
         const unsigned rank = rank_of(columns, WORD_BITS);
         const unsigned kernel = WORD_BITS - rank;
 
         char terms[32];
-        snprintf(terms, sizeof(terms), "ROTR%u^ROTR%u^%s%u", mixer.first, mixer.second,
-                      (mixer.third_is_shift != 0) ? "SHR" : "ROTR", mixer.third);
+        {
+            VerbaLinea text_line = mmgr_line_over(terms, sizeof(terms));
+            mmgr_line_put(&text_line, "ROTR");
+            mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(mixer.first), 1u);
+            mmgr_line_put(&text_line, "^ROTR");
+            mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(mixer.second), 1u);
+            mmgr_line_put(&text_line, "^");
+            mmgr_line_put(&text_line, (mixer.third_is_shift != 0) ? "SHR" : "ROTR");
+            mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(mixer.third), 1u);
+            (void)mmgr_line_finish(&text_line);
+        }
 
         char image[16];
-        snprintf(image, sizeof(image), "2^%u", rank);
-        printf("  %-8s %-10s %-18s %8u %8u %14s\n", mixer.name, mixer.belongs_to, terms, rank, kernel, image);
+        {
+            VerbaLinea text_line = mmgr_line_over(image, sizeof(image));
+            mmgr_line_put(&text_line, "2^");
+            mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(rank), 1u);
+            (void)mmgr_line_finish(&text_line);
+        }
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), mixer.name, 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_columns(platform_line_out(), mixer.belongs_to, 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_columns(platform_line_out(), terms, 18u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rank), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(kernel), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), image, 14u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  A kernel of zero is a bijection: every input reaches its own output and nothing\n");
-    printf("  has collided yet. A kernel above zero means that many bits of input are already\n");
-    printf("  unrecoverable from the output of this one function, before the round it sits in\n");
-    printf("  has done anything else.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A kernel of zero is a bijection: every input reaches its own output and nothing\n");
+    mmgr_line_put(platform_line_out(),
+                  "  has collided yet. A kernel above zero means that many bits of input are already\n");
+    mmgr_line_put(platform_line_out(),
+                  "  unrecoverable from the output of this one function, before the round it sits in\n");
+    mmgr_line_put(platform_line_out(), "  has done anything else.\n");
 
     // The same four, narrowed. bench_narrow sweeps only the state pair across widths. Also, the
     // amounts move with the width, and their arithmetic relation to it moves with them.
-    printf("\n================================================================\n");
-    printf("  The same four, narrowed\n");
-    printf("================================================================\n");
-    printf("\n  Amounts scaled the way bench_narrow scales the state pair, a narrowed sigma\n");
-    printf("  is the same type of object as a narrowed Sigma. A rank short of the width is a\n");
-    printf("  function that has stopped being a bijection at that width.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The same four, narrowed\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Amounts scaled the way bench_narrow scales the state pair, a narrowed sigma\n");
+    mmgr_line_put(platform_line_out(),
+                  "  is the same type of object as a narrowed Sigma. A rank short of the width is a\n");
+    mmgr_line_put(platform_line_out(), "  function that has stopped being a bijection at that width.\n");
 
     const unsigned WIDTHS = 8u;
     const unsigned width_of[WIDTHS] = {4u, 6u, 8u, 12u, 16u, 20u, 24u, 32u};
 
-    printf("\n  %8s", "width");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "width", 8u);
     for (unsigned which = 0u; which < 4u; which += 1u)
     {
-        printf(" %16s", every[which].name);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), every[which].name, 16u);
     }
-    printf("\n  %8s", "--------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
     for (unsigned which = 0u; which < 4u; which += 1u)
     {
-        printf(" %16s", "----------------");
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
     }
-    printf("\n");
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned at = 0u; at < WIDTHS; at += 1u)
     {
         const unsigned width = width_of[at];
-        printf("  %8u", width);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(width), 8u);
         for (unsigned which = 0u; which < 4u; which += 1u)
         {
-            uint32_t columns[32];
+            embed_u32 columns[32];
             for (unsigned bit = 0u; bit < width; bit += 1u)
             {
-                columns[bit] = apply(every[which], (uint32_t)1u << bit, width);
+                columns[bit] = apply(every[which], (embed_u32)1u << bit, width);
             }
             const unsigned rank = rank_of(columns, width);
 
             char cell[24];
-            snprintf(cell, sizeof(cell), "%u of %u%s", rank, width, (rank < width) ? " lossy" : "");
-            printf(" %16s", cell);
+            {
+                VerbaLinea text_line = mmgr_line_over(cell, sizeof(cell));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(rank), 1u);
+                mmgr_line_put(&text_line, " of ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(width), 1u);
+                mmgr_line_put(&text_line, (rank < width) ? " lossy" : "");
+                (void)mmgr_line_finish(&text_line);
+            }
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), cell, 16u);
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  A row where the schedule pair loses rank and the state pair does not is the\n");
-    printf("  shift doing it, since that is the only structural difference between them.\n");
-    printf("\n  These amounts are the raw scaled ones and an amount can come out zero, which\n");
-    printf("  makes a term the identity. bench_narrow forces its amounts nonzero and distinct\n");
-    printf("  instead, so its narrowed object and this one are not the same object and their\n");
-    printf("  rows should not be read against each other.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A row where the schedule pair loses rank and the state pair does not is the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  shift doing it, since that is the only structural difference between them.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  These amounts are the raw scaled ones and an amount can come out zero, which\n");
+    mmgr_line_put(platform_line_out(),
+                  "  makes a term the identity. bench_narrow forces its amounts nonzero and distinct\n");
+    mmgr_line_put(platform_line_out(),
+                  "  instead, so its narrowed object and this one are not the same object and their\n");
+    mmgr_line_put(platform_line_out(), "  rows should not be read against each other.\n");
 
     // The rank deficit above is not an empirical curiosity. A rotation right by a on a w-bit word
     // is multiplication by x^(w-a) in GF(2)[x]/(x^w + 1). Thus an exclusive-or of three rotations
     // is multiplication by a three-term polynomial. Its kernel equals the degree of its gcd
     // with x^w + 1. That is a closed form for the whole column. The bench checks it here against
     // the elimination that produced the table above, and does not assert it.
-    printf("\n================================================================\n");
-    printf("  The rank deficit in closed form\n");
-    printf("================================================================\n");
-    printf("\n  A rotation right by a is multiplication by x^(w-a) in GF(2)[x]/(x^w + 1), so\n");
-    printf("  three rotations exclusive-ored is multiplication by a three-term polynomial and\n");
-    printf("  the kernel is the degree of its gcd with x^w + 1, exactly. This checks that\n");
-    printf("  against the elimination instead of asserting it.\n");
-    printf("\n  The law covers the state pair, which is rotations only. The schedule pair\n");
-    printf("  carries a shift, which is multiplication modulo x^w instead of x^w + 1, so the\n");
-    printf("  law does not apply to it and it is not claimed to.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The rank deficit in closed form\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A rotation right by a is multiplication by x^(w-a) in GF(2)[x]/(x^w + 1), so\n");
+    mmgr_line_put(platform_line_out(),
+                  "  three rotations exclusive-ored is multiplication by a three-term polynomial and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the kernel is the degree of its gcd with x^w + 1, exactly. This checks that\n");
+    mmgr_line_put(platform_line_out(), "  against the elimination instead of asserting it.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The law covers the state pair, which is rotations only. The schedule pair\n");
+    mmgr_line_put(platform_line_out(),
+                  "  carries a shift, which is multiplication modulo x^w instead of x^w + 1, so the\n");
+    mmgr_line_put(platform_line_out(), "  law does not apply to it and it is not claimed to.\n");
 
-    printf("\n  %8s %10s %10s %10s %10s %10s\n", "width", "Sig0 meas", "Sig0 pred", "Sig1 meas", "Sig1 pred",
-                "agrees");
-    printf("  %8s %10s %10s %10s %10s %10s\n", "--------", "----------", "----------", "----------", "----------",
-                "----------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "width", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "Sig0 meas", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "Sig0 pred", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "Sig1 meas", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "Sig1 pred", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "agrees", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     unsigned disagreements = 0u;
     for (unsigned at = 0u; at < WIDTHS; at += 1u)
@@ -401,32 +506,80 @@ int main(void)
         unsigned predicted[2];
         for (unsigned which = 0u; which < 2u; which += 1u)
         {
-            uint32_t columns[32];
+            embed_u32 columns[32];
             for (unsigned bit = 0u; bit < width; bit += 1u)
             {
-                columns[bit] = apply(every[which], (uint32_t)1u << bit, width);
+                columns[bit] = apply(every[which], (embed_u32)1u << bit, width);
             }
             measured[which] = width - rank_of(columns, width);
             predicted[which] = predicted_kernel(every[which], width);
         }
         const int agrees = ((measured[0] == predicted[0]) && (measured[1] == predicted[1])) ? 1 : 0;
         disagreements += (agrees == 0) ? 1u : 0u;
-        printf("  %8u %10u %10u %10u %10u %10s\n", width, measured[0], predicted[0], measured[1], predicted[1],
-                    (agrees != 0) ? "yes" : "NO");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(width), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(measured[0]), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(predicted[0]), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(measured[1]), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(predicted[1]), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), (agrees != 0) ? "yes" : "NO", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // The object that bench_narrow actually narrows, which is not this one. Its amounts are
     // nonzero by a clamp, and distinct by force. That may repair the damaged widths, or move the
     // damage elsewhere. That question is about the rows of that bench. Measure it, and do not
     // assume it from these.
-    printf("\n  The same widths for the object bench_narrow narrows, whose amounts are clamped\n");
-    printf("  nonzero and forced distinct instead of left raw. Its rows are the ones the\n");
-    printf("  width sweep reports, so its deficits are the ones that bear on that table.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The same widths for the object bench_narrow narrows, whose amounts are clamped\n");
+    mmgr_line_put(platform_line_out(),
+                  "  nonzero and forced distinct instead of left raw. Its rows are the ones the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  width sweep reports, so its deficits are the ones that bear on that table.\n");
 
-    printf("\n  %6s %11s %7s %11s %7s %11s %7s %11s %7s\n", "width", "Sig0 amts", "kernel", "Sig1 amts", "kernel",
-                "sig0 amts", "kernel", "sig1 amts", "kernel");
-    printf("  %6s %11s %7s %11s %7s %11s %7s %11s %7s\n", "------", "-----------", "-------", "-----------",
-                "-------", "-----------", "-------", "-----------", "-------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "width", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "Sig0 amts", 11u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "kernel", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "Sig1 amts", 11u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "kernel", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "sig0 amts", 11u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "kernel", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "sig1 amts", 11u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "kernel", 7u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-----------", 11u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-----------", 11u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-----------", 11u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-----------", 11u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     unsigned damaged_widths = 0u;
     unsigned consecutive_total = 0u;
@@ -434,7 +587,8 @@ int main(void)
     for (unsigned at = 0u; at < WIDTHS; at += 1u)
     {
         const unsigned width = width_of[at];
-        printf("  %6u", width);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(width), 6u);
         unsigned worst_here = 0u;
         for (unsigned which = 0u; which < 4u; which += 1u)
         {
@@ -450,10 +604,10 @@ int main(void)
             }
             else
             {
-                uint32_t columns[32];
+                embed_u32 columns[32];
                 for (unsigned bit = 0u; bit < width; bit += 1u)
                 {
-                    const uint32_t value = (uint32_t)1u << bit;
+                    const embed_u32 value = (embed_u32)1u << bit;
                     columns[bit] = turn_right(value, amounts[0], width) ^ turn_right(value, amounts[1], width) ^
                                    shift_right(value, amounts[2], width);
                 }
@@ -479,35 +633,62 @@ int main(void)
             real_consecutive += (width == 32u) ? adjacent : 0u;
 
             char text[16];
-            snprintf(text, sizeof(text), "%u,%u,%u", amounts[0], amounts[1], amounts[2]);
-            printf(" %11s %7u", text, kernel);
+            {
+                VerbaLinea text_line = mmgr_line_over(text, sizeof(text));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(amounts[0]), 1u);
+                mmgr_line_put(&text_line, ",");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(amounts[1]), 1u);
+                mmgr_line_put(&text_line, ",");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(amounts[2]), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), text, 11u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(kernel), 7u);
         }
         damaged_widths += (worst_here > 0u) ? 1u : 0u;
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  %u of %u widths carry a kernel in bench_narrow's object.\n", damaged_widths, WIDTHS);
-    printf("  %u pairs of amounts sit one apart across the narrowed widths, against %u at\n", consecutive_total,
-                real_consecutive);
-    printf("  width 32. Two amounts one apart is a regularity the standard has at none of its\n");
-    printf("  four functions, and the distinctness rule manufactures it whenever two amounts\n");
-    printf("  scale onto the same value. Every narrowed row therefore carries structure the\n");
-    printf("  real thing does not, which is a fourth reason the width sweep compares different\n");
-    printf("  constructions instead of one at several sizes.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(damaged_widths), 1u);
+    mmgr_line_put(platform_line_out(), " of ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(WIDTHS), 1u);
+    mmgr_line_put(platform_line_out(), " widths carry a kernel in bench_narrow's object.\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(consecutive_total), 1u);
+    mmgr_line_put(platform_line_out(), " pairs of amounts sit one apart across the narrowed widths, against ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(real_consecutive), 1u);
+    mmgr_line_put(platform_line_out(), " at\n");
+    mmgr_line_put(platform_line_out(),
+                  "  width 32. Two amounts one apart is a regularity the standard has at none of its\n");
+    mmgr_line_put(platform_line_out(),
+                  "  four functions, and the distinctness rule manufactures it whenever two amounts\n");
+    mmgr_line_put(platform_line_out(),
+                  "  scale onto the same value. Every narrowed row therefore carries structure the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  real thing does not, which is a fourth reason the width sweep compares different\n");
+    mmgr_line_put(platform_line_out(), "  constructions instead of one at several sizes.\n");
 
     if (disagreements == 0u)
     {
-        printf("\n  Every row agrees, so the deficit is the gcd and not a coincidence of these\n");
-        printf("  particular amounts. A width sharing a factor with the polynomial loses that\n");
-        printf("  much rank and a width coprime to it loses none, which is why the narrowed\n");
-        printf("  sweep in bench_narrow is measuring seven different constructions.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Every row agrees, so the deficit is the gcd and not a coincidence of these\n");
+        mmgr_line_put(platform_line_out(),
+                      "  particular amounts. A width sharing a factor with the polynomial loses that\n");
+        mmgr_line_put(platform_line_out(),
+                      "  much rank and a width coprime to it loses none, which is why the narrowed\n");
+        mmgr_line_put(platform_line_out(), "  sweep in bench_narrow is measuring seven different constructions.\n");
     }
     else
     {
-        printf("\n  [!] %u rows disagree, so either the law is wrong here or the elimination is,\n",
-                    disagreements);
-        printf("  and nothing above that leans on either of them should be believed until it\n");
-        printf("  is settled.\n");
+        mmgr_line_put(platform_line_out(), "\n  [!] ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(disagreements), 1u);
+        mmgr_line_put(platform_line_out(), " rows disagree, so either the law is wrong here or the elimination is,\n");
+        mmgr_line_put(platform_line_out(),
+                      "  and nothing above that leans on either of them should be believed until it\n");
+        mmgr_line_put(platform_line_out(), "  is settled.\n");
     }
 
     // Rank shows no schedule weakness. The weakness of a linear schedule is sparsity. A difference
@@ -517,15 +698,19 @@ int main(void)
     // The expansion adds, and does not exclusive-or. Thus the difference that a flip produces
     // depends on the header of the flip, through carries. That makes the minimum over headers the honest
     // figure and the mean the typical one, and the two apart is the carry structure.
-    printf("\n================================================================\n");
-    printf("  How sparse a nonce difference stays\n");
-    printf("================================================================\n");
-    printf("\n  Rank found no weakness, so this asks the question a linear schedule is actually\n");
-    printf("  weak at: how long a one-bit nonce flip stays low-weight as it expands. A word\n");
-    printf("  whose difference is zero is a word the nonce has not reached at all; a word whose\n");
-    printf("  difference stays at one or two bits is one an attacker can follow.\n");
-    printf("\n  Expansion adds instead of exclusive-ors, so the difference depends on the\n");
-    printf("  header through carries. The minimum over headers is the honest figure.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  How sparse a nonce difference stays\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Rank found no weakness, so this asks the question a linear schedule is actually\n");
+    mmgr_line_put(platform_line_out(),
+                  "  weak at: how long a one-bit nonce flip stays low-weight as it expands. A word\n");
+    mmgr_line_put(platform_line_out(),
+                  "  whose difference is zero is a word the nonce has not reached at all; a word whose\n");
+    mmgr_line_put(platform_line_out(), "  difference stays at one or two bits is one an attacker can follow.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Expansion adds instead of exclusive-ors, so the difference depends on the\n");
+    mmgr_line_put(platform_line_out(), "  header through carries. The minimum over headers is the honest figure.\n");
 
     {
         const unsigned HEADERS = 4096u;
@@ -542,41 +727,41 @@ int main(void)
         }
         double counted = 0.0;
 
-        uint64_t generator = 20260909ull;
+        embed_u64 generator = 20260909ull;
         for (unsigned header = 0u; header < HEADERS; header += 1u)
         {
-            uint32_t base[64];
+            embed_u32 base[64];
             for (unsigned at = 0u; at < 16u; at += 1u)
             {
                 generator += 0x9e3779b97f4a7c15ull;
-                uint64_t mixed = generator;
+                embed_u64 mixed = generator;
                 mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
                 mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
-                base[at] = (uint32_t)(mixed ^ (mixed >> 31));
+                base[at] = (embed_u32)(mixed ^ (mixed >> 31));
             }
 
             for (unsigned bit = 0u; bit < WORD_BITS; bit += 1u)
             {
-                uint32_t left[64];
-                uint32_t right[64];
+                embed_u32 left[64];
+                embed_u32 right[64];
                 for (unsigned at = 0u; at < 16u; at += 1u)
                 {
                     left[at] = base[at];
                     right[at] = base[at];
                 }
-                right[NONCE_WORD] ^= ((uint32_t)1u << bit);
+                right[NONCE_WORD] ^= ((embed_u32)1u << bit);
 
                 for (unsigned at = 16u; at < 64u; at += 1u)
                 {
                     for (unsigned side = 0u; side < 2u; side += 1u)
                     {
-                        uint32_t *const walk = (side == 0u) ? left : right;
-                        const uint32_t low = turn_right(walk[at - 15u], 7u, WORD_BITS) ^
-                                             turn_right(walk[at - 15u], 18u, WORD_BITS) ^
-                                             shift_right(walk[at - 15u], 3u, WORD_BITS);
-                        const uint32_t high = turn_right(walk[at - 2u], 17u, WORD_BITS) ^
-                                              turn_right(walk[at - 2u], 19u, WORD_BITS) ^
-                                              shift_right(walk[at - 2u], 10u, WORD_BITS);
+                        embed_u32 *const walk = (side == 0u) ? left : right;
+                        const embed_u32 low = turn_right(walk[at - 15u], 7u, WORD_BITS) ^
+                                              turn_right(walk[at - 15u], 18u, WORD_BITS) ^
+                                              shift_right(walk[at - 15u], 3u, WORD_BITS);
+                        const embed_u32 high = turn_right(walk[at - 2u], 17u, WORD_BITS) ^
+                                               turn_right(walk[at - 2u], 19u, WORD_BITS) ^
+                                               shift_right(walk[at - 2u], 10u, WORD_BITS);
                         walk[at] = walk[at - 16u] + low + walk[at - 7u] + high;
                     }
                 }
@@ -592,16 +777,61 @@ int main(void)
             counted += (double)WORD_BITS;
         }
 
-        printf("\n  %6s %10s %10s %14s   %6s %10s %10s %14s\n", "word", "min bits", "mean bits", "never reached",
-                    "word", "min bits", "mean bits", "never reached");
-        printf("  %6s %10s %10s %14s   %6s %10s %10s %14s\n", "------", "----------", "----------",
-                    "--------------", "------", "----------", "----------", "--------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "word", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "min bits", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "mean bits", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "never reached", 14u);
+        mmgr_line_put(platform_line_out(), "   ");
+        mmgr_line_put_right(platform_line_out(), "word", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "min bits", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "mean bits", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "never reached", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), "   ");
+        mmgr_line_put_right(platform_line_out(), "------", 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
         for (unsigned at = 0u; at < 32u; at += 1u)
         {
             const unsigned other = at + 32u;
-            printf("  %6u %10u %10.2f %13.1f%%   %6u %10u %10.2f %13.1f%%\n", at, smallest[at],
-                        running[at] / counted, (100.0 * (double)never[at]) / counted, other, smallest[other],
-                        running[other] / counted, (100.0 * (double)never[other]) / counted);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(at), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(smallest[at]), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(running[at] / counted), 2u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)((100.0 * (double)never[at]) / counted), 1u, 13u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "%   ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(other), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(smallest[other]), 10u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(running[other] / counted), 2u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)((100.0 * (double)never[other]) / counted), 1u, 13u,
+                            EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "%\n");
         }
 
         // Where the difference is first guaranteed nonzero, and where it first saturates. Sixteen
@@ -619,14 +849,29 @@ int main(void)
                 first_full = at;
             }
         }
-        printf("\n  %-52s %8u\n", "first word the nonce always reaches", first_forced);
-        printf("  %-52s %8u\n", "first word averaging over 15 bits of difference", first_full);
-        printf("  %-52s %8u\n", "rounds between those two", first_full - first_forced);
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "first word the nonce always reaches", 52u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(first_forced), 8u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "first word averaging over 15 bits of difference", 52u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(first_full), 8u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "rounds between those two", 52u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(first_full - first_forced), 8u);
+        mmgr_line_put(platform_line_out(), "\n");
 
-        printf("\n  A min column holding at one for several words is a one-bit difference the\n");
-        printf("  schedule carries without fanning out, which is the shape a differential\n");
-        printf("  attack follows. A mean near sixteen is a word behaving like an unrelated\n");
-        printf("  word, since half of thirty-two is what two unrelated words differ by.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A min column holding at one for several words is a one-bit difference the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  schedule carries without fanning out, which is the shape a differential\n");
+        mmgr_line_put(platform_line_out(),
+                      "  attack follows. A mean near sixteen is a word behaving like an unrelated\n");
+        mmgr_line_put(platform_line_out(), "  word, since half of thirty-two is what two unrelated words differ by.\n");
     }
     return 0;
 }

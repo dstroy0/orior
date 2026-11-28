@@ -25,16 +25,17 @@
  *       be an artifact.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"
 #include "bench_seed.h"
 #include "bench_tally.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -43,7 +44,7 @@ namespace
 const unsigned FRAME = 31u;
 
 /** @brief The standard's first round constant, the one the RX measurement used. */
-const uint32_t ROUND_CONSTANT_ZERO = 0x428a2f98u;
+const embed_u32 ROUND_CONSTANT_ZERO = 0x428a2f98u;
 
 /**
  * @brief Rotates a word right.
@@ -52,32 +53,32 @@ const uint32_t ROUND_CONSTANT_ZERO = 0x428a2f98u;
  * @param[in] distance How far.
  * @return             The rotated word.
  */
-uint32_t rotate_right(uint32_t value, unsigned distance)
+embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
 }
 
 /** @brief The high mix function of the round. */
-uint32_t mix_high(uint32_t value)
+embed_u32 mix_high(embed_u32 value)
 {
     return rotate_right(value, 6u) ^ rotate_right(value, 11u) ^ rotate_right(value, 25u);
 }
 
 /** @brief The low mix function of the round. */
-uint32_t mix_low(uint32_t value)
+embed_u32 mix_low(embed_u32 value)
 {
     return rotate_right(value, 2u) ^ rotate_right(value, 13u) ^ rotate_right(value, 22u);
 }
 
 /** @brief The round's choice function. */
-uint32_t choose(uint32_t control, uint32_t when_set, uint32_t when_clear)
+embed_u32 choose(embed_u32 control, embed_u32 when_set, embed_u32 when_clear)
 {
     return when_clear ^ (control & (when_set ^ when_clear));
 }
 
 /** @brief The round's majority function. */
-uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 majority(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (left & middle) | (right & (left ^ middle));
 }
@@ -88,11 +89,11 @@ uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
  * @param[in,out] state         Eight working variables [BORROWS].
  * @param[in]     schedule_word The message word.
  */
-void run_round(uint32_t *state, uint32_t schedule_word)
+void run_round(embed_u32 *state, embed_u32 schedule_word)
 {
-    const uint32_t carry_one =
+    const embed_u32 carry_one =
         state[7] + mix_high(state[4]) + choose(state[4], state[5], state[6]) + ROUND_CONSTANT_ZERO + schedule_word;
-    const uint32_t carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
+    const embed_u32 carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
 
     state[7] = state[6];
     state[6] = state[5];
@@ -111,17 +112,17 @@ const size_t PAIRS = 2000000u;
  * @brief The word-0 outputs of the first member and of the second, one of each a pair. Then which right element pairs
  *        with each left element.
  */
-uint32_t g_left[PAIRS];
-uint32_t g_right[PAIRS];
-uint32_t g_order[PAIRS];
+embed_u32 g_left[PAIRS];
+embed_u32 g_right[PAIRS];
+embed_u32 g_order[PAIRS];
 
 /** @brief The deltas of one order of the pairs, and the room that their sort takes. One order fills them at a time. */
-uint32_t g_deltas[PAIRS];
-uint32_t g_deltas_scratch[PAIRS];
+embed_u32 g_deltas[PAIRS];
+embed_u32 g_deltas_scratch[PAIRS];
 
 /** @brief The count of each distinct delta, and the room that their sort takes. */
-uint32_t g_masses[PAIRS];
-uint32_t g_masses_scratch[PAIRS];
+embed_u32 g_masses[PAIRS];
+embed_u32 g_masses_scratch[PAIRS];
 
 /**
  * @brief Returns the order of two counts, highest first, for memor.sort.
@@ -132,8 +133,8 @@ uint32_t g_masses_scratch[PAIRS];
  */
 int mass_order(const void *left, const void *right)
 {
-    const uint32_t one = *(const uint32_t *)left;
-    const uint32_t other = *(const uint32_t *)right;
+    const embed_u32 one = *(const embed_u32 *)left;
+    const embed_u32 other = *(const embed_u32 *)right;
     return (one > other) ? -1 : ((one < other) ? 1 : 0);
 }
 
@@ -162,7 +163,7 @@ void deltas_tallied(size_t count)
 double concentration(size_t count)
 {
     deltas_tallied(count);
-    uint32_t best = 0u;
+    embed_u32 best = 0u;
     for (size_t at = 0u; at < count;)
     {
         best = bench_max(best, bench_tally_run(g_deltas, count, &at).count);
@@ -172,19 +173,27 @@ double concentration(size_t count)
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  The Sigma-delta null, applied to this tree's own result\n");
-    printf("================================================================\n");
-    printf("\n  Delta_Sigma[M] = M(x) - E_pi[ M(pi(x)) ], with Pi_Sigma the permutations that\n");
-    printf("  preserve the observed carrier counts. Here M is the concentration of the most\n");
-    printf("  common rotational-XOR delta, and pi re-pairs the two members while leaving both\n");
-    printf("  output multisets exactly as measured.\n");
-    printf("\n  If the concentration lives in the pairing, permuting destroys it and the\n");
-    printf("  residual is large. If it lives in the marginals, the permutation preserves it\n");
-    printf("  and the residual is near zero, which would make the 775,000-fold figure a\n");
-    printf("  property of the output distribution instead of of the rotational relation.\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The Sigma-delta null, applied to this tree's own result\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Delta_Sigma[M] = M(x) - E_pi[ M(pi(x)) ], with Pi_Sigma the permutations that\n");
+    mmgr_line_put(platform_line_out(),
+                  "  preserve the observed carrier counts. Here M is the concentration of the most\n");
+    mmgr_line_put(platform_line_out(),
+                  "  common rotational-XOR delta, and pi re-pairs the two members while leaving both\n");
+    mmgr_line_put(platform_line_out(), "  output multisets exactly as measured.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  If the concentration lives in the pairing, permuting destroys it and the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  residual is large. If it lives in the marginals, the permutation preserves it\n");
+    mmgr_line_put(platform_line_out(), "  and the residual is near zero, which would make the 775,000-fold figure a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  property of the output distribution instead of of the rotational relation.\n");
 
     const unsigned pairs = PAIRS;
     TableDraw generator;
@@ -192,15 +201,15 @@ int main()
 
     for (unsigned trial = 0u; trial < pairs; trial += 1u)
     {
-        uint32_t plain[8];
-        uint32_t turned[8];
+        embed_u32 plain[8];
+        embed_u32 turned[8];
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            const uint32_t value = table_draw_next(&generator);
+            const embed_u32 value = table_draw_next(&generator);
             plain[slot] = value;
             turned[slot] = rotate_right(value, FRAME);
         }
-        const uint32_t message = table_draw_next(&generator);
+        const embed_u32 message = table_draw_next(&generator);
 
         run_round(plain, message);
         run_round(turned, rotate_right(message, FRAME));
@@ -217,7 +226,9 @@ int main()
     const auto started = embed_clock_ns();
     const double measured = concentration(pairs);
 
-    printf("\n  M(x), the real pairing : %.8f%%\n", measured * 100.0);
+    mmgr_line_put(platform_line_out(), "\n  M(x), the real pairing : ");
+    mmgr_line_fixed(platform_line_out(), (double)(measured * 100.0), 8u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "%\n");
 
     // Sample the null. Each draw re-pairs the members and leaves both multisets untouched.
     const unsigned draws = 12u;
@@ -225,8 +236,16 @@ int main()
     double null_low = 1.0;
     double null_high = 0.0;
 
-    printf("\n  %8s %18s\n", "draw", "M(pi(x))");
-    printf("  %8s %18s\n", "--------", "------------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "draw", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "M(pi(x))", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned draw = 0u; draw < draws; draw += 1u)
     {
@@ -236,45 +255,76 @@ int main()
         null_total += value;
         null_low = bench_min(null_low, value);
         null_high = bench_max(null_high, value);
-        printf("  %8u %17.8f%%\n", draw, value * 100.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(draw), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(value * 100.0), 8u, 17u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "%\n");
     }
 
     const double null_mean = null_total / (double)draws;
     const double residual = measured - null_mean;
     const auto finished = embed_clock_ns();
 
-    printf("\n================================================================\n");
-    printf("  The residual\n");
-    printf("================================================================\n");
-    printf("\n  M(x)                  : %.8f%%\n", measured * 100.0);
-    printf("  E_pi[M(pi(x))]        : %.8f%%   over %u draws, range %.8f%% to %.8f%%\n", null_mean * 100.0, draws,
-           null_low * 100.0, null_high * 100.0);
-    printf("  Delta_Sigma[M]        : %+.8f%%\n", residual * 100.0);
-    printf("  ratio, measured / null: %.2f\n", (null_mean > 0.0) ? (measured / null_mean) : 0.0);
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The residual\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  M(x)                  : ");
+    mmgr_line_fixed(platform_line_out(), (double)(measured * 100.0), 8u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "%\n");
+    mmgr_line_put(platform_line_out(), "  E_pi[M(pi(x))]        : ");
+    mmgr_line_fixed(platform_line_out(), (double)(null_mean * 100.0), 8u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "%   over ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(draws), 1u);
+    mmgr_line_put(platform_line_out(), " draws, range ");
+    mmgr_line_fixed(platform_line_out(), (double)(null_low * 100.0), 8u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "% to ");
+    mmgr_line_fixed(platform_line_out(), (double)(null_high * 100.0), 8u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "%\n");
+    mmgr_line_put(platform_line_out(), "  Delta_Sigma[M]        : ");
+    mmgr_line_fixed(platform_line_out(), (double)(residual * 100.0), 8u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), "%\n");
+    mmgr_line_put(platform_line_out(), "  ratio, measured / null: ");
+    mmgr_line_fixed(platform_line_out(), (double)((null_mean > 0.0) ? (measured / null_mean) : 0.0), 2u, 0u,
+                    EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
 
-    printf("\n  uniform over 2^32     : %.3e%%\n", 100.0 / 4294967296.0);
-    printf("  measured over uniform : %.3e\n", measured * 4294967296.0);
-    printf("  null over uniform     : %.3e\n", null_mean * 4294967296.0);
+    mmgr_line_put(platform_line_out(), "\n  uniform over 2^32     : ");
+    mmgr_line_exponent(platform_line_out(), (double)(100.0 / 4294967296.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "%\n");
+    mmgr_line_put(platform_line_out(), "  measured over uniform : ");
+    mmgr_line_exponent(platform_line_out(), (double)(measured * 4294967296.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  null over uniform     : ");
+    mmgr_line_exponent(platform_line_out(), (double)(null_mean * 4294967296.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
 
-    printf("\n  Reading it. The concentration over uniform was reported earlier as the\n");
-    printf("  headline, and the uniform reference is a hand-derived analytical null. The\n");
-    printf("  permutation null is the one that cannot be derived wrongly, and the residual\n");
-    printf("  above is what survives it. A residual near zero would mean the earlier figure\n");
-    printf("  measured the shape of the output distribution instead of the rotational\n");
-    printf("  pairing, and the headline would have to be withdrawn to that extent.\n");
+    mmgr_line_put(platform_line_out(), "\n  Reading it. The concentration over uniform was reported earlier as the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  headline, and the uniform reference is a hand-derived analytical null. The\n");
+    mmgr_line_put(platform_line_out(),
+                  "  permutation null is the one that cannot be derived wrongly, and the residual\n");
+    mmgr_line_put(platform_line_out(),
+                  "  above is what survives it. A residual near zero would mean the earlier figure\n");
+    mmgr_line_put(platform_line_out(), "  measured the shape of the output distribution instead of the rotational\n");
+    mmgr_line_put(platform_line_out(), "  pairing, and the headline would have to be withdrawn to that extent.\n");
 
     // -------------------------------------------------------------------------------------
     // The peak is one statistic. The eddy is the whole distribution. The anchor sift has the right
     // currency for it: its cost model prices an anchor at q = 2^-H2. Thus the collision entropy of
     // the delta distribution is the cost of an anchor on it.
     // -------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The eddy priced in anchor-sift's own currency\n");
-    printf("================================================================\n");
-    printf("\n  A peak is one number. The eddy is the distribution's shape, and section 2.5\n");
-    printf("  prices an anchor at q = 2^-H2 where H2 is collision entropy. So H2 of the delta\n");
-    printf("  distribution is exactly what an anchor placed on the delta would cost, and the\n");
-    printf("  shortfall from 32 is how many bits of coherence the eddy actually carries.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The eddy priced in anchor-sift's own currency\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A peak is one number. The eddy is the distribution's shape, and section 2.5\n");
+    mmgr_line_put(platform_line_out(),
+                  "  prices an anchor at q = 2^-H2 where H2 is collision entropy. So H2 of the delta\n");
+    mmgr_line_put(platform_line_out(),
+                  "  distribution is exactly what an anchor placed on the delta would cost, and the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  shortfall from 32 is how many bits of coherence the eddy actually carries.\n");
 
     for (int pass = 0; pass < 2; pass += 1)
     {
@@ -305,14 +355,27 @@ int main()
         }
         const long double total_pairs = (long double)pairs * ((long double)pairs - 1.0L);
         const long double collision_probability = collision_pairs / total_pairs;
-        const double entropy = (collision_probability > 0.0L) ? -log2((double)collision_probability) : 32.0;
+        const double entropy =
+            (collision_probability > 0.0L) ? -(arith_log((double)collision_probability) / arith_log(2.0)) : 32.0;
 
-        printf("\n  %s\n", real_pairing ? "real rotational pairing:" : "permuted pairing:");
-        printf("    distinct deltas seen : %zu\n", distinct);
-        printf("    collision probability: %.6e\n", (double)collision_probability);
-        printf("    H2                   : %.6f bits\n", entropy);
-        printf("    shortfall from 32    : %.6f bits\n", 32.0 - entropy);
-        printf("    anchor cost q = 2^-H2: %.6e\n", pow(2.0, -entropy));
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put(platform_line_out(), real_pairing ? "real rotational pairing:" : "permuted pairing:");
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    distinct deltas seen : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(distinct), 1u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    collision probability: ");
+        mmgr_line_exponent(platform_line_out(), (double)((double)collision_probability), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    H2                   : ");
+        mmgr_line_fixed(platform_line_out(), (double)(entropy), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " bits\n");
+        mmgr_line_put(platform_line_out(), "    shortfall from 32    : ");
+        mmgr_line_fixed(platform_line_out(), (double)(32.0 - entropy), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " bits\n");
+        mmgr_line_put(platform_line_out(), "    anchor cost q = 2^-H2: ");
+        mmgr_line_exponent(platform_line_out(), (double)(arith_pow(2.0, -entropy)), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
 
         // Order two answers the collision question. Arikan's bound says that order one half governs
         // search. That is a different number. Do not quote the first as though it answers the
@@ -326,46 +389,63 @@ int main()
         // The ceiling below states that artifact in advance. Thus no one can take the estimate beside
         // it for a measurement.
         long double root_mass = 0.0L;
-        uint32_t largest = 0u;
+        embed_u32 largest = 0u;
         size_t singletons = 0u;
         for (size_t at = 0u; at < pairs;)
         {
             const BenchTallyRun entry = bench_tally_run(g_deltas, pairs, &at);
-            root_mass += sqrt((long double)entry.count / (long double)pairs);
+            root_mass += arith_root((long double)entry.count / (long double)pairs);
             largest = (entry.count > largest) ? entry.count : largest;
             singletons += (entry.count == 1u) ? 1u : 0u;
         }
 
-        const double plug_in_half = 2.0 * log2((double)root_mass);
-        const double ceiling = log2((double)pairs);
-        const double min_entropy = -log2((double)largest / (double)pairs);
+        const double plug_in_half = 2.0 * (arith_log((double)root_mass) / arith_log(2.0));
+        const double ceiling = (arith_log((double)pairs) / arith_log(2.0));
+        const double min_entropy = -(arith_log((double)largest / (double)pairs) / arith_log(2.0));
 
-        printf("    H_1/2 plug-in        : %.6f bits, against a ceiling of %.6f set by the\n", plug_in_half, ceiling);
-        printf("                           sample size alone. Not a measurement.\n");
-        printf("    H_inf                : %.6f bits\n", min_entropy);
-        printf("    unseen mass, f1 / n  : %.6f\n", (double)singletons / (double)pairs);
-        printf("    H_1/2 bounded below  : %.6f bits, since H_alpha decreases in alpha and\n", entropy);
-        printf("                           H_2 is estimable here while H_1/2 is not.\n");
+        mmgr_line_put(platform_line_out(), "    H_1/2 plug-in        : ");
+        mmgr_line_fixed(platform_line_out(), (double)(plug_in_half), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " bits, against a ceiling of ");
+        mmgr_line_fixed(platform_line_out(), (double)(ceiling), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " set by the\n");
+        mmgr_line_put(platform_line_out(), "                           sample size alone. Not a measurement.\n");
+        mmgr_line_put(platform_line_out(), "    H_inf                : ");
+        mmgr_line_fixed(platform_line_out(), (double)(min_entropy), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " bits\n");
+        mmgr_line_put(platform_line_out(), "    unseen mass, f1 / n  : ");
+        mmgr_line_fixed(platform_line_out(), (double)((double)singletons / (double)pairs), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    H_1/2 bounded below  : ");
+        mmgr_line_fixed(platform_line_out(), (double)(entropy), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " bits, since H_alpha decreases in alpha and\n");
+        mmgr_line_put(platform_line_out(), "                           H_2 is estimable here while H_1/2 is not.\n");
     }
 
-    printf("\n  Reading it. A delta distribution at H2 = 32 is flat and an anchor on it costs\n");
-    printf("  2^-32, which is what the digest itself already costs, so it buys nothing. Every\n");
-    printf("  bit of shortfall is a bit the eddy carries and a bit the anchor is cheaper by.\n");
-    printf("\n  The permuted row is the control. Its shortfall is whatever a finite sample of\n");
-    printf("  this size produces against a flat distribution, and only the difference between\n");
-    printf("  the two rows is coherence instead of sampling.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Reading it. A delta distribution at H2 = 32 is flat and an anchor on it costs\n");
+    mmgr_line_put(platform_line_out(),
+                  "  2^-32, which is what the digest itself already costs, so it buys nothing. Every\n");
+    mmgr_line_put(platform_line_out(),
+                  "  bit of shortfall is a bit the eddy carries and a bit the anchor is cheaper by.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The permuted row is the control. Its shortfall is whatever a finite sample of\n");
+    mmgr_line_put(platform_line_out(),
+                  "  this size produces against a flat distribution, and only the difference between\n");
+    mmgr_line_put(platform_line_out(), "  the two rows is coherence instead of sampling.\n");
 
     // -------------------------------------------------------------------------------------
     // Treat the mode as a center of gravity, and map outward from it. Where the mass
     // concentrates, a walk of deltas in descending probability covers the distribution fastest.
     // The profile below is exactly how many candidates a search must carry.
     // -------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Mapping outward from the center of gravity\n");
-    printf("================================================================\n");
-    printf("\n  Order the deltas by mass and walk out from the densest. How many does it take\n");
-    printf("  to cover a given share of the distribution? That count is what a characteristic\n");
-    printf("  search must carry, and it is the operational form of the entropy above.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Mapping outward from the center of gravity\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Order the deltas by mass and walk out from the densest. How many does it take\n");
+    mmgr_line_put(platform_line_out(),
+                  "  to cover a given share of the distribution? That count is what a characteristic\n");
+    mmgr_line_put(platform_line_out(), "  search must carry, and it is the operational form of the entropy above.\n");
 
     {
         for (unsigned at = 0u; at < pairs; at += 1u)
@@ -381,41 +461,74 @@ int main()
             g_masses[mass_count] = bench_tally_run(g_deltas, pairs, &at).count;
             mass_count += 1u;
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_masses, .bytes = sizeof(uint32_t),
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_masses, .bytes = sizeof(embed_u32),
                          .scratch = g_masses_scratch, .count = mass_count, .order = mass_order);
-        const uint32_t *const masses = g_masses;
+        const embed_u32 *const masses = g_masses;
 
-        printf("\n  %10s %16s %18s\n", "coverage", "deltas needed", "share of 2^32");
-        printf("  %10s %16s %18s\n", "----------", "----------------", "------------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "coverage", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "deltas needed", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "share of 2^32", 18u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         const double wanted[] = {0.10, 0.25, 0.50, 0.75, 0.90, 0.99};
         for (double share : wanted)
         {
-            uint64_t running = 0u;
+            embed_u64 running = 0u;
             size_t needed = 0u;
             while ((needed < mass_count) && ((double)running < (share * (double)pairs)))
             {
                 running += masses[needed];
                 needed += 1u;
             }
-            printf("  %9.0f%% %16zu %18.3e\n", share * 100.0, needed, (double)needed / 4294967296.0);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_fixed(platform_line_out(), (double)(share * 100.0), 0u, 9u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "% ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(needed), 16u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_exponent(platform_line_out(), (double)((double)needed / 4294967296.0), 3u, 18u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  A flat distribution would need %.3e deltas to cover half its mass, which\n", 0.5 * 4294967296.0);
-        printf("  is 2^31. The real one needs the count in the 50%% row. The ratio between\n");
-        printf("  them is the same 15.5 bits the entropy reported, seen as a candidate count\n");
-        printf("  instead of as a rate, and it is the number a search actually pays.\n");
+        mmgr_line_put(platform_line_out(), "\n  A flat distribution would need ");
+        mmgr_line_exponent(platform_line_out(), (double)(0.5 * 4294967296.0), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " deltas to cover half its mass, which\n");
+        mmgr_line_put(platform_line_out(),
+                      "  is 2^31. The real one needs the count in the 50% row. The ratio between\n");
+        mmgr_line_put(platform_line_out(),
+                      "  them is the same 15.5 bits the entropy reported, seen as a candidate count\n");
+        mmgr_line_put(platform_line_out(), "  instead of as a rate, and it is the number a search actually pays.\n");
 
-        printf("\n  Which rows to trust. %zu distinct deltas came out of %u samples, so the\n", mass_count, pairs);
-        printf("  mean count per delta is %.1f and the tail is singletons. The 10%% and 25%%\n",
-               (double)pairs / (double)mass_count);
-        printf("  rows sit in the well-sampled head and are measurements. The 90%% and 99%%\n");
-        printf("  rows approach the distinct count itself, which means they are counting how\n");
-        printf("  many deltas happened to be seen once, not how many the distribution holds.\n");
-        printf("  Those two rows are sampling artifacts and should not be read as coverage.\n");
+        mmgr_line_put(platform_line_out(), "\n  Which rows to trust. ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(mass_count), 1u);
+        mmgr_line_put(platform_line_out(), " distinct deltas came out of ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(pairs), 1u);
+        mmgr_line_put(platform_line_out(), " samples, so the\n");
+        mmgr_line_put(platform_line_out(), "  mean count per delta is ");
+        mmgr_line_fixed(platform_line_out(), (double)((double)pairs / (double)mass_count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " and the tail is singletons. The 10% and 25%\n");
+        mmgr_line_put(platform_line_out(),
+                      "  rows sit in the well-sampled head and are measurements. The 90% and 99%\n");
+        mmgr_line_put(platform_line_out(),
+                      "  rows approach the distinct count itself, which means they are counting how\n");
+        mmgr_line_put(platform_line_out(),
+                      "  many deltas happened to be seen once, not how many the distribution holds.\n");
+        mmgr_line_put(platform_line_out(),
+                      "  Those two rows are sampling artifacts and should not be read as coverage.\n");
     }
 
-    printf("\n  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

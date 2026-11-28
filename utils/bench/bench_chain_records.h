@@ -19,7 +19,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <stdint.h>
+#include "embed_types.h"
 
 /** @brief The bytes of one record of the file. */
 #define BENCH_CHAIN_RECORD_BYTES 116u
@@ -30,9 +30,9 @@
 /** @brief One block: its height, its header, and the hash that the explorer reports for it. */
 typedef struct
 {
-    uint32_t height;
-    uint8_t header[80];
-    uint8_t id[32];
+    embed_u32 height;
+    embed_u8 header[80];
+    embed_u8 id[32];
 } BenchChainBlock;
 
 /**
@@ -42,10 +42,10 @@ typedef struct
  * @param[in] offset The place of the word: 0 the version, 68 the time, 72 the bits, 76 the nonce.
  * @return           The word.
  */
-static inline uint32_t bench_chain_word(const uint8_t *header, unsigned offset)
+static inline embed_u32 bench_chain_word(const embed_u8 *header, unsigned offset)
 {
-    return (uint32_t)header[offset] | ((uint32_t)header[offset + 1u] << 8u) | ((uint32_t)header[offset + 2u] << 16u) |
-           ((uint32_t)header[offset + 3u] << 24u);
+    return (embed_u32)header[offset] | ((embed_u32)header[offset + 1u] << 8u) |
+           ((embed_u32)header[offset + 2u] << 16u) | ((embed_u32)header[offset + 3u] << 24u);
 }
 
 /**
@@ -58,7 +58,7 @@ static inline uint32_t bench_chain_word(const uint8_t *header, unsigned offset)
 static inline size_t bench_chain_read(const char *path, BenchChainBlock *blocks)
 {
     // the bytes of the file, one more than the records at max, so that a longer file shows
-    static uint8_t bytes[(BENCH_CHAIN_BLOCKS_MAX * BENCH_CHAIN_RECORD_BYTES) + 1u];
+    static embed_u8 bytes[(BENCH_CHAIN_BLOCKS_MAX * BENCH_CHAIN_RECORD_BYTES) + 1u];
     unsigned long long read = 0ull;
     if (platform_file_read(path, bytes, sizeof(bytes), &read) == 0)
     {
@@ -83,7 +83,7 @@ static inline size_t bench_chain_read(const char *path, BenchChainBlock *blocks)
     const size_t count = read / BENCH_CHAIN_RECORD_BYTES;
     for (size_t at = 0u; at < count; at += 1u)
     {
-        const uint8_t *const record = &bytes[at * BENCH_CHAIN_RECORD_BYTES];
+        const embed_u8 *const record = &bytes[at * BENCH_CHAIN_RECORD_BYTES];
         blocks[at].height = bench_chain_word(record, 0u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blocks[at].header, .src = record + 4u, .bytes = 80u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blocks[at].id, .src = record + 84u, .bytes = 32u);

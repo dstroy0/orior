@@ -21,18 +21,19 @@
  *          They exist to break.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
 
 /** @brief The standard's round constants. */
-const uint32_t ROUND_CONSTANT[64] = {
+const embed_u32 ROUND_CONSTANT[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -61,7 +62,7 @@ struct Variant
  * @param[in] distance How far.
  * @return             The rotated word.
  */
-uint32_t rotate_right(uint32_t value, unsigned distance)
+embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
@@ -75,18 +76,18 @@ uint32_t rotate_right(uint32_t value, unsigned distance)
  * @param[in]     schedule_word The message word.
  * @param[in]     variant       Which elements are present [BORROWS].
  */
-void round_variant(uint32_t *state, unsigned round, uint32_t schedule_word, const Variant &variant)
+void round_variant(embed_u32 *state, unsigned round, embed_u32 schedule_word, const Variant &variant)
 {
-    const uint32_t high = variant.use_mixing
-                              ? (rotate_right(state[4], 6u) ^ rotate_right(state[4], 11u) ^ rotate_right(state[4], 25u))
-                              : state[4];
-    const uint32_t low = variant.use_mixing
-                             ? (rotate_right(state[0], 2u) ^ rotate_right(state[0], 13u) ^ rotate_right(state[0], 22u))
-                             : state[0];
-    const uint32_t pick = variant.use_choice ? (state[6] ^ (state[4] & (state[5] ^ state[6]))) : state[6];
-    const uint32_t vote = variant.use_choice ? ((state[0] & state[1]) | (state[2] & (state[0] ^ state[1]))) : state[2];
+    const embed_u32 high =
+        variant.use_mixing ? (rotate_right(state[4], 6u) ^ rotate_right(state[4], 11u) ^ rotate_right(state[4], 25u))
+                           : state[4];
+    const embed_u32 low = variant.use_mixing
+                              ? (rotate_right(state[0], 2u) ^ rotate_right(state[0], 13u) ^ rotate_right(state[0], 22u))
+                              : state[0];
+    const embed_u32 pick = variant.use_choice ? (state[6] ^ (state[4] & (state[5] ^ state[6]))) : state[6];
+    const embed_u32 vote = variant.use_choice ? ((state[0] & state[1]) | (state[2] & (state[0] ^ state[1]))) : state[2];
 
-    uint32_t constant = 0u;
+    embed_u32 constant = 0u;
     if (variant.use_constants)
     {
         // A rotation-invariant constant has bits that repeat with the period of the shift.
@@ -94,8 +95,8 @@ void round_variant(uint32_t *state, unsigned round, uint32_t schedule_word, cons
         constant = variant.rotation_invariant_constants ? 0x11111111u : ROUND_CONSTANT[round];
     }
 
-    uint32_t carry_one;
-    uint32_t carry_two;
+    embed_u32 carry_one;
+    embed_u32 carry_two;
     if (variant.use_modular_add)
     {
         carry_one = state[7] + high + pick + constant + schedule_word;
@@ -139,20 +140,20 @@ double rotational_survival(const Variant &variant, unsigned rounds)
 
     for (unsigned trial = 0u; trial < trials; trial += 1u)
     {
-        uint32_t plain_state[8];
-        uint32_t rotated_state[8];
-        uint32_t plain_schedule[64];
-        uint32_t rotated_schedule[64];
+        embed_u32 plain_state[8];
+        embed_u32 rotated_state[8];
+        embed_u32 plain_schedule[64];
+        embed_u32 rotated_schedule[64];
 
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            const uint32_t word = table_draw_next(&generator);
+            const embed_u32 word = table_draw_next(&generator);
             plain_state[slot] = word;
             rotated_state[slot] = rotate_right(word, PAIR_SHIFT);
         }
         for (unsigned slot = 0u; slot < 64u; slot += 1u)
         {
-            const uint32_t word = table_draw_next(&generator);
+            const embed_u32 word = table_draw_next(&generator);
             plain_schedule[slot] = word;
             rotated_schedule[slot] = rotate_right(word, PAIR_SHIFT);
         }
@@ -181,19 +182,26 @@ double rotational_survival(const Variant &variant, unsigned rounds)
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  Ablation: which element destroys the rotational relation?\n");
-    printf("================================================================\n");
-    printf("\n  A rotational pair is (x, x rotated by %u). Rotational cryptanalysis\n", PAIR_SHIFT);
-    printf("  (Khovratovich and Nikolic, FSE 2010) tracks whether that relation survives\n");
-    printf("  the rounds. Rotation preserves it exactly. Exclusive or preserves it exactly.\n");
-    printf("  Modular addition preserves it with a known probability below one. A round\n");
-    printf("  constant destroys it, unless the constant is itself invariant under the\n");
-    printf("  rotation.\n");
-    printf("\n  That theory predicts which column below should hold. Each variant removes one\n");
-    printf("  element, and the prediction is written down before the number.\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Ablation: which element destroys the rotational relation?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  A rotational pair is (x, x rotated by ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(PAIR_SHIFT), 1u);
+    mmgr_line_put(platform_line_out(), "). Rotational cryptanalysis\n");
+    mmgr_line_put(platform_line_out(),
+                  "  (Khovratovich and Nikolic, FSE 2010) tracks whether that relation survives\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the rounds. Rotation preserves it exactly. Exclusive or preserves it exactly.\n");
+    mmgr_line_put(platform_line_out(), "  Modular addition preserves it with a known probability below one. A round\n");
+    mmgr_line_put(platform_line_out(), "  constant destroys it, unless the constant is itself invariant under the\n");
+    mmgr_line_put(platform_line_out(), "  rotation.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  That theory predicts which column below should hold. Each variant removes one\n");
+    mmgr_line_put(platform_line_out(), "  element, and the prediction is written down before the number.\n");
 
     const Variant variants[] = {
         {"BASELINE, real SHA-256", true, true, true, true, false, "dies immediately, constants differ every round"},
@@ -207,25 +215,56 @@ int main()
         {"no constants, no choice", false, true, true, false, false, "survives"},
     };
 
-    printf("\n  %-32s %7s %7s %7s %7s %7s\n", "variant", "r=1", "r=2", "r=4", "r=8", "r=16");
-    printf("  %-32s %7s %7s %7s %7s %7s\n", "--------------------------------", "-------", "-------", "-------",
-           "-------", "-------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "variant", 32u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=1", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=2", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=4", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=8", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=16", 7u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "--------------------------------", 32u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "-------", 7u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (const Variant &variant : variants)
     {
-        printf("  %-32s", variant.name);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), variant.name, 32u);
         const unsigned listed_rounds[] = {1u, 2u, 4u, 8u, 16u};
         for (unsigned rounds : listed_rounds)
         {
-            printf(" %6.2f%%", rotational_survival(variant, rounds) * 100.0);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(rotational_survival(variant, rounds) * 100.0), 2u, 6u,
+                            EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "%");
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  Predictions made before the run:\n");
+    mmgr_line_put(platform_line_out(), "\n  Predictions made before the run:\n");
     for (const Variant &variant : variants)
     {
-        printf("    %-32s %s\n", variant.name, variant.prediction);
+        mmgr_line_put(platform_line_out(), "    ");
+        mmgr_line_put_columns(platform_line_out(), variant.name, 32u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put(platform_line_out(), variant.prediction);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // -------------------------------------------------------------------------------------
@@ -233,13 +272,15 @@ int main()
     // probability. Modular addition keeps a rotational pair with probability well below one.
     // The published theory computes that quantity. Thus measure it.
     // -------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The prediction above was wrong. Here is the number that explains it.\n");
-    printf("================================================================\n");
-    printf("\n  Rotational cryptanalysis does not say addition preserves the relation. It\n");
-    printf("  says addition preserves it with a probability, and computes that probability.\n");
-    printf("  For a rotation by r on n bits:\n");
-    printf("\n      P = (1/4) * (1 + 2^(r-n) + 2^(-r) + 2^(-n))\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The prediction above was wrong. Here is the number that explains it.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Rotational cryptanalysis does not say addition preserves the relation. It\n");
+    mmgr_line_put(platform_line_out(),
+                  "  says addition preserves it with a probability, and computes that probability.\n");
+    mmgr_line_put(platform_line_out(), "  For a rotation by r on n bits:\n");
+    mmgr_line_put(platform_line_out(), "\n      P = (1/4) * (1 + 2^(r-n) + 2^(-r) + 2^(-n))\n");
 
     {
         TableDraw generator;
@@ -249,52 +290,85 @@ int main()
 
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            const uint32_t left = table_draw_next(&generator);
-            const uint32_t right = table_draw_next(&generator);
+            const embed_u32 left = table_draw_next(&generator);
+            const embed_u32 right = table_draw_next(&generator);
 
             if (rotate_right(left + right, PAIR_SHIFT) ==
-                (uint32_t)(rotate_right(left, PAIR_SHIFT) + rotate_right(right, PAIR_SHIFT)))
+                (embed_u32)(rotate_right(left, PAIR_SHIFT) + rotate_right(right, PAIR_SHIFT)))
             {
                 held += 1u;
             }
         }
 
         const double measured = (double)held / (double)trials;
-        const double predicted =
-            0.25 * (1.0 + pow(2.0, (double)PAIR_SHIFT - 32.0) + pow(2.0, -(double)PAIR_SHIFT) + pow(2.0, -32.0));
+        const double predicted = 0.25 * (1.0 + arith_pow(2.0, (double)PAIR_SHIFT - 32.0) +
+                                         arith_pow(2.0, -(double)PAIR_SHIFT) + arith_pow(2.0, -32.0));
 
-        printf("\n  one modular addition, rotation by %u, %u trials:\n", PAIR_SHIFT, trials);
-        printf("    measured  : %.6f\n", measured);
-        printf("    predicted : %.6f\n", predicted);
-        printf("    difference: %+.6f\n", measured - predicted);
+        mmgr_line_put(platform_line_out(), "\n  one modular addition, rotation by ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(PAIR_SHIFT), 1u);
+        mmgr_line_put(platform_line_out(), ", ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(trials), 1u);
+        mmgr_line_put(platform_line_out(), " trials:\n");
+        mmgr_line_put(platform_line_out(), "    measured  : ");
+        mmgr_line_fixed(platform_line_out(), (double)(measured), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    predicted : ");
+        mmgr_line_fixed(platform_line_out(), (double)(predicted), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    difference: ");
+        mmgr_line_fixed(platform_line_out(), (double)(measured - predicted), 6u, 0u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
 
         // A round applies several additions. Thus the per-round rate is that probability raised to
         // the count. For this reason, the constants-free variant shows zero in a 4096-trial table.
         const unsigned additions_per_round = 6u;
-        const double per_round = pow(measured, (double)additions_per_round);
-        printf("\n  a round applies about %u additions, so per-round survival is about\n", additions_per_round);
-        printf("    %.6f ^ %u = %.3e\n", measured, additions_per_round, per_round);
-        printf("    expected survivors in the 4096-trial table above: %.2f\n", per_round * 4096.0);
-        printf("\n  Which is why that row read 0.00%%. The relation was not destroyed by the\n");
-        printf("  constants alone, as predicted. It was destroyed by the additions, at a\n");
-        printf("  rate the table had no resolution to see.\n");
+        const double per_round = arith_pow(measured, (double)additions_per_round);
+        mmgr_line_put(platform_line_out(), "\n  a round applies about ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(additions_per_round), 1u);
+        mmgr_line_put(platform_line_out(), " additions, so per-round survival is about\n");
+        mmgr_line_put(platform_line_out(), "    ");
+        mmgr_line_fixed(platform_line_out(), (double)(measured), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ^ ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(additions_per_round), 1u);
+        mmgr_line_put(platform_line_out(), " = ");
+        mmgr_line_exponent(platform_line_out(), (double)(per_round), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    expected survivors in the 4096-trial table above: ");
+        mmgr_line_fixed(platform_line_out(), (double)(per_round * 4096.0), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Which is why that row read 0.00%. The relation was not destroyed by the\n");
+        mmgr_line_put(platform_line_out(),
+                      "  constants alone, as predicted. It was destroyed by the additions, at a\n");
+        mmgr_line_put(platform_line_out(), "  rate the table had no resolution to see.\n");
     }
 
-    printf("\n================================================================\n");
-    printf("  Reading this\n");
-    printf("================================================================\n");
-    printf("\n  Rotation, exclusive or and the Sigma functions are all rotation-equivariant:\n");
-    printf("  they commute with rotating the input, so they cannot break the relation. Only\n");
-    printf("  two things in the round can. Modular addition breaks it sometimes, because a\n");
-    printf("  carry crosses the word boundary that a rotation wraps. A round constant breaks\n");
-    printf("  it always, because adding a fixed value to both members of a rotational pair\n");
-    printf("  does not preserve the pair unless the value is itself invariant.\n");
-    printf("\n  If the baseline dies at round one while the constant-free variant survives,\n");
-    printf("  then the sixty-four distinct constants are the load-bearing element for this\n");
-    printf("  property, and H6's result has a named cause instead of only a measurement.\n");
-    printf("\n  Note what that does and does not buy. It identifies the mechanism exactly.\n");
-    printf("  It does not weaken SHA-256, because the constants are not optional and are not\n");
-    printf("  chosen by anyone at mining time. Knowing which brick holds the arch up does\n");
-    printf("  not let you remove it.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Reading this\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Rotation, exclusive or and the Sigma functions are all rotation-equivariant:\n");
+    mmgr_line_put(platform_line_out(),
+                  "  they commute with rotating the input, so they cannot break the relation. Only\n");
+    mmgr_line_put(platform_line_out(),
+                  "  two things in the round can. Modular addition breaks it sometimes, because a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  carry crosses the word boundary that a rotation wraps. A round constant breaks\n");
+    mmgr_line_put(platform_line_out(),
+                  "  it always, because adding a fixed value to both members of a rotational pair\n");
+    mmgr_line_put(platform_line_out(), "  does not preserve the pair unless the value is itself invariant.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  If the baseline dies at round one while the constant-free variant survives,\n");
+    mmgr_line_put(platform_line_out(),
+                  "  then the sixty-four distinct constants are the load-bearing element for this\n");
+    mmgr_line_put(platform_line_out(),
+                  "  property, and H6's result has a named cause instead of only a measurement.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Note what that does and does not buy. It identifies the mechanism exactly.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  It does not weaken SHA-256, because the constants are not optional and are not\n");
+    mmgr_line_put(platform_line_out(),
+                  "  chosen by anyone at mining time. Knowing which brick holds the arch up does\n");
+    mmgr_line_put(platform_line_out(), "  not let you remove it.\n");
     return 0;
 }

@@ -25,15 +25,16 @@
  *       If neither beats none, the claim does not hold here.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_seed.h"
 #include "bench_tally.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -42,7 +43,7 @@ namespace
 const unsigned FRAME = 31u;
 
 /** @brief The standard's first round constant. */
-const uint32_t ROUND_CONSTANT_ZERO = 0x428a2f98u;
+const embed_u32 ROUND_CONSTANT_ZERO = 0x428a2f98u;
 
 /**
  * @brief Rotates a word right.
@@ -51,32 +52,32 @@ const uint32_t ROUND_CONSTANT_ZERO = 0x428a2f98u;
  * @param[in] distance How far.
  * @return             The rotated word.
  */
-uint32_t rotate_right(uint32_t value, unsigned distance)
+embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
 }
 
 /** @brief The high mix function of the round. */
-uint32_t mix_high(uint32_t value)
+embed_u32 mix_high(embed_u32 value)
 {
     return rotate_right(value, 6u) ^ rotate_right(value, 11u) ^ rotate_right(value, 25u);
 }
 
 /** @brief The low mix function of the round. */
-uint32_t mix_low(uint32_t value)
+embed_u32 mix_low(embed_u32 value)
 {
     return rotate_right(value, 2u) ^ rotate_right(value, 13u) ^ rotate_right(value, 22u);
 }
 
 /** @brief The round's choice function. */
-uint32_t choose(uint32_t control, uint32_t when_set, uint32_t when_clear)
+embed_u32 choose(embed_u32 control, embed_u32 when_set, embed_u32 when_clear)
 {
     return when_clear ^ (control & (when_set ^ when_clear));
 }
 
 /** @brief The round's majority function. */
-uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 majority(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (left & middle) | (right & (left ^ middle));
 }
@@ -87,11 +88,11 @@ uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
  * @param[in,out] state         Eight working variables [BORROWS].
  * @param[in]     schedule_word The message word.
  */
-void run_round(uint32_t *state, uint32_t schedule_word)
+void run_round(embed_u32 *state, embed_u32 schedule_word)
 {
-    const uint32_t carry_one =
+    const embed_u32 carry_one =
         state[7] + mix_high(state[4]) + choose(state[4], state[5], state[6]) + ROUND_CONSTANT_ZERO + schedule_word;
-    const uint32_t carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
+    const embed_u32 carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
 
     state[7] = state[6];
     state[6] = state[5];
@@ -110,18 +111,18 @@ void run_round(uint32_t *state, uint32_t schedule_word)
  * @param[in]     disturbance Applied to the turned member's message word, zero for none.
  * @return                   The output delta on word zero.
  */
-uint32_t draw_delta(TableDraw &generator, uint32_t disturbance)
+embed_u32 draw_delta(TableDraw &generator, embed_u32 disturbance)
 {
-    uint32_t plain[8];
-    uint32_t turned[8];
+    embed_u32 plain[8];
+    embed_u32 turned[8];
 
     for (unsigned slot = 0u; slot < 8u; slot += 1u)
     {
-        const uint32_t value = table_draw_next(&generator);
+        const embed_u32 value = table_draw_next(&generator);
         plain[slot] = value;
         turned[slot] = rotate_right(value, FRAME);
     }
-    const uint32_t message = table_draw_next(&generator);
+    const embed_u32 message = table_draw_next(&generator);
 
     run_round(plain, message);
     run_round(turned, rotate_right(message, FRAME) ^ disturbance);
@@ -133,8 +134,8 @@ uint32_t draw_delta(TableDraw &generator, uint32_t disturbance)
 const size_t DRAWS_MAX = 8000000u;
 
 /** @brief The deltas of a run, and the room that their sort takes. One run fills them at a time. */
-uint32_t g_deltas[DRAWS_MAX];
-uint32_t g_deltas_scratch[DRAWS_MAX];
+embed_u32 g_deltas[DRAWS_MAX];
+embed_u32 g_deltas_scratch[DRAWS_MAX];
 
 /**
  * @brief Sorts the first `drawn` deltas of g_deltas, and so groups each delta with its repeats.
@@ -154,7 +155,7 @@ void deltas_sorted(size_t drawn)
  * @note Unbiased form, because the naive sum of squared frequencies runs high at this sparsity and
  *       would report structure that is not there.
  */
-double collision_probability(uint64_t drawn)
+double collision_probability(embed_u64 drawn)
 {
     long double colliding = 0.0L;
 
@@ -187,7 +188,7 @@ enum class Disturbance
  * @return                  The joint estimate: the mean across arms.
  */
 double joint_estimate(TableDraw &generator, unsigned arms, unsigned per_arm, Disturbance type, unsigned period,
-                      uint32_t magnitude)
+                      embed_u32 magnitude)
 {
     double total = 0.0;
 
@@ -195,7 +196,7 @@ double joint_estimate(TableDraw &generator, unsigned arms, unsigned per_arm, Dis
     {
         for (unsigned draw = 0u; draw < per_arm; draw += 1u)
         {
-            uint32_t disturbance = 0u;
+            embed_u32 disturbance = 0u;
 
             // Only the first arm is ever disturbed. The rest are the undisturbed co-arms whose
             // joint error the claim is about.
@@ -221,22 +222,25 @@ double joint_estimate(TableDraw &generator, unsigned arms, unsigned per_arm, Dis
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  The tail as error, and periodic disturbance on a co-arm\n");
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The tail as error, and periodic disturbance on a co-arm\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, bench_seed(20260908u));
     const auto started = embed_clock_ns();
 
     // -------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  1. Head and tail, separated\n");
-    printf("================================================================\n");
-    printf("\n  The tail is the error term instead of an undersampled part of the signal, so\n");
-    printf("  it gets separated and measured instead of apologised for.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Head and tail, separated\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The tail is the error term instead of an undersampled part of the signal, so\n");
+    mmgr_line_put(platform_line_out(), "  it gets separated and measured instead of apologised for.\n");
 
     {
         const unsigned drawn = 4000000u;
@@ -246,8 +250,8 @@ int main()
         }
         deltas_sorted(drawn);
 
-        uint64_t singleton_mass = 0u;
-        uint64_t head_mass = 0u;
+        embed_u64 singleton_mass = 0u;
+        embed_u64 head_mass = 0u;
         size_t singletons = 0u;
         size_t doubletons = 0u;
         size_t head = 0u;
@@ -276,11 +280,35 @@ int main()
             }
         }
 
-        printf("\n  %-34s %14s %14s\n", "", "deltas", "mass");
-        printf("  %-34s %14s %14s\n", "----------------------------------", "--------------", "--------------");
-        printf("  %-34s %14zu %13.4f%%\n", "head, count above two", head, 100.0 * (double)head_mass / (double)drawn);
-        printf("  %-34s %14zu %13.4f%%\n", "tail, count at or below two", singletons + doubletons,
-               100.0 * (double)singleton_mass / (double)drawn);
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "deltas", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "mass", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "----------------------------------", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "head, count above two", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(head), 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(100.0 * (double)head_mass / (double)drawn), 4u, 13u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "%\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "tail, count at or below two", 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(singletons + doubletons), 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(100.0 * (double)singleton_mass / (double)drawn), 4u, 13u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "%\n");
 
         // The code keeps the tail here, and must keep it. The unbiased collision estimator below
         // weights a delta by c(c-1), which is exactly zero for a singleton. Thus that estimator
@@ -293,31 +321,52 @@ int main()
             (double)distinct +
             ((doubletons > 0u) ? (((double)singletons * (double)singletons) / (2.0 * (double)doubletons)) : 0.0);
 
-        printf("\n  Read through the tail instead of past it:\n");
-        printf("    singletons f1              : %zu\n", singletons);
-        printf("    doubletons f2              : %zu\n", doubletons);
-        printf("    Good-Turing coverage       : %.8f\n", coverage);
-        printf("    unseen mass, f1/N          : %.8e\n", unseen_mass);
-        printf("    distinct deltas observed   : %zu\n", distinct);
-        printf("    Chao1 estimate of the total: %.0f\n", chao_total);
-        printf("    never observed             : %.0f\n", chao_total - (double)distinct);
+        mmgr_line_put(platform_line_out(), "\n  Read through the tail instead of past it:\n");
+        mmgr_line_put(platform_line_out(), "    singletons f1              : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(singletons), 1u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    doubletons f2              : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(doubletons), 1u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    Good-Turing coverage       : ");
+        mmgr_line_fixed(platform_line_out(), (double)(coverage), 8u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    unseen mass, f1/N          : ");
+        mmgr_line_exponent(platform_line_out(), (double)(unseen_mass), 8u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    distinct deltas observed   : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(distinct), 1u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    Chao1 estimate of the total: ");
+        mmgr_line_fixed(platform_line_out(), (double)(chao_total), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    never observed             : ");
+        mmgr_line_fixed(platform_line_out(), (double)(chao_total - (double)distinct), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
 
-        printf("\n  Those last four lines exist only because the tail was kept. f1 and f2 are\n");
-        printf("  the sole part of a sample that says anything about what the sample missed,\n");
-        printf("  and an estimator that zeroes them can report a distribution it has barely\n");
-        printf("  seen as though it had seen all of it.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  Those last four lines exist only because the tail was kept. f1 and f2 are\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the sole part of a sample that says anything about what the sample missed,\n");
+        mmgr_line_put(platform_line_out(),
+                      "  and an estimator that zeroes them can report a distribution it has barely\n");
+        mmgr_line_put(platform_line_out(), "  seen as though it had seen all of it.\n");
     }
 
     // -------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  2. hourly_supposition item 1, tested\n");
-    printf("================================================================\n");
-    printf("\n  Claim: introducing a periodic disturbance adjusts the joint error toward zero\n");
-    printf("  by several orders of magnitude on an undisturbed co-arm.\n");
-    printf("\n  Eight co-arms estimate the collision probability of the delta distribution.\n");
-    printf("  Only arm zero is ever disturbed. The reference is a single large run, and the\n");
-    printf("  error is the distance from it. Three conditions, so periodicity is separable\n");
-    printf("  from the mere presence of a disturbance.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. hourly_supposition item 1, tested\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Claim: introducing a periodic disturbance adjusts the joint error toward zero\n");
+    mmgr_line_put(platform_line_out(), "  by several orders of magnitude on an undisturbed co-arm.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Eight co-arms estimate the collision probability of the delta distribution.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  Only arm zero is ever disturbed. The reference is a single large run, and the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  error is the distance from it. Three conditions, so periodicity is separable\n");
+    mmgr_line_put(platform_line_out(), "  from the mere presence of a disturbance.\n");
 
     // The reference, from one large undisturbed run.
     double reference = 0.0;
@@ -330,16 +379,30 @@ int main()
         deltas_sorted(drawn);
         reference = collision_probability(drawn);
     }
-    printf("\n  reference collision probability : %.8e   (8,000,000 draws)\n", reference);
+    mmgr_line_put(platform_line_out(), "\n  reference collision probability : ");
+    mmgr_line_exponent(platform_line_out(), (double)(reference), 8u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "   (8,000,000 draws)\n");
 
     const unsigned repeats = 24u;
     const unsigned arms = 8u;
     const unsigned per_arm = 60000u;
     const unsigned period = 64u;
-    const uint32_t magnitude = 0x00000001u;
+    const embed_u32 magnitude = 0x00000001u;
 
-    printf("\n  %-24s %18s %18s\n", "condition", "mean |error|", "vs undisturbed");
-    printf("  %-24s %18s %18s\n", "------------------------", "------------------", "------------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "condition", 24u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "mean |error|", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "vs undisturbed", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "------------------------", 24u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double baseline = 0.0;
 
@@ -356,7 +419,7 @@ int main()
         for (unsigned repeat = 0u; repeat < repeats; repeat += 1u)
         {
             const double estimate = joint_estimate(generator, arms, per_arm, type, period, magnitude);
-            error_total += fabs(estimate - reference);
+            error_total += arith_abs(estimate - reference);
         }
         const double mean_error = error_total / (double)repeats;
         if (condition == 0)
@@ -364,19 +427,31 @@ int main()
             baseline = mean_error;
         }
 
-        printf("  %-24s %18.8e %17.4fx\n", name, mean_error, (mean_error > 0.0) ? (baseline / mean_error) : 0.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), name, 24u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_exponent(platform_line_out(), (double)(mean_error), 8u, 18u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((mean_error > 0.0) ? (baseline / mean_error) : 0.0), 4u, 17u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "x\n");
     }
 
-    printf("\n  Reading it. A ratio above one means the disturbance reduced the joint error,\n");
-    printf("  which is the claim. Several orders of magnitude would be a ratio in the\n");
-    printf("  thousands. A ratio near one means the disturbance did nothing here, and a\n");
-    printf("  ratio below one means it hurt.\n");
-    printf("\n  If periodic and random come out together, any dither is doing the work and\n");
-    printf("  the periodicity is not the mechanism. If periodic wins alone, the period is.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Reading it. A ratio above one means the disturbance reduced the joint error,\n");
+    mmgr_line_put(platform_line_out(), "  which is the claim. Several orders of magnitude would be a ratio in the\n");
+    mmgr_line_put(platform_line_out(), "  thousands. A ratio near one means the disturbance did nothing here, and a\n");
+    mmgr_line_put(platform_line_out(), "  ratio below one means it hurt.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  If periodic and random come out together, any dither is doing the work and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the periodicity is not the mechanism. If periodic wins alone, the period is.\n");
 
     const auto finished = embed_clock_ns();
-    printf("\n================================================================\n");
-    printf("  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

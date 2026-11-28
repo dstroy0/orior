@@ -16,14 +16,16 @@
  *       than predicted is a finding. Every table below states the prediction before the measurement.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "bench_hex.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 #include "bench_job_ring.h"
 #include "bench_load_limit.h"
@@ -37,7 +39,7 @@ const char *const HEADER_HEX =
     "db8b1eb942ae710e951ed797f7affc8892b0f1fc122bc7f5d74df2b9441a42a14695";
 
 /** @brief Salts drawn from the algorithm's own structure, as co-arms of one cascade. */
-const uint32_t CO_SALTS[] = {
+const embed_u32 CO_SALTS[] = {
     0x00000001u,                          // single bit
     (1u << 2) | (1u << 13) | (1u << 22),  // Sigma0 rotation set
     (1u << 6) | (1u << 11) | (1u << 25),  // Sigma1 rotation set
@@ -58,9 +60,9 @@ Sha256ScanRequest g_base;
  * @param[in] bytes Four bytes [BORROWS].
  * @return          The schedule word.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /**
@@ -69,9 +71,9 @@ uint32_t schedule_word_from_header(const uint8_t *bytes)
  * @param[in]  nonce   The candidate.
  * @param[out] ordered Eight words, most significant first [BORROWS].
  */
-void digest_for_nonce(uint32_t nonce, uint32_t *ordered)
+void digest_for_nonce(embed_u32 nonce, embed_u32 *ordered)
 {
-    uint32_t block[SHA256_BLOCK_WORDS];
+    embed_u32 block[SHA256_BLOCK_WORDS];
     Sha256State first_pass = g_base.midstate;
 
     block[0] = g_base.merkle_root_tail;
@@ -103,7 +105,7 @@ void digest_for_nonce(uint32_t nonce, uint32_t *ordered)
 
     for (unsigned rank = 0u; rank < 8u; rank += 1u)
     {
-        const uint32_t word = second_pass.word[7u - rank];
+        const embed_u32 word = second_pass.word[7u - rank];
         ordered[rank] = ((word >> 24) & 0x000000FFu) | ((word >> 8) & 0x0000FF00u) | ((word << 8) & 0x00FF0000u) |
                         ((word << 24) & 0xFF000000u);
     }
@@ -113,12 +115,12 @@ void digest_for_nonce(uint32_t nonce, uint32_t *ordered)
 struct Tally
 {
     // Joint occupancy of the k-salt response pattern at the leading bit, 2^SALT_COUNT cells.
-    uint64_t joint[JOINT_CELLS] = {};
+    embed_u64 joint[JOINT_CELLS] = {};
     // Pairwise agreement between salt i and salt j at the leading bit.
-    uint64_t pair_agree[SALT_COUNT * SALT_COUNT] = {};
+    embed_u64 pair_agree[SALT_COUNT * SALT_COUNT] = {};
     // How many candidates survived a cascade of the first k salts, where all differences must clear.
-    uint64_t cascade[SALT_COUNT + 1u] = {};
-    uint64_t evaluated = 0u;
+    embed_u64 cascade[SALT_COUNT + 1u] = {};
+    embed_u64 evaluated = 0u;
 };
 
 /**
@@ -128,12 +130,12 @@ struct Tally
  * @param[in]  count  How many.
  * @param[out] tally  Where the counts land [BORROWS].
  */
-void run_share(uint32_t start, uint32_t count, Tally &tally)
+void run_share(embed_u32 start, embed_u32 count, Tally &tally)
 {
-    for (uint32_t step = 0u; step < count; step += 1u)
+    for (embed_u32 step = 0u; step < count; step += 1u)
     {
-        const uint32_t nonce = start + step;
-        uint32_t plain[8];
+        const embed_u32 nonce = start + step;
+        embed_u32 plain[8];
         digest_for_nonce(nonce, plain);
 
         unsigned pattern = 0u;
@@ -141,7 +143,7 @@ void run_share(uint32_t start, uint32_t count, Tally &tally)
 
         for (unsigned index = 0u; index < SALT_COUNT; index += 1u)
         {
-            uint32_t salted[8];
+            embed_u32 salted[8];
             digest_for_nonce(nonce ^ CO_SALTS[index], salted);
 
             // The target looks first at the leading bit of the difference.
@@ -180,22 +182,31 @@ void run_share(uint32_t start, uint32_t count, Tally &tally)
 /** @brief The shares of the seats: a tally for each seat, and the candidates of each seat. */
 struct SeatShares
 {
-    Tally *tallies; /**< A tally for each seat [BORROWS]. */
-    uint32_t share; /**< The candidates of each seat. */
+    Tally *tallies;  /**< A tally for each seat [BORROWS]. */
+    embed_u32 share; /**< The candidates of each seat. */
 };
 
 } // namespace
 
-int main(int argument_count, char **arguments)
+int program_main(int argument_count, char **arguments)
 {
-    uint32_t total = (argument_count > 1) ? (uint32_t)strtoul(arguments[1], nullptr, 10) : (1u << 21);
+    embed_u32 total = (argument_count > 1)
+                          ? (embed_u32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[1], .base = 10u)
+                          : (1u << 21);
 
-    printf("================================================================\n");
-    printf("  Co-arm salts: do they combine independently?\n");
-    printf("================================================================\n");
-    printf("\n  %u salts, most read off the algorithm's own rotation sets.\n", SALT_COUNT);
-    printf("  Each candidate costs %u hashes, so %u candidates is %u hashes.\n", SALT_COUNT + 1u, total,
-           total * (SALT_COUNT + 1u));
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Co-arm salts: do they combine independently?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(SALT_COUNT), 1u);
+    mmgr_line_put(platform_line_out(), " salts, most read off the algorithm's own rotation sets.\n");
+    mmgr_line_put(platform_line_out(), "  Each candidate costs ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(SALT_COUNT + 1u), 1u);
+    mmgr_line_put(platform_line_out(), " hashes, so ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(total), 1u);
+    mmgr_line_put(platform_line_out(), " candidates is ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(total * (SALT_COUNT + 1u)), 1u);
+    mmgr_line_put(platform_line_out(), " hashes.\n");
 
     const BenchHexBytes header = bench_hex_bytes(HEADER_HEX);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_base, .bytes = sizeof(g_base), .val = 0);
@@ -209,7 +220,16 @@ int main(int argument_count, char **arguments)
     static Tally tallies[BENCH_JOBS_MAX];
     if (available > BENCH_JOBS_MAX)
     {
-        fprintf(stderr, "bench_cosalt: %u seats, past the %u the ring holds\n", available, BENCH_JOBS_MAX);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "bench_cosalt: ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(available), 1u);
+            mmgr_line_put(&error_line, " seats, past the ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(BENCH_JOBS_MAX), 1u);
+            mmgr_line_put(&error_line, " the ring holds\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
     SeatShares seat_shares = {tallies, total / available};
@@ -243,39 +263,79 @@ int main(int argument_count, char **arguments)
     }
 
     const double samples = (double)combined.evaluated;
-    printf("\n  %llu candidates in %.1f s\n", (unsigned long long)combined.evaluated,
-           ((double)(finished - started) / 1.0e9));
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)combined.evaluated), 1u);
+    mmgr_line_put(platform_line_out(), " candidates in ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
 
     // --- The cascade tail -------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  1. The cascade tail. Does it fall as 2^-k?\n");
-    printf("================================================================\n");
-    printf("\n  Requiring the first k salt responses all clear. Independent arms halve the\n");
-    printf("  survivor count per arm, so the prediction is stated before the measurement.\n");
-    printf("\n  %6s %16s %16s %10s %10s\n", "arms", "predicted", "measured", "ratio", "sigma");
-    printf("  %6s %16s %16s %10s %10s\n", "------", "----------------", "----------------", "----------", "----------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. The cascade tail. Does it fall as 2^-k?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Requiring the first k salt responses all clear. Independent arms halve the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  survivor count per arm, so the prediction is stated before the measurement.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "arms", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "predicted", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "measured", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "ratio", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "sigma", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned width = 0u; width <= SALT_COUNT; width += 1u)
     {
-        const double rate = pow(0.5, (double)width);
+        const double rate = arith_pow(0.5, (double)width);
         const double predicted = samples * rate;
         const double measured = (double)combined.cascade[width];
-        const double standard_error = sqrt(samples * rate * (1.0 - rate));
+        const double standard_error = arith_root(samples * rate * (1.0 - rate));
         const double score = (standard_error > 0.0) ? ((measured - predicted) / standard_error) : 0.0;
 
-        printf("  %6u %16.1f %16.0f %10.5f %+10.2f\n", width, predicted, measured,
-               (predicted > 0.0) ? (measured / predicted) : 0.0, score);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(width), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(predicted), 1u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(measured), 0u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((predicted > 0.0) ? (measured / predicted) : 0.0), 5u, 10u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(score), 2u, 10u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
-    printf("\n  The tail does fall to zero, and that is arithmetic instead of a finding.\n");
-    printf("  What would be a finding is a ratio away from one, meaning the arms are not\n");
-    printf("  independent and the product rule does not hold.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The tail does fall to zero, and that is arithmetic instead of a finding.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  What would be a finding is a ratio away from one, meaning the arms are not\n");
+    mmgr_line_put(platform_line_out(), "  independent and the product rule does not hold.\n");
 
     // --- Pairwise independence --------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  2. Are the arms independent of each other?\n");
-    printf("================================================================\n");
-    printf("\n  Agreement between each pair of salt responses. Independent arms agree half\n");
-    printf("  the time. Standard error is %.2e.\n", 0.5 / sqrt(samples));
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Are the arms independent of each other?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Agreement between each pair of salt responses. Independent arms agree half\n");
+    mmgr_line_put(platform_line_out(), "  the time. Standard error is ");
+    mmgr_line_exponent(platform_line_out(), (double)(0.5 / arith_root(samples)), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ".\n");
 
     double worst_pair = 0.0;
     unsigned worst_left = 0u;
@@ -286,9 +346,9 @@ int main(int argument_count, char **arguments)
         for (unsigned right = left + 1u; right < SALT_COUNT; right += 1u)
         {
             const double agreement = (double)combined.pair_agree[(left * SALT_COUNT) + right] / samples;
-            const double score = (agreement - 0.5) / (0.5 / sqrt(samples));
+            const double score = (agreement - 0.5) / (0.5 / arith_root(samples));
 
-            if (fabs(score) > fabs(worst_pair))
+            if (arith_abs(score) > arith_abs(worst_pair))
             {
                 worst_pair = score;
                 worst_left = left;
@@ -296,17 +356,32 @@ int main(int argument_count, char **arguments)
             }
         }
     }
-    printf("\n  largest departure: salts %u and %u at %+.2f sigma\n", worst_left, worst_right, worst_pair);
-    printf("  pairs tested     : %u, so the expected worst by chance is near %.1f sigma\n",
-           (SALT_COUNT * (SALT_COUNT - 1u)) / 2u, sqrt(2.0 * log((double)((SALT_COUNT * (SALT_COUNT - 1u)) / 2u))));
-    printf("  verdict          : %s\n",
-           (fabs(worst_pair) < 5.0) ? "arms are independent" : "ARMS ARE COUPLED, worth investigating");
+    mmgr_line_put(platform_line_out(), "\n  largest departure: salts ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(worst_left), 1u);
+    mmgr_line_put(platform_line_out(), " and ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(worst_right), 1u);
+    mmgr_line_put(platform_line_out(), " at ");
+    mmgr_line_fixed(platform_line_out(), (double)(worst_pair), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), " sigma\n");
+    mmgr_line_put(platform_line_out(), "  pairs tested     : ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)((SALT_COUNT * (SALT_COUNT - 1u)) / 2u), 1u);
+    mmgr_line_put(platform_line_out(), ", so the expected worst by chance is near ");
+    mmgr_line_fixed(platform_line_out(),
+                    (double)(arith_root(2.0 * arith_log((double)((SALT_COUNT * (SALT_COUNT - 1u)) / 2u)))), 1u, 0u,
+                    EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " sigma\n");
+    mmgr_line_put(platform_line_out(), "  verdict          : ");
+    mmgr_line_put(platform_line_out(),
+                  (arith_abs(worst_pair) < 5.0) ? "arms are independent" : "ARMS ARE COUPLED, worth investigating");
+    mmgr_line_put(platform_line_out(), "\n");
 
     // --- Joint occupancy --------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  3. Joint occupancy of the response pattern\n");
-    printf("================================================================\n");
-    printf("\n  All %zu response patterns should be equally likely. Chi-square against that.\n", JOINT_CELLS);
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. Joint occupancy of the response pattern\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  All ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(JOINT_CELLS), 1u);
+    mmgr_line_put(platform_line_out(), " response patterns should be equally likely. Chi-square against that.\n");
 
     const double expected = samples / (double)JOINT_CELLS;
     double chi_square = 0.0;
@@ -316,35 +391,49 @@ int main(int argument_count, char **arguments)
         chi_square += (residual * residual) / expected;
     }
     const double degrees = (double)JOINT_CELLS - 1.0;
-    const double chi_score = (chi_square - degrees) / sqrt(2.0 * degrees);
+    const double chi_score = (chi_square - degrees) / arith_root(2.0 * degrees);
 
-    printf("\n  chi-square %.1f on %.0f df (expected %.0f), z = %+.2f\n", chi_square, degrees, degrees, chi_score);
-    printf("  verdict   : %s\n", (fabs(chi_score) < 5.0) ? "no response pattern is preferred"
-                                                         : "A PATTERN IS PREFERRED, worth investigating");
+    mmgr_line_put(platform_line_out(), "\n  chi-square ");
+    mmgr_line_fixed(platform_line_out(), (double)(chi_square), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " on ");
+    mmgr_line_fixed(platform_line_out(), (double)(degrees), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " df (expected ");
+    mmgr_line_fixed(platform_line_out(), (double)(degrees), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "), z = ");
+    mmgr_line_fixed(platform_line_out(), (double)(chi_score), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  verdict   : ");
+    mmgr_line_put(platform_line_out(), (arith_abs(chi_score) < 5.0) ? "no response pattern is preferred"
+                                                                    : "A PATTERN IS PREFERRED, worth investigating");
+    mmgr_line_put(platform_line_out(), "\n");
 
     // --- Does the sieve keep the winners? ---------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  4. The survivor divider. Does it divide the winners too?\n");
-    printf("================================================================\n");
-    printf("\n  A cascade halves the survivor count per arm, which sections 1 to 3 confirm.\n");
-    printf("  The question that decides whether it is worth anything is whether the\n");
-    printf("  candidates it keeps are enriched in winners, or merely fewer.\n");
-    printf("\n  Section 2.2 of anchor-sift.md is the test. An anchor is sound because it is\n");
-    printf("  a subconfiguration of the pattern, an occurrence must satisfy it and no\n");
-    printf("  occurrence can be lost. A salt response is not a member of that set: it is a\n");
-    printf("  property of a difference between two candidates, not a condition the target\n");
-    printf("  imposes on one. So the theorem does not cover it, and whether it keeps\n");
-    printf("  winners has to be measured.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  4. The survivor divider. Does it divide the winners too?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A cascade halves the survivor count per arm, which sections 1 to 3 confirm.\n");
+    mmgr_line_put(platform_line_out(), "  The question that decides whether it is worth anything is whether the\n");
+    mmgr_line_put(platform_line_out(), "  candidates it keeps are enriched in winners, or merely fewer.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Section 2.2 of anchor-sift.md is the test. An anchor is sound because it is\n");
+    mmgr_line_put(platform_line_out(), "  a subconfiguration of the pattern, an occurrence must satisfy it and no\n");
+    mmgr_line_put(platform_line_out(),
+                  "  occurrence can be lost. A salt response is not a member of that set: it is a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  property of a difference between two candidates, not a condition the target\n");
+    mmgr_line_put(platform_line_out(), "  imposes on one. So the theorem does not cover it, and whether it keeps\n");
+    mmgr_line_put(platform_line_out(), "  winners has to be measured.\n");
 
     // An easy target so winners are common enough to count: 12 leading zero bits, about 1 in 4096.
     const unsigned target_bits = 12u;
-    uint64_t survivors[SALT_COUNT + 1u] = {0u};
-    uint64_t winners[SALT_COUNT + 1u] = {0u};
-    const uint32_t audit = total;
+    embed_u64 survivors[SALT_COUNT + 1u] = {0u};
+    embed_u64 winners[SALT_COUNT + 1u] = {0u};
+    const embed_u32 audit = total;
 
-    for (uint32_t step = 0u; step < audit; step += 1u)
+    for (embed_u32 step = 0u; step < audit; step += 1u)
     {
-        uint32_t plain[8];
+        embed_u32 plain[8];
         digest_for_nonce(step, plain);
 
         unsigned leading = 0u;
@@ -367,7 +456,7 @@ int main(int argument_count, char **arguments)
         unsigned depth = 0u;
         while (depth < SALT_COUNT)
         {
-            uint32_t salted[8];
+            embed_u32 salted[8];
             digest_for_nonce(step ^ CO_SALTS[depth], salted);
             if ((((plain[0] ^ salted[0]) >> 31) & 1u) != 0u)
             {
@@ -385,28 +474,66 @@ int main(int argument_count, char **arguments)
         }
     }
 
-    printf("\n  Target is %u leading zero bits, about one candidate in %.0f.\n", target_bits,
-           pow(2.0, (double)target_bits));
-    printf("\n  %6s %14s %12s %16s %10s\n", "arms", "survivors", "winners", "winner rate", "enriched");
-    printf("  %6s %14s %12s %16s %10s\n", "------", "--------------", "------------", "----------------", "----------");
+    mmgr_line_put(platform_line_out(), "\n  Target is ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(target_bits), 1u);
+    mmgr_line_put(platform_line_out(), " leading zero bits, about one candidate in ");
+    mmgr_line_fixed(platform_line_out(), (double)(arith_pow(2.0, (double)target_bits)), 0u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ".\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "arms", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "survivors", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "winners", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "winner rate", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "enriched", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     const double base_rate = (survivors[0] > 0u) ? ((double)winners[0] / (double)survivors[0]) : 0.0;
 
     for (unsigned width = 0u; width <= SALT_COUNT; width += 1u)
     {
         const double rate = (survivors[width] > 0u) ? ((double)winners[width] / (double)survivors[width]) : 0.0;
-        printf("  %6u %14llu %12llu %16.8f %10.4f\n", width, (unsigned long long)survivors[width],
-               (unsigned long long)winners[width], rate, (base_rate > 0.0) ? (rate / base_rate) : 0.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(width), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)survivors[width]), 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)winners[width]), 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(rate), 8u, 16u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((base_rate > 0.0) ? (rate / base_rate) : 0.0), 4u, 10u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  Enrichment near 1.0 at every depth means the cascade threw away winners at\n");
-    printf("  exactly the rate it threw away everything else. It is a survivor divider that\n");
-    printf("  divides the survivors you want along with the rest, so it costs %u extra\n", SALT_COUNT);
-    printf("  hashes per candidate and buys no concentration.\n");
-    printf("\n  Enrichment rising with depth would be the finding: a filter that keeps\n");
-    printf("  winners preferentially, which is what a sound anchor does by construction and\n");
-    printf("  what a salt response would have to be shown to do by measurement.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Enrichment near 1.0 at every depth means the cascade threw away winners at\n");
+    mmgr_line_put(platform_line_out(),
+                  "  exactly the rate it threw away everything else. It is a survivor divider that\n");
+    mmgr_line_put(platform_line_out(), "  divides the survivors you want along with the rest, so it costs ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(SALT_COUNT), 1u);
+    mmgr_line_put(platform_line_out(), " extra\n");
+    mmgr_line_put(platform_line_out(), "  hashes per candidate and buys no concentration.\n");
+    mmgr_line_put(platform_line_out(), "\n  Enrichment rising with depth would be the finding: a filter that keeps\n");
+    mmgr_line_put(platform_line_out(),
+                  "  winners preferentially, which is what a sound anchor does by construction and\n");
+    mmgr_line_put(platform_line_out(), "  what a salt response would have to be shown to do by measurement.\n");
 
-    printf("\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
     return 0;
 }

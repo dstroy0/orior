@@ -13,7 +13,7 @@
 #ifndef BENCH_DRAW64_H
 #define BENCH_DRAW64_H
 
-#include <stdint.h>
+#include "embed_types.h"
 
 /** @brief The words of the state of the twister. */
 #define BENCH_DRAW64_WORDS 312u
@@ -21,7 +21,7 @@
 /** @brief The state of the twister: its words, and the place of the next. */
 struct BenchDraw64
 {
-    uint64_t word[BENCH_DRAW64_WORDS];
+    embed_u64 word[BENCH_DRAW64_WORDS];
     unsigned at;
 };
 
@@ -31,12 +31,12 @@ struct BenchDraw64
  * @param[out] draw The twister [BORROWS].
  * @param[in]  seed The seed.
  */
-static inline void bench_draw64_seeded(BenchDraw64 *draw, uint64_t seed)
+static inline void bench_draw64_seeded(BenchDraw64 *draw, embed_u64 seed)
 {
     draw->word[0] = seed;
     for (unsigned at = 1u; at < BENCH_DRAW64_WORDS; at += 1u)
     {
-        const uint64_t before = draw->word[at - 1u];
+        const embed_u64 before = draw->word[at - 1u];
         draw->word[at] = (6364136223846793005ull * (before ^ (before >> 62u))) + at;
     }
     draw->at = BENCH_DRAW64_WORDS;
@@ -48,20 +48,20 @@ static inline void bench_draw64_seeded(BenchDraw64 *draw, uint64_t seed)
  * @param[in,out] draw The twister [BORROWS].
  * @return             The draw.
  */
-static inline uint64_t bench_draw64_next(BenchDraw64 *draw)
+static inline embed_u64 bench_draw64_next(BenchDraw64 *draw)
 {
     if (draw->at >= BENCH_DRAW64_WORDS)
     {
         for (unsigned at = 0u; at < BENCH_DRAW64_WORDS; at += 1u)
         {
-            const uint64_t joined = (draw->word[at] & 0xffffffff80000000ull) |
-                                    (draw->word[(at + 1u) % BENCH_DRAW64_WORDS] & 0x000000007fffffffull);
-            const uint64_t shifted = (joined >> 1u) ^ (((joined & 1u) != 0u) ? 0xb5026f5aa96619e9ull : 0u);
+            const embed_u64 joined = (draw->word[at] & 0xffffffff80000000ull) |
+                                     (draw->word[(at + 1u) % BENCH_DRAW64_WORDS] & 0x000000007fffffffull);
+            const embed_u64 shifted = (joined >> 1u) ^ (((joined & 1u) != 0u) ? 0xb5026f5aa96619e9ull : 0u);
             draw->word[at] = draw->word[(at + 156u) % BENCH_DRAW64_WORDS] ^ shifted;
         }
         draw->at = 0u;
     }
-    uint64_t value = draw->word[draw->at];
+    embed_u64 value = draw->word[draw->at];
     draw->at += 1u;
     value ^= (value >> 29u) & 0x5555555555555555ull;
     value ^= (value << 17u) & 0x71d67fffeda60000ull;

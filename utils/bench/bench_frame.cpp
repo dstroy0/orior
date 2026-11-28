@@ -17,18 +17,19 @@
  *       sweep picks, and not in a frame chosen by hand.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
 
 /** @brief The standard's round constants. */
-const uint32_t ROUND_CONSTANT[64] = {
+const embed_u32 ROUND_CONSTANT[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -45,32 +46,32 @@ const uint32_t ROUND_CONSTANT[64] = {
  * @param[in] distance How far.
  * @return             The rotated word.
  */
-uint32_t rotate_right(uint32_t value, unsigned distance)
+embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
 }
 
 /** @brief The high mix function of the round. */
-uint32_t mix_high(uint32_t value)
+embed_u32 mix_high(embed_u32 value)
 {
     return rotate_right(value, 6u) ^ rotate_right(value, 11u) ^ rotate_right(value, 25u);
 }
 
 /** @brief The low mix function of the round. */
-uint32_t mix_low(uint32_t value)
+embed_u32 mix_low(embed_u32 value)
 {
     return rotate_right(value, 2u) ^ rotate_right(value, 13u) ^ rotate_right(value, 22u);
 }
 
 /** @brief The round's choice function. */
-uint32_t choose(uint32_t control, uint32_t when_set, uint32_t when_clear)
+embed_u32 choose(embed_u32 control, embed_u32 when_set, embed_u32 when_clear)
 {
     return when_clear ^ (control & (when_set ^ when_clear));
 }
 
 /** @brief The round's majority function. */
-uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 majority(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (left & middle) | (right & (left ^ middle));
 }
@@ -83,12 +84,12 @@ uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
  * @param[in]     schedule_word The message word.
  * @param[in]     use_constant  False zeroes the round constant.
  */
-void run_round(uint32_t *state, unsigned round, uint32_t schedule_word, bool use_constant)
+void run_round(embed_u32 *state, unsigned round, embed_u32 schedule_word, bool use_constant)
 {
-    const uint32_t constant = use_constant ? ROUND_CONSTANT[round] : 0u;
-    const uint32_t carry_one =
+    const embed_u32 constant = use_constant ? ROUND_CONSTANT[round] : 0u;
+    const embed_u32 carry_one =
         state[7] + mix_high(state[4]) + choose(state[4], state[5], state[6]) + constant + schedule_word;
-    const uint32_t carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
+    const embed_u32 carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
 
     state[7] = state[6];
     state[6] = state[5];
@@ -108,19 +109,36 @@ void run_round(uint32_t *state, unsigned round, uint32_t schedule_word, bool use
  */
 double sweep_addition_frames(unsigned *best_frame)
 {
-    printf("\n================================================================\n");
-    printf("  1. Every frame, one addition\n");
-    printf("================================================================\n");
-    printf("\n  In a frame turning by r, does a sum still look like a sum? Measured for all\n");
-    printf("  thirty-one non-trivial frames, 2,000,000 pairs each. Nothing assumed.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Every frame, one addition\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  In a frame turning by r, does a sum still look like a sum? Measured for all\n");
+    mmgr_line_put(platform_line_out(), "  thirty-one non-trivial frames, 2,000,000 pairs each. Nothing assumed.\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
     const unsigned trials = 2000000u;
     double best = 0.0;
 
-    printf("\n  %6s %14s   %6s %14s\n", "frame", "holds", "frame", "holds");
-    printf("  %6s %14s   %6s %14s\n", "------", "--------------", "------", "--------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "frame", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "holds", 14u);
+    mmgr_line_put(platform_line_out(), "   ");
+    mmgr_line_put_right(platform_line_out(), "frame", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "holds", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "   ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double rates[32] = {0.0};
     for (unsigned frame = 1u; frame < 32u; frame += 1u)
@@ -128,10 +146,11 @@ double sweep_addition_frames(unsigned *best_frame)
         unsigned held = 0u;
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            const uint32_t left = table_draw_next(&generator);
-            const uint32_t right = table_draw_next(&generator);
+            const embed_u32 left = table_draw_next(&generator);
+            const embed_u32 right = table_draw_next(&generator);
 
-            if (rotate_right(left + right, frame) == (uint32_t)(rotate_right(left, frame) + rotate_right(right, frame)))
+            if (rotate_right(left + right, frame) ==
+                (embed_u32)(rotate_right(left, frame) + rotate_right(right, frame)))
             {
                 held += 1u;
             }
@@ -146,23 +165,37 @@ double sweep_addition_frames(unsigned *best_frame)
 
     for (unsigned frame = 1u; frame <= 16u; frame += 1u)
     {
-        printf("  %6u %13.6f", frame, rates[frame]);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(frame), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(rates[frame]), 6u, 13u, EMBED_FALSE);
         if ((frame + 16u) < 32u)
         {
-            printf("   %6u %13.6f", frame + 16u, rates[frame + 16u]);
+            mmgr_line_put(platform_line_out(), "   ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(frame + 16u), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(rates[frame + 16u]), 6u, 13u, EMBED_FALSE);
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  strongest frame: %u at %.6f\n", *best_frame, best);
+    mmgr_line_put(platform_line_out(), "\n  strongest frame: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(*best_frame), 1u);
+    mmgr_line_put(platform_line_out(), " at ");
+    mmgr_line_fixed(platform_line_out(), (double)(best), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
     // the weakest rate past frame 0, the first of the smallest
     double weakest = rates[1];
     for (unsigned frame = 2u; frame < 32u; frame += 1u)
     {
         weakest = (rates[frame] < weakest) ? rates[frame] : weakest;
     }
-    printf("  weakest        : %.6f\n", weakest);
-    printf("  ratio          : %.4f\n", best / weakest);
+    mmgr_line_put(platform_line_out(), "  weakest        : ");
+    mmgr_line_fixed(platform_line_out(), (double)(weakest), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ratio          : ");
+    mmgr_line_fixed(platform_line_out(), (double)(best / weakest), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
     return best;
 }
 
@@ -175,7 +208,10 @@ double sweep_addition_frames(unsigned *best_frame)
  */
 double sweep_round_frames(bool use_constant, unsigned *best_frame)
 {
-    printf("\n  %s\n", use_constant ? "with the round constants present:" : "with the round constants removed:");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put(platform_line_out(),
+                  use_constant ? "with the round constants present:" : "with the round constants removed:");
+    mmgr_line_put(platform_line_out(), "\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -189,15 +225,15 @@ double sweep_round_frames(bool use_constant, unsigned *best_frame)
         unsigned held = 0u;
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            uint32_t plain[8];
-            uint32_t turned[8];
+            embed_u32 plain[8];
+            embed_u32 turned[8];
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                const uint32_t word = table_draw_next(&generator);
+                const embed_u32 word = table_draw_next(&generator);
                 plain[slot] = word;
                 turned[slot] = rotate_right(word, frame);
             }
-            const uint32_t word = table_draw_next(&generator);
+            const embed_u32 word = table_draw_next(&generator);
 
             run_round(plain, 0u, word, use_constant);
             run_round(turned, 0u, rotate_right(word, frame), use_constant);
@@ -220,65 +256,104 @@ double sweep_round_frames(bool use_constant, unsigned *best_frame)
         }
     }
 
-    printf("    %6s %14s   %6s %14s\n", "frame", "holds", "frame", "holds");
+    mmgr_line_put(platform_line_out(), "    ");
+    mmgr_line_put_right(platform_line_out(), "frame", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "holds", 14u);
+    mmgr_line_put(platform_line_out(), "   ");
+    mmgr_line_put_right(platform_line_out(), "frame", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "holds", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
     for (unsigned frame = 1u; frame <= 16u; frame += 1u)
     {
-        printf("    %6u %13.6f", frame, rates[frame]);
+        mmgr_line_put(platform_line_out(), "    ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(frame), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(rates[frame]), 6u, 13u, EMBED_FALSE);
         if ((frame + 16u) < 32u)
         {
-            printf("   %6u %13.6f", frame + 16u, rates[frame + 16u]);
+            mmgr_line_put(platform_line_out(), "   ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(frame + 16u), 6u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(rates[frame + 16u]), 6u, 13u, EMBED_FALSE);
         }
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
     }
-    printf("\n    strongest frame: %u at %.6f\n", *best_frame, best);
+    mmgr_line_put(platform_line_out(), "\n    strongest frame: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(*best_frame), 1u);
+    mmgr_line_put(platform_line_out(), " at ");
+    mmgr_line_fixed(platform_line_out(), (double)(best), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
     return best;
 }
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  Riding the rotating frame\n");
-    printf("================================================================\n");
-    printf("\n  Treat rotr not as an operation on the data but as the field turning under\n");
-    printf("  the observer. Sit in the turning frame and rotr is the identity. The question\n");
-    printf("  is what the rest of the construction costs once expressed there, and whether\n");
-    printf("  any of the thirty-two available frames is cheaper than the others.\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Riding the rotating frame\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Treat rotr not as an operation on the data but as the field turning under\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the observer. Sit in the turning frame and rotr is the identity. The question\n");
+    mmgr_line_put(platform_line_out(),
+                  "  is what the rest of the construction costs once expressed there, and whether\n");
+    mmgr_line_put(platform_line_out(), "  any of the thirty-two available frames is cheaper than the others.\n");
 
     unsigned best_addition_frame = 0u;
     const double best_addition = sweep_addition_frames(&best_addition_frame);
 
-    printf("\n================================================================\n");
-    printf("  2. Every frame, one full round\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Every frame, one full round\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     unsigned best_open_frame = 0u;
     unsigned best_real_frame = 0u;
     const double best_open = sweep_round_frames(false, &best_open_frame);
     const double best_real = sweep_round_frames(true, &best_real_frame);
 
-    printf("\n================================================================\n");
-    printf("  3. Riding the strongest frame, round by round\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. Riding the strongest frame, round by round\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     if (best_open <= 0.0)
     {
-        printf("\n  No frame survives even one round without constants, so there is nothing\n");
-        printf("  to ride and section 3 does not apply.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  No frame survives even one round without constants, so there is nothing\n");
+        mmgr_line_put(platform_line_out(), "  to ride and section 3 does not apply.\n");
     }
     else
     {
-        printf("\n  The sweep picked frame %u, not a frame chosen by hand. Ride it and count\n", best_open_frame);
-        printf("  how far the relation holds, constants removed so the ride is given every\n");
-        printf("  advantage the construction allows.\n");
+        mmgr_line_put(platform_line_out(), "\n  The sweep picked frame ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(best_open_frame), 1u);
+        mmgr_line_put(platform_line_out(), ", not a frame chosen by hand. Ride it and count\n");
+        mmgr_line_put(platform_line_out(),
+                      "  how far the relation holds, constants removed so the ride is given every\n");
+        mmgr_line_put(platform_line_out(), "  advantage the construction allows.\n");
 
         TableDraw generator;
         table_draw_seeded(&generator, 4242u);
         const unsigned trials = 2000000u;
 
-        printf("\n  %8s %16s %18s\n", "rounds", "holds", "predicted p^n");
-        printf("  %8s %16s %18s\n", "--------", "----------------", "------------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "holds", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "predicted p^n", 18u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------------", 18u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         const unsigned listed_rounds[] = {1u, 2u, 3u, 4u, 5u, 6u};
         for (unsigned rounds : listed_rounds)
@@ -286,11 +361,11 @@ int main()
             unsigned held = 0u;
             for (unsigned trial = 0u; trial < trials; trial += 1u)
             {
-                uint32_t plain[8];
-                uint32_t turned[8];
+                embed_u32 plain[8];
+                embed_u32 turned[8];
                 for (unsigned slot = 0u; slot < 8u; slot += 1u)
                 {
-                    const uint32_t word = table_draw_next(&generator);
+                    const embed_u32 word = table_draw_next(&generator);
                     plain[slot] = word;
                     turned[slot] = rotate_right(word, best_open_frame);
                 }
@@ -298,7 +373,7 @@ int main()
                 bool matches = true;
                 for (unsigned round = 0u; round < rounds; round += 1u)
                 {
-                    const uint32_t word = table_draw_next(&generator);
+                    const embed_u32 word = table_draw_next(&generator);
                     run_round(plain, round, word, false);
                     run_round(turned, round, rotate_right(word, best_open_frame), false);
                 }
@@ -312,22 +387,45 @@ int main()
                 held += matches ? 1u : 0u;
             }
 
-            printf("  %8u %15.6f%% %17.6f%%\n", rounds, 100.0 * (double)held / (double)trials,
-                   100.0 * pow(best_open, (double)rounds));
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(100.0 * (double)held / (double)trials), 6u, 15u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "% ");
+            mmgr_line_fixed(platform_line_out(), (double)(100.0 * arith_pow(best_open, (double)rounds)), 6u, 17u,
+                            EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "%\n");
         }
 
-        printf("\n  Extrapolating the measured per-round rate to the depth a header hash\n");
-        printf("  actually runs:\n");
-        printf("    per round      : %.6f\n", best_open);
-        printf("    over 64 rounds : %.3e\n", pow(best_open, 64.0));
-        printf("    over 128       : %.3e\n", pow(best_open, 128.0));
-        printf("    brute force    : %.3e   (2^-256)\n", pow(2.0, -256.0));
-        printf("\n  And with the constants present, which is the real function, the strongest\n");
-        printf("  frame holds at %.6f per round.\n", best_real);
+        mmgr_line_put(platform_line_out(),
+                      "\n  Extrapolating the measured per-round rate to the depth a header hash\n");
+        mmgr_line_put(platform_line_out(), "  actually runs:\n");
+        mmgr_line_put(platform_line_out(), "    per round      : ");
+        mmgr_line_fixed(platform_line_out(), (double)(best_open), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    over 64 rounds : ");
+        mmgr_line_exponent(platform_line_out(), (double)(arith_pow(best_open, 64.0)), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    over 128       : ");
+        mmgr_line_exponent(platform_line_out(), (double)(arith_pow(best_open, 128.0)), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "    brute force    : ");
+        mmgr_line_exponent(platform_line_out(), (double)(arith_pow(2.0, -256.0)), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "   (2^-256)\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  And with the constants present, which is the real function, the strongest\n");
+        mmgr_line_put(platform_line_out(), "  frame holds at ");
+        mmgr_line_fixed(platform_line_out(), (double)(best_real), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " per round.\n");
     }
 
-    printf("\n  best addition frame %u at %.6f, best round frame %u\n", best_addition_frame, best_addition,
-           best_open_frame);
-    printf("\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  best addition frame ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(best_addition_frame), 1u);
+    mmgr_line_put(platform_line_out(), " at ");
+    mmgr_line_fixed(platform_line_out(), (double)(best_addition), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ", best round frame ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(best_open_frame), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
     return 0;
 }

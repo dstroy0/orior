@@ -26,15 +26,17 @@
  *       reported the same thing for both would measure neither.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_load_limit.h"
 #include "bench_seed.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -46,7 +48,7 @@ const unsigned BINS = 65536u;
 const unsigned DEEPEST = 10u;
 
 /** @brief The standard's round constants. */
-const uint32_t ROUND_CONSTANT[64] = {
+const embed_u32 ROUND_CONSTANT[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -72,32 +74,32 @@ enum Language
 };
 
 /** @brief Rotates a word right. */
-uint32_t turn_right(uint32_t value, unsigned distance)
+embed_u32 turn_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
 }
 
 /** @brief The high mix function of the round. */
-uint32_t mix_high(uint32_t value)
+embed_u32 mix_high(embed_u32 value)
 {
     return turn_right(value, 6u) ^ turn_right(value, 11u) ^ turn_right(value, 25u);
 }
 
 /** @brief The low mix function of the round. */
-uint32_t mix_low(uint32_t value)
+embed_u32 mix_low(embed_u32 value)
 {
     return turn_right(value, 2u) ^ turn_right(value, 13u) ^ turn_right(value, 22u);
 }
 
 /** @brief The round's choice function. */
-uint32_t choose(uint32_t control, uint32_t when_set, uint32_t when_clear)
+embed_u32 choose(embed_u32 control, embed_u32 when_set, embed_u32 when_clear)
 {
     return when_clear ^ (control & (when_set ^ when_clear));
 }
 
 /** @brief The round's majority function. */
-uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 majority(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (left & middle) | (right & (left ^ middle));
 }
@@ -114,10 +116,10 @@ uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
  *       language, and not on the shape. A control that also changed the structure would not say
  *       which of the two differences it answers.
  */
-void step(uint32_t *state, Machine machine, unsigned round, uint32_t schedule_word)
+void step(embed_u32 *state, Machine machine, unsigned round, embed_u32 schedule_word)
 {
-    uint32_t carry_one = 0u;
-    uint32_t carry_two = 0u;
+    embed_u32 carry_one = 0u;
+    embed_u32 carry_two = 0u;
 
     if (machine == MACHINE_XOR_ONLY)
     {
@@ -195,17 +197,17 @@ const char *machine_name(Machine machine)
 double grip_bits(Machine machine, Language language, unsigned rounds, unsigned draws, TableDraw *generator)
 {
     // the count of each bin. The table is static for its size, and each call clears it. One call runs at a time
-    static uint32_t counts[BINS];
+    static embed_u32 counts[BINS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = sizeof(counts), .val = 0);
 
     // One fixed input difference for the whole run, placed on the word a round reads first.
-    const uint32_t difference = table_draw_next(generator) | 1u;
+    const embed_u32 difference = table_draw_next(generator) | 1u;
 
     for (unsigned draw = 0u; draw < draws; draw += 1u)
     {
-        uint32_t left[8];
-        uint32_t right[8];
-        uint32_t words[DEEPEST];
+        embed_u32 left[8];
+        embed_u32 right[8];
+        embed_u32 words[DEEPEST];
 
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
@@ -232,7 +234,7 @@ double grip_bits(Machine machine, Language language, unsigned rounds, unsigned d
             step(right, machine, at, words[at]);
         }
 
-        const uint32_t seen = (language == LANGUAGE_XOR) ? (right[0] ^ left[0]) : (right[0] - left[0]);
+        const embed_u32 seen = (language == LANGUAGE_XOR) ? (right[0] ^ left[0]) : (right[0] - left[0]);
         counts[seen & (BINS - 1u)] += 1u;
     }
 
@@ -247,40 +249,69 @@ double grip_bits(Machine machine, Language language, unsigned rounds, unsigned d
 
     // Sixteen bits is flat. Anything above zero is grip the language still has.
     const double flat = 16.0;
-    return (rate > 0.0L) ? (flat + log2((double)rate)) : 0.0;
+    return (rate > 0.0L) ? (flat + (arith_log((double)rate) / arith_log(2.0))) : 0.0;
 }
 
 } // namespace
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
     bench_lower_priority();
 
-    const unsigned draws = (argc > 1) ? (unsigned)atoi(argv[1]) : 300000u;
+    const unsigned draws =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 300000u;
 
-    printf("================================================================\n");
-    printf("  The two languages, measured against each other\n");
-    printf("================================================================\n");
-    printf("\n  SHA-256 is built on two module structures that are not bases for each other.\n");
-    printf("  Exclusive-or and rotation are linear over GF(2)^32. Addition is linear over the\n");
-    printf("  integers modulo 2^32. The round alternates between them, and that is the trick.\n");
-    printf("\n  This workbook has searched each language separately and exhaustively. H35\n");
-    printf("  walked all 4,294,967,295 Walsh masks, every GF(2)-linear direction there is.\n");
-    printf("  H37 swept the Fourier view over 32 units and 12 scales. Two complete\n");
-    printf("  dictionaries, for two languages the function is not written in.\n");
-    printf("\n  Each language has a native difference: exclusive-or for one, subtraction for\n");
-    printf("  the other. How fast the function destroys each is how fast that language loses\n");
-    printf("  grip, and the gap between the two rates is the translation cost in rounds.\n");
-    printf("\n  Grip is bits by which the output difference falls short of flat over a\n");
-    printf("  sixteen-bit window. Zero is no grip at all. Pairs per cell: %u.\n", draws);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The two languages, measured against each other\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  SHA-256 is built on two module structures that are not bases for each other.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  Exclusive-or and rotation are linear over GF(2)^32. Addition is linear over the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  integers modulo 2^32. The round alternates between them, and that is the trick.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  This workbook has searched each language separately and exhaustively. H35\n");
+    mmgr_line_put(platform_line_out(),
+                  "  walked all 4,294,967,295 Walsh masks, every GF(2)-linear direction there is.\n");
+    mmgr_line_put(platform_line_out(), "  H37 swept the Fourier view over 32 units and 12 scales. Two complete\n");
+    mmgr_line_put(platform_line_out(), "  dictionaries, for two languages the function is not written in.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Each language has a native difference: exclusive-or for one, subtraction for\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the other. How fast the function destroys each is how fast that language loses\n");
+    mmgr_line_put(platform_line_out(),
+                  "  grip, and the gap between the two rates is the translation cost in rounds.\n");
+    mmgr_line_put(platform_line_out(), "\n  Grip is bits by which the output difference falls short of flat over a\n");
+    mmgr_line_put(platform_line_out(), "  sixteen-bit window. Zero is no grip at all. Pairs per cell: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(draws), 1u);
+    mmgr_line_put(platform_line_out(), ".\n");
 
     const Machine machines[3] = {MACHINE_SHA, MACHINE_XOR_ONLY, MACHINE_ADD_ONLY};
 
     for (unsigned which = 0u; which < 3u; which += 1u)
     {
-        printf("\n  %s\n", machine_name(machines[which]));
-        printf("\n  %8s %16s %16s %14s\n", "rounds", "xor grip", "add grip", "which leads");
-        printf("  %8s %16s %16s %14s\n", "--------", "----------------", "----------------", "--------------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put(platform_line_out(), machine_name(machines[which]));
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "xor grip", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "add grip", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "which leads", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         for (unsigned rounds = 1u; rounds <= DEEPEST; rounds += 1u)
         {
@@ -298,23 +329,39 @@ int main(int argc, char **argv)
                 leader = (by_xor > (by_add + 0.05)) ? "xor" : ((by_add > (by_xor + 0.05)) ? "add" : "level");
             }
 
-            printf("  %8u %16.4f %16.4f %14s\n", rounds, by_xor, by_add, leader);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(by_xor), 4u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(by_add), 4u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), leader, 14u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 
-    printf("\n================================================================\n");
-    printf("  Reading it\n");
-    printf("================================================================\n");
-    printf("\n  The two controls have to fail in opposite directions, and that is the whole\n");
-    printf("  reason they are here. A machine built only from exclusive-or carries an\n");
-    printf("  exclusive-or difference through every round untouched, so its xor column must\n");
-    printf("  stay at sixteen bits forever while its add column collapses. A machine built\n");
-    printf("  only from addition must do exactly the reverse. If both columns behave the\n");
-    printf("  same way on both controls, this instrument is measuring neither language and\n");
-    printf("  the SHA rows mean nothing.\n");
-    printf("\n  On the real round, the gap between the two columns at a given depth is what\n");
-    printf("  the alternation costs. Where one language holds on longer than the other, that\n");
-    printf("  is the language the function is closer to being written in, and the round it\n");
-    printf("  stops holding is where that closeness runs out.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Reading it\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The two controls have to fail in opposite directions, and that is the whole\n");
+    mmgr_line_put(platform_line_out(), "  reason they are here. A machine built only from exclusive-or carries an\n");
+    mmgr_line_put(platform_line_out(),
+                  "  exclusive-or difference through every round untouched, so its xor column must\n");
+    mmgr_line_put(platform_line_out(),
+                  "  stay at sixteen bits forever while its add column collapses. A machine built\n");
+    mmgr_line_put(platform_line_out(),
+                  "  only from addition must do exactly the reverse. If both columns behave the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  same way on both controls, this instrument is measuring neither language and\n");
+    mmgr_line_put(platform_line_out(), "  the SHA rows mean nothing.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  On the real round, the gap between the two columns at a given depth is what\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the alternation costs. Where one language holds on longer than the other, that\n");
+    mmgr_line_put(platform_line_out(),
+                  "  is the language the function is closer to being written in, and the round it\n");
+    mmgr_line_put(platform_line_out(), "  stops holding is where that closeness runs out.\n");
     return 0;
 }

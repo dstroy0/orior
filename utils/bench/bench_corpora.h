@@ -3,8 +3,7 @@
 #ifndef BENCH_CORPORA_H
 #define BENCH_CORPORA_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 
 typedef enum
 {
@@ -13,11 +12,11 @@ typedef enum
     CORPUS_PERIODIC = 2
 } CorpusType;
 
-void bench_build_bytes(uint8_t *bytes, size_t length, CorpusType type, uint64_t seed);
+void bench_build_bytes(embed_u8 *bytes, size_t length, CorpusType type, embed_u64 seed);
 
 const char *bench_corpus_name(CorpusType type);
 
-double bench_collision_entropy(const uint8_t *corpus, size_t length, size_t *distinct);
+double bench_collision_entropy(const embed_u8 *corpus, size_t length, size_t *distinct);
 
 typedef struct
 {
@@ -27,7 +26,7 @@ typedef struct
     double margin;
 } BenchPeriod;
 
-BenchPeriod bench_recover_period(const uint8_t *corpus, size_t length);
+BenchPeriod bench_recover_period(const embed_u8 *corpus, size_t length);
 
 #define BENCH_LONGEST_LAG 64u
 

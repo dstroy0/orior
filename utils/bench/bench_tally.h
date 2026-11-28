@@ -14,14 +14,13 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 
 /** @brief One value and how often it appears. */
 typedef struct
 {
-    uint32_t value;
-    uint32_t count;
+    embed_u32 value;
+    embed_u32 count;
 } BenchTallyRun;
 
 /**
@@ -33,8 +32,8 @@ typedef struct
  */
 static inline int bench_tally_order(const void *left, const void *right)
 {
-    const uint32_t one = *(const uint32_t *)left;
-    const uint32_t other = *(const uint32_t *)right;
+    const embed_u32 one = *(const embed_u32 *)left;
+    const embed_u32 other = *(const embed_u32 *)right;
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
@@ -45,9 +44,9 @@ static inline int bench_tally_order(const void *left, const void *right)
  * @param[in]     scratch Room for `count` values, which the sort writes [BORROWS].
  * @param[in]     count   The count of values.
  */
-static inline void bench_tally_sorted(uint32_t *values, uint32_t *scratch, size_t count)
+static inline void bench_tally_sorted(embed_u32 *values, embed_u32 *scratch, size_t count)
 {
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = sizeof(uint32_t), .scratch = scratch,
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = sizeof(embed_u32), .scratch = scratch,
                      .count = count, .order = bench_tally_order);
 }
 
@@ -59,7 +58,7 @@ static inline void bench_tally_sorted(uint32_t *values, uint32_t *scratch, size_
  * @param[in,out] at     The place of the run, below `count`; past the run on return.
  * @return               The run's value and its count.
  */
-static inline BenchTallyRun bench_tally_run(const uint32_t *values, size_t count, size_t *at)
+static inline BenchTallyRun bench_tally_run(const embed_u32 *values, size_t count, size_t *at)
 {
     const size_t first = *at;
     size_t end = first + 1u;
@@ -69,7 +68,7 @@ static inline BenchTallyRun bench_tally_run(const uint32_t *values, size_t count
     }
     *at = end;
     // Explicit cast narrows the length of a run, at most the count of values, below 2^32 at each call site
-    const BenchTallyRun run = {values[first], (uint32_t)(end - first)};
+    const BenchTallyRun run = {values[first], (embed_u32)(end - first)};
     return run;
 }
 

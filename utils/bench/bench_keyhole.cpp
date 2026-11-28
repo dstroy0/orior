@@ -16,15 +16,17 @@
  *       fair coin. If the construction gives anything away, it gives it away here.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "bench_hex.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "cuda_miner.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -40,9 +42,9 @@ const char *const HEADER_HEX =
  * @param[in] bytes Four bytes [BORROWS].
  * @return          The schedule word.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /** @brief The worst departure found across a set of counters, in standard errors. */
@@ -63,7 +65,7 @@ struct WorstBit
 WorstBit worst_departure(const unsigned long long *counts, double samples)
 {
     // Under a fair coin the count of ones has standard error sqrt(N)/2.
-    const double standard_error = sqrt(samples) / 2.0;
+    const double standard_error = arith_root(samples) / 2.0;
     WorstBit worst = {0u, 0.0, 0.0};
 
     for (unsigned position = 0u; position < 256u; position += 1u)
@@ -71,7 +73,7 @@ WorstBit worst_departure(const unsigned long long *counts, double samples)
         const double deviation = (double)counts[position] - (samples / 2.0);
         const double score = (standard_error > 0.0) ? (deviation / standard_error) : 0.0;
 
-        if (fabs(score) > fabs(worst.score))
+        if (arith_abs(score) > arith_abs(worst.score))
         {
             worst.position = position;
             worst.score = score;
@@ -83,25 +85,27 @@ WorstBit worst_departure(const unsigned long long *counts, double samples)
 
 } // namespace
 
-int main(int argument_count, char **arguments)
+int program_main(int argument_count, char **arguments)
 {
     // Default to 2^32, the whole nonce space for one header. Override for a quicker pass.
     unsigned long long wanted = 4294967296ull;
     if (argument_count > 1)
     {
-        wanted = strtoull(arguments[1], nullptr, 10);
+        wanted = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[1], .base = 10u);
     }
 
     char device_text[256];
     const int multiprocessors = cuda_miner_device_report(device_text, sizeof(device_text));
 
-    printf("================================================================\n");
-    printf("  Keyhole scan\n");
-    printf("  device: %s\n", device_text);
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Keyhole scan\n");
+    mmgr_line_put(platform_line_out(), "  device: ");
+    mmgr_line_put(platform_line_out(), device_text);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     if (multiprocessors == 0)
     {
-        printf("\nNo CUDA device.\n");
+        mmgr_line_put(platform_line_out(), "\nNo CUDA device.\n");
         return 1;
     }
 
@@ -121,37 +125,43 @@ int main(int argument_count, char **arguments)
     CudaMinerContext *const context = cuda_miner_create(16u);
     if (context == nullptr)
     {
-        printf("\nCould not allocate device buffers.\n");
+        mmgr_line_put(platform_line_out(), "\nCould not allocate device buffers.\n");
         return 1;
     }
 
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  1. Deep survey. Is any digest bit not a fair coin?\n");
-    printf("================================================================\n");
-    printf("\n  target sample: %llu digests\n", wanted);
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Deep survey. Is any digest bit not a fair coin?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  target sample: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(wanted), 1u);
+    mmgr_line_put(platform_line_out(), " digests\n");
 
     CudaSurvey survey;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &survey, .bytes = sizeof(survey), .val = 0);
 
-    const uint32_t chunk = 1u << 28;
+    const embed_u32 chunk = 1u << 28;
     auto started = embed_clock_ns();
     unsigned long long done = 0u;
 
     while (done < wanted)
     {
         const unsigned long long remaining = wanted - done;
-        const uint32_t take = (remaining < (unsigned long long)chunk) ? (uint32_t)remaining : chunk;
+        const embed_u32 take = (remaining < (unsigned long long)chunk) ? (embed_u32)remaining : chunk;
 
-        if (cuda_miner_survey(context, &parameters, (uint32_t)done, take, &survey) == 0)
+        if (cuda_miner_survey(context, &parameters, (embed_u32)done, take, &survey) == 0)
         {
-            printf("  survey launch failed\n");
+            mmgr_line_put(platform_line_out(), "  survey launch failed\n");
             cuda_miner_destroy(context);
             return 1;
         }
         done += take;
-        printf("\r  %llu of %llu ...", done, wanted);
-        fflush(stdout);
+        mmgr_line_put(platform_line_out(), "\r  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(done), 1u);
+        mmgr_line_put(platform_line_out(), " of ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(wanted), 1u);
+        mmgr_line_put(platform_line_out(), " ...");
+        platform_line_flushed();
     }
     auto finished = embed_clock_ns();
     const double survey_seconds = ((double)(finished - started) / 1.0e9);
@@ -159,46 +169,85 @@ int main(int argument_count, char **arguments)
     const double samples = (double)survey.nonces_evaluated;
     const WorstBit worst = worst_departure(survey.bit_one_count, samples);
 
-    printf("\r  %llu digests in %.1f s (%.2f GH/s)          \n", (unsigned long long)survey.nonces_evaluated,
-           survey_seconds, (survey_seconds > 0.0) ? (samples / survey_seconds / 1.0e9) : 0.0);
-    printf("\n  worst bit position   : %u\n", worst.position);
-    printf("  its bias             : %+.3e\n", worst.bias);
-    printf("  in standard errors   : %+.2f\n", worst.score);
-    printf("  expected worst of 256: about 3.0\n");
-    printf("  detection floor now  : %.3e at four sigma\n", 4.0 / (2.0 * sqrt(samples)));
-    printf("\n  verdict: %s\n", (fabs(worst.score) < 5.0) ? "no digest bit departs from a fair coin"
-                                                          : "A BIT DEPARTS. Investigate this position.");
+    mmgr_line_put(platform_line_out(), "\r  ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)survey.nonces_evaluated), 1u);
+    mmgr_line_put(platform_line_out(), " digests in ");
+    mmgr_line_fixed(platform_line_out(), (double)(survey_seconds), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s (");
+    mmgr_line_fixed(platform_line_out(), (double)((survey_seconds > 0.0) ? (samples / survey_seconds / 1.0e9) : 0.0),
+                    2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " GH/s)          \n");
+    mmgr_line_put(platform_line_out(), "\n  worst bit position   : ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(worst.position), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  its bias             : ");
+    mmgr_line_exponent(platform_line_out(), (double)(worst.bias), 3u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  in standard errors   : ");
+    mmgr_line_fixed(platform_line_out(), (double)(worst.score), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  expected worst of 256: about 3.0\n");
+    mmgr_line_put(platform_line_out(), "  detection floor now  : ");
+    mmgr_line_exponent(platform_line_out(), (double)(4.0 / (2.0 * arith_root(samples))), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " at four sigma\n");
+    mmgr_line_put(platform_line_out(), "\n  verdict: ");
+    mmgr_line_put(platform_line_out(), (arith_abs(worst.score) < 5.0) ? "no digest bit departs from a fair coin"
+                                                                      : "A BIT DEPARTS. Investigate this position.");
+    mmgr_line_put(platform_line_out(), "\n");
 
     // The leading-zero counts are the anchor rate, and they price the filter directly.
-    printf("\n  Anchor survivors against the section 2.5 prediction:\n");
-    printf("  %8s %18s %18s %10s\n", "k bits", "predicted", "measured", "ratio");
+    mmgr_line_put(platform_line_out(), "\n  Anchor survivors against the section 2.5 prediction:\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "k bits", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "predicted", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "measured", 18u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "ratio", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
     const unsigned listed_width[] = {8u, 16u, 24u, 32u};
     for (unsigned width : listed_width)
     {
-        const double predicted = samples / pow(2.0, (double)width);
+        const double predicted = samples / arith_pow(2.0, (double)width);
         const double measured = (double)survey.leading_zero_count[width];
-        printf("  %8u %18.1f %18.0f %10.5f\n", width, predicted, measured,
-               (predicted > 0.0) ? (measured / predicted) : 0.0);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(width), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(predicted), 1u, 18u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(measured), 0u, 18u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((predicted > 0.0) ? (measured / predicted) : 0.0), 5u, 10u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  2. Keyhole scan. Salt the nonce, watch every output bit.\n");
-    printf("================================================================\n");
-    printf("\n  For each salt, the difference at each of 256 output bits should be a fair\n");
-    printf("  coin. A keyhole is a position where it is not.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Keyhole scan. Salt the nonce, watch every output bit.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  For each salt, the difference at each of 256 output bits should be a fair\n");
+    mmgr_line_put(platform_line_out(), "  coin. A keyhole is a position where it is not.\n");
 
     // A flagged row gets a new test here, and not a report. Pass a salt and a sample size to run
     // that one salt deep. A real bias grows as the square root of the sample, and an artifact of
     // multiple comparisons regresses. No noise floor stops this convergence.
     if (argument_count > 3)
     {
-        const uint32_t confirm_salt = (uint32_t)strtoul(arguments[2], nullptr, 16);
-        const unsigned long long confirm_total = strtoull(arguments[3], nullptr, 10);
+        const embed_u32 confirm_salt =
+            (embed_u32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .base = 16u);
+        const unsigned long long confirm_total =
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[3], .base = 10u);
 
-        printf("\n================================================================\n");
-        printf("  Confirmation run: salt 0x%08x over %llu pairs\n", confirm_salt, confirm_total);
-        printf("================================================================\n");
+        mmgr_line_put(platform_line_out(), "\n================================================================\n");
+        mmgr_line_put(platform_line_out(), "  Confirmation run: salt 0x");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(confirm_salt), 8u);
+        mmgr_line_put(platform_line_out(), " over ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(confirm_total), 1u);
+        mmgr_line_put(platform_line_out(), " pairs\n");
+        mmgr_line_put(platform_line_out(), "================================================================\n");
 
         unsigned long long counts[256] = {0u};
         unsigned long long seen = 0u;
@@ -206,40 +255,55 @@ int main(int argument_count, char **arguments)
         while (seen < confirm_total)
         {
             const unsigned long long remaining = confirm_total - seen;
-            const uint32_t take = (remaining < (unsigned long long)chunk) ? (uint32_t)remaining : chunk;
+            const embed_u32 take = (remaining < (unsigned long long)chunk) ? (embed_u32)remaining : chunk;
 
-            if (cuda_miner_keyhole(context, &parameters, (uint32_t)seen, take, confirm_salt, counts) == 0)
+            if (cuda_miner_keyhole(context, &parameters, (embed_u32)seen, take, confirm_salt, counts) == 0)
             {
-                printf("  launch failed\n");
+                mmgr_line_put(platform_line_out(), "  launch failed\n");
                 cuda_miner_destroy(context);
                 return 1;
             }
             seen += take;
-            printf("\r  %llu of %llu ...", seen, confirm_total);
-            fflush(stdout);
+            mmgr_line_put(platform_line_out(), "\r  ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(seen), 1u);
+            mmgr_line_put(platform_line_out(), " of ");
+            mmgr_line_decimal(platform_line_out(), (embed_u64)(confirm_total), 1u);
+            mmgr_line_put(platform_line_out(), " ...");
+            platform_line_flushed();
         }
 
         const WorstBit confirmed = worst_departure(counts, (double)seen);
-        printf("\r  %llu pairs                              \n", seen);
-        printf("\n  worst bit position : %u\n", confirmed.position);
-        printf("  its bias           : %+.4e\n", confirmed.bias);
-        printf("  in standard errors : %+.2f\n", confirmed.score);
-        printf("  four sigma here is : %.4e\n", 4.0 / (2.0 * sqrt((double)seen)));
+        mmgr_line_put(platform_line_out(), "\r  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(seen), 1u);
+        mmgr_line_put(platform_line_out(), " pairs                              \n");
+        mmgr_line_put(platform_line_out(), "\n  worst bit position : ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(confirmed.position), 1u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  its bias           : ");
+        mmgr_line_exponent(platform_line_out(), (double)(confirmed.bias), 4u, 0u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  in standard errors : ");
+        mmgr_line_fixed(platform_line_out(), (double)(confirmed.score), 2u, 0u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  four sigma here is : ");
+        mmgr_line_exponent(platform_line_out(), (double)(4.0 / (2.0 * arith_root((double)seen))), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
 
-        printf("\n  A bias that was real at the smaller sample grows as sqrt(N): the sigma\n");
-        printf("  should rise by the square root of the sample ratio. One that was an\n");
-        printf("  artifact of testing 3840 positions at once falls back toward zero.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A bias that was real at the smaller sample grows as sqrt(N): the sigma\n");
+        mmgr_line_put(platform_line_out(), "  should rise by the square root of the sample ratio. One that was an\n");
+        mmgr_line_put(platform_line_out(), "  artifact of testing 3840 positions at once falls back toward zero.\n");
 
         cuda_miner_destroy(context);
         return 0;
     }
 
-    const uint32_t keyhole_sample = 1u << 26;
+    const embed_u32 keyhole_sample = 1u << 26;
 
     /** @brief A salt to try, and why it is worth a try. */
     struct Salt
     {
-        uint32_t value;
+        embed_u32 value;
         const char *reason;
     };
 
@@ -264,51 +328,100 @@ int main(int argument_count, char **arguments)
         {0xFFFFFFFFu, "every bit"},
     };
 
-    printf("\n  %12s %10s %14s %10s %-9s %s\n", "salt", "worst bit", "bias", "sigma", "verdict", "why this salt");
-    printf("  %12s %10s %14s %10s %-9s %s\n", "------------", "----------", "--------------", "----------", "---------",
-           "-------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "salt", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "worst bit", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "bias", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "sigma", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_columns(platform_line_out(), "verdict", 9u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "why this salt");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_columns(platform_line_out(), "---------", 9u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "-------------");
+    mmgr_line_put(platform_line_out(), "\n");
 
     double overall_worst = 0.0;
-    uint32_t overall_salt = 0u;
+    embed_u32 overall_salt = 0u;
 
     for (const Salt &entry : salts)
     {
-        const uint32_t salt = entry.value;
+        const embed_u32 salt = entry.value;
         unsigned long long difference_counts[256] = {0u};
 
         if (cuda_miner_keyhole(context, &parameters, 0u, keyhole_sample, salt, difference_counts) == 0)
         {
-            printf("  keyhole launch failed for salt %08x\n", salt);
+            mmgr_line_put(platform_line_out(), "  keyhole launch failed for salt ");
+            mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(salt), 8u);
+            mmgr_line_put(platform_line_out(), "\n");
             continue;
         }
 
         const WorstBit found = worst_departure(difference_counts, (double)keyhole_sample);
-        if (fabs(found.score) > fabs(overall_worst))
+        if (arith_abs(found.score) > arith_abs(overall_worst))
         {
             overall_worst = found.score;
             overall_salt = salt;
         }
-        printf("    0x%08x %10u %+14.3e %+10.2f %-9s %s\n", salt, found.position, found.bias, found.score,
-               (fabs(found.score) < 5.0) ? "closed" : "KEYHOLE", entry.reason);
+        mmgr_line_put(platform_line_out(), "    0x");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(salt), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(found.position), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_exponent(platform_line_out(), (double)(found.bias), 3u, 14u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(found.score), 2u, 10u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_columns(platform_line_out(), (arith_abs(found.score) < 5.0) ? "closed" : "KEYHOLE", 9u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put(platform_line_out(), entry.reason);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     const unsigned salt_count = (unsigned)(sizeof(salts) / sizeof(salts[0]));
     const unsigned tests = salt_count * 256u;
-    printf("\n  Each row is %u pairs, a four sigma bias is %.3e.\n", keyhole_sample,
-           4.0 / (2.0 * sqrt((double)keyhole_sample)));
-    printf("  Largest departure anywhere: salt 0x%08x at %+.2f sigma.\n", overall_salt, overall_worst);
-    printf("\n  That is %u salts times 256 positions, %u tests. The expected worst by chance\n", salt_count, tests);
-    printf("  alone over that many is near %.1f sigma, so the table is read against that\n",
-           sqrt(2.0 * log((double)tests)));
-    printf("  and not against zero. Calling a 3 sigma result a keyhole here would be\n");
-    printf("  finding structure in the multiple comparisons instead of in the function.\n");
+    mmgr_line_put(platform_line_out(), "\n  Each row is ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(keyhole_sample), 1u);
+    mmgr_line_put(platform_line_out(), " pairs, a four sigma bias is ");
+    mmgr_line_exponent(platform_line_out(), (double)(4.0 / (2.0 * arith_root((double)keyhole_sample))), 3u, 0u,
+                       EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), ".\n");
+    mmgr_line_put(platform_line_out(), "  Largest departure anywhere: salt 0x");
+    mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(overall_salt), 8u);
+    mmgr_line_put(platform_line_out(), " at ");
+    mmgr_line_fixed(platform_line_out(), (double)(overall_worst), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), " sigma.\n");
+    mmgr_line_put(platform_line_out(), "\n  That is ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(salt_count), 1u);
+    mmgr_line_put(platform_line_out(), " salts times 256 positions, ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(tests), 1u);
+    mmgr_line_put(platform_line_out(), " tests. The expected worst by chance\n");
+    mmgr_line_put(platform_line_out(), "  alone over that many is near ");
+    mmgr_line_fixed(platform_line_out(), (double)(arith_root(2.0 * arith_log((double)tests))), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " sigma, so the table is read against that\n");
+    mmgr_line_put(platform_line_out(), "  and not against zero. Calling a 3 sigma result a keyhole here would be\n");
+    mmgr_line_put(platform_line_out(), "  finding structure in the multiple comparisons instead of in the function.\n");
 
     cuda_miner_destroy(context);
 
     finished = embed_clock_ns();
-    printf("\n================================================================\n");
-    printf("  There is no noise floor under any of these numbers. They are\n");
-    printf("  sampling limits, and they move with more samples.\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  There is no noise floor under any of these numbers. They are\n");
+    mmgr_line_put(platform_line_out(), "  sampling limits, and they move with more samples.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return 0;
 }

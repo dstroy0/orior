@@ -22,12 +22,14 @@
  *          three has nothing to read.
  */
 
+#include "../../includes/platform/platform.h"
 #include "bench_depth_score.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "verba_scribo/verba_linea.h"
 
 #include <cuda_runtime.h>
 
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -36,7 +38,7 @@ namespace
 const unsigned MOST_WORDS = 16u;
 
 /** @brief The standard's round constants. */
-__constant__ uint32_t d_constant[64] = {
+__constant__ embed_u32 d_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -47,17 +49,17 @@ __constant__ uint32_t d_constant[64] = {
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
 /** @brief The stream the other depth benches draw from. */
-__device__ __forceinline__ uint64_t splitmix(uint64_t &state)
+__device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 {
     state += 0x9e3779b97f4a7c15ull;
-    uint64_t mixed = state;
+    embed_u64 mixed = state;
     mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
 }
 
 /** @brief Rotates right by the standard's rule. */
-__device__ __forceinline__ uint32_t turn(uint32_t value, unsigned by)
+__device__ __forceinline__ embed_u32 turn(embed_u32 value, unsigned by)
 {
     return (value >> by) | (value << (32u - by));
 }
@@ -77,16 +79,16 @@ __device__ __forceinline__ uint32_t turn(uint32_t value, unsigned by)
  *       walk the length of that half before it reaches the tail. The bench measures how long that
  *       takes.
  */
-__device__ __forceinline__ void wide_step(uint32_t *state, unsigned round, uint32_t word, unsigned count)
+__device__ __forceinline__ void wide_step(embed_u32 *state, unsigned round, embed_u32 word, unsigned count)
 {
     const unsigned half = count / 2u;
 
-    const uint32_t mix_high = turn(state[half], 6u) ^ turn(state[half], 11u) ^ turn(state[half], 25u);
-    const uint32_t choose = state[half + 2u] ^ (state[half] & (state[half + 1u] ^ state[half + 2u]));
-    const uint32_t carry_one = state[count - 1u] + mix_high + choose + d_constant[round & 63u] + word;
+    const embed_u32 mix_high = turn(state[half], 6u) ^ turn(state[half], 11u) ^ turn(state[half], 25u);
+    const embed_u32 choose = state[half + 2u] ^ (state[half] & (state[half + 1u] ^ state[half + 2u]));
+    const embed_u32 carry_one = state[count - 1u] + mix_high + choose + d_constant[round & 63u] + word;
 
-    const uint32_t mix_low = turn(state[0], 2u) ^ turn(state[0], 13u) ^ turn(state[0], 22u);
-    const uint32_t majority = (state[0] & state[1]) | (state[2] & (state[0] ^ state[1]));
+    const embed_u32 mix_low = turn(state[0], 2u) ^ turn(state[0], 13u) ^ turn(state[0], 22u);
+    const embed_u32 majority = (state[0] & state[1]) | (state[2] & (state[0] ^ state[1]));
 
     for (unsigned at = count - 1u; at > 0u; at -= 1u)
     {
@@ -111,10 +113,10 @@ __device__ __forceinline__ void wide_step(uint32_t *state, unsigned round, uint3
  * @param[in,out] sums    Room for MOST_WORDS accumulators [BORROWS].
  * @param[in,out] counted How many pairs the walk covered [BORROWS].
  */
-__global__ void wide_walk(uint64_t trials, uint64_t seed, unsigned count, unsigned rounds, unsigned long long *sums,
+__global__ void wide_walk(embed_u64 trials, embed_u64 seed, unsigned count, unsigned rounds, unsigned long long *sums,
                           unsigned long long *counted)
 {
-    const uint64_t stride = (uint64_t)gridDim.x * blockDim.x;
+    const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
     unsigned long long local[MOST_WORDS];
     for (unsigned slot = 0u; slot < MOST_WORDS; slot += 1u)
     {
@@ -122,25 +124,25 @@ __global__ void wide_walk(uint64_t trials, uint64_t seed, unsigned count, unsign
     }
     unsigned long long seen = 0u;
 
-    for (uint64_t at = (uint64_t)blockIdx.x * blockDim.x + threadIdx.x; at < trials; at += stride)
+    for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < trials; at += stride)
     {
-        uint64_t generator = seed + (at * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dull);
 
-        uint32_t words[32];
+        embed_u32 words[32];
         for (unsigned slot = 0u; slot < 32u; slot += 1u)
         {
-            words[slot] = (uint32_t)splitmix(generator);
+            words[slot] = (embed_u32)splitmix(generator);
         }
 
-        uint32_t left[MOST_WORDS];
-        uint32_t right[MOST_WORDS];
+        embed_u32 left[MOST_WORDS];
+        embed_u32 right[MOST_WORDS];
         for (unsigned slot = 0u; slot < count; slot += 1u)
         {
-            left[slot] = (uint32_t)splitmix(generator);
+            left[slot] = (embed_u32)splitmix(generator);
             right[slot] = left[slot];
         }
 
-        const unsigned where = (unsigned)(splitmix(generator) % (uint64_t)(count * 32u));
+        const unsigned where = (unsigned)(splitmix(generator) % (embed_u64)(count * 32u));
         right[where / 32u] ^= (1u << (where % 32u));
 
         for (unsigned turn_at = 0u; turn_at < rounds; turn_at += 1u)
@@ -165,32 +167,60 @@ __global__ void wide_walk(uint64_t trials, uint64_t seed, unsigned count, unsign
 
 } // namespace
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
-    const unsigned trial_bits = (argc > 1) ? (unsigned)atoi(argv[1]) : 24u;
-    const uint64_t trials = (uint64_t)1u << trial_bits;
+    const unsigned trial_bits =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 24u;
+    const embed_u64 trials = (embed_u64)1u << trial_bits;
 
-    printf("================================================================\n");
-    printf("  The wall against how many words are on the chain\n");
-    printf("================================================================\n");
-    printf("\n  bench_narrow found the wall at nine or ten rounds at every width from four\n");
-    printf("  bits to thirty-two, which is evidence the wall belongs to the chain instead of\n");
-    printf("  to the word - and not proof, because that sweep holds eight words at every\n");
-    printf("  width. This varies the count and holds everything else at the standard's.\n");
-    printf("\n  The prediction can fail. If the wall is the chain emptying it sits at the word\n");
-    printf("  count plus a constant, and SHA-256's eight words walling at ten fixes that\n");
-    printf("  constant at two: six words should wall at eight, sixteen at eighteen. A wall\n");
-    printf("  that stays near ten instead belongs to the mixing functions.\n");
-    printf("\n  Pairs per cell: 2^%u. Eight words is SHA-256 itself, not a model of it.\n", trial_bits);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The wall against how many words are on the chain\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  bench_narrow found the wall at nine or ten rounds at every width from four\n");
+    mmgr_line_put(platform_line_out(),
+                  "  bits to thirty-two, which is evidence the wall belongs to the chain instead of\n");
+    mmgr_line_put(platform_line_out(),
+                  "  to the word - and not proof, because that sweep holds eight words at every\n");
+    mmgr_line_put(platform_line_out(), "  width. This varies the count and holds everything else at the standard's.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The prediction can fail. If the wall is the chain emptying it sits at the word\n");
+    mmgr_line_put(platform_line_out(),
+                  "  count plus a constant, and SHA-256's eight words walling at ten fixes that\n");
+    mmgr_line_put(platform_line_out(),
+                  "  constant at two: six words should wall at eight, sixteen at eighteen. A wall\n");
+    mmgr_line_put(platform_line_out(), "  that stays near ten instead belongs to the mixing functions.\n");
+    mmgr_line_put(platform_line_out(), "\n  Pairs per cell: 2^");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(trial_bits), 1u);
+    mmgr_line_put(platform_line_out(), ". Eight words is SHA-256 itself, not a model of it.\n");
 
     unsigned long long *device_sums = nullptr;
     unsigned long long *device_counted = nullptr;
     cudaMalloc((void **)&device_sums, MOST_WORDS * sizeof(unsigned long long));
     cudaMalloc((void **)&device_counted, sizeof(unsigned long long));
 
-    printf("\n  %8s %12s %12s %12s %14s\n", "words", "wall", "predicted", "error", "which");
-    printf("  %8s %12s %12s %12s %14s\n", "--------", "------------", "------------", "------------",
-                "--------------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "words", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "wall", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "predicted", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "error", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "which", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     const unsigned COUNTS = 6u;
     const unsigned count_of[COUNTS] = {6u, 8u, 10u, 12u, 14u, 16u};
@@ -243,7 +273,28 @@ int main(int argc, char **argv)
             note =
                 (wall == 10u) ? "  <- SHA-256, matches bench_depth" : "  <- SHA-256, DOES NOT MATCH bench_depth's 10";
         }
-        printf("  %8u %12u %12u %+12d %14s%s\n", count, wall, predicted, error, verdict, note);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(count), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(wall), 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(predicted), 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        {
+            char piece_1[64];
+            VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
+            if ((embed_i64)(int)(error) >= 0)
+            {
+                mmgr_line_ch(&piece_1_line, '+');
+            }
+            mmgr_line_decimal_signed(&piece_1_line, (embed_i64)(int)(error));
+            (void)mmgr_line_finish(&piece_1_line);
+            mmgr_line_put_right(platform_line_out(), piece_1, 12u);
+        }
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), verdict, 14u);
+        mmgr_line_put(platform_line_out(), note);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -261,22 +312,44 @@ int main(int argc, char **argv)
     // depth of each position, and not the largest across positions. If the decomposition holds,
     // position k dies about m + k rounds in, and the deepest position reproduces the whole wall.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Where the plus two comes from\n");
-    printf("================================================================\n");
-    printf("\n  Only slot zero and slot half are mixed by the round. Every other slot is a copy\n");
-    printf("  of the one above it, which transports a difference without touching it, so the\n");
-    printf("  tail holds what slot zero made count-1 rounds ago. That predicts the wall is a\n");
-    printf("  mixing depth plus a transport delay, and count + 2 puts the mixing depth at 3.\n");
-    printf("\n  Each slot's own death depth, instead of the largest across slots.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Where the plus two comes from\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Only slot zero and slot half are mixed by the round. Every other slot is a copy\n");
+    mmgr_line_put(platform_line_out(),
+                  "  of the one above it, which transports a difference without touching it, so the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  tail holds what slot zero made count-1 rounds ago. That predicts the wall is a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  mixing depth plus a transport delay, and count + 2 puts the mixing depth at 3.\n");
+    mmgr_line_put(platform_line_out(), "\n  Each slot's own death depth, instead of the largest across slots.\n");
 
     for (unsigned which = 0u; which < COUNTS; which += 1u)
     {
         const unsigned count = count_of[which];
 
-        printf("\n  %u words\n", count);
-        printf("\n  %8s %12s %14s %10s\n", "slot", "dies at", "predicted 3+k", "role");
-        printf("  %8s %12s %14s %10s\n", "--------", "------------", "--------------", "----------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(count), 1u);
+        mmgr_line_put(platform_line_out(), " words\n");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "slot", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "dies at", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "predicted 3+k", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "role", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "--------", 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "------------", 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         unsigned deepest_slot = 0u;
         unsigned per_slot[MOST_WORDS];
@@ -316,9 +389,21 @@ int main(int argc, char **argv)
             {
                 role = "mixed e";
             }
-            printf("  %8u %12u %14u %10s\n", slot, dies, 3u + slot, role);
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(slot), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(dies), 12u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(3u + slot), 14u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_put_right(platform_line_out(), role, 10u);
+            mmgr_line_put(platform_line_out(), "\n");
         }
-        printf("\n  deepest slot dies at %u, and the whole-chain wall is %u\n", deepest_slot, count + 2u);
+        mmgr_line_put(platform_line_out(), "\n  deepest slot dies at ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(deepest_slot), 1u);
+        mmgr_line_put(platform_line_out(), ", and the whole-chain wall is ");
+        mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(count + 2u), 1u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         // Each half reads as its own chain, because both are chains of copies below one mixed head.
         // The offsets differ, and the difference between them is the asymmetry. Word a takes T1 plus
@@ -350,23 +435,36 @@ int main(int argc, char **argv)
         {
             const double a_law = a_offset / (double)a_seen;
             const double e_law = e_offset / (double)e_seen;
-            printf("  a half reads slot + %.2f, e half reads slot + %.2f, apart by %.2f\n", a_law, e_law,
-                        a_law - e_law);
+            mmgr_line_put(platform_line_out(), "  a half reads slot + ");
+            mmgr_line_fixed(platform_line_out(), (double)(a_law), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), ", e half reads slot + ");
+            mmgr_line_fixed(platform_line_out(), (double)(e_law), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), ", apart by ");
+            mmgr_line_fixed(platform_line_out(), (double)(a_law - e_law), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 
-    printf("\n  A slot column reading three plus its index is the decomposition holding: a\n");
-    printf("  mixing depth of three at the two mixed slots, and one round of transport per\n");
-    printf("  copy below them. The plus two is then 3 minus 1, and it is a property of the\n");
-    printf("  round function instead of of the chain, which is why it did not move when the\n");
-    printf("  word count did.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A slot column reading three plus its index is the decomposition holding: a\n");
+    mmgr_line_put(platform_line_out(),
+                  "  mixing depth of three at the two mixed slots, and one round of transport per\n");
+    mmgr_line_put(platform_line_out(),
+                  "  copy below them. The plus two is then 3 minus 1, and it is a property of the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  round function instead of of the chain, which is why it did not move when the\n");
+    mmgr_line_put(platform_line_out(), "  word count did.\n");
 
     cudaFree(device_sums);
     cudaFree(device_counted);
 
-    printf("\n  A chain column throughout is the wall belonging to the shift chain, and it\n");
-    printf("  makes the width sweep's agreement a consequence instead of a coincidence. A\n");
-    printf("  mixing column is the opposite finding: the wall would then be a property of the\n");
-    printf("  rotation and choice functions and would have to be explained by them instead.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A chain column throughout is the wall belonging to the shift chain, and it\n");
+    mmgr_line_put(platform_line_out(),
+                  "  makes the width sweep's agreement a consequence instead of a coincidence. A\n");
+    mmgr_line_put(platform_line_out(),
+                  "  mixing column is the opposite finding: the wall would then be a property of the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  rotation and choice functions and would have to be explained by them instead.\n");
     return 0;
 }

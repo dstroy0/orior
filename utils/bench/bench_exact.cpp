@@ -20,13 +20,14 @@
  *       formula at large ones. A closed form without a check is a guess with better typography.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -46,15 +47,21 @@ void check(const char *name, bool passed, const char *detail = "")
     g_checks_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [PASS] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
     }
     else
     {
         g_checks_failed += 1;
-        printf("  [FAIL] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [FAIL] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
         if (detail[0] != '\0')
         {
-            printf("         %s\n", detail);
+            mmgr_line_put(platform_line_out(), "         ");
+            mmgr_line_put(platform_line_out(), detail);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 }
@@ -67,7 +74,7 @@ void check(const char *name, bool passed, const char *detail = "")
  * @param[in] right  Third operand.
  * @return           Bits set where all three agree.
  */
-uint32_t all_agree(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 all_agree(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (~(left ^ middle)) & (~(left ^ right));
 }
@@ -82,17 +89,17 @@ uint32_t all_agree(uint32_t left, uint32_t middle, uint32_t right)
  * @return          The probability, exactly. Zero where the differential is impossible.
  * @note Lipmaa and Moriai, FSE 2001. Constant time, no sampling, exact at any width.
  */
-double addition_differential(uint32_t alpha, uint32_t beta, uint32_t gamma, unsigned width)
+double addition_differential(embed_u32 alpha, embed_u32 beta, embed_u32 gamma, unsigned width)
 {
-    const uint32_t mask = (width >= 32u) ? 0xFFFFFFFFu : ((1u << width) - 1u);
+    const embed_u32 mask = (width >= 32u) ? 0xFFFFFFFFu : ((1u << width) - 1u);
 
     alpha &= mask;
     beta &= mask;
     gamma &= mask;
 
     // Possible exactly when the shifted triple agrees wherever the unshifted one disagrees.
-    const uint32_t agree_shifted = all_agree(alpha << 1, beta << 1, gamma << 1) & mask;
-    const uint32_t residue = (alpha ^ beta ^ gamma ^ (beta << 1)) & mask;
+    const embed_u32 agree_shifted = all_agree(alpha << 1, beta << 1, gamma << 1) & mask;
+    const embed_u32 residue = (alpha ^ beta ^ gamma ^ (beta << 1)) & mask;
 
     if ((agree_shifted & residue) != 0u)
     {
@@ -100,11 +107,11 @@ double addition_differential(uint32_t alpha, uint32_t beta, uint32_t gamma, unsi
     }
 
     // Weight counts positions below the top where the triple does not all agree.
-    const uint32_t below_top = mask >> 1;
-    const uint32_t disagreeing = (~all_agree(alpha, beta, gamma)) & below_top;
+    const embed_u32 below_top = mask >> 1;
+    const embed_u32 disagreeing = (~all_agree(alpha, beta, gamma)) & below_top;
     const unsigned weight = (unsigned)__builtin_popcount(disagreeing);
 
-    return pow(2.0, -(double)weight);
+    return arith_pow(2.0, -(double)weight);
 }
 
 /**
@@ -116,18 +123,18 @@ double addition_differential(uint32_t alpha, uint32_t beta, uint32_t gamma, unsi
  * @param[in] width Word width in bits, small enough to enumerate.
  * @return          The probability, counted instead of computed.
  */
-double addition_differential_counted(uint32_t alpha, uint32_t beta, uint32_t gamma, unsigned width)
+double addition_differential_counted(embed_u32 alpha, embed_u32 beta, embed_u32 gamma, unsigned width)
 {
-    const uint32_t span = 1u << width;
-    const uint32_t mask = span - 1u;
-    uint64_t hits = 0u;
+    const embed_u32 span = 1u << width;
+    const embed_u32 mask = span - 1u;
+    embed_u64 hits = 0u;
 
-    for (uint32_t left = 0u; left < span; left += 1u)
+    for (embed_u32 left = 0u; left < span; left += 1u)
     {
-        for (uint32_t right = 0u; right < span; right += 1u)
+        for (embed_u32 right = 0u; right < span; right += 1u)
         {
-            const uint32_t plain = (left + right) & mask;
-            const uint32_t moved = ((left ^ alpha) + (right ^ beta)) & mask;
+            const embed_u32 plain = (left + right) & mask;
+            const embed_u32 moved = ((left ^ alpha) + (right ^ beta)) & mask;
 
             if (((plain ^ moved) & mask) == (gamma & mask))
             {
@@ -140,42 +147,46 @@ double addition_differential_counted(uint32_t alpha, uint32_t beta, uint32_t gam
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  Exact differentials: removing the sampling floor entirely\n");
-    printf("================================================================\n");
-    printf("\n  Every earlier measurement here was bounded by its sample. bench_canary could\n");
-    printf("  not tell two strategies apart because both sat at two occurrences in four\n");
-    printf("  hundred thousand, which describes the sample and not the function.\n");
-    printf("\n  That floor is not physical. These are closed forms over a finite ring, a\n");
-    printf("  probability of 2^-60 reads exactly as well as one of 2^-2.\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Exact differentials: removing the sampling floor entirely\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Every earlier measurement here was bounded by its sample. bench_canary could\n");
+    mmgr_line_put(platform_line_out(), "  not tell two strategies apart because both sat at two occurrences in four\n");
+    mmgr_line_put(platform_line_out(), "  hundred thousand, which describes the sample and not the function.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  That floor is not physical. These are closed forms over a finite ring, a\n");
+    mmgr_line_put(platform_line_out(), "  probability of 2^-60 reads exactly as well as one of 2^-2.\n");
 
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  1. The closed form against exhaustive enumeration\n");
-    printf("================================================================\n");
-    printf("\n  Checked before it is trusted. Every triple at width 6 and 8, counted by\n");
-    printf("  brute force and compared against the formula.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. The closed form against exhaustive enumeration\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  Checked before it is trusted. Every triple at width 6 and 8, counted by\n");
+    mmgr_line_put(platform_line_out(), "  brute force and compared against the formula.\n");
 
     const unsigned listed_width[] = {4u, 6u, 8u};
     for (unsigned width : listed_width)
     {
-        const uint32_t span = 1u << width;
+        const embed_u32 span = 1u << width;
         bool matched = true;
         double worst = 0.0;
 
-        for (uint32_t alpha = 0u; alpha < span; alpha += 1u)
+        for (embed_u32 alpha = 0u; alpha < span; alpha += 1u)
         {
-            for (uint32_t beta = 0u; beta < span; beta += 1u)
+            for (embed_u32 beta = 0u; beta < span; beta += 1u)
             {
-                for (uint32_t gamma = 0u; gamma < span; gamma += 1u)
+                for (embed_u32 gamma = 0u; gamma < span; gamma += 1u)
                 {
                     const double formula = addition_differential(alpha, beta, gamma, width);
                     const double counted = addition_differential_counted(alpha, beta, gamma, width);
 
-                    worst = bench_max(worst, fabs(formula - counted));
-                    if (fabs(formula - counted) > 1e-12)
+                    worst = bench_max(worst, arith_abs(formula - counted));
+                    if (arith_abs(formula - counted) > 1e-12)
                     {
                         matched = false;
                     }
@@ -184,27 +195,57 @@ int main()
         }
         char name[64];
         char detail[64];
-        snprintf(name, sizeof(name), "closed form equals enumeration at width %u", width);
-        snprintf(detail, sizeof(detail), "worst difference %f", worst);
+        {
+            VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&text_line, "closed form equals enumeration at width ");
+            mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(width), 1u);
+            (void)mmgr_line_finish(&text_line);
+        }
+        {
+            VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+            mmgr_line_put(&text_line, "worst difference ");
+            mmgr_line_fixed(&text_line, (double)(worst), 6u, 0u, EMBED_FALSE);
+            (void)mmgr_line_finish(&text_line);
+        }
         check(name, matched, detail);
     }
 
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  2. What the floor was hiding\n");
-    printf("================================================================\n");
-    printf("\n  bench_canary read every round past zero as 2/400000 = 5.0e-06. Here are exact\n");
-    printf("  values in that range and far below it, at the full 32-bit width.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. What the floor was hiding\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  bench_canary read every round past zero as 2/400000 = 5.0e-06. Here are exact\n");
+    mmgr_line_put(platform_line_out(), "  values in that range and far below it, at the full 32-bit width.\n");
 
-    printf("\n  %12s %12s %12s %22s %10s\n", "alpha", "beta", "gamma", "exact probability", "log2");
-    printf("  %12s %12s %12s %22s %10s\n", "------------", "------------", "------------", "----------------------",
-           "----------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "alpha", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "beta", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "gamma", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "exact probability", 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "log2", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------------", 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     const struct
     {
-        uint32_t alpha;
-        uint32_t beta;
-        uint32_t gamma;
+        embed_u32 alpha;
+        embed_u32 beta;
+        embed_u32 gamma;
     } cases[] = {
         {0x00000001u, 0x00000000u, 0x00000001u}, {0x00000001u, 0x00000001u, 0x00000000u},
         {0x00000003u, 0x00000001u, 0x00000002u}, {0x0000000Fu, 0x0000000Fu, 0x00000000u},
@@ -216,40 +257,71 @@ int main()
     for (const auto &entry : cases)
     {
         const double probability = addition_differential(entry.alpha, entry.beta, entry.gamma, 32u);
-        printf("  0x%010x 0x%010x 0x%010x %22.10e %10.2f\n", entry.alpha, entry.beta, entry.gamma, probability,
-               (probability > 0.0) ? log2(probability) : -1000.0);
+        mmgr_line_put(platform_line_out(), "  0x");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(entry.alpha), 10u);
+        mmgr_line_put(platform_line_out(), " 0x");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(entry.beta), 10u);
+        mmgr_line_put(platform_line_out(), " 0x");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(entry.gamma), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_exponent(platform_line_out(), (double)(probability), 10u, 22u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(),
+                        (double)((probability > 0.0) ? (arith_log(probability) / arith_log(2.0)) : -1000.0), 2u, 10u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  The row at 2^-30 is a probability no sample of four hundred thousand could\n");
-    printf("  ever have seen, and it is exact here. That is the whole difference: the floor\n");
-    printf("  was a property of how the question was being asked.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The row at 2^-30 is a probability no sample of four hundred thousand could\n");
+    mmgr_line_put(platform_line_out(),
+                  "  ever have seen, and it is exact here. That is the whole difference: the floor\n");
+    mmgr_line_put(platform_line_out(), "  was a property of how the question was being asked.\n");
 
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  3. The best differential, found exactly instead of sampled\n");
-    printf("================================================================\n");
-    printf("\n  For a fixed input pair, search all output differences for the most probable\n");
-    printf("  one. Sampling would need runs proportional to one over the probability; this\n");
-    printf("  is a closed form evaluated on candidates.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. The best differential, found exactly instead of sampled\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  For a fixed input pair, search all output differences for the most probable\n");
+    mmgr_line_put(platform_line_out(),
+                  "  one. Sampling would need runs proportional to one over the probability; this\n");
+    mmgr_line_put(platform_line_out(), "  is a closed form evaluated on candidates.\n");
 
-    printf("\n  %14s %14s %22s %10s\n", "alpha", "beta", "best gamma probability", "log2");
-    printf("  %14s %14s %22s %10s\n", "--------------", "--------------", "----------------------", "----------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "alpha", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "beta", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "best gamma probability", 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "log2", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------------", 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
     for (unsigned trial = 0u; trial < 8u; trial += 1u)
     {
-        const uint32_t alpha = (trial == 0u) ? 1u : (table_draw_next(&generator) & 0x0000FFFFu);
-        const uint32_t beta = (trial == 0u) ? 0u : (table_draw_next(&generator) & 0x0000FFFFu);
+        const embed_u32 alpha = (trial == 0u) ? 1u : (table_draw_next(&generator) & 0x0000FFFFu);
+        const embed_u32 beta = (trial == 0u) ? 0u : (table_draw_next(&generator) & 0x0000FFFFu);
 
         // The optimal output difference for addition is alpha xor beta, which the formula prices
         // exactly. The bench checks candidates around it. Thus the claim is a measurement, and not an
         // assumption.
         double best = 0.0;
-        uint32_t best_gamma = 0u;
-        for (uint32_t offset = 0u; offset < 64u; offset += 1u)
+        embed_u32 best_gamma = 0u;
+        for (embed_u32 offset = 0u; offset < 64u; offset += 1u)
         {
-            const uint32_t gamma = (alpha ^ beta) ^ offset;
+            const embed_u32 gamma = (alpha ^ beta) ^ offset;
             const double probability = addition_differential(alpha, beta, gamma, 32u);
             if (probability > best)
             {
@@ -257,30 +329,71 @@ int main()
                 best_gamma = gamma;
             }
         }
-        printf("  0x%012x 0x%012x %22.10e %10.2f\n", alpha, beta, best, (best > 0.0) ? log2(best) : -1000.0);
+        mmgr_line_put(platform_line_out(), "  0x");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(alpha), 12u);
+        mmgr_line_put(platform_line_out(), " 0x");
+        mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(beta), 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_exponent(platform_line_out(), (double)(best), 10u, 22u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((best > 0.0) ? (arith_log(best) / arith_log(2.0)) : -1000.0), 2u,
+                        10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
         (void)best_gamma;
     }
 
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  4. Where exactness stops helping\n");
-    printf("================================================================\n");
-    printf("\n  The closed form is exact for one addition. Chaining it across rounds assumes\n");
-    printf("  the additions are independent, which is the Markov-cipher assumption, and that\n");
-    printf("  is a structural claim instead of a precision one. Exact numbers composed under\n");
-    printf("  a false assumption give a precise answer to a different question.\n");
-    printf("\n  So test it. Two chained additions, z = (x + y) + w. Predict by multiplying two\n");
-    printf("  exact single-addition probabilities, then count the composed differential by\n");
-    printf("  enumerating every input at a width small enough to enumerate.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  4. Where exactness stops helping\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The closed form is exact for one addition. Chaining it across rounds assumes\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the additions are independent, which is the Markov-cipher assumption, and that\n");
+    mmgr_line_put(platform_line_out(),
+                  "  is a structural claim instead of a precision one. Exact numbers composed under\n");
+    mmgr_line_put(platform_line_out(), "  a false assumption give a precise answer to a different question.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  So test it. Two chained additions, z = (x + y) + w. Predict by multiplying two\n");
+    mmgr_line_put(platform_line_out(),
+                  "  exact single-addition probabilities, then count the composed differential by\n");
+    mmgr_line_put(platform_line_out(), "  enumerating every input at a width small enough to enumerate.\n");
 
     {
         const unsigned width = 8u;
-        const uint32_t span = 1u << width;
-        const uint32_t mask = span - 1u;
+        const embed_u32 span = 1u << width;
+        const embed_u32 mask = span - 1u;
 
-        printf("\n  %10s %10s %10s %10s %16s %16s %10s\n", "da", "db", "dw", "dz", "product", "enumerated", "ratio");
-        printf("  %10s %10s %10s %10s %16s %16s %10s\n", "----------", "----------", "----------", "----------",
-               "----------------", "----------------", "----------");
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_right(platform_line_out(), "da", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "db", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "dw", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "dz", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "product", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "enumerated", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "ratio", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), "----------", 10u);
+        mmgr_line_put(platform_line_out(), "\n");
 
         TableDraw chain_generator;
         table_draw_seeded(&chain_generator, 4242u);
@@ -289,29 +402,29 @@ int main()
 
         for (unsigned trial = 0u; trial < 10u; trial += 1u)
         {
-            const uint32_t da = (trial == 0u) ? 1u : (table_draw_next(&chain_generator) & mask);
-            const uint32_t db = (trial == 0u) ? 0u : (table_draw_next(&chain_generator) & mask);
-            const uint32_t dw = (trial == 0u) ? 1u : (table_draw_next(&chain_generator) & mask);
+            const embed_u32 da = (trial == 0u) ? 1u : (table_draw_next(&chain_generator) & mask);
+            const embed_u32 db = (trial == 0u) ? 0u : (table_draw_next(&chain_generator) & mask);
+            const embed_u32 dw = (trial == 0u) ? 1u : (table_draw_next(&chain_generator) & mask);
 
             // The intermediate difference the chain passes through, and the final one.
-            const uint32_t intermediate = (da ^ db);
-            const uint32_t dz = (intermediate ^ dw);
+            const embed_u32 intermediate = (da ^ db);
+            const embed_u32 dz = (intermediate ^ dw);
 
             const double first = addition_differential(da, db, intermediate, width);
             const double second = addition_differential(intermediate, dw, dz, width);
             const double predicted = first * second;
 
             // Enumerate every input triple and count how often the composed difference lands.
-            uint64_t hits = 0u;
-            uint64_t total = 0u;
-            for (uint32_t x = 0u; x < span; x += 1u)
+            embed_u64 hits = 0u;
+            embed_u64 total = 0u;
+            for (embed_u32 x = 0u; x < span; x += 1u)
             {
-                for (uint32_t y = 0u; y < span; y += 1u)
+                for (embed_u32 y = 0u; y < span; y += 1u)
                 {
-                    for (uint32_t w = 0u; w < span; w += 1u)
+                    for (embed_u32 w = 0u; w < span; w += 1u)
                     {
-                        const uint32_t plain = (((x + y) & mask) + w) & mask;
-                        const uint32_t moved = ((((x ^ da) + (y ^ db)) & mask) + (w ^ dw)) & mask;
+                        const embed_u32 plain = (((x + y) & mask) + w) & mask;
+                        const embed_u32 moved = ((((x ^ da) + (y ^ db)) & mask) + (w ^ dw)) & mask;
 
                         total += 1u;
                         if (((plain ^ moved) & mask) == dz)
@@ -329,34 +442,69 @@ int main()
                 worst_ratio_low = bench_min(worst_ratio_low, ratio);
                 worst_ratio_high = bench_max(worst_ratio_high, ratio);
             }
-            printf("  0x%08x 0x%08x 0x%08x 0x%08x %16.8e %16.8e %10.4f\n", da, db, dw, dz, predicted, enumerated,
-                   ratio);
+            mmgr_line_put(platform_line_out(), "  0x");
+            mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(da), 8u);
+            mmgr_line_put(platform_line_out(), " 0x");
+            mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(db), 8u);
+            mmgr_line_put(platform_line_out(), " 0x");
+            mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(dw), 8u);
+            mmgr_line_put(platform_line_out(), " 0x");
+            mmgr_line_hex(platform_line_out(), (embed_u64)(unsigned)(dz), 8u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_exponent(platform_line_out(), (double)(predicted), 8u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_exponent(platform_line_out(), (double)(enumerated), 8u, 16u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(ratio), 4u, 10u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), "\n");
         }
 
-        printf("\n  ratio range across these cases: %.4f to %.4f\n", worst_ratio_low, worst_ratio_high);
+        mmgr_line_put(platform_line_out(), "\n  ratio range across these cases: ");
+        mmgr_line_fixed(platform_line_out(), (double)(worst_ratio_low), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " to ");
+        mmgr_line_fixed(platform_line_out(), (double)(worst_ratio_high), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
         char detail[96];
-        snprintf(detail, sizeof(detail), "ratio ranged %f to %f", worst_ratio_low, worst_ratio_high);
+        {
+            VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+            mmgr_line_put(&text_line, "ratio ranged ");
+            mmgr_line_fixed(&text_line, (double)(worst_ratio_low), 6u, 0u, EMBED_FALSE);
+            mmgr_line_put(&text_line, " to ");
+            mmgr_line_fixed(&text_line, (double)(worst_ratio_high), 6u, 0u, EMBED_FALSE);
+            (void)mmgr_line_finish(&text_line);
+        }
         check("composing exact single-addition probabilities predicts the chain",
               (worst_ratio_low > 0.9) && (worst_ratio_high < 1.1), detail);
 
-        printf("\n  A ratio away from one is the modeling floor, and no amount of precision in\n");
-        printf("  the factors moves it. It is the independence assumption failing, which is a\n");
-        printf("  statement about the function instead of about the measurement.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\n  A ratio away from one is the modeling floor, and no amount of precision in\n");
+        mmgr_line_put(platform_line_out(),
+                      "  the factors moves it. It is the independence assumption failing, which is a\n");
+        mmgr_line_put(platform_line_out(), "  statement about the function instead of about the measurement.\n");
     }
 
-    printf("\n================================================================\n");
-    printf("  What this changes\n");
-    printf("================================================================\n");
-    printf("\n  The sampling floor was never a fact about SHA-256. It was a fact about how\n");
-    printf("  every measurement in this tree had been posed, and it silently capped what any\n");
-    printf("  of them could report. A closed form has no floor, a characteristic search\n");
-    printf("  built on this can price a trajectory at 2^-60 as readily as at 2^-6.\n");
-    printf("\n  What it does not change: the price itself. Exact arithmetic reads the numbers\n");
-    printf("  the function already had, and reading them more precisely does not make them\n");
-    printf("  larger. The 12 bit per round shortfall from H30 is now measurable instead of\n");
-    printf("  estimated, and it is still 12 bits.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  What this changes\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The sampling floor was never a fact about SHA-256. It was a fact about how\n");
+    mmgr_line_put(platform_line_out(),
+                  "  every measurement in this tree had been posed, and it silently capped what any\n");
+    mmgr_line_put(platform_line_out(), "  of them could report. A closed form has no floor, a characteristic search\n");
+    mmgr_line_put(platform_line_out(), "  built on this can price a trajectory at 2^-60 as readily as at 2^-6.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  What it does not change: the price itself. Exact arithmetic reads the numbers\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the function already had, and reading them more precisely does not make them\n");
+    mmgr_line_put(platform_line_out(),
+                  "  larger. The 12 bit per round shortfall from H30 is now measurable instead of\n");
+    mmgr_line_put(platform_line_out(), "  estimated, and it is still 12 bits.\n");
 
-    printf("\n  %d checks run, %d failed\n", g_checks_run, g_checks_failed);
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_run));
+    mmgr_line_put(platform_line_out(), " checks run, ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_failed));
+    mmgr_line_put(platform_line_out(), " failed\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return (g_checks_failed == 0) ? 0 : 1;
 }

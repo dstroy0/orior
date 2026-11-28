@@ -13,15 +13,16 @@
  *       rate. A device arm that is fast and wrong is worth less than no device arm.
  */
 
+#include "../../includes/platform/platform.h"
 #include "bench_hex.h"
 #include "bench_tally.h"
 #include "cuda_miner.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -35,7 +36,7 @@ const char *const BENCH_HEADER_HEX =
     "db8b1eb942ae710e951ed797f7affc8892b0f1fc122bc7f5d74df2b9441a42a14695";
 
 /** @brief The nonce of block 125552. */
-const uint32_t BENCH_EXPECTED_NONCE = 0x9546a142u;
+const embed_u32 BENCH_EXPECTED_NONCE = 0x9546a142u;
 
 /** @brief The genesis block header. */
 const char *const GENESIS_HEADER_HEX =
@@ -43,7 +44,7 @@ const char *const GENESIS_HEADER_HEX =
     "2c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a29ab5f49ffff001d1dac2b7c";
 
 /** @brief The nonce of the genesis block. */
-const uint32_t GENESIS_EXPECTED_NONCE = 0x7c2bac1du;
+const embed_u32 GENESIS_EXPECTED_NONCE = 0x7c2bac1du;
 
 /**
  * @brief One way to search a range. The bench checks it against the record, and then times it.
@@ -59,9 +60,10 @@ const uint32_t GENESIS_EXPECTED_NONCE = 0x7c2bac1du;
 struct BenchArm
 {
     const char *name; /**< What to print in a row. */
-    int (*scan)(CudaMinerContext *context, const CudaScanParameters *parameters, uint32_t nonce_base,
-                uint32_t nonce_count, uint32_t *found_nonces, uint32_t *found_count); /**< The entry that searches. */
-    int anchor; /**< Zero forces the anchor off. Nonzero leaves it as the target allows. */
+    int (*scan)(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                embed_u32 nonce_count, embed_u32 *found_nonces,
+                embed_u32 *found_count); /**< The entry that searches. */
+    int anchor;                          /**< Zero forces the anchor off. Nonzero leaves it as the target allows. */
 };
 
 /** @brief The arms, in the order in which each adds one gain to the last, then the free arm. */
@@ -91,10 +93,10 @@ const int BENCH_ROUNDS = 5;
  * @param[in] offset Byte offset of the field.
  * @return           The number the four bytes encode.
  */
-uint32_t header_field_value(const uint8_t *header, size_t offset)
+embed_u32 header_field_value(const embed_u8 *header, size_t offset)
 {
-    return (uint32_t)header[offset] | ((uint32_t)header[offset + 1u] << 8) | ((uint32_t)header[offset + 2u] << 16) |
-           ((uint32_t)header[offset + 3u] << 24);
+    return (embed_u32)header[offset] | ((embed_u32)header[offset + 1u] << 8) | ((embed_u32)header[offset + 2u] << 16) |
+           ((embed_u32)header[offset + 3u] << 24);
 }
 
 /**
@@ -103,9 +105,9 @@ uint32_t header_field_value(const uint8_t *header, size_t offset)
  * @param[in] bytes Four bytes [BORROWS].
  * @return          The schedule word.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /**
@@ -120,15 +122,21 @@ void report(const char *name, bool passed, const char *detail = "")
     g_tests_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [PASS] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
     }
     else
     {
         g_tests_failed += 1;
-        printf("  [FAIL] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [FAIL] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
         if (detail[0] != '\0')
         {
-            printf("         %s\n", detail);
+            mmgr_line_put(platform_line_out(), "         ");
+            mmgr_line_put(platform_line_out(), detail);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 }
@@ -142,7 +150,7 @@ const size_t REPORT_NAME_BYTES = 192u;
  * @param[out] parameters Where they land [BORROWS].
  * @param[in]  header     Eighty header bytes [BORROWS].
  */
-void parameters_from_header(CudaScanParameters *parameters, const uint8_t *header)
+void parameters_from_header(CudaScanParameters *parameters, const embed_u8 *header)
 {
     Sha256State midstate;
 
@@ -167,7 +175,7 @@ void parameters_from_header(CudaScanParameters *parameters, const uint8_t *heade
  * @param[in] expected    The nonce on the record.
  * @param[in] description What to call it.
  */
-void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, const char *header_hex, uint32_t expected,
+void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, const char *header_hex, embed_u32 expected,
                              const char *description)
 {
     const BenchHexBytes header = bench_hex_bytes(header_hex);
@@ -178,22 +186,28 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
         parameters.anchor_is_sound = 0u;
     }
 
-    const uint32_t window = 1u << 20;
-    const uint32_t base = expected - (window / 2u);
+    const embed_u32 window = 1u << 20;
+    const embed_u32 base = expected - (window / 2u);
 
-    uint32_t found_nonces[16];
-    uint32_t found_count = 0u;
+    embed_u32 found_nonces[16];
+    embed_u32 found_count = 0u;
 
     if (arm.scan(context, &parameters, base, window, found_nonces, &found_count) == 0)
     {
         char name[REPORT_NAME_BYTES];
-        snprintf(name, sizeof(name), "%s: device scan of %s", arm.name, description);
+        {
+            VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&text_line, arm.name);
+            mmgr_line_put(&text_line, ": device scan of ");
+            mmgr_line_put(&text_line, description);
+            (void)mmgr_line_finish(&text_line);
+        }
         report(name, false, "launch failed");
         return;
     }
 
     bool matched = false;
-    for (uint32_t at = 0u; at < found_count; at += 1u)
+    for (embed_u32 at = 0u; at < found_count; at += 1u)
     {
         if (found_nonces[at] == expected)
         {
@@ -202,14 +216,30 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
     }
     char name[REPORT_NAME_BYTES];
     char detail[REPORT_NAME_BYTES];
-    snprintf(name, sizeof(name), "%s: finds nonce of %s", arm.name, description);
+    {
+        VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&text_line, arm.name);
+        mmgr_line_put(&text_line, ": finds nonce of ");
+        mmgr_line_put(&text_line, description);
+        (void)mmgr_line_finish(&text_line);
+    }
     if (found_count != 0u)
     {
-        snprintf(detail, sizeof(detail), "found %u winner(s), none matching", (unsigned)found_count);
+        {
+            VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+            mmgr_line_put(&text_line, "found ");
+            mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((unsigned)found_count), 1u);
+            mmgr_line_put(&text_line, " winner(s), none matching");
+            (void)mmgr_line_finish(&text_line);
+        }
     }
     else
     {
-        snprintf(detail, sizeof(detail), "FALSE NEGATIVE: no nonce found in a window containing one");
+        {
+            VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+            mmgr_line_put(&text_line, "FALSE NEGATIVE: no nonce found in a window containing one");
+            (void)mmgr_line_finish(&text_line);
+        }
     }
     report(name, matched, detail);
 }
@@ -234,14 +264,19 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
     parameters.share_target[0] = 0x0000FFFFu;
     parameters.anchor_is_sound = 0u;
 
-    const uint32_t window = 1u << 20;
-    uint32_t found_nonces[4096];
-    uint32_t found_count = 0u;
+    const embed_u32 window = 1u << 20;
+    embed_u32 found_nonces[4096];
+    embed_u32 found_count = 0u;
 
     if (arm.scan(context, &parameters, 0u, window, found_nonces, &found_count) == 0)
     {
         char name[REPORT_NAME_BYTES];
-        snprintf(name, sizeof(name), "%s: device and CPU agree at an easy target", arm.name);
+        {
+            VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&text_line, arm.name);
+            mmgr_line_put(&text_line, ": device and CPU agree at an easy target");
+            (void)mmgr_line_finish(&text_line);
+        }
         report(name, false, "launch failed");
         return;
     }
@@ -259,9 +294,9 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
 
     // Walk the CPU arm across the same window. Collect every winner, and not only the first.
     // the winners of the CPU arm, as many at max as the device arm reports
-    uint32_t cpu_winners[4096];
+    embed_u32 cpu_winners[4096];
     size_t cpu_count = 0u;
-    uint32_t cursor = 0u;
+    embed_u32 cursor = 0u;
     while ((cursor < window) && (cpu_count < 4096u))
     {
         request.nonce_start = cursor;
@@ -278,24 +313,45 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
         cursor = result.winning_nonce + 1u;
     }
 
-    uint32_t device_winners[4096];
-    uint32_t sort_room[4096];
+    embed_u32 device_winners[4096];
+    embed_u32 sort_room[4096];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_winners, .src = found_nonces,
-               .bytes = found_count * sizeof(uint32_t));
+               .bytes = found_count * sizeof(embed_u32));
     bench_tally_sorted(device_winners, sort_room, found_count);
     bench_tally_sorted(cpu_winners, sort_room, cpu_count);
     const bool same_winners =
         (found_count == cpu_count) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_winners, .other = cpu_winners,
-                                                  .bytes = cpu_count * sizeof(uint32_t)) == 0);
+                                                  .bytes = cpu_count * sizeof(embed_u32)) == 0);
     char name[REPORT_NAME_BYTES];
     char detail[REPORT_NAME_BYTES];
 
-    snprintf(name, sizeof(name), "%s: device and CPU find the same winner count", arm.name);
-    snprintf(detail, sizeof(detail), "device %u, cpu %zu", (unsigned)found_count, cpu_count);
+    {
+        VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&text_line, arm.name);
+        mmgr_line_put(&text_line, ": device and CPU find the same winner count");
+        (void)mmgr_line_finish(&text_line);
+    }
+    {
+        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        mmgr_line_put(&text_line, "device ");
+        mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((unsigned)found_count), 1u);
+        mmgr_line_put(&text_line, ", cpu ");
+        mmgr_line_decimal(&text_line, (embed_u64)(cpu_count), 1u);
+        (void)mmgr_line_finish(&text_line);
+    }
     report(name, found_count == cpu_count, detail);
-    snprintf(name, sizeof(name), "%s: device and CPU find the same winners", arm.name);
+    {
+        VerbaLinea text_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&text_line, arm.name);
+        mmgr_line_put(&text_line, ": device and CPU find the same winners");
+        (void)mmgr_line_finish(&text_line);
+    }
     report(name, same_winners, "the two arms disagree on which nonces win");
-    printf("         (%zu winners over %u nonces at a 2^-16 target)\n", cpu_count, window);
+    mmgr_line_put(platform_line_out(), "         (");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(cpu_count), 1u);
+    mmgr_line_put(platform_line_out(), " winners over ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(window), 1u);
+    mmgr_line_put(platform_line_out(), " nonces at a 2^-16 target)\n");
 }
 
 /**
@@ -318,15 +374,15 @@ double time_arm_round(CudaMinerContext *context, const BenchArm &arm, double *ha
         parameters.anchor_is_sound = 0u;
     }
 
-    const uint32_t batch = 1u << 24;
+    const embed_u32 batch = 1u << 24;
     const int batches = 64;
-    uint32_t found_nonces[16];
-    uint32_t found_count = 0u;
+    embed_u32 found_nonces[16];
+    embed_u32 found_count = 0u;
 
     const auto started = embed_clock_ns();
     for (int index = 0; index < batches; index += 1)
     {
-        if (arm.scan(context, &parameters, (uint32_t)index * batch, batch, found_nonces, &found_count) == 0)
+        if (arm.scan(context, &parameters, (embed_u32)index * batch, batch, found_nonces, &found_count) == 0)
         {
             return -1.0;
         }
@@ -384,8 +440,17 @@ int measure_arm_rates(CudaMinerContext *context, double *medians)
                 return 0;
             }
             rates[which][round] = hashes / seconds;
-            printf("  round %d  %-22s %.0f hashes in %.4f s = %.2f MH/s\n", round + 1, BENCH_ARMS[which].name, hashes,
-                   seconds, hashes / seconds / 1.0e6);
+            mmgr_line_put(platform_line_out(), "  round ");
+            mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(round + 1));
+            mmgr_line_put(platform_line_out(), "  ");
+            mmgr_line_put_columns(platform_line_out(), BENCH_ARMS[which].name, 22u);
+            mmgr_line_put(platform_line_out(), " ");
+            mmgr_line_fixed(platform_line_out(), (double)(hashes), 0u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " hashes in ");
+            mmgr_line_fixed(platform_line_out(), (double)(seconds), 4u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " s = ");
+            mmgr_line_fixed(platform_line_out(), (double)(hashes / seconds / 1.0e6), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(platform_line_out(), " MH/s\n");
         }
     }
 
@@ -403,30 +468,34 @@ int measure_arm_rates(CudaMinerContext *context, double *medians)
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
+    (void)argc;
+    (void)argv;
     char device_text[256];
     const int multiprocessors = cuda_miner_device_report(device_text, sizeof(device_text));
 
-    printf("================================================================\n");
-    printf("  CUDA v2 arm validation and benchmark\n");
-    printf("  device: %s\n", device_text);
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  CUDA v2 arm validation and benchmark\n");
+    mmgr_line_put(platform_line_out(), "  device: ");
+    mmgr_line_put(platform_line_out(), device_text);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     if (multiprocessors == 0)
     {
-        printf("\nNo CUDA device. Nothing to test.\n");
+        mmgr_line_put(platform_line_out(), "\nNo CUDA device. Nothing to test.\n");
         return 1;
     }
 
     CudaMinerContext *const context = cuda_miner_create(4096u);
     if (context == nullptr)
     {
-        printf("\nCould not allocate device buffers.\n");
+        mmgr_line_put(platform_line_out(), "\nCould not allocate device buffers.\n");
         return 1;
     }
 
-    printf("\n[1] Recovering nonces the chain recorded, every arm\n");
+    mmgr_line_put(platform_line_out(), "\n[1] Recovering nonces the chain recorded, every arm\n");
     for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
         test_device_finds_nonce(context, BENCH_ARMS[which], GENESIS_HEADER_HEX, GENESIS_EXPECTED_NONCE,
@@ -434,7 +503,7 @@ int main()
         test_device_finds_nonce(context, BENCH_ARMS[which], BENCH_HEADER_HEX, BENCH_EXPECTED_NONCE, "block 125552");
     }
 
-    printf("\n[2] Agreement with the CPU arm, every arm\n");
+    mmgr_line_put(platform_line_out(), "\n[2] Agreement with the CPU arm, every arm\n");
     for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
         test_device_agrees_with_cpu(context, BENCH_ARMS[which]);
@@ -442,37 +511,68 @@ int main()
 
     if (g_tests_failed != 0)
     {
-        printf("\n%d of %d checks failed. Not reporting a rate for an arm that is wrong.\n", g_tests_failed,
-               g_tests_run);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_tests_failed));
+        mmgr_line_put(platform_line_out(), " of ");
+        mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_tests_run));
+        mmgr_line_put(platform_line_out(), " checks failed. Not reporting a rate for an arm that is wrong.\n");
         cuda_miner_destroy(context);
         return 1;
     }
 
-    printf("\n[3] Measured rates, %d interleaved rounds, block 125552's header\n", BENCH_ROUNDS);
+    mmgr_line_put(platform_line_out(), "\n[3] Measured rates, ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(BENCH_ROUNDS));
+    mmgr_line_put(platform_line_out(), " interleaved rounds, block 125552's header\n");
     double medians[BENCH_ARM_COUNT];
     if (measure_arm_rates(context, medians) == 0)
     {
-        printf("  a timed launch failed, so no rate is reported\n");
+        mmgr_line_put(platform_line_out(), "  a timed launch failed, so no rate is reported\n");
         cuda_miner_destroy(context);
         return 1;
     }
 
-    printf("\n[4] Medians, and what each saving buys\n");
+    mmgr_line_put(platform_line_out(), "\n[4] Medians, and what each saving buys\n");
     for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
-        printf("  %-22s %.2f MH/s\n", BENCH_ARMS[which].name, medians[which] / 1.0e6);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), BENCH_ARMS[which].name, 22u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(medians[which] / 1.0e6), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " MH/s\n");
     }
     for (size_t which = 1u; which < BENCH_ARM_COUNT; which += 1u)
     {
-        printf("  %-22s over %-22s %.2f / %.2f MH/s = %.4f\n", BENCH_ARMS[which].name, BENCH_ARMS[which - 1u].name,
-               medians[which] / 1.0e6, medians[which - 1u] / 1.0e6, medians[which] / medians[which - 1u]);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), BENCH_ARMS[which].name, 22u);
+        mmgr_line_put(platform_line_out(), " over ");
+        mmgr_line_put_columns(platform_line_out(), BENCH_ARMS[which - 1u].name, 22u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(medians[which] / 1.0e6), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " / ");
+        mmgr_line_fixed(platform_line_out(), (double)(medians[which - 1u] / 1.0e6), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " MH/s = ");
+        mmgr_line_fixed(platform_line_out(), (double)(medians[which] / medians[which - 1u]), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
-    printf("  %-22s over %-22s %.2f / %.2f MH/s = %.4f\n", BENCH_ARMS[BENCH_ARM_COUNT - 1u].name, BENCH_ARMS[0].name,
-           medians[BENCH_ARM_COUNT - 1u] / 1.0e6, medians[0] / 1.0e6, medians[BENCH_ARM_COUNT - 1u] / medians[0]);
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), BENCH_ARMS[BENCH_ARM_COUNT - 1u].name, 22u);
+    mmgr_line_put(platform_line_out(), " over ");
+    mmgr_line_put_columns(platform_line_out(), BENCH_ARMS[0].name, 22u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)(medians[BENCH_ARM_COUNT - 1u] / 1.0e6), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " / ");
+    mmgr_line_fixed(platform_line_out(), (double)(medians[0] / 1.0e6), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " MH/s = ");
+    mmgr_line_fixed(platform_line_out(), (double)(medians[BENCH_ARM_COUNT - 1u] / medians[0]), 4u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
 
-    printf("\n================================================================\n");
-    printf("  %d run, %d failed\n", g_tests_run, g_tests_failed);
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_tests_run));
+    mmgr_line_put(platform_line_out(), " run, ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_tests_failed));
+    mmgr_line_put(platform_line_out(), " failed\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     cuda_miner_destroy(context);
     return 0;

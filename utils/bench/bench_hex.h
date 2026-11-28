@@ -13,12 +13,12 @@
 #ifndef BENCH_HEX_H
 #define BENCH_HEX_H
 
+#include "../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include "embed_types.h"
 
 /** @brief The bytes of a text at max. */
 #define BENCH_HEX_BYTES_MAX 1024u
@@ -26,7 +26,7 @@
 /** @brief The bytes of a text, `count` of them. */
 typedef struct
 {
-    uint8_t at[BENCH_HEX_BYTES_MAX];
+    embed_u8 at[BENCH_HEX_BYTES_MAX];
     size_t count;
 } BenchHexBytes;
 
@@ -37,16 +37,25 @@ typedef struct
  * @param[in] digit The digit.
  * @return          Its value, 0 to 15.
  */
-static inline uint8_t bench_hex_digit(const char *hex, char digit)
+static inline embed_u8 bench_hex_digit(const char *hex, char digit)
 {
-    if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (uint8_t)digit))
+    if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (embed_u8)digit))
     {
-        fprintf(stderr, "bench_hex: '%c' in \"%s\" is not a hex digit\n", digit, hex);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "bench_hex: '");
+            mmgr_line_ch(&error_line, (char)(digit));
+            mmgr_line_put(&error_line, "' in \"");
+            mmgr_line_put(&error_line, hex);
+            mmgr_line_put(&error_line, "\" is not a hex digit\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
-    const uint8_t folded = EMBED_CALL(ascii.lower, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (uint8_t)digit);
+    const embed_u8 folded = EMBED_CALL(ascii.lower, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (embed_u8)digit);
     // Explicit cast narrows the value of a digit, below 16, to a byte
-    return (uint8_t)((folded <= (uint8_t)'9') ? (folded - (uint8_t)'0') : (folded - (uint8_t)'a' + 10u));
+    return (embed_u8)((folded <= (embed_u8)'9') ? (folded - (embed_u8)'0') : (folded - (embed_u8)'a' + 10u));
 }
 
 /**
@@ -61,15 +70,23 @@ static inline BenchHexBytes bench_hex_bytes(const char *hex)
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = ~(size_t)0);
     if ((length / 2u) > BENCH_HEX_BYTES_MAX)
     {
-        fprintf(stderr, "bench_hex: a text of %zu digits, past the %u bytes it holds at max\n", length,
-                BENCH_HEX_BYTES_MAX);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "bench_hex: a text of ");
+            mmgr_line_decimal(&error_line, (embed_u64)(length), 1u);
+            mmgr_line_put(&error_line, " digits, past the ");
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(BENCH_HEX_BYTES_MAX), 1u);
+            mmgr_line_put(&error_line, " bytes it holds at max\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     bytes.count = length / 2u;
     for (size_t at = 0u; at < bytes.count; at += 1u)
     {
         // Explicit cast joins two digits, each below 16, to one byte
-        bytes.at[at] = (uint8_t)((bench_hex_digit(hex, hex[2u * at]) << 4u) | bench_hex_digit(hex, hex[2u * at + 1u]));
+        bytes.at[at] = (embed_u8)((bench_hex_digit(hex, hex[2u * at]) << 4u) | bench_hex_digit(hex, hex[2u * at + 1u]));
     }
     return bytes;
 }

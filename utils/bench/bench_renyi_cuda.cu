@@ -21,11 +21,11 @@
  *       wrapped figures.
  */
 
+#include "../../includes/platform/platform.h"
 #include "bench_renyi_cuda.h"
+#include "verba_scribo/verba_linea.h"
 
 #include <cuda_runtime.h>
-
-#include <stdio.h>
 
 namespace
 {
@@ -43,7 +43,7 @@ const unsigned WORD_BINS = 65536u;
 const unsigned WORD_WINDOWS = 16u;
 
 /** @brief The standard's round constants. */
-__constant__ uint32_t d_round_constant[64] = {
+__constant__ embed_u32 d_round_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -54,23 +54,23 @@ __constant__ uint32_t d_round_constant[64] = {
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
 /** @brief The standard's initial chaining value. */
-__constant__ uint32_t d_initial_state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-                                            0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+__constant__ embed_u32 d_initial_state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+                                             0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
 
 /** @brief Rotates a word right. */
-__device__ __forceinline__ uint32_t rotate_right(uint32_t value, uint32_t distance)
+__device__ __forceinline__ embed_u32 rotate_right(embed_u32 value, embed_u32 distance)
 {
     return __funnelshift_r(value, value, distance);
 }
 
 /** @brief The message schedule's low spreading function. */
-__device__ __forceinline__ uint32_t spread_low(uint32_t value)
+__device__ __forceinline__ embed_u32 spread_low(embed_u32 value)
 {
     return rotate_right(value, 7u) ^ rotate_right(value, 18u) ^ (value >> 3u);
 }
 
 /** @brief The message schedule's high spreading function. */
-__device__ __forceinline__ uint32_t spread_high(uint32_t value)
+__device__ __forceinline__ embed_u32 spread_high(embed_u32 value)
 {
     return rotate_right(value, 17u) ^ rotate_right(value, 19u) ^ (value >> 10u);
 }
@@ -80,13 +80,13 @@ __device__ __forceinline__ uint32_t spread_high(uint32_t value)
                      schedule_word_)                                                                                   \
     do                                                                                                                 \
     {                                                                                                                  \
-        const uint32_t mix_high =                                                                                      \
+        const embed_u32 mix_high =                                                                                     \
             rotate_right(state_e_, 6u) ^ rotate_right(state_e_, 11u) ^ rotate_right(state_e_, 25u);                    \
-        const uint32_t choose = state_g_ ^ (state_e_ & (state_f_ ^ state_g_));                                         \
-        const uint32_t carry_one = state_h_ + mix_high + choose + d_round_constant[round_] + (schedule_word_);         \
-        const uint32_t mix_low =                                                                                       \
+        const embed_u32 choose = state_g_ ^ (state_e_ & (state_f_ ^ state_g_));                                        \
+        const embed_u32 carry_one = state_h_ + mix_high + choose + d_round_constant[round_] + (schedule_word_);        \
+        const embed_u32 mix_low =                                                                                      \
             rotate_right(state_a_, 2u) ^ rotate_right(state_a_, 13u) ^ rotate_right(state_a_, 22u);                    \
-        const uint32_t majority = (state_a_ & state_b_) | (state_c_ & (state_a_ ^ state_b_));                          \
+        const embed_u32 majority = (state_a_ & state_b_) | (state_c_ & (state_a_ ^ state_b_));                         \
         state_h_ = state_g_;                                                                                           \
         state_g_ = state_f_;                                                                                           \
         state_f_ = state_e_;                                                                                           \
@@ -98,7 +98,7 @@ __device__ __forceinline__ uint32_t spread_high(uint32_t value)
     } while (0)
 
 /** @brief Compresses one block into a chaining value in registers. */
-__device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedule)
+__device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *schedule)
 {
 #pragma unroll
     for (int slot = 16; slot < 64; slot += 1)
@@ -107,14 +107,14 @@ __device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedu
                          schedule[slot - 16];
     }
 
-    uint32_t state_a = state[0];
-    uint32_t state_b = state[1];
-    uint32_t state_c = state[2];
-    uint32_t state_d = state[3];
-    uint32_t state_e = state[4];
-    uint32_t state_f = state[5];
-    uint32_t state_g = state[6];
-    uint32_t state_h = state[7];
+    embed_u32 state_a = state[0];
+    embed_u32 state_b = state[1];
+    embed_u32 state_c = state[2];
+    embed_u32 state_d = state[3];
+    embed_u32 state_e = state[4];
+    embed_u32 state_f = state[5];
+    embed_u32 state_g = state[6];
+    embed_u32 state_h = state[7];
 
 #pragma unroll
     for (int round = 0; round < 64; round += 1)
@@ -133,10 +133,10 @@ __device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedu
 }
 
 /** @brief Advances a splitmix64 state and returns its output. */
-__device__ __forceinline__ uint64_t splitmix64(uint64_t &state)
+__device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
 {
     state += 0x9e3779b97f4a7c15ull;
-    uint64_t mixed = state;
+    embed_u64 mixed = state;
     mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
@@ -153,7 +153,8 @@ __device__ __forceinline__ uint64_t splitmix64(uint64_t &state)
  *       and the acceptance test is meaningless. Standard order: the most significant byte of state
  *       word zero first, as sha256_hash would emit.
  */
-__device__ __forceinline__ void digest_bytes(const RenyiCudaJob &job, int source, uint32_t nonce, unsigned char *digest)
+__device__ __forceinline__ void digest_bytes(const RenyiCudaJob &job, int source, embed_u32 nonce,
+                                             unsigned char *digest)
 {
     if (source == 1)
     {
@@ -180,11 +181,11 @@ __device__ __forceinline__ void digest_bytes(const RenyiCudaJob &job, int source
 
     if (source == 3)
     {
-        uint64_t state = (uint64_t)nonce;
+        embed_u64 state = (embed_u64)nonce;
 #pragma unroll
         for (int half = 0; half < 4; half += 1)
         {
-            const uint64_t drawn = splitmix64(state);
+            const embed_u64 drawn = splitmix64(state);
 #pragma unroll
             for (int byte = 0; byte < 8; byte += 1)
             {
@@ -194,8 +195,8 @@ __device__ __forceinline__ void digest_bytes(const RenyiCudaJob &job, int source
         return;
     }
 
-    uint32_t schedule[64];
-    uint32_t state[8];
+    embed_u32 schedule[64];
+    embed_u32 state[8];
 
 #pragma unroll
     for (int slot = 0; slot < 8; slot += 1)
@@ -241,13 +242,13 @@ __device__ __forceinline__ void digest_bytes(const RenyiCudaJob &job, int source
 }
 
 /** @brief Reads a field of bits from the digest, with the digest as a ring, as the host does. */
-__device__ __forceinline__ uint32_t extract_bits(const unsigned char *digest, unsigned start, unsigned width)
+__device__ __forceinline__ embed_u32 extract_bits(const unsigned char *digest, unsigned start, unsigned width)
 {
-    uint32_t value = 0u;
+    embed_u32 value = 0u;
     for (unsigned step = 0u; step < width; step += 1u)
     {
         const unsigned at = (start + step) & 255u;
-        value = (value << 1) | (uint32_t)((digest[at >> 3] >> (7u - (at & 7u))) & 1u);
+        value = (value << 1) | (embed_u32)((digest[at >> 3] >> (7u - (at & 7u))) & 1u);
     }
     return value;
 }
@@ -284,7 +285,7 @@ __device__ __forceinline__ unsigned protocol_leading_zeros(const unsigned char *
  *       sixteen-bit windows are four megabytes: the level two cache of this part. Thus their atomics
  *       stay on chip without any help from here.
  */
-__global__ void count_nonces(RenyiCudaJob job, int source, uint64_t first, uint64_t count, unsigned phase,
+__global__ void count_nonces(RenyiCudaJob job, int source, embed_u64 first, embed_u64 count, unsigned phase,
                              unsigned long long *byte_window, unsigned long long *word_window,
                              unsigned long long *leading_zero, unsigned int *wide_window)
 {
@@ -301,11 +302,11 @@ __global__ void count_nonces(RenyiCudaJob job, int source, uint64_t first, uint6
     }
     __syncthreads();
 
-    const uint64_t stride = (uint64_t)gridDim.x * blockDim.x;
-    for (uint64_t step = (uint64_t)blockIdx.x * blockDim.x + threadIdx.x; step < count; step += stride)
+    const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
+    for (embed_u64 step = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; step < count; step += stride)
     {
         unsigned char digest[32];
-        const uint32_t nonce = (uint32_t)(first + step);
+        const embed_u32 nonce = (embed_u32)(first + step);
         digest_bytes(job, source, nonce, digest);
 
         if (phase == 0u)
@@ -339,8 +340,8 @@ __global__ void count_nonces(RenyiCudaJob job, int source, uint64_t first, uint6
 
         if (wide_window != nullptr)
         {
-            const uint32_t value = ((uint32_t)digest[0] << 24) | ((uint32_t)digest[1] << 16) |
-                                   ((uint32_t)digest[2] << 8) | (uint32_t)digest[3];
+            const embed_u32 value = ((embed_u32)digest[0] << 24) | ((embed_u32)digest[1] << 16) |
+                                    ((embed_u32)digest[2] << 8) | (embed_u32)digest[3];
             // No byte atomics exist here. The counts are Poisson about one, and the largest over
             // 2^32 draws sits near fourteen. Thus a byte cannot carry into its neighbor, and an add
             // of a shifted one to the word that contains it is exact. The host checks that
@@ -369,7 +370,16 @@ __global__ void count_nonces(RenyiCudaJob job, int source, uint64_t first, uint6
 /** @brief Reports a CUDA failure once, with the call that produced it. */
 int complain(const char *what, cudaError_t status)
 {
-    fprintf(stderr, "  [!] %s: %s\n", what, cudaGetErrorString(status));
+    {
+        char error_text[512];
+        VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+        mmgr_line_put(&error_line, "  [!] ");
+        mmgr_line_put(&error_line, what);
+        mmgr_line_put(&error_line, ": ");
+        mmgr_line_put(&error_line, cudaGetErrorString(status));
+        mmgr_line_put(&error_line, "\n");
+        platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+    }
     return 0;
 }
 
@@ -391,14 +401,25 @@ extern "C" int renyi_cuda_available(char *text, size_t text_size)
 
     if (text != nullptr)
     {
-        snprintf(text, text_size, "%s, compute %d.%d, %.1f GB", properties.name, properties.major, properties.minor,
-                 (double)properties.totalGlobalMem / (1024.0 * 1024.0 * 1024.0));
+        {
+            VerbaLinea text_line = mmgr_line_over(text, text_size);
+            mmgr_line_put(&text_line, properties.name);
+            mmgr_line_put(&text_line, ", compute ");
+            mmgr_line_decimal_signed(&text_line, (embed_i64)(int)(properties.major));
+            mmgr_line_put(&text_line, ".");
+            mmgr_line_decimal_signed(&text_line, (embed_i64)(int)(properties.minor));
+            mmgr_line_put(&text_line, ", ");
+            mmgr_line_fixed(&text_line, (double)((double)properties.totalGlobalMem / (1024.0 * 1024.0 * 1024.0)), 1u,
+                            0u, EMBED_FALSE);
+            mmgr_line_put(&text_line, " GB");
+            (void)mmgr_line_finish(&text_line);
+        }
     }
     return 1;
 }
 
-extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, uint64_t domain, unsigned phase,
-                                uint64_t *byte_window, uint64_t *word_window, uint64_t *leading_zero,
+extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 domain, unsigned phase,
+                                embed_u64 *byte_window, embed_u64 *word_window, embed_u64 *leading_zero,
                                 unsigned char *wide_window)
 {
     const size_t byte_bytes = (size_t)BYTE_WINDOWS * BYTE_BINS * sizeof(unsigned long long);
@@ -471,19 +492,19 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, uint64_t do
     cudaMemcpy(scratch, device_byte, byte_bytes, cudaMemcpyDeviceToHost);
     for (size_t slot = 0u; slot < ((size_t)BYTE_WINDOWS * BYTE_BINS); slot += 1u)
     {
-        byte_window[slot] += (uint64_t)scratch[slot];
+        byte_window[slot] += (embed_u64)scratch[slot];
     }
 
     cudaMemcpy(scratch, device_word, word_bytes, cudaMemcpyDeviceToHost);
     for (size_t slot = 0u; slot < ((size_t)WORD_WINDOWS * WORD_BINS); slot += 1u)
     {
-        word_window[slot] += (uint64_t)scratch[slot];
+        word_window[slot] += (embed_u64)scratch[slot];
     }
 
     cudaMemcpy(scratch, device_zero, zero_bytes, cudaMemcpyDeviceToHost);
     for (size_t slot = 0u; slot < 257u; slot += 1u)
     {
-        leading_zero[slot] += (uint64_t)scratch[slot];
+        leading_zero[slot] += (embed_u64)scratch[slot];
     }
 
     delete[] scratch;

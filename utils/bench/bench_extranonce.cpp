@@ -16,15 +16,17 @@
  *       the coinbase layout and the branch length match what a pool actually sends.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "bench_draw64.h"
 #include "bench_hex.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -63,7 +65,7 @@ const char *const JOB_MERKLE_BRANCH[] = {"c65dcc9396aac4afb85768b8664efea0c991ec
                                          "a989f99005a9d16040d75c1c5faab0c69fd47618f5e7d715213a173b04319a8b"};
 const size_t JOB_BRANCH_COUNT = sizeof(JOB_MERKLE_BRANCH) / sizeof(JOB_MERKLE_BRANCH[0]);
 
-uint64_t g_coinbase_hashes = 0u;
+embed_u64 g_coinbase_hashes = 0u;
 
 /**
  * @brief Records one check and prints it.
@@ -77,15 +79,21 @@ void check(const char *name, bool passed, const char *detail = "")
     g_checks_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [PASS] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
     }
     else
     {
         g_checks_failed += 1;
-        printf("  [FAIL] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [FAIL] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
         if (detail[0] != '\0')
         {
-            printf("         %s\n", detail);
+            mmgr_line_put(platform_line_out(), "         ");
+            mmgr_line_put(platform_line_out(), detail);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 }
@@ -95,9 +103,9 @@ BenchHexBytes g_coinbase_tail;
 BenchHexBytes g_extranonce1;
 BenchHexBytes g_prevhash;
 BenchHexBytes g_branch[JOB_BRANCH_COUNT];
-uint32_t g_version = 0u;
-uint32_t g_nbits = 0u;
-uint32_t g_ntime = 0u;
+embed_u32 g_version = 0u;
+embed_u32 g_nbits = 0u;
+embed_u32 g_ntime = 0u;
 
 /**
  * @brief Builds the eighty header bytes for one extranonce2 and one nonce.
@@ -110,10 +118,10 @@ uint32_t g_ntime = 0u;
  *       mining starts. The bench counts them. Thus the cost of a step in this dimension is on the
  *       record.
  */
-void build_header(uint64_t extranonce2, uint32_t nonce, uint8_t *header)
+void build_header(embed_u64 extranonce2, embed_u32 nonce, embed_u8 *header)
 {
     // the head, extranonce1, extranonce2 and the tail, one after another
-    uint8_t coinbase[(3u * BENCH_HEX_BYTES_MAX) + JOB_EXTRANONCE2_BYTES];
+    embed_u8 coinbase[(3u * BENCH_HEX_BYTES_MAX) + JOB_EXTRANONCE2_BYTES];
     size_t coinbase_bytes = 0u;
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = coinbase, .src = g_coinbase_head.at, .bytes = g_coinbase_head.count);
@@ -125,31 +133,31 @@ void build_header(uint64_t extranonce2, uint32_t nonce, uint8_t *header)
     {
         // Big-endian, matching how the client renders its counter into the field.
         const unsigned shift = (unsigned)((JOB_EXTRANONCE2_BYTES - 1u - byte) * 8u);
-        coinbase[coinbase_bytes] = (uint8_t)((shift < 64u) ? (extranonce2 >> shift) : 0u);
+        coinbase[coinbase_bytes] = (embed_u8)((shift < 64u) ? (extranonce2 >> shift) : 0u);
         coinbase_bytes += 1u;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = coinbase + coinbase_bytes, .src = g_coinbase_tail.at,
                .bytes = g_coinbase_tail.count);
     coinbase_bytes += g_coinbase_tail.count;
 
-    uint8_t merkle_root[32];
+    embed_u8 merkle_root[32];
     sha256_double_hash(coinbase, coinbase_bytes, merkle_root);
     g_coinbase_hashes += 1u;
 
     for (size_t branch = 0u; branch < JOB_BRANCH_COUNT; branch += 1u)
     {
         const BenchHexBytes &entry = g_branch[branch];
-        uint8_t joined[64];
+        embed_u8 joined[64];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined, .src = merkle_root, .bytes = 32u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = joined + 32u, .src = entry.at, .bytes = 32u);
         sha256_double_hash(joined, sizeof(joined), merkle_root);
         g_coinbase_hashes += 1u;
     }
 
-    header[0] = (uint8_t)g_version;
-    header[1] = (uint8_t)(g_version >> 8);
-    header[2] = (uint8_t)(g_version >> 16);
-    header[3] = (uint8_t)(g_version >> 24);
+    header[0] = (embed_u8)g_version;
+    header[1] = (embed_u8)(g_version >> 8);
+    header[2] = (embed_u8)(g_version >> 16);
+    header[3] = (embed_u8)(g_version >> 24);
     for (size_t word = 0u; word < 8u; word += 1u)
     {
         for (size_t byte = 0u; byte < 4u; byte += 1u)
@@ -158,18 +166,18 @@ void build_header(uint64_t extranonce2, uint32_t nonce, uint8_t *header)
         }
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 36u, .src = merkle_root, .bytes = 32u);
-    header[68] = (uint8_t)g_ntime;
-    header[69] = (uint8_t)(g_ntime >> 8);
-    header[70] = (uint8_t)(g_ntime >> 16);
-    header[71] = (uint8_t)(g_ntime >> 24);
-    header[72] = (uint8_t)g_nbits;
-    header[73] = (uint8_t)(g_nbits >> 8);
-    header[74] = (uint8_t)(g_nbits >> 16);
-    header[75] = (uint8_t)(g_nbits >> 24);
-    header[76] = (uint8_t)nonce;
-    header[77] = (uint8_t)(nonce >> 8);
-    header[78] = (uint8_t)(nonce >> 16);
-    header[79] = (uint8_t)(nonce >> 24);
+    header[68] = (embed_u8)g_ntime;
+    header[69] = (embed_u8)(g_ntime >> 8);
+    header[70] = (embed_u8)(g_ntime >> 16);
+    header[71] = (embed_u8)(g_ntime >> 24);
+    header[72] = (embed_u8)g_nbits;
+    header[73] = (embed_u8)(g_nbits >> 8);
+    header[74] = (embed_u8)(g_nbits >> 16);
+    header[75] = (embed_u8)(g_nbits >> 24);
+    header[76] = (embed_u8)nonce;
+    header[77] = (embed_u8)(nonce >> 8);
+    header[78] = (embed_u8)(nonce >> 16);
+    header[79] = (embed_u8)(nonce >> 24);
 }
 
 /**
@@ -179,10 +187,10 @@ void build_header(uint64_t extranonce2, uint32_t nonce, uint8_t *header)
  * @param[in] nonce       The nonce.
  * @return                Leading zero bits, zero through 256.
  */
-unsigned fitness(uint64_t extranonce2, uint32_t nonce)
+unsigned fitness(embed_u64 extranonce2, embed_u32 nonce)
 {
-    uint8_t header[BITCOIN_HEADER_BYTES];
-    uint8_t digest[32];
+    embed_u8 header[BITCOIN_HEADER_BYTES];
+    embed_u8 digest[32];
 
     build_header(extranonce2, nonce, header);
     sha256_double_hash(header, BITCOIN_HEADER_BYTES, digest);
@@ -211,12 +219,12 @@ unsigned fitness(uint64_t extranonce2, uint32_t nonce)
  */
 void check_path_is_live()
 {
-    printf("\n================================================================\n");
-    printf("  0. Control. Does moving extranonce2 actually move the header?\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  0. Control. Does moving extranonce2 actually move the header?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
-    uint8_t header_one[BITCOIN_HEADER_BYTES];
-    uint8_t header_two[BITCOIN_HEADER_BYTES];
+    embed_u8 header_one[BITCOIN_HEADER_BYTES];
+    embed_u8 header_two[BITCOIN_HEADER_BYTES];
 
     build_header(0u, 0u, header_one);
     build_header(1u, 0u, header_two);
@@ -240,8 +248,11 @@ void check_path_is_live()
           EMBED_CALL(memor.cmp, MemoriaCfg, .src = midstate_one.word, .other = midstate_two.word,
                      .bytes = sizeof(midstate_one.word)) != 0);
 
-    printf("\n  a step in this dimension is real and it is expensive: one coinbase double\n");
-    printf("  hash plus %zu merkle folds, then the midstate is invalid and must be rebuilt.\n", JOB_BRANCH_COUNT);
+    mmgr_line_put(platform_line_out(),
+                  "\n  a step in this dimension is real and it is expensive: one coinbase double\n");
+    mmgr_line_put(platform_line_out(), "  hash plus ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(JOB_BRANCH_COUNT), 1u);
+    mmgr_line_put(platform_line_out(), " merkle folds, then the midstate is invalid and must be rebuilt.\n");
 }
 
 /**
@@ -249,13 +260,26 @@ void check_path_is_live()
  */
 void measure_extranonce_landscape()
 {
-    printf("\n================================================================\n");
-    printf("  1. Does the extranonce2 dimension have neighbourhoods?\n");
-    printf("================================================================\n");
-    printf("\n  The same test H13 ran on the nonce, run here. Pearson correlation between\n");
-    printf("  f(current) and f(neighbor) over 40000 pairs.\n");
-    printf("\n  %-34s %14s %12s\n", "step", "correlation", "z");
-    printf("  %-34s %14s %12s\n", "----------------------------------", "--------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Does the extranonce2 dimension have neighbourhoods?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The same test H13 ran on the nonce, run here. Pearson correlation between\n");
+    mmgr_line_put(platform_line_out(), "  f(current) and f(neighbor) over 40000 pairs.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "step", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "correlation", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "z", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------------------", 34u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     BenchDraw64 generator;
     bench_draw64_seeded(&generator, 20260908u);
@@ -271,8 +295,8 @@ void measure_extranonce_landscape()
 
         for (unsigned trial = 0u; trial < pairs; trial += 1u)
         {
-            const uint64_t here = bench_draw64_next(&generator);
-            uint64_t there = here;
+            const embed_u64 here = bench_draw64_next(&generator);
+            embed_u64 there = here;
 
             if (mode == 0)
             {
@@ -303,19 +327,27 @@ void measure_extranonce_landscape()
 
         const double count = (double)pairs;
         const double covariance = (sum_product / count) - ((sum_here / count) * (sum_there / count));
-        const double spread_here = sqrt((sum_here_squared / count) - ((sum_here / count) * (sum_here / count)));
-        const double spread_there = sqrt((sum_there_squared / count) - ((sum_there / count) * (sum_there / count)));
+        const double spread_here = arith_root((sum_here_squared / count) - ((sum_here / count) * (sum_here / count)));
+        const double spread_there =
+            arith_root((sum_there_squared / count) - ((sum_there / count) * (sum_there / count)));
         const double correlation = covariance / (spread_here * spread_there);
 
         const char *name = (mode == 0)   ? "extranonce2 + 1"
                            : (mode == 1) ? "flip one extranonce2 bit"
                            : (mode == 2) ? "complement every bit"
                                          : "unrelated extranonce2 (control)";
-        printf("  %-34s %14.6f %+12.2f\n", name, correlation, correlation * sqrt(count));
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), name, 34u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(correlation), 6u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(correlation * arith_root(count)), 2u, 12u, EMBED_TRUE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  A row above the control would be a neighbourhood in a dimension the nonce\n");
-    printf("  tests never reached.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A row above the control would be a neighbourhood in a dimension the nonce\n");
+    mmgr_line_put(platform_line_out(), "  tests never reached.\n");
 }
 
 /**
@@ -323,9 +355,9 @@ void measure_extranonce_landscape()
  */
 void compare_dimension_cost()
 {
-    printf("\n================================================================\n");
-    printf("  2. What a step costs in each dimension\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. What a step costs in each dimension\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const unsigned samples = 20000u;
 
@@ -333,27 +365,27 @@ void compare_dimension_cost()
     auto started = embed_clock_ns();
     for (unsigned trial = 0u; trial < samples; trial += 1u)
     {
-        (void)fitness((uint64_t)trial, 0u);
+        (void)fitness((embed_u64)trial, 0u);
     }
     auto finished = embed_clock_ns();
     const double extranonce_seconds = ((double)(finished - started) / 1.0e9);
-    const uint64_t extranonce_side_hashes = g_coinbase_hashes;
+    const embed_u64 extranonce_side_hashes = g_coinbase_hashes;
 
     // The nonce arm must use the path that a miner actually uses: that is the purpose of the
     // comparison. A call to fitness() here would rebuild the coinbase and every merkle fold for a
     // nonce step. No miner does that. It would report the two dimensions as equal in cost.
-    uint8_t header[BITCOIN_HEADER_BYTES];
+    embed_u8 header[BITCOIN_HEADER_BYTES];
     build_header(0u, 0u, header);
 
     Sha256ScanRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
     sha256_header_midstate(&request.midstate, header);
-    request.merkle_root_tail = ((uint32_t)header[64] << 24) | ((uint32_t)header[65] << 16) |
-                               ((uint32_t)header[66] << 8) | (uint32_t)header[67];
-    request.ntime = ((uint32_t)header[68] << 24) | ((uint32_t)header[69] << 16) | ((uint32_t)header[70] << 8) |
-                    (uint32_t)header[71];
-    request.nbits = ((uint32_t)header[72] << 24) | ((uint32_t)header[73] << 16) | ((uint32_t)header[74] << 8) |
-                    (uint32_t)header[75];
+    request.merkle_root_tail = ((embed_u32)header[64] << 24) | ((embed_u32)header[65] << 16) |
+                               ((embed_u32)header[66] << 8) | (embed_u32)header[67];
+    request.ntime = ((embed_u32)header[68] << 24) | ((embed_u32)header[69] << 16) | ((embed_u32)header[70] << 8) |
+                    (embed_u32)header[71];
+    request.nbits = ((embed_u32)header[72] << 24) | ((embed_u32)header[73] << 16) | ((embed_u32)header[74] << 8) |
+                    (embed_u32)header[75];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request.share_target, .bytes = sizeof(request.share_target), .val = 0);
 
     started = embed_clock_ns();
@@ -364,28 +396,51 @@ void compare_dimension_cost()
     finished = embed_clock_ns();
     const double nonce_seconds = ((double)(finished - started) / 1.0e9);
 
-    printf("\n  %-40s %16s\n", "dimension", "candidates/s");
-    printf("  %-40s %16s\n", "----------------------------------------", "----------------");
-    printf("  %-40s %16.0f\n", "nonce, midstate reused",
-           (nonce_seconds > 0.0) ? ((double)samples / nonce_seconds) : 0.0);
-    printf("  %-40s %16.0f\n", "extranonce2, coinbase and merkle rebuilt",
-           (extranonce_seconds > 0.0) ? ((double)samples / extranonce_seconds) : 0.0);
-    printf("\n  extranonce2 costs %.1fx a nonce step, and spends %llu extra double hashes\n",
-           (nonce_seconds > 0.0) ? (extranonce_seconds / nonce_seconds) : 0.0,
-           (unsigned long long)(extranonce_side_hashes / samples));
-    printf("  per candidate on the coinbase and merkle path alone.\n");
-    printf("\n  So even if this dimension carried a landscape, a search would want to spend\n");
-    printf("  its budget on the cheap dimension unless the landscape paid for the cost.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "dimension", 40u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "candidates/s", 16u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "----------------------------------------", 40u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "nonce, midstate reused", 40u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(), (double)((nonce_seconds > 0.0) ? ((double)samples / nonce_seconds) : 0.0), 0u,
+                    16u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "extranonce2, coinbase and merkle rebuilt", 40u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_fixed(platform_line_out(),
+                    (double)((extranonce_seconds > 0.0) ? ((double)samples / extranonce_seconds) : 0.0), 0u, 16u,
+                    EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "\n  extranonce2 costs ");
+    mmgr_line_fixed(platform_line_out(), (double)((nonce_seconds > 0.0) ? (extranonce_seconds / nonce_seconds) : 0.0),
+                    1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "x a nonce step, and spends ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)(extranonce_side_hashes / samples)), 1u);
+    mmgr_line_put(platform_line_out(), " extra double hashes\n");
+    mmgr_line_put(platform_line_out(), "  per candidate on the coinbase and merkle path alone.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  So even if this dimension carried a landscape, a search would want to spend\n");
+    mmgr_line_put(platform_line_out(), "  its budget on the cheap dimension unless the landscape paid for the cost.\n");
 }
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  The extranonce2 dimension\n");
-    printf("  Measuring what the workbook had only asserted\n");
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The extranonce2 dimension\n");
+    mmgr_line_put(platform_line_out(), "  Measuring what the workbook had only asserted\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     g_coinbase_head = bench_hex_bytes(JOB_COINBASE_HEAD);
     g_coinbase_tail = bench_hex_bytes(JOB_COINBASE_TAIL);
@@ -395,9 +450,9 @@ int main()
     {
         g_branch[at] = bench_hex_bytes(JOB_MERKLE_BRANCH[at]);
     }
-    g_version = (uint32_t)strtoul(JOB_VERSION, nullptr, 16);
-    g_nbits = (uint32_t)strtoul(JOB_NBITS, nullptr, 16);
-    g_ntime = (uint32_t)strtoul(JOB_NTIME, nullptr, 16);
+    g_version = (embed_u32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = JOB_VERSION, .base = 16u);
+    g_nbits = (embed_u32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = JOB_NBITS, .base = 16u);
+    g_ntime = (embed_u32)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = JOB_NTIME, .base = 16u);
 
     const auto started = embed_clock_ns();
 
@@ -406,9 +461,15 @@ int main()
     compare_dimension_cost();
 
     const auto finished = embed_clock_ns();
-    printf("\n================================================================\n");
-    printf("  %d checks run, %d failed\n", g_checks_run, g_checks_failed);
-    printf("  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_run));
+    mmgr_line_put(platform_line_out(), " checks run, ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_failed));
+    mmgr_line_put(platform_line_out(), " failed\n");
+    mmgr_line_put(platform_line_out(), "  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return (g_checks_failed == 0) ? 0 : 1;
 }

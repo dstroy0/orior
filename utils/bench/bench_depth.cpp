@@ -34,15 +34,17 @@
  *       size. A depth whose reading does not exceed that column is a sample, and not a measurement.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"
 #include "bench_load_limit.h"
 #include "bench_seed.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -95,7 +97,7 @@ void flip_distinct_bits(Sha256State *state, TableDraw *generator, unsigned wante
 }
 
 /** @brief The standard's round constants, needed to step a round backward. */
-const uint32_t ROUND_CONSTANT[64] = {
+const embed_u32 ROUND_CONSTANT[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -106,32 +108,32 @@ const uint32_t ROUND_CONSTANT[64] = {
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
 /** @brief Rotates a word right. */
-uint32_t turn_right(uint32_t value, unsigned distance)
+embed_u32 turn_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
 }
 
 /** @brief The high mix function of the round. */
-uint32_t mix_high(uint32_t value)
+embed_u32 mix_high(embed_u32 value)
 {
     return turn_right(value, 6u) ^ turn_right(value, 11u) ^ turn_right(value, 25u);
 }
 
 /** @brief The low mix function of the round. */
-uint32_t mix_low(uint32_t value)
+embed_u32 mix_low(embed_u32 value)
 {
     return turn_right(value, 2u) ^ turn_right(value, 13u) ^ turn_right(value, 22u);
 }
 
 /** @brief The round's choice function. */
-uint32_t choose(uint32_t control, uint32_t when_set, uint32_t when_clear)
+embed_u32 choose(embed_u32 control, embed_u32 when_set, embed_u32 when_clear)
 {
     return when_clear ^ (control & (when_set ^ when_clear));
 }
 
 /** @brief The round's majority function. */
-uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 majority(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (left & middle) | (right & (left ^ middle));
 }
@@ -151,19 +153,19 @@ uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
  *          a differential. Do not confuse the two. For that reason alone, a backward reach is not an
  *          attack.
  */
-void unstep_round(uint32_t *state, unsigned round, uint32_t schedule_word)
+void unstep_round(embed_u32 *state, unsigned round, embed_u32 schedule_word)
 {
-    const uint32_t before_a = state[1];
-    const uint32_t before_b = state[2];
-    const uint32_t before_c = state[3];
-    const uint32_t before_e = state[5];
-    const uint32_t before_f = state[6];
-    const uint32_t before_g = state[7];
+    const embed_u32 before_a = state[1];
+    const embed_u32 before_b = state[2];
+    const embed_u32 before_c = state[3];
+    const embed_u32 before_e = state[5];
+    const embed_u32 before_f = state[6];
+    const embed_u32 before_g = state[7];
 
-    const uint32_t carry_two = mix_low(before_a) + majority(before_a, before_b, before_c);
-    const uint32_t carry_one = state[0] - carry_two;
-    const uint32_t before_d = state[4] - carry_one;
-    const uint32_t before_h =
+    const embed_u32 carry_two = mix_low(before_a) + majority(before_a, before_b, before_c);
+    const embed_u32 carry_one = state[0] - carry_two;
+    const embed_u32 before_d = state[4] - carry_one;
+    const embed_u32 before_h =
         carry_one - mix_high(before_e) - choose(before_e, before_f, before_g) - ROUND_CONSTANT[round] - schedule_word;
 
     state[0] = before_a;
@@ -183,11 +185,11 @@ void unstep_round(uint32_t *state, unsigned round, uint32_t schedule_word)
  * @param[in]     round         Which round.
  * @param[in]     schedule_word The message word.
  */
-void step_round(uint32_t *state, unsigned round, uint32_t schedule_word)
+void step_round(embed_u32 *state, unsigned round, embed_u32 schedule_word)
 {
-    const uint32_t carry_one =
+    const embed_u32 carry_one =
         state[7] + mix_high(state[4]) + choose(state[4], state[5], state[6]) + ROUND_CONSTANT[round] + schedule_word;
-    const uint32_t carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
+    const embed_u32 carry_two = mix_low(state[0]) + majority(state[0], state[1], state[2]);
 
     state[7] = state[6];
     state[6] = state[5];
@@ -200,7 +202,7 @@ void step_round(uint32_t *state, unsigned round, uint32_t schedule_word)
 }
 
 /** @brief Counts set bits in a word. */
-unsigned population(uint32_t value)
+unsigned population(embed_u32 value)
 {
     unsigned total = 0u;
     while (value != 0u)
@@ -251,7 +253,7 @@ double correlation_of(const Correlation &from)
     const double top = (count * from.sum_product) - (from.sum_left * from.sum_right);
     const double left_spread = (count * from.sum_left_squared) - (from.sum_left * from.sum_left);
     const double right_spread = (count * from.sum_right_squared) - (from.sum_right * from.sum_right);
-    const double bottom = sqrt(left_spread * right_spread);
+    const double bottom = arith_root(left_spread * right_spread);
     return (bottom > 0.0) ? (top / bottom) : 0.0;
 }
 
@@ -266,38 +268,78 @@ double correlation_of(const Correlation &from)
 double bits_of(double value)
 {
     const double squared = value * value;
-    return (squared >= 1.0) ? 64.0 : (-0.5 * log2(1.0 - squared));
+    return (squared >= 1.0) ? 64.0 : (-0.5 * (arith_log(1.0 - squared) / arith_log(2.0)));
 }
 
 } // namespace
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
     bench_lower_priority();
 
-    const unsigned pairs = (argc > 1) ? (unsigned)atoi(argv[1]) : 400000u;
+    const unsigned pairs =
+        (argc > 1) ? (unsigned)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1]) : 400000u;
 
-    printf("================================================================\n");
-    printf("  Where the closeness premise is worth spending, by depth\n");
-    printf("================================================================\n");
-    printf("\n  bench_closeness measured the premise on the whole function and found nothing.\n");
-    printf("  Reading that as the premise being false was too strong. It has a depth: the\n");
-    printf("  correlation runs 0.798 at four rounds and is noise from ten. It expires rather\n");
-    printf("  than fails, and where it expires is a number.\n");
-    printf("\n  Every round costs the same and returns a different amount, so there is a depth\n");
-    printf("  where bits bought per round of work is largest. Correlations are turned into\n");
-    printf("  bits through the mutual information of a bivariate normal, because a\n");
-    printf("  correlation is not additive and a bit is.\n");
-    printf("\n  Two co-arms, coupled by construction: a round writes state[0] and state[4] and\n");
-    printf("  shifts the rest along, so those are the only two places it puts anything, and\n");
-    printf("  both are driven by the same input difference on the same pair. An earlier\n");
-    printf("  attempt here used independent arms and was guaranteed to null.\n");
-    printf("\n  Pairs per depth: %u.\n", pairs);
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Where the closeness premise is worth spending, by depth\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  bench_closeness measured the premise on the whole function and found nothing.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  Reading that as the premise being false was too strong. It has a depth: the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  correlation runs 0.798 at four rounds and is noise from ten. It expires rather\n");
+    mmgr_line_put(platform_line_out(), "  than fails, and where it expires is a number.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Every round costs the same and returns a different amount, so there is a depth\n");
+    mmgr_line_put(platform_line_out(),
+                  "  where bits bought per round of work is largest. Correlations are turned into\n");
+    mmgr_line_put(platform_line_out(), "  bits through the mutual information of a bivariate normal, because a\n");
+    mmgr_line_put(platform_line_out(), "  correlation is not additive and a bit is.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Two co-arms, coupled by construction: a round writes state[0] and state[4] and\n");
+    mmgr_line_put(platform_line_out(),
+                  "  shifts the rest along, so those are the only two places it puts anything, and\n");
+    mmgr_line_put(platform_line_out(), "  both are driven by the same input difference on the same pair. An earlier\n");
+    mmgr_line_put(platform_line_out(), "  attempt here used independent arms and was guaranteed to null.\n");
+    mmgr_line_put(platform_line_out(), "\n  Pairs per depth: ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(pairs), 1u);
+    mmgr_line_put(platform_line_out(), ".\n");
 
-    printf("\n  %6s %10s %10s %10s %12s %12s %10s %10s\n", "rounds", "arm A", "arm B", "A with B", "joint R", "bits",
-           "per round", "control");
-    printf("  %6s %10s %10s %10s %12s %12s %10s %10s\n", "------", "----------", "----------", "----------",
-           "------------", "------------", "----------", "----------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "arm A", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "arm B", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "A with B", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "joint R", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "bits", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "per round", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "control", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     double best_efficiency = 0.0;
     unsigned best_depth = 0u;
@@ -314,7 +356,7 @@ int main(int argc, char **argv)
 
         for (unsigned trial = 0u; trial < pairs; trial += 1u)
         {
-            uint32_t message[SHA256_BLOCK_WORDS];
+            embed_u32 message[SHA256_BLOCK_WORDS];
             Sha256State left;
             Sha256State right;
 
@@ -344,7 +386,11 @@ int main(int argc, char **argv)
             {
                 // Distinct positions make this exact, a mismatch is a defect in the mutation
                 // instead of a pair to skip. Said out loud instead of silently dropped.
-                printf("  [!] asked for %u differing bits and got %u, the mutation is wrong\n", flips, input_distance);
+                mmgr_line_put(platform_line_out(), "  [!] asked for ");
+                mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(flips), 1u);
+                mmgr_line_put(platform_line_out(), " differing bits and got ");
+                mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(input_distance), 1u);
+                mmgr_line_put(platform_line_out(), ", the mutation is wrong\n");
                 return 1;
             }
 
@@ -360,12 +406,12 @@ int main(int argc, char **argv)
             observe(&with_b, (double)input_distance, arm_b);
             observe(&a_with_b, arm_a, arm_b);
 
-            uint64_t state = ((uint64_t)input_distance << 32) ^ (uint64_t)table_draw_next(&generator);
+            embed_u64 state = ((embed_u64)input_distance << 32) ^ (embed_u64)table_draw_next(&generator);
             state += 0x9e3779b97f4a7c15ull;
-            uint64_t mixed = state;
+            embed_u64 mixed = state;
             mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
             mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
-            observe(&control, (double)input_distance, (double)population((uint32_t)mixed));
+            observe(&control, (double)input_distance, (double)population((embed_u32)mixed));
         }
 
         const double reading_a = correlation_of(with_a);
@@ -382,7 +428,7 @@ int main(int argc, char **argv)
                 : (reading_a * reading_a);
         joint_squared = (joint_squared < 0.0) ? 0.0 : ((joint_squared > 1.0) ? 1.0 : joint_squared);
 
-        const double joint = sqrt(joint_squared);
+        const double joint = arith_root(joint_squared);
         const double bits = bits_of(joint);
         const double efficiency = bits / (double)rounds;
 
@@ -392,11 +438,30 @@ int main(int argc, char **argv)
             best_depth = rounds;
         }
 
-        printf("  %6u %10.4f %10.4f %10.4f %12.4f %12.6f %10.6f %10.4f\n", rounds, reading_a, reading_b, between, joint,
-               bits, efficiency, reading_control);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading_a), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading_b), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(between), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(joint), 4u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(bits), 6u, 12u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(efficiency), 6u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading_control), 4u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  most efficient depth : %u rounds, at %.6f bits per round\n", best_depth, best_efficiency);
+    mmgr_line_put(platform_line_out(), "\n  most efficient depth : ");
+    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(best_depth), 1u);
+    mmgr_line_put(platform_line_out(), " rounds, at ");
+    mmgr_line_fixed(platform_line_out(), (double)(best_efficiency), 6u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " bits per round\n");
 
     // ---------------------------------------------------------------------------------------
     // The same curve, without the average.
@@ -415,16 +480,48 @@ int main(int argc, char **argv)
     const unsigned stratum_low[STRATA] = {1u, 2u, 3u, 5u, 9u};
     const unsigned stratum_high[STRATA] = {1u, 2u, 4u, 8u, 16u};
 
-    printf("\n================================================================\n");
-    printf("  The same curve stratified by how many bits differ\n");
-    printf("================================================================\n");
-    printf("\n  A one-bit difference has one active bit to diffuse and a sixteen-bit one has\n");
-    printf("  sixteen. Pooling them reports neither, and if any weight survives deeper than\n");
-    printf("  the pooled curve says, the pooled curve was hiding it.\n");
-    printf("\n  %10s %8s %8s %8s %8s %8s %8s %10s\n", "bits differ", "r=1", "r=2", "r=3", "r=4", "r=5", "r=6",
-           "dies at");
-    printf("  %10s %8s %8s %8s %8s %8s %8s %10s\n", "-----------", "--------", "--------", "--------", "--------",
-           "--------", "--------", "----------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The same curve stratified by how many bits differ\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A one-bit difference has one active bit to diffuse and a sixteen-bit one has\n");
+    mmgr_line_put(platform_line_out(),
+                  "  sixteen. Pooling them reports neither, and if any weight survives deeper than\n");
+    mmgr_line_put(platform_line_out(), "  the pooled curve says, the pooled curve was hiding it.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "bits differ", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=1", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=2", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=3", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=4", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=5", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=6", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "dies at", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "-----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned band = 0u; band < STRATA; band += 1u)
     {
@@ -442,7 +539,7 @@ int main(int argc, char **argv)
 
             for (unsigned trial = 0u; trial < pairs; trial += 1u)
             {
-                uint32_t message[SHA256_BLOCK_WORDS];
+                embed_u32 message[SHA256_BLOCK_WORDS];
                 Sha256State left;
                 Sha256State right;
 
@@ -469,7 +566,11 @@ int main(int argc, char **argv)
                 {
                     // A stratum whose members are not the weight that it claims has a wrong label. That
                     // is worse than an absent row, because it still prints a number.
-                    printf("  [!] stratum asked for %u bits and got %u\n", flips, input_distance);
+                    mmgr_line_put(platform_line_out(), "  [!] stratum asked for ");
+                    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(flips), 1u);
+                    mmgr_line_put(platform_line_out(), " bits and got ");
+                    mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(input_distance), 1u);
+                    mmgr_line_put(platform_line_out(), "\n");
                     return 1;
                 }
 
@@ -494,12 +595,12 @@ int main(int argc, char **argv)
 
             const double seen = joint_arm.count;
             const double mean_out = (seen > 0.0) ? (joint_arm.sum_right / seen) : 16.0;
-            const double standard_error = (sqrt(32.0) / 2.0) / sqrt(seen);
+            const double standard_error = (arith_root(32.0) / 2.0) / arith_root(seen);
             reading[rounds] = (standard_error > 0.0) ? ((mean_out - 16.0) / standard_error) : 0.0;
 
             // Four standard errors: the floor that this estimator can see past. Below it, a reading is
             // a draw, and not a measurement.
-            if ((dies_at == 0u) && (fabs(reading[rounds]) < 4.0))
+            if ((dies_at == 0u) && (arith_abs(reading[rounds]) < 4.0))
             {
                 dies_at = rounds;
             }
@@ -508,25 +609,59 @@ int main(int argc, char **argv)
         char band_label[16];
         if (stratum_low[band] == stratum_high[band])
         {
-            snprintf(band_label, sizeof(band_label), "%u", stratum_low[band]);
+            {
+                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
         else
         {
-            snprintf(band_label, sizeof(band_label), "%u to %u", stratum_low[band], stratum_high[band]);
+            {
+                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
+                mmgr_line_put(&text_line, " to ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_high[band]), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
 
         char dies_label[12];
         if (dies_at == 0u)
         {
-            snprintf(dies_label, sizeof(dies_label), "past %u", STRATUM_DEEPEST);
+            {
+                VerbaLinea text_line = mmgr_line_over(dies_label, sizeof(dies_label));
+                mmgr_line_put(&text_line, "past ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(STRATUM_DEEPEST), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
         else
         {
-            snprintf(dies_label, sizeof(dies_label), "%u", dies_at);
+            {
+                VerbaLinea text_line = mmgr_line_over(dies_label, sizeof(dies_label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(dies_at), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
 
-        printf("  %10s %8.1f %8.1f %8.1f %8.1f %8.1f %8.1f %10s\n", band_label, reading[1], reading[2], reading[3],
-               reading[4], reading[5], reading[6], dies_label);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), band_label, 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[1]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[2]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[3]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[4]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[5]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[6]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), dies_label, 10u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -543,9 +678,9 @@ int main(int argc, char **argv)
     // majority. Backward, the shifted word is the cheap one, and the heavily mixed word is the
     // other. A backward reading that did not mirror would show an error in the read of the forward one.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The same operation from the other end, as a control\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The same operation from the other end, as a control\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     {
         TableDraw generator;
@@ -555,14 +690,14 @@ int main(int argc, char **argv)
 
         for (unsigned trial = 0u; trial < 20000u; trial += 1u)
         {
-            uint32_t state[8];
-            uint32_t kept[8];
+            embed_u32 state[8];
+            embed_u32 kept[8];
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
                 state[slot] = table_draw_next(&generator);
                 kept[slot] = state[slot];
             }
-            const uint32_t word = table_draw_next(&generator);
+            const embed_u32 word = table_draw_next(&generator);
             const unsigned round = table_draw_next(&generator) % 64u;
 
             step_round(state, round, word);
@@ -579,17 +714,46 @@ int main(int argc, char **argv)
             }
         }
 
-        printf("\n  %-46s %10u\n", "round trips forward then back", round_trips);
-        printf("  %-46s %10u\n", "of those that did not return", round_trip_failures);
+        mmgr_line_put(platform_line_out(), "\n  ");
+        mmgr_line_put_columns(platform_line_out(), "round trips forward then back", 46u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(round_trips), 10u);
+        mmgr_line_put(platform_line_out(), "\n");
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_columns(platform_line_out(), "of those that did not return", 46u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(round_trip_failures), 10u);
+        mmgr_line_put(platform_line_out(), "\n");
         if (round_trip_failures != 0u)
         {
-            printf("\n  [!] the inverse is not the inverse, so nothing below it means anything.\n");
+            mmgr_line_put(platform_line_out(),
+                          "\n  [!] the inverse is not the inverse, so nothing below it means anything.\n");
             return 1;
         }
     }
 
-    printf("\n  %10s %10s %10s %10s %10s\n", "rounds", "forward", "backward", "fwd cheap", "back cheap");
-    printf("  %10s %10s %10s %10s %10s\n", "----------", "----------", "----------", "----------", "----------");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "forward", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "backward", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "fwd cheap", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "back cheap", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned rounds = 1u; rounds <= 6u; rounds += 1u)
     {
@@ -602,16 +766,16 @@ int main(int argc, char **argv)
 
         for (unsigned trial = 0u; trial < pairs; trial += 1u)
         {
-            uint32_t words[64];
+            embed_u32 words[64];
             for (unsigned slot = 0u; slot < 64u; slot += 1u)
             {
                 words[slot] = table_draw_next(&generator);
             }
 
-            uint32_t left[8];
-            uint32_t right[8];
-            uint32_t back_left[8];
-            uint32_t back_right[8];
+            embed_u32 left[8];
+            embed_u32 right[8];
+            embed_u32 back_left[8];
+            embed_u32 back_right[8];
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
                 left[slot] = table_draw_next(&generator);
@@ -664,18 +828,32 @@ int main(int argc, char **argv)
         const double backward_mean = backward_arm.sum_right / backward_arm.count;
         const double forward_cheap_mean = forward_cheap.sum_right / forward_cheap.count;
         const double backward_cheap_mean = backward_cheap.sum_right / backward_cheap.count;
-        const double standard_error = (sqrt(32.0) / 2.0) / sqrt(forward_arm.count);
+        const double standard_error = (arith_root(32.0) / 2.0) / arith_root(forward_arm.count);
 
-        printf("  %10u %10.1f %10.1f %10.1f %10.1f\n", rounds, (forward_mean - 16.0) / standard_error,
-               (backward_mean - 16.0) / standard_error, (forward_cheap_mean - 16.0) / standard_error,
-               (backward_cheap_mean - 16.0) / standard_error);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((forward_mean - 16.0) / standard_error), 1u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((backward_mean - 16.0) / standard_error), 1u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((forward_cheap_mean - 16.0) / standard_error), 1u, 10u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)((backward_cheap_mean - 16.0) / standard_error), 1u, 10u,
+                        EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  Columns are the distance of the mean output distance from 16, in standard\n");
-    printf("  errors, for the heavily mixed word and the cheap word in each direction. The\n");
-    printf("  two directions should track each other and the two cheap columns should track\n");
-    printf("  each other, because it is one bijection read from two ends. Where they do, the\n");
-    printf("  forward reading is understood; where they do not, it is not.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Columns are the distance of the mean output distance from 16, in standard\n");
+    mmgr_line_put(platform_line_out(),
+                  "  errors, for the heavily mixed word and the cheap word in each direction. The\n");
+    mmgr_line_put(platform_line_out(),
+                  "  two directions should track each other and the two cheap columns should track\n");
+    mmgr_line_put(platform_line_out(),
+                  "  each other, because it is one bijection read from two ends. Where they do, the\n");
+    mmgr_line_put(platform_line_out(), "  forward reading is understood; where they do not, it is not.\n");
 
     // ---------------------------------------------------------------------------------------
     // The same strata, inverted.
@@ -686,13 +864,43 @@ int main(int argc, char **argv)
     // not in one direction. Test that claim, and do not assume it. Backward diffusion measures
     // about twice as slow, and a different rate can carry a different order.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The same strata inverted, to see whether scarcity still wins\n");
-    printf("================================================================\n");
-    printf("\n  %10s %8s %8s %8s %8s %8s %8s %10s\n", "bits differ", "r=1", "r=2", "r=3", "r=4", "r=6", "r=8",
-           "dies at");
-    printf("  %10s %8s %8s %8s %8s %8s %8s %10s\n", "----------", "--------", "--------", "--------", "--------",
-           "--------", "--------", "----------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The same strata inverted, to see whether scarcity still wins\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "bits differ", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=1", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=2", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=3", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=4", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=6", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "r=8", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "dies at", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned band = 0u; band < STRATA; band += 1u)
     {
@@ -708,7 +916,7 @@ int main(int argc, char **argv)
 
             for (unsigned trial = 0u; trial < pairs; trial += 1u)
             {
-                uint32_t words[16];
+                embed_u32 words[16];
                 for (unsigned slot = 0u; slot < 16u; slot += 1u)
                 {
                     words[slot] = table_draw_next(&generator);
@@ -740,10 +948,10 @@ int main(int argc, char **argv)
 
             const double seen = arm.count;
             const double mean_out = (seen > 0.0) ? (arm.sum_right / seen) : 16.0;
-            const double standard_error = (sqrt(32.0) / 2.0) / sqrt(seen);
+            const double standard_error = (arith_root(32.0) / 2.0) / arith_root(seen);
             reading[rounds] = (mean_out - 16.0) / standard_error;
 
-            if ((dies_at == 0u) && (fabs(reading[rounds]) < 4.0))
+            if ((dies_at == 0u) && (arith_abs(reading[rounds]) < 4.0))
             {
                 dies_at = rounds;
             }
@@ -752,30 +960,67 @@ int main(int argc, char **argv)
         char band_label[16];
         if (stratum_low[band] == stratum_high[band])
         {
-            snprintf(band_label, sizeof(band_label), "%u", stratum_low[band]);
+            {
+                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
         else
         {
-            snprintf(band_label, sizeof(band_label), "%u to %u", stratum_low[band], stratum_high[band]);
+            {
+                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
+                mmgr_line_put(&text_line, " to ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_high[band]), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
 
         char dies_label[12];
         if (dies_at == 0u)
         {
-            snprintf(dies_label, sizeof(dies_label), "past %u", BACK_DEEPEST);
+            {
+                VerbaLinea text_line = mmgr_line_over(dies_label, sizeof(dies_label));
+                mmgr_line_put(&text_line, "past ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(BACK_DEEPEST), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
         else
         {
-            snprintf(dies_label, sizeof(dies_label), "%u", dies_at);
+            {
+                VerbaLinea text_line = mmgr_line_over(dies_label, sizeof(dies_label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(dies_at), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
 
-        printf("  %10s %8.1f %8.1f %8.1f %8.1f %8.1f %8.1f %10s\n", band_label, reading[1], reading[2], reading[3],
-               reading[4], reading[6], reading[8], dies_label);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), band_label, 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[1]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[2]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[3]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[4]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[6]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(reading[8]), 1u, 8u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), dies_label, 10u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  If the ordering here matches the forward one, scarcity is optimal over the\n");
-    printf("  whole set and not in one direction only. If it inverts, there is a region where\n");
-    printf("  the abundant strata are the better place to be and the rule has an exception.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  If the ordering here matches the forward one, scarcity is optimal over the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  whole set and not in one direction only. If it inverts, there is a region where\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the abundant strata are the better place to be and the rule has an exception.\n");
 
     // ---------------------------------------------------------------------------------------
     // Is the backward gain real, or did the choice of which word to read create it?
@@ -786,11 +1031,31 @@ int main(int argc, char **argv)
     // it. If the backward advantage holds when neither direction has a favorite, it comes from the
     // function. If it collapses, it came from the choice.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  The same asymmetry with no word chosen, weight one only\n");
-    printf("================================================================\n");
-    printf("\n  %10s %10s %10s %12s %12s\n", "rounds", "forward", "backward", "fwd word", "back word");
-    printf("  %10s %10s %10s %12s %12s\n", "----------", "----------", "----------", "------------", "------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  The same asymmetry with no word chosen, weight one only\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "forward", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "backward", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "fwd word", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "back word", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned rounds = 4u; rounds <= 12u; rounds += 1u)
     {
@@ -808,7 +1073,7 @@ int main(int argc, char **argv)
 
             for (unsigned trial = 0u; trial < pairs; trial += 1u)
             {
-                uint32_t words[16];
+                embed_u32 words[16];
                 for (unsigned slot = 0u; slot < 16u; slot += 1u)
                 {
                     words[slot] = table_draw_next(&generator);
@@ -840,9 +1105,9 @@ int main(int argc, char **argv)
                 observe(&behind, 1.0, (double)population(left_behind.word[word] ^ right_behind.word[word]));
             }
 
-            const double error = (sqrt(32.0) / 2.0) / sqrt(ahead.count);
-            const double ahead_score = fabs(((ahead.sum_right / ahead.count) - 16.0) / error);
-            const double behind_score = fabs(((behind.sum_right / behind.count) - 16.0) / error);
+            const double error = (arith_root(32.0) / 2.0) / arith_root(ahead.count);
+            const double ahead_score = arith_abs(((ahead.sum_right / ahead.count) - 16.0) / error);
+            const double behind_score = arith_abs(((behind.sum_right / behind.count) - 16.0) / error);
 
             if (ahead_score > best_forward)
             {
@@ -856,7 +1121,17 @@ int main(int argc, char **argv)
             }
         }
 
-        printf("  %10u %10.1f %10.1f %12u %12u\n", rounds, best_forward, best_backward, forward_word, backward_word);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(best_forward), 1u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(best_backward), 1u, 10u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(forward_word), 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(backward_word), 12u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -868,11 +1143,27 @@ int main(int argc, char **argv)
     // reads every stratum the same way. But the depths are lower bounds. These are the depths
     // themselves.
     // ---------------------------------------------------------------------------------------
-    printf("\n================================================================\n");
-    printf("  Every stratum, both directions, best of all eight words\n");
-    printf("================================================================\n");
-    printf("\n  %12s %14s %16s %16s\n", "bits differ", "differences", "forward dies", "inverted dies");
-    printf("  %12s %14s %16s %16s\n", "------------", "--------------", "----------------", "----------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Every stratum, both directions, best of all eight words\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "bits differ", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "differences", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "forward dies", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "inverted dies", 16u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------", 16u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     for (unsigned band = 0u; band < STRATA; band += 1u)
     {
@@ -893,7 +1184,7 @@ int main(int argc, char **argv)
 
                 for (unsigned trial = 0u; trial < (pairs / 4u); trial += 1u)
                 {
-                    uint32_t words[20];
+                    embed_u32 words[20];
                     for (unsigned slot = 0u; slot < 20u; slot += 1u)
                     {
                         words[slot] = table_draw_next(&generator);
@@ -927,9 +1218,9 @@ int main(int argc, char **argv)
                     observe(&behind, 1.0, (double)population(left_behind.word[word] ^ right_behind.word[word]));
                 }
 
-                const double error = (sqrt(32.0) / 2.0) / sqrt(ahead.count);
-                best_forward = bench_max(best_forward, fabs(((ahead.sum_right / ahead.count) - 16.0) / error));
-                best_backward = bench_max(best_backward, fabs(((behind.sum_right / behind.count) - 16.0) / error));
+                const double error = (arith_root(32.0) / 2.0) / arith_root(ahead.count);
+                best_forward = bench_max(best_forward, arith_abs(((ahead.sum_right / ahead.count) - 16.0) / error));
+                best_backward = bench_max(best_backward, arith_abs(((behind.sum_right / behind.count) - 16.0) / error));
             }
 
             if ((forward_dies == 0u) && (best_forward < 4.0))
@@ -945,11 +1236,21 @@ int main(int argc, char **argv)
         char band_label[16];
         if (stratum_low[band] == stratum_high[band])
         {
-            snprintf(band_label, sizeof(band_label), "%u", stratum_low[band]);
+            {
+                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
         else
         {
-            snprintf(band_label, sizeof(band_label), "%u to %u", stratum_low[band], stratum_high[band]);
+            {
+                VerbaLinea text_line = mmgr_line_over(band_label, sizeof(band_label));
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_low[band]), 1u);
+                mmgr_line_put(&text_line, " to ");
+                mmgr_line_decimal(&text_line, (embed_u64)(unsigned)(stratum_high[band]), 1u);
+                (void)mmgr_line_finish(&text_line);
+            }
         }
 
         // How many differences of this weight exist: the scarcity that pays for the depth.
@@ -966,43 +1267,75 @@ int main(int argc, char **argv)
 
         char forward_label[12];
         char backward_label[12];
-        snprintf(forward_label, sizeof(forward_label), "%s%u", (forward_dies == 0u) ? "past " : "",
-                 (forward_dies == 0u) ? 16u : forward_dies);
-        snprintf(backward_label, sizeof(backward_label), "%s%u", (backward_dies == 0u) ? "past " : "",
-                 (backward_dies == 0u) ? 16u : backward_dies);
+        {
+            VerbaLinea text_line = mmgr_line_over(forward_label, sizeof(forward_label));
+            mmgr_line_put(&text_line, (forward_dies == 0u) ? "past " : "");
+            mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((forward_dies == 0u) ? 16u : forward_dies), 1u);
+            (void)mmgr_line_finish(&text_line);
+        }
+        {
+            VerbaLinea text_line = mmgr_line_over(backward_label, sizeof(backward_label));
+            mmgr_line_put(&text_line, (backward_dies == 0u) ? "past " : "");
+            mmgr_line_decimal(&text_line, (embed_u64)(unsigned)((backward_dies == 0u) ? 16u : backward_dies), 1u);
+            (void)mmgr_line_finish(&text_line);
+        }
 
-        printf("  %12s %14.3g %16s %16s\n", band_label, (double)population_here, forward_label, backward_label);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_put_right(platform_line_out(), band_label, 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_general(platform_line_out(), (double)((double)population_here), 3u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), forward_label, 16u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_put_right(platform_line_out(), backward_label, 16u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  Scarcity is not a trade here. The scarce stratum has fewer members to search\n");
-    printf("  and stays visible longer, so both axes improve together, which is what makes\n");
-    printf("  the gain read as exponential instead of as a bargain struck.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Scarcity is not a trade here. The scarce stratum has fewer members to search\n");
+    mmgr_line_put(platform_line_out(),
+                  "  and stays visible longer, so both axes improve together, which is what makes\n");
+    mmgr_line_put(platform_line_out(), "  the gain read as exponential instead of as a bargain struck.\n");
 
-    printf("\n  Both directions now get the best of all eight words, so neither is favoured\n");
-    printf("  by a choice made in advance. A backward advantage that survives this is the\n");
-    printf("  function being genuinely asymmetric under inversion, which a bijection is\n");
-    printf("  entitled to be: invertible does not mean symmetric, and a map is not its own\n");
-    printf("  inverse. A backward advantage that vanishes here was the readout all along.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Both directions now get the best of all eight words, so neither is favoured\n");
+    mmgr_line_put(platform_line_out(),
+                  "  by a choice made in advance. A backward advantage that survives this is the\n");
+    mmgr_line_put(platform_line_out(), "  function being genuinely asymmetric under inversion, which a bijection is\n");
+    mmgr_line_put(platform_line_out(),
+                  "  entitled to be: invertible does not mean symmetric, and a map is not its own\n");
+    mmgr_line_put(platform_line_out(),
+                  "  inverse. A backward advantage that vanishes here was the readout all along.\n");
 
-    printf("\n  A row that dies later than the pooled curve is a region a search should steer\n");
-    printf("  toward, and it would be invisible to the mean. A table where every row dies at\n");
-    printf("  the same depth says the pooled reading was not hiding anything and the\n");
-    printf("  efficiency really is one number instead of a distribution.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  A row that dies later than the pooled curve is a region a search should steer\n");
+    mmgr_line_put(platform_line_out(),
+                  "  toward, and it would be invisible to the mean. A table where every row dies at\n");
+    mmgr_line_put(platform_line_out(), "  the same depth says the pooled reading was not hiding anything and the\n");
+    mmgr_line_put(platform_line_out(), "  efficiency really is one number instead of a distribution.\n");
 
-    printf("\n================================================================\n");
-    printf("  Reading it\n");
-    printf("================================================================\n");
-    printf("\n  The control column is what this estimator returns when the true correlation\n");
-    printf("  is zero, at this sample size. A depth whose arms do not exceed it has not been\n");
-    printf("  measured, it has been sampled, and its bits are sampling noise dressed as\n");
-    printf("  discrimination.\n");
-    printf("\n  The joint column against the better single arm is the co-arm claim, in a form\n");
-    printf("  that can come out zero. Two arms carrying the same information give a joint\n");
-    printf("  equal to the better of them and reading them together buys nothing. Only where\n");
-    printf("  they carry different parts does the joint exceed both.\n");
-    printf("\n  The efficient depth is where bits per round peaks. It is not the depth with\n");
-    printf("  the most signal, which is always the shallowest, and it is not the depth where\n");
-    printf("  the signal dies. It is where the trade between them turns, and steering there\n");
-    printf("  is what keeps the premise instead of rejecting it.\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Reading it\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The control column is what this estimator returns when the true correlation\n");
+    mmgr_line_put(platform_line_out(),
+                  "  is zero, at this sample size. A depth whose arms do not exceed it has not been\n");
+    mmgr_line_put(platform_line_out(), "  measured, it has been sampled, and its bits are sampling noise dressed as\n");
+    mmgr_line_put(platform_line_out(), "  discrimination.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The joint column against the better single arm is the co-arm claim, in a form\n");
+    mmgr_line_put(platform_line_out(),
+                  "  that can come out zero. Two arms carrying the same information give a joint\n");
+    mmgr_line_put(platform_line_out(),
+                  "  equal to the better of them and reading them together buys nothing. Only where\n");
+    mmgr_line_put(platform_line_out(), "  they carry different parts does the joint exceed both.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The efficient depth is where bits per round peaks. It is not the depth with\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the most signal, which is always the shallowest, and it is not the depth where\n");
+    mmgr_line_put(platform_line_out(),
+                  "  the signal dies. It is where the trade between them turns, and steering there\n");
+    mmgr_line_put(platform_line_out(), "  is what keeps the premise instead of rejecting it.\n");
     return 0;
 }

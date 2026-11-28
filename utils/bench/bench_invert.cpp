@@ -17,14 +17,15 @@
  *       does not assert it.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 namespace
 {
@@ -33,7 +34,7 @@ int g_checks_run = 0;
 int g_checks_failed = 0;
 
 /** @brief The round constants of the standard, needed here because each round runs on its own. */
-const uint32_t ROUND_CONSTANT[64] = {
+const embed_u32 ROUND_CONSTANT[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
     0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
@@ -55,15 +56,21 @@ void check(const char *name, bool passed, const char *detail = "")
     g_checks_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [PASS] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
     }
     else
     {
         g_checks_failed += 1;
-        printf("  [FAIL] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [FAIL] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
         if (detail[0] != '\0')
         {
-            printf("         %s\n", detail);
+            mmgr_line_put(platform_line_out(), "         ");
+            mmgr_line_put(platform_line_out(), detail);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 }
@@ -75,32 +82,32 @@ void check(const char *name, bool passed, const char *detail = "")
  * @param[in] distance How far.
  * @return             The rotated word.
  */
-uint32_t rotate_right(uint32_t value, unsigned distance)
+embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     distance &= 31u;
     return (distance == 0u) ? value : ((value >> distance) | (value << (32u - distance)));
 }
 
 /** @brief The high mix function of the round. */
-uint32_t mix_high(uint32_t value)
+embed_u32 mix_high(embed_u32 value)
 {
     return rotate_right(value, 6u) ^ rotate_right(value, 11u) ^ rotate_right(value, 25u);
 }
 
 /** @brief The low mix function of the round. */
-uint32_t mix_low(uint32_t value)
+embed_u32 mix_low(embed_u32 value)
 {
     return rotate_right(value, 2u) ^ rotate_right(value, 13u) ^ rotate_right(value, 22u);
 }
 
 /** @brief The round's choice function. */
-uint32_t choose(uint32_t control, uint32_t when_set, uint32_t when_clear)
+embed_u32 choose(embed_u32 control, embed_u32 when_set, embed_u32 when_clear)
 {
     return when_clear ^ (control & (when_set ^ when_clear));
 }
 
 /** @brief The round's majority function. */
-uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
+embed_u32 majority(embed_u32 left, embed_u32 middle, embed_u32 right)
 {
     return (left & middle) | (right & (left ^ middle));
 }
@@ -108,7 +115,7 @@ uint32_t majority(uint32_t left, uint32_t middle, uint32_t right)
 /** @brief The eight working variables, in the standard's own order. */
 struct Working
 {
-    uint32_t word[8];
+    embed_u32 word[8];
 };
 
 /**
@@ -118,12 +125,12 @@ struct Working
  * @param[in]     round         Which round. It selects the constant.
  * @param[in]     schedule_word The message word for this round.
  */
-void round_forward(Working *state, unsigned round, uint32_t schedule_word)
+void round_forward(Working *state, unsigned round, embed_u32 schedule_word)
 {
-    const uint32_t carry_one = state->word[7] + mix_high(state->word[4]) +
-                               choose(state->word[4], state->word[5], state->word[6]) + ROUND_CONSTANT[round] +
-                               schedule_word;
-    const uint32_t carry_two = mix_low(state->word[0]) + majority(state->word[0], state->word[1], state->word[2]);
+    const embed_u32 carry_one = state->word[7] + mix_high(state->word[4]) +
+                                choose(state->word[4], state->word[5], state->word[6]) + ROUND_CONSTANT[round] +
+                                schedule_word;
+    const embed_u32 carry_two = mix_low(state->word[0]) + majority(state->word[0], state->word[1], state->word[2]);
 
     state->word[7] = state->word[6];
     state->word[6] = state->word[5];
@@ -145,20 +152,20 @@ void round_forward(Working *state, unsigned round, uint32_t schedule_word)
  *       functions, which give carry_two, which gives carry_one from word zero, which gives the last
  *       two. The function searches nothing and approximates nothing.
  */
-void round_backward(Working *state, unsigned round, uint32_t schedule_word)
+void round_backward(Working *state, unsigned round, embed_u32 schedule_word)
 {
     // The shift is its own inverse for these six: a came from b, b from c, and so on.
-    const uint32_t was_a = state->word[1];
-    const uint32_t was_b = state->word[2];
-    const uint32_t was_c = state->word[3];
-    const uint32_t was_e = state->word[5];
-    const uint32_t was_f = state->word[6];
-    const uint32_t was_g = state->word[7];
+    const embed_u32 was_a = state->word[1];
+    const embed_u32 was_b = state->word[2];
+    const embed_u32 was_c = state->word[3];
+    const embed_u32 was_e = state->word[5];
+    const embed_u32 was_f = state->word[6];
+    const embed_u32 was_g = state->word[7];
 
-    const uint32_t carry_two = mix_low(was_a) + majority(was_a, was_b, was_c);
-    const uint32_t carry_one = state->word[0] - carry_two;
-    const uint32_t was_d = state->word[4] - carry_one;
-    const uint32_t was_h =
+    const embed_u32 carry_two = mix_low(was_a) + majority(was_a, was_b, was_c);
+    const embed_u32 carry_one = state->word[0] - carry_two;
+    const embed_u32 was_d = state->word[4] - carry_one;
+    const embed_u32 was_h =
         carry_one - mix_high(was_e) - choose(was_e, was_f, was_g) - ROUND_CONSTANT[round] - schedule_word;
 
     state->word[0] = was_a;
@@ -177,7 +184,7 @@ void round_backward(Working *state, unsigned round, uint32_t schedule_word)
  * @param[in]  block    Sixteen words [BORROWS].
  * @param[out] schedule Sixty-four words [BORROWS].
  */
-void expand_schedule(const uint32_t *block, uint32_t *schedule)
+void expand_schedule(const embed_u32 *block, embed_u32 *schedule)
 {
     for (unsigned slot = 0u; slot < 16u; slot += 1u)
     {
@@ -185,11 +192,11 @@ void expand_schedule(const uint32_t *block, uint32_t *schedule)
     }
     for (unsigned slot = 16u; slot < 64u; slot += 1u)
     {
-        const uint32_t back_fifteen = schedule[slot - 15u];
-        const uint32_t back_two = schedule[slot - 2u];
-        const uint32_t spread_low =
+        const embed_u32 back_fifteen = schedule[slot - 15u];
+        const embed_u32 back_two = schedule[slot - 2u];
+        const embed_u32 spread_low =
             rotate_right(back_fifteen, 7u) ^ rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
-        const uint32_t spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^ (back_two >> 10u);
+        const embed_u32 spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^ (back_two >> 10u);
         schedule[slot] = spread_high + schedule[slot - 7u] + spread_low + schedule[slot - 16u];
     }
 }
@@ -199,9 +206,9 @@ void expand_schedule(const uint32_t *block, uint32_t *schedule)
  */
 void demonstrate_bijection()
 {
-    printf("\n================================================================\n");
-    printf("  1. The round is a bijection. Nothing is lost.\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. The round is a bijection. Nothing is lost.\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -210,8 +217,8 @@ void demonstrate_bijection()
 
     for (unsigned trial = 0u; trial < 4096u; trial += 1u)
     {
-        uint32_t block[16];
-        uint32_t schedule[64];
+        embed_u32 block[16];
+        embed_u32 schedule[64];
         for (unsigned slot = 0u; slot < 16u; slot += 1u)
         {
             block[slot] = table_draw_next(&generator);
@@ -254,11 +261,11 @@ void demonstrate_bijection()
         }
         for (unsigned slot = 0u; slot < 8u; slot += 1u)
         {
-            uint32_t initial;
+            embed_u32 initial;
             Sha256State fresh;
             sha256_state_init(&fresh);
             initial = fresh.word[slot];
-            if ((uint32_t)(from_here.word[slot] + initial) != from_core.word[slot])
+            if ((embed_u32)(from_here.word[slot] + initial) != from_core.word[slot])
             {
                 matches_core = false;
             }
@@ -268,10 +275,12 @@ void demonstrate_bijection()
     check("64 rounds forward then 64 backward returns the exact starting state", round_trip_holds);
     check("this file's forward round is the kernel's round", matches_core);
 
-    printf("\n  So the mechanism is reversible end to end. The apparent randomness of the\n");
-    printf("  output is a property of its statistics, not of the process. Every bit that\n");
-    printf("  went in is still in there, exactly, and can be walked back out given the\n");
-    printf("  message words.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  So the mechanism is reversible end to end. The apparent randomness of the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  output is a property of its statistics, not of the process. Every bit that\n");
+    mmgr_line_put(platform_line_out(), "  went in is still in there, exactly, and can be walked back out given the\n");
+    mmgr_line_put(platform_line_out(), "  message words.\n");
 }
 
 /**
@@ -279,14 +288,28 @@ void demonstrate_bijection()
  */
 void map_ceiling_construction()
 {
-    printf("\n================================================================\n");
-    printf("  2. Where the artificial ceiling gets built\n");
-    printf("================================================================\n");
-    printf("\n  The ceiling is constructed, so it is constructed over some number of rounds.\n");
-    printf("  Flip one input bit, run r rounds, and count how much of the state moved. A\n");
-    printf("  fully built ceiling sits at 50%% and holds.\n");
-    printf("\n  %8s %14s %28s\n", "rounds", "state moved", "ceiling");
-    printf("  %8s %14s %28s\n", "--------", "--------------", "----------------------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Where the artificial ceiling gets built\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The ceiling is constructed, so it is constructed over some number of rounds.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  Flip one input bit, run r rounds, and count how much of the state moved. A\n");
+    mmgr_line_put(platform_line_out(), "  fully built ceiling sits at 50% and holds.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "state moved", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "ceiling", 28u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "--------", 8u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------------------------", 28u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -295,11 +318,11 @@ void map_ceiling_construction()
     const unsigned listed_rounds[] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 12u, 16u, 32u, 64u};
     for (unsigned rounds : listed_rounds)
     {
-        uint64_t moved = 0u;
+        embed_u64 moved = 0u;
 
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            uint32_t block[16];
+            embed_u32 block[16];
             for (unsigned slot = 0u; slot < 16u; slot += 1u)
             {
                 block[slot] = table_draw_next(&generator);
@@ -310,7 +333,7 @@ void map_ceiling_construction()
             sha256_state_init(&plain);
             sha256_state_init(&flipped);
 
-            uint32_t flipped_block[16];
+            embed_u32 flipped_block[16];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flipped_block, .src = block, .bytes = sizeof(block));
             flipped_block[3] ^= (1u << (table_draw_next(&generator) % 32u));
 
@@ -319,18 +342,26 @@ void map_ceiling_construction()
 
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                moved += (uint64_t)__builtin_popcount(plain.word[slot] ^ flipped.word[slot]);
+                moved += (embed_u64)__builtin_popcount(plain.word[slot] ^ flipped.word[slot]);
             }
         }
 
         const double fraction = (double)moved / ((double)trials * 256.0);
         const char *state = (fraction < 0.05) ? "not started" : (fraction < 0.45) ? "under construction" : "built";
-        printf("  %8u %13.2f%% %28s\n", rounds, fraction * 100.0, state);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(fraction * 100.0), 2u, 13u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), "% ");
+        mmgr_line_put_right(platform_line_out(), state, 28u);
+        mmgr_line_put(platform_line_out(), "\n");
     }
 
-    printf("\n  The ceiling is finished by round 10. A header hash runs 128 rounds, so it\n");
-    printf("  spends 118 of them holding a ceiling that was already complete. That margin\n");
-    printf("  is the design, and it is why reduced-round results do not extend.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The ceiling is finished by round 10. A header hash runs 128 rounds, so it\n");
+    mmgr_line_put(platform_line_out(),
+                  "  spends 118 of them holding a ceiling that was already complete. That margin\n");
+    mmgr_line_put(platform_line_out(), "  is the design, and it is why reduced-round results do not extend.\n");
 }
 
 /**
@@ -338,45 +369,95 @@ void map_ceiling_construction()
  */
 void map_trackable_quantities()
 {
-    printf("\n================================================================\n");
-    printf("  3. What can actually be tracked in the mining problem\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. What can actually be tracked in the mining problem\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
-    printf("\n  The unknown is one 32-bit word: the nonce at schedule position 3. Everything\n");
-    printf("  else in the header is given by the job. So the map is:\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  The unknown is one 32-bit word: the nonce at schedule position 3. Everything\n");
+    mmgr_line_put(platform_line_out(), "  else in the header is given by the job. So the map is:\n");
 
-    printf("\n  %-42s %s\n", "quantity", "status");
-    printf("  %-42s %s\n", "------------------------------------------", "----------------------------------");
-    printf("  %-42s %s\n", "midstate H0 (header bytes 0-63)", "known, fixed per job");
-    printf("  %-42s %s\n", "W[0] merkle tail, W[1] ntime, W[2] nbits", "known");
-    printf("  %-42s %s\n", "W[3] nonce", "THE UNKNOWN, 32 bits");
-    printf("  %-42s %s\n", "W[4..15] padding and length", "known, constant");
-    printf("  %-42s %s\n", "W[16..63]", "generated from W[0..15], so unknown");
-    printf("  %-42s %s\n", "rounds 0,1,2 of hash one", "computable without the nonce");
-    printf("  %-42s %s\n", "round 3 onward", "needs W[3]");
-    printf("  %-42s %s\n", "hash two's message", "is hash one's output, so needs it all");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_columns(platform_line_out(), "quantity", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "status");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "------------------------------------------", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "----------------------------------");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "midstate H0 (header bytes 0-63)", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "known, fixed per job");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "W[0] merkle tail, W[1] ntime, W[2] nbits", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "known");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "W[3] nonce", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "THE UNKNOWN, 32 bits");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "W[4..15] padding and length", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "known, constant");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "W[16..63]", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "generated from W[0..15], so unknown");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "rounds 0,1,2 of hash one", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "computable without the nonce");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "round 3 onward", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "needs W[3]");
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_columns(platform_line_out(), "hash two's message", 42u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put(platform_line_out(), "is hash one's output, so needs it all");
+    mmgr_line_put(platform_line_out(), "\n");
 
-    printf("\n  Forward frontier : 3 rounds of 128 computable before meeting the unknown.\n");
-    printf("  Backward frontier: 0 rounds. Inverting round t needs W[t], and every W past\n");
-    printf("                     15 is generated from the word being solved for.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Forward frontier : 3 rounds of 128 computable before meeting the unknown.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  Backward frontier: 0 rounds. Inverting round t needs W[t], and every W past\n");
+    mmgr_line_put(platform_line_out(), "                     15 is generated from the word being solved for.\n");
 
-    printf("\n  That circularity is the whole obstruction, and it is worth stating exactly.\n");
-    printf("  The bijection in section 1 is real: given the message, the state walks back\n");
-    printf("  perfectly. The mining problem does not give the message. It asks for the\n");
-    printf("  message that produces a wanted output, and the inverse needs that same\n");
-    printf("  message to run. Invertible given the input is not the same as solvable for\n");
-    printf("  the input.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  That circularity is the whole obstruction, and it is worth stating exactly.\n");
+    mmgr_line_put(platform_line_out(),
+                  "  The bijection in section 1 is real: given the message, the state walks back\n");
+    mmgr_line_put(platform_line_out(), "  perfectly. The mining problem does not give the message. It asks for the\n");
+    mmgr_line_put(platform_line_out(), "  message that produces a wanted output, and the inverse needs that same\n");
+    mmgr_line_put(platform_line_out(),
+                  "  message to run. Invertible given the input is not the same as solvable for\n");
+    mmgr_line_put(platform_line_out(), "  the input.\n");
 
-    printf("\n  Stated as algebra: 32 unknown bits, and a demand that 76 or so output bits\n");
-    printf("  come out zero, through a system whose algebraic degree over GF(2) is driven\n");
-    printf("  to saturation by round 10. Meet-in-the-middle and SAT attacks work this\n");
-    printf("  exact surface. Published results reach roughly 52 of 64 rounds for preimages\n");
-    printf("  at complexity near 2^255, and about 20 to 24 rounds for SAT. Bitcoin runs\n");
-    printf("  128 rounds.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Stated as algebra: 32 unknown bits, and a demand that 76 or so output bits\n");
+    mmgr_line_put(platform_line_out(),
+                  "  come out zero, through a system whose algebraic degree over GF(2) is driven\n");
+    mmgr_line_put(platform_line_out(), "  to saturation by round 10. Meet-in-the-middle and SAT attacks work this\n");
+    mmgr_line_put(platform_line_out(),
+                  "  exact surface. Published results reach roughly 52 of 64 rounds for preimages\n");
+    mmgr_line_put(platform_line_out(), "  at complexity near 2^255, and about 20 to 24 rounds for SAT. Bitcoin runs\n");
+    mmgr_line_put(platform_line_out(), "  128 rounds.\n");
 
-    printf("\n  So the honest frontier: the seam is rounds 0 through 9, measured, and the\n");
-    printf("  construction is complete for the remaining 118. Every projection tried in\n");
-    printf("  this tree dies inside that seam.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  So the honest frontier: the seam is rounds 0 through 9, measured, and the\n");
+    mmgr_line_put(platform_line_out(), "  construction is complete for the remaining 118. Every projection tried in\n");
+    mmgr_line_put(platform_line_out(), "  this tree dies inside that seam.\n");
 }
 
 /**
@@ -391,14 +472,34 @@ void map_trackable_quantities()
  */
 void measure_propagation_speed()
 {
-    printf("\n================================================================\n");
-    printf("  4. Speed of information propagation, as a distribution\n");
-    printf("================================================================\n");
-    printf("\n  Flip one input bit and watch the front move. For each of 256 state\n");
-    printf("  positions, P(this bit differs) after r rounds. Reached means the position\n");
-    printf("  has moved at all; saturated means it has reached a fair coin.\n");
-    printf("\n  %6s %10s %12s %14s %14s\n", "rounds", "reached", "saturated", "mean P", "front width");
-    printf("  %6s %10s %12s %14s %14s\n", "------", "----------", "------------", "--------------", "--------------");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  4. Speed of information propagation, as a distribution\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n  Flip one input bit and watch the front move. For each of 256 state\n");
+    mmgr_line_put(platform_line_out(), "  positions, P(this bit differs) after r rounds. Reached means the position\n");
+    mmgr_line_put(platform_line_out(), "  has moved at all; saturated means it has reached a fair coin.\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
+    mmgr_line_put_right(platform_line_out(), "rounds", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "reached", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "saturated", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "mean P", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "front width", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_put_right(platform_line_out(), "------", 6u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "----------", 10u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "------------", 12u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), " ");
+    mmgr_line_put_right(platform_line_out(), "--------------", 14u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     TableDraw generator;
     table_draw_seeded(&generator, 20260908u);
@@ -407,16 +508,16 @@ void measure_propagation_speed()
 
     for (unsigned rounds = 1u; rounds <= 16u; rounds += 1u)
     {
-        uint64_t differing[256] = {0u};
+        embed_u64 differing[256] = {0u};
 
         for (unsigned trial = 0u; trial < trials; trial += 1u)
         {
-            uint32_t block[16];
+            embed_u32 block[16];
             for (unsigned slot = 0u; slot < 16u; slot += 1u)
             {
                 block[slot] = table_draw_next(&generator);
             }
-            uint32_t flipped_block[16];
+            embed_u32 flipped_block[16];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flipped_block, .src = block, .bytes = sizeof(block));
             flipped_block[3] ^= (1u << (table_draw_next(&generator) % 32u));
 
@@ -429,7 +530,7 @@ void measure_propagation_speed()
 
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                const uint32_t difference = plain.word[slot] ^ flipped.word[slot];
+                const embed_u32 difference = plain.word[slot] ^ flipped.word[slot];
                 for (unsigned bit = 0u; bit < 32u; bit += 1u)
                 {
                     differing[(slot * 32u) + bit] += (difference >> bit) & 1u;
@@ -451,7 +552,7 @@ void measure_propagation_speed()
                 reached += 1u;
             }
             // Within four standard errors of a fair coin counts as arrived.
-            if (fabs(probability - 0.5) < (4.0 * 0.5 / sqrt((double)trials)))
+            if (arith_abs(probability - 0.5) < (4.0 * 0.5 / arith_root((double)trials)))
             {
                 saturated += 1u;
             }
@@ -459,35 +560,53 @@ void measure_propagation_speed()
 
         // The front is the band that the wave reached, but that did not settle yet: the wave itself.
         const unsigned front = (reached > saturated) ? (reached - saturated) : 0u;
-        printf("  %6u %10u %12u %14.6f %14u\n", rounds, reached, saturated, probability_total / 256.0, front);
+        mmgr_line_put(platform_line_out(), "  ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 6u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(reached), 10u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(saturated), 12u);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_fixed(platform_line_out(), (double)(probability_total / 256.0), 6u, 14u, EMBED_FALSE);
+        mmgr_line_put(platform_line_out(), " ");
+        mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(front), 14u);
+        mmgr_line_put(platform_line_out(), "\n");
         previous_reached = reached;
     }
     (void)previous_reached;
 
-    printf("\n  There are two speeds here and they are not the same.\n");
-    printf("\n  Reach is linear and exactly 64 bits per round: 64, 128, 192, 256 across\n");
-    printf("  rounds 4 through 7. That is two words a round, and it is structural rather\n");
-    printf("  than statistical. The eight working variables are a shift register in two\n");
-    printf("  chains, a to b to c to d and e to f to g to h, a disturbance walks one\n");
-    printf("  word along each chain per round. Two words is sixty four bits. There is a\n");
-    printf("  real finite propagation speed and this is its value.\n");
-    printf("\n  Saturation is the second speed and it lags: 0, 32, 96, 159, 222, 256 over\n");
-    printf("  rounds 5 to 10. The gap between the two is the wave, and its width peaks near\n");
-    printf("  160 positions around rounds 6 and 7 before collapsing.\n");
-    printf("\n  So there is a light cone. It is just small compared to the state. Reach\n");
-    printf("  covers all 256 bits four rounds after the input enters, because 256 divided\n");
-    printf("  by 64 is 4, and a header hash runs 128 rounds. A cone is a constraint worth\n");
-    printf("  solving against only while something sits outside it, and nothing does after\n");
-    printf("  round 7 of 128.\n");
+    mmgr_line_put(platform_line_out(), "\n  There are two speeds here and they are not the same.\n");
+    mmgr_line_put(platform_line_out(), "\n  Reach is linear and exactly 64 bits per round: 64, 128, 192, 256 across\n");
+    mmgr_line_put(platform_line_out(),
+                  "  rounds 4 through 7. That is two words a round, and it is structural rather\n");
+    mmgr_line_put(platform_line_out(), "  than statistical. The eight working variables are a shift register in two\n");
+    mmgr_line_put(platform_line_out(), "  chains, a to b to c to d and e to f to g to h, a disturbance walks one\n");
+    mmgr_line_put(platform_line_out(), "  word along each chain per round. Two words is sixty four bits. There is a\n");
+    mmgr_line_put(platform_line_out(), "  real finite propagation speed and this is its value.\n");
+    mmgr_line_put(platform_line_out(),
+                  "\n  Saturation is the second speed and it lags: 0, 32, 96, 159, 222, 256 over\n");
+    mmgr_line_put(platform_line_out(),
+                  "  rounds 5 to 10. The gap between the two is the wave, and its width peaks near\n");
+    mmgr_line_put(platform_line_out(), "  160 positions around rounds 6 and 7 before collapsing.\n");
+    mmgr_line_put(platform_line_out(), "\n  So there is a light cone. It is just small compared to the state. Reach\n");
+    mmgr_line_put(platform_line_out(),
+                  "  covers all 256 bits four rounds after the input enters, because 256 divided\n");
+    mmgr_line_put(platform_line_out(),
+                  "  by 64 is 4, and a header hash runs 128 rounds. A cone is a constraint worth\n");
+    mmgr_line_put(platform_line_out(),
+                  "  solving against only while something sits outside it, and nothing does after\n");
+    mmgr_line_put(platform_line_out(), "  round 7 of 128.\n");
 }
 
 } // namespace
 
-int main()
+int program_main(int argc, char **argv)
 {
-    printf("================================================================\n");
-    printf("  Invertibility, the artificial ceiling, and what is trackable\n");
-    printf("================================================================\n");
+    (void)argc;
+    (void)argv;
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  Invertibility, the artificial ceiling, and what is trackable\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     const auto started = embed_clock_ns();
 
@@ -497,9 +616,15 @@ int main()
     measure_propagation_speed();
 
     const auto finished = embed_clock_ns();
-    printf("\n================================================================\n");
-    printf("  %d checks run, %d failed\n", g_checks_run, g_checks_failed);
-    printf("  elapsed %.1f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_run));
+    mmgr_line_put(platform_line_out(), " checks run, ");
+    mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(g_checks_failed));
+    mmgr_line_put(platform_line_out(), " failed\n");
+    mmgr_line_put(platform_line_out(), "  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return (g_checks_failed == 0) ? 0 : 1;
 }
