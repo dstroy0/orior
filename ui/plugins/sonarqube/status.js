@@ -1,17 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// What the reader asks of the analysis: an issue's, a hotspot's or a dependency risk's status changed
-// on the server; a file or the files git sees changed analysed; local issues reopened; the tree
-// scanned for hotspots; the compilation database chosen; and the analyzers the server holds displayed.
+// What the reader asks of the analysis. That is an issue's, a hotspot's or a dependency risk's
+// status changed on the server. Also a file analysed, or the files that git sees changed, and local
+// issues reopened. Then the tree scanned for hotspots. Last, the compilation database chosen, and the
+// analyzers that the server holds, shown.
 
 // The labels of a dependency risk's transitions, by the transition.
 const RISK_TRANSITIONS = { CONFIRM: "Confirm", REOPEN: "Reopen", SAFE: "Safe", ACCEPT: "Accept" };
 
-// What a status change is about while its panel is displayed.
+// What a status change is about while its panel shows.
 let changing = null;
 
-// The panel a status is chosen in: the statuses allowed, a comment where one is asked, and Change.
+// The panel that the reader chooses a status in: the allowed statuses, a comment where the server
+// asks for one, and Change.
 async function drawStatus(title, statuses, comment, labels = {}) {
   const options = statuses
     .map(
@@ -193,8 +195,8 @@ async function reopened() {
   }
 }
 
-// The tree scanned for hotspots: where the server can find them, its files of the languages it reads
-// passed to it, a scan of more than the max files asked first.
+// The tree scanned for hotspots, where the server can find them. Its files of the languages that it
+// reads go to it. A scan of more than the max files asks the reader first.
 async function hotspotsScanned() {
   if (!(await started()) || !sonar.folder) {
     return;

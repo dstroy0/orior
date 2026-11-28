@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// The language server: started as the first file opens, with the options SonarQube for IDE starts
-// it with, and what it says of itself: its log, what it is doing, the pages it opens, and the
-// questions it asks of the reader.
+// The language server, started as the first file opens, with the options that SonarQube for IDE
+// starts it with. Also what it says of itself: its log, its work in progress, the pages that it
+// opens, and its questions to the reader.
 
 // The platform that the server gets told of, from the agent of the page.
 function platformName() {
@@ -14,8 +14,9 @@ function platformName() {
   return agent.includes("Mac") ? "darwin" : "linux";
 }
 
-// The options the server starts with: who asks, the folder of the analyzers that run JavaScript and
-// TypeScript, the connections and the rules as the settings hold them, and no usage statistics.
+// The options that the server starts with: who asks, and the folder of the analyzers that run
+// JavaScript and TypeScript. Also the connections and the rules as the settings hold them, and no
+// usage statistics.
 function initializationOptions() {
   const settings = sonar.settings;
   return {
@@ -78,9 +79,9 @@ const MESSAGE_TYPES = { 1: "Error", 2: "Warning", 3: "Info", 4: "Log", 5: "Debug
 
 orior.server.on("window/logMessage", ({ type, message }) => logged(`${MESSAGE_TYPES[type] ?? "Log"}: ${message}`));
 
-// A message the server shows goes to the log, and an error opens the panel as well: the server tells
-// of its connections and its status as it starts, which is the log's to hold and not the reader's to
-// dismiss.
+// A message that the server shows goes to the log, and an error opens the panel as well. The server
+// tells of its connections and its status as it starts. That text is the log's to hold, not the
+// reader's to dismiss.
 orior.server.on("window/showMessage", async ({ type, message }) => {
   logged(`${MESSAGE_TYPES[type] ?? "Info"}: ${message}`);
   if (type === 1) {

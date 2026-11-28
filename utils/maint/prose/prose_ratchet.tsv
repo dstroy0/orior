@@ -1052,9 +1052,8 @@ ui/plugins/sonarqube/duplications.js	6
 ui/plugins/sonarqube/files.js	9
 ui/plugins/sonarqube/findings.js	10
 ui/plugins/sonarqube/rules.js	7
-ui/plugins/sonarqube/server.js	6
 ui/plugins/sonarqube/settings.js	7
-ui/plugins/sonarqube/status.js	8
+ui/plugins/sonarqube/status.js	3
 ui/query/src/learn/course.c	12
 ui/query/src/learn/cross.c	9
 ui/query/src/learn/learn_internal.h	8
