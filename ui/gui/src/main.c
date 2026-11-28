@@ -1,17 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// main.c: the window's program, a pump and a blit. The command line is run on the words the program was started with;
-// where it leaves a window to open, the view begins on a thread of the command line's and the window opens on the
-// system at the place saved for the tree, else in the middle of the main monitor. Every event the system gives goes to
-// the view's ring, each order the view writes back is done, and a raster an order passes over is displayed; the loop
-// runs until the window closes, its place saved as it does
+// main.c: the window's program, a pump and a blit. The command line runs on the words that the program started with.
+// Where it leaves a window to open, the view begins on a thread of the command line's. The window opens on the system
+// at the place saved for the tree, else in the middle of the main monitor.
+//
+// Every event that the system gives goes to the view's ring. The program does each order that the view writes back, and
+// shows a raster that an order passes over. The loop runs until the window closes, and the place goes into the store as
+// it does.
 #include "../../cli/src/command_line/callback_cfg.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/machine/overseer.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "system.h"
 
-// the window's size where none is saved, in the system's pixels; and the monitors read at max
+// the window's size where the store has none, in the system's pixels, and the monitors read at max
 #define GUI_FIRST_WIDTH 1440u
 #define GUI_FIRST_HEIGHT 920u
 #define GUI_MONITORS 16u
@@ -65,7 +67,7 @@ static unsigned int main_hit(const GuiEachInputCfg *args)
         &(CliViewThreadCfg){.surface = *(const unsigned int *)args->context, .x = args->input->x, .y = args->input->y});
 }
 
-// Preferences' window closed where it is open, a window owned going before its owner does
+// Preferences' window closed where it is open. A window that another owns goes before its owner does
 static void main_preferences_close(void)
 {
     if (s_preferences != NULL)
@@ -76,7 +78,7 @@ static void main_preferences_close(void)
     }
 }
 
-// the dialog's window closed where it is open, its owner taking input again as it goes
+// the dialog's window closed where it is open. Its owner takes input again as it goes
 static void main_dialog_close(void)
 {
     if (s_dialog != NULL)
@@ -105,7 +107,7 @@ static void main_preferences_nothing(void *context)
     (void)context;
 }
 
-// the system asking to close Preferences' window: the view told, and an order after closes it
+// the system asks to close Preferences' window: the view gets a note, and an order after closes it
 static void main_preferences_closing(void *context)
 {
     (void)context;
@@ -118,7 +120,7 @@ static void main_preferences_displayed(const GuiEachDisplayedCfg *args)
     (void)args;
 }
 
-// the system asking to close the dialog's window: the view told, and an order after closes it
+// the system asks to close the dialog's window: the view gets a note, and an order after closes it
 static void main_dialog_closing(void *context)
 {
     (void)context;
@@ -141,8 +143,8 @@ static void main_motion(void *context)
     cli_view_event(&(CliViewThreadCfg){.event = &event});
 }
 
-// Preferences' window opened in the middle of the main window at the size asked, no taller than the main window; its
-// size passed to the view with the scale it is at, or the view told it was refused
+// Preferences' window opened in the middle of the main window at the size asked, no taller than the main window. The
+// view gets its size with the scale it is at, or a note that the system refused it
 static void main_preferences_open(const MainCtx *args)
 {
     static const GuiSystemEvents s_events = {main_sized,
@@ -228,8 +230,8 @@ static GuiSystem *main_system_of(const MainCtx *args)
     return (args->surface == CLI_VIEW_DIALOG) ? s_dialog : s_system;
 }
 
-// a raster displayed on its surface, the view told once it has been; a surface no longer located has nothing to show it
-// on
+// a raster shown on its surface, and the view told once it shows. A surface that is no longer there has nothing to show
+// it on
 static void main_present(const MainCtx *args)
 {
     const GuiSystem *const system = EMBED_CALL(main_system_of, MainCtx, .surface = args->order->surface);
@@ -246,9 +248,9 @@ static void main_present(const MainCtx *args)
     cli_view_event(&(CliViewThreadCfg){.event = &displayed});
 }
 
-// A pointer's surface moved to the place the order gives in the client of its surface, its picture copied first where
-// the order brings one, and the view told the picture is taken. A surface no longer located takes its pointer off the
-// screen
+// A pointer's surface moved to the place that the order gives in the client of its surface. Where the order brings a
+// picture, the call copies it first, and tells the view that it took the picture. A surface that is no longer there
+// takes its pointer off the screen
 static void main_pointer_put(const MainCtx *args)
 {
     const CliViewOrder *const order = args->order;
@@ -266,7 +268,7 @@ static void main_pointer_put(const MainCtx *args)
     }
 }
 
-// every order waiting done, until the window closes under one
+// every order that waits done, until the window closes under one
 static void main_woken(void *context)
 {
     (void)context;
@@ -307,7 +309,7 @@ static void main_woken(void *context)
     }
 }
 
-// a line of the errors, `orior: ` before what was written
+// a line of the errors, with `orior: ` before the text
 static void main_err(const MainCtx *args)
 {
     char text[CLI_ERR_MSG_MAX_LEN + 8u];
@@ -369,8 +371,8 @@ int main(void)
     main_motion(NULL);
     // the orders written before the window was, whose wakes went nowhere
     main_woken(NULL);
-    // the record saved here for the giving after the loop, since closing the window inside the loop lets go of
-    // s_system and leaves the record for the loop to read until it returns
+// the call keeps the record here, to give it back after the loop. A close of the window inside the loop lets go of
+// s_system, and leaves the record for the loop to read until it returns
     GuiSystem *const system = s_system;
     EMBED_CALL(gui_system_table.run, GuiSystemCfg, .system = system);
     EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = system);

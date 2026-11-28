@@ -1343,7 +1343,6 @@ ui/gui/src/gutter.c	1
 ui/gui/src/gutter.h	5
 ui/gui/src/hover.h	4
 ui/gui/src/input_event.h	6
-ui/gui/src/main.c	20
 ui/gui/src/menubar.c	16
 ui/gui/src/menubar.h	17
 ui/gui/src/minimap.c	6
