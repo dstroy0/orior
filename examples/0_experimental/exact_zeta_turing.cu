@@ -144,12 +144,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include <cuda_runtime.h>
-
-#include <stdio.h>
-#include <stdlib.h>
 
 // the seconds that the run spends on the imprint, layout and load of programs. Then the seconds on the checks of the
 // host with the copies back that they read. Each is a sum over each stage
@@ -591,8 +587,15 @@ static TuringWords turing_words_taken(unsigned long long count)
         words.at = (unsigned int *)turing_cleared(count, sizeof(unsigned int), 1);
         if (words.at == NULL)
         {
-            fprintf(stderr, "  exact_zeta_turing: the pool cannot meet %llu words\n", count);
-            exit(1);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
+                mmgr_line_decimal(&error_line, (uint64_t)(count), 1u);
+                mmgr_line_put(&error_line, " words\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
+            platform_process_ended(1);
         }
     }
     return words;
@@ -614,8 +617,15 @@ static TuringLanes turing_lanes_taken(unsigned long long count)
         lanes.at = (unsigned long long *)turing_cleared(count, sizeof(unsigned long long), 1);
         if (lanes.at == NULL)
         {
-            fprintf(stderr, "  exact_zeta_turing: the pool cannot meet %llu lane numbers\n", count);
-            exit(1);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
+                mmgr_line_decimal(&error_line, (uint64_t)(count), 1u);
+                mmgr_line_put(&error_line, " lane numbers\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
+            platform_process_ended(1);
         }
     }
     return lanes;
@@ -637,8 +647,15 @@ static TuringSigned turing_signed_taken(unsigned long long count, long long valu
         values.at = (long long *)turing_cleared(count, sizeof(long long), 1);
         if (values.at == NULL)
         {
-            fprintf(stderr, "  exact_zeta_turing: the pool cannot meet %llu signed values\n", count);
-            exit(1);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
+                mmgr_line_decimal(&error_line, (uint64_t)(count), 1u);
+                mmgr_line_put(&error_line, " signed values\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
+            platform_process_ended(1);
         }
     }
     for (unsigned long long at = 0ull; (value != 0) && (at < count); at += 1ull)
@@ -664,8 +681,15 @@ static void turing_shared_taken(TuringStage *stage, unsigned long long count)
     stage->shared_count = count;
     if (stage->shared == NULL)
     {
-        fprintf(stderr, "  exact_zeta_turing: the pool cannot meet the shared record of the %s stage\n", stage->name);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet the shared record of the ");
+            mmgr_line_put(&error_line, stage->name);
+            mmgr_line_put(&error_line, " stage\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
 }
 
@@ -1372,9 +1396,19 @@ static TuringExpansion turing_expansion_of(const TuringStage *stage)
     TuringExpansion layout;
     if (stage->output_count > TURING_EXPANSION_MAX)
     {
-        fprintf(stderr, "  exact_zeta_turing: the %s expansion holds %u values, past the %u it holds at max\n",
-                stage->name, stage->output_count, TURING_EXPANSION_MAX);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: the ");
+            mmgr_line_put(&error_line, stage->name);
+            mmgr_line_put(&error_line, " expansion holds ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(stage->output_count), 1u);
+            mmgr_line_put(&error_line, " values, past the ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_EXPANSION_MAX), 1u);
+            mmgr_line_put(&error_line, " it holds at max\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     layout.count = stage->output_count;
     for (unsigned int at = 0u; at < stage->output_count; at += 1u)
@@ -1395,13 +1429,40 @@ static int turing_same_expansion(const TuringExpansion &a, const TuringExpansion
                                  .bytes = a.count * sizeof(unsigned int)) == 0);
     if (!same)
     {
-        fprintf(stderr, "  layouts differ: %u %u values, %u %u limbs\n", a.count, b.count, a.out_limbs, b.out_limbs);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  layouts differ: ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(a.count), 1u);
+            mmgr_line_put(&error_line, " ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(b.count), 1u);
+            mmgr_line_put(&error_line, " values, ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(a.out_limbs), 1u);
+            mmgr_line_put(&error_line, " ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(b.out_limbs), 1u);
+            mmgr_line_put(&error_line, " limbs\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         for (unsigned int at = 0u; at < a.count && at < b.count; at += 1u)
         {
             if ((a.bits[at] != b.bits[at]) || (a.offset[at] != b.offset[at]))
             {
-                fprintf(stderr, "  value %u: %u at %u, %u at %u\n", at, a.bits[at], a.offset[at], b.bits[at],
-                        b.offset[at]);
+                {
+                    char error_text[512];
+                    VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                    mmgr_line_put(&error_line, "  value ");
+                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(at), 1u);
+                    mmgr_line_put(&error_line, ": ");
+                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(a.bits[at]), 1u);
+                    mmgr_line_put(&error_line, " at ");
+                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(a.offset[at]), 1u);
+                    mmgr_line_put(&error_line, ", ");
+                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(b.bits[at]), 1u);
+                    mmgr_line_put(&error_line, " at ");
+                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(b.offset[at]), 1u);
+                    mmgr_line_put(&error_line, "\n");
+                    platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+                }
                 break;
             }
         }
@@ -2329,8 +2390,15 @@ static unsigned char *turing_content(const TuringStage *stage, unsigned long lon
     unsigned char *const content = (unsigned char *)turing_cleared(*bytes, 1u, 0);
     if (content == NULL)
     {
-        fprintf(stderr, "  exact_zeta_turing: the pool cannot meet the content of the %s program\n", stage->name);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet the content of the ");
+            mmgr_line_put(&error_line, stage->name);
+            mmgr_line_put(&error_line, " program\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     const unsigned int counts[4] = {program->count, program->field_count, stage->members, stage->output_count};
     unsigned long long at = turing_content_add(content, 0ull, counts, sizeof(counts));
@@ -2455,11 +2523,26 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
         const EngineRecordStep *const last = first + program->count;
         const EngineRecordStep *const at = (const EngineRecordStep *)error->evacaddr;
         const long long step = ((at >= first) && (at < last)) ? (long long)(at - first) : -1;
-        fprintf(
-            stderr,
-            "  exact_zeta_turing: the %s imprint errors, site %u, at step %lld of %u, operation %d left %u right %u\n",
-            stage->name, error->site, step, program->count, (step >= 0) ? (int)at->operation : -1,
-            (step >= 0) ? at->left : 0u, (step >= 0) ? at->right : 0u);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: the ");
+            mmgr_line_put(&error_line, stage->name);
+            mmgr_line_put(&error_line, " imprint errors, site ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(error->site), 1u);
+            mmgr_line_put(&error_line, ", at step ");
+            mmgr_line_decimal_signed(&error_line, (int64_t)(step));
+            mmgr_line_put(&error_line, " of ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(program->count), 1u);
+            mmgr_line_put(&error_line, ", operation ");
+            mmgr_line_decimal_signed(&error_line, (int64_t)(int)((step >= 0) ? (int)at->operation : -1));
+            mmgr_line_put(&error_line, " left ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)((step >= 0) ? at->left : 0u), 1u);
+            mmgr_line_put(&error_line, " right ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)((step >= 0) ? at->right : 0u), 1u);
+            mmgr_line_put(&error_line, "\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
     }
     turing_check(job, ok, "keymath imprints the ", stage->name, " program");
     const KeyScheduleRecordRequest position = {&stage->key, program->field_offset, fields, stage->in_limbs,
@@ -2472,7 +2555,16 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
         const char *const end = (error->evacaddr == (const void *)&stage->key)         ? "the register file"
                                 : (error->evacaddr == (const void *)stage->key.output) ? "the outputs"
                                                                                        : "a step";
-        fprintf(stderr, "  exact_zeta_turing: the %s layout ends at %s\n", stage->name, end);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: the ");
+            mmgr_line_put(&error_line, stage->name);
+            mmgr_line_put(&error_line, " layout ends at ");
+            mmgr_line_put(&error_line, end);
+            mmgr_line_put(&error_line, "\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
     }
     ok = positioned;
     turing_check(job, ok, "the scheduler positions the ", stage->name, " program out");
@@ -2480,8 +2572,15 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
     turing_check(job, ok, "the ", stage->name, " program loads onto the device");
     if (ok && (turing_loaded_count >= TURING_PROGRAMS_MAX))
     {
-        fprintf(stderr, "  exact_zeta_turing: the process holds %u programs, the most it holds\n", TURING_PROGRAMS_MAX);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: the process holds ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_PROGRAMS_MAX), 1u);
+            mmgr_line_put(&error_line, " programs, the most it holds\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     if (ok)
     {
@@ -2543,8 +2642,13 @@ static TuringCheck *turing_check_taken(void)
     TuringCheck *const check = (TuringCheck *)turing_cleared(1ull, sizeof(TuringCheck), 1);
     if (check == NULL)
     {
-        fprintf(stderr, "  exact_zeta_turing: the pool cannot meet a host check\n");
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet a host check\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     return check;
 }
@@ -2644,7 +2748,7 @@ static void turing_job_worker(void *context)
 {
     embed_word found = 0u;
     // Explicit cast carries the address of a local of this worker as the place that its passes enter at
-    const embed_atomic_uptr_value worker = (embed_atomic_uptr_value)(uintptr_t)&found;
+    const embed_atomic_uptr_value worker = (embed_atomic_uptr_value)(embed_word)&found;
     const embed_word pushed = (embed_word)(EMBED_TICKET_PUSHED_BIT >> EMBED_TICKET_FLAG_SHIFT);
     (void)context;
     for (;;)
@@ -2699,8 +2803,13 @@ static void turing_workers_started(void)
     }
     if (turing_worker_count == 0u)
     {
-        fprintf(stderr, "exact_zeta_turing: the system started no worker for the host checks\n");
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "exact_zeta_turing: the system started no worker for the host checks\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
 }
 
@@ -2764,7 +2873,7 @@ static void turing_dispatch(TuringCheck *check, unsigned long long from, unsigne
     part = (part > TURING_PART_LANES) ? part : TURING_PART_LANES;
     embed_word found = 0u;
     // Explicit cast carries the address of a local of the main thread as the place that its passes enter at
-    const embed_atomic_uptr_value grantor = (embed_atomic_uptr_value)(uintptr_t)&found;
+    const embed_atomic_uptr_value grantor = (embed_atomic_uptr_value)(embed_word)&found;
     for (unsigned long long first = from; first < from + tried; first += part)
     {
         while (turing_job_granted - turing_job_settled >= threads)
@@ -2788,8 +2897,14 @@ static void turing_dispatch(TuringCheck *check, unsigned long long from, unsigne
                         .address = grantor, .ring = &turing_job_ring, .stamp = stamp, .job = held,
                         .found_stamp = &found))
         {
-            fprintf(stderr, "exact_zeta_turing: the ring refused the grant or the push of a host check\n");
-            exit(1);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line,
+                              "exact_zeta_turing: the ring refused the grant or the push of a host check\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
+            platform_process_ended(1);
         }
         turing_job_granted += 1ull;
     }
@@ -2814,8 +2929,15 @@ static void turing_defer(int ok, int *flag, const char *what)
 {
     if (turing_deferred_count >= TURING_DEFERRED_MAX)
     {
-        fprintf(stderr, "  exact_zeta_turing: a job defers more than %u checks\n", TURING_DEFERRED_MAX);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: a job defers more than ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_DEFERRED_MAX), 1u);
+            mmgr_line_put(&error_line, " checks\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     turing_deferred[turing_deferred_count].ok = ok;
     turing_deferred[turing_deferred_count].flag = flag;
@@ -2878,13 +3000,21 @@ static int turing_gather(const unsigned int *device, unsigned int limbs, const T
 }
 
 // a two's complement value of `limbs` limbs, written as a signed hexadecimal integer
-static void turing_hex(FILE *out, const unsigned int *word, unsigned int limbs)
+static void turing_hex(PlatformFile *out, const unsigned int *word, unsigned int limbs)
 {
     if (limbs > TURING_VALUE_LIMBS)
     {
-        fprintf(stderr, "  exact_zeta_turing: a value of %u limbs, past the %u it writes at max\n", limbs,
-                TURING_VALUE_LIMBS);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: a value of ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(limbs), 1u);
+            mmgr_line_put(&error_line, " limbs, past the ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_VALUE_LIMBS), 1u);
+            mmgr_line_put(&error_line, " it writes at max\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     unsigned int value[TURING_VALUE_LIMBS];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = word, .bytes = limbs * sizeof(unsigned int));
@@ -2905,10 +3035,11 @@ static void turing_hex(FILE *out, const unsigned int *word, unsigned int limbs)
     {
         top -= 1u;
     }
-    fprintf(out, negative ? " -%x" : " %x", (top != 0u) ? value[top - 1u] : 0u);
+    mmgr_line_put(platform_file_line(out), negative ? " -" : " ");
+    mmgr_line_hex(platform_file_line(out), (top != 0u) ? value[top - 1u] : 0u, 1u);
     for (unsigned int at = top - 1u; (top != 0u) && (at-- > 0u);)
     {
-        fprintf(out, "%08x", value[at]);
+        mmgr_line_hex(platform_file_line(out), (uint64_t)(unsigned)(value[at]), 8u);
     }
 }
 
@@ -2937,7 +3068,7 @@ static TuringValue turing_output(const TuringStage *stage, const TuringWords &re
     return value;
 }
 
-static void turing_write_output(FILE *out, const TuringStage *stage, const TuringWords &records,
+static void turing_write_output(PlatformFile *out, const TuringStage *stage, const TuringWords &records,
                                 unsigned long long lane, unsigned int output)
 {
     const TuringValue value = turing_output(stage, records, lane, output);
@@ -2946,9 +3077,9 @@ static void turing_write_output(FILE *out, const TuringStage *stage, const Turin
 
 // the sum of output `output` over lanes [first, first + count) of the records of a stage, on the device and on the
 // host, written after `key`. The result is 1 where the two agree word for word
-static int turing_range(FILE *out, const char *key, const TuringStage *stage, const unsigned int *device_records,
-                        const TuringWords &host_records, unsigned long long first, unsigned long long count,
-                        unsigned int output, EngineError *error)
+static int turing_range(PlatformFile *out, const char *key, const TuringStage *stage,
+                        const unsigned int *device_records, const TuringWords &host_records, unsigned long long first,
+                        unsigned long long count, unsigned int output, EngineError *error)
 {
     const DeviceRecordStep *const step = turing_place(stage, output);
     const unsigned int limbs = (step->out_bits + 40u + 31u) / 32u + 1u;
@@ -2983,9 +3114,9 @@ static int turing_range(FILE *out, const char *key, const TuringStage *stage, co
                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = sum, .other = host_sum,
                            .bytes = limbs * sizeof(unsigned int)) == 0);
     }
-    fprintf(out, "%s", key);
+    mmgr_line_put(platform_file_line(out), key);
     turing_hex(out, sum, limbs);
-    fprintf(out, "\n");
+    mmgr_line_put(platform_file_line(out), "\n");
     return same;
 }
 
@@ -3020,9 +3151,15 @@ static unsigned int *turing_alloc(TuringOwned *owned, size_t words)
     }
     if (owned->count >= TURING_OWNED_MAX)
     {
-        fprintf(stderr, "  exact_zeta_turing: a run takes more than %u parts of the device's memory\n",
-                TURING_OWNED_MAX);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: a run takes more than ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_OWNED_MAX), 1u);
+            mmgr_line_put(&error_line, " parts of the device's memory\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     owned->device[owned->count] = device;
     owned->count += 1u;
@@ -3843,8 +3980,15 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         TuringBoxPairs *const pair_of = (TuringBoxPairs *)turing_cleared(boxes, sizeof(TuringBoxPairs), 1);
         if (pair_of == NULL)
         {
-            fprintf(stderr, "  exact_zeta_turing: the pool cannot meet the pairs of %llu boxes\n", boxes);
-            exit(1);
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet the pairs of ");
+                mmgr_line_decimal(&error_line, (uint64_t)(boxes), 1u);
+                mmgr_line_put(&error_line, " boxes\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
+            platform_process_ended(1);
         }
         long long params[22];
         unsigned long long lane_at = 0ull;
@@ -4225,8 +4369,8 @@ static int turing_job(const char *input, const char *output)
     TuringOsConstants os;
     const unsigned int curves = read ? (unsigned int)header[17] : 1u;
     // The lists of constants, counted from the header, in one cell of the temporary tier. The job gives it back at its
-    // end. The lists are the coefficients of the curves, artanh's and cos's. Then the multiple evaluation's of E1 and of
-    // sinc, and by Euler-Maclaurin the ratios
+    // end. The lists are the coefficients of the curves, artanh's and cos's. Then the multiple evaluation's of E1 and
+    // of sinc, and by Euler-Maclaurin the ratios
     const unsigned int counts[6] = {read ? (unsigned int)(header[6] * header[17]) : 0u,
                                     read ? (unsigned int)header[4] : 0u,
                                     read ? (unsigned int)header[5] : 0u,
@@ -4304,7 +4448,14 @@ static int turing_job(const char *input, const char *output)
     os.cosine = cosine;
     if (!read)
     {
-        fprintf(stderr, "  exact_zeta_turing: %s is not an input this program reads\n", input);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: ");
+            mmgr_line_put(&error_line, input);
+            mmgr_line_put(&error_line, " is not an input this program reads\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         turing_released(input_cell);
         turing_released(constants);
         turing_words_released(&listed_j);
@@ -4930,26 +5081,36 @@ static int turing_job(const char *input, const char *output)
     sim_check(&job, ok, "the cell contains a certified point");
 
     turing_settle(&job);
-    FILE *out = ok ? fopen(output, "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(output, "w") : NULL;
     int host_ranges = 1;
     if (out != NULL)
     {
-        fprintf(out, "cell %llu %u %llu %llu %llu\n", nu, p, points, first, last);
+        mmgr_line_put(platform_file_line(out), "cell ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(nu), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(p), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(points), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(first), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(last), 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
         const unsigned long long marked[3] = {first, last, 0ull};
         const char *const names[3] = {"first", "last", "origin"};
         for (unsigned int at = 0u; at < 3u; at += 1u)
         {
-            fprintf(out, "%s", names[at]);
+            mmgr_line_put(platform_file_line(out), names[at]);
             for (unsigned int output = 0u; output < 4u; output += 1u)
             {
                 turing_write_output(out, &verdict, verdicts, marked[at], output);
             }
-            fprintf(out, "\n");
+            mmgr_line_put(platform_file_line(out), "\n");
         }
-        fprintf(out, "control");
+        mmgr_line_put(platform_file_line(out), "control");
         turing_write_output(out, &verdict, verdicts, 0ull, 6u);
         turing_write_output(out, &verdict, verdicts, points / 3ull, 6u);
-        fprintf(out, "\n");
+        mmgr_line_put(platform_file_line(out), "\n");
         const unsigned int *const verdict_device_out = device_verdict + TURING_PADS * verdict_limbs;
         host_ranges &= turing_range(out, "low_before", &verdict, verdict_device_out, verdicts, 0ull, first, 4u, &error);
         host_ranges &=
@@ -4978,53 +5139,103 @@ static int turing_job(const char *input, const char *output)
             host_ranges &= turing_range(out, "single", &margined, device_margin, margin_records, first + 1ull,
                                         points - first - 1ull, 2u, &error);
         }
-        fprintf(out, "host %d %d %d %d %d %d %d %d %d %d\n", host_pole, host_point, host_pair, host_sums, host_os,
-                host_em, host_verdict, host_count, host_ranges, host_twist);
+        mmgr_line_put(platform_file_line(out), "host ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_pole));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_point));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_pair));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_sums));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_os));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_em));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_verdict));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_count));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_ranges));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_twist));
+        mmgr_line_put(platform_file_line(out), "\n");
         // the seconds to each mark from the one before, then those of the program loads and of the checks of the host.
         // Then the run in full before the output, and of the load, the imprint and the layout
-        fprintf(out, "seconds");
+        mmgr_line_put(platform_file_line(out), "seconds");
         for (unsigned int at = 1u; at < 7u; at += 1u)
         {
-            fprintf(out, " %.3f", marks[at] - marks[at - 1u]);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_fixed(platform_file_line(out), (double)(marks[at] - marks[at - 1u]), 3u, 0u, EMBED_FALSE);
         }
-        fprintf(out, " %.3f %.3f %.3f %.3f %.3f\n", turing_load_seconds, turing_check_seconds, turing_now() - marks[0],
-                turing_imprint_seconds, turing_layout_seconds);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_fixed(platform_file_line(out), (double)(turing_load_seconds), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_fixed(platform_file_line(out), (double)(turing_check_seconds), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_fixed(platform_file_line(out), (double)(turing_now() - marks[0]), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_fixed(platform_file_line(out), (double)(turing_imprint_seconds), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_fixed(platform_file_line(out), (double)(turing_layout_seconds), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_file_line(out), "\n");
         // the programs the run loaded onto the device, and those it found loaded by an earlier run of the process
-        fprintf(out, "programs %u %u\n", turing_loads, turing_reuses);
-        fprintf(out, "steps %u %u %u %u %u", pole.layout.steps, point.layout.steps, pairs_run ? pair.layout.steps : 0u,
-                verdict.layout.steps, counted.layout.steps);
+        mmgr_line_put(platform_file_line(out), "programs ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(turing_loads), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(turing_reuses), 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
+        mmgr_line_put(platform_file_line(out), "steps ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(pole.layout.steps), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(point.layout.steps), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(pairs_run ? pair.layout.steps : 0u), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(verdict.layout.steps), 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(counted.layout.steps), 1u);
         for (unsigned int at = 0u; at < report.count; at += 1u)
         {
-            fprintf(out, " %u", report.steps[at]);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(report.steps[at]), 1u);
         }
         if (em_run)
         {
-            fprintf(out, " %u", em.layout.steps);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(em.layout.steps), 1u);
         }
-        fprintf(out, "\n");
+        mmgr_line_put(platform_file_line(out), "\n");
         if (apart.count != 0u)
         {
-            fprintf(out, "apart");
+            mmgr_line_put(platform_file_line(out), "apart");
             turing_hex(out, apart.limbs, apart.count - 1u);
-            fprintf(out, " %u\n", apart.limbs[apart.count - 1u]);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(apart.limbs[apart.count - 1u]), 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         if (slope_apart.count != 0u)
         {
-            fprintf(out, "slope_apart");
+            mmgr_line_put(platform_file_line(out), "slope_apart");
             turing_hex(out, slope_apart.limbs, slope_apart.count - 1u);
-            fprintf(out, " %u\n", slope_apart.limbs[slope_apart.count - 1u]);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(slope_apart.limbs[slope_apart.count - 1u]),
+                              1u);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         // each point, where the input asks: its sign, S, Z and `w = exp(i theta) F`, read from its verdict record. With
         // the twist, `exp(i theta) F' / 2^shift` from its twist record. With the listing word 2, last, the flag of the
         // step that ends at it
         if (twisted)
         {
-            fprintf(out, "twist %u\n", shift);
+            mmgr_line_put(platform_file_line(out), "twist ");
+            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(shift), 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         const unsigned int point_outputs[5] = {0u, 1u, 6u, 7u, 8u};
         for (unsigned long long lane = 0ull; listing && (lane < points); lane += 1ull)
         {
-            fprintf(out, "point");
+            mmgr_line_put(platform_file_line(out), "point");
             for (unsigned int at = 0u; at < 5u; at += 1u)
             {
                 turing_write_output(out, &verdict, verdicts, lane, point_outputs[at]);
@@ -5041,9 +5252,9 @@ static int turing_job(const char *input, const char *output)
             {
                 turing_write_output(out, &verdict, verdicts, lane, at);
             }
-            fprintf(out, "\n");
+            mmgr_line_put(platform_file_line(out), "\n");
         }
-        fclose(out);
+        (void)platform_file_close(out);
     }
     sim_check(&job, out != NULL, "the cell's sums are written out");
     sim_check(&job, host_ranges, "the host's sums over the cell's ranges equal the device's word for word");
@@ -5079,18 +5290,25 @@ static int turing_job(const char *input, const char *output)
 
 // A line of `in` without its end, in `line` of TURING_LINE_BYTES bytes. The result is 0 at the end of the input. A line
 // past the bound stops the process with its bound
-static int turing_line(FILE *in, char *line)
+static int turing_line(PlatformFile *in, char *line)
 {
-    if (fgets(line, (int)TURING_LINE_BYTES, in) == NULL)
+    if ((in == NULL) || (platform_file_text_read(line, (int)TURING_LINE_BYTES, in) == NULL))
     {
         return 0;
     }
     size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = TURING_LINE_BYTES);
     const int ended = (length > 0u) && (line[length - 1u] == '\n');
-    if (!ended && !feof(in))
+    if (!ended && !platform_file_ended(in))
     {
-        fprintf(stderr, "  exact_zeta_turing: a line of the input passes %u bytes\n", TURING_LINE_BYTES);
-        exit(1);
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  exact_zeta_turing: a line of the input passes ");
+            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_LINE_BYTES), 1u);
+            mmgr_line_put(&error_line, " bytes\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
+        platform_process_ended(1);
     }
     // the end of the line, a newline and a carriage return before it, cut from the line
     length -= ended ? 1u : 0u;
@@ -5118,7 +5336,8 @@ int program_main(int count, char **arguments)
         // the two paths of a run, each a line of a fixed bound
         static char input[TURING_LINE_BYTES];
         static char output[TURING_LINE_BYTES];
-        while (turing_line(stdin, input) && turing_line(stdin, output))
+        PlatformFile *const requests = platform_file_input(0);
+        while (turing_line(requests, input) && turing_line(requests, output))
         {
             const int done = turing_job(input, output);
             {
@@ -5131,10 +5350,16 @@ int program_main(int count, char **arguments)
             platform_line_flushed();
             code = (done != 0) ? done : code;
         }
+        (void)platform_file_close(requests);
     }
     else
     {
-        fprintf(stderr, "  usage: exact_zeta_turing <input> <output>, or exact_zeta_turing serve\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "  usage: exact_zeta_turing <input> <output>, or exact_zeta_turing serve\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
     }
     turing_forget();
     return code;

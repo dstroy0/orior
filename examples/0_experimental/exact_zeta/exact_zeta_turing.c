@@ -27,14 +27,15 @@
  *       those sums.
  * @note The main sum: by pairs, the device takes the nu terms of each point one lane apiece, nu P lanes a cell. By
  *       the multiple evaluation of Odlyzko and Schonhage, it takes the sum F_j at every point at once. That sum is
- *       F_j = sum over k of a_k exp(-2 pi i j pos_k / P). Here a_k = k^(-1/2) exp(-2 pi i nu^2 ln k) and pos_k = (2 nu
+ *       F_j = sum over k of a_k arith_exp(-2 pi i j pos_k / P). Here a_k = k^(-1/2) arith_exp(-2 pi i nu^2 ln k) and
+ * pos_k = (2 nu
  * + 1) ln k.
  * @note F is the discrete Fourier transform of u_h / P = sum over k of q_k / (z_h - w_k). That is a sum of nu poles
  *       on the unit circle at the P roots of unity z_h. A tree of multipole and local expansions of order 28, over
  *       leaves of 2^4 frequencies, evaluates it.
  * @note The tree takes the near poles of each leaf whole through the Dirichlet kernel. Half of the main sum is
- *       Re(exp(i theta) F), and its lanes a cell grow as P instead of nu P. With both, the device runs the two, and
- *       writes the largest gap of their Z over the cell.
+ *       Re(arith_exp(i theta) F), and its lanes a cell grow as P instead of nu P. With both, the device runs the two,
+ * and writes the largest gap of their Z over the cell.
  * @note The bound on Z: Z = 2 sum + (-1)^(nu - 1) x^(-1/2) sum over n <= K of C_n(z) x^(-n) + R_K. For t >= 200,
  *       |R_K| < d_K t^(-(2K + 3) / 4). These are the bounds of Gabcke, Satz 3.2.2 of his thesis (Neue Herleitung und
  *       explizite Restabschätzung der Riemann-Siegel-Formel, Göttingen 1979).
@@ -43,14 +44,14 @@
  * @note The value theta is (t/2) log(t / (2 pi e)) - pi/8 + 1/(48 t) + 7/(5760 t^3) + 31/(80640 t^5) + E_theta. For
  *       t >= 10, |E_theta| < 1 / (3322 t^7), from the introduction of the same thesis, (4) and (5).
  * @note Below t = 10, the bound of Brent past 1/(48 t) applies, with the two terms after it:
- *       (7/5760 + pi/960) t^(-3) + exp(-pi t) / 2. The source is On asymptotic approximations to the log-Gamma and
- *       Riemann-Siegel theta functions, Theorems 5 and 6.
+ *       (7/5760 + pi/960) t^(-3) + arith_exp(-pi t) / 2. The source is On asymptotic approximations to the log-Gamma
+ * and Riemann-Siegel theta functions, Theorems 5 and 6.
  * @note An error in theta moves Z by at most 2 sum of m^(-1/2) <= 4 nu^(1/2) times it. The own error of the device is
  *       a unit of 2^-62 a division and a unit a constant. The module zeta_machine.c bounds it step by step. It also
  *       bounds the error of the multiple evaluation with its truncation. The code certifies a sign of Z where |Z|
  * exceeds the sum of the three.
- * @note By Euler-Maclaurin, Z = sum over n < N of n^(-1/2) cos(theta - t ln n) + Re(exp(i theta) N^(-s) C). The cell
- *       chooses N and the Bernoulli terms M. The bound of Johansson on the remainder holds at every t > 0 (Johansson,
+ * @note By Euler-Maclaurin, Z = sum over n < N of n^(-1/2) cos(theta - t ln n) + Re(arith_exp(i theta) N^(-s) C). The
+ * cell chooses N and the Bernoulli terms M. The bound of Johansson on the remainder holds at every t > 0 (Johansson,
  *       arXiv:1309.2877, Theorem 1).
  * @note The cells below 168 pi: with em, cells first to last run by Euler-Maclaurin, from cell 1 up. Riemann-Siegel
  *       over cells last to last + 2 certifies N at the F of cell last + 1, T_a. Count the certified sign changes in
@@ -72,8 +73,8 @@
  * @note The other set is the cells about an F where N has no certified single value. Where every cell closes, every
  *       zero from the F of the second cell to the last F is a certified sign change. Each is on the line, and simple.
  * @note With refine, each cell runs by the multiple evaluation with F'. The device takes
- *       Z' = 2 Re(exp(i theta) F (i theta' + F'/F)) at every point. It calls a step clean where the cubic through Z
- *       and Z' at its ends clears the margin. A clean step holds no zero.
+ *       Z' = 2 Re(arith_exp(i theta) F (i theta' + F'/F)) at every point. It calls a step clean where the cubic through
+ * Z and Z' at its ends clears the margin. A clean step holds no zero.
  * @note A run of one sign between two certified points, where the run holds a step that is not clean, gets a new
  *       certification. It runs at 2^3 times the points, by pairs at the listed points with their own Z'. It runs
  *       again inside that run where a fine step is not clean, to three times.
@@ -83,20 +84,13 @@
  *       zeta_riemann_siegel.c, rs_cut_at. By Euler-Maclaurin, it is against rs_em_at. At cell last, it is against the
  *       Z of Riemann-Siegel within the two bounds.
  */
-#include "zeta_riemann_siegel.h"
 #include "../../../includes/platform/platform.h"
 #include "zeta_machine.h"
+#include "zeta_riemann_siegel.h"
 
+#include "../../../includes/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
-#include <stdlib.h>
-#include <time.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief The bits by which a refinement makes the lattice finer. */
 #define REFINE_BITS 3
@@ -137,9 +131,7 @@ static void *machine_memory(void *block)
  */
 static double seconds_now(void)
 {
-    struct timespec now;
-    timespec_get(&now, TIME_UTC);
-    return (double)now.tv_sec + ((double)now.tv_nsec / 1e9);
+    return (double)platform_clock_ns() / 1e9;
 }
 
 /**
@@ -164,7 +156,7 @@ static double over_unit(const OriorExactInteger *value)
  * @param[in] ceiling 1 for the ceiling, 0 for the floor.
  * @return            The value.
  */
-static int64_t whole(const ZetaRational *value, int ceiling)
+static embed_i64 whole(const ZetaRational *value, int ceiling)
 {
     OriorExactInteger result;
     if (ceiling)
@@ -190,7 +182,7 @@ static int64_t whole(const ZetaRational *value, int ceiling)
  * @param[in]  j    The point.
  * @param[out] p    The delta [BORROWS].
  */
-static void control_point(const TuringCell *cell, int64_t j, DecimalPair *p)
+static void control_point(const TuringCell *cell, embed_i64 j, DecimalPair *p)
 {
     OriorExactInteger s;
     z_set(&s, cell->nu * cell->nu);
@@ -217,7 +209,7 @@ static void control_point(const TuringCell *cell, int64_t j, DecimalPair *p)
  * @param[in] cell   The cell [BORROWS].
  * @param[in] curves The curve count.
  */
-static void control(const TuringCell *cell, int64_t curves)
+static void control(const TuringCell *cell, embed_i64 curves)
 {
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -227,7 +219,7 @@ static void control(const TuringCell *cell, int64_t curves)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const int64_t js[2] = {0, cell->points / 3};
+    const embed_i64 js[2] = {0, cell->points / 3};
     for (int at = 0; at < 2; at += 1)
     {
         DecimalPair p;
@@ -261,7 +253,7 @@ static void control(const TuringCell *cell, int64_t curves)
             mmgr_line_put(output_line, "  house Z ");
             mmgr_line_fixed(output_line, (double)(rational_to_double(&house)), 15u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, "  apart ");
-            mmgr_line_exponent(output_line, (double)(fabs(rational_to_double(&gap))), 3u, 0u, EMBED_FALSE);
+            mmgr_line_exponent(output_line, (double)(arith_abs(rational_to_double(&gap))), 3u, 0u, EMBED_FALSE);
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -286,7 +278,7 @@ static void control_em(const TuringCell *cell, const TuringCell *other, const Or
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const int64_t js[2] = {0, cell->points / 3};
+    const embed_i64 js[2] = {0, cell->points / 3};
     OriorExactInteger unit;
     z_two_to(TURING_SCALE_BITS, &unit);
     for (int at = 0; at < 2; at += 1)
@@ -318,7 +310,7 @@ static void control_em(const TuringCell *cell, const TuringCell *other, const Or
             mmgr_line_put(output_line, "  house Z ");
             mmgr_line_fixed(output_line, (double)(rational_to_double(&house)), 15u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, "  apart ");
-            mmgr_line_exponent(output_line, (double)(fabs(rational_to_double(&gap))), 3u, 0u, EMBED_FALSE);
+            mmgr_line_exponent(output_line, (double)(arith_abs(rational_to_double(&gap))), 3u, 0u, EMBED_FALSE);
             platform_line_out_ended();
         }
         if (other != NULL)
@@ -384,13 +376,13 @@ static void print_steps(const TuringCell *cell)
 /** @brief A run between two certified points, its ends, and the zeros that the count of the device holds in it. */
 typedef struct
 {
-    int64_t a;                /**< The first point. */
-    int64_t b;                /**< The last point. */
+    embed_i64 a;              /**< The first point. */
+    embed_i64 b;              /**< The last point. */
     OriorExactInteger sign_a; /**< The sign at a. */
     OriorExactInteger sign_b; /**< The sign at b. */
     OriorExactInteger s_a;    /**< S at a. */
     OriorExactInteger s_b;    /**< S at b. */
-    int64_t *counted;         /**< The zeros that the count already holds, shared by the spans that come from it. */
+    embed_i64 *counted;       /**< The zeros that the count already holds, shared by the spans that come from it. */
 } Span;
 
 /** @brief A row of the listing of a cell: the sign, S and the flag of the step. */
@@ -416,9 +408,24 @@ typedef struct
  *       it. That is one zero where the signs change and the points are at most two apart, the reach of the count
  *       stage, else none.
  */
-static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, int64_t **counters)
+/**
+ * @brief Returns the value of a word of hex digits, a minus sign before a negative one.
+ *
+ * @param[in] word The word, ended by a zero byte [BORROWS].
+ * @return         Its value.
+ */
+static embed_i64 signed_hex(const char *word)
 {
-    FILE *const handle = fopen(cell->path, "r");
+    const int negative = (word[0] == '-') ? 1 : 0;
+    // Explicit cast takes the magnitude, below 2^63 for the words of a listing, as a signed value
+    const embed_i64 magnitude =
+        (embed_i64)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = word + negative, .base = 16u);
+    return (negative != 0) ? -magnitude : magnitude;
+}
+
+static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, embed_i64 **counters)
+{
+    PlatformFile *const handle = platform_file_open(cell->path, "r");
     if (handle == NULL)
     {
         zeta_stop("the listing of the cell is gone");
@@ -428,7 +435,7 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, int
     ListedRow *rows = (ListedRow *)machine_memory(
         platform_cell_taken(capacity * sizeof(ListedRow), platform_place_g_program_owner, 0));
     static char line[1 << 16];
-    while (fgets(line, sizeof(line), handle) != NULL)
+    while (platform_file_text_read(line, (int)sizeof(line), handle) != NULL)
     {
         if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "point", .ci = EMBED_FALSE))
@@ -465,23 +472,23 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, int
                                                                    platform_place_g_program_owner, 0));
         }
         OriorExactInteger flag;
-        z_set(&rows[row_count].sign, strtoll(words[0], NULL, 16));
+        z_set(&rows[row_count].sign, signed_hex(words[0]));
         rows[row_count].s.sign = 0;
         orior_exact_zero(&rows[row_count].s);
         // S at a point is below 2^63 for the cells of this machine.
-        z_set(&rows[row_count].s, strtoll(words[1], NULL, 16));
-        z_set(&flag, strtoll(words[count - 1u], NULL, 16));
+        z_set(&rows[row_count].s, signed_hex(words[1]));
+        z_set(&flag, signed_hex(words[count - 1u]));
         rows[row_count].flag = flag.sign != 0;
         row_count += 1u;
     }
-    fclose(handle);
+    (void)platform_file_close(handle);
     *spans =
         (Span *)machine_memory(platform_cell_cleared(row_count + 1u, sizeof(Span), platform_place_g_program_owner, 0));
-    *counters = (int64_t *)machine_memory(
-        platform_cell_cleared(row_count + 1u, sizeof(int64_t), platform_place_g_program_owner, 0));
+    *counters = (embed_i64 *)machine_memory(
+        platform_cell_cleared(row_count + 1u, sizeof(embed_i64), platform_place_g_program_owner, 0));
     size_t found = 0u;
-    int64_t previous = -1;
-    for (int64_t j = cell->first; j < (int64_t)row_count; j += 1)
+    embed_i64 previous = -1;
+    for (embed_i64 j = cell->first; j < (embed_i64)row_count; j += 1)
     {
         if (rows[j].sign.sign == 0)
         {
@@ -489,11 +496,11 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, int
         }
         if (previous >= 0)
         {
-            const int64_t a = previous;
-            const int64_t b = j;
+            const embed_i64 a = previous;
+            const embed_i64 b = j;
             const int same = orior_exact_equal(&rows[a].sign, &rows[b].sign);
             int flagged = 0;
-            for (int64_t q = a + 1; q <= b; q += 1)
+            for (embed_i64 q = a + 1; q <= b; q += 1)
             {
                 flagged = flagged || rows[q].flag;
             }
@@ -529,8 +536,8 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, int
  * @note The sums take the S of the earlier point rounded down to the lattice of the cell. They take the S of the later
  *       one rounded up.
  */
-static void take_zero(TuringCell *cell, int64_t *counted, const OriorExactInteger *low, const OriorExactInteger *high,
-                      int64_t lift, int64_t *added)
+static void take_zero(TuringCell *cell, embed_i64 *counted, const OriorExactInteger *low, const OriorExactInteger *high,
+                      embed_i64 lift, embed_i64 *added)
 {
     if (*counted > 0)
     {
@@ -571,27 +578,27 @@ static void take_zero(TuringCell *cell, int64_t *counted, const OriorExactIntege
  *       still open after the last lattice gives the zero that the signs of its ends certify, where they change.
  */
 static void refine(const char *binary, const TuringConstants *constants, TuringCell *cell, const Span *spans,
-                   size_t count, int check, int64_t results[4])
+                   size_t count, int check, embed_i64 results[4])
 {
-    int64_t listed = 0;
-    int64_t added = 0;
-    int64_t failed = 0;
+    embed_i64 listed = 0;
+    embed_i64 added = 0;
+    embed_i64 failed = 0;
     Span *open =
         (Span *)machine_memory(platform_cell_taken((count + 1u) * sizeof(Span), platform_place_g_program_owner, 0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open, .src = spans, .bytes = count * sizeof(Span));
     size_t open_count = count;
-    int64_t p = cell->p;
+    embed_i64 p = cell->p;
     for (int depth = 0; (depth < REFINE_DEPTH) && (open_count > 0u); depth += 1)
     {
         p += REFINE_BITS;
-        const int64_t lift = p - cell->p;
+        const embed_i64 lift = p - cell->p;
         size_t total = 0u;
         for (size_t at = 0u; at < open_count; at += 1u)
         {
             total += (size_t)(((open[at].b - open[at].a) << REFINE_BITS) + 1);
         }
-        int64_t *const js = (int64_t *)machine_memory(
-            platform_cell_taken((total + 1u) * sizeof(int64_t), platform_place_g_program_owner, 0));
+        embed_i64 *const js = (embed_i64 *)machine_memory(
+            platform_cell_taken((total + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
         size_t *const lows = (size_t *)machine_memory(
             platform_cell_taken((open_count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
         size_t *const highs = (size_t *)machine_memory(
@@ -600,7 +607,7 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
         for (size_t at = 0u; at < open_count; at += 1u)
         {
             lows[at] = filled;
-            for (int64_t j = open[at].a << REFINE_BITS; j <= (open[at].b << REFINE_BITS); j += 1)
+            for (embed_i64 j = open[at].a << REFINE_BITS; j <= (open[at].b << REFINE_BITS); j += 1)
             {
                 js[filled] = j;
                 filled += 1u;
@@ -611,7 +618,7 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
             platform_cell_cleared(total + 1u, sizeof(TuringPoint), platform_place_g_program_owner, 0));
         failed += turing_run_points(binary, constants, cell->nu, p, js, total, 0, rows);
         // The count of listed points fits a machine integer.
-        listed += (int64_t)total;
+        listed += (embed_i64)total;
         Span *const opened =
             (Span *)machine_memory(platform_cell_taken((total + 1u) * sizeof(Span), platform_place_g_program_owner, 0));
         size_t opened_count = 0u;
@@ -639,7 +646,7 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
             z_mul(&span->s_b, &power, &lifted);
             run[length - 1u].s = lifted;
             run[length - 1u].flag = rows[highs[at] - 1u].extra[0].sign != 0;
-            int64_t previous = -1;
+            embed_i64 previous = -1;
             for (size_t q = 0u; q < length; q += 1u)
             {
                 if (run[q].sign.sign == 0)
@@ -673,7 +680,7 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
                         take_zero(cell, span->counted, &run[u].s, &run[q].s, lift, &added);
                     }
                 }
-                previous = (int64_t)q;
+                previous = (embed_i64)q;
             }
             platform_cell_released(run, platform_place_g_program_owner);
         }
@@ -695,7 +702,7 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
     results[0] = listed;
     results[1] = added;
     // The spans still open fit a machine integer.
-    results[2] = (int64_t)open_count;
+    results[2] = (embed_i64)open_count;
     results[3] = failed;
     platform_cell_released(open, platform_place_g_program_owner);
 }
@@ -708,9 +715,9 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
  * @note A cell at 2^p points holds r = 2^p / Z points a zero, with Z the rise of theta / pi across it. Two zeros
  *       closer than a step hide between the same two points. With the spacing of the GUE, small gaps g at density
  *       (pi^2 / 3) g^2, the missed zeros number mu = c Z / r^3, with c = pi^2 / 18.
- * @note A cell that misses one runs again. The cost to close it from p is C(p) = T(p) + (1 - exp(-mu(p))) C(q), with
- *       q the next lattice up. T(p) is the time that a run at 2^p points takes. The choice of p is the least C, moved
- *       at most one a cell.
+ * @note A cell that misses one runs again. The cost to close it from p is C(p) = T(p) + (1 - arith_exp(-mu(p))) C(q),
+ * with q the next lattice up. T(p) is the time that a run at 2^p points takes. The choice of p is the least C, moved at
+ * most one a cell.
  * @note The code takes c as the ratio of the missed zeros to the sum of Z / r^3 over the measured cells. It starts
  *       from the value of the GUE, with the weight of four cells of misses. T(p) = f + a 2^p, with f and a fit by
  *       least squares to the timed runs.
@@ -724,7 +731,7 @@ typedef struct
     double sizes[512]; /**< The points of each timed run. */
     double times[512]; /**< The seconds of each timed run. */
     size_t timed;      /**< How many timed runs. */
-    int64_t last_p;    /**< The lattice of the last cell, or -1. */
+    embed_i64 last_p;  /**< The lattice of the last cell, or -1. */
 } Control;
 
 /** @brief The weight of the prior, in cells, and the fixed cost of a run, in seconds. */
@@ -750,7 +757,7 @@ static double control_c(const Control *control)
  * @param[in] p       The bits.
  * @return            The seconds.
  */
-static double control_cost(const Control *control, int64_t p)
+static double control_cost(const Control *control, embed_i64 p)
 {
     double f = CONTROL_FIXED;
     double a = 1e-6;
@@ -787,7 +794,7 @@ static double control_cost(const Control *control, int64_t p)
         f = (CONTROL_FIXED < s) ? CONTROL_FIXED : s;
         a = (s - f) / n;
     }
-    return f + (a * (double)((int64_t)1 << p));
+    return f + (a * (double)((embed_i64)1 << p));
 }
 
 /**
@@ -798,15 +805,15 @@ static double control_cost(const Control *control, int64_t p)
  * @param[in] p       The bits.
  * @return            The seconds.
  */
-static double control_close_cost(const Control *control, int64_t nu, int64_t p)
+static double control_close_cost(const Control *control, embed_i64 nu, embed_i64 p)
 {
     const double z = turing_rises(nu);
     const double c = control_c(control);
     double total = control_cost(control, TURING_FINEST);
-    for (int64_t q = TURING_FINEST - 1; q >= p; q -= 1)
+    for (embed_i64 q = TURING_FINEST - 1; q >= p; q -= 1)
     {
-        const double mu = (c * pow(z, 4.0)) / pow(8.0, (double)q);
-        total = control_cost(control, q) + ((1.0 - exp(-mu)) * total);
+        const double mu = (c * arith_pow(z, 4.0)) / arith_pow(8.0, (double)q);
+        total = control_cost(control, q) + ((1.0 - arith_exp(-mu)) * total);
     }
     return total;
 }
@@ -819,14 +826,14 @@ static double control_close_cost(const Control *control, int64_t nu, int64_t p)
  * @param[in]     above   The lattice to pass, or -1.
  * @return                The bits.
  */
-static int64_t control_choose(Control *control, int64_t nu, int64_t above)
+static embed_i64 control_choose(Control *control, embed_i64 nu, embed_i64 above)
 {
-    const int64_t low = (above < 0) ? TURING_COARSEST : (above + 1);
+    const embed_i64 low = (above < 0) ? TURING_COARSEST : (above + 1);
     // The bits of a lattice are small.
-    const int64_t least = (int64_t)ceil(log2(turing_rises(nu)));
-    int64_t best = -1;
+    const embed_i64 least = (embed_i64)arith_ceil(arith_log(turing_rises(nu)) / arith_log(2.0));
+    embed_i64 best = -1;
     double best_cost = 0.0;
-    for (int64_t p = (low > least) ? low : least; p <= TURING_FINEST; p += 1)
+    for (embed_i64 p = (low > least) ? low : least; p <= TURING_FINEST; p += 1)
     {
         const double cost = control_close_cost(control, nu, p);
         if ((best < 0) || (cost < best_cost))
@@ -871,7 +878,7 @@ typedef struct
  * @note With refine, it runs by the multiple evaluation with the twist. It then certifies the flagged spans again at
  *       the finer lattice by the listed points. With check, it certifies the crossings too.
  */
-static void fetch(Machine *machine, int64_t nu, int64_t p)
+static void fetch(Machine *machine, embed_i64 nu, embed_i64 p)
 {
     const double began = seconds_now();
     TuringCell *const cell = &machine->cells[nu];
@@ -884,14 +891,14 @@ static void fetch(Machine *machine, int64_t nu, int64_t p)
     {
         turing_run_cell(machine->binary, machine->constants, nu, p, TURING_TRANSFORM, 0, 2, cell, &machine->bound);
         Span *spans = NULL;
-        int64_t *counters = NULL;
+        embed_i64 *counters = NULL;
         const size_t count = flagged_spans(cell, machine->check, &spans, &counters);
         (void)remove(cell->path);
-        int64_t results[4];
+        embed_i64 results[4];
         refine(machine->binary, machine->constants, cell, spans, count, machine->check, results);
         cell->failed += results[3];
         // The count of spans fits a machine integer.
-        cell->refined[0] = (int64_t)count;
+        cell->refined[0] = (embed_i64)count;
         cell->refined[1] = results[0];
         cell->refined[2] = results[1];
         cell->refined[3] = results[2];
@@ -903,7 +910,7 @@ static void fetch(Machine *machine, int64_t nu, int64_t p)
     machine->present[nu] = 1;
     if ((machine->control != NULL) && (machine->control->timed < 512u))
     {
-        machine->control->sizes[machine->control->timed] = (double)((int64_t)1 << p);
+        machine->control->sizes[machine->control->timed] = (double)((embed_i64)1 << p);
         machine->control->times[machine->control->timed] = seconds_now() - began;
         machine->control->timed += 1u;
     }
@@ -917,7 +924,7 @@ static void fetch(Machine *machine, int64_t nu, int64_t p)
  * @param[in]  ahead   The cell after, or NULL [BORROWS].
  * @param[out] window  The two bounds [BORROWS].
  */
-static void window_at(const Machine *machine, int64_t nu, const TuringCell *ahead, int64_t window[2])
+static void window_at(const Machine *machine, embed_i64 nu, const TuringCell *ahead, embed_i64 window[2])
 {
     ZetaRational low;
     ZetaRational high;
@@ -934,13 +941,13 @@ static void window_at(const Machine *machine, int64_t nu, const TuringCell *ahea
  * @param[in] nu      The cell.
  * @return            The shortfall.
  */
-static int64_t shortfall(const Machine *machine, int64_t nu)
+static embed_i64 shortfall(const Machine *machine, embed_i64 nu)
 {
-    int64_t here[2];
-    int64_t next[2];
+    embed_i64 here[2];
+    embed_i64 next[2];
     window_at(machine, nu, &machine->cells[nu + 1], here);
     window_at(machine, nu + 1, &machine->cells[nu + 2], next);
-    const int64_t missing = next[1] - here[0] - turing_between(&machine->cells[nu], &machine->cells[nu + 1]);
+    const embed_i64 missing = next[1] - here[0] - turing_between(&machine->cells[nu], &machine->cells[nu + 1]);
     return (missing > 0) ? missing : 0;
 }
 
@@ -961,25 +968,25 @@ static int64_t shortfall(const Machine *machine, int64_t nu)
  * @note Count the certified sign changes in (t at the F of cell first, T_a]. If they reach N(T_a), each is a zero on
  *       the line and simple. None lies below, because the count is at most N(T_a) less N at the start.
  */
-static int main_em(const char *binary, int64_t first, int64_t last, int64_t rate)
+static int main_em(const char *binary, embed_i64 first, embed_i64 last, embed_i64 rate)
 {
     TuringConstants constants;
     turing_constants(&constants);
     TuringCell *const above_cells =
         (TuringCell *)machine_memory(platform_cell_cleared(3u, sizeof(TuringCell), platform_place_g_program_owner, 0));
     OriorExactInteger bound;
-    for (int64_t at = 0; at < 3; at += 1)
+    for (embed_i64 at = 0; at < 3; at += 1)
     {
-        const int64_t nu = last + at;
+        const embed_i64 nu = last + at;
         turing_run_cell(binary, &constants, nu, turing_lattice(nu, rate), TURING_PAIRS, 0, 0, &above_cells[at], &bound);
         (void)remove(above_cells[at].path);
     }
     const TuringCell *const target = &above_cells[1];
     ZetaRational value;
     turing_below(target, &above_cells[0], &value);
-    const int64_t low = whole(&value, 1);
+    const embed_i64 low = whole(&value, 1);
     turing_above(target, &above_cells[2], &value);
-    const int64_t high = whole(&value, 0);
+    const embed_i64 high = whole(&value, 0);
     OriorExactInteger x2;
     turing_x2(target, AT_FIRST, &x2);
     {
@@ -998,9 +1005,9 @@ static int main_em(const char *binary, int64_t first, int64_t last, int64_t rate
     platform_line_flushed();
     TuringCell *const cells = (TuringCell *)machine_memory(
         platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, 0));
-    int64_t *const levels = (int64_t *)machine_memory(
-        platform_cell_cleared((size_t)last + 2u, sizeof(int64_t), platform_place_g_program_owner, 0));
-    for (int64_t nu = first; nu <= last; nu += 1)
+    embed_i64 *const levels = (embed_i64 *)machine_memory(
+        platform_cell_cleared((size_t)last + 2u, sizeof(embed_i64), platform_place_g_program_owner, 0));
+    for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         turing_run_cell(binary, &constants, nu, turing_lattice(nu, rate), TURING_EM, 0, 0, &cells[nu], &bound);
         (void)remove(cells[nu].path);
@@ -1043,11 +1050,11 @@ static int main_em(const char *binary, int64_t first, int64_t last, int64_t rate
     z_add(&rs_bound, &em_bound, &both);
     control_em(&cells[last], &above_cells[0], &both);
     platform_line_flushed();
-    int64_t count = 0;
-    for (int64_t round = 0; round <= TURING_ROUNDS; round += 1)
+    embed_i64 count = 0;
+    for (embed_i64 round = 0; round <= TURING_ROUNDS; round += 1)
     {
         count = 0;
-        for (int64_t nu = first; nu < last; nu += 1)
+        for (embed_i64 nu = first; nu < last; nu += 1)
         {
             count += turing_between(&cells[nu], &cells[nu + 1]);
         }
@@ -1075,11 +1082,11 @@ static int main_em(const char *binary, int64_t first, int64_t last, int64_t rate
             break;
         }
         int any_loose = 0;
-        for (int64_t nu = first; nu <= last; nu += 1)
+        for (embed_i64 nu = first; nu <= last; nu += 1)
         {
             any_loose = any_loose || (cells[nu].sums[SUM_LOOSE].sign > 0);
         }
-        for (int64_t nu = first; nu <= last; nu += 1)
+        for (embed_i64 nu = first; nu <= last; nu += 1)
         {
             if (any_loose && (cells[nu].sums[SUM_LOOSE].sign <= 0))
             {
@@ -1093,8 +1100,8 @@ static int main_em(const char *binary, int64_t first, int64_t last, int64_t rate
             }
         }
     }
-    int64_t failed = 0;
-    for (int64_t nu = first; nu <= last; nu += 1)
+    embed_i64 failed = 0;
+    for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         failed += cells[nu].failed;
     }
@@ -1142,7 +1149,7 @@ static int main_em(const char *binary, int64_t first, int64_t last, int64_t rate
  * @param[in] check  1 to check the crossings.
  * @return           The exit code: 0 where every zero in (T_a, T_b] is on the line and simple.
  */
-static int main_machine(const char *binary, int64_t first, int64_t last, int64_t rate, int method, int check)
+static int main_machine(const char *binary, embed_i64 first, embed_i64 last, embed_i64 rate, int method, int check)
 {
     TuringConstants constants;
     turing_constants(&constants);
@@ -1160,17 +1167,17 @@ static int main_machine(const char *binary, int64_t first, int64_t last, int64_t
         platform_cell_cleared((size_t)last + 3u, sizeof(TuringCell), platform_place_g_program_owner, 0));
     machine.present =
         (int *)machine_memory(platform_cell_cleared((size_t)last + 3u, sizeof(int), platform_place_g_program_owner, 0));
-    for (int64_t nu = first; nu <= last; nu += 1)
+    for (embed_i64 nu = first; nu <= last; nu += 1)
     {
-        const int64_t p =
+        const embed_i64 p =
             (machine.control != NULL) ? control_choose(machine.control, nu, -1) : turing_lattice(nu, rate);
         fetch(&machine, nu, p);
         if ((machine.control != NULL) && ((nu - 3) >= first))
         {
-            const int64_t m = nu - 2;
+            const embed_i64 m = nu - 2;
             machine.control->missed += (double)shortfall(&machine, m);
             const double z = turing_rises(m);
-            machine.control->exposure += pow(z, 4.0) / pow(8.0, (double)machine.cells[m].p);
+            machine.control->exposure += arith_pow(z, 4.0) / arith_pow(8.0, (double)machine.cells[m].p);
         }
         const TuringCell *const cell = &machine.cells[nu];
         if (nu == first)
@@ -1250,26 +1257,26 @@ static int main_machine(const char *binary, int64_t first, int64_t last, int64_t
         }
         platform_line_flushed();
     }
-    int64_t (*const window)[2] = (int64_t (*)[2])machine_memory(
-        platform_cell_cleared((size_t)last + 3u, sizeof(int64_t[2]), platform_place_g_program_owner, 0));
-    int64_t count = 0;
-    for (int64_t round = 0; round <= TURING_ROUNDS; round += 1)
+    embed_i64(*const window)[2] = (embed_i64(*)[2])machine_memory(
+        platform_cell_cleared((size_t)last + 3u, sizeof(embed_i64[2]), platform_place_g_program_owner, 0));
+    embed_i64 count = 0;
+    for (embed_i64 round = 0; round <= TURING_ROUNDS; round += 1)
     {
-        for (int64_t nu = first + 1; nu <= last; nu += 1)
+        for (embed_i64 nu = first + 1; nu <= last; nu += 1)
         {
             window_at(&machine, nu, (nu < last) ? &machine.cells[nu + 1] : NULL, window[nu]);
         }
-        int64_t loose_count = 0;
-        for (int64_t nu = first + 1; nu <= last; nu += 1)
+        embed_i64 loose_count = 0;
+        for (embed_i64 nu = first + 1; nu <= last; nu += 1)
         {
             loose_count += window[nu][0] != window[nu][1];
         }
-        int64_t short_list[4096];
+        embed_i64 short_list[4096];
         size_t short_count = 0u;
         count = 0;
-        for (int64_t nu = first + 1; nu < last; nu += 1)
+        for (embed_i64 nu = first + 1; nu < last; nu += 1)
         {
-            const int64_t between = turing_between(&machine.cells[nu], &machine.cells[nu + 1]);
+            const embed_i64 between = turing_between(&machine.cells[nu], &machine.cells[nu + 1]);
             if (((window[nu + 1][1] - window[nu][0]) > between) && (short_count < 4096u))
             {
                 short_list[short_count] = nu;
@@ -1314,13 +1321,13 @@ static int main_machine(const char *binary, int64_t first, int64_t last, int64_t
         {
             coarse[short_list[at]] = 1u;
         }
-        for (int64_t nu = first + 1; nu <= last; nu += 1)
+        for (embed_i64 nu = first + 1; nu <= last; nu += 1)
         {
             if (window[nu][0] == window[nu][1])
             {
                 continue;
             }
-            for (int64_t m = nu - 1; m <= (nu + 1); m += 1)
+            for (embed_i64 m = nu - 1; m <= (nu + 1); m += 1)
             {
                 if ((m >= first) && (m <= last))
                 {
@@ -1328,13 +1335,13 @@ static int main_machine(const char *binary, int64_t first, int64_t last, int64_t
                 }
             }
         }
-        for (int64_t nu = first; nu <= last; nu += 1)
+        for (embed_i64 nu = first; nu <= last; nu += 1)
         {
             if (!coarse[nu])
             {
                 continue;
             }
-            const int64_t p = machine.cells[nu].p;
+            const embed_i64 p = machine.cells[nu].p;
             if (((p + 2) <= TURING_FINEST) && (machine.control == NULL))
             {
                 fetch(&machine, nu, p + 2);
@@ -1346,8 +1353,8 @@ static int main_machine(const char *binary, int64_t first, int64_t last, int64_t
         }
         platform_cell_released(coarse, platform_place_g_program_owner);
     }
-    int64_t failed = 0;
-    for (int64_t nu = first; nu <= last; nu += 1)
+    embed_i64 failed = 0;
+    for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         failed += machine.cells[nu].failed;
     }
@@ -1376,7 +1383,7 @@ static int main_machine(const char *binary, int64_t first, int64_t last, int64_t
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const int64_t reach = window[last][1] - window[first + 1][0];
+    const embed_i64 reach = window[last][1] - window[first + 1][0];
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  zeros certified in (T_a, T_b]: ");
@@ -1419,13 +1426,14 @@ const unsigned long long g_program_pool_bytes = 1ULL << 34u;
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
     if (argument_count < 2)
     {
-        fprintf(stderr, "usage: exact_zeta_turing <binary> [first] [last] [rate] [method] [check]\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line, "usage: exact_zeta_turing <binary> [first] [last] [rate] [method] [check]\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 2;
     }
     const char *const binary = arguments[1];
@@ -1434,19 +1442,31 @@ int program_main(int argument_count, char **arguments)
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "em", .ci = EMBED_FALSE));
     if (em)
     {
-        const int64_t first = (argument_count > 2) ? atoll(arguments[2]) : 1;
-        const int64_t last = (argument_count > 3) ? atoll(arguments[3]) : 10;
-        const int64_t rate = (argument_count > 4) ? atoll(arguments[4]) : 4;
+        const embed_i64 first =
+            (argument_count > 2) ? (embed_i64)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2]) : 1;
+        const embed_i64 last =
+            (argument_count > 3) ? (embed_i64)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3]) : 10;
+        const embed_i64 rate =
+            (argument_count > 4) ? (embed_i64)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[4]) : 4;
         if ((first < 1) || ((2 * last * last) <= 168))
         {
-            fprintf(stderr, "  Euler-Maclaurin runs from cell 1 up, and its last cell must start past t = 168 pi\n");
+            {
+                char error_text[512];
+                VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+                mmgr_line_put(&error_line,
+                              "  Euler-Maclaurin runs from cell 1 up, and its last cell must start past t = 168 pi\n");
+                platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+            }
             return 1;
         }
         return main_em(binary, first, last, rate);
     }
-    const int64_t first = (argument_count > 2) ? atoll(arguments[2]) : 10;
-    const int64_t last = (argument_count > 3) ? atoll(arguments[3]) : 20;
-    const int64_t rate = (argument_count > 4) ? atoll(arguments[4]) : 4;
+    const embed_i64 first =
+        (argument_count > 2) ? (embed_i64)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2]) : 10;
+    const embed_i64 last =
+        (argument_count > 3) ? (embed_i64)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3]) : 20;
+    const embed_i64 rate =
+        (argument_count > 4) ? (embed_i64)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[4]) : 4;
     const char *const name = (argument_count > 5) ? arguments[5] : "pairs";
     const int check =
         (argument_count > 6) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[6],
@@ -1466,8 +1486,14 @@ int program_main(int argument_count, char **arguments)
                  : method;
     if (((2 * first * first) <= 168) || (last < (first + 2)) || (method == -2))
     {
-        fprintf(stderr, "  the first cell must start past t = 168 pi, at nu = 10 or above, three cells are the least, "
-                        "and the method is one of pairs, transform, both, em, points or refine\n");
+        {
+            char error_text[512];
+            VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+            mmgr_line_put(&error_line,
+                          "  the first cell must start past t = 168 pi, at nu = 10 or above, three cells are the "
+                          "least, and the method is one of pairs, transform, both, em, points or refine\n");
+            platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
+        }
         return 1;
     }
     return main_machine(binary, first, last, rate, method, check);
