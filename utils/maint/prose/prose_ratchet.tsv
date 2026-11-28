@@ -1039,7 +1039,6 @@ ui/cli/src/editor/view_files.c	13
 ui/cli/src/editor/view_tidy.c	1
 ui/cli/src/editor/view_tidy.h	5
 ui/cli/src/editor/vim.c	34
-ui/cli/src/editor/vim.h	21
 ui/cli/src/editor/vim_commands.c	6
 ui/cli/src/editor/vim_internal.h	29
 ui/cli/src/editor/vim_motions.c	10
