@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ipc_serve.h: the interface's container side: each joined process's place, its end, its key, what it listens on, and
-// the queue of what it receives (ipc_serve.c, ipc_requests.c)
+// interface_serve.h: the interface's container side: each joined process's place, its end, its key, what it listens on,
+// and the queue of what it receives (ipc_serve.c, ipc_requests.c)
 #ifndef INTERFACE_SERVE_H
 #define INTERFACE_SERVE_H
 #include "comms.h"

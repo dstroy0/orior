@@ -812,7 +812,7 @@ ui/cli/src/comms/container.h	7
 ui/cli/src/comms/interface.c	3
 ui/cli/src/comms/interface.h	16
 ui/cli/src/comms/interface_client.c	24
-ui/cli/src/comms/interface_internal.h	28
+ui/cli/src/comms/interface_internal.h	27
 ui/cli/src/comms/interface_requests.c	3
 ui/cli/src/comms/interface_serve.c	37
 ui/cli/src/comms/interface_serve.h	18
@@ -1132,7 +1132,7 @@ ui/cli/src/toolchains/checkers_internal.h	8
 ui/cli/src/toolchains/checkers_lines.c	5
 ui/cli/src/toolchains/checkers_read.c	5
 ui/cli/src/toolchains/envs.h	10
-ui/cli/src/toolchains/envs_found.c	9
+ui/cli/src/toolchains/envs_found.c	8
 ui/cli/src/toolchains/format_internal.h	8
 ui/cli/src/toolchains/toolchains.c	9
 ui/cli/src/toolchains/toolchains.h	50

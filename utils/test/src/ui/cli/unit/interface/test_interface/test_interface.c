@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_ipc.c: a process joins by its key and receives and sends on its channels; a key sent to another process or to no
-// part is refused at the interface; a persistent key is accepted from any process and grants its own channels alone; a
-// key of a process is accepted from every process under it; a body past the max a frame accepts goes through the
-// transfer layer each way; a frame past the max is not read; and every place a process joined into is released to the
-// cellblock once its process is gone
+// test_interface.c: a process joins by its key and receives and sends on its channels; a key sent to another process or
+// to no part is refused at the interface; a persistent key is accepted from any process and grants its own channels
+// alone; a key of a process is accepted from every process under it; a body past the max a frame accepts goes through
+// the transfer layer each way; a frame past the max is not read; and every place a process joined into is released to
+// the cellblock once its process is gone
 #include "ui/cli/src/comms/comms.h"
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/comms/comms.h"

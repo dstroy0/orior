@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// envs_find.c: the environments a tree contains found, at any depth to CLI_ENVS_DEPTH, nearest the top first, each
+// envs_found.c: the environments a tree contains found, at any depth to CLI_ENVS_DEPTH, nearest the top first, each
 // with the packages the files beside it require
 #include "../command_line/callback_cfg.h"
 #include "../editor/files_internal.h"

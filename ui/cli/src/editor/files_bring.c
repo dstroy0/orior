@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_fetch.c: files and folders copied into the tree as a paste copies them, each file reported as it is copied, and
+// files_bring.c: files and folders copied into the tree as a paste copies them, each file reported as it is copied, and
 // copied into a tree on another machine through calls of the tree's side there, a part at a time
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"

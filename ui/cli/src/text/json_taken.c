@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// json_allocated.c: a JSON tree in a cell of its own, sized to the text it is read from: its tokens counted before the
+// json_taken.c: a JSON tree in a cell of its own, sized to the text it is read from: its tokens counted before the
 // read, the nodes and texts one cell, the tokens a cell given back as the read ends
 #include "json_tree.h"
 

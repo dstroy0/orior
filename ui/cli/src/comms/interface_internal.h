@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ipc_internal.h: what the interface's sources share: one end of a connection, the platform's pipe or socket, and the
-// frames and regions that go over it
+// interface_internal.h: what the interface's sources share: one end of a connection, the platform's pipe or socket, and
+// the frames and regions that go over it
 #ifndef INTERFACE_INTERNAL_H
 #define INTERFACE_INTERNAL_H
 #include "embed_atomic.h"

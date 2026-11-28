@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// python_paths_read_state.c: one script's reading stored in a cell taken for the script, each list of it sized to the
+// python_paths_reading.c: one script's reading stored in a cell taken for the script, each list of it sized to the
 // script's bytes within the max a reading contains, and given back once what it found is read
 #include "python_paths_internal.h"
 

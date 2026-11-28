@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// deploy_existing.c: what a place has against what was last sent there and what goes now: the files changed there
+// deploy_standing.c: what a place has against what was last sent there and what goes now: the files changed there
 // since they were sent, each displayed with its differences where both copies are text, and the files there the tree no
 // longer has; and the record of the hashes last sent to a place written after a send
 #include "../command_line/pool.h"

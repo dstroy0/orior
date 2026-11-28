@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// autohide_test.c: the claim's check: a slide runs from its number to the next over one slide on the ease curve, the
+// claim_test.c: the claim's check: a slide runs from its number to the next over one slide on the ease curve, the
 // claim made runs its number to one, a rest in an edge's band reveals the edge's part and a pass through it does not,
 // the part lingers after the pointer leaves and goes, one edge's part waits for another's to go, the controls' ghost
 // shows as the pointer slows in their corner, and the slats grow from the point of rest
@@ -235,8 +235,8 @@ int main(void)
                    EMBED_CALL(gui_autohide_share.ease_out, GuiAutohideShareCfg, .share = GUI_FIXED_ONE / 2)) &&
                   (EMBED_CALL(gui_autohide_share.ease_out, GuiAutohideShareCfg, .share = GUI_FIXED_ONE / 2) < GUI_FIXED_ONE),
               "the ease out curve runs from 0 to one and rises");
-    // a bead's slide ends the lag past its length, and its lagged number starts with the slide, trails it on the way and
-    // reaches one as the slide ends
+    // a bead's slide ends the lag past its length, and its lagged number starts with the slide, trails it on the way
+    // and reaches one as the slide ends
     GuiSlide bead = {0, 0, 0ull};
     g_test_clock_ms = 20000ull;
     EMBED_CALL(gui_autohide_target.slide_to, GuiAutohideTargetCfg, .slide_out = &bead, .to = GUI_FIXED_ONE, .delay_ms = 0ull, .time_ms = cli_clock_milliseconds());
