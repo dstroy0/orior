@@ -1,19 +1,25 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// terminal_tabs.c: the terminal's tabs, on the window's thread. Each tab is a pane as the editor's are: a text paged
-// over the tab's file under a key of its own with a view on it, which scrolls the file, chooses in it and is drawn
-// from, colored by the xterm grammar plugin; its shell; and the xterm writing the shell's output into the rows at the
-// text's foot through the pages (xterm.h). A line that leaves the main screen's top joins the history above the rows
-// where it is. The file is `<number>.log` in the folder the reader's settings name, and it retains the lines the
-// settings name; the lines written over it are written through to it as the output rests, as they mount up, as the
-// tab closes and as the window ends, and a tab of that number reads it back as it starts. Besides the tabs:
-// the tab displayed and the one beside it where the panel is split; the one the keys go to; whether the panel is open
-// and takes the keys; and its height. Every shell is drained each step whether its tab shows or not. A tab closed
-// waits, its shell hung up on, until the shell ends before its cell goes. A shell starts the first time its tab shows,
-// in the folder its tab last was in where that is a folder and else in the tree's top folder; one that ended starts
-// again at the next key typed into it. The place, whether the panel is open, the tab displayed and the one beside it,
-// the height and each tab's number and folder, is stored as a value of orior's folder TERMINAL_PLACE_REST_MS after the
-// last change and as the window ends, and read back as the window starts
+// terminal_tabs.c: the terminal's tabs, on the window's thread. Each tab is a pane as the editor's are. It holds a text
+// paged over the tab's file under a key of its own, with a view on it. The view scrolls the file and chooses in it, and
+// the window draws from it. The xterm grammar plugin colors it. The tab also holds its shell, and the xterm that writes
+// the shell's output into the rows at the text's foot through the pages (xterm.h).
+//
+// A line that leaves the main screen's top joins the history above the rows where it is. The file is `<number>.log` in
+// the folder that the reader's settings name, and it keeps the lines that the settings name. The lines written over it
+// go through to it as the output rests and as they mount up. They also go through as the tab closes and as the window
+// ends. A tab of that number reads it back as it starts.
+//
+// Besides the tabs, the terminal holds the tab displayed, and the one beside it in a split panel. Also the one that the
+// keys go to, whether the panel is open and takes the keys, and its height. Each step drains every shell, whether its
+// tab shows or not. A closed tab waits, with its shell hung up on, until the shell ends before its cell goes.
+//
+// A shell starts the first time its tab shows. It starts in the folder that its tab last was in, where that is a
+// folder, and else in the tree's top folder. One that ended starts again at the next key typed into it.
+//
+// The terminal stores its place as a value of orior's folder TERMINAL_PLACE_REST_MS after the last change, and as the
+// window ends. The place is whether the panel is open, the tab displayed and the one beside it, the height, and each
+// tab's number and folder. The terminal reads it back as the window starts.
 #include "terminal_tabs.h"
 
 #include "../command_line/pool.h"
@@ -25,13 +31,14 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "keys.h"
 
-// the panel's height at first, in pixels at a scale of one; the tabs closed that wait for their shells to end, at the
-// max; how long the window's end waits for every shell; the max bytes a paste sends; the max bytes a key sends; the
-// head of a tab's key; the ending of a tab's file; the settings' keys of the folder the files are in and of the
-// lines each retains, with the folder of orior's and the lines that are where the settings name none; how long after
-// the output rests and after how many edits the lines written over a file are written through to it; the bytes of
-// a file's tail read for its empty lines; and the key the place is stored under and how long after the last change
-// it is stored
+// the panel's height at first, in pixels at a scale of one. The max tabs, and the max closed tabs that wait for their
+// shells to end. How long the window's end waits for every shell, the max bytes that a paste sends, and the max bytes
+// that a key sends. The head of a tab's key, and the ending of a tab's file.
+//
+// The settings' keys of the folder that holds the files and of the lines that each keeps. With them go orior's folder
+// and the lines that apply where the settings name none. How long after the output rests, and after how many edits, the
+// lines written over a file go through to it. The bytes of a file's tail read for its empty lines. Last, the key of the
+// stored place, and how long after the last change the place goes into the store
 #define TERMINAL_HEIGHT 256u
 #define TERMINAL_TABS_MAX 32u
 #define TERMINAL_CLOSING 16u
@@ -50,10 +57,10 @@
 #define TERMINAL_PLACE_KEY "terminal.place"
 #define TERMINAL_PLACE_REST_MS 800ULL
 
-// One tab: its xterm, which knows where in the text its rows and its history are, and its shell; whether the xterm
-// has a size yet and whether its text is stored with its view open; its number, which its key and its file are called
-// by; the key and the file's path; the lines the file retains; the clock's reading the shell last wrote at; and the
-// folder its shell last reported located in, or the one read back for it, empty for none
+// One tab: its xterm, which knows where in the text its rows and its history are, and its shell. Also whether the xterm
+// has a size yet, and whether its text is in the store with its view open. Also its number, which names its key and its
+// file, the key, and the file's path. Then the lines the file keeps, and the clock's reading when the shell last wrote.
+// Last, the folder that its shell last reported, or the one read back for it, empty for none
 typedef struct
 {
     CliTerminalXterm xterm;
@@ -68,12 +75,15 @@ typedef struct
     char folder[CLI_PATH_MAX_LEN];
 } TerminalTab;
 
-// The terminal: its tabs, TERMINAL_TABS_MAX at max, each one of as many fixed places that are outside the pool
-// and punch no hole in the persistent tier; the tabs closed whose shells have yet to end; the tab displayed, the one
-// beside it, the one the keys go to and the one the pointer chooses in, each -1 for none; whether the panel is open and
-// whether it takes the keys; its height; the columns and rows the window last sized its two views to, 0 before it sized
-// them; the clock's reading the place is stored at, 0 for none; whether the place was read back, before which nothing
-// is stored; and the tree's top folder a shell with no folder of its own starts in
+// The terminal: its tabs, TERMINAL_TABS_MAX at max. Each is one of as many fixed places outside the pool, which punch
+// no hole in the persistent tier. Also the closed tabs whose shells did not end yet. Then the tab displayed, the one
+// beside it, the one the keys go to and the one the pointer chooses in, each -1 for none. Then whether the panel is
+// open and whether it takes the keys, and its height. Then the columns and rows that the window last sized its two
+// views to, 0 before it sized them.
+//
+// Also the clock's reading when the terminal stored the place, 0 for none. Also whether the terminal read the place
+// back, since nothing goes into the store before that. Last, the tree's top folder that a shell with no folder of its
+// own starts in
 typedef struct
 {
     TerminalTab *tab[TERMINAL_TABS_MAX];
@@ -172,8 +182,9 @@ EMBED_INLINE int terminal_folder(const TerminalCtx *args)
     return end > start;
 }
 
-// the folder the shell of `tab` starts in put after `out`: the tab's folder where it is one, as it is written or, where
-// Git's bash wrote it as /d/rest, as d:/rest; 1, or 0 where neither is a folder and the shell starts in the tree's top
+// the folder that the shell of `tab` starts in, put after `out`. It is the tab's folder where it is one, as written.
+// Where Git's bash wrote it as /d/rest, it is d:/rest. 1, or 0 where neither is a folder and the shell starts in the
+// tree's top
 EMBED_INLINE int terminal_start_folder(const TerminalCtx *args)
 {
     const char *const folder = args->tab->folder;
@@ -214,16 +225,17 @@ EMBED_INLINE void terminal_scroll(const TerminalCtx *args)
                      .err_msg = &err_msg);
 }
 
-// whether the tab's view is on the screen drawn on, following the output, and not scrolled back over the lines
-// above it
+// whether the tab's view is on the screen that the xterm draws on and goes with the output. It shows no scroll back
+// over the lines above it
 EMBED_INLINE int terminal_follows(const TerminalCtx *args)
 {
     return args->tab->stored && (cli_view_top(&(CliViewAtCfg){.key = args->tab->key}) >= args->tab->xterm.base);
 }
 
-// the folder the tabs' files are in, into `folder_out`, and the lines each retains, into `retain_out`, as the reader's
-// settings name them; where they name none, orior's own folder's TERMINAL_FOLDER and TERMINAL_LINES_DEFAULT, each
-// written into the settings so its line is among the preferences: 1, or 0 where orior's folder is not known
+// the folder of the tabs' files, into `folder_out`, and the lines that each keeps, into `retain_out`, as the reader's
+// settings name them. Where they name none, they are orior's own folder's TERMINAL_FOLDER and TERMINAL_LINES_DEFAULT.
+// The call writes each into the settings. Thus its line is among the preferences. 1, or 0 where the call does not know
+// orior's folder
 EMBED_INLINE int terminal_settings(const TerminalCtx *args)
 {
     char home[CLI_PATH_MAX_LEN];
@@ -272,8 +284,8 @@ EMBED_INLINE int terminal_settings(const TerminalCtx *args)
     return 1;
 }
 
-// the empty lines at the end of the file at `path`, of `size` bytes, counted off its last TERMINAL_TAIL_BYTES: the
-// line ends that end it, one for each empty line, none where it does not end in one
+// the empty lines at the end of the file at `path`, of `size` bytes, counted off its last TERMINAL_TAIL_BYTES. The
+// result is the line ends that end it, one for each empty line, none where it does not end in one
 EMBED_INLINE unsigned long long terminal_file_empty_tail(const TerminalCtx *args)
 {
     unsigned char tail[TERMINAL_TAIL_BYTES];
@@ -293,7 +305,7 @@ EMBED_INLINE unsigned long long terminal_file_empty_tail(const TerminalCtx *args
     return empty;
 }
 
-// the paged text under `key` waited on until its index has read its file whole
+// the paged text under `key`: the call waits on it until its index read its file whole
 EMBED_INLINE void terminal_indexed(const TerminalCtx *args)
 {
     CliWake pause = CLI_WAKE_INIT;
@@ -305,10 +317,10 @@ EMBED_INLINE void terminal_indexed(const TerminalCtx *args)
     }
 }
 
-// the tab's file opened as its text, paged, and its view opened on it: the file made where it is not, ended by a line
-// end, and ended by one empty line for each of the xterm's rows, those it ends in read back as the rows; the lines
-// above the rows the history. The lines read back are above the rows and not on them: a pseudo-console clears its
-// screen as its shell starts
+// the tab's file opened as its text, paged, and its view opened on it. The call makes the file where it is not, and
+// ends it with a line end. It then ends it with one empty line for each of the xterm's rows, and reads back those it
+// ends in as the rows. The lines above the rows are the history. The lines read back are above the rows and not on
+// them, because a pseudo-console clears its screen as its shell starts
 EMBED_INLINE void terminal_store(const TerminalCtx *args)
 {
     TerminalTab *const tab = args->tab;
@@ -404,8 +416,8 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = history);
 }
 
-// the lines written over the tab's file written through to it, the history beyond the lines the file retains taken out
-// first, and the file read afresh whole: the view scrolled with the screen where it followed it
+// the lines written over the tab's file go through to it. First the call takes out the history beyond the lines the
+// file keeps. Then it reads the file afresh whole, and scrolls the view with the screen where it went with it
 EMBED_INLINE void terminal_written_through(const TerminalCtx *args)
 {
     TerminalTab *const tab = args->tab;
@@ -431,8 +443,8 @@ EMBED_INLINE void terminal_written_through(const TerminalCtx *args)
     tab->xterm.edits = 0ULL;
 }
 
-// the tab's view closed and its text let go, its lines written through first; its file removed where `on` is 1 and
-// left for a tab of its number to read back where it is 0
+// the tab's view closed and its text let go, after its lines go through to it. Where `on` is 1, the call removes its
+// file. Where it is 0, the call leaves it for a tab of its number to read back
 EMBED_INLINE void terminal_unstore(const TerminalCtx *args)
 {
     TerminalTab *const tab = args->tab;
@@ -473,8 +485,8 @@ static void terminal_copied(const CliEachTextLengthCfg *args)
     const TerminalCopied *const span = (const TerminalCopied *)args->context;
     const char *const text = args->text;
     const unsigned long long size = args->length;
-    // the bytes from `from`'s unit on its line up to `to`'s on its own, each line's units counted from its start and
-    // a character past the basic plane counting two
+// the bytes from the unit of `from` on its line up to the unit of `to` on its own. The call counts each line's units
+// from its start, and a character past the basic plane counts as two
     unsigned long long start = size;
     unsigned long long end = size;
     unsigned long long line = span->from.line;
@@ -510,7 +522,8 @@ static void terminal_copied(const CliEachTextLengthCfg *args)
     (void)cli_clipboard_units_put(&(CliClipboardUnitsCtx){.count = 0ULL});
 }
 
-// the selection of the tab's view written to the clipboard, the selection let go: 1, or 0 where nothing is chosen
+// the selection of the tab's view written to the clipboard, and the selection let go. 1, or 0 where the selection holds
+// no text
 EMBED_INLINE int terminal_copy(const TerminalCtx *args)
 {
     const TerminalTab *const tab = args->tab;
@@ -543,8 +556,8 @@ EMBED_INLINE int terminal_copy(const TerminalCtx *args)
     return 1;
 }
 
-// the shell of `tab` started in its folder, or the tree's top where it has none, or why it could not be printed on its
-// xterm
+// the shell of `tab` started in its folder, or the tree's top where it has none. Or why it could not start, printed on
+// its xterm
 EMBED_INLINE void terminal_start(const TerminalCtx *args)
 {
     TerminalTab *const tab = args->tab;
@@ -565,8 +578,9 @@ EMBED_INLINE void terminal_start(const TerminalCtx *args)
     terminal_dirty();
 }
 
-// the tab the view `view` shows sized as the window said the view is, its shell told and its text's rows and view
-// sized with it; its text stored the first time; a shell never started started where the panel is open
+// the tab that the view `view` shows, sized as the window said the view is. The call tells its shell, and sizes its
+// text's rows and view with it. It stores its text the first time. Where the panel is open, it starts a shell that
+// never started
 EMBED_INLINE void terminal_fit(const TerminalCtx *args)
 {
     const int at = EMBED_CALL(terminal_viewed, TerminalCtx, .view = args->view);
@@ -580,8 +594,8 @@ EMBED_INLINE void terminal_fit(const TerminalCtx *args)
     const int follows = EMBED_CALL(terminal_follows, TerminalCtx, .tab = tab);
     if (!tab->sized)
     {
-        // the text the xterm writes into is stored once its rows are known, which sets where it writes; a folder the
-        // shell reports is written into the tab's own
+// the call stores the text that the xterm writes into once it knows its rows, which sets where it writes. A folder that
+// the shell reports goes into the tab's own
         tab->sized = EMBED_CALL(cli_terminal_xterm_size.init, CliTerminalXtermSizeCfg, .xterm = &tab->xterm,
                                 .columns = columns, .rows = rows, .key = NULL, .history = 0ULL, .folder = tab->folder,
                                 .folder_size = sizeof(tab->folder));
@@ -616,12 +630,12 @@ EMBED_INLINE void terminal_fit_all(void)
     EMBED_CALL(terminal_fit, TerminalCtx, .view = 1u);
 }
 
-// a tab added after the rest, its shell not started, its number `number` or, where that is 0, the least no other tab
-// has: its place, or -1 where no cell could be had for it
+// a tab added after the rest, with its shell not started. Its number is `number`, or where that is 0, the least that no
+// other tab has. The call returns its place, or -1 where it could get no cell for it
 EMBED_INLINE int terminal_add(const TerminalCtx *args)
 {
-    // a free place for the tab; the places closed and waiting for their shells hold theirs, so the tabs open and
-    // closing together are bounded by the places
+// a free place for the tab. The closed places that wait for their shells hold theirs. Thus the places bound the open
+// and closed tabs together
     unsigned int place = 0u;
     while ((place < TERMINAL_TABS_MAX) && (s_tab_taken[place] != 0u))
     {
@@ -661,8 +675,8 @@ EMBED_INLINE void terminal_focus(const TerminalCtx *args)
     terminal_fit_all();
 }
 
-// the panel opened, with a tab where there is none, its shells started as they show, taking the keys where `on` is 2;
-// or closed where `on` is 0, the keys let go
+// the panel opened, with a tab where there is none, and its shells started as they show. It takes the keys where `on`
+// is 2. Where `on` is 0, the call closes it and lets the keys go
 EMBED_INLINE void terminal_toggle(const TerminalCtx *args)
 {
     s_terminal.open = args->on != 0;
@@ -685,8 +699,8 @@ EMBED_INLINE void terminal_toggle(const TerminalCtx *args)
     terminal_fit_all();
 }
 
-// the tab `at` displayed: in the place of the one the keys go to where the panel is split, else alone; the panel open
-// and taking the keys
+// the tab `at` displayed: in the place of the one the keys go to in a split panel, else alone. The panel is open and
+// takes the keys
 EMBED_INLINE void terminal_show(const TerminalCtx *args)
 {
     if ((args->at != s_terminal.displayed) && (args->at != s_terminal.beside))
@@ -704,16 +718,16 @@ EMBED_INLINE void terminal_show(const TerminalCtx *args)
     EMBED_CALL(terminal_focus, TerminalCtx, .at = args->at);
 }
 
-// a place `at` among the tabs after the tab at `taken_out` is taken out: the same where it was before it, one less
-// after it, and -1 for the tab taken out or none
+// a place `at` among the tabs after the call takes out the tab at `taken_out`. It stays the same where it was before
+// it, one less after it, and -1 for the tab taken out or none
 EMBED_INLINE int terminal_after(const TerminalCtx *args)
 {
     const int out = args->taken_out;
     return ((args->at < 0) || (args->at == out)) ? -1 : ((args->at > out) ? (args->at - 1) : args->at);
 }
 
-// a tab whose shell was hung up on drained until the shell ends or the window's end waits no longer, its cell let go
-// once it ends
+// a tab whose shell got the hang up, drained until the shell ends or the window's end waits no longer. The call lets
+// its cell go once it ends
 EMBED_INLINE void terminal_wait_free(const TerminalCtx *args)
 {
     const unsigned long long last_ms = cli_clock_milliseconds() + TERMINAL_END_MS;
@@ -731,8 +745,9 @@ EMBED_INLINE void terminal_wait_free(const TerminalCtx *args)
     }
 }
 
-// the tab `at` closed, its view and text let go, its history removed where `on` is 1, its shell hung up on and its cell
-// let go once the shell ends; the last tab closed closes the panel and a fresh one waits in its place
+// the tab `at` closed, its view and text let go, and its history removed where `on` is 1. The call hangs up on its
+// shell, and lets its cell go once the shell ends. The last tab closed closes the panel, and a fresh one waits in its
+// place
 EMBED_INLINE void terminal_close(const TerminalCtx *args)
 {
     // the tab is among the tabs
@@ -780,8 +795,8 @@ EMBED_INLINE void terminal_close(const TerminalCtx *args)
     terminal_fit_all();
 }
 
-// Split: a second shell displayed beside the one displayed, a new one where every other is displayed already; pressed
-// again, one shell displayed
+// Split: a second shell displayed beside the one displayed, a new one where every other is on the screen already.
+// Pressed again, it displays one shell
 EMBED_INLINE void terminal_split(void)
 {
     if (s_terminal.beside >= 0)
@@ -829,8 +844,8 @@ EMBED_INLINE void terminal_send(const TerminalCtx *args)
                .bytes = (const unsigned char *)args->bytes, .size = args->size);
 }
 
-// a paste sent as a shell takes one: `size` bytes of `bytes` or, where `bytes` is NULL, the clipboard's text, each line
-// ended as Enter ends it, and marked as a paste where the program in the terminal asked for that
+// a paste sent as a shell takes one: `size` bytes of `bytes`, or the clipboard's text where `bytes` is NULL. The call
+// ends each line as Enter ends it. It marks it as a paste where the program in the terminal asked for that
 EMBED_INLINE void terminal_paste(const TerminalCtx *args)
 {
     const int at = terminal_target();
@@ -935,8 +950,8 @@ int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
     }
 }
 
-// the panel's menu as terminal.js gives it: Copy, which needs text chosen, Paste, a line, Clear, New Terminal, Split
-// Terminal, on while a shell is beside the one displayed, and Close
+// the panel's menu: Copy, which needs chosen text, Paste, a line, Clear, and New Terminal. Then Split Terminal, on
+// while a shell is beside the one displayed, and Close
 static const CliItem s_terminal_menu[CLI_TERMINAL_MENU_ROWS] = {
     {.label = "Copy",
      .command = "terminal-copy",
@@ -951,7 +966,7 @@ static const CliItem s_terminal_menu[CLI_TERMINAL_MENU_ROWS] = {
     {.label = "Split Terminal", .command = "split", .keys = "", .args = "", .needs = "", .checks = "terminal-split"},
     {.label = "Close", .command = "terminal-close", .keys = "Ctrl+`", .args = "", .needs = "", .checks = ""}};
 
-// whether text is chosen in the pane of the tab `tab`: its view's cursor and anchor apart
+// whether the pane of the tab `tab` holds chosen text: its view's cursor and anchor apart
 EMBED_INLINE int terminal_chosen(const TerminalCtx *args)
 {
     CliPosition cursor = {0ULL, 0ULL};
@@ -1010,8 +1025,8 @@ int cli_terminal_tabs_key(const CliTerminalTabsCfg *args)
     const int shift = (mods & CLI_TERMINAL_MOD_SHIFT) != 0u;
     const int at = terminal_target();
     TerminalTab *const target = (at >= 0) ? s_terminal.tab[at] : NULL;
-    // Ctrl+Shift+V pastes and Ctrl+Shift+C copies what is chosen; Ctrl+C copies where something is chosen, and else
-    // goes on to the shell as the interrupt
+// Ctrl+Shift+V pastes, and Ctrl+Shift+C copies the chosen text. Ctrl+C copies where the view holds chosen text, and
+// else goes on to the shell as the interrupt
     if (control && shift && !alt && ((name[0] == 'V') || (name[0] == 'C')) && (name[1] == '\0'))
     {
         if (name[0] == 'V')
@@ -1147,8 +1162,8 @@ void cli_terminal_tabs_wheel(const CliTerminalTabsCfg *args)
         return;
     }
     const TerminalTab *const tab = s_terminal.tab[at];
-    // the args->view's top moved by the wheel's args->notches, down where positive, between the text's first line and
-    // the first line of the screen drawn on
+// the call moves the top of args->view by the wheel's args->notches, down where positive. The top stays between the
+// text's first line and the first line of the screen that the xterm draws on
     const CliViewInput wheeled = {.type = CLI_VIEW_WHEEL, .wheel_rows = args->notches, .top = tab->xterm.base};
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -1171,9 +1186,10 @@ void cli_terminal_tabs_height(const CliTerminalTabsCfg *args)
     terminal_dirty();
 }
 
-// the place stored as a value of orior's folder: whether the panel is open, the tab displayed and the one beside it,
-// each one past its place and 0 for none, and the height on the first line, then each tab's number and folder a line.
-// Nothing is stored before the place was read back, which it would write over
+// the place stored as a value of orior's folder. The first line holds whether the panel is open, the tab displayed and
+// the one beside it, and the height. The two tabs are each one past their place, 0 for none. Then each tab's number and
+// folder follow, a line each. The call stores nothing before it read the place back, since the store would write over
+// it
 EMBED_INLINE void terminal_place_save(void)
 {
     s_terminal.place_ms = 0ULL;
@@ -1243,7 +1259,7 @@ int cli_terminal_tabs_step(void)
         {
             EMBED_CALL(terminal_written_through, TerminalCtx, .tab = tab);
         }
-        // a folder the shell reported is in the tab's folder already, the xterm having written it there
+// a folder that the shell reported is in the tab's folder already, because the xterm wrote it there
         changed = drained || moved || tab->xterm.folder_reported || changed;
         tab->xterm.folder_reported = 0;
     }
@@ -1430,8 +1446,8 @@ void cli_terminal_tabs_end(void)
 {
     const unsigned long long now_ms = cli_clock_milliseconds();
     terminal_place_save();
-    // nothing is fitted as the tabs close, so the fresh tab the last close leaves reads back no history its number's
-    // file holds; each tab's lines go through to its file as it closes
+// the call fits no tab as the tabs close. Thus the fresh tab that the last close leaves reads back no history that its
+// number's file holds. Each tab's lines go through to its file as it closes
     s_terminal.columns[0] = 0u;
     s_terminal.columns[1] = 0u;
     while (s_terminal.tabs != 0u)
