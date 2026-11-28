@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// recording_answer.c: what the replay answers: the threads, the stack, a frame's names and their values, a name looked
-// up, the exception raised at a step, a move and the stop it ends at, and orior's own two, a name's history through
-// the run and a step gone to
+// recording_answer.c: what the replay answers. That is the threads, the stack, a frame's names and their values, a name
+// looked up, and the exception raised at a step. Also a move and the stop it ends at. Last, orior's own two: a name's
+// history through the run, and a step gone to
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "recording_internal.h"
@@ -246,7 +246,8 @@ EMBED_INLINE void answer_move(const RecordingAnswerCtx *args)
     mmgr_line_put(args->body, "{\"allThreadsContinued\":true}");
 }
 
-// The history of a name being written: where it goes, the path of the frame's file, and whether one is written yet
+// The history of a name as the call writes it: where it goes, the path of the frame's file, and whether it wrote one
+// yet
 typedef struct
 {
     VerbaLinea *body;

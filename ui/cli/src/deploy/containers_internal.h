@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// containers_internal.h: what the containers sources share: docker and kubectl run, a list's problem written, and
-// the capacity a list is read into, under its lock
+// containers_internal.h: what the containers sources share: docker and kubectl run, and the capacity that the call
+// reads a list into, under its lock
 #ifndef CONTAINERS_INTERNAL_H
 #define CONTAINERS_INTERNAL_H
 #include "../text/json_tree.h"
@@ -28,8 +28,8 @@ typedef struct
     int has_service;
 } CliContainer;
 
-// The containers or pods listed, `max` of them, the order they are written in, and the texts stored of them,
-// `text_max` bytes; one cell, sized to what docker or kubectl wrote, taken with the lock and given back with it
+// The containers or pods listed, `max` of them, the order that they go in, and their stored texts, `text_max` bytes. It
+// is one cell, with the size of what docker or kubectl wrote, taken with the lock and given back with it
 typedef struct
 {
     CliContainer *item;
@@ -43,9 +43,7 @@ typedef struct
 
 extern CliContainers g_cli_containers;
 
-// the lock taken and the list's cell taken under it, for `max` items and `text_max` bytes of texts: 1, or 0 with the
-// lock given back and an empty list written into `out` with why as its problem; and the cell given back with the lock
-// (containers.c)
+// the list's cell given back with the lock (containers.c)
 void cli_containers_release(void);
 
 // docker or kubectl run with `args`, what it wrote into `run_result`: 1, or 0 with what it printed where it failed, its

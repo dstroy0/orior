@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// recording_replay.c: where the replay goes and what it stops at: a step forward or back, a stop at a breakpoint or a
-// raise, a frame's last step, the stop reported, the paths it compares, and a frame as a stack frame
+// recording_replay.c: where the replay goes and what it stops at. That is a step forward or back, a stop at a
+// breakpoint or a raise, and a frame's last step. Also the reported stop, the paths that it compares, and a frame as a
+// stack frame
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "recording_internal.h"
@@ -45,7 +46,7 @@ void cli_replay_full(const CliRecordingRelativeCtx *args)
     }
 }
 
-// the tree path of the file a frame's lines are in into `path_out`, "" where the recording names none
+// the tree path of the file that a frame's lines are in, into `path_out`, "" where the run's record names none
 const char *cli_replay_file_get(const CliRecordingSerialStepCtx *args)
 {
     const CliRecording *const recording = &g_cli_replay->recording;
@@ -66,7 +67,7 @@ const char *cli_replay_file_get(const CliRecordingSerialStepCtx *args)
     return out;
 }
 
-// the thread a step's frame ran on, 0 where the recording names none
+// the thread that a step's frame ran on, 0 where the run's record names none
 unsigned int cli_replay_thread_get(const CliRecordingSerialStepCtx *args)
 {
     const CliRecording *const recording = &g_cli_replay->recording;
@@ -289,7 +290,7 @@ void cli_replay_frame_write(const CliRecordingSerialStepCtx *args)
     char name[CLI_RECORDING_NAME_BYTES];
     file[0] = '\0';
     name[0] = '\0';
-    // a frame the recording did not see reads as one of file 0, as a frame made empty does
+    // a frame that the run's record did not see reads as one of file 0, as an emptied frame does
     if (frame.file < recording->file_count)
     {
         (void)EMBED_CALL(cli_recording_at_frames_internal.name, CliRecordingAtFramesCtx,

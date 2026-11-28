@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// dap_start.c: a debug adapter begun: a program started for the session, or one listening at an address connected to;
-// one that runs in impero is begun by dap_within.c
+// dap_start.c: a debug adapter begun. It is a program started for the session, or one that listens at an address,
+// connected to. The file dap_within.c begins one that runs in impero
 #include "../command_line/callback_cfg.h"
 #include "../machine/net.h"
 #include "dap_internal.h"
 
-// how long an adapter listening at an address has to take the connection, in milliseconds
+// how long an adapter that listens at an address has to take the connection, in milliseconds
 #define CLI_DAP_CONNECTING 5000u
 
 // `size` bytes written whole to the adapter program's input, or to the adapter's connection

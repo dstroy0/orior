@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// archive_zip.c: a zip read and written: its directory found at its end, zip64's among them, each central record and
-// its member's name, UTF-8 or the old DOS page; a member's bytes, stored or deflated and checked; and the zip written
-// anew with one member changed
+// archive_zip.c: a zip read and written. The call finds its directory at its end, zip64's among them. Then it reads
+// each central record and its member's name, in UTF-8 or the old DOS page. Also a member's bytes, stored or deflated,
+// and checked. Last, the zip written anew with one changed member
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "archive_internal.h"
@@ -98,7 +98,7 @@ static int cli_zip_directory(const ArchiveZipCtx *args)
     {
         return 0;
     }
-    // a zip64's directory is named by a locator just before the end record
+    // a locator just before the end record names a zip64's directory
     unsigned long long locator = 0ULL;
     if (((*args->count == 0xffffULL) || (*args->start == 0xffffffffULL)) && (*end >= 20ULL) &&
         EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = bytes, .size = size,
@@ -385,8 +385,8 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
     {
         return 0;
     }
-    // the directory written again, as long as it was, and the member changed deflated, which is retained only where it
-    // is smaller than the member: one cell for the writing, the directory first
+    // the directory written again, as long as it was, and the changed member deflated. The call keeps the deflated
+    // member only where it is smaller than the member. It is one cell for the writing, with the directory first
     const unsigned long long directory_capacity = end - start;
     const unsigned long long deflated_capacity = args->data_size;
     unsigned char *const writing =

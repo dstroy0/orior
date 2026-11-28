@@ -788,7 +788,7 @@ ui/cli/src/command_line/pool.c	9
 ui/cli/src/command_line/pool.h	5
 ui/cli/src/command_line/prompt.c	5
 ui/cli/src/command_line/prompt.h	8
-ui/cli/src/command_line/rings.h	16
+ui/cli/src/command_line/rings.h	11
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.c	13
 ui/cli/src/comms/comms.h	38
@@ -821,7 +821,6 @@ ui/cli/src/databases/db_lite.c	10
 ui/cli/src/databases/db_open.c	10
 ui/cli/src/databases/db_pane.c	15
 ui/cli/src/databases/db_pane.h	19
-ui/cli/src/databases/db_pane_act.c	4
 ui/cli/src/databases/db_pane_internal.h	21
 ui/cli/src/databases/db_pane_tree.c	2
 ui/cli/src/databases/db_results.c	11
@@ -832,7 +831,6 @@ ui/cli/src/databases/mysql_internal.h	9
 ui/cli/src/databases/mysql_rows.c	5
 ui/cli/src/databases/mysql_rsa.c	5
 ui/cli/src/databases/mysql_sign.c	10
-ui/cli/src/databases/pg.c	5
 ui/cli/src/databases/pg.h	9
 ui/cli/src/databases/pg_internal.h	6
 ui/cli/src/databases/pg_rows.c	5
@@ -842,7 +840,6 @@ ui/cli/src/databases/sql.h	8
 ui/cli/src/databases/sql_does.c	8
 ui/cli/src/debug/dap.c	9
 ui/cli/src/debug/dap_internal.h	18
-ui/cli/src/debug/dap_start.c	4
 ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	34
 ui/cli/src/debug/debug_arguments.c	5
@@ -857,18 +854,14 @@ ui/cli/src/debug/debug_session.c	8
 ui/cli/src/debug/debug_start.c	11
 ui/cli/src/debug/debug_start.h	5
 ui/cli/src/debug/debug_step.c	7
-ui/cli/src/debug/debug_watch.c	4
 ui/cli/src/debug/profile.c	17
 ui/cli/src/debug/profile.h	5
 ui/cli/src/debug/recording.h	9
-ui/cli/src/debug/recording_answer.c	4
 ui/cli/src/debug/recording_internal.h	39
 ui/cli/src/debug/recording_read.c	30
-ui/cli/src/debug/recording_replay.c	4
 ui/cli/src/debug/recording_serve.c	20
 ui/cli/src/debug/recording_values.c	7
 ui/cli/src/deploy/containers.h	5
-ui/cli/src/deploy/containers_internal.h	5
 ui/cli/src/deploy/deploy.h	12
 ui/cli/src/deploy/deploy_gather.c	6
 ui/cli/src/deploy/deploy_internal.h	31
@@ -877,13 +870,11 @@ ui/cli/src/deploy/deploy_send.c	6
 ui/cli/src/deploy/deploy_standing.c	8
 ui/cli/src/deploy/deploy_there.c	12
 ui/cli/src/deploy/devcontainer.h	17
-ui/cli/src/deploy/devcontainer_internal.h	4
 ui/cli/src/deploy/devcontainer_plan.c	8
 ui/cli/src/deploy/devcontainer_up.c	7
 ui/cli/src/editor/archive.h	16
 ui/cli/src/editor/archive_internal.h	14
 ui/cli/src/editor/archive_pack.c	6
-ui/cli/src/editor/archive_zip.c	4
 ui/cli/src/editor/bridge.h	7
 ui/cli/src/editor/defs.h	4
 ui/cli/src/editor/document.c	14

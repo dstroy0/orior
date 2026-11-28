@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_pane_act.c: the Database pane's head, the connection it works on and the bar of tools, each tool's label and
-// whether it can act read from the pane's state, and what each does: a connection opened, its password asked for
-// where its server refuses the one it has, or closed; the form opened; the schema read again; a run stopped; and the
-// transaction committed or rolled back through a run
+// db_pane_act.c: the Database pane's head, the connection that it works on, and the bar of tools. Each tool's label and
+// whether it can act come from the pane's state. Then what each does: a connection opened, its password asked for where
+// its server refuses the one it has, or closed. Also the form opened, the schema read again, and a run stopped. Last,
+// the transaction committed or rolled back through a run
 #include "db_pane_internal.h"
 
 // the sentence the ask for a password is under, and its button
@@ -26,8 +26,8 @@ typedef struct
     CliDbOpen *open;
 } DbPaneActCtx;
 
-// the connection `at`'s open one set to `open`, NULL for none, with its transaction's state as the open one has it,
-// empty for none, each written into the connections cell
+// the connection `at`'s open one set to `open`, NULL for none. Its transaction's state is as the open one has it, empty
+// for none. The call writes each into the connections cell
 EMBED_INLINE void open_written(const DbPaneActCtx *args)
 {
     CliDbOpen *const open = args->open;
@@ -111,7 +111,7 @@ const char *cli_db_pane_head_tool(const CliDbPaneHeadCfg *args)
         *args->enabled_out = !pane->form.open;
         break;
     case CLI_DB_PANE_STOP_READING:
-        // a level is read on the view's thread, between frames, so that no reading is for the bar to stop
+        // the view's thread reads a level between frames. Thus no read stops the bar
         *args->enabled_out = 0;
         break;
     case CLI_DB_PANE_STOP:
@@ -157,7 +157,7 @@ static void password_answered(const CliPromptCfg *args)
     {
         return;
     }
-    // the password typed, with its end, in a cell of this answer alone, wiped before it is given back
+    // the password typed, with its end, in a cell of this answer alone, wiped before the call gives it back
     char *const password = g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_cli_db_pane_owner);
     if (password == NULL)
     {
