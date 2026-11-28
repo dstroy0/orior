@@ -928,7 +928,6 @@ ui/cli/src/debug/debug_internal.h	40
 ui/cli/src/debug/debug_launch.c	11
 ui/cli/src/debug/debug_lldb.c	2
 ui/cli/src/debug/debug_pane.c	14
-ui/cli/src/debug/debug_pane.h	25
 ui/cli/src/debug/debug_pane_bar.c	11
 ui/cli/src/debug/debug_pane_internal.h	14
 ui/cli/src/debug/debug_place.c	2

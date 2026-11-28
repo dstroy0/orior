@@ -1,17 +1,25 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane.h: the Debug pane as the window reads it (debug_pane.c, debug_pane_rows.c, debug_pane_bar.c). One sink
-// takes every session's events on the adapter's thread, stores them under a lock and wakes the view's thread, whose
-// step reads them: a stop reads the stopped thread's frames, the first chosen, then the chosen frame's scopes, the
-// variables of each open scope and variable and each watch's value; output runs into the console's lines; a continue,
-// an exit and an end change the frames, the console and the status line. Three views show one at a time: Frames, a
-// row each frame with its function and its file and line; Variables, a row each watch, then each scope and the
-// variables under it to CLI_DEBUG_DEPTH levels; and Console, a row each line of the program's output and of what was
-// evaluated, at max CLI_DEBUG_CONSOLE_LINES, the oldest going first. Rows are in one cell a view as indices, their
-// strings as offsets into one text cell beside it, each sized to the data and taken anew as it outgrows it, the counts
-// changing as the rows do. The bar's steps carry whether each can act and whether it is displayed; the field under the
-// views takes an expression, a watch in Variables and an evaluation in Console. The requests the pane sends a session
-// go through a table of the debug module's requests, cli_debug_pane_requests where the window begins the pane
+// takes every session's events on the adapter's thread. It stores them under a lock and wakes the view's thread, whose
+// step reads them.
+//
+// A stop reads the stopped thread's frames, with the first chosen. Then it reads the chosen frame's scopes, the
+// variables of each open scope and variable, and each watch's value. Output runs into the console's lines. A continue,
+// an exit and an end change the frames, the console and the status line.
+//
+// Three views show one at a time:
+//
+// - Frames: a row for each frame, with its function and its file and line.
+// - Variables: a row for each watch, then each scope and the variables under it to CLI_DEBUG_DEPTH levels.
+// - Console: a row for each line of the program's output and of each evaluation, CLI_DEBUG_CONSOLE_LINES at max, the
+//   oldest out first.
+//
+// The rows of a view are indices in one cell, and their strings are offsets into one text cell beside it. Each cell has
+// the size of the data, and the call takes it anew as the data outgrows it. The counts change as the rows do. The bar's
+// steps carry whether each can act, and whether it shows. The field under the views takes an expression: a watch in
+// Variables, and an evaluation in Console. The requests that the pane sends a session go through a table of the debug
+// module's requests, cli_debug_pane_requests where the window begins the pane.
 #ifndef DEBUG_PANE_H
 #define DEBUG_PANE_H
 #include "../command_line/pool.h"
@@ -28,8 +36,8 @@ typedef struct CliDebugPaneInputCfg CliDebugPaneInputCfg;
 #define CLI_DEBUG_VIEW_CONSOLE 2u
 #define CLI_DEBUG_VIEWS 3u
 
-// the rows' types: a frame, a scope, a variable, a watch, a line of the console, and the notice a view shows where it
-// has no rows of its own
+// the rows' types: a frame, a scope, a variable, a watch, and a line of the console. Last, the notice that a view shows
+// where it has no rows of its own
 #define CLI_DEBUG_ROW_FRAME 0u
 #define CLI_DEBUG_ROW_SCOPE 1u
 #define CLI_DEBUG_ROW_VARIABLE 2u
@@ -66,12 +74,13 @@ typedef struct CliDebugPaneInputCfg CliDebugPaneInputCfg;
 // the max bytes of a row's text with its end
 #define CLI_DEBUG_ROW_TEXT 4096u
 
-// A row of a view: its type; its depth under the scopes, 0 for a scope; whether it opens, a scope's or a variable's
-// children under it, and whether they are open; whether it is the frame chosen; whether its value failed, a watch's
-// that could not be evaluated or a line of errors; a console line's type; three texts with their bytes, a frame's
-// function, its file and line and its path, a variable's name, value and type, a watch's expression and value, a
-// line's text, a notice's sentence; a frame's line counted from 0; and the row's own bytes the three texts are copied
-// into
+// A row of a view: its type, and its depth under the scopes, 0 for a scope. Also whether it opens, with a scope's or a
+// variable's children under it, and whether they are open. Also whether it is the chosen frame, and whether its value
+// failed: a watch that the call could not evaluate, or a line of errors. Also a console line's type.
+//
+// Then three texts with their bytes: a frame's function, its file and line and its path. Or a variable's name, value
+// and type, a watch's expression and value, a line's text, or a notice's sentence. Then a frame's line counted from 0.
+// Last, the row's own bytes that take a copy of the three texts
 typedef struct
 {
     unsigned int type;
@@ -109,8 +118,8 @@ typedef struct
     int failed;
 } CliDebugPaneStatus;
 
-// A step of the bar: its command as the catalog lists it, its label and bytes, the icon it is drawn with, its keys,
-// whether it can act now, and whether it is displayed
+// A step of the bar: its command as the catalog lists it, and its label and bytes. Also the icon that the window draws
+// it with, and its keys. Also whether it can act now, and whether it shows
 typedef struct
 {
     const char *command;
@@ -122,8 +131,8 @@ typedef struct
     int displayed;
 } CliDebugBarItem;
 
-// The field under the views: the text typed and its bytes, the placeholder displayed while it is empty and its bytes,
-// and whether the view displayed has a field
+// The field under the views: the typed text and its bytes, and the placeholder that shows while it is empty, with its
+// bytes. Also whether the view on the screen has a field
 typedef struct
 {
     const char *text;
@@ -133,9 +142,9 @@ typedef struct
     int displayed;
 } CliDebugPaneField;
 
-// The requests the pane sends a session, the debug module's own in cli_debug_pane_requests: the sessions running, a
-// session's threads, a thread's stack, a frame's scopes, a reference's variables, an expression evaluated, a step, a
-// Python session's step into, and a session ended
+// The requests that the pane sends a session, the debug module's own in cli_debug_pane_requests. They are the sessions
+// that run, a session's threads, a thread's stack, a frame's scopes, and a reference's variables. Also an expression
+// evaluated, a step, a Python session's step into, and a session ended
 typedef struct
 {
     void (*sessions)(const CliDebugOutErrMsgIdStepCfg *args);
@@ -162,22 +171,26 @@ EMBED_TABLE_STORAGE CliDebugPaneRequestsNs cli_debug_pane_requests EMBED_UNUSED 
     .stop = cli_debug_stop,
 };
 
-// the pane begun for the tree at `root`: `woken` wakes the view's thread as an event is stored, `requests` the table
-// the pane's requests go through, every view empty, the status line the opening sentence; and the sink every session
-// started for the pane is passed, which stores each event under the lock from the adapter's thread
+// the pane begun for the tree at `root`. `woken` wakes the view's thread as an event goes into the store, and
+// `requests` is the table that the pane's requests go through. Every view is empty, and the status line is the opening
+// sentence
 void cli_debug_pane_begin(const CliDebugPaneViewCfg *args);
+// the sink that every session started for the pane gets. It stores each event under the lock, from the adapter's thread
 CliDebugSink cli_debug_pane_sink(const CliDebugPaneViewCfg *args);
-// the events stored since the last step read at `now_ms` for the tree at `root`, their requests sent then: 1 where a
-// row, the bar or the status line changed; and when the next step falls, `now_ms` while events wait, else 0
+// the events stored since the last step, read at `now_ms` for the tree at `root`, with their requests sent then. 1
+// where a row, the bar or the status line changed
 int cli_debug_pane_step(const CliDebugPaneViewCfg *args);
+// when the next step falls: `now_ms` while events wait, else 0
 unsigned long long cli_debug_pane_deadline_ms(const CliDebugPaneViewCfg *args);
-// how many rows `view` has, a notice's among them where it has none of its own; the row `at` of `view` into `row`: 1,
-// or 0 past the last; the scope or variable at the row `at` of Variables opened or closed, its children read again,
-// or the watch at it taken out: 1 where the rows changed; and the row `at` of `view` pressed: a frame chosen, its
-// variables read again, with its file and line into `open_out` where its path is in the tree: 1 where it opens one
+// how many rows `view` has, with a notice's among them where it has none of its own
 unsigned int cli_debug_pane_rows(const CliDebugPaneViewCfg *args);
+// the row `at` of `view` into `row`. 1, or 0 past the last
 int cli_debug_pane_row(const CliDebugPaneViewCfg *args);
+// the scope or variable at the row `at` of Variables opened or closed, with its children read again. Or the watch at it
+// taken out. 1 where the rows changed
 int cli_debug_pane_toggle(const CliDebugPaneViewCfg *args);
+// the row `at` of `view` pressed: a frame chosen, with its variables read again. Its file and line go into `open_out`
+// where its path is in the tree. 1 where it opens one
 int cli_debug_pane_press(const CliDebugPaneViewCfg *args);
 // the view displayed, one of CLI_DEBUG_VIEW_FRAMES and the rest; `view` displayed; and the label of `view`, its bytes
 // into `length_out`
@@ -226,10 +239,12 @@ EMBED_TABLE_STORAGE CliDebugPaneViewNs cli_debug_pane_view EMBED_UNUSED = {
     .label = cli_debug_pane_label,
 };
 
-// the bar's step `at` into `item`: 1, or 0 past the last; the step `at` run on the chosen session for the tree at
-// `root`, a refusal written to the console as an error line: 1 where it ran; and the status line into `status_out`
+// the bar's step `at` into `item`. 1, or 0 past the last
 int cli_debug_pane_item(const CliDebugPaneBarCfg *args);
+// the step `at` run on the chosen session for the tree at `root`. A refusal goes to the console as an error line. 1
+// where it ran
 int cli_debug_pane_run(const CliDebugPaneBarCfg *args);
+// the status line into `status_out`
 void cli_debug_pane_status(const CliDebugPaneBarCfg *args);
 struct CliDebugPaneBarCfg
 {
@@ -252,11 +267,13 @@ EMBED_TABLE_STORAGE CliDebugPaneBarNs cli_debug_pane_bar EMBED_UNUSED = {
     .status = cli_debug_pane_status,
 };
 
-// the field of the view displayed into `field_out`; `size` bytes of `text` typed at its end; and the key `name` pressed
-// in it for the tree at `root`: Enter adds the text as a watch in Variables and evaluates it in the chosen frame in
-// Console, the field emptied, and Backspace erases its last character: 1 where the key was taken
+// the field of the view on the screen, into `field_out`
 void cli_debug_pane_field(const CliDebugPaneInputCfg *args);
+// `size` bytes of `text` typed at the end of the field
 void cli_debug_pane_type(const CliDebugPaneInputCfg *args);
+// the key `name` pressed in the field for the tree at `root`. Enter adds the text as a watch in Variables, and
+// evaluates it in the chosen frame in Console. Then the field empties. Backspace erases its last character. 1 where the
+// field took the key
 int cli_debug_pane_key(const CliDebugPaneInputCfg *args);
 struct CliDebugPaneInputCfg
 {
