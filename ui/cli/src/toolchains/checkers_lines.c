@@ -38,8 +38,8 @@ EMBED_INLINE void cli_trim(const CheckersLinesCtx *args)
     }
 }
 
-// a line of findings, `path:line:col: rest`, the column where it is written, read into a finding: 1 with the path's
-// length, or 0 where the line is none
+// a line of findings, `path:line:col: rest`, read into a finding, with the column where the checker writes it. 1 with
+// the path's length, or 0 where the line is none
 EMBED_INLINE int cli_line_parts(const CheckersLinesCtx *args)
 {
     const char *line = args->line;
@@ -90,8 +90,8 @@ EMBED_INLINE int cli_line_parts(const CheckersLinesCtx *args)
     return 0;
 }
 
-// a severity word at the start of a message, as mypy writes one, taken off it: an error, a warning, or a note; a
-// warning where none is written
+// a severity word at the start of a message, as mypy writes one, taken off it. That is an error, a warning, or a note.
+// A warning where the checker writes none
 EMBED_INLINE unsigned int cli_severity_get(const CheckersLinesCtx *args)
 {
     static const char *const s_words[4] = {"error:", "warning:", "note:", "info:"};
@@ -112,8 +112,9 @@ EMBED_INLINE unsigned int cli_severity_get(const CheckersLinesCtx *args)
     return 2u;
 }
 
-// a finding's code taken off its message: as flake8 writes one before it, `E501 ...`, as mypy writes one in brackets
-// after it, `...  [arg-type]`, or as pylint writes one in brackets before it, `[C0114(missing-module-docstring), ]`
+// a finding's code taken off its message. The checker flake8 writes one before it, `E501 ...`. The checker mypy writes
+// one in brackets after it, `...  [arg-type]`. The checker pylint writes one in brackets before it,
+// `[C0114(missing-module-docstring), ]`
 EMBED_INLINE void cli_code_get(const CheckersLinesCtx *args)
 {
     const char *const rest = args->finding->message;

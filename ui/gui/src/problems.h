@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// problems.h: the problems' side pane table, read where the servers' reports are (servers/servers.h): the pane's
-// head offers the tree's check and shows how far it has gone, then a row a file with its count and under it a row a
-// diagnostic, the worst first, a row pressed opening the file at the place; and the displayed file's spans underlined
-// in the editor (problems.c)
+// problems.h: the problems' side pane table, read where the servers' reports are (servers/servers.h). The pane's head
+// offers the tree's check and shows how far it went. Then a row for each file with its count, and under it a row for
+// each diagnostic, the worst first. A pressed row opens the file at the place. Also the displayed file's spans,
+// underlined in the editor (problems.c)
 #ifndef GUI_WINDOW_PROBLEMS_H
 #define GUI_WINDOW_PROBLEMS_H
 #include "../../cli/src/servers/servers.h"
@@ -13,10 +13,10 @@
 
 typedef struct GuiProblemsPathRasterCfg GuiProblemsPathRasterCfg;
 
-// the sizes in the page's pixels: a file's row, a diagnostic's row, the pane's head, a row's padding at the left, the
-// guide's width before a diagnostic, the mark's side, the gap after it, the count's padding and its corner radius, the
-// file's name size, the folder's size, the message's size, the count's size and the head's; the head's one action, the
-// check; and the severities
+// the sizes in unscaled pixels: a file's row, a diagnostic's row, the pane's head, and a row's padding at the left.
+// Also the guide's width before a diagnostic, the mark's side, the gap after it, and the count's padding and its corner
+// radius. Then the file's name size, the folder's size, the message's size, the count's size and the head's. Last, the
+// head's one action, the check, and the severities
 #define GUI_PROBLEMS_FILE_ROW 24
 #define GUI_PROBLEMS_ROW 22
 #define GUI_PROBLEMS_HEAD 22
@@ -38,8 +38,8 @@ typedef struct GuiProblemsPathRasterCfg GuiProblemsPathRasterCfg;
 // the problems' pane table
 extern const GuiPaneTable gui_problems_table;
 
-// the spans of the file displayed underlined in the editor drawn in `place` at `scale` with the code cell `cell`, each
-// on the rows it is in, in its severity's color
+// the spans of the displayed file, underlined in the editor, drawn in `place` at `scale` with the code cell `cell`.
+// Each goes on the rows that it is in, in its severity's color
 void gui_problems_underlined(const GuiProblemsPathRasterCfg *args);
 struct GuiProblemsPathRasterCfg
 {

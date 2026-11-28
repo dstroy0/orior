@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// stages.c: the claim's movement positioned once: every stage's frame, holes, map and titles positioned as a slide is
-// sent, sized in one pass and written in a second into one cell, and read by index for the rest of the slide
+// stages.c: the claim's movement laid out once. As a slide starts, the call lays out every stage's frame, holes, map
+// and titles. It sizes them in one pass and writes them in a second into one cell. Then the rest of the slide reads
+// them by index
 #include "stages.h"
 
 #include "../../../includes/window/block.h"
@@ -121,7 +122,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
     const unsigned long long word_bytes = words * sizeof(unsigned int);
     const unsigned long long run_bytes = runs * sizeof(GuiBaseRun);
     const unsigned long long title_bytes = titles * sizeof(GuiTitle);
-    // the runs and the titles lie on the stages' alignment, the words being padded up to it
+    // the runs and the titles lie on the stages' alignment, and the call pads the words up to it
     const unsigned long long word_capacity = (word_bytes + 7ULL) & ~7ULL;
     // the stages, the words, the runs and the titles lie in the stages part of the block, positioned anew each time
     unsigned char *const cell = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_STAGES,

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview.c: the preview's items drawn as the CLI positions them, each type in the raster's own strokes: a run of text
-// in its face and size, struck through or underlined by its flags; a box filled in its role and bordered in its stroke;
-// a rule; a line segment; and a block marked by the cursor's line outlined in the signal. Every color is a role the
-// palette answers; every place a page pixel the frame's scale positions
+// preview.c: the preview's items drawn as the CLI lays them out, each type in the raster's own strokes. That is a run
+// of text in its face and size, struck through or underlined by its flags. Also a box filled in its role and bordered
+// in its stroke, a rule, and a line segment. Last, a block that the cursor's line marks, outlined in the signal. Every
+// color is a role that the palette gives. Every place is an unscaled pixel that the frame's scale lays out
 #include "preview.h"
 
 typedef struct
@@ -179,8 +179,8 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
     }
 }
 
-// the scroll thumb at the rectangle's right, its height the share of the items the rectangle shows and its top the
-// share of the way the top has come, where the items pass the rectangle
+// the scroll thumb at the rectangle's right, where the items pass the rectangle. Its height is the share of the items
+// that the rectangle shows. Its top is the share of the way that the top came
 EMBED_INLINE void preview_thumb_draw(const PreviewCtx *args)
 {
     const GuiPreviewCfg *const preview = args->preview;
@@ -197,7 +197,7 @@ EMBED_INLINE void preview_thumb_draw(const PreviewCtx *args)
     const int height = (displayed > least) ? displayed : least;
     const int top = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = args->top);
     const int travel = rect.height - height;
-    // the top has come no further than the items less the rectangle, so its share of the travel is within it
+    // the top came no further than the items less the rectangle. Thus its share of the travel is within it
     const int y = rect.y + (int)(((long long)travel * (long long)top) / (long long)(extent - rect.height));
     const int width = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = GUI_PREVIEW_THUMB);
     const int gap = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = GUI_PREVIEW_THUMB_GAP);

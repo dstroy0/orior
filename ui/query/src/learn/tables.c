@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tables.c: the vendor's tables: the instruction set and the latencies of every architecture its compiler lists,
-// pulled off its disassembler. For each architecture nvcc compiles a key kernel to a cubin, and the disassembler for
-// Linux, fetched once from the vendor's archive at the compiler's version, is run over the cubin in the test harness's
-// Ubuntu image with every copy and heap block it makes written out (tables_intercept.c, tables_capture.sh), and the
-// funnel reads the two tables off that capture (orior_tables_funnel). An architecture whose two tables are already is
-// retained as it is
+// tables.c: the vendor's tables, pulled off its disassembler. That is the instruction set and the latencies of every
+// architecture that its compiler lists. For each architecture nvcc compiles a key kernel to a cubin. The call fetches
+// the disassembler for Linux once from the vendor's archive at the compiler's version. It runs it over the cubin in the
+// test harness's Ubuntu image, and writes out every copy and heap block that it makes (tables_intercept.c,
+// tables_capture.sh).
+//
+// The funnel reads the two tables off that capture (orior_tables_funnel). The call keeps an architecture whose two
+// tables stand already as it is
 #include "../../../cli/src/text/text.h"
 #include "tables_internal.h"
 
@@ -121,8 +123,8 @@ int query_program(const QueryTablesPathCtx *args)
                       .capacity = QUERY_PATH_MAX_LEN, .err_msg = args->err_msg);
 }
 
-// The architectures the words name, `sm_86 sm_90`, or every one the compiler lists where none is named, into
-// `arches`: their count, or 0 with why given
+// The architectures that the words name, `sm_86 sm_90`, into `arches`. Where the words name none, every one that the
+// compiler lists. Their count, or 0 with why
 unsigned int query_architectures(const QueryTablesErrMsgCtx *args)
 {
     QueryContext *context = args->context;

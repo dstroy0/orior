@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// hover.h: the hover panel, as the panels over the editor carry it (servers/servers.h): its Markdown in a box under the
-// word's row, a rule between its parts. When it is asked for and when it goes are the panels' (hover.c)
+// hover.h: the hover panel, as the panels over the editor carry it (servers/servers.h). Its Markdown goes in a box
+// under the word's row, with a rule between its parts. The panels decide when the call asks for it and when it goes
+// (hover.c)
 #ifndef GUI_WINDOW_HOVER_H
 #define GUI_WINDOW_HOVER_H
 #include "../../../includes/window/panel.h"
@@ -18,15 +19,15 @@ typedef struct GuiHoverCfg GuiHoverCfg;
 #define GUI_HOVER_PAD_Y 7
 #define GUI_HOVER_PAD_X 11
 
-// The hover: the panel displayed, NULL for none, the panels' and read alone; and the box's rectangle where it was drawn
-// last
+// The hover: the panel that the call shows, NULL for none. It is the panels', and the call only reads it. Also the
+// box's rectangle where the call drew it last
 typedef struct
 {
     const CliHoverPanel *panel;
     GuiRect rect;
 } GuiHover;
 
-// a hover showing nothing
+// a hover that shows nothing
 void gui_hover_init(const GuiHoverCfg *args);
 // whether the pixel at x, y is in the box displayed
 int gui_hover_holds(const GuiHoverXCfg *args);

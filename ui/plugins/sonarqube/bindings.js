@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// The binding of the tree to a project of a connection: chosen from the connection's projects, found
-// from the suggestions the server makes, and shared with the team as a file of the tree.
+// The binding of the tree to a project of a connection. The reader chooses it from the connection's projects, or finds
+// it from the suggestions that the server makes. The team shares it as a file of the tree.
 
-// The folder URI the tree is named by, as the server first names it.
+// The folder URI that names the tree, as the server first names it.
 async function folderUri() {
   return sonar.folder;
 }
@@ -17,7 +17,7 @@ async function boundTo(connectionId, projectKey) {
   await drawConnections();
 }
 
-// The panel a binding is chosen in: a connection, then one of its projects.
+// The panel that the reader chooses a binding in: a connection, then one of its projects.
 async function drawBinding(connectionId, message) {
   const all = connections();
   if (!all.length) {
@@ -138,8 +138,8 @@ orior.server.on("sonarlint/suggestConnection", async ({ suggestionsByConfigScope
   }
 });
 
-// A binding the server asks for, as SonarQube opens an issue of a project in the editor: the tree bound
-// to it, the tree's folder the answer.
+// A binding that the server asks for, as SonarQube opens an issue of a project in the editor. The call binds the tree
+// to it, and the answer is the tree's folder.
 orior.server.on("sonarlint/assistBinding", async ({ connectionId, projectKey }) => {
   const project = sonar.settings?.connectedMode?.project ?? {};
   if (project.connectionId !== connectionId || project.projectKey !== projectKey) {

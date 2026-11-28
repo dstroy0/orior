@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// minimap.c: the minimap part. The map's rows are the text's lines, two pixels each; the line at its first row follows
-// the view's top through the text where the lines outnumber the rows, and stays put while the view does, so an edit
-// that adds lines leaves the map where it was
+// minimap.c: the minimap part. The map's rows are the text's lines, two pixels each. Where the lines outnumber the
+// rows, the line at its first row follows the view's top through the text. It stays put while the view does. Thus an
+// edit that adds lines leaves the map where it was
 #include "minimap.h"
 
 #include "../../../includes/window/frame.h"
@@ -69,7 +69,7 @@ void gui_minimap_on_position(const GuiMinimapPositionCfg *args)
     const int rows = args->place.height / row_height;
     const CliViewFrame *const frame = args->editor->frame;
     const unsigned long long lines = (frame != NULL) ? frame->lines : 0ULL;
-    // the rows are counted where there is capacity for them
+    // the call counts the rows where there is capacity for them
     at->fit = (rows > 0) ? (unsigned int)rows : 1u;
     at->lines = lines;
     at->on_screen = on_screen;
@@ -97,7 +97,7 @@ void gui_minimap_on_position(const GuiMinimapPositionCfg *args)
     args->map->anchored = 1;
     args->map->anchor_top = top;
     args->map->anchor_offset = (long long)top - (long long)start;
-    // the slider's top is at or below the map's top, the view's top being at or below the map's first line
+    // the slider's top is at or below the map's top, as the view's top is at or below the map's first line
     at->slider_top = (int)(top - start) * row_height;
     const int min = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_SLIDER_MIN, .scale = scale);
     const int pixel_height = (int)((on_screen * (float)row_height) + 0.5f);
@@ -119,7 +119,7 @@ int gui_minimap_span(const GuiMinimapFirstCfg *args)
     return 1;
 }
 
-// the map's pixel row of the text's `line` on the overview side_menu, which is for the whole text
+// the map's pixel row of the text's `line` on the overview strip, which stands for the whole text
 EMBED_INLINE int map_strip_y(const MinimapCtx *args)
 {
     const unsigned long long last = (args->lines != 0ULL) ? args->lines - 1ULL : 0ULL;
@@ -128,7 +128,7 @@ EMBED_INLINE int map_strip_y(const MinimapCtx *args)
     return args->place.y + (int)(((float)displayed / size) * (float)args->place.height);
 }
 
-// the overview side_menu drawn down the map's right edge: the editor's ground, the widget line along its left, the
+// the overview strip drawn down the map's right edge: the editor's ground, the widget line along its left, the
 // matches and the caret's line
 EMBED_INLINE void map_strip_draw(const MinimapCtx *args)
 {
@@ -139,7 +139,7 @@ EMBED_INLINE void map_strip_draw(const MinimapCtx *args)
     const int left = args->place.x + args->place.width - side_menu_width;
     const int inset = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = scale);
     const int mark = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_MARK, .scale = scale);
-    // a line's share of the side_menu, a mark's height at the least
+    // a line's share of the strip, a mark's height at the least
     const int share =
         (int)((float)args->place.height / ((args->editor->lines > 1ULL) ? (float)args->editor->lines : 1.0f));
     const int pixel_height = (share > mark) ? share : mark;
@@ -295,7 +295,7 @@ int gui_minimap_press(const GuiMinimapPositionScaleCfg *args)
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
     if (args->x >= args->place.x + args->place.width - side_menu_width)
     {
-        // the side_menu is for the whole text: the part pressed is centered in the view
+        // the strip stands for the whole text: the call centers the pressed part in the view
         const float share = (float)local_y / (float)args->place.height;
         *top = EMBED_CALL(map_line_get, MinimapCtx,
                           .value = (share * (float)args->editor->frame->lines) - (args->on_screen / 2.0f),
