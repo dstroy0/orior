@@ -60,7 +60,7 @@ typedef struct
 } PlatformDeviceArrival;
 
 // The arrival of the block that calls. Every thread orders its writes out to the host with the system fence (H2 of
-// Crossing/Fence.lean), and the block waits for all of them. The first thread then adds 1 to the arrival word. The add
+// Crossing/Protocol.lean), and the block waits for all of them. The first thread then adds 1 to the arrival word. The add
 // that answers base + blocks - 1 is the last add (last_is_final), and it alone stores the epoch into the done word
 static __device__ void platform_device_arrived(const PlatformDeviceArrival *arrival)
 {
@@ -193,8 +193,8 @@ static PlatformDeviceArrival platform_device_arrival_next(unsigned long long blo
     return arrival;
 }
 
-// The wait for the crossing of `epoch`: the done word read until it holds the epoch (epoch_read of
-// Crossing/Fence.lean). A pause of the backoff comes between two reads. 1, or 0 where the wait passes its bound first
+// The wait for the crossing of `epoch`: the done word read until it holds the epoch (crossing_read of
+// Crossing/Protocol.lean). A pause of the backoff comes between two reads. 1, or 0 where the wait passes its bound first
 static int platform_device_epoch_waited(unsigned long long epoch)
 {
     const unsigned long long bound_ns = (g_device_wait_ns != 0ULL) ? g_device_wait_ns : PLATFORM_DEVICE_WAIT_NS;
@@ -259,7 +259,7 @@ extern "C" int platform_device_storage_taken(void)
     }
     s_stage_device = (unsigned char *)stage_device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stage, .bytes = PLATFORM_DEVICE_STAGE_HEAD, .val = 0);
-    // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Fence.lean delivers
+    // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Protocol.lean delivers
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     platform_device_storage_kernel<<<1, 1>>>((uint8_t *)storage, bytes, arrival);
     s_device_storage_taken = platform_device_epoch_waited(arrival.epoch);
@@ -374,7 +374,7 @@ extern "C" int platform_device_copied(void *into, const void *from, unsigned lon
 
 extern "C" int platform_device_waited(void)
 {
-    // a fence: a crossing of no bytes after every launch before it, which H3 of Crossing/Fence.lean orders
+    // a fence: a crossing of no bytes after every launch before it, which H3 of Crossing/Protocol.lean orders
     return platform_device_storage_taken() && platform_device_spans_ran(NULL, NULL, 0u, 0ULL);
 }
 

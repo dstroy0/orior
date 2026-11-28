@@ -15,8 +15,8 @@ The theorems:
 - `arrivals_word`. After the adds of `m` blocks the word holds `base + m`.
 - `last_is_final`. Where no add wraps the word, exactly one add answers `base + blocks - 1`, and it is the add of
   place `blocks - 1`: the last of the `blocks` adds.
-- `done_after_all`. In any order of the blocks, the add that stores the done word comes after the add of every block.
-  Each block writes its spans before its add. Thus the host that reads the epoch reads every span.
+
+`Crossing.Protocol` runs these adds among the other steps of the crossing, in any order of the blocks.
 -/
 
 namespace Crossing.Arrival
@@ -83,17 +83,5 @@ theorem last_is_final (blocks : Nat) (word : BitVec 64) (hblocks : 0 < blocks)
     i = blocks - 1 := by
   rw [arrivals_answer blocks word i hi] at h
   exact answers_distinct word i (blocks - 1) (by omega) (by omega) h
-
-/-- One run of a crossing kernel: the place of each block's add in the order of the device. Every block adds once.
-    Thus the places of the blocks are the places below `blocks`, each once. -/
-structure Run (blocks : Nat) where
-  place : Nat → Nat
-  below : ∀ b, b < blocks → place b < blocks
-  once : ∀ b c, b < blocks → c < blocks → place b = place c → b = c
-
-/-- The block whose add stores the done word: the one at place `blocks - 1`. -/
-theorem done_after_all (blocks : Nat) (run : Run blocks) (last : Nat) (hfinal : run.place last = blocks - 1) (b : Nat) (hb : b < blocks) : run.place b ≤ run.place last := by
-  have := run.below b hb
-  omega
 
 end Crossing.Arrival
