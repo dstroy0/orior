@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preferences.h: File, Preferences, in a system window of its own, drawn in the window's own terms: one section
-// displayed at a time beside a quiet list of the sections, each row of a section a sentence that says what it is set
-// to, and nothing but how bright each thing is to tell them apart, no line or ground about any of them. Colors is the
-// one exception, a grid of the palette's colors, each with its swatch, its name and its value, a value typed in as hex,
-// and a color of text under the least contrast marked with its ratio, a row over the grid saying what each is drawn on.
-// The window holds what each row sets and acts on what is changed here (preferences.c)
+// preferences.h: File, Preferences, in a system window of its own, drawn in the window's own terms. It shows one
+// section at a time, beside a quiet list of the sections. Each row of a section is a sentence that tells its value.
+// Only how bright each thing is tells them apart, with no line or ground about any of them.
+//
+// Colors differs: it is a grid of the palette's colors, each with its swatch, its name and its value. The reader types
+// a value in as hex. The grid marks a color of text under the least contrast with its ratio. A row over the grid tells
+// what the window draws each color on. The window holds what each row sets, and acts on each change here
+// (preferences.c).
 #ifndef GUI_WINDOW_PREFERENCES_H
 #define GUI_WINDOW_PREFERENCES_H
 #include "../../../includes/glass/glass.h"
@@ -29,10 +31,10 @@ typedef struct GuiPreferencesPaletteCfg GuiPreferencesPaletteCfg;
 typedef struct GuiPreferencesCfg GuiPreferencesCfg;
 typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 
-// the sections; the rows of Settings; the zoom's steps; the opacities' step and max; and the sizes in unscaled pixels:
-// how far everything is from the edges of what it is in, a row's
-// height, the text's size, a cell of the grid's width and height, the swatch's side, the code's size, the displayed
-// tab's underline, and the max bytes a value's text and a color's name take
+// the sections, the rows of Settings, the zoom's steps, and the opacities' step and max. Also the sizes in unscaled
+// pixels: how far everything is from the edges of what it is in, a row's height, and the text's size. Also a cell of
+// the grid's width and height, the swatch's side, the code's size, and the displayed tab's underline. Last, the max
+// bytes of a value's text and of a color's name
 #define GUI_PREFERENCES_SETTINGS 0u
 #define GUI_PREFERENCES_SHORTCUTS 1u
 #define GUI_PREFERENCES_FONTS 2u
@@ -43,10 +45,11 @@ typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 #define GUI_PREFERENCES_THEME 7u
 #define GUI_PREFERENCES_COLORS 8u
 #define GUI_PREFERENCES_SECTIONS 9u
-// The types of a row. A row from a catalog item takes its type from the item's arguments: the zoom's steps, a percent
-// on a slider, a switch, a count, text typed in place, or one of a list of choices that `note` holds, each choice
-// ended by '|'. A row of a command is a button that runs the command. A row of a command's keys holds the keys, and
-// a press or Enter takes the next keys pressed as its keys. A line says a setting in force, its value and its file
+// The types of a row: a row from a catalog item takes its type from the item's arguments. It is the zoom's steps, a
+// percent on a slider, a switch, a count, or text typed in place. Or it is one of a list of choices that `note` holds,
+// each choice with '|' at its end. A row of a command is a button that runs the command. A row of a command's keys
+// holds the keys, and a press or Enter takes the next keys pressed as its keys. A line tells a setting in force, its
+// value and its file
 #define GUI_PREFERENCE_TYPE_ZOOM 0u
 #define GUI_PREFERENCE_TYPE_PERCENT 1u
 #define GUI_PREFERENCE_TYPE_SWITCH 2u
@@ -90,10 +93,10 @@ typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 #define GUI_PREFERENCES_BUTTON_INSET 10
 // the gap the line of a slider leaves each side of its thumb, unscaled
 #define GUI_PREFERENCES_THUMB_RING 2
-// The max pixels a corner's rounding takes at any scale. The corners come in pairs, the outer edge and the inner edge
-// one pixel in: at the rounding, at half of it and at half the track's thickness. The last pair is the window's
-// rounding and the ring between its outer edge and its inner edge. Each pair holds the top left, the top right, the
-// bottom left and the bottom right
+// The max pixels that a corner's rounding takes at any scale. The corners come in pairs, the outer edge and the inner
+// edge one pixel in. The pairs are at the rounding, at half of it, and at half the track's thickness. The last pair is
+// the window's rounding and the ring between its outer edge and its inner edge. Each pair holds the top left, the top
+// right, the bottom left and the bottom right
 #define GUI_PREFERENCES_CORNER_MAX 32u
 #define GUI_PREFERENCES_CORNER_OUTER 0u
 #define GUI_PREFERENCES_CORNER_INNER 1u
@@ -107,9 +110,10 @@ typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 #define GUI_PREFERENCES_BOTTOM_LEFT 2u
 #define GUI_PREFERENCES_BOTTOM_RIGHT 3u
 
-// One row of a section: its label; the setting's key in settings.json, or the command a button runs; its type; the
-// section that shows it; its value as the row says it, an empty value where nothing sets it; and what more it says:
-// the choices of a choice, the text a button carries, or the file a line's setting comes from
+// One row of a section: its label, and the setting's key in settings.json, or the command that a button runs. Also its
+// type, and the section that shows it. Then its value as the row tells it, an empty value where nothing sets it. Last,
+// what more it tells: the choices of a choice, the text that a button carries, or the file that a line's setting comes
+// from
 typedef struct
 {
     char label[GUI_PREFERENCES_TEXT];
@@ -120,8 +124,8 @@ typedef struct
     char note[GUI_PREFERENCES_TEXT * 2u];
 } GuiPreferenceRow;
 
-// What the rows of Settings are at: the zoom's step, the bar's and the editor's opacity in percent, whether motion is
-// reduced, and the rows themselves, as the window reads them from the catalog and the settings
+// What the rows of Settings are at: the zoom's step, and the bar's and the editor's opacity in percent. Also whether
+// the window shows less motion, and the rows themselves, as the window reads them from the catalog and the settings
 typedef struct
 {
     unsigned int zoom_step;
@@ -132,13 +136,20 @@ typedef struct
     unsigned int rows;
 } GuiPreferenceValues;
 
-// What a key or a press changed for the window to act on: nothing; Preferences closed; the row `at` moved `by` steps,
-// past its end back round to its start where `round` is set; the color `at` of the palette's named colors made
-// `color`; the row `at` given the text typed in Preferences' `entered`; the row `at` set to the share `share` of its
-// slider, in thousandths; the button of the row `at` pressed; the keys of the row `at` set to the keys named in
-// `entered`; or those keys taken off; or the palette `at` of the list chosen, for the window to hand in its colors. A
-// row's `at` counts every section's rows; a color's `at` counts the palette's colors from its first, so a plugin's
-// token is named among them past the window's named colors
+// What a key or a press changed, for the window to act on:
+//
+// - nothing.
+// - Preferences closed.
+// - the row `at` moved `by` steps. Where `round` is on, a move past its end goes back round to its start.
+// - the color `at` of the palette's named colors made `color`.
+// - the row `at` given the text typed in Preferences' `entered`.
+// - the row `at` set to the share `share` of its slider, in thousandths.
+// - the button of the row `at` pressed.
+// - the keys of the row `at` set to the keys named in `entered`, or those keys taken off.
+// - the palette `at` of the list chosen, for the window to hand in its colors.
+//
+// A row's `at` counts every section's rows. A color's `at` counts the palette's colors from its first. Thus a plugin's
+// token has its name among them, past the window's named colors
 #define GUI_PREFERENCE_NOTHING 0u
 #define GUI_PREFERENCE_CLOSED 1u
 #define GUI_PREFERENCE_STEPPED 2u
@@ -159,9 +170,9 @@ typedef struct
     unsigned int share;
 } GuiPreferenceChange;
 
-// Preferences' layout pixels in pixels at its scale, scaled as its window is sized: an edge, a row's height, the
-// label's column, a control's width, a field's inset, a button's inset, a slider's track and thumb, a switch's box,
-// the rounding of a field and a button, and the text's size
+// Preferences' layout pixels in pixels at its scale, scaled as its window takes its size. They are an edge, a row's
+// height, the label's column, a control's width, a field's inset and a button's inset. Also a slider's track and thumb,
+// a switch's box, the rounding of a field and a button, and the text's size
 typedef struct
 {
     int edge;
@@ -177,19 +188,25 @@ typedef struct
     unsigned int text;
 } GuiPreferencesPixels;
 
-// Preferences: whether it is displayed; the section displayed; the row or color marked; the grid's first row in view;
-// whether a value is being typed, what has been typed and how much; its window's client size and the scale it is
-// positioned at, a percent; whether the pointer is on its close mark; whether its window holds the focus, which its
-// edge shows in the signal and the main window's work then does not; where the pointer last was, -1 before it first is
-// in the window; each section's first row among all rows and its count of rows; the displayed section's first row and
-// count; each row's type, as the window sets it; whether the next keys pressed are a row's keys; whether the pointer
-// drags the marked row's slider; its sizes at its scale; the scrollbar beside a section's rows, and whether the pointer
-// drags its thumb; and a slider's thumb, a disc made as a mask as the window is sized. Then the palettes' list at the
-// colors' grid's left: each palette's name, the window's first and then each language plugin's id, how many, the one
-// chosen, the list's first row in view, and the first of the palette's colors the grid shows, 0 for the window's
-// palette and the count of its named colors for a plugin's, whose tokens are after them. Last, the tabs' beads of
-// water, one a section, which a press on a tab sinks, and whether they moved in the last frame, so the frame after they
-// rest is drawn
+// Preferences: whether it shows, the displayed section, the marked row or color, and the grid's first row in view. Also
+// whether the reader types a value, what the reader typed, and how much. Then its window's client size and its scale, a
+// percent. Then whether the pointer is on its close mark, and whether its window holds the focus. Its edge shows that
+// focus in the signal, and the main window's work then does not. Then where the pointer last was, -1 before it first
+// comes into the window.
+//
+// Then each section's first row among all rows, its count of rows, and the displayed section's first row and count.
+// Then each row's type, as the window sets it, and whether the next keys pressed are a row's keys. Then whether the
+// pointer drags the marked row's slider, and its sizes at its scale. Then the scrollbar beside a section's rows, and
+// whether the pointer drags its thumb. Then a slider's thumb, a disc that the window makes as a mask as it takes its
+// size.
+//
+// Then the palettes' list at the colors' grid's left. It holds each palette's name: the window's first, then each
+// language plugin's id. With them go how many, the chosen one, and the list's first row in view. Then the first of the
+// palette's colors that the grid shows. It is 0 for the window's palette. For a plugin's, it is the count of the
+// window's named colors, since the plugin's tokens are after them.
+//
+// Last, the tabs' beads of water, one a section, which a press on a tab sinks. With them goes whether they moved in the
+// last frame. Thus the window draws the frame after they rest.
 typedef struct
 {
     unsigned int section_first[GUI_PREFERENCES_SECTIONS];
@@ -234,55 +251,60 @@ typedef struct
     int buttons_moving;
 } GuiPreferences;
 
-// a Preferences not displayed, at its first section; its palettes' list emptied, the window's chosen; and the palette
-// named `text` listed after those listed, one past the max left out
+// a Preferences that does not show, at its first section
 void gui_preferences_init(const GuiPreferencesSizeCfg *args);
+// its palettes' list emptied, with the window's palette chosen
 void gui_preferences_palettes_clear(const GuiPreferencesSizeCfg *args);
+// the palette named `text` listed after those listed. One past the max stays out
 void gui_preferences_palette_add(const GuiPreferencesSizeCfg *args);
-// its window's client `width` by `height` at `scale`, the grid's rows in view following; and the size at `scale` that
-// shows every color of `palette` in two columns
+// its window's client `width` by `height` at `scale`, and the grid's rows in view go with it
 void gui_preferences_resize(const GuiPreferencesWidthCfg *args);
+// the size at `scale` that shows every color of `palette` in two columns
 void gui_preferences_want(const GuiPreferencesScaleCfg *args);
 // the percent of a step of the zoom, and the step of a percent: 1, or 0 where no step has that percent
 unsigned int gui_preference_zoom_percent(const GuiPreferencesStepCfg *args);
 int gui_preference_zoom_step(const GuiPreferencesCfg *args);
-// a value `step` of the zoom or a percent moved `by`, no further than its ends, or past its end back round to its start
-// where `round` is set
+// a value `step` of the zoom, or a percent, moved `by`, no further than its ends. Where `round` is on, a move past its
+// end goes back round to its start
 unsigned int gui_preference_zoom_move(const GuiPreferencesStepCfg *args);
 unsigned int gui_preference_opacity_move(const GuiPreferencesPercentCfg *args);
 // the row `row` of Settings as its sentence: what comes before its value, ending in `is `, and its value, each into
 // `size` bytes
 void gui_preference_sentence(const GuiPreferencesValuesCfg *args);
-// where it all is in its window: what it covers, the client whole; the close mark at the head's right end; a
-// section's name in the list; a row of Settings; and the colors' grid's cells across and in view, and a color's cell,
-// empty where it is out of view; and the palette `at` of the list's row, empty where it is out of view or none is
-// listed
+// where it all is in its window: what it covers, the client whole
 GuiRect gui_preferences_rect(const GuiPreferencesPaletteValuesCfg *args);
+// the close mark at the head's right end
 GuiRect gui_preferences_close_rect(const GuiPreferencesRowCfg *args);
+// a section's name in the list
 GuiRect gui_preferences_section_rect(const GuiPreferencesPaletteValuesCfg *args);
+// a row of Settings
 GuiRect gui_preferences_row_rect(const GuiPreferencesRowCfg *args);
+// the colors' grid's cells across and in view
 unsigned int gui_preferences_cells_across(const GuiPreferencesPaletteValuesCfg *args);
+// a color's cell, empty where it is out of view
 GuiRect gui_preferences_cell_rect(const GuiPreferencesPaletteValuesCfg *args);
+// the palette `at` of the list's row, empty where it is out of view or the list holds none
 GuiRect gui_preferences_list_rect(const GuiPreferencesPaletteValuesCfg *args);
-// the keys of its window, `name` as the editor names a key: Up and Down mark a row or a color, Left and Right move a
-// row's value or mark a color beside, PageUp and PageDown show a section, Enter begins typing a color's value and takes
-// it, Escape leaves the typing or closes it. The change into `change`
+// the keys of its window, with `name` as the editor names a key. Up and Down mark a row or a color. Left and Right move
+// a row's value, or mark a color beside. PageUp and PageDown show a section. Enter starts the entry of a color's value
+// and takes it, and Escape leaves the entry or closes it. The change goes into `change`
 void gui_preferences_key(const GuiPreferencesPaletteNameCfg *args);
-// text typed: the hex of a color's value being typed, the rest passed over: 1 where it was taken
+// typed text: the hex of a color's value in its entry, with the rest passed over. 1 where the call took it
 int gui_preferences_type(const GuiPreferencesSizeCfg *args);
-// a press at x, y of its window at `time_ms`: closed by the close mark, a section displayed and its tab's bead sunk, a
-// row moved a step on and round, a color
-// marked and its typing begun: 1 where it landed on one, the change into `change`; the pointer moved to x, y marking
-// the row or color under it and the close mark: 1 where a mark moved; and the wheel moving the grid `rows`: 1 where it
-// moved
+// a press at x, y of its window at `time_ms`. The close mark closes it. A tab shows a section and sinks its bead. A row
+// moves a step on and round. A color gets the mark, and the entry of its value starts. 1 where it landed on one, with
+// the change into `change`
 int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args);
+// the pointer moved to x, y, which marks the row or color under it and the close mark. 1 where a mark moved
 int gui_preferences_move(const GuiPreferencesPaletteChangeCfg *args);
-// the pointer at x while it drags a slider: the slider's share there into `change`, 1 where a slider is dragged; and
-// the press let go at `time_ms`, the slider let go with it and a tab's bead sprung back
+// the pointer at x while it drags a slider. The slider's share there goes into `change`. 1 where the pointer drags a
+// slider
 int gui_preferences_slide(const GuiPreferencesPaletteChangeCfg *args);
+// the press let go at `time_ms`. The slider goes with it, and a tab's bead springs back
 int gui_preferences_release(const GuiPreferencesPaletteChangeCfg *args);
 // where the row `row` draws its control: its slider, switch, field, button or keys
 GuiRect gui_preferences_control_rect(const GuiPreferencesRowCfg *args);
+// the wheel moves the grid `rows`. 1 where it moved
 int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args);
 // its window's whole client drawn on the widget's ground at `time_ms`, the tabs' beads `buttons` as their presses
 // are, none where it is NULL

@@ -1359,7 +1359,6 @@ ui/gui/src/pane.c	6
 ui/gui/src/pane.h	18
 ui/gui/src/place.c	5
 ui/gui/src/preferences.c	53
-ui/gui/src/preferences.h	50
 ui/gui/src/preview.c	5
 ui/gui/src/preview.h	3
 ui/gui/src/problems.c	2
