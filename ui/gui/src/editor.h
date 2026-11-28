@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// editor.h: the editor part: the lines of the open file the CLI passed, each with its number and its runs, a column
-// then the index of the token's name, the folds that open on them, and the names the file's grammar gives its tokens;
-// drawn row by row from the view's top in the code face, each run in its token's color, the line numbers in a gutter,
-// a tab arranged to its stop; the view's top moved by the wheel inside the file; the cursor, selection and bracket
-// pair a view's frame places; and the caret, drawn over the frame last of all with the pixels under it saved, which
-// its breath's steps put back and draw it over again alone (editor.c)
+// editor.h: the editor part. It holds the lines of the open file that the CLI passed, each with its number and its
+// runs. A run is a column, then the index of the token's name. Also the folds that open on them, and the names that the
+// file's grammar gives its tokens (editor.c).
+//
+// The part draws them row by row from the view's top, in the code face. Each run is in its token's color, and the line
+// numbers are in a gutter. A tab goes to its stop, and the wheel moves the view's top inside the file. A view's frame
+// places the cursor, the selection and the bracket pair. The part draws the caret over the frame last of all, with the
+// pixels under it saved. Its breath's steps put them back, and draw the caret over again alone
 #ifndef GUI_WINDOW_EDITOR_H
 #define GUI_WINDOW_EDITOR_H
 #include "../../../includes/window/glyphs.h"

@@ -40,11 +40,12 @@ unsigned int query_architectures(const QueryTablesErrMsgCtx *args);
 int query_disassembler(const QueryTablesOutErrMsgCtx *args);
 int query_key_cubin(const QueryTablesOutArchCtx *args);
 
-// the compiler's version, `V13.3.73`, read off `nvcc --version` into `version`: 1, or 0 where it names none; the
-// architectures `nvcc --list-gpu-arch` lists, `compute_86` read as `sm_86`, into `arches`: their count; and the
-// vendor's archive of nvdisasm at `version` named into `archive`, sized for `capacity` (tables.c)
+// the compiler's version, `V13.3.73`, read off `nvcc --version` into `version`. 1, or 0 where it names none
 int query_version_get(const QueryTablesOutputCtx *args);
+// the architectures that `nvcc --list-gpu-arch` lists, into `arches`, with `compute_86` read as `sm_86`. The call
+// returns their count
 unsigned int query_architectures_get(const QueryTablesCtx *args);
+// the vendor's archive of nvdisasm at `version`, its name into `archive`, sized for `capacity` (tables.c)
 void query_archive_by_name(const QueryTablesCapacityCtx *args);
 
 struct QueryTablesErrMsgCtx

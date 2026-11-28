@@ -476,7 +476,7 @@ static unsigned int cli_convert(const JsonTreeCtx *args)
             {
                 return CLI_JSON_NONE;
             }
-            // the key's node is for its text alone, and is let go of
+            // the key's node is for its text alone, and the call lets it go
             EMBED_CALL(cli_append_key, JsonTreeCtx, .json = json, .object = made, .key = json->node[named].text,
                        .value = value);
             json->nodes -= (named == (json->nodes - 1u)) ? 1u : 0u;

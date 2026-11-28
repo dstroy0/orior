@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// window_dialog.c: the dialog's system window on the view's thread. It holds the dialog's raster and lattice, passes
-// each input to the dialog part (parts/dialog.c), and sends the answer to the interface's held command or retains it
-// for the caller. The view opens the window modal over its owner while the dialog shows, and closes it after (thread.c)
+// window_dialog.c: the dialog's system window on the view's thread. It holds the dialog's raster and lattice, and
+// passes each input to the dialog part (parts/dialog.c). It sends the answer to the interface's held command, or keeps
+// it for the caller. The view opens the window modal over its owner while the dialog shows, and closes it after
+// (thread.c)
 #include "../../cli/src/machine/reach.h"
 #include "window.h"
 

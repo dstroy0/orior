@@ -228,7 +228,7 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args)
             EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SUGGEST_DETAIL_PAD_X, .scale = scale);
         const int detail_pad_y =
             EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SUGGEST_DETAIL_PAD_Y, .scale = scale);
-        // the detail is positioned as code, the panel's inline code, inside one pair of backticks
+        // the detail goes in as code, the panel's inline code, inside one pair of backticks
         char fenced[GUI_PANEL_RUN + 2u];
         VerbaLinea text = {fenced, sizeof(fenced), 0ULL};
         mmgr_line_ch(&text, '`');

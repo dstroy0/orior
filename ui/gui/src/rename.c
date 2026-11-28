@@ -116,7 +116,7 @@ int gui_rename_text(const GuiRenameCfg *args)
         rename->length = 0ULL;
         rename->selected = 0;
     }
-    // a name's bytes are fewer than the box holds; what goes past the end is left off
+    // a name's bytes are fewer than the box holds. The call leaves off what goes past the end
     const unsigned long long room = sizeof(rename->text) - 1ULL - rename->length;
     const unsigned long long bytes = (args->length < room) ? args->length : room;
     memor.cpy(&(MemoriaCfg){.dst = rename->text + rename->length, .src = args->text, .bytes = (embed_word)bytes});

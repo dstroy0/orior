@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// window.h: the window on the view's thread (thread.c): its frame arranged for its size, its raster drawn with the
-// parts, the glyphs and the palette they draw with, each part reading the command line's modules where their state
-// is; the pointer's place read as the caption, a border, a control or the client, and each input passed straight to
+// window.h: the window on the view's thread (thread.c). The window arranges its frame for its size, and the parts draw
+// its raster with the glyphs and the palette. Each part reads the command line's modules where their state is. The
+// window reads the pointer's place as the caption, a border, a control or the client. It passes each input straight to
 // the module it is for (window.c)
 #ifndef GUI_WINDOW_H
 #define GUI_WINDOW_H

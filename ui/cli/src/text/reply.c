@@ -227,7 +227,7 @@ unsigned long long cli_reply_integer(const CliReplyAtCfg *args)
     {
         return ~0ULL;
     }
-    // a number whose digits but the last fit 32 bits is read, and any longer is not
+    // the call reads a number whose digits but the last fit 32 bits, and no longer one
     const unsigned long long value = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = args->reply->text,
                                                 .at = args->at, .size = args->reply->size, .end = NULL);
     return (value > ((0xffffffffULL * 10ULL) + 9ULL)) ? ~0ULL : value;

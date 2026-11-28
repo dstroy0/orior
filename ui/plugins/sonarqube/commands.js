@@ -60,7 +60,7 @@ for (const [id, run] of Object.entries(PALETTE)) {
   });
 }
 
-// The Java arguments saved start the server again, as they are taken only as it starts.
+// The saved Java arguments start the server again, as the server takes them only as it starts.
 onPressed("settings-restart", async () => {
   await restarted();
   await drawSettings();

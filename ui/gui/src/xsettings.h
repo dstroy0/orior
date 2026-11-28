@@ -7,8 +7,8 @@
 #define GUI_XSETTINGS_H
 typedef struct GuiXsettingsCfg GuiXsettingsCfg;
 
-// `size` bytes of an _XSETTINGS_SETTINGS list read for Gtk/EnableAnimations, in the byte order the list names: 1 with
-// whether it is on into `enabled`, or 0, `enabled` left, where the list does not hold it or ends short
+// `size` bytes of an _XSETTINGS_SETTINGS list, read for Gtk/EnableAnimations in the byte order that the list names. 1
+// with whether it is on into `enabled`. Or 0, with `enabled` as it was, where the list does not hold it or ends short
 int gui_xsettings_animations(const GuiXsettingsCfg *args);
 struct GuiXsettingsCfg
 {

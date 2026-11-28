@@ -209,8 +209,8 @@ EMBED_INLINE int explorer_icon_color(const GuiExplorerMarkCfg *args)
                       .current = 0xff000000u, .color_pointer = args->color_out);
 }
 
-// the mark of the file `name`, `length` bytes, its text into `text`, sized GUI_EXPLORER_MARK_MAX, and the mark's
-// color, 0 for the quieter one; the theme's icon is first where one covers the name
+// the mark of the file `name`, `length` bytes, with its text into `text`, sized GUI_EXPLORER_MARK_MAX. The call returns
+// the mark's color, 0 for the quieter one. The theme's icon is first where one covers the name
 unsigned int gui_explorer_mark(const GuiExplorerMarkCfg *args)
 {
     char *text = args->text;

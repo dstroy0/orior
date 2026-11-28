@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// decode.c: a run's tables and blobs read from the command line through the decoder (kdecode.c): `decode` passes its
-// words to the decoder as they are, `--table <table> <run.qry>`, `--blob <name> <run.qry>` and the rest, the decoder
-// a member of a run of its own, and reports what the decoder passed that run as `orior_kdecode`
+// decode.c: a run's tables and blobs, read from the command line through the decoder (kdecode.c). `decode` passes its
+// words to the decoder as they are: `--table <table> <run.qry>`, `--blob <name> <run.qry>` and the rest. The decoder is
+// a member of a run of its own. The call reports what the decoder passed that run as `orior_kdecode`
 #include "../query_loops.h"
 
 // the record the decoder passes its text in (KDECODE_DISPLAYED, kdecode_internal.h)

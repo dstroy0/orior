@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// regexp_cells.c: the cells of the regular expressions in the CLI, from the CLI's own pool on the temporary tier, under
-// the owner of the CLI's text (includes/regexp/regexp_base.h)
+// regexp_cells.c: the cells of the regular expressions in the CLI, from the CLI's own pool on the temporary tier. They
+// are under the owner of the CLI's text (includes/regexp/regexp_base.h)
 #include "../../../../includes/regexp/regexp_base.h"
 #include "../command_line/pool.h"
 

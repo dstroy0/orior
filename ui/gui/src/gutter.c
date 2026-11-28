@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gutter.c: a row's change mark, as the store's diff answers it for the rows in view, positioned as a bar in the
+// gutter.c: a row's change mark, as the store's diff answers it for the rows in view. The part draws it as a bar in the
 // gutter's column before the text
 #include "gutter.h"
 

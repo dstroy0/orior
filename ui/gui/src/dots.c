@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// dots.c: the state dots read from the overseer and drawn as round marks, the blinking ones shown for half of each
+// dots.c: the state dots, read from the overseer and drawn as round marks. A dot that blinks shows for half of each
 // blink (dots.h)
 #include "dots.h"
 
