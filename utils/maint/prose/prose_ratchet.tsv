@@ -776,7 +776,6 @@ ui/cli/src/code/schema.h	13
 ui/cli/src/code/schema_array.c	2
 ui/cli/src/code/schema_bounds.c	1
 ui/cli/src/code/schema_bundled.c	2
-ui/cli/src/code/schema_check.c	12
 ui/cli/src/code/schema_complete.c	18
 ui/cli/src/code/schema_internal.h	31
 ui/cli/src/code/schema_object.c	5

@@ -1,17 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_check.c: a value checked against a schema: `true` allows it and `false` none; `$id` sets the base its
-// references are read from; `$ref` is followed; `deprecated` is noted on the key; `type`, `enum` and `const` are
-// checked to; the value's own bounds by its type; `allOf` each, `anyOf` one and `oneOf` exactly one, the nearest
-// choice's findings given where none fits; `not`; and `if` with `then` or `else`. A trial's findings are those that are
-// no note. Values are checked CLI_SCHEMA_DEEPEST deep at max; the bases a check reads from are stored on a stack of
-// pieces taken as the check deepens and given back as it ends, a base the cells refuse read as the one before
+// schema_check.c: a value checked against a schema. The check reads these keywords:
+//
+// - `true` allows the value, and `false` allows none.
+// - `$id` sets the base that its references come from, and the check follows `$ref`.
+// - `deprecated` puts a note on the key.
+// - `type`, `enum` and `const` apply too, and the value's own bounds apply by its type.
+// - `allOf` needs each choice, `anyOf` one, and `oneOf` exactly one. Where none fits, the check gives the findings of
+//   the nearest choice.
+// - `not`, and `if` with `then` or `else`.
+//
+// A trial's findings are those that are no note. The check goes CLI_SCHEMA_DEEPEST deep at max. It keeps the bases that
+// it reads from on a stack of pieces. It takes a piece as it goes deeper, and gives it back as it ends. A base that the
+// cells refuse reads as the one before.
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "schema_internal.h"
 
-// A piece of the stack of bases a check reads from, its bytes after it: the piece before it, its capacity and how
-// many of its bytes are used
+// A piece of the stack of bases that a check reads from, with its bytes after it. It holds the piece before it, its
+// capacity, and how many of its bytes are in use
 typedef struct SchemaBasesPiece
 {
     struct SchemaBasesPiece *before;
@@ -173,8 +180,8 @@ int cli_schema_fits(const CliSchemaBaseCtx *args)
                       .record = 0) == 0u;
 }
 
-// `anyOf` and `oneOf`: the value fits one of the choices, or exactly one; where it fits none, the findings of the
-// choice it comes nearest are given
+// `anyOf` and `oneOf`: the value fits one of the choices, or exactly one. Where it fits none, the check gives the
+// findings of the choice that it comes nearest
 EMBED_INLINE void check_choose(const SchemaCheckCtx *args)
 {
     CliSchemaCheck *check = args->check;
@@ -219,7 +226,7 @@ EMBED_INLINE void check_choose(const SchemaCheckCtx *args)
     }
 }
 
-// the value checked against the schema's `type`: 1 where it fits, 0 where a finding was made
+// the value checked against the schema's `type`. 1 where it fits, 0 where the check made a finding
 EMBED_INLINE int check_type(const SchemaCheckCtx *args)
 {
     unsigned int node = args->node;
