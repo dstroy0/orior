@@ -743,8 +743,8 @@ static void cli_flags_read(const CompileDbFlagsCtx *args)
     const unsigned long long input_bytes = (unsigned long long)input_capacity * sizeof(CliDefineNodeInput);
     const unsigned long long file_bytes = (unsigned long long)file_capacity * sizeof(CliDefineNode);
     const unsigned long long include_bytes = (unsigned long long)include_capacity * sizeof(CliIncludeWord);
-    // the lists and the texts are positioned in a cell of this call, then written into a movable cell that is until the
-    // tree or its database changes
+    // the lists and the texts are positioned in a cell of this call, then written into a movable cell that stays until
+    // the tree or its database changes
     char *const saved = g_platform_guard->temporary_buf_alloc(
         word_bytes + input_bytes + file_bytes + include_bytes + text_capacity, g_cli_compile_owner);
     if (saved == NULL)

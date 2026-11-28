@@ -90,7 +90,7 @@ const CliOutcome *cli_command_line_launched(void);
 // where `editing` is 1, so the notices know when the reader commanded and when the work rests; a break taken; a press
 // on the status bar's part `part`; Focus on or off; the type `type` displayed again; the timers whose time came taken,
 // 1 where anything changed; the clock's reading of the next timer, 0 for none; the types put away read in place in
-// `entries` as the window begins, which are until the window ends; and every notice let go as the window ends, before
+// `entries` as the window begins, which stay until the window ends; and every notice let go as the window ends, before
 // its entries go
 #define CLI_NOTICES_ANSWERS_MS 1500ULL
 #define CLI_NOTICES_REST_MS 2000ULL

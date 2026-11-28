@@ -68,7 +68,7 @@ static void lite_ready(void)
     TEST_ASSERT_NOT_NULL(s_lite);
 }
 
-// the column `at`, in a column of the suite's own whose texts are until the next is read
+// the column `at`, in a column of the suite's own whose texts stay until the next is read
 static const CliDbGridColumn *column_at(unsigned int at)
 {
     static CliDbGridColumn s_column;

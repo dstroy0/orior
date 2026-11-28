@@ -638,7 +638,7 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
     }
     (void)mmgr_line_finish(&line);
     g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
-    // the statement the ask confirms is until it is answered, copied into a buffer of its own outside the pool
+    // the statement the ask confirms stays until it is answered, copied into a buffer of its own outside the pool
     static char s_confirming[CLI_DB_PANE_STATEMENT];
     memor.cpy(&(MemoriaCfg){.dst = s_confirming, .src = run->statement, .bytes = run->size + 1ULL});
     pane->confirming = s_confirming;

@@ -70,7 +70,7 @@ struct GuiExplorerMarkCfg
     GuiColor *color_out;
 };
 
-// the theme whose icons the marks consult first, NULL for none; it is until the next call
+// the theme whose icons the marks consult first, NULL for none; it stays until the next call
 typedef struct
 {
     const GuiTheme *theme_read;

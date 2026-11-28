@@ -89,7 +89,7 @@ void tearDown(void)
 {
 }
 
-// the row `at`, in a row of the suite's own whose text is until the next is read; the test failed where there is
+// the row `at`, in a row of the suite's own whose text stays until the next is read; the test failed where there is
 // none
 static const CliRequestsRow *row_at(unsigned int at)
 {

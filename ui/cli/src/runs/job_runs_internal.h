@@ -42,7 +42,7 @@
 #define CLI_JOB_RUNS_REPORTS_RING_BYTES ((1ULL << CLI_JOB_RUNS_REPORTS_SHIFT) * sizeof(EmbedTicketRingSlot))
 
 // A group of the jobs: its name, the place of its first job among the jobs in group order and how many it has, how many
-// of them the filter lets are and that count's digits with their bytes, and whether it is open
+// of them the filter lets through and that count's digits with their bytes, and whether it is open
 typedef struct
 {
     const char *name;
@@ -194,7 +194,7 @@ EMBED_TABLE_STORAGE CliJobRunsCellsNs cli_job_runs_cells EMBED_UNUSED = {
 typedef struct CliJobRunsCtx CliJobRunsCtx;
 
 // the sections and the rows positioned anew from the store (job_runs_rows.c); the form positioned empty for the job
-// chosen, none where none is; the byte a job set anew from the filter, each group's count of those it lets are; the
+// chosen, none where none is; the byte a job set anew from the filter, each group's count of those it lets through; the
 // values of the form's params into `values`, each param the form leaves empty taking its default; the value of the
 // param `param` copied out of the form's cell into `value_out` of CLI_JOB_RUNS_FIELD_MAX bytes with its end: its bytes;
 // and the choice `choice` of the param `param` taken, or let go where it was, a choice of many turned among the others
