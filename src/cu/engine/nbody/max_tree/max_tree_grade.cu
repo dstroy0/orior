@@ -86,42 +86,38 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     MaxTreeResident *const resident = &g_max_tree_resident;
     int ok = max_tree_reserve(voxels, error);
     const unsigned int count = (unsigned int)voxels;
-    const int items = (int)count;
     const unsigned int spread = (count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK;
     const unsigned int chunks = (count + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
     const unsigned int chunk_spread = (chunks + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK;
     const unsigned int words = (count + 63u) / 64u;
     const unsigned int *const residual = request->device_residual;
 
-    cub::DoubleBuffer<unsigned int> keys(resident->keys[0], resident->keys[1]);
-    cub::DoubleBuffer<unsigned int> order(resident->order[0], resident->order[1]);
+    unsigned int *const keys = resident->keys[0];
+    unsigned int *const order = resident->order[0];
     if (ok != 0)
     {
-        max_tree_iota_kernel<<<spread, MAX_TREE_BLOCK>>>(count, order.Current());
-        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), order.Current(), error);
+        max_tree_iota_kernel<<<spread, MAX_TREE_BLOCK>>>(count, order);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), order, error);
     }
     for (unsigned int limb = 0u; (ok != 0) && (limb < limb_count); limb += 1u)
     {
-        max_tree_code_gather_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order.Current(), count, limb,
-                                                                keys.Current());
-        size_t bytes = resident->scratch_bytes;
-        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), keys.Current(), error) &&
-             MAX_TREE_STATUS_CHECK(cub::DeviceRadixSort::SortPairs(resident->scratch, bytes, keys, order, items),
-                                   resident->scratch, error);
+        max_tree_code_gather_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order, count, limb, keys);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), keys, error) &&
+             MAX_TREE_STATUS_CHECK(
+                 !platform_device_pairs_sorted_u32(keys, resident->keys[1], order, resident->order[1], count), keys,
+                 error);
     }
-    unsigned int *const flags = keys.Current();
-    unsigned int *const ranks = keys.Alternate();
+    unsigned int *const flags = keys;
+    unsigned int *const ranks = resident->keys[1];
     if (ok != 0)
     {
-        max_tree_code_flags_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order.Current(), count, flags);
-        size_t bytes = resident->scratch_bytes;
+        max_tree_code_flags_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order, count, flags);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), flags, error) &&
-             MAX_TREE_STATUS_CHECK(cub::DeviceScan::InclusiveSum(resident->scratch, bytes, flags, ranks, items), ranks,
-                                   error);
+             MAX_TREE_STATUS_CHECK(!platform_device_scanned(flags, ranks, count, 1), ranks, error);
     }
     if (ok != 0)
     {
-        max_tree_code_scatter_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order.Current(), ranks, count,
+        max_tree_code_scatter_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order, ranks, count,
                                                                  resident->code);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->code, error);
     }
@@ -153,14 +149,12 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     }
     if (ok != 0)
     {
-        size_t bytes = resident->scratch_bytes;
+        // the counts are never negative, and their sum is the same in the unsigned words of their bits
         ok = MAX_TREE_STATUS_CHECK(
-            cub::DeviceScan::InclusiveSum(resident->scratch, bytes, resident->counts, resident->counts, (int)top),
-            resident->counts, error);
-        bytes = resident->scratch_bytes;
-        ok = ok && MAX_TREE_STATUS_CHECK(
-                       cub::DeviceReduce::Max(resident->scratch, bytes, resident->counts, resident->max, (int)top),
-                       resident->max, error);
+                 !platform_device_scanned((unsigned int *)resident->counts, (unsigned int *)resident->counts, top, 1),
+                 resident->counts, error) &&
+             MAX_TREE_STATUS_CHECK(!platform_device_most_i32(resident->counts, resident->max, top), resident->max,
+                                   error);
     }
     // the level starts at all ones, the mark of no level that the pick finds
     const unsigned int no_level = 0xFFFFFFFFu;
@@ -279,7 +273,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     }
     if ((ok != 0) && (resident->retaining_frames != 0))
     {
-        max_tree_code_values_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, order.Current(), flags, resident->code, count,
+        max_tree_code_values_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, order, flags, resident->code, count,
                                                                 resident->frame_values[frame_place]);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->frame_values[frame_place], error);
         resident->frame_top[frame_place] = top;

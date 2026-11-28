@@ -287,6 +287,105 @@ __global__ void platform_device_kept_kernel(const unsigned char *in, const unsig
     }
 }
 
+// The counts of a pass. Thread t counts each digit of its run of `run` keys into counts[digit * runs + t], in the order
+// of the digit and then the run
+template <typename Key>
+__global__ void platform_device_digits_counted_kernel(const Key *keys, unsigned long long count, unsigned long long run,
+                                                      unsigned int shift, unsigned int *counts)
+{
+    const unsigned int thread = (blockIdx.x * blockDim.x) + threadIdx.x;
+    if (thread >= PLATFORM_DEVICE_SORT_RUNS)
+    {
+        return;
+    }
+    for (unsigned int digit = 0u; digit < PLATFORM_DEVICE_SORT_DIGITS; digit += 1u)
+    {
+        counts[(digit * PLATFORM_DEVICE_SORT_RUNS) + thread] = 0u;
+    }
+    const unsigned long long begin = (unsigned long long)thread * run;
+    const unsigned long long end = ((begin + run) < count) ? (begin + run) : count;
+    for (unsigned long long at = begin; at < end; at += 1u)
+    {
+        // Explicit cast keeps the digit of the key, below PLATFORM_DEVICE_SORT_DIGITS
+        const unsigned int digit = (unsigned int)((keys[at] >> shift) & (Key)(PLATFORM_DEVICE_SORT_DIGITS - 1u));
+        counts[(digit * PLATFORM_DEVICE_SORT_RUNS) + thread] += 1u;
+    }
+}
+
+// The scatter of a pass (`placeAt`). Thread t places the keys of its run in order. Each key goes at the first free
+// place of its digit for its run, which the prefix sum of the counts gives. A value goes with its key where `values` is not NULL
+template <typename Key>
+__global__ void platform_device_digits_placed_kernel(const Key *keys, const unsigned int *values, Key *keys_out,
+                                                     unsigned int *values_out, unsigned long long count,
+                                                     unsigned long long run, unsigned int shift, unsigned int *places)
+{
+    const unsigned int thread = (blockIdx.x * blockDim.x) + threadIdx.x;
+    if (thread >= PLATFORM_DEVICE_SORT_RUNS)
+    {
+        return;
+    }
+    const unsigned long long begin = (unsigned long long)thread * run;
+    const unsigned long long end = ((begin + run) < count) ? (begin + run) : count;
+    for (unsigned long long at = begin; at < end; at += 1u)
+    {
+        // Explicit cast keeps the digit of the key, below PLATFORM_DEVICE_SORT_DIGITS
+        const unsigned int digit = (unsigned int)((keys[at] >> shift) & (Key)(PLATFORM_DEVICE_SORT_DIGITS - 1u));
+        unsigned int *const slot = &places[(digit * PLATFORM_DEVICE_SORT_RUNS) + thread];
+        const unsigned int place = *slot;
+        *slot = place + 1u;
+        keys_out[place] = keys[at];
+        if (values != NULL)
+        {
+            values_out[place] = values[at];
+        }
+    }
+}
+
+// The threads of a block of the maximum, and its tiles at most (Crossing/Reduce.lean)
+#define PLATFORM_DEVICE_MOST_THREADS 256u
+#define PLATFORM_DEVICE_MOST_TILES 1024ULL
+
+// The maximum of each tile of `tile` signed words into most[b] (`tileMost`). Each word goes into the order of the
+// unsigned words, its sign bit flipped. In that order 0 is the value that no word lies below
+__global__ void platform_device_tiles_most_kernel(const int *in, unsigned int *most, unsigned long long count,
+                                                  unsigned long long tile)
+{
+    __shared__ unsigned int partial[PLATFORM_DEVICE_MOST_THREADS];
+    const unsigned long long first = (unsigned long long)blockIdx.x * tile;
+    const unsigned long long end = ((first + tile) < count) ? (first + tile) : count;
+    unsigned int largest = 0u;
+    for (unsigned long long at = first + threadIdx.x; at < end; at += blockDim.x)
+    {
+        // Explicit cast reads the bits of the signed word as unsigned, which the flip of the sign bit puts in order
+        const unsigned int word = ((unsigned int)in[at]) ^ 0x80000000u;
+        largest = (word > largest) ? word : largest;
+    }
+    partial[threadIdx.x] = largest;
+    __syncthreads();
+    if (threadIdx.x == 0u)
+    {
+        unsigned int total = 0u;
+        for (unsigned int thread = 0u; thread < blockDim.x; thread += 1u)
+        {
+            total = (partial[thread] > total) ? partial[thread] : total;
+        }
+        most[blockIdx.x] = total;
+    }
+}
+
+// One thread: the maximum of the tile maxima into `out` (`tiled_most`). The flip of the sign bit maps it back into
+// the order of the signed words
+__global__ void platform_device_most_kernel(const unsigned int *most, unsigned long long tiles, int *out)
+{
+    unsigned int total = 0u;
+    for (unsigned long long at = 0ULL; at < tiles; at += 1u)
+    {
+        total = (most[at] > total) ? most[at] : total;
+    }
+    // Explicit cast writes the bits of the unsigned word back as the signed word that they came from
+    *out = (int)(total ^ 0x80000000u);
+}
+
 // The barrier. The first thread of a block reads the generation: the round of the block. It then adds 1 to
 // the arrival word with the fetch-add of embedded_types. The add that answers (round + 1) * gridDim.x - 1 raises the
 // generation. Each other first thread reads the generation until it moves past the round. The block then passes
@@ -811,6 +910,91 @@ extern "C" int platform_device_bytes_selected(const unsigned char *in, unsigned 
     platform_device_given(places, platform_place_g_program_owner);
     *kept = (ok != 0) ? ((unsigned long long)last_place + last_flag) : 0ULL;
     return ok;
+}
+
+// The radix sort of `count` keys of the device at `keys`, with a value of each at `values` where it is not NULL
+// (Crossing/Sort.lean, `placed_order`). Each pass of 8 bits places the keys in the second cells of the caller, and the
+// next pass places them back. A key of 32 or 64 bits takes an even count of passes. The sorted keys are thus at `keys`
+// at the end. 1, or 0 where the pool or the wait refuses, or where `count` passes 2^32 - 1
+template <typename Key>
+static int platform_device_sorted(Key *keys, Key *keys_other, unsigned int *values, unsigned int *values_other,
+                                  unsigned long long count)
+{
+    if (count < 2ULL)
+    {
+        return 1;
+    }
+    if (count > 0xFFFFFFFFULL)
+    {
+        return 0;
+    }
+    void *counts = NULL;
+    int ok = platform_device_room_taken((unsigned long long)PLATFORM_DEVICE_SORT_DIGITS * PLATFORM_DEVICE_SORT_RUNS *
+                                            sizeof(unsigned int),
+                                        platform_place_g_program_owner, 1, &counts);
+    const unsigned long long run = (count + (PLATFORM_DEVICE_SORT_RUNS - 1u)) / PLATFORM_DEVICE_SORT_RUNS;
+    const unsigned int blocks = PLATFORM_DEVICE_SORT_RUNS / PLATFORM_DEVICE_SPAN_THREADS;
+    Key *from_keys = keys;
+    Key *to_keys = keys_other;
+    unsigned int *from_values = values;
+    unsigned int *to_values = values_other;
+    for (unsigned int shift = 0u; (ok != 0) && (shift < (8u * sizeof(Key))); shift += 8u)
+    {
+        platform_device_digits_counted_kernel<Key>
+            <<<blocks, PLATFORM_DEVICE_SPAN_THREADS>>>(from_keys, count, run, shift, (unsigned int *)counts);
+        ok =
+            platform_device_scanned_u32((const unsigned int *)counts, (unsigned int *)counts,
+                                        (unsigned long long)PLATFORM_DEVICE_SORT_DIGITS * PLATFORM_DEVICE_SORT_RUNS, 0);
+        if (ok != 0)
+        {
+            platform_device_digits_placed_kernel<Key><<<blocks, PLATFORM_DEVICE_SPAN_THREADS>>>(
+                from_keys, from_values, to_keys, to_values, count, run, shift, (unsigned int *)counts);
+        }
+        Key *const keys_held = from_keys;
+        from_keys = to_keys;
+        to_keys = keys_held;
+        unsigned int *const values_held = from_values;
+        from_values = to_values;
+        to_values = values_held;
+    }
+    ok = ok && platform_device_waited();
+    platform_device_given(counts, platform_place_g_program_owner);
+    return ok;
+}
+
+extern "C" int platform_device_pairs_sorted_u32(unsigned int *keys, unsigned int *keys_other, unsigned int *values,
+                                                unsigned int *values_other, unsigned long long count)
+{
+    return platform_device_sorted<unsigned int>(keys, keys_other, values, values_other, count);
+}
+
+extern "C" int platform_device_keys_sorted_u64(unsigned long long *keys, unsigned long long *keys_other,
+                                               unsigned long long count)
+{
+    return platform_device_sorted<unsigned long long>(keys, keys_other, NULL, NULL, count);
+}
+
+extern "C" int platform_device_most_i32(const int *in, int *out, unsigned long long count)
+{
+    if (count == 0ULL)
+    {
+        return 0;
+    }
+    const unsigned long long wanted = (count + (PLATFORM_DEVICE_MOST_THREADS - 1u)) / PLATFORM_DEVICE_MOST_THREADS;
+    const unsigned long long tiles = (wanted < PLATFORM_DEVICE_MOST_TILES) ? wanted : PLATFORM_DEVICE_MOST_TILES;
+    const unsigned long long tile = (count + (tiles - 1u)) / tiles;
+    void *most = NULL;
+    if (!platform_device_room_taken(tiles * sizeof(unsigned int), platform_place_g_program_owner, 1, &most))
+    {
+        return 0;
+    }
+    // Explicit cast takes a count of tiles at max PLATFORM_DEVICE_MOST_TILES, which an unsigned int holds
+    platform_device_tiles_most_kernel<<<(unsigned int)tiles, PLATFORM_DEVICE_MOST_THREADS>>>(in, (unsigned int *)most,
+                                                                                             count, tile);
+    platform_device_most_kernel<<<1, 1>>>((const unsigned int *)most, tiles, out);
+    const int ran = platform_device_waited();
+    platform_device_given(most, platform_place_g_program_owner);
+    return ran;
 }
 
 extern "C" int platform_device_counted(int *count)

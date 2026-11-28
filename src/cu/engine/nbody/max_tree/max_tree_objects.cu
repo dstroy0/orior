@@ -212,7 +212,6 @@ void max_tree_release_resident(MaxTreeResident *resident)
     max_tree_cell_given(resident->best);
     max_tree_cell_given(resident->belongs);
     max_tree_cell_given(resident->faces);
-    max_tree_cell_given(resident->scratch);
     max_tree_cell_given(resident->keys[1]);
     max_tree_cell_given(resident->keys[0]);
     max_tree_cell_given(resident->order[1]);
@@ -233,21 +232,7 @@ int max_tree_reserve(size_t voxels, EngineError *error)
     max_tree_release_resident(resident);
     const size_t chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
     const size_t words = (voxels + 63u) / 64u;
-    const int items = (int)voxels;
-    size_t sort_bytes = 0u;
-    size_t scan_bytes = 0u;
-    size_t max_bytes = 0u;
-    cub::DoubleBuffer<unsigned int> no_keys(NULL, NULL);
-    cub::DoubleBuffer<unsigned int> no_values(NULL, NULL);
-    int ok = MAX_TREE_STATUS_CHECK(cub::DeviceRadixSort::SortPairs(NULL, sort_bytes, no_keys, no_values, items),
-                                   &sort_bytes, error) &&
-             MAX_TREE_STATUS_CHECK(cub::DeviceScan::InclusiveSum(NULL, scan_bytes, (const unsigned int *)NULL,
-                                                                 (unsigned int *)NULL, items),
-                                   &scan_bytes, error) &&
-             MAX_TREE_STATUS_CHECK(cub::DeviceReduce::Max(NULL, max_bytes, (const int *)NULL, (int *)NULL, items),
-                                   &max_bytes, error);
-    resident->scratch_bytes = (sort_bytes > scan_bytes) ? sort_bytes : scan_bytes;
-    resident->scratch_bytes = (max_bytes > resident->scratch_bytes) ? max_bytes : resident->scratch_bytes;
+    int ok = 1;
     // Each buffer is a persistent cell of the pool of the device, which the max tree holds while the voxels stay the
     // same, across calls. Explicit casts give the address of each pointer as the place of its cell
     const unsigned long long lanes = (unsigned long long)voxels;
@@ -256,7 +241,6 @@ int max_tree_reserve(size_t voxels, EngineError *error)
          max_tree_cell_taken((void **)&resident->order[1], lanes * sizeof(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->keys[0], lanes * sizeof(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->keys[1], lanes * sizeof(unsigned int), error) &&
-         max_tree_cell_taken(&resident->scratch, resident->scratch_bytes, error) &&
          max_tree_cell_taken((void **)&resident->faces, lanes, error) &&
          max_tree_cell_taken((void **)&resident->belongs, lanes * sizeof(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->best, lanes * sizeof(unsigned long long), error) &&
@@ -305,22 +289,13 @@ extern "C" unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodie
 {
     const size_t chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
     const size_t words = (voxels + 63u) / 64u;
-    const int items = (int)voxels;
-    size_t sort_bytes = 0u;
-    size_t scan_bytes = 0u;
-    size_t max_bytes = 0u;
-    cub::DoubleBuffer<unsigned int> no_keys(NULL, NULL);
-    cub::DoubleBuffer<unsigned int> no_values(NULL, NULL);
-    const int sized = (cub::DeviceRadixSort::SortPairs(NULL, sort_bytes, no_keys, no_values, items) == 0) &&
-                      (cub::DeviceScan::InclusiveSum(NULL, scan_bytes, (const unsigned int *)NULL, (unsigned int *)NULL,
-                                                     items) == 0) &&
-                      (cub::DeviceReduce::Max(NULL, max_bytes, (const int *)NULL, (int *)NULL, items) == 0);
-    if ((sized == 0) || (voxels == 0u))
+    if (voxels == 0u)
     {
         return 0ULL;
     }
-    size_t scratch = (sort_bytes > scan_bytes) ? sort_bytes : scan_bytes;
-    scratch = (max_bytes > scratch) ? max_bytes : scratch;
+    // the temporary cell of the radix sort of the platform at its most, which holds those of its prefix sum and its
+    // maximum too
+    const unsigned long long scratch = PLATFORM_DEVICE_SORT_CELL_BYTES;
     const unsigned long long lanes = (unsigned long long)voxels;
     const unsigned long long words4 = lanes * sizeof(unsigned int);
     // max_tree_reserve's buffers in its order, then the bodies max_tree_grow_bodies allocates for `bodies`

@@ -216,6 +216,14 @@ extern "C"
 #define PLATFORM_DEVICE_SCAN_TILES_MOST 1024ULL
 #define PLATFORM_DEVICE_SCAN_CELL_BYTES (PLATFORM_DEVICE_SCAN_TILES_MOST * 8ULL)
 
+// The runs of a pass of the radix sort, one a thread, and the digits of a pass (theory/crossing, Crossing/Sort.lean).
+// A sort takes a temporary cell of the counts of each digit in each run, and the prefix sum of those counts. A caller
+// counts those bytes in the pool that it needs
+#define PLATFORM_DEVICE_SORT_RUNS 4096u
+#define PLATFORM_DEVICE_SORT_DIGITS 256u
+#define PLATFORM_DEVICE_SORT_CELL_BYTES                                                                                \
+    ((4ULL * PLATFORM_DEVICE_SORT_RUNS * PLATFORM_DEVICE_SORT_DIGITS) + PLATFORM_DEVICE_SCAN_CELL_BYTES)
+
     // The prefix sum of `count` words of the device at `in` into `out`, in the word of the call (theory/crossing,
     // Crossing/Scan.lean). Each word of `out` is the sum of the words of `in` before it, or to it where `inclusive` is
     // not 0. `out` may be `in`. The sums wrap in the word. 1, or 0 where the pool or the wait refuses
@@ -229,6 +237,23 @@ extern "C"
     // passes 2^32 - 1
     PLATFORM_DEVICE_EXPORT int platform_device_bytes_selected(const unsigned char *in, unsigned char *out,
                                                               unsigned long long count, unsigned long long *kept);
+
+    // The radix sort of `count` keys of the device at `keys`, the value of each key at `values` with it
+    // (theory/crossing, Crossing/Sort.lean). Keys of one value keep the order of the input. The passes go through the
+    // second cells of `count` words at `keys_other` and `values_other`, and the sorted words end at `keys` and
+    // `values`. 1, or 0 where the pool or the wait refuses, or where `count` passes 2^32 - 1
+    PLATFORM_DEVICE_EXPORT int platform_device_pairs_sorted_u32(unsigned int *keys, unsigned int *keys_other,
+                                                                unsigned int *values, unsigned int *values_other,
+                                                                unsigned long long count);
+
+    // The radix sort of `count` keys of 64 bits of the device at `keys`, through the second cell at `keys_other`
+    // (Crossing/Sort.lean). 1, or 0 where the pool or the wait refuses, or where `count` passes 2^32 - 1
+    PLATFORM_DEVICE_EXPORT int platform_device_keys_sorted_u64(unsigned long long *keys, unsigned long long *keys_other,
+                                                               unsigned long long count);
+
+    // The maximum of `count` signed words of the device at `in`, into the word of the device at `out`
+    // (Crossing/Reduce.lean). 1, or 0 where `count` is 0, or where the pool or the wait refuses
+    PLATFORM_DEVICE_EXPORT int platform_device_most_i32(const int *in, int *out, unsigned long long count);
 
     // The devices that the program reaches written into `*count`: 1 where the pool of the device comes from the system,
     // else 0. The platform runs on one device. The call gives 1

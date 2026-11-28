@@ -8,8 +8,6 @@
 #include "../../runtime/device_pool/device_pool.h"
 #include "max_tree.h"
 
-#include <cooperative_groups.h>
-#include <cub/cub.cuh>
 #include <cuda_runtime.h>
 
 #include <stdio.h>
@@ -178,8 +176,6 @@ struct MaxTreeResident
     unsigned int *code;
     unsigned int *order[2];
     unsigned int *keys[2];
-    void *scratch;
-    size_t scratch_bytes;
     unsigned char *faces;
     unsigned int *belongs;
     unsigned long long *best;
@@ -308,8 +304,6 @@ typedef struct
     unsigned int *partners[2];
     unsigned int *backs[2];
     unsigned long long *pairs[2];
-    void *scratch;
-    size_t scratch_bytes;
     unsigned int *thresholds;
     unsigned int *tallies;
     unsigned int *moved;

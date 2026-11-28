@@ -10,6 +10,8 @@ import Crossing.Architecture
 import Crossing.Sm86
 import Crossing.Scan
 import Crossing.Select
+import Crossing.Sort
+import Crossing.Reduce
 
 /-!
 # The crossing of the host and the device
@@ -38,4 +40,7 @@ MMgr, which the cellblock theory of MMgr proves.
 - `Sm86`: the model of sm_86, which proves each invariant.
 - `Scan`: the prefix sum of the device in tiles, which writes the exclusive prefix of each word, in any word width.
 - `Select`: the selection through the prefix sum, which keeps the words that pass in their order at distinct places.
+- `Sort`: the radix sort. Each pass is a stable permutation by one digit. The passes order the keys by their low
+  digits, then by the order of the input.
+- `Reduce`: the maximum in tiles, which equals the maximum of the words for any tile.
 -/

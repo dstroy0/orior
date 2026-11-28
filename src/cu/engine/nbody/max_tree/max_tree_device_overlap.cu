@@ -63,12 +63,10 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
     {
         max_tree_overlap_pairs_kernel<<<spread, MAX_TREE_BLOCK>>>(
             overlap->ranges[0], overlap->label[0], overlap->ranges[1], overlap->label[1], overlap->depth,
-            overlap->height, overlap->width, overlap->lag[0], overlap->lag[1], overlap->lag[2], overlap->pairs[0]);
-        size_t bytes = overlap->scratch_bytes;
-        // The cut of the frame holds the voxel count below 2^32, and the sort takes it as int
-        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->pairs[0], error) &&
-             MAX_TREE_STATUS_CHECK(cub::DeviceRadixSort::SortKeys(overlap->scratch, bytes, overlap->pairs[0],
-                                                                  overlap->pairs[1], (int)count),
+            overlap->height, overlap->width, overlap->lag[0], overlap->lag[1], overlap->lag[2], overlap->pairs[1]);
+        // the sort ends at pairs[1], through pairs[0]
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->pairs[1], error) &&
+             MAX_TREE_STATUS_CHECK(!platform_device_keys_sorted_u64(overlap->pairs[1], overlap->pairs[0], count),
                                    overlap->pairs[1], error);
     }
     if (ok != 0)
@@ -223,13 +221,6 @@ extern "C" long max_tree_overlap(const MaxTreeOverlapRequest *request)
     ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, request->link_count, &cell), &request->links_present,
                               error, ENGINE_ERROR_RESOURCE);
     overlap.links_present = (unsigned char *)cell;
-    // The cut of the frame holds the voxel count below 2^32, and the sort takes it as int
-    ok = ok && MAX_TREE_STATUS_CHECK(cub::DeviceRadixSort::SortKeys(NULL, overlap.scratch_bytes,
-                                                                    (const unsigned long long *)NULL,
-                                                                    (unsigned long long *)NULL, (int)voxels),
-                                     &overlap.scratch_bytes, error);
-    ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, overlap.scratch_bytes, &overlap.scratch), request, error,
-                              ENGINE_ERROR_RESOURCE);
     ok = ok && MAX_TREE_CHECK(tessera_job_cells_room(&cells, 2ULL * sizeof(unsigned int), &cell), request, error,
                               ENGINE_ERROR_RESOURCE);
     overlap.thresholds = (unsigned int *)cell;

@@ -41,8 +41,6 @@
 #include "../../../../../cu/engine/analysis/keymath/keymath.h"
 #include "sim.h"
 
-#include <cub/cub.cuh>
-
 #define OMEGA_LENGTH_MAX 60u
 
 #define OMEGA_LENGTH_DEFAULT 28u
