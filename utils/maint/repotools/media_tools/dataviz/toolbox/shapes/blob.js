@@ -42,8 +42,8 @@ struct WallDrawn {
 }
 
 // How far into the volume a point lies along the view: 0 at the nearest point the volume can reach and 1 at the
-// farthest. The view depth is `clip z * 16384 - 8192` doubled units. No point of the volume lies farther from its
-// center than the length of its half diagonal, `width, height and depth * z_scale / 2` doubled units.
+// farthest. The view depth is clip z * 16384 - 8192 doubled units. No point of the volume lies farther from its
+// center than the length of its half diagonal, (width, height and depth) * z_scale / 2 doubled units.
 fn farness(clip_z: f32) -> f32 {
   let reach = length(vec3<f32>(f32(position.width), f32(position.height), f32(i32(position.depth) * position.z_scale) * 0.5));
   return clamp((clip_z * 16384.0 - 8192.0 + reach) / (2.0 * reach), 0.0, 1.0);
@@ -58,8 +58,8 @@ fn farness(clip_z: f32) -> f32 {
 // Rows and layers next to each other overlap from each angle, and the density does not band by layer. The reach grows
 // with distance, by 35% at the far side. Far cells soften a little, and near ones keep their shape.
 //
-// An ellipsoid with semi-axis vectors a, b, c projects orthographically to the ellipse of points p with
-// `p' M^-1 p <= 1`, where `M = a a' + b b' + c c'` on the screen. It is the same ellipse from any turn and tilt.
+// An ellipsoid with semi-axis vectors a, b, c projects orthographically to an ellipse on the screen. That ellipse
+// is the points p with p' M^-1 p <= 1, where M = a a' + b b' + c c'. It is the same ellipse from any turn and tilt.
 @vertex
 fn soft(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> SoftOut {
   let run = compact[instance + 1u];
@@ -139,7 +139,7 @@ fn soft_fragment(input: SoftOut) -> SoftDrawn {
 
 // The ellipsoid of a cell: the solid ellipsoid with the own second moments of the cell, drawn as the ellipse it
 // projects to. The second moment of a solid ellipsoid along a semi-axis of length r is r^2 / 5.
-// With the moments C in voxels squared, the projected ellipse is `M = 5 P C P'`. P takes a voxel along x and y, and a
+// With the moments C in voxels squared, the projected ellipse is M = 5 P C P'. P takes a voxel along x and y, and a
 // layer along z, to the screen.
 // The membrane shrinks the wall, but not the body. Both move by the step of the cell, and dissolve by the grain of the
 // cell across a transition.
@@ -194,7 +194,7 @@ fn cell_ellipse(vertex: u32, cell: u32, wall: bool) -> SoftOut {
   let far = farness(projected.z);
   out.far = far;
   // How much of its ellipsoid the cell fills: its voxels over the volume of the ellipsoid. That volume is 4/3 pi times
-  // the product of the semi-axes, `sqrt(125 det C)`.
+  // the product of the semi-axes, sqrt(125 det C).
   // A compact cell is near 1. A wide object of many joined cells is near 0, and its body and wall fade out as the share
   // falls from 0.4 to 0.1.
   //
