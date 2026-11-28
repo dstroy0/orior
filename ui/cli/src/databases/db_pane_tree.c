@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_pane_tree.c: the schema of the chosen connection as the pane's rows. A level is read from the connection's schema
-// link as its node first opens, its nodes put after those stored in a movable cell taken anew at the size of both and
-// its texts the same, so that a node's children are together and a node is a place among them; a failed level is
-// as one failed node. The rows displayed are the places of the nodes under open nodes, in order, positioned again in a
-// movable cell as a node opens or closes. Every record and text is read out of its cell by copy where it is used. Here
-// too the press on a row, the menus and the pane's commands
+// db_pane_tree.c: the schema of the chosen connection as the pane's rows. The call reads a level from the connection's
+// schema link as its node first opens. Its nodes go after those stored in a movable cell, taken anew at the size of
+// both, and its texts the same way. Thus a node's children are together, and a node is a place among them. A failed
+// level is one failed node.
+//
+// The rows on the screen are the places of the nodes under open nodes, in order. The call sets them out again in a
+// movable cell as a node opens or closes. It reads every record and text out of its cell by copy where it uses it. The
+// press on a row, the menus and the pane's commands are here too.
 #include "db_pane_internal.h"
 
 #include "db_internal.h"
@@ -203,8 +205,8 @@ EMBED_INLINE unsigned long long member_put(const DbPaneTreeCtx *args)
                       .bytes = (text != NULL) ? length : 0ULL);
 }
 
-// a movable cell of `bytes` bytes taken with the first `at` bytes of `cell` copied in through a cell of this call: the
-// new cell, or NULL where the cells cannot meet it, the old left as it is
+// a movable cell of `bytes` bytes, taken with the first `at` bytes of `cell` copied in through a cell of this call. The
+// new cell, or NULL where the cells cannot meet it, with the old left as it is
 EMBED_INLINE const CarcerMovableEntry *cell_grown(const DbPaneTreeCtx *args)
 {
     const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(args->bytes, g_cli_db_pane_owner);
@@ -226,13 +228,13 @@ EMBED_INLINE const CarcerMovableEntry *cell_grown(const DbPaneTreeCtx *args)
     return grown;
 }
 
-// the nodes and the texts grown by `at` nodes and `bytes` bytes in movable cells taken anew: 1, or 0 where the cells
-// cannot meet them, both as they were
+// the nodes and the texts grown by `at` nodes and `bytes` bytes, in movable cells taken anew. 1, or 0 where the cells
+// cannot meet them, with both as they were
 EMBED_INLINE int store_grown(const DbPaneTreeCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     const unsigned long long node_bytes = TREE_NODE_AT(pane->nodes + args->at);
-    // the cells copied from are passed as the name, the bytes copied as the place
+// the call passes the cells it copies from as the name, and the bytes it copies as the place
     const CarcerMovableEntry *const node =
         EMBED_CALL(cell_grown, DbPaneTreeCtx, .bytes = node_bytes, .name = (const char *)pane->node,
                    .at = (unsigned int)TREE_NODE_AT(pane->nodes));
@@ -434,9 +436,9 @@ void cli_db_pane_displayed_positioned(const CliDbPaneCtx *args)
 {
     (void)args;
     CliDbPaneState *const pane = &g_cli_db_pane_state;
-    // two walks of the open nodes in order: the first counts the rows, the second positions them in a movable cell
-    // sized to them; a node's rows follow it, its next sibling after them, each walk's stack the path to the node it is
-    // on
+// two walks of the open nodes in order. The first counts the rows, and the second sets them out in a movable cell with
+// their size. A node's rows follow it, with its next sibling after them. Each walk's stack is the path to the node it
+// is on
     const CarcerMovableEntry *displayed = NULL;
     unsigned int count = 0u;
     for (unsigned int walk = 0u; walk < 2u; walk += 1u)
@@ -501,8 +503,8 @@ void cli_db_pane_displayed_positioned(const CliDbPaneCtx *args)
     pane->displayed_count = (displayed != NULL) ? count : 0u;
 }
 
-// the next connection, or the first, chosen: the tree of the one chosen until now retained, and the one chosen
-// displayed with its tree as it was left, or its schema read afresh where none is retained and it is open
+// the next connection, or the first, chosen. The tree of the one chosen until now stays. The newly chosen one shows
+// with its tree as it was. Where the pane keeps none and it is open, the call reads its schema afresh
 EMBED_INLINE void chosen_set(const DbPaneTreeCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -592,8 +594,8 @@ int cli_db_pane_press(const CliDbPaneTreeCfg *args)
     return 0;
 }
 
-// whether the node `at` is a table, a view, a materialized view or a foreign table under a schema, whose first rows
-// can be read
+// whether the node `at` is a table, a view, a materialized view or a foreign table under a schema, whose first rows the
+// call can read
 EMBED_INLINE int node_readable(const DbPaneTreeCtx *args)
 {
     const CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -736,7 +738,7 @@ int cli_db_pane_command(const CliDbPaneTreeCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "db-first-rows", .cap = 32ULL}))
     {
-        // the schema and the table the words carry, else the node the menu was built for
+// the schema and the table that the words carry, else the node that the menu is for
         if (args->count >= 2u)
         {
             (void)EMBED_CALL(first_rows_run, DbPaneTreeCtx, .name = args->words[0], .table = args->words[1]);

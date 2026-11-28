@@ -1,10 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_pane_bar.c: the Debug pane's bar and field. The bar's steps, each with the state it acts in: Continue and the
-// steps forward while the session followed is stopped, Pause while it runs, the steps backward while it is stopped and
-// steps back, and displayed only for a session that steps back, Restart once a start is remembered, Stop while a
-// session is followed; each run on the stopped thread, a Python session's Step Into through the step across. The field
-// takes a watch's expression in Variables and an expression to evaluate in the chosen frame in Console
+// debug_pane_bar.c: the Debug pane's bar and field. These are the bar's steps, each with the state that it acts in:
+//
+// - Continue and the steps forward, while the followed session waits at a stop.
+// - Pause, while it runs.
+// - the steps backward, while it waits at a stop and steps back. They show only for a session that steps back.
+// - Restart, once the pane holds a start.
+// - Stop, while the pane follows a session.
+//
+// Each runs on the stopped thread, and a Python session's Step Into goes through the step across. The field takes a
+// watch's expression in Variables, and an expression to evaluate in the chosen frame in Console.
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
@@ -15,16 +20,16 @@
 #define BAR_LAST 3u
 #define BAR_SESSION 4u
 
-// the bytes of a scratch an evaluation's answer is written into, the sentence of an evaluation with no session, and
-// the placeholders of the fields
+// the bytes of a scratch that an evaluation's answer goes into, and the sentence of an evaluation with no session.
+// Last, the placeholders of the fields
 #define BAR_ANSWER (1ULL << 20u)
 #define BAR_NONE "Nothing is being debugged.\n"
 #define BAR_WATCH "Add a watch: an expression, then Enter"
 #define BAR_EVALUATE "Evaluate in the chosen frame, then Enter"
 #define BAR_ENDED "Ended"
 
-// A step: its command as the catalog lists it, its label, its keys, what it needs to act, and the request it sends,
-// NULL for Restart and Stop
+// A step: its command as the catalog lists it, its label, its keys, and what it needs to act. Also the request it
+// sends, NULL for Restart and Stop
 typedef struct
 {
     const char *command;
@@ -81,7 +86,7 @@ void cli_debug_pane_bar_settle(const CliDebugPaneCtx *args)
             break;
         }
         g_cli_debug_pane.enabled[at] = enabled ? 1u : 0u;
-        // the steps backward are displayed only for a session that takes them
+// the steps backward show only for a session that takes them
         g_cli_debug_pane.displayed[at] =
             ((s_steps[at].need != BAR_BACK) || (session && g_cli_debug_pane.step_back)) ? 1u : 0u;
     }
@@ -149,7 +154,7 @@ int cli_debug_pane_run(const CliDebugPaneBarCfg *args)
     VerbaLinea out = {answer, sizeof(answer), 0ULL};
     if (!g_cli_debug_pane.has_thread && (args->at == CLI_DEBUG_STEP_PAUSE))
     {
-        // a program that has not stopped yet is paused on the first thread the adapter lists
+// a program that did not stop yet pauses on the first thread that the adapter lists
         char *const scratch = g_platform_guard->temporary_buf_alloc(BAR_ANSWER, g_cli_debug_pane_owner);
         VerbaLinea threads_out = {scratch, (scratch != NULL) ? BAR_ANSWER : 0ULL, 0ULL};
         CliJson json = {0};
@@ -260,9 +265,9 @@ void cli_debug_pane_type(const CliDebugPaneInputCfg *args)
                .max = CLI_DEBUG_FIELD_MAX, .owner = g_cli_debug_pane_owner);
 }
 
-// an expression evaluated in the chosen frame, or with no frame where the session runs, written to the console: the
-// expression as an input line, then its value as a result line or the refusal as an error line, the variables read
-// again where the session is stopped
+// an expression evaluated in the chosen frame, or with no frame where the session runs, and written to the console. The
+// expression goes as an input line, then its value as a result line, or the refusal as an error line. Where the session
+// waits at a stop, the call reads the variables again
 EMBED_INLINE void bar_evaluated(const DebugPaneBarCtx *args)
 {
     EMBED_CALL(cli_debug_pane_internal.line_write, CliDebugPaneCtx, .text = "> ", .length = 2ULL,
