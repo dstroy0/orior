@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// fields.c: the fields: bits written, a register's, a constant's, an address's and an operand's value, the fields of a
-// type and the field at a place, the places of an instruction found, the high word written, and the control word made
-// safe
+// fields.c: the fields. They are bits written, and a register's, a constant's, an address's and an operand's value.
+// Also the fields of a type and the field at a place, and the places of an instruction found. Last, the high word
+// written, and the control word made safe.
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

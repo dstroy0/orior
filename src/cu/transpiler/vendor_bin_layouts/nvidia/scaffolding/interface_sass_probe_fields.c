@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_fields.c: the fields of a form, found by a run on the part, not by a read of a disassembler. The
-// program assembles an instruction through the machine file, puts it in place of the IADD3 of the kernel, and runs it
-// once for its answer. Then it turns over each of its 104 operation bits one at a time, and runs it again. A turned bit
-// that changes the answer, or stops the run of the instruction, is a bit that the part reads. One that changes nothing
-// is control or unused.
+// program assembles an instruction through the machine file, and puts it in place of the IADD3 of the kernel. It runs
+// it once for its answer. Then it turns over each of its 104 operation bits one at a time, and runs it again. A turned
+// bit that changes the answer, or stops the run of the instruction, is a bit that the part reads. One that changes
+// nothing is control or unused.
 //
 // The program matches which operand a read bit belongs to, and does not guess it. It runs the same instruction with
 // the register number or number of each source operand moved by a known amount. A turned encoding bit belongs to the

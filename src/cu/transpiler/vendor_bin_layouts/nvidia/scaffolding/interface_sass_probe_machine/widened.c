@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// widened.c: the machine widened: a form's fields, an operation named, what a widening contains, the machine widened,
-// its fields, the sweep's carriers, the machine swept, and two machines the same
+// widened.c: the machine widened. It holds a form's fields, an operation named, what a widening contains, and the
+// machine widened. Also its fields, the sweep's carriers, the machine swept, and two machines the same.
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "probe_machine_internal.h"

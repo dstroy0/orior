@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// fields.c: the fields: each field read off the part, what writes first, a mark, a swap and an address swap, a
-// redirect, and the fields named
+// fields.c: the fields. It holds each field read off the part, what writes first, a mark, a swap and an address swap.
+// Also a redirect, and the fields named.
 #include "../../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../engine/engine_note.h"

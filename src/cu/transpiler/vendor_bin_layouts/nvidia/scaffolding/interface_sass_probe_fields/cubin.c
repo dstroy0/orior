@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cubin.c: the container: a file read and written, a word read and written, the kernel, a splice, a place found, the
-// container written, the keys, a flip checked safe, the first field and the operand at a place
+// cubin.c: the container. It holds a file read and written, a word read and written, the kernel, a splice and a place
+// found. Also the container written, the keys, and a flip checked safe. Last, the first field and the operand at a
+// place.
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "fields_internal.h"
