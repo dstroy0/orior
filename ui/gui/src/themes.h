@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// themes.h: the reader's color themes. A theme is a name, the scheme it is drawn over, the colors it sets in place of
-// the scheme's by the palette's names, and the icons it gives files by patterns of their names. The themes are the
-// state store's `themes` entry, read from its JSON and written back to it; one theme is shared as text and read back
-// from such text (themes.c)
+// themes.h: the reader's color themes. A theme is a name, and the scheme that it sits over. Also the colors that it
+// sets in place of the scheme's, by the palette's names. Also the icons that it gives files by patterns of their names.
+// The themes are the state store's `themes` entry, read from its JSON and written back to it. One theme goes out as
+// text, and reads back from such text (themes.c).
 #ifndef GUI_THEMES_H
 #define GUI_THEMES_H
 #include "../../../includes/raster/raster.h"
@@ -22,9 +22,10 @@ typedef struct GuiThemeOutCfg GuiThemeOutCfg;
 typedef struct GuiThemeTextCfg GuiThemeTextCfg;
 typedef struct GuiThemeNameCfg GuiThemeNameCfg;
 
-// the max themes retained; the max bytes a theme's name takes with its end; the max colors a theme sets, the palette's
-// named colors and a plugin's tokens; the max icons a theme gives; the max bytes of an icon's pattern, of its mark,
-// three characters of four bytes each, and of its color's text; and the scheme's own name
+// the max themes kept, and the max bytes that a theme's name takes with its end. Also the max colors that a theme sets:
+// the palette's named colors and a plugin's tokens. Then the max icons that a theme gives. Then the max bytes of an
+// icon's pattern, and of its mark, three characters of four bytes each. Last, the max bytes of its color's text, and
+// the scheme's own name
 #define GUI_THEMES_MAX 24u
 #define GUI_THEME_NAME 64u
 #define GUI_THEME_COLORS 192u
@@ -41,8 +42,9 @@ typedef struct
     GuiColor color;
 } GuiThemeColor;
 
-// One icon a theme gives: the pattern of the file names it covers, `*` for any characters and `?` for one; the mark, a
-// character or a few; and its color, one of the palette's by name or a color's hex value, empty for the quieter mark
+// One icon that a theme gives: the pattern of the file names it covers, `*` for any characters and `?` for one. Also
+// the mark, a character or a few. Last, its color, one of the palette's by name or a color's hex value, empty for the
+// quieter mark
 typedef struct
 {
     char pattern[GUI_THEME_PATTERN];
@@ -60,8 +62,8 @@ typedef struct
     unsigned int icons;
 } GuiTheme;
 
-// The themes retained, in the order of the entry: `count` records of GuiTheme in one movable cell their holder owns,
-// each at its place times the record's bytes, read into a record of the call that reads it
+// The kept themes, in the order of the entry: `count` records of GuiTheme in one movable cell that their holder owns.
+// Each is at its place times the record's bytes, and the call that reads it reads it into a record of its own
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -69,26 +71,30 @@ typedef struct
     unsigned int count;
 } GuiThemes;
 
-// `themes` given a cell of `owner` for GUI_THEMES_MAX themes, none in it: 1, or 0 where the cell is refused; the cell
-// given back; and the theme `at` read into `theme_out`: 1, or 0 where `at` names none
+// `themes` given a cell of `owner` for GUI_THEMES_MAX themes, none in it. 1, or 0 where the cells refuse the cell
 int gui_themes_init(const GuiThemesOwnerCfg *args);
+// the cell given back
 void gui_themes_free(const GuiThemesOwnerCfg *args);
+// the theme `at` read into `theme_out`. 1, or 0 where `at` names none
 int gui_theme_get(const GuiThemesAtCfg *args);
 
-// `themes` read from `text`, the entry's JSON array of themes, `size` bytes, the tree read in a cell of `owner`; a
-// theme of a scheme other than the window's, a color whose value does not read and an icon without a pattern are left
-// out; and `themes` written into `out` as that array, compact
+// `themes` read from `text`, the entry's JSON array of themes, `size` bytes, with the tree read in a cell of `owner`.
+// The call leaves out a theme of a scheme other than the window's, and a color whose value does not read. It also
+// leaves out an icon without a pattern
 void gui_themes_read(const GuiThemesTextCfg *args);
+// `themes` written into `out` as that array, compact
 void gui_themes_text(const GuiThemesOutCfg *args);
-// the theme named `name`: its place, or `count` where none is; and a name no theme has, from `name`, into `name_out`
-// sized GUI_THEME_NAME: `name` itself, or its stem with a number after it where it is taken, the scheme's own name
-// taken too
+// the theme named `name`: its place, or `count` where none is
 unsigned int gui_theme_find(const GuiThemesNameCfg *args);
+// a name that no theme has, from `name`, into `name_out`, sized GUI_THEME_NAME. It is `name` itself, or its stem with a
+// number after it where a theme has `name`. The scheme's own name counts as one that a theme has
 void gui_theme_free_name(const GuiThemesNameCfg *args);
-// a theme added named `name`, its colors and icons those of the theme `from`, none where `from` is `count`: its
-// place, or `count` where the themes are full; the theme `at` taken out; and the theme `at` renamed `name`
+// a theme added with the name `name`, with the colors and icons of the theme `from`, none where `from` is `count`. Its
+// place, or `count` where the themes are full
 unsigned int gui_theme_add(const GuiThemesAtNameCfg *args);
+// the theme `at` taken out
 void gui_theme_remove(const GuiThemesAtCfg *args);
+// the theme `at` renamed `name`
 void gui_theme_rename(const GuiThemesAtNameCfg *args);
 // the color `name` of the theme `at` set to `color` where `on` is 1, else put back to the scheme's; and whether the
 // theme sets it, its color into `color_pointer`
@@ -101,9 +107,10 @@ void gui_theme_icon_remove(const GuiThemesAtIconCfg *args);
 // the first icon of `theme` whose pattern covers the file name `name`, `length` bytes, characters compared without
 // case: the icon, or NULL where none does
 const GuiThemeIcon *gui_theme_icon_match(const GuiThemeNameCfg *args);
-// `theme` written into `out` as text to share, one member a line; and a theme read from `size` bytes of `text` into
-// `theme_out`, the tree read in a cell of `owner`: 1, or 0 where the text is no theme of the window's scheme
+// `theme` written into `out` as text to share, one member a line
 void gui_theme_text(const GuiThemeOutCfg *args);
+// a theme read from `size` bytes of `text` into `theme_out`, with the tree read in a cell of `owner`. 1, or 0 where the
+// text is no theme of the window's scheme
 int gui_theme_read(const GuiThemeTextCfg *args);
 
 struct GuiThemesOwnerCfg

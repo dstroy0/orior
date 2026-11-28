@@ -1355,7 +1355,6 @@ ui/gui/src/terminal.h	2
 ui/gui/src/tests.c	9
 ui/gui/src/tests.h	4
 ui/gui/src/themes.c	8
-ui/gui/src/themes.h	15
 ui/gui/src/thread.c	63
 ui/gui/src/thread.h	2
 ui/gui/src/window.c	2
@@ -1393,7 +1392,7 @@ ui/query/src/learn/tables_pull.c	2
 ui/query/src/query.h	16
 ui/query/src/query_internal.h	27
 ui/query/src/query_loops.h	11
-ui/query/src/runs/leaves.c	20
+ui/query/src/runs/leaves.c	1
 ui/query/src/runs/retention_internal.h	13
 ui/query/src/runs/retention_part.c	8
 ui/query/src/runs/run_folder.c	1

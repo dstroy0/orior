@@ -1,18 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// leaves.c: what a run leaves compared with what the tree has, displayed and confirmed before the writer writes it in
-// place: a text file apart a line diff, a record file its byte counts; `y`, `n`, `all` or `none` at the terminal, or
-// `--leave` where no one is there. A refused file is passed back as the tree has it with the writer's `file` word,
-// so that the one writer still writes every current file and the tree's copy comes out unchanged. Nothing here
-// touches the disk
+// leaves.c: what a run leaves, compared with what the tree has, shown and confirmed before the writer writes it in
+// place. A text file shows as a line diff, and a record file as its byte counts. The reader answers `y`, `n`, `all` or
+// `none` at the terminal, or `--leave` gives the answer where no one is there.
+//
+// The call passes a refused file back as the tree has it, with the writer's `file` word. Thus the one writer still
+// writes every current file, and the tree's copy comes out the same. Nothing here touches the disk.
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_internal.h"
 
-// A diff of two texts' lines, each part in a cell of the texts' counts given back as the diff is: the lines of each
-// side and their lengths; the shortest edit script's reach, Myers' way, the furthest x on each diagonal k recorded at
-// k + `reach_middle`, and its trace, the reach on diagonals -d to d before each step d, step d's band from d * d; and
-// each line of the diff, 0 the same, 1 added by the run, 2 removed by it, and the line, in order
+// A diff of two texts' lines, each part in a cell of the texts' counts, given back as the diff ends. It holds the lines
+// of each side and their lengths. Then the shortest edit script's reach, Myers' way: the furthest x on each diagonal k,
+// recorded at k + `reach_middle`. Then its trace: the reach on diagonals -d to d before each step d, with step d's band
+// from d * d. Last, each line of the diff in order: 0 the same, 1 added by the run, 2 removed by it, and the line
 typedef struct
 {
     const char **before;
@@ -28,8 +29,8 @@ typedef struct
     const char **change_line;
     unsigned int *change_length;
 } QueryDiff;
-// the max bytes displayed of a file, and the max a byte of a file shows as: an empty line is 1 byte, its lead and its
-// break 2, and a fold of the lines beside it its own line
+// the max bytes of a file that the call shows, and the max that a byte of a file shows as. An empty line is 1 byte, and
+// its lead and its break 2. A fold of the lines beside it is its own line
 #define QUERY_DISPLAYED_MAX (8ULL << 20u)
 #define QUERY_DISPLAYED_WIDER 16ULL
 
@@ -51,7 +52,7 @@ static QueryAnswer query_terminal_prompt(const CliEachPathCfg *args)
         {
             return QUERY_ANSWER_NONE;
         }
-        // an answer longer than any of the four is no answer, and the question is repeated again
+// an answer longer than any of the four is no answer, and the call asks the question again
         if (read >= sizeof(answer))
         {
             continue;
@@ -155,7 +156,7 @@ EMBED_INLINE int query_line_same(const LeavesCtx *args)
            (memor.cmp(&(MemoriaCfg){.src = args->a, .other = args->b, .bytes = args->a_length}) == 0);
 }
 
-// the max edits a diff walks: past them a text file is displayed by its byte counts
+// the max edits that a diff walks. Past them, a text file shows by its byte counts
 #define QUERY_DIFF_EDITS 2048u
 
 #define QUERY_REACH(diff_, k_) (diff_)->reach[(k_) + (diff_)->reach_middle]
@@ -171,7 +172,7 @@ EMBED_INLINE void *query_diff_part(const LeavesCtx *args)
 }
 
 // the lines of `before` and `after` counted, then cut into cells of their counts, with the reach over every diagonal
-// they span: 1, or 0 where the cells cannot meet them
+// they span. 1, or 0 where the cells cannot meet them
 EMBED_INLINE int query_diff_alloc(const LeavesCtx *args)
 {
     const unsigned char *before = args->before;
@@ -208,8 +209,8 @@ EMBED_INLINE int query_diff_alloc(const LeavesCtx *args)
     return reserved;
 }
 
-// the shortest edit script of the diff's lines, Myers' way, each step's furthest reach traced into the band where
-// the diff has one: its steps, or -1 where it takes more than QUERY_DIFF_EDITS edits
+// the shortest edit script of the diff's lines, Myers' way. Where the diff has a band, the call traces each step's
+// furthest reach into it. Its steps, or -1 where it takes more than QUERY_DIFF_EDITS edits
 EMBED_INLINE int query_diff_steps(const LeavesCtx *args)
 {
     // the counts of two texts' lines, which an int represents
@@ -248,9 +249,10 @@ EMBED_INLINE int query_diff_steps(const LeavesCtx *args)
     return -1;
 }
 
-// The diff's lines before against after: the shortest edit script's steps found, then walked again with its trace
-// in a band of their square, and walked back from the end into the diff's changes, each in a cell of the lines the
-// script leaves. Their count, or 0 where the script takes more than QUERY_DIFF_EDITS edits or the cells cannot meet it
+// The diff's lines before against after. The call finds the shortest edit script's steps, then walks them again with
+// its trace in a band of their square. Then it walks back from the end into the diff's changes, each in a cell of the
+// lines that the script leaves. Their count, or 0 where the script takes more than QUERY_DIFF_EDITS edits or the cells
+// cannot meet it
 EMBED_INLINE unsigned int query_diff(const LeavesCtx *args)
 {
     const int steps = query_diff_steps(args);
@@ -320,8 +322,8 @@ EMBED_INLINE unsigned int query_diff(const LeavesCtx *args)
     return lines;
 }
 
-// a run of `count` unchanged lines of the diff from `first` written, each on a line of its own begun by its break:
-// more than six folded to the first three, a count, and the last three
+// a run of `count` unchanged lines of the diff from `first`, written each on a line of its own that its break begins.
+// More than six fold to the first three, a count, and the last three
 EMBED_INLINE void query_same_flush(const LeavesCtx *args)
 {
     for (unsigned int at = 0u; at < args->count_u32; at += 1u)
@@ -439,7 +441,7 @@ EMBED_INLINE const char *query_run_path(const LeavesCtx *args)
     return (args->at < reads) ? args->run_read->read.path[args->at] : args->run_read->left.path[args->at - reads];
 }
 
-// whether the path at `at` among `run_read`'s is named before it
+// whether the path at `at` among `run_read`'s comes up before it too
 EMBED_INLINE int query_named_before(const LeavesCtx *args)
 {
     const char *const path = query_run_path(args);
@@ -456,9 +458,9 @@ EMBED_INLINE int query_named_before(const LeavesCtx *args)
     return 0;
 }
 
-// the file `what` as the run leaves it, the `after_size` bytes at `after`, displayed against the `before_size` bytes at
-// `before` the tree has, NULL where it has none, and printed to `context`: what is displayed is in a cell of the max it
-// writes to, up to the max displayed, a line that fills it holding what fit and its 0
+// the file `what` as the run leaves it, the `after_size` bytes at `after`. The call shows it against the `before_size`
+// bytes at `before` that the tree has, NULL where it has none, and prints it to `context`. What it shows is in a cell
+// of the max it writes to, up to the max shown. A line that fills it holds what fit, and its 0
 EMBED_INLINE void query_leaf_printed(const LeavesCtx *args)
 {
     const unsigned long long required =
@@ -477,7 +479,7 @@ EMBED_INLINE void query_leaf_printed(const LeavesCtx *args)
     g_platform_guard->persistent_buf_release(text, g_query_owner);
 }
 
-// the answer for the file `what`: yes where every file is left, no where none is, else the `prompter`'s
+// the answer for the file `what`: yes where the run leaves every file, no where it leaves none, else the `prompter`'s
 EMBED_INLINE QueryAnswer query_leave_answer(const LeavesCtx *args)
 {
     if (args->leave == QUERY_LEAVE_ALL)
@@ -491,7 +493,7 @@ EMBED_INLINE QueryAnswer query_leave_answer(const LeavesCtx *args)
     return EMBED_CALL(args->prompter->prompt, CliEachPathCfg, .context = args->prompter->context, .path = args->what);
 }
 
-// what every later file is answered with after `answer`, `leave` before it: all after all, none after none
+// the answer that every later file gets after `answer`, with `leave` before it: all after all, none after none
 EMBED_INLINE QueryLeave query_leave_after(const LeavesCtx *args)
 {
     if (args->answer == QUERY_ANSWER_ALL)
@@ -501,8 +503,8 @@ EMBED_INLINE QueryLeave query_leave_after(const LeavesCtx *args)
     return (args->answer == QUERY_ANSWER_NONE) ? QUERY_LEAVE_NONE : args->leave;
 }
 
-// the file `what` passed back to the writer of `run_read` as the tree has it, the `before_size` bytes at `before`, NULL
-// where it has none, and told to `context`; 1, or 0 with why given
+// the file `what` passed back to the writer of `run_read` as the tree has it: the `before_size` bytes at `before`, NULL
+// where it has none. The call tells `context`. 1, or 0 with why
 EMBED_INLINE int query_leaf_refused(const LeavesCtx *args)
 {
     if (!EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx,
