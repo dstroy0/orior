@@ -9,7 +9,7 @@ EMBED_STATIC_ASSERT((sizeof(CliHitCell) + sizeof(CliSearchHit) + CLI_HIT_BYTES +
                         CLI_HIT_CELL_BYTES,
                     "CLI_HIT_CELL_BYTES must fit the longest line a search stores");
 EMBED_STATIC_ASSERT((sizeof(CliHitCell) % _Alignof(CliSearchHit)) == 0u,
-                    "the first line in a cell must are on a line's alignment");
+                    "the first line in a cell must be on a line's alignment");
 
 typedef struct
 {

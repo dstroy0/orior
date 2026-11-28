@@ -145,7 +145,7 @@ def window_placed(process_id, display):
             print("window %d on %s at %d,%d" % (process_id, display, rect[0], rect[1]))
             return True
         win.window_moved(handle, left, top)
-    print("the window of %d did not are on %s" % (process_id, display))
+    print("the window of %d did not show on %s" % (process_id, display))
     return False
 
 
