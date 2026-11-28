@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// arith.h: the arithmetic of the window and the printer on a double's bits: the whole part cut by a mask over the
-// mantissa, the sign a bit, the root a bit guess refined, the sine and cosine a quadrant and a short polynomial, the
-// exponential and the logarithm the exponent field and a short polynomial. Each float entry narrows its double
+// arith.h: the arithmetic of the window and the printer on the bits of a double. A mask over the mantissa cuts the
+// whole part, and the sign is a bit. The root is a guess from the bits, refined. The sine and the cosine are a quadrant
+// and a short polynomial. The exponential and the logarithm are the exponent field and a short polynomial. Each float
+// entry narrows its double
 #ifndef ARITH_H
 #define ARITH_H
 
