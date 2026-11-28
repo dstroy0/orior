@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// rings.h: the one aligned block every ring of the process positions its bytes in. A ring's record is its module's,
-// settled by the linker; its bytes are a part of this block, each part on a CLI_RINGS_ALIGN boundary, sized by the
-// module's own counts. Nothing of a ring comes from the shared cells, so no ring punches a hole in the persistent tier
-// (rings.c)
+// rings.h: the one aligned block that every ring of the process puts its bytes in. A ring's record is its module's,
+// settled by the linker. Its bytes are a part of this block, each part on a CLI_RINGS_ALIGN boundary, with the size
+// that the module's own counts give. Nothing of a ring comes from the shared cells. Thus no ring punches a hole in the
+// persistent tier (rings.c)
 #ifndef CLI_RINGS_H
 #define CLI_RINGS_H
 #include "embed_dispatch_layout.h"
@@ -15,11 +15,13 @@ typedef struct CliRingsPartCfg CliRingsPartCfg;
 #define CLI_RINGS_ALIGNED(bytes_)                                                                                      \
     ((((unsigned long long)(bytes_)) + CLI_RINGS_ALIGN - 1ULL) & ~(CLI_RINGS_ALIGN - 1ULL))
 
-// the parts: the notices' list, the comms channels' last messages, the debug console's lines, the run's retained
-// errors, the Run pane's lines and its reports' slots, the runner's lines, the servers' jobs slots, the interface's
-// client and joined slots, the debug adapter's queue slots, the reach interface's slots, the check's two rings' slots,
-// the problems' slots, the pair answers' slots, the hover answers' slots, and the view's events, orders, maps and map
-// slots
+// the parts:
+//
+// - the notices' list, the comms channels' last messages, and the debug console's lines.
+// - the run's kept errors, the Run pane's lines and its reports' slots, and the runner's lines.
+// - the servers' jobs slots, the interface's client and joined slots, and the debug adapter's queue slots.
+// - the reach interface's slots, the check's two rings' slots, and the problems' slots.
+// - the pair answers' slots, the hover answers' slots, and the view's events, orders, maps and map slots.
 #define CLI_RINGS_PARTS(part_)                                                                                         \
     part_(NOTICES) part_(COMMS) part_(DEBUG_CONSOLE) part_(REPORT_ERRORS) part_(JOB_RUNS) part_(JOB_RUNS_REPORTS)      \
         part_(RUNNER_LINES) part_(SERVERS_JOBS) part_(INTERFACE_CLIENTS) part_(INTERFACE_JOINED) part_(DAP)            \
@@ -30,10 +32,12 @@ enum
     CLI_RINGS_PARTS(CLI_RINGS_PART_NAMED) CLI_RINGS_COUNT
 };
 
-// the bytes of part `part`, where they lie in the block; how many the part has; and every ring record that holds its
-// slots by pointer positioned over its part, as the pool is made, before any thread takes a ticket
+// the bytes of part `part`, where they lie in the block
 unsigned char *cli_rings_part(const CliRingsPartCfg *args);
+// how many bytes the part has
 unsigned long long cli_rings_bytes(const CliRingsPartCfg *args);
+// every ring record that holds its slots by pointer, set over its part as the pool begins, before any thread takes a
+// ticket
 void cli_rings_positioned(void);
 
 struct CliRingsPartCfg

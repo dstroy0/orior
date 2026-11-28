@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pi_plane_lag.cu: lag, spread and depth
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pi_plane_internal.h"
 
@@ -53,21 +54,21 @@ void plane_lag_host(const unsigned char *bits, unsigned int count, unsigned int 
 int plane_lag_device(SimResults *results, const unsigned char *bits, unsigned int count, unsigned char *device_bits,
                      unsigned int *device_longest, unsigned int *longest)
 {
-    int ok =
-        sim_status_check(results, cudaMemcpy(device_bits, bits, count, cudaMemcpyHostToDevice), "bits to the device");
+    int ok = sim_status_check(results, !platform_device_crossed_into(device_bits, bits, count), "bits to the device");
     ok = ok &&
-         sim_status_check(results, cudaMemset(device_longest, 0, (size_t)count * sizeof(unsigned int)), "lag clear");
+         sim_status_check(
+             results, !platform_device_filled(device_longest, (unsigned char)(0), (size_t)count * sizeof(unsigned int)),
+             "lag clear");
     if (ok)
     {
         // the block count is below 2^8 for the bits this sim stores
         const unsigned int blocks = (unsigned int)sim_launch_blocks(count - 1u, PLANE_THREADS);
         plane_lag_kernel<<<blocks, PLANE_THREADS, count>>>(device_bits, count, device_longest);
-        ok = sim_status_check(results, cudaGetLastError(), "lag kernel launch");
+        ok = sim_status_check(results, !platform_device_waited(), "lag kernel launch");
     }
-    ok = ok &&
-         sim_status_check(
-             results, cudaMemcpy(longest, device_longest, (size_t)count * sizeof(unsigned int), cudaMemcpyDeviceToHost),
-             "lag read");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_out(longest, device_longest, (size_t)count * sizeof(unsigned int)),
+                   "lag read");
     return ok;
 }
 

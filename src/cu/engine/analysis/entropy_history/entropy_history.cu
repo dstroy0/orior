@@ -7,11 +7,10 @@
 
 #include "crc.h"
 
-#include <cuda_runtime.h>
+#include "../../../../../includes/platform/platform_device.h"
+static_assert(0 == 0, "the engine reads a CUDA status of 0 as success");
 
-static_assert(cudaSuccess == 0, "the engine reads a CUDA status of 0 as success");
-
-// cudaError_t enumerates non-negative codes below INT_MAX: the status converts to int exactly
+// the status of a call of the platform: 0 for success, and 1 for a refusal
 #define ENTROPY_HISTORY_STATUS_CHECK(call_, evacaddr_, error_)                                                         \
     engine_status_check((int)(call_), ENGINE_MODULE_ENTROPY_HISTORY, (unsigned int)__LINE__,                           \
                         (const void *)(evacaddr_), (error_))
@@ -187,7 +186,7 @@ extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *requ
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
         entropy_history_kernel<<<blocks, ENTROPY_HISTORY_THREADS>>>(device_lanes, frames, voxels, (unsigned int)windows,
                                                                     device_history, device_broken, device_cloud);
-        ok = ENTROPY_HISTORY_STATUS_CHECK(cudaGetLastError(), device_history, error);
+        ok = ENTROPY_HISTORY_STATUS_CHECK(!platform_device_waited(), device_history, error);
     }
     ok = ok && ENTROPY_HISTORY_CHECK(tessera_job_crossed_out(history->history, device_history, history_bytes) &&
                                          tessera_job_crossed_out(history->cloud, device_cloud, cloud_bytes) &&

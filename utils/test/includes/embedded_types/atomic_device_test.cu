@@ -5,8 +5,9 @@
 // the grid's threads claim slots by compare-and-swap, each slot taken once; a count short of the threads times the
 // rounds is an add two threads made at once, and a slot claimed twice is a swap that did not compare. The host pass of
 // the same unit runs the same operations once, so the host arm compiles as C++ beside the device arm
-#include "embed_atomic.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../includes/platform/platform_device.h"
+#include "embed_atomic.h"
 
 #include <cstdio>
 
@@ -89,19 +90,19 @@ static bool atomic_global(void)
 {
     embed_atomic_u32 *count = nullptr;
     embed_atomic_u64 *wide = nullptr;
-    bool ran = (cudaMalloc((void **)&count, sizeof(*count)) == cudaSuccess) &&
-               (cudaMalloc((void **)&wide, sizeof(*wide)) == cudaSuccess) &&
-               (cudaMemset(count, 0, sizeof(*count)) == cudaSuccess) &&
-               (cudaMemset(wide, 0, sizeof(*wide)) == cudaSuccess);
+    bool ran = (platform_device_room_taken(sizeof(*count), platform_place_g_program_owner, 1, (void **)&count)) &&
+               (platform_device_room_taken(sizeof(*wide), platform_place_g_program_owner, 1, (void **)&wide)) &&
+               (platform_device_filled(count, (unsigned char)(0), sizeof(*count))) &&
+               (platform_device_filled(wide, (unsigned char)(0), sizeof(*wide)));
     if (ran)
     {
         atomic_global_kernel<<<ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS>>>(count, wide);
-        ran = cudaDeviceSynchronize() == cudaSuccess;
+        ran = platform_device_waited();
     }
     embed_atomic_u32 counted = EMBED_ATOMIC_INIT(0u);
     embed_atomic_u64 counted_wide = EMBED_ATOMIC_INIT(0u);
-    ran = ran && (cudaMemcpy(&counted, count, sizeof(counted), cudaMemcpyDeviceToHost) == cudaSuccess) &&
-          (cudaMemcpy(&counted_wide, wide, sizeof(counted_wide), cudaMemcpyDeviceToHost) == cudaSuccess);
+    ran = ran && (platform_device_crossed_out(&counted, count, sizeof(counted))) &&
+          (platform_device_crossed_out(&counted_wide, wide, sizeof(counted_wide)));
     atomic_check(ran, "the grid adding to two counters in global memory runs to its end");
     atomic_check(EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &counted) ==
                      (ATOMIC_BLOCKS * ATOMIC_BLOCK_THREADS * ATOMIC_ROUNDS),
@@ -109,8 +110,8 @@ static bool atomic_global(void)
     atomic_check(EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &counted_wide) ==
                      ((embed_u64)ATOMIC_BLOCKS * ATOMIC_BLOCK_THREADS * ATOMIC_ROUNDS * 3u),
                  "every add the grid made to the 64-bit counter is counted");
-    (void)cudaFree(count);
-    (void)cudaFree(wide);
+    platform_device_given(count, platform_place_g_program_owner);
+    platform_device_given(wide, platform_place_g_program_owner);
     return ran;
 }
 
@@ -118,14 +119,15 @@ static bool atomic_global(void)
 static bool atomic_shared(void)
 {
     unsigned int *counts = nullptr;
-    bool ran = cudaMalloc((void **)&counts, ATOMIC_BLOCKS * sizeof(*counts)) == cudaSuccess;
+    bool ran = platform_device_room_taken(ATOMIC_BLOCKS * sizeof(*counts), platform_place_g_program_owner, 1,
+                                          (void **)&counts);
     if (ran)
     {
         atomic_shared_kernel<<<ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS>>>(counts);
-        ran = cudaDeviceSynchronize() == cudaSuccess;
+        ran = platform_device_waited();
     }
     unsigned int counted[ATOMIC_BLOCKS] = {0u};
-    ran = ran && (cudaMemcpy(counted, counts, sizeof(counted), cudaMemcpyDeviceToHost) == cudaSuccess);
+    ran = ran && (platform_device_crossed_out(counted, counts, sizeof(counted)));
     atomic_check(ran, "each block adding to its counter in shared memory runs to its end");
     unsigned int whole = 0u;
     for (unsigned int block = 0u; block < ATOMIC_BLOCKS; block += 1u)
@@ -133,7 +135,7 @@ static bool atomic_shared(void)
         whole += (counted[block] == (ATOMIC_BLOCK_THREADS * ATOMIC_ROUNDS)) ? 1u : 0u;
     }
     atomic_check(whole == ATOMIC_BLOCKS, "every block counts every add its threads made");
-    (void)cudaFree(counts);
+    platform_device_given(counts, platform_place_g_program_owner);
     return ran;
 }
 
@@ -143,18 +145,19 @@ static bool atomic_claim(void)
     const unsigned int threads = ATOMIC_BLOCKS * ATOMIC_BLOCK_THREADS;
     embed_atomic_u32 *slots = nullptr;
     unsigned int *won = nullptr;
-    bool ran = (cudaMalloc((void **)&slots, ATOMIC_SLOTS * sizeof(*slots)) == cudaSuccess) &&
-               (cudaMalloc((void **)&won, threads * sizeof(*won)) == cudaSuccess) &&
-               (cudaMemset(slots, 0, ATOMIC_SLOTS * sizeof(*slots)) == cudaSuccess);
+    bool ran = (platform_device_room_taken(ATOMIC_SLOTS * sizeof(*slots), platform_place_g_program_owner, 1,
+                                           (void **)&slots)) &&
+               (platform_device_room_taken(threads * sizeof(*won), platform_place_g_program_owner, 1, (void **)&won)) &&
+               (platform_device_filled(slots, (unsigned char)(0), ATOMIC_SLOTS * sizeof(*slots)));
     if (ran)
     {
         atomic_claim_kernel<<<ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS>>>(slots, won);
-        ran = cudaDeviceSynchronize() == cudaSuccess;
+        ran = platform_device_waited();
     }
     static unsigned int taken[ATOMIC_BLOCKS * ATOMIC_BLOCK_THREADS];
     static embed_atomic_u32 holders[ATOMIC_SLOTS];
-    ran = ran && (cudaMemcpy(taken, won, sizeof(taken), cudaMemcpyDeviceToHost) == cudaSuccess) &&
-          (cudaMemcpy(holders, slots, sizeof(holders), cudaMemcpyDeviceToHost) == cudaSuccess);
+    ran = ran && (platform_device_crossed_out(taken, won, sizeof(taken))) &&
+          (platform_device_crossed_out(holders, slots, sizeof(holders)));
     atomic_check(ran, "the grid claiming slots by compare-and-swap runs to its end");
     unsigned int whole = 0u;
     for (unsigned int thread = 0u; thread < threads; thread += 1u)
@@ -169,8 +172,8 @@ static bool atomic_claim(void)
         held += ((holder >= 1u) && (holder <= threads)) ? 1u : 0u;
     }
     atomic_check(held == ATOMIC_SLOTS, "every slot holds one thread's number");
-    (void)cudaFree(slots);
-    (void)cudaFree(won);
+    platform_device_given(slots, platform_place_g_program_owner);
+    platform_device_given(won, platform_place_g_program_owner);
     return ran;
 }
 

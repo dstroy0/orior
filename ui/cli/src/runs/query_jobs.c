@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// query_jobs.c: the query's programs found through the toolchains, every command of the query a job of the protocol
-// group whose one step is impero itself with the command's words, and `imp protocol` run here
+// query_jobs.c: the query's programs found through the toolchains. Every command of the query is a job of the protocol
+// group, whose one step is impero itself with the command's words. Also `imp protocol` run here
 #include "../../../query/src/query_loops.h"
 #include "../command_line/catalog.h"
 #include "../programs/executables.h"
@@ -19,8 +19,8 @@ typedef struct
     CliCatalog *catalog;
     const QueryWord *word_text;
 } QueryJobsCtx;
-// `program` in the folder of the toolchain `tool`'s chosen program, where one is chosen, into `path`: 1, or 0 where
-// none is
+// `program` in the folder of the toolchain `tool`'s chosen program, where the reader chose one, into `path`. 1, or 0
+// where none is
 EMBED_INLINE int jobs_choose(const QueryJobsCtx *args)
 {
     char *path = args->path;
@@ -34,8 +34,8 @@ EMBED_INLINE int jobs_choose(const QueryJobsCtx *args)
                       .path = path);
 }
 
-// the program of `role` as the toolchains give it, else as the PATH does, into `path`, sized for `capacity`: 1, or 0
-// with why it is not found given
+// the program of `role` as the toolchains give it, else as the PATH does, into `path`, sized for `capacity`. 1, or 0
+// with why the call did not find it
 static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
 {
     QueryRole role = args->role;
@@ -180,7 +180,7 @@ void cli_query_jobs(const CliCatalogRootCfg *args)
                 EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = args->catalog,
                            .choice = param->choices[choice]);
             }
-            // a command's param has no default: the window prompts for one where it is required
+            // a command's param has no default: the window prompts for one where the command requires it
             if (args->catalog->params > 0u)
             {
                 args->catalog->param[args->catalog->params - 1u].fallback = CLI_CATALOG_NONE;

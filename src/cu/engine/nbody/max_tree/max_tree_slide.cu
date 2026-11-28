@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_slide.cu: the slide search
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -38,7 +39,7 @@ static int max_tree_slide_partition(MaxTreeSlide *slide, unsigned int level, uns
     else
     {
         max_tree_cc_start_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->code, count, level, slide->ranges, slide->label);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), slide->label, error) &&
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), slide->label, error) &&
              max_tree_cc(slide->ranges, slide->depth, slide->height, slide->width, slide->label, slide->moved, error) &&
              MAX_TREE_CHECK(tessera_job_cleared(slide->roots, sizeof(unsigned int)), slide->roots, error,
                             ENGINE_ERROR_RESOURCE);
@@ -51,7 +52,7 @@ static int max_tree_slide_partition(MaxTreeSlide *slide, unsigned int level, uns
                                                MAX_TREE_BLOCK>>>(slide->device_probes, slide->probes, slide->ranges,
                                                                  slide->label, slide->probe_labels);
             }
-            ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), slide->probe_labels, error);
+            ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), slide->probe_labels, error);
         }
         unsigned int roots = 0u;
         int components = 0;

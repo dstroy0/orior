@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// validate_code.c: a file's code as the validation reads it: its comments and strings blanked, its words with their
-// lines and columns, the theorems it declares, and the flagged words it uses
+// validate_code.c: a file's code as the validation reads it. That is its comments and strings blanked, and its words
+// with their lines and columns. Also the theorems that it declares, and the flagged words that it uses
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "validate_internal.h"
@@ -17,7 +17,7 @@ int cli_validate_code_get(const CliValidateTextCtx *args)
     unsigned long long depth = 0ULL;
     int in_string = 0;
     int in_line = 0;
-    // each character is retained whole or blanked as one byte, so the code is never longer than the text
+    // the call keeps each character whole, or blanks it as one byte. Thus the code is never longer than the text
     if (args->size > CLI_VALIDATE_CODE)
     {
         return 0;
@@ -126,8 +126,8 @@ EMBED_INLINE int code_white(const ValidateCodeCtx *args)
            (args->character == 0x3000u);
 }
 
-// whether a character is one a word contains: an ASCII character or digit, one of `_.'#!?`, or a character past ASCII that is no
-// whitespace and no angle bracket
+// whether a word contains a character: an ASCII character or digit, or one of `_.'#!?`. Also a character past ASCII
+// that is no whitespace and no angle bracket
 EMBED_INLINE int code_word_character(const ValidateCodeCtx *args)
 {
     if (args->character < 0x80u)
@@ -246,7 +246,7 @@ void cli_validate_theorems_in(void)
         {
             continue;
         }
-        // a name from the root is whole as it is written
+        // a name from the root is whole as the text gives it
         const char *name = g_cli_validate->code + next->start;
         unsigned long long name_size = next->size;
         const int rooted =

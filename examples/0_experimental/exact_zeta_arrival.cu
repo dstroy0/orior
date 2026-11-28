@@ -36,8 +36,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -345,13 +344,15 @@ int program_main(int count, char **arguments)
     unsigned int *device_constants = NULL;
     unsigned int *device_shared = NULL;
     const size_t state_bytes = (size_t)state_count * sizeof(unsigned int);
-    ok = ok && (cudaMalloc((void **)&device_state[0], state_bytes) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_state[1], state_bytes) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_constants, constant_count * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_shared, ARRIVAL_SHARED_LIMBS * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMemcpy(device_state[0], state, state_bytes, cudaMemcpyHostToDevice) == cudaSuccess) &&
-         (cudaMemcpy(device_constants, constants, constant_count * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-          cudaSuccess);
+    ok = ok &&
+         (platform_device_room_taken(state_bytes, platform_place_g_program_owner, 1, (void **)&device_state[0])) &&
+         (platform_device_room_taken(state_bytes, platform_place_g_program_owner, 1, (void **)&device_state[1])) &&
+         (platform_device_room_taken(constant_count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_constants)) &&
+         (platform_device_room_taken(ARRIVAL_SHARED_LIMBS * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_shared)) &&
+         (platform_device_crossed_into(device_state[0], state, state_bytes)) &&
+         (platform_device_crossed_into(device_constants, constants, constant_count * sizeof(unsigned int)));
     sim_check(&job, ok, "the seeds and the constants are stored on the device");
 
     FILE *out = ok ? fopen(arguments[2], "w") : NULL;
@@ -366,7 +367,7 @@ int program_main(int count, char **arguments)
         unsigned int shared[ARRIVAL_SHARED_LIMBS] = {0u, 0u};
         const unsigned long long n0 = first + (unsigned long long)sweep * floors;
         arrival_put(shared, 0u, 64u, (long long)n0);
-        ok = cudaMemcpy(device_shared, shared, sizeof(shared), cudaMemcpyHostToDevice) == cudaSuccess;
+        ok = platform_device_crossed_into(device_shared, shared, sizeof(shared));
         unsigned int *const from = device_state[sweep % 2u];
         unsigned int *const to = device_state[(sweep + 1u) % 2u];
         const CycleRecordRunRequest run = {record, {from, device_constants, device_shared}, {lanes, lanes, 1ull},
@@ -384,8 +385,7 @@ int program_main(int count, char **arguments)
                                                  host_out,
                                                  &error};
             same = (cycle_record_run_host(&host) == (long)checked) &&
-                   (cudaMemcpy(device_out, to, checked * out_limbs * sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-                    cudaSuccess) &&
+                   (platform_device_crossed_out(device_out, to, checked * out_limbs * sizeof(unsigned int))) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
                                .bytes = checked * out_limbs * sizeof(unsigned int)) == 0);
         }
@@ -424,10 +424,10 @@ int program_main(int count, char **arguments)
                 (record != NULL) ? cycle_record_compiled(record) : 0);
         fclose(out);
     }
-    cudaFree(device_state[0]);
-    cudaFree(device_state[1]);
-    cudaFree(device_constants);
-    cudaFree(device_shared);
+    platform_device_given(device_state[0], platform_place_g_program_owner);
+    platform_device_given(device_state[1], platform_place_g_program_owner);
+    platform_device_given(device_constants, platform_place_g_program_owner);
+    platform_device_given(device_shared, platform_place_g_program_owner);
     if (record != NULL)
     {
         cycle_record_release(record);

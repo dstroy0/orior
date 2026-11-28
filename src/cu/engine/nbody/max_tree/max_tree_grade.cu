@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_grade.cu: the grade of the codes
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 
 static int max_tree_grade_codes(const unsigned int *residual, unsigned int depth, unsigned int height,
@@ -41,7 +42,7 @@ static int max_tree_grade_codes(const unsigned int *residual, unsigned int depth
     {
         max_tree_faces_differ_kernel<<<(face_count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
             bound, coded, face_count, device_differ);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), device_differ, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_differ, error);
     }
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(differ, device_differ, sizeof(unsigned int)), differ, error,
                               ENGINE_ERROR_RESOURCE);
@@ -97,14 +98,14 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     if (ok != 0)
     {
         max_tree_iota_kernel<<<spread, MAX_TREE_BLOCK>>>(count, order.Current());
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), order.Current(), error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), order.Current(), error);
     }
     for (unsigned int limb = 0u; (ok != 0) && (limb < limb_count); limb += 1u)
     {
         max_tree_code_gather_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order.Current(), count, limb,
                                                                 keys.Current());
         size_t bytes = resident->scratch_bytes;
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), keys.Current(), error) &&
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), keys.Current(), error) &&
              MAX_TREE_STATUS_CHECK(cub::DeviceRadixSort::SortPairs(resident->scratch, bytes, keys, order, items),
                                    resident->scratch, error);
     }
@@ -114,7 +115,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     {
         max_tree_code_flags_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order.Current(), count, flags);
         size_t bytes = resident->scratch_bytes;
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), flags, error) &&
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), flags, error) &&
              MAX_TREE_STATUS_CHECK(cub::DeviceScan::InclusiveSum(resident->scratch, bytes, flags, ranks, items), ranks,
                                    error);
     }
@@ -122,7 +123,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     {
         max_tree_code_scatter_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order.Current(), ranks, count,
                                                                  resident->code);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->code, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->code, error);
     }
     unsigned int top = 0u;
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&top, &ranks[count - 1u], sizeof(unsigned int)),
@@ -148,7 +149,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                                                                 resident->change);
         max_tree_reverse_kernel<<<(top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(resident->change, top,
                                                                                                   resident->counts);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->counts, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->counts, error);
     }
     if (ok != 0)
     {
@@ -169,7 +170,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     {
         max_tree_level_pick_kernel<<<(top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
             resident->counts, top, resident->max, resident->level);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->level, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->level, error);
     }
     int expected = 0;
     unsigned int level_code = 0u;
@@ -183,7 +184,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     {
         max_tree_cc_start_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->code, count, level_code, resident->ranges,
                                                              resident->label);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->label, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->label, error);
     }
     ok = ok && max_tree_cc(resident->ranges, depth, height, width, resident->label, resident->moved, error);
     unsigned int found = 0u;
@@ -192,7 +193,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     if (ok != 0)
     {
         max_tree_roots_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->ranges, resident->label, count, resident->roots);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->roots, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->roots, error);
     }
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&found, resident->roots, sizeof(unsigned int)), resident->roots,
                               error, ENGINE_ERROR_RESOURCE);
@@ -204,7 +205,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     {
         max_tree_peak_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->code, resident->ranges, resident->label, count,
                                                          resident->best);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->best, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->best, error);
     }
     max_tree_stage(4u, &stage_mark);
 
@@ -213,7 +214,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
         max_tree_mark_kernel<<<chunk_spread, MAX_TREE_BLOCK>>>(residual, limb_count, resident->code, resident->ranges,
                                                                resident->label, resident->best, count, 0u,
                                                                resident->at_chunk, NULL, NULL);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->at_chunk, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->at_chunk, error);
     }
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(resident->host_chunks, resident->at_chunk,
                                                       (unsigned long long)chunks * sizeof(unsigned int)),
@@ -235,7 +236,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
         max_tree_mark_kernel<<<chunk_spread, MAX_TREE_BLOCK>>>(residual, limb_count, resident->code, resident->ranges,
                                                                resident->label, resident->best, count, 1u,
                                                                resident->at_chunk, resident->partner, resident->bodies);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->bodies, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->bodies, error);
     }
     max_tree_stage(5u, &stage_mark);
     if (ok != 0)
@@ -248,7 +249,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
             max_tree_pack_kernel<<<(words + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
                 residual, limb_count, count, words, resident->packed);
         }
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->bodies, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->bodies, error);
     }
     max_tree_stage(6u, &stage_mark);
     ok = ok && MAX_TREE_CHECK(((long long)found == (long long)expected) && ((unsigned long long)found == bodies),
@@ -280,7 +281,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     {
         max_tree_code_values_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, order.Current(), flags, resident->code, count,
                                                                 resident->frame_values[frame_place]);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), resident->frame_values[frame_place], error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->frame_values[frame_place], error);
         resident->frame_top[frame_place] = top;
         resident->frame_ready[frame_place] = (unsigned int)ok;
         resident->frame_current = frame_place;

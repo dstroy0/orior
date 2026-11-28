@@ -7,8 +7,7 @@
 #include "../../../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include <cstdio>
 #include <cstdlib>
@@ -146,7 +145,7 @@ static long tower_test_trip(const TowerRig *rig, const TowerEdge *edges, unsigne
     }
     if (crystal != NULL)
     {
-        cudaMemcpy(crystal, coefficients, (size_t)rig->lanes * sizeof(int), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(crystal, coefficients, (size_t)rig->lanes * sizeof(int));
     }
     unsigned short *const rebuilt = (unsigned short *)platform_cell_taken((size_t)rig->lanes * sizeof(unsigned short),
                                                                           platform_place_g_program_owner, 0);
@@ -196,7 +195,8 @@ int program_main(int count, char **arguments)
     rig.host = (unsigned short *)platform_cell_taken((size_t)rig.lanes * sizeof(unsigned short),
                                                      platform_place_g_program_owner, 0);
     tower_test_lanes(rig.host, rig.lanes, 0x0123456789ABCDEFull);
-    if (cudaMalloc((void **)&rig.device_lanes, (size_t)rig.lanes * sizeof(unsigned short)) != cudaSuccess)
+    if (!platform_device_room_taken((size_t)rig.lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                    (void **)&rig.device_lanes))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -206,7 +206,7 @@ int program_main(int count, char **arguments)
         }
         return 1;
     }
-    cudaMemcpy(rig.device_lanes, rig.host, (size_t)rig.lanes * sizeof(unsigned short), cudaMemcpyHostToDevice);
+    (void)platform_device_crossed_into(rig.device_lanes, rig.host, (size_t)rig.lanes * sizeof(unsigned short));
 
     unsigned int affine_a[EDGE_SIZE];
     unsigned int affine_b[EDGE_SIZE];
@@ -339,7 +339,7 @@ int program_main(int count, char **arguments)
     for (unsigned int trial = 0u; trial < BENNETT_TRIALS; trial += 1u)
     {
         tower_test_lanes(rig.host, rig.lanes, 0x0123456789ABCDEFull + (0x9E3779B97F4A7C15ull * (trial + 1u)));
-        cudaMemcpy(rig.device_lanes, rig.host, (size_t)rig.lanes * sizeof(unsigned short), cudaMemcpyHostToDevice);
+        (void)platform_device_crossed_into(rig.device_lanes, rig.host, (size_t)rig.lanes * sizeof(unsigned short));
         unsigned int (*const function)(unsigned int) = ((trial & 1u) != 0u) ? tower_test_compare : tower_test_absolute;
         TowerEdge top;
         top.floor = TOWER_TEST_COLLAPSED;
@@ -388,7 +388,7 @@ int program_main(int count, char **arguments)
     platform_cell_released(plain_crystal, platform_place_g_program_owner);
     platform_cell_released(edged_crystal, platform_place_g_program_owner);
 
-    cudaFree(rig.device_lanes);
+    platform_device_given(rig.device_lanes, platform_place_g_program_owner);
     platform_cell_released(rig.host, platform_place_g_program_owner);
     {
         VerbaLinea *const output_line = platform_line_out();

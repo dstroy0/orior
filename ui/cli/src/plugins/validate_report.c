@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// validate_report.c: what the checks found, reported: each barrier the first check stopped at and what lifting it came
-// to, the mathematics the last check found wrong, the flags, the axioms each theorem rests on past those trusted, and
-// the verdict
+// validate_report.c: what the checks found, reported. That is each barrier that the first check stopped at, and what
+// its lift came to. Also the mathematics that the last check found wrong, and the flags. Then the axioms that each
+// theorem rests on past the trusted ones, and the verdict
 #include "validate_internal.h"
 
 #include "../text/text.h"
@@ -52,7 +52,7 @@ typedef struct
     const CliFinding *finding;
     CliFinding *sorting;
 } ValidateReportCtx;
-// a limit written as `<name> <value>`, nothing where it was not grown
+// a limit written as `<name> <value>`, nothing where the call did not grow it
 EMBED_INLINE void report_setting(const ValidateReportCtx *args)
 {
     if (g_cli_validate->has_grown[args->key])
@@ -161,7 +161,7 @@ static void report_repeats(void)
     g_cli_validate->finding_count = count;
 }
 
-// the findings in the order of their places, as a stable sort orders them, from `from` to `to`, merged through
+// the findings in the order of their places, as a stable sort orders them, from `from` to `to`. The merge goes through
 // `sorting`, a cell of as many findings as there are
 static void report_sort(const ValidateReportCtx *args)
 {
@@ -199,8 +199,8 @@ EMBED_INLINE void report_on_count(const ValidateReportCtx *args)
     mmgr_line_put(args->out, args->after);
 }
 
-// the verdict: whether the check ran out of time or passes, the errors, the places a limit stops, the limits lifted,
-// the file's own settings changed and the theorems that rest on axioms past those trusted
+// the verdict: whether the check ran out of time or passes, the errors, and the places that a limit stops. Also the
+// lifted limits, the file's own changed settings, and the theorems that rest on axioms past the trusted ones
 EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
 {
     const GuiTool *const tool = &g_cli_validate->tool;

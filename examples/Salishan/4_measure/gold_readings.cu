@@ -61,8 +61,7 @@
 
 #include "record_stages.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../includes/platform/platform_device.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -532,7 +531,7 @@ int program_main(int count, char **arguments)
     sim_check(&job, ok, "the device's sum of each comparison equals the host's");
     if (device_out != NULL)
     {
-        cudaFree(device_out);
+        platform_device_given(device_out, platform_place_g_program_owner);
     }
 
     int bounded = ok;

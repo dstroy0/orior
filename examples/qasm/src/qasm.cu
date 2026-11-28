@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm.cu: the kernels, probabilities and outcomes
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_device_internal.h"
 
@@ -254,13 +255,13 @@ void qasm_space_release(QasmSpace *space)
     }
     else
     {
-        cudaFree(space->state);
-        cudaFree(space->out);
-        cudaFree(space->index);
-        cudaFree(space->pair_rows);
-        cudaFree(space->diagonal_entries);
-        cudaFree(space->phases);
-        cudaFree(space->overflow);
+        platform_device_given(space->state, platform_place_g_program_owner);
+        platform_device_given(space->out, platform_place_g_program_owner);
+        platform_device_given(space->index, platform_place_g_program_owner);
+        platform_device_given(space->pair_rows, platform_place_g_program_owner);
+        platform_device_given(space->diagonal_entries, platform_place_g_program_owner);
+        platform_device_given(space->phases, platform_place_g_program_owner);
+        platform_device_given(space->overflow, platform_place_g_program_owner);
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = space, .bytes = sizeof(*space), .val = 0);
 }
@@ -282,11 +283,9 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
         &space->phases, &space->overflow};
     if (on_host == 0)
     {
-        size_t free_bytes = 0u;
-        size_t total_bytes = 0u;
-        if (!QASM_STATUS_CHECK(cudaMemGetInfo(&free_bytes, &total_bytes), space, error) ||
-            !QASM_CHECK(qasm_device_bytes(circuit) <= (unsigned long long)free_bytes, space, error,
-                        ENGINE_ERROR_RESOURCE))
+        PlatformDeviceFacts facts;
+        if (!QASM_STATUS_CHECK(!platform_device_facts_read(&facts), space, error) ||
+            !QASM_CHECK(qasm_device_bytes(circuit) <= facts.available_bytes, space, error, ENGINE_ERROR_RESOURCE))
         {
             return 0;
         }
@@ -302,8 +301,11 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
                 return 0;
             }
         }
-        else if (!QASM_STATUS_CHECK(cudaMalloc((void **)buffers[at], sizes[at]), buffers[at], error) ||
-                 !QASM_STATUS_CHECK(cudaMemset(*buffers[at], 0, sizes[at]), buffers[at], error))
+        else if (!QASM_STATUS_CHECK(
+                     !platform_device_room_taken(sizes[at], platform_place_g_program_owner, 1, (void **)(buffers[at])),
+                     buffers[at], error) ||
+                 !QASM_STATUS_CHECK(!platform_device_filled(*buffers[at], (unsigned char)(0), sizes[at]), buffers[at],
+                                    error))
         {
             qasm_space_release(space);
             return 0;
@@ -322,9 +324,8 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = space->phases, .src = phases, .bytes = sizeof(phases));
         return 1;
     }
-    if (!QASM_STATUS_CHECK(cudaMemcpy(space->state, one, sizeof(one), cudaMemcpyHostToDevice), space->state, error) ||
-        !QASM_STATUS_CHECK(cudaMemcpy(space->phases, phases, sizeof(phases), cudaMemcpyHostToDevice), space->phases,
-                           error))
+    if (!QASM_STATUS_CHECK(!platform_device_crossed_into(space->state, one, sizeof(one)), space->state, error) ||
+        !QASM_STATUS_CHECK(!platform_device_crossed_into(space->phases, phases, sizeof(phases)), space->phases, error))
     {
         qasm_space_release(space);
         return 0;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_detector_halves.cu: halves
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
 
@@ -85,7 +86,7 @@ extern "C" long noise_halves_volume(const unsigned short *volume, const unsigned
         const unsigned long long needed = (pixels + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
         noise_halves_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, depth, pixels, device_sums);
-        ok = NOISE_DETECTOR_STATUS_CHECK(cudaGetLastError(), device_sums, error) &&
+        ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, sum_bytes), sums, error,
                                   ENGINE_ERROR_RESOURCE);
     }

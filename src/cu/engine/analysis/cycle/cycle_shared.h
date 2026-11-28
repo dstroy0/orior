@@ -13,6 +13,7 @@
 //
 // A kernel stays in the file that launches it. The kernel of a compiled program belongs to its own text (program_unit)
 
+#include "../../../../../includes/platform/platform_device.h"
 #include "cycle.h"
 
 // the CRC that seals a program's block, and the signum that names its program
@@ -25,7 +26,6 @@
 #include "../../../engine/rmc/code_generator.h"
 #include "../../../engine/rmc/codegen_device.h"
 
-#include <cooperative_groups.h>
 #include <cuda_runtime.h>
 // the prototypes of NVRTC and nvJitLink only. The program loads both libraries at run time, and a build links nothing
 // beyond them
@@ -54,9 +54,7 @@
 static_assert(sizeof(unsigned int) == 4u, "cycle: unsigned int must be 32 bits, a limb");
 static_assert(sizeof(unsigned long long) == 8u, "cycle: unsigned long long must be 64 bits, a limb product");
 
-static_assert(cudaSuccess == 0, "the engine reads a CUDA status of 0 as success");
-
-// cudaError_t enumerates non-negative codes below INT_MAX; the status converts to int exactly
+// the status of a call of the platform: 0 for success, and 1 for a refusal
 #define CYCLE_STATUS_CHECK(call_, evacaddr_, error_)                                                                   \
     engine_status_check((int)(call_), ENGINE_MODULE_CYCLE, (unsigned int)__LINE__, (const void *)(evacaddr_), (error_))
 
@@ -94,7 +92,7 @@ struct CycleRecord
     unsigned int out_limbs;
     unsigned int divides;
     unsigned int compiled;
-    cudaKernel_t kernel;
+    void *kernel;
     DeviceRecordStep *device_steps;
     unsigned int *device_error;
     unsigned int *device_tables;
@@ -137,7 +135,7 @@ unsigned long long cycle_environment_microseconds(const char *name, unsigned lon
 // back (cycle_compile_route.cu)
 int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, EngineError *error);
 
-void cycle_program_release(cudaKernel_t kernel);
+void cycle_program_release(void *kernel);
 
 // a program's C source built by the host's compiler and loaded for `record`, 0 where it did not build; a cached host
 // program given back. And a host program run resident on the host (cycle_compile.cu)

@@ -24,8 +24,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #include <stdlib.h>
 
 #define LANE_CHECK_COLUMNS 3u
@@ -770,7 +769,8 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     unsigned int *const host = (unsigned int *)platform_cell_taken(
         (size_t)(checked * out_limbs) * sizeof(unsigned int) + 4u, platform_place_g_program_owner, 0);
     int ok = (device != NULL) && (host != NULL) &&
-             (cudaMalloc((void **)&device_out, words * sizeof(unsigned int)) == cudaSuccess);
+             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&device_out));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const unsigned long long run_start = engine_clock_microseconds();
     if (ok)
@@ -785,7 +785,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
         ok = cycle_record_run(&run) != CYCLE_ERROR;
     }
     const unsigned long long run_end = engine_clock_microseconds();
-    ok = ok && (cudaMemcpy(device, device_out, words * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+    ok = ok && (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
     if (ok)
     {
         const CycleRecordHostRequest run = {&loaded.layout,
@@ -870,7 +870,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     sim_check(results, same, "the places records equal the host reference's word for word");
     sim_check(results, ok && (apart == 0ull),
               "every represented k e-p reads back, correctly rounded, to the stored double");
-    cudaFree(device_out);
+    platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(device, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
     lane_release(&loaded);
@@ -975,7 +975,8 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
     unsigned int *const host =
         (unsigned int *)platform_cell_taken(words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, 0);
     int ok = (device != NULL) && (host != NULL) &&
-             (cudaMalloc((void **)&device_out, words * sizeof(unsigned int)) == cudaSuccess);
+             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&device_out));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     // the lowered lanes are the program's records where they lie: four lanes, two limbs, one double
     const unsigned long long run_start = engine_clock_microseconds();
@@ -1007,7 +1008,7 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
         ok = (sum_limbs <= LANE_CHECK_SUM_LIMBS) && (cycle_record_sum(&every) != CYCLE_ERROR) &&
              (cycle_record_sum(&leading) != CYCLE_ERROR);
     }
-    ok = ok && (cudaMemcpy(device, device_out, words * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+    ok = ok && (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
     const unsigned long long host_start = engine_clock_microseconds();
     if (ok)
     {
@@ -1069,7 +1070,7 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
     sim_check(results, same, "the device's x records equal the host reference's word for word");
     sim_check(results, sums_same, "the device's sum of x equals the host's");
     sim_check(results, ok && (apart == 0ull), "every x equals M 2^(E - E_min) worked out from the stored bits");
-    cudaFree(device_out);
+    platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(device, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
     lane_release(&loaded);
@@ -1110,8 +1111,8 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
     unsigned short *const codes =
         (unsigned short *)platform_cell_taken((size_t)(values * 8ull) + 8u, platform_place_g_program_owner, 0);
     unsigned short *device = NULL;
-    int ok =
-        (plane != NULL) && (codes != NULL) && (cudaMalloc((void **)&device, (size_t)(values * 8ull)) == cudaSuccess);
+    int ok = (plane != NULL) && (codes != NULL) &&
+             (platform_device_room_taken((size_t)(values * 8ull), platform_place_g_program_owner, 1, (void **)&device));
     unsigned long long coded_values = 0ull;
     unsigned long long widest = 0ull;
     unsigned int formed = 0u;
@@ -1137,7 +1138,7 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
             plane[value] = (unsigned short)(unit[value] >> (16u * each));
         }
         const unsigned short *rebuilt = NULL;
-        ok = (cudaMemcpy(device, plane, (size_t)(values * 2ull), cudaMemcpyHostToDevice) == cudaSuccess) &&
+        ok = (platform_device_crossed_into(device, plane, (size_t)(values * 2ull))) &&
              lane_round_trip(results, device, plane, line, &plane_bits[each], &rebuilt, NULL, 0u, 1);
         *coded += plane_bits[each];
     }
@@ -1150,7 +1151,7 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
             plane[value] = forms[value];
         }
         const unsigned short *rebuilt = NULL;
-        ok = (cudaMemcpy(device, plane, (size_t)(values * 2ull), cudaMemcpyHostToDevice) == cudaSuccess) &&
+        ok = (platform_device_crossed_into(device, plane, (size_t)(values * 2ull))) &&
              lane_round_trip(results, device, plane, line, &flag_bits, &rebuilt, NULL, 0u, 1);
         *coded += flag_bits;
     }
@@ -1158,7 +1159,7 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
     {
         const unsigned short *rebuilt = NULL;
         const unsigned long long rows[4] = {1ull, 1ull, coded_values, LANE_CHECK_LANES_PER_VALUE};
-        ok = (cudaMemcpy(device, codes, (size_t)(coded_values * 8ull), cudaMemcpyHostToDevice) == cudaSuccess) &&
+        ok = (platform_device_crossed_into(device, codes, (size_t)(coded_values * 8ull))) &&
              lane_round_trip(results, device, codes, rows, &coded_bits, &rebuilt, NULL, 0u, 1);
         *coded += coded_bits;
     }
@@ -1179,7 +1180,7 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
         mmgr_line_put(&results->line, " per mille, floored");
         lane_line_end(results);
     }
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
     platform_cell_released(plane, platform_place_g_program_owner);
     platform_cell_released(codes, platform_place_g_program_owner);
     return ok;
@@ -1385,12 +1386,15 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
             }
         }
     }
-    ok = ok && (cudaMalloc((void **)&device_out, words * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_bases, (size_t)(base_records * 8ull)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_index, (size_t)(values * 2ull) * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMemcpy(device_bases, base_bytes, (size_t)(base_records * 8ull), cudaMemcpyHostToDevice) == cudaSuccess) &&
-         (cudaMemcpy(device_index, index, (size_t)(values * 2ull) * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-          cudaSuccess);
+    ok = ok &&
+         (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_out)) &&
+         (platform_device_room_taken((size_t)(base_records * 8ull), platform_place_g_program_owner, 1,
+                                     (void **)&device_bases)) &&
+         (platform_device_room_taken((size_t)(values * 2ull) * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_index)) &&
+         (platform_device_crossed_into(device_bases, base_bytes, (size_t)(base_records * 8ull))) &&
+         (platform_device_crossed_into(device_index, index, (size_t)(values * 2ull) * sizeof(unsigned int)));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const unsigned long long run_start = engine_clock_microseconds();
     if (ok)
@@ -1405,7 +1409,7 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         ok = cycle_record_run(&run) != CYCLE_ERROR;
     }
     const unsigned long long run_end = engine_clock_microseconds();
-    ok = ok && (cudaMemcpy(device, device_out, words * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+    ok = ok && (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
     if (ok)
     {
         const CycleRecordHostRequest run = {
@@ -1585,9 +1589,9 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     sim_check(results, ok, "the counts and decimals' planes, forms and retained lanes lift, code, decode and lower");
     platform_cell_released(second, platform_place_g_program_owner);
     platform_cell_released(form, platform_place_g_program_owner);
-    cudaFree(device_out);
-    cudaFree(device_bases);
-    cudaFree(device_index);
+    platform_device_given(device_out, platform_place_g_program_owner);
+    platform_device_given(device_bases, platform_place_g_program_owner);
+    platform_device_given(device_index, platform_place_g_program_owner);
     platform_cell_released(base_bytes, platform_place_g_program_owner);
     platform_cell_released(index, platform_place_g_program_owner);
     platform_cell_released(device, platform_place_g_program_owner);
@@ -1669,9 +1673,9 @@ int program_main(int count, char **arguments)
         lane_line_end(&results);
         sim_check(&results, lane_reading(&results, column), "the column's values sort");
         unsigned short *device_lanes = NULL;
-        const int placed =
-            (cudaMalloc((void **)&device_lanes, (size_t)(lanes * 2ull)) == cudaSuccess) &&
-            (cudaMemcpy(device_lanes, column->bytes, (size_t)(lanes * 2ull), cudaMemcpyHostToDevice) == cudaSuccess);
+        const int placed = (platform_device_room_taken((size_t)(lanes * 2ull), platform_place_g_program_owner, 1,
+                                                       (void **)&device_lanes)) &&
+                           (platform_device_crossed_into(device_lanes, column->bytes, (size_t)(lanes * 2ull)));
         sim_check(&results, placed, "the stored lanes reach the device");
         // the places of each value itself, then, for the intensities, of the decimal it is over each divisor
         unsigned char *places_of[1u + LANE_CHECK_DIVISORS];
@@ -1732,8 +1736,9 @@ int program_main(int count, char **arguments)
         unsigned short *const planes =
             (unsigned short *)platform_cell_taken((size_t)(lanes * 2ull) + 2u, platform_place_g_program_owner, 0);
         unsigned short *device_planes = NULL;
-        int planar =
-            placed && (planes != NULL) && (cudaMalloc((void **)&device_planes, (size_t)(lanes * 2ull)) == cudaSuccess);
+        int planar = placed && (planes != NULL) &&
+                     (platform_device_room_taken((size_t)(lanes * 2ull), platform_place_g_program_owner, 1,
+                                                 (void **)&device_planes));
         const unsigned short *const stored = (const unsigned short *)column->bytes;
         for (unsigned long long value = 0ull; planar && (value < column->values); value += 1ull)
         {
@@ -1742,8 +1747,7 @@ int program_main(int count, char **arguments)
                 planes[(plane * column->values) + value] = stored[(value * LANE_CHECK_LANES_PER_VALUE) + plane];
             }
         }
-        planar = planar &&
-                 (cudaMemcpy(device_planes, planes, (size_t)(lanes * 2ull), cudaMemcpyHostToDevice) == cudaSuccess);
+        planar = planar && (platform_device_crossed_into(device_planes, planes, (size_t)(lanes * 2ull)));
         if (planar)
         {
             const unsigned long long four_rows[4] = {1ull, 1ull, LANE_CHECK_LANES_PER_VALUE, column->values};
@@ -1801,9 +1805,9 @@ int program_main(int count, char **arguments)
             mmgr_line_put(&results.line, " per mille, floored");
             lane_line_end(&results);
         }
-        cudaFree(device_planes);
+        platform_device_given(device_planes, platform_place_g_program_owner);
         platform_cell_released(planes, platform_place_g_program_owner);
-        cudaFree(device_lanes);
+        platform_device_given(device_lanes, platform_place_g_program_owner);
         platform_cell_released(columns[each].bytes, platform_place_g_program_owner);
         platform_cell_released(columns[each].row_start, platform_place_g_program_owner);
     }

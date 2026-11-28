@@ -30,8 +30,7 @@
 #include "tower.h"
 #include "../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdarg.h>
@@ -178,16 +177,15 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int device = 0;
-    cudaDeviceProp properties;
-    if ((cudaGetDevice(&device) != cudaSuccess) || (cudaGetDeviceProperties(&properties, device) != cudaSuccess))
+    PlatformDeviceIdentity properties;
+    if (!platform_device_identity_read(&properties))
     {
         fprintf(stderr, "  tessera: %s: the device did not answer who it is\n", type);
         return 0;
     }
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid.bytes,
-               .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif
@@ -396,9 +394,9 @@ static int knee_period_call(const KneeSeries *series, const unsigned short *volu
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     unsigned short *device_lanes = NULL;
-    int good = (cudaMalloc((void **)&device_lanes, (size_t)voxels * sizeof(unsigned short)) == cudaSuccess) &&
-               (cudaMemcpy(device_lanes, volume, (size_t)voxels * sizeof(unsigned short), cudaMemcpyHostToDevice) ==
-                cudaSuccess);
+    int good = (platform_device_room_taken((size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                           (void **)&device_lanes)) &&
+               (platform_device_crossed_into(device_lanes, volume, (size_t)voxels * sizeof(unsigned short)));
     PeriodRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
     request.device_lanes = device_lanes;
@@ -414,7 +412,7 @@ static int knee_period_call(const KneeSeries *series, const unsigned short *volu
         good = (null_top == NULL) ? (period_draw(&request, draw, call->heights) == 0L) : (period_read(&request) == 0L);
     }
     call->microseconds = knee_now_microseconds() - started;
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     const int released = knee_job_release(type, &job);
     if (!good)
     {
@@ -2021,8 +2019,8 @@ static int knee_rung_cut(const unsigned short *volume, const unsigned int extent
                                                            platform_place_g_program_owner, 0)
                      : NULL;
     ok = ok && (rung->magnitudes != NULL) && (rung->peaks != NULL) && (rung->before != NULL) && (rung->after != NULL) &&
-         (cudaMalloc((void **)&device_magnitudes, ((size_t)rung->count + 1u) * limbs * sizeof(unsigned int)) ==
-          cudaSuccess);
+         (platform_device_room_taken(((size_t)rung->count + 1u) * limbs * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_magnitudes));
     unsigned long long lost = 0ull;
     MaxTreePackRequest pack;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &pack, .bytes = sizeof(pack), .val = 0);
@@ -2032,10 +2030,9 @@ static int knee_rung_cut(const unsigned short *volume, const unsigned int extent
     pack.mismatches = &lost;
     pack.error = error;
     ok = ok && (max_tree_pack(&pack) == found) && (lost == 0ull) &&
-         ((rung->count == 0u) ||
-          (cudaMemcpy(rung->magnitudes, device_magnitudes, (size_t)rung->count * limbs * sizeof(unsigned int),
-                      cudaMemcpyDeviceToHost) == cudaSuccess));
-    cudaFree(device_magnitudes);
+         ((rung->count == 0u) || (platform_device_crossed_out(rung->magnitudes, device_magnitudes,
+                                                              (size_t)rung->count * limbs * sizeof(unsigned int))));
+    platform_device_given(device_magnitudes, platform_place_g_program_owner);
     if ((found >= 0L) && !ok)
     {
         fprintf(stderr, "  rung %u: %u bodies did not pack (%llu bits lost)\n", frame, rung->count, lost);
@@ -2772,9 +2769,12 @@ static int knee_ladder(int argc, char **argv)
                         "[--waiting <seconds>] [--device-bytes <bytes>]\n");
         return 2;
     }
-    size_t device_free = 0u;
-    size_t device_total = 0u;
-    if (cudaMemGetInfo(&device_free, &device_total) != cudaSuccess)
+    PlatformDeviceFacts facts;
+    const int known = platform_device_facts_read(&facts);
+    // the free bytes and all the bytes of the pool of the device
+    const size_t device_free = (known != 0) ? (size_t)facts.available_bytes : 0u;
+    const size_t device_total = (known != 0) ? (size_t)facts.pool_bytes : 0u;
+    if (known == 0)
     {
         fprintf(stderr, "  the device did not report its memory\n");
         return 1;
@@ -2955,9 +2955,7 @@ int program_main(int argc, char **argv)
         SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 #endif
         setvbuf(stdout, NULL, _IONBF, 0u);
-        int device = 0;
-        if ((cudaGetDevice(&device) != cudaSuccess) || (cudaSetDevice(device) != cudaSuccess) ||
-            (cudaFree(0) != cudaSuccess))
+        if (!platform_device_storage_taken())
         {
             fprintf(stderr, "  the device's context was not made\n");
             return 1;
@@ -2971,9 +2969,7 @@ int program_main(int argc, char **argv)
         SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 #endif
         setvbuf(stdout, NULL, _IONBF, 0u);
-        int device = 0;
-        if ((cudaGetDevice(&device) != cudaSuccess) || (cudaSetDevice(device) != cudaSuccess) ||
-            (cudaFree(0) != cudaSuccess))
+        if (!platform_device_storage_taken())
         {
             fprintf(stderr, "  the device's context was not made\n");
             return 1;
@@ -2987,9 +2983,7 @@ int program_main(int argc, char **argv)
         SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 #endif
         setvbuf(stdout, NULL, _IONBF, 0u);
-        int device = 0;
-        if ((cudaGetDevice(&device) != cudaSuccess) || (cudaSetDevice(device) != cudaSuccess) ||
-            (cudaFree(0) != cudaSuccess))
+        if (!platform_device_storage_taken())
         {
             fprintf(stderr, "  the device's context was not made\n");
             return 1;
@@ -3003,9 +2997,7 @@ int program_main(int argc, char **argv)
         SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 #endif
         setvbuf(stdout, NULL, _IONBF, 0u);
-        int device = 0;
-        if ((cudaGetDevice(&device) != cudaSuccess) || (cudaSetDevice(device) != cudaSuccess) ||
-            (cudaFree(0) != cudaSuccess))
+        if (!platform_device_storage_taken())
         {
             fprintf(stderr, "  the device's context was not made\n");
             return 1;
@@ -3045,9 +3037,7 @@ int program_main(int argc, char **argv)
 
     // the run makes the device's context before it requests the first job. Its bytes are in what submit measures, and
     // no job's peak carries them
-    int device = 0;
-    if ((cudaGetDevice(&device) != cudaSuccess) || (cudaSetDevice(device) != cudaSuccess) ||
-        (cudaFree(0) != cudaSuccess))
+    if (!platform_device_storage_taken())
     {
         fprintf(stderr, "  the device's context was not made\n");
         return 1;

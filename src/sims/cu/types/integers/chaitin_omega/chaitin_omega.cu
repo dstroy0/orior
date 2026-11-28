@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega.cu: the kernel, the ledger and the device run
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "chaitin_omega_internal.h"
 
@@ -317,17 +318,16 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
     const unsigned int steps = (counts->steps < OMEGA_DEVICE_STEPS) ? counts->steps : OMEGA_DEVICE_STEPS;
     const unsigned int tokens = (counts->tokens < OMEGA_DEVICE_TOKENS) ? counts->tokens : OMEGA_DEVICE_TOKENS;
     const unsigned int token_capacity = 2u * tokens;
-    cudaDeviceProp properties;
-    int ok = sim_status_check(results, cudaGetDeviceProperties(&properties, 0), "device: properties");
-    size_t free_bytes = 0u;
-    size_t total_bytes = 0u;
-    ok = ok && sim_status_check(results, cudaMemGetInfo(&free_bytes, &total_bytes), "device: memory");
+    PlatformDeviceFacts facts;
+    int ok = sim_status_check(results, !platform_device_facts_read(&facts), "device: facts");
     if (ok == 0)
     {
         return 0;
     }
+    // the free bytes of the pool of the device
+    const size_t free_bytes = (size_t)facts.available_bytes;
     const size_t buffers_bytes = omega_buffers_bytes(tokens, token_capacity);
-    size_t blocks = ((size_t)properties.multiProcessorCount * OMEGA_THREADS_PER_SM) / OMEGA_BLOCK;
+    size_t blocks = ((size_t)facts.processors * OMEGA_THREADS_PER_SM) / OMEGA_BLOCK;
     while ((blocks > 1u) && ((blocks * OMEGA_BLOCK * buffers_bytes) > (free_bytes / 2u)))
     {
         blocks -= 1u;
@@ -337,19 +337,28 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
     unsigned long long *hand = NULL;
     unsigned long long *device_counts = NULL;
     OmegaBatch *batch = NULL;
-    cudaEvent_t launched = NULL;
-    cudaEvent_t finished = NULL;
-    ok = sim_status_check(results, cudaMalloc((void **)&device_counts, sizeof(counts->count)), "device: counts");
+    // the clock of the platform at the launch of a batch and at its end
+    unsigned long long launched_ns = 0ULL;
+    unsigned long long finished_ns = 0ULL;
+    ok = sim_status_check(
+        results,
+        !platform_device_room_taken(sizeof(counts->count), platform_place_g_program_owner, 1, (void **)&device_counts),
+        "device: counts");
+    ok = ok &&
+         sim_status_check(results, !platform_device_crossed_into(device_counts, counts->count, sizeof(counts->count)),
+                          "device: counts");
     ok = ok && sim_status_check(results,
-                                cudaMemcpy(device_counts, counts->count, sizeof(counts->count), cudaMemcpyHostToDevice),
-                                "device: counts");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&scratch, blocks * OMEGA_BLOCK * buffers_bytes),
+                                !platform_device_room_taken(blocks * OMEGA_BLOCK * buffers_bytes,
+                                                            platform_place_g_program_owner, 1, (void **)&scratch),
                                 "device: buffers");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&hand, OMEGA_BATCH_MAX * sizeof(unsigned long long)),
+    ok = ok && sim_status_check(results,
+                                !platform_device_room_taken(OMEGA_BATCH_MAX * sizeof(unsigned long long),
+                                                            platform_place_g_program_owner, 1, (void **)&hand),
                                 "device: hand");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&batch, sizeof(OmegaBatch)), "device: batch");
-    ok = ok && sim_status_check(results, cudaEventCreate(&launched), "device: event");
-    ok = ok && sim_status_check(results, cudaEventCreate(&finished), "device: event");
+    ok = ok && sim_status_check(
+                   results,
+                   !platform_device_room_taken(sizeof(OmegaBatch), platform_place_g_program_owner, 1, (void **)&batch),
+                   "device: batch");
     // the state of each worker that settles the passed back terms, its tables at the room of the token budget
     OmegaHandWorker *const states = (OmegaHandWorker *)omega_taken(workers, sizeof(OmegaHandWorker), 1);
     const size_t room = omega_rewrite_room(counts->tokens);
@@ -393,25 +402,24 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
             while ((ok != 0) && (from < job_end))
             {
                 const unsigned long long take = ((job_end - from) < size) ? (job_end - from) : size;
-                ok = sim_status_check(results, cudaMemset(batch, 0, sizeof(OmegaBatch)), "device: open");
-                ok = ok && sim_status_check(results, cudaEventRecord(launched), "device: event");
+                ok = sim_status_check(results, !platform_device_filled(batch, (unsigned char)(0), sizeof(OmegaBatch)),
+                                      "device: open");
+                launched_ns = platform_clock_ns();
                 omega_kernel<<<(unsigned int)blocks, OMEGA_BLOCK>>>(
                     batch, device_counts, length, from, take, steps, tokens, steps < counts->steps,
                     tokens < counts->tokens, token_capacity, scratch, hand);
-                ok = ok && sim_status_check(results, cudaGetLastError(), "device: launch");
-                ok = ok && sim_status_check(results, cudaEventRecord(finished), "device: event");
+                ok = ok && sim_status_check(results, !platform_device_waited(), "device: launch");
+                finished_ns = platform_clock_ns();
                 omega_hand_settle(counts, stored_length, stored_from, stored_hand, stored_passed, workers, states,
                                   &job);
                 omega_given(stored_hand);
                 stored_hand = NULL;
                 stored_passed = 0ULL;
-                ok = ok && sim_status_check(results, cudaEventSynchronize(finished), "device: run");
+                ok = ok && sim_status_check(results, !platform_device_waited(), "device: run");
                 OmegaBatch result;
-                ok = ok && sim_status_check(results, cudaMemcpy(&result, batch, sizeof(result), cudaMemcpyDeviceToHost),
+                ok = ok && sim_status_check(results, !platform_device_crossed_out(&result, batch, sizeof(result)),
                                             "device: batch read");
-                float milliseconds = 0.0f;
-                ok = ok && sim_status_check(results, cudaEventElapsedTime(&milliseconds, launched, finished),
-                                            "device: event");
+                const float milliseconds = (float)((double)(finished_ns - launched_ns) / 1.0e6);
                 if (ok == 0)
                 {
                     break;
@@ -419,10 +427,10 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
                 stored_passed = result.passed;
                 stored_hand = (unsigned long long *)omega_taken(stored_passed, sizeof(unsigned long long), 1);
                 ok = (result.passed == 0ULL) ||
-                     sim_status_check(results,
-                                      cudaMemcpy(stored_hand, hand, result.passed * sizeof(unsigned long long),
-                                                 cudaMemcpyDeviceToHost),
-                                      "device: hand read");
+                     sim_status_check(
+                         results,
+                         !platform_device_crossed_out(stored_hand, hand, result.passed * sizeof(unsigned long long)),
+                         "device: hand read");
                 stored_length = length;
                 stored_from = from;
                 job.fate[OMEGA_HALTS][length] += result.halts;
@@ -466,12 +474,10 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
             *jobs_run += 1ULL;
         }
     }
-    (void)cudaEventDestroy(finished);
-    (void)cudaEventDestroy(launched);
-    (void)cudaFree(batch);
-    (void)cudaFree(hand);
-    (void)cudaFree(scratch);
-    (void)cudaFree(device_counts);
+    platform_device_given(batch, platform_place_g_program_owner);
+    platform_device_given(hand, platform_place_g_program_owner);
+    platform_device_given(scratch, platform_place_g_program_owner);
+    platform_device_given(device_counts, platform_place_g_program_owner);
     for (unsigned int worker = workers; worker > 0u; worker -= 1u)
     {
         omega_rewrite_given(&states[worker - 1u].rewrite);

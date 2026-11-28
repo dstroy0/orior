@@ -6,8 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "unit_sweep.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #define UNIT_SWEEP_THREADS 256u
 
 #define UNIT_SWEEP_SHARED_BYTES_MAX 49152u
@@ -17,9 +16,9 @@
 static_assert((sizeof(unsigned short) * 8u) == UNIT_SWEEP_INPUT_BITS,
               "unit_sweep: UNIT_SWEEP_INPUT_BITS must equal the bits of an unsigned short input voxel");
 
-static_assert(cudaSuccess == 0, "the engine reads a CUDA status of 0 as success");
+static_assert(0 == 0, "the engine reads a CUDA status of 0 as success");
 
-// cudaError_t enumerates non-negative codes below INT_MAX: the status converts to int exactly
+// the status of a call of the platform: 0 for success, and 1 for a refusal
 #define UNIT_SWEEP_STATUS_CHECK(call_, evacaddr_, error_)                                                              \
     engine_status_check((int)(call_), ENGINE_MODULE_UNIT_SWEEP, (unsigned int)__LINE__, (const void *)(evacaddr_),     \
                         (error_))
@@ -442,7 +441,7 @@ static int unit_sweep_combs(unsigned int *planes, const UnitSweepExtent *extent,
             // The check above holds lines at or below 2^31 - 1. It narrows to the unsigned int grid size exactly
             unit_sweep_comb_kernel<<<(unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes>>>(
                 planes, *extent, axis, limbs, taps, spacing, input_bits, growth);
-            ok = UNIT_SWEEP_STATUS_CHECK(cudaGetLastError(), planes, error);
+            ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), planes, error);
         }
     }
     return ok;
@@ -476,7 +475,7 @@ static int unit_sweep_axes(unsigned int *planes, const UnitSweepExtent *extent, 
             // The check above holds lines at or below 2^31 - 1. It narrows to the unsigned int grid size exactly
             unit_sweep_axis_kernel<<<(unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes>>>(
                 planes, *extent, axis, limbs, steps, half, input_bits);
-            ok = UNIT_SWEEP_STATUS_CHECK(cudaGetLastError(), planes, error);
+            ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), planes, error);
         }
     }
     return ok;
@@ -510,7 +509,7 @@ static int unit_sweep_spaced(unsigned int *planes, const UnitSweepExtent *extent
                 // The check above holds lines at or below 2^31 - 1. It narrows to the unsigned int grid size exactly
                 unit_sweep_spaced_kernel<<<(unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes>>>(
                     planes, *extent, axis, limbs, pairs, 1u << spacing, input_bits);
-                ok = UNIT_SWEEP_STATUS_CHECK(cudaGetLastError(), planes, error);
+                ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), planes, error);
             }
         }
     }
@@ -532,7 +531,7 @@ static int unit_sweep_planes_load(const UnitSweepRequest *request, const UnitSwe
         unit_sweep_planes_load_kernel<<<blocks, UNIT_SWEEP_THREADS>>>(request->device_planes, input_limbs, top_mask,
                                                                       extent->voxels, narrow_limbs, narrow_planes,
                                                                       device_over_width);
-        ok = UNIT_SWEEP_STATUS_CHECK(cudaGetLastError(), narrow_planes, error);
+        ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), narrow_planes, error);
     }
     ok = ok && UNIT_SWEEP_CHECK(tessera_job_crossed_out(&over_width, device_over_width, sizeof(unsigned int)),
                                 device_over_width, error, ENGINE_ERROR_RESOURCE);
@@ -660,7 +659,7 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
     {
         unit_sweep_load_kernel<<<blocks, UNIT_SWEEP_THREADS>>>(request->device_volume, extent.voxels, narrow_limbs,
                                                                narrow_planes);
-        ok = UNIT_SWEEP_STATUS_CHECK(cudaGetLastError(), narrow_planes, error);
+        ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), narrow_planes, error);
     }
     ok = ok && ((planes_given == 0) ||
                 unit_sweep_planes_load(request, &extent, narrow_limbs, blocks, narrow_planes, &cells, error));
@@ -678,7 +677,7 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
     {
         unit_sweep_widen_kernel<<<blocks, UNIT_SWEEP_THREADS>>>(narrow_planes, narrow_limbs, extent.voxels, wide_limbs,
                                                                 wide_planes);
-        ok = UNIT_SWEEP_STATUS_CHECK(cudaGetLastError(), wide_planes, error);
+        ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), wide_planes, error);
     }
     ok = ok && unit_sweep_axes(wide_planes, &extent, wide_limbs, background_pairs, narrow_bits, 0, error);
     unsigned int background_paired_bits = narrow_bits;
@@ -696,7 +695,7 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
         unit_sweep_residual_kernel<<<blocks, UNIT_SWEEP_THREADS>>>(narrow_planes, narrow_limbs, wide_planes, wide_limbs,
                                                                    extent.voxels, gain, request->limbs,
                                                                    request->device_out);
-        ok = UNIT_SWEEP_STATUS_CHECK(cudaGetLastError(), request->device_out, error);
+        ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), request->device_out, error);
     }
     tessera_job_cells_given(&cells);
     return (ok != 0) ? 0L : UNIT_SWEEP_ERROR;
@@ -727,7 +726,7 @@ extern "C" long unit_sweep_lanes_compare(const UnitSweepComparison *comparison)
         unit_sweep_compare_kernel<<<(unsigned int)((comparison->lanes + UNIT_SWEEP_THREADS - 1u) / UNIT_SWEEP_THREADS),
                                     UNIT_SWEEP_THREADS>>>(comparison->device_left, comparison->device_right,
                                                           comparison->lanes, comparison->limbs, device_disagreements);
-        ok = UNIT_SWEEP_STATUS_CHECK(cudaGetLastError(), device_disagreements, error);
+        ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), device_disagreements, error);
     }
     ok = ok && UNIT_SWEEP_CHECK(
                    tessera_job_crossed_out(comparison->disagreements, device_disagreements, sizeof(unsigned long long)),

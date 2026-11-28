@@ -240,7 +240,7 @@ template <unsigned int WIDE> __global__ static void cycle_kernel(CycleLaunch lau
     {
         if (sweep > launch.sweep_first)
         {
-            cooperative_groups::this_grid().sync();
+            platform_device_grid_synced();
         }
         if (first >= launch.total)
         {

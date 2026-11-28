@@ -51,7 +51,7 @@ static __device__ void compression_job_scratch_given(void)
 // the stream at the bits of the scan. Each run adds its base, and the grid writes the stream.
 //
 // Each step reads what the step before it wrote, after a sync of the grid
-__device__ int compression_encode_staged(const void *job_record, const cooperative_groups::grid_group &grid)
+__device__ int compression_encode_staged(const void *job_record, const PlatformDeviceGrid &grid)
 {
     // Explicit cast reads the record of the stage as the encode that crossed into it
     const CompressionEncodeJob *const job = (const CompressionEncodeJob *)job_record;
@@ -147,7 +147,7 @@ __device__ int compression_encode_staged(const void *job_record, const cooperati
 
 __global__ void compression_encode_job_kernel(const void *job)
 {
-    cooperative_groups::grid_group grid = cooperative_groups::this_grid();
+    const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)compression_encode_staged(job, grid);
 }
 
@@ -236,7 +236,9 @@ extern "C" long compression_encode_job(const CompressionEncodeJobRequest *reques
     // Explicit cast gives the address of the record of the stage as the one argument of the kernel
     void *args[1] = {(void *)&job_cell};
     ok = ok &&
-         COMPRESSION_CHECK(tessera_job_ran((const void *)compression_encode_job_kernel, COMPRESSION_THREADS, args),
+         COMPRESSION_CHECK(platform_device_job_ran([&](unsigned int blocks) {
+                               compression_encode_job_kernel<<<blocks, COMPRESSION_THREADS>>>(job_cell);
+                           }),
                            request, request->error, ENGINE_ERROR_RESOURCE) &&
          compression_encode_stage_agreed(request, &stage, &cells);
     tessera_job_cells_given(&cells);
@@ -255,7 +257,7 @@ struct CompressionDecodeJob
 };
 
 // The decode: one step, each chunk read from its offset, then a sync of the grid
-__device__ int compression_decode_staged(const void *job_record, const cooperative_groups::grid_group &grid)
+__device__ int compression_decode_staged(const void *job_record, const PlatformDeviceGrid &grid)
 {
     // Explicit cast reads the record of the stage as the decode that crossed into it
     const CompressionDecodeJob *const job = (const CompressionDecodeJob *)job_record;
@@ -267,7 +269,7 @@ __device__ int compression_decode_staged(const void *job_record, const cooperati
 
 __global__ void compression_decode_job_kernel(const void *job)
 {
-    cooperative_groups::grid_group grid = cooperative_groups::this_grid();
+    const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)compression_decode_staged(job, grid);
 }
 
@@ -346,10 +348,10 @@ extern "C" long compression_decode_job(const CompressionDecodeJobRequest *reques
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
     int ok = compression_decode_stage_crossed(request, NULL, &cells, &stage);
     const void *job_cell = stage.job;
-    // Explicit cast gives the address of the record of the stage as the one argument of the kernel
-    void *args[1] = {(void *)&job_cell};
     ok = ok &&
-         COMPRESSION_CHECK(tessera_job_ran((const void *)compression_decode_job_kernel, COMPRESSION_THREADS, args),
+         COMPRESSION_CHECK(platform_device_job_ran([&](unsigned int blocks) {
+                               compression_decode_job_kernel<<<blocks, COMPRESSION_THREADS>>>(job_cell);
+                           }),
                            request, request->error, ENGINE_ERROR_RESOURCE) &&
          compression_decode_stage_agreed(request, &stage);
     tessera_job_cells_given(&cells);

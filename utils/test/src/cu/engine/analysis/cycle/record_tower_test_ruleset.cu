@@ -525,7 +525,9 @@ int program_main(int count, char **arguments)
         max = (lanes > max) ? lanes : max;
     }
     unsigned short *device_volume = NULL;
-    ok = ok && sim_status_check(&results, cudaMalloc((void **)&device_volume, (size_t)max * sizeof(unsigned short)),
+    ok = ok && sim_status_check(&results,
+                                !platform_device_room_taken((size_t)max * sizeof(unsigned short),
+                                                            platform_place_g_program_owner, 1, (void **)&device_volume),
                                 "the kernels' volume");
     // a sweep whose frame passes the stack limit grows it, and the local memory that reserves is reserved until the
     // limit is set back. Cycle sets it back once each sweep ends. The limit after every block is the limit before them.
@@ -534,16 +536,16 @@ int program_main(int count, char **arguments)
     const int pooled = (ok != 0) && (platform_device_storage_taken() != 0);
     sim_check(&results, pooled, "the pool of the device takes its memory");
     ok = ok && pooled;
-    size_t stack_before = 0u;
-    ok = ok &&
-         sim_status_check(&results, cudaDeviceGetLimit(&stack_before, cudaLimitStackSize), "the stack limit, before");
+    PlatformDeviceFacts before;
+    ok = ok && sim_status_check(&results, !platform_device_facts_read(&before), "the stack limit, before");
+    const size_t stack_before = (size_t)before.stack_bytes;
     for (unsigned int block = 0u; (ok != 0) && (block < TOWER_TEST_BLOCKS); block += 1u)
     {
         tower_test_block(&results, s_tower_test_extent[block], device_volume);
     }
-    size_t stack_after = 0u;
-    ok = ok &&
-         sim_status_check(&results, cudaDeviceGetLimit(&stack_after, cudaLimitStackSize), "the stack limit, after");
+    PlatformDeviceFacts after;
+    ok = ok && sim_status_check(&results, !platform_device_facts_read(&after), "the stack limit, after");
+    const size_t stack_after = (size_t)after.stack_bytes;
     sim_check(&results, (ok != 0) && (stack_after == stack_before),
               "every sweep gives its stack back: the limit after the blocks is the limit before them");
     mmgr_line_put(&results.line, "  the stack limit: ");
@@ -553,6 +555,6 @@ int program_main(int count, char **arguments)
     mmgr_line_put(&results.line, " after them\n");
     sim_flush(&results);
     tower_test_errors(&results);
-    cudaFree(device_volume);
+    platform_device_given(device_volume, platform_place_g_program_owner);
     return sim_close(&results, "record tower test");
 }

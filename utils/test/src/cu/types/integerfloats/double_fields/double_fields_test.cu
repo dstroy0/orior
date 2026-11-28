@@ -8,15 +8,15 @@
 // and drawn words; a merge's request carries words past every mask: the masking is tested as well. The test is
 // one job on the device's tessera daemon.
 #include "../../../../../../../includes/exact_types/integerfloats/double_fields/double_fields.h"
+#include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "codegen_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <cuda_runtime.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -199,19 +199,19 @@ int program_main(int count, char **arguments)
     unsigned int *device_out = NULL;
     const size_t out_bytes = (size_t)DOUBLE_FIELDS_TEST_LANES * out_limbs * sizeof(unsigned int);
     ok = ok &&
-         (cudaMalloc((void **)&device_bits, (size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int)) ==
-          cudaSuccess) &&
-         (cudaMalloc((void **)&device_merges, (size_t)DOUBLE_FIELDS_TEST_LANES * 4u * sizeof(unsigned int)) ==
-          cudaSuccess) &&
-         (cudaMalloc((void **)&device_index, (size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int)) ==
-          cudaSuccess) &&
-         (cudaMalloc((void **)&device_out, out_bytes) == cudaSuccess) &&
-         (cudaMemcpy(device_bits, bits, (size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess) &&
-         (cudaMemcpy(device_merges, merges, (size_t)DOUBLE_FIELDS_TEST_LANES * 4u * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess) &&
-         (cudaMemcpy(device_index, index, (size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess);
+         (platform_device_room_taken((size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_bits)) &&
+         (platform_device_room_taken((size_t)DOUBLE_FIELDS_TEST_LANES * 4u * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_merges)) &&
+         (platform_device_room_taken((size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_index)) &&
+         (platform_device_room_taken(out_bytes, platform_place_g_program_owner, 1, (void **)&device_out)) &&
+         (platform_device_crossed_into(device_bits, bits,
+                                       (size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int))) &&
+         (platform_device_crossed_into(device_merges, merges,
+                                       (size_t)DOUBLE_FIELDS_TEST_LANES * 4u * sizeof(unsigned int))) &&
+         (platform_device_crossed_into(device_index, index,
+                                       (size_t)DOUBLE_FIELDS_TEST_LANES * 2u * sizeof(unsigned int)));
     if (ok)
     {
         const CycleRecordRunRequest run = {record,
@@ -222,7 +222,7 @@ int program_main(int count, char **arguments)
                                            device_out,
                                            &error};
         ok = (cycle_record_run(&run) == (long)DOUBLE_FIELDS_TEST_LANES) &&
-             (cudaMemcpy(device_answer, device_out, out_bytes, cudaMemcpyDeviceToHost) == cudaSuccess);
+             (platform_device_crossed_out(device_answer, device_out, out_bytes));
     }
     double_fields_test_check(&results, ok, "the ribosome sweeps on the device");
     const CycleRecordHostRequest host = {
@@ -263,10 +263,10 @@ int program_main(int count, char **arguments)
         double_fields_test_check(&results, host_ran && (wrong[output] == 0ull), what);
     }
 
-    cudaFree(device_bits);
-    cudaFree(device_merges);
-    cudaFree(device_index);
-    cudaFree(device_out);
+    platform_device_given(device_bits, platform_place_g_program_owner);
+    platform_device_given(device_merges, platform_place_g_program_owner);
+    platform_device_given(device_index, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(bits, platform_place_g_program_owner);
     platform_cell_released(merges, platform_place_g_program_owner);
     platform_cell_released(index, platform_place_g_program_owner);

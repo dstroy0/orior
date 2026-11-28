@@ -29,8 +29,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include <stdlib.h>
 
 #define EDOUBLE_TEST_LINE 8192ull
@@ -240,17 +239,19 @@ static int edouble_run(EdoubleResults *results, ExactRecordProgram *program, con
                                                 &error};
         ok = cycle_record_run_host(&request) != CYCLE_ERROR;
     }
-    ok = ok && (cudaMalloc((void **)&device_atoms, EDOUBLE_TEST_LANES * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_out, words * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMemcpy(device_atoms, s_atoms, EDOUBLE_TEST_LANES * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-          cudaSuccess);
+    ok = ok &&
+         (platform_device_room_taken(EDOUBLE_TEST_LANES * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_atoms)) &&
+         (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_out)) &&
+         (platform_device_crossed_into(device_atoms, s_atoms, EDOUBLE_TEST_LANES * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {loaded.record, {device_atoms, NULL, NULL}, {EDOUBLE_TEST_LANES, 0ull, 0ull},
                                            NULL,          EDOUBLE_TEST_LANES,         device_out,
                                            &error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
-             (cudaMemcpy(device, device_out, words * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+             (platform_device_crossed_out(device, device_out, words * sizeof(unsigned int)));
     }
     const int same = (ok != 0) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host, .other = device,
                                               .bytes = words * sizeof(unsigned int)) == 0);
@@ -263,8 +264,8 @@ static int edouble_run(EdoubleResults *results, ExactRecordProgram *program, con
                        &s_read[((size_t)lane * output_count) + out]);
         }
     }
-    cudaFree(device_atoms);
-    cudaFree(device_out);
+    platform_device_given(device_atoms, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
     platform_cell_released(device, platform_place_g_program_owner);
     cycle_record_release(loaded.record);

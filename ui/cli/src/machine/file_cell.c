@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// file_cell.c: a file's bytes read straight into one cell a caller's owner holds, whole or a piece, so every read of
-// them, the word a walk loads over a text's last bytes included, stays in the pool the cellblock bounds
+// file_cell.c: a file's bytes read straight into one cell that a caller's owner holds, whole or a piece. Thus every
+// read of them stays in the pool that the cellblock bounds. That includes the word that a walk loads over a text's last
+// bytes
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
@@ -25,7 +26,7 @@ unsigned char *cli_file_piece_alloc(const CliPathCtx *args)
         *size = 0ULL;
         return NULL;
     }
-    // a take is not zeroed, and the slack after the bytes read is
+    // the call does not zero a take, and it zeroes the slack after the read bytes
     memor.set(&(MemoriaCfg){.dst = cell + *size, .val = 0, .bytes = CLI_FILE_SLACK});
     return cell;
 }
@@ -56,15 +57,16 @@ unsigned char *cli_file_alloc_utf8(const CliPathCtx *args)
     return bytes;
 }
 
-// A walk summing the bytes of every file under a folder: the path walked, sized for CLI_PATH_MAX_LEN, and the sum
+// A walk that sums the bytes of every file under a folder: the path walked, sized for CLI_PATH_MAX_LEN, and the sum
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];
     unsigned long long bytes;
 } CliTreeBytes;
 
-// the folders a walk does not go into: version control's own, and those the tree's git ignores as a rule, cargo's
-// target, the build folder and node_modules; the walk runs before the pool is, and it cannot query git itself
+// the folders that a walk does not go into. That is version control's own, and those that the tree's git ignores as a
+// rule: cargo's target, the build folder and node_modules. The walk runs before the pool does, and it cannot query git
+// itself
 static const char *const s_tree_skipped[4] = {".git", "target", "build", "node_modules"};
 
 static void tree_bytes_each(const CliEachNameIsFolderCfg *args)

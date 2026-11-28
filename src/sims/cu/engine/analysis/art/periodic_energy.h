@@ -3,6 +3,7 @@
 #ifndef PERIODIC_ENERGY_H
 #define PERIODIC_ENERGY_H
 
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
@@ -58,26 +59,30 @@ static inline int energy_phase_sums(SimResults *results, const long long *values
     const unsigned long long phase_count = energy_phase_base(range + 1ULL);
     long long *device_values = NULL;
     long long *device_sums = NULL;
-    int ok =
-        sim_status_check(results, cudaMalloc((void **)&device_values, length * sizeof(long long)), "energy: values");
-    ok = ok &&
-         sim_status_check(results, cudaMalloc((void **)&device_sums, phase_count * sizeof(long long)), "energy: sums");
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken(length * sizeof(long long), platform_place_g_program_owner, 1,
+                                                          (void **)&device_values),
+                              "energy: values");
     ok = ok && sim_status_check(results,
-                                cudaMemcpy(device_values, values, length * sizeof(long long), cudaMemcpyHostToDevice),
-                                "energy: upload");
+                                !platform_device_room_taken(phase_count * sizeof(long long),
+                                                            platform_place_g_program_owner, 1, (void **)&device_sums),
+                                "energy: sums");
+    ok = ok &&
+         sim_status_check(results, !platform_device_crossed_into(device_values, values, length * sizeof(long long)),
+                          "energy: upload");
     if (ok)
     {
         // the phase count is below 2^31 for every range here
         const unsigned int blocks = (unsigned int)sim_launch_blocks(phase_count, ENERGY_THREADS);
         energy_phase_kernel<<<blocks, (unsigned int)ENERGY_THREADS>>>(device_values, length, range, device_sums);
-        ok = sim_status_check(results, cudaGetLastError(), "energy: launch");
-        ok = ok && sim_status_check(results, cudaDeviceSynchronize(), "energy: run");
+        ok = sim_status_check(results, !platform_device_waited(), "energy: launch");
+        ok = ok && sim_status_check(results, !platform_device_waited(), "energy: run");
     }
-    ok = ok && sim_status_check(results,
-                                cudaMemcpy(sums, device_sums, phase_count * sizeof(long long), cudaMemcpyDeviceToHost),
-                                "energy: sums read");
-    cudaFree(device_sums);
-    cudaFree(device_values);
+    ok = ok &&
+         sim_status_check(results, !platform_device_crossed_out(sums, device_sums, phase_count * sizeof(long long)),
+                          "energy: sums read");
+    platform_device_given(device_sums, platform_place_g_program_owner);
+    platform_device_given(device_values, platform_place_g_program_owner);
     return ok;
 }
 
@@ -317,35 +322,41 @@ static inline int energy_welford(SimResults *results, const long long *values, u
     long long *device_values = NULL;
     long long *device_numerators = NULL;
     unsigned long long *device_denominators = NULL;
-    int ok =
-        sim_status_check(results, cudaMalloc((void **)&device_values, length * sizeof(long long)), "welford: values");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&device_numerators, period * sizeof(long long)),
-                                "welford: means");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&device_denominators, period * sizeof(unsigned long long)),
-                                "welford: means");
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken(length * sizeof(long long), platform_place_g_program_owner, 1,
+                                                          (void **)&device_values),
+                              "welford: values");
     ok = ok && sim_status_check(results,
-                                cudaMemcpy(device_values, values, length * sizeof(long long), cudaMemcpyHostToDevice),
-                                "welford: upload");
+                                !platform_device_room_taken(period * sizeof(long long), platform_place_g_program_owner,
+                                                            1, (void **)&device_numerators),
+                                "welford: means");
+    ok = ok &&
+         sim_status_check(results,
+                          !platform_device_room_taken(period * sizeof(unsigned long long),
+                                                      platform_place_g_program_owner, 1, (void **)&device_denominators),
+                          "welford: means");
+    ok = ok &&
+         sim_status_check(results, !platform_device_crossed_into(device_values, values, length * sizeof(long long)),
+                          "welford: upload");
     if (ok)
     {
         // a period is far below 2^31
         const unsigned int blocks = (unsigned int)sim_launch_blocks(period, ENERGY_THREADS);
         energy_welford_kernel<<<blocks, (unsigned int)ENERGY_THREADS>>>(device_values, length, period,
                                                                         device_numerators, device_denominators);
-        ok = sim_status_check(results, cudaGetLastError(), "welford: launch");
-        ok = ok && sim_status_check(results, cudaDeviceSynchronize(), "welford: run");
+        ok = sim_status_check(results, !platform_device_waited(), "welford: launch");
+        ok = ok && sim_status_check(results, !platform_device_waited(), "welford: run");
     }
-    ok = ok &&
-         sim_status_check(results,
-                          cudaMemcpy(numerators, device_numerators, period * sizeof(long long), cudaMemcpyDeviceToHost),
-                          "welford: read");
     ok = ok && sim_status_check(results,
-                                cudaMemcpy(denominators, device_denominators, period * sizeof(unsigned long long),
-                                           cudaMemcpyDeviceToHost),
+                                !platform_device_crossed_out(numerators, device_numerators, period * sizeof(long long)),
                                 "welford: read");
-    cudaFree(device_denominators);
-    cudaFree(device_numerators);
-    cudaFree(device_values);
+    ok = ok && sim_status_check(
+                   results,
+                   !platform_device_crossed_out(denominators, device_denominators, period * sizeof(unsigned long long)),
+                   "welford: read");
+    platform_device_given(device_denominators, platform_place_g_program_owner);
+    platform_device_given(device_numerators, platform_place_g_program_owner);
+    platform_device_given(device_values, platform_place_g_program_owner);
     return ok;
 }
 

@@ -91,8 +91,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 // the bytes of the text of a check at max
 #define SCALED_CHECK_BYTES 128u
 
@@ -1372,8 +1371,9 @@ static unsigned int *scaled_upload(const unsigned int *values, unsigned long lon
     {
         return NULL;
     }
-    *ok = (cudaMalloc((void **)&out, count * sizeof(unsigned int)) == cudaSuccess) &&
-          (cudaMemcpy(out, values, count * sizeof(unsigned int), cudaMemcpyHostToDevice) == cudaSuccess);
+    *ok =
+        (platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1, (void **)&out)) &&
+        (platform_device_crossed_into(out, values, count * sizeof(unsigned int)));
     return out;
 }
 
@@ -1414,7 +1414,8 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
     }
     unsigned int *const device_index = scaled_upload(stage->index, stage->index_count, &ok);
     unsigned int *device_out = NULL;
-    ok = ok && (cudaMalloc((void **)&device_out, lanes * out_limbs * sizeof(unsigned int)) == cudaSuccess);
+    ok = ok && (platform_device_room_taken(lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                           (void **)&device_out));
     const CycleRecordRunRequest run = {stage->record,
                                        {device_in[0], device_in[1], device_in[2]},
                                        {bodies[0], bodies[1], bodies[2]},
@@ -1450,8 +1451,7 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
     const unsigned long long record_count = ok ? lanes * out_limbs : 0ull;
     scaled_words_taken(&stage->records, &stage->record_count, record_count);
     ok = ok && (stage->record_count == record_count) &&
-         (cudaMemcpy(stage->records, device_out, stage->record_count * sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-          cudaSuccess);
+         (platform_device_crossed_out(stage->records, device_out, stage->record_count * sizeof(unsigned int)));
     // the host's run of the first `checked` lanes, in a cell of the temporary tier that the sweep gives back
     const unsigned long long host_count = checked * out_limbs;
     unsigned int *const host_out = (unsigned int *)scaled_cleared(host_count, sizeof(unsigned int), 1);
@@ -1501,10 +1501,10 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
     }
     for (unsigned int member = 0u; member < 3u; member += 1u)
     {
-        cudaFree(device_in[member]);
+        platform_device_given(device_in[member], platform_place_g_program_owner);
     }
-    cudaFree(device_index);
-    cudaFree(device_out);
+    platform_device_given(device_index, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     return ok;
 }
 
@@ -5225,6 +5225,10 @@ static void scaled_inputs_released(ScaledCell *cell)
 // The pool of the program, in banks of MMgr. It holds the steps and fields of each stage's program on the persistent
 // tier. It also holds the temporary cells of the record compiler, past 64 MB for a cell. Each cell is at max 2^31 bytes
 extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 32u;
+
+// The pool of the device. The record programs, the code generator of the device and the parts of each sweep take
+// their cells from it
+extern "C" const unsigned long long g_device_pool_bytes = 2ULL << 30u;
 
 int program_main(int count, char **arguments)
 {

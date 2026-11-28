@@ -3,8 +3,6 @@
 // climb_machine_score.cu: the score of each candidate, and the decision between them
 #include "climb_machine_internal.h"
 
-#include <cooperative_groups.h>
-
 __device__ static void machine_score_entry(const MachineClimbJob *job, unsigned int entry)
 {
     const unsigned int climber = job->entry_climber[entry];
@@ -139,7 +137,7 @@ __device__ static void machine_decide_climber(const MachineClimbJob *job, unsign
 // round that moved no climber ends the loop
 __global__ void machine_climb_job_kernel(MachineClimbJob job)
 {
-    cooperative_groups::grid_group grid = cooperative_groups::this_grid();
+    const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
     const unsigned long long jump = grid.size();
     int settled = 0;
@@ -174,7 +172,7 @@ __global__ void machine_climb_job_kernel(MachineClimbJob job)
 int machine_climbed(const MachineClimbJob *job)
 {
     MachineClimbJob arguments = *job;
-    void *args[1] = {(void *)&arguments};
     // Explicit cast gives the address of the kernel as the job that tessera runs
-    return tessera_job_ran((const void *)machine_climb_job_kernel, CLIMB_MACHINE_BLOCK, args);
+    return platform_device_job_ran(
+        [&](unsigned int blocks) { machine_climb_job_kernel<<<blocks, CLIMB_MACHINE_BLOCK>>>(arguments); });
 }

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
@@ -67,8 +68,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
 {
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    int device = 0;
-    cudaDeviceProp properties;
+    PlatformDeviceIdentity properties;
     char daemon[ENGINE_PATH_CAPACITY];
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
@@ -85,8 +85,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     // the call makes the context before the job requests. The daemon measures it with the process, and counts it beside
     // the declaration
     int ok = (request != NULL) && (declared != 0ULL) && sim_job_daemon(daemon, sizeof(daemon)) &&
-             (cudaGetDevice(&device) == cudaSuccess) && (cudaGetDeviceProperties(&properties, device) == cudaSuccess) &&
-             (cudaFree(0) == cudaSuccess);
+             platform_device_identity_read(&properties) && (platform_device_storage_taken());
     if (ok)
     {
         unsigned long long at_byte = 0ULL;
@@ -115,8 +114,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
                   "tessera: the sim's job is requested (its signum, declaration, device and the daemon's place)");
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid.bytes,
-               .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif

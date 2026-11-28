@@ -29,8 +29,7 @@
 #include "../../../../src/cu/engine/nbody/velocity/velocity.h"
 #include "../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../includes/platform/platform_device.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -218,16 +217,15 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int device = 0;
-    cudaDeviceProp properties;
-    if ((cudaGetDevice(&device) != cudaSuccess) || (cudaGetDeviceProperties(&properties, device) != cudaSuccess))
+    PlatformDeviceIdentity properties;
+    if (!platform_device_identity_read(&properties))
     {
         fprintf(stderr, "  tessera: %s: the device did not answer who it is\n", name);
         return 0;
     }
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid.bytes,
-               .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif
@@ -2046,7 +2044,7 @@ int program_main(int argc, char **argv)
     }
     if ((s_ingest != 0u) || (device_parts != 0u))
     {
-        (void)cudaFree(NULL);
+        (void)platform_device_storage_taken();
     }
     else
     {

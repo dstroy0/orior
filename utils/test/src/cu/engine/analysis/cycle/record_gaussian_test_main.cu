@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // record_gaussian_test_main.cu: main
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "record_gaussian_test_internal.h"
 
@@ -106,19 +107,19 @@ int program_main(int count, char **arguments)
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
     ok = ok &&
-         (cudaMalloc((void **)&device_atoms, (size_t)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_record, (size_t)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int)) ==
-          cudaSuccess) &&
-         (cudaMemcpy(device_atoms, atoms, (size_t)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess);
+         (platform_device_room_taken((size_t)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
+         (platform_device_room_taken((size_t)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_record)) &&
+         (platform_device_crossed_into(device_atoms, atoms, (size_t)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {record, {device_atoms, NULL, NULL}, {GAUSSIAN_TEST_LANES, 0ull, 0ull},
                                            NULL,   GAUSSIAN_TEST_LANES,        device_record,
                                            &error};
         ok = (cycle_record_run(&run) == (long)GAUSSIAN_TEST_LANES) &&
-             (cudaMemcpy(device_out, device_record, (size_t)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int),
-                         cudaMemcpyDeviceToHost) == cudaSuccess);
+             (platform_device_crossed_out(device_out, device_record,
+                                          (size_t)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int)));
     }
     const CycleRecordHostRequest host = {
         &layout, {atoms, NULL, NULL}, {GAUSSIAN_TEST_LANES, 0ull, 0ull}, NULL, GAUSSIAN_TEST_LANES, host_out, &error};
@@ -323,8 +324,8 @@ int program_main(int count, char **arguments)
         gaussian_inverse_release(&inverse[floors]);
     }
 
-    cudaFree(device_atoms);
-    cudaFree(device_record);
+    platform_device_given(device_atoms, platform_place_g_program_owner);
+    platform_device_given(device_record, platform_place_g_program_owner);
     platform_cell_released(atoms, platform_place_g_program_owner);
     platform_cell_released(real, platform_place_g_program_owner);
     platform_cell_released(imaginary, platform_place_g_program_owner);

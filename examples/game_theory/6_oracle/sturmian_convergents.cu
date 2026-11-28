@@ -24,6 +24,7 @@
  *       that the ends agree at every term.
  */
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "../period_detector.h"
 #include "../twister_record.h"
 #include "memoria_operor/memoria_operor.h"
@@ -481,12 +482,29 @@ int program_main(int argc, char **argv)
     unsigned int *device_values = NULL;
     unsigned int *device_index = NULL;
     unsigned int *device_out = NULL;
-    ok = ok && sim_status_check(&results, cudaMalloc((void **)&device_slopes, STURMIAN_SLOPES * 16ULL), "slopes") &&
-         sim_status_check(&results, cudaMalloc((void **)&device_words, words * 4ULL), "words") &&
-         sim_status_check(&results, cudaMalloc((void **)&device_values, values * 4ULL), "values") &&
-         sim_status_check(&results, cudaMalloc((void **)&device_index, lanes * 2ULL * 4ULL), "index") &&
-         sim_status_check(&results, cudaMalloc((void **)&device_out, lanes * out_limbs * 4ULL), "out") &&
-         sim_status_check(&results, cudaMemset(device_values, 0, values * 4ULL), "values cleared");
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(STURMIAN_SLOPES * 16ULL, platform_place_g_program_owner, 1,
+                                                      (void **)&device_slopes),
+                          "slopes") &&
+         sim_status_check(
+             &results,
+             !platform_device_room_taken(words * 4ULL, platform_place_g_program_owner, 1, (void **)&device_words),
+             "words") &&
+         sim_status_check(
+             &results,
+             !platform_device_room_taken(values * 4ULL, platform_place_g_program_owner, 1, (void **)&device_values),
+             "values") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(lanes * 2ULL * 4ULL, platform_place_g_program_owner, 1,
+                                                      (void **)&device_index),
+                          "index") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(lanes * out_limbs * 4ULL, platform_place_g_program_owner, 1,
+                                                      (void **)&device_out),
+                          "out") &&
+         sim_status_check(&results, !platform_device_filled(device_values, (unsigned char)(0), values * 4ULL),
+                          "values cleared");
     unsigned int *const host_index =
         (unsigned int *)platform_cell_taken((size_t)(lanes * 2ULL * 4ULL), platform_place_g_program_owner, 0);
     unsigned int *const host_words =
@@ -509,16 +527,15 @@ int program_main(int argc, char **argv)
         host_index[lane] = (unsigned int)(lane / terms);
     }
     ok = ok &&
-         sim_status_check(&results, cudaMemcpy(device_slopes, records, sizeof(records), cudaMemcpyHostToDevice),
+         sim_status_check(&results, !platform_device_crossed_into(device_slopes, records, sizeof(records)),
                           "slopes sent") &&
-         sim_status_check(&results, cudaMemcpy(device_index, host_index, words * 4ULL, cudaMemcpyHostToDevice),
+         sim_status_check(&results, !platform_device_crossed_into(device_index, host_index, words * 4ULL),
                           "word index sent");
     const CycleRecordRunRequest run_word = {
         word.record, {device_slopes, NULL, NULL}, {STURMIAN_SLOPES, 0ULL, 0ULL}, device_index, words, device_words,
         &error};
     ok = ok && (cycle_record_run(&run_word) == (long)words) &&
-         sim_status_check(&results, cudaMemcpy(host_words, device_words, words * 4ULL, cudaMemcpyDeviceToHost),
-                          "words read");
+         sim_status_check(&results, !platform_device_crossed_out(host_words, device_words, words * 4ULL), "words read");
     // both ends of the interval give the same gap at every term
     const unsigned int low_offset = word.layout.step_table[word_steps[0]].out_offset;
     const unsigned int high_offset = word.layout.step_table[word_steps[1]].out_offset;
@@ -585,7 +602,7 @@ int program_main(int argc, char **argv)
     }
     twister_close(&twister);
     platform_cell_released(orders, platform_place_g_program_owner);
-    ok = ok && sim_status_check(&results, cudaMemcpy(device_index, host_index, written * 4ULL, cudaMemcpyHostToDevice),
+    ok = ok && sim_status_check(&results, !platform_device_crossed_into(device_index, host_index, written * 4ULL),
                                 "gather index sent");
     const CycleRecordRunRequest run_gather = {
         gather.record, {device_words, NULL, NULL}, {words, 0ULL, 0ULL}, device_index, written, device_values, &error};
@@ -732,11 +749,11 @@ int program_main(int argc, char **argv)
     sim_check(&results, unclear == 0ULL, "every comparison and printed value is clear at both ends of its interval");
     sim_check(&results, spread == 0u, "no slope with no period gives one answer at every window");
     sim_flush(&results);
-    cudaFree(device_slopes);
-    cudaFree(device_words);
-    cudaFree(device_values);
-    cudaFree(device_index);
-    cudaFree(device_out);
+    platform_device_given(device_slopes, platform_place_g_program_owner);
+    platform_device_given(device_words, platform_place_g_program_owner);
+    platform_device_given(device_values, platform_place_g_program_owner);
+    platform_device_given(device_index, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     game_release(&word);
     game_release(&gather);
     game_release(&lag);

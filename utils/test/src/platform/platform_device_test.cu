@@ -216,6 +216,10 @@ int program_main(int argc, char **argv)
     }
     unsigned int crossed = 0u;
     const unsigned int crossing_agrees = device_test_crossing(&crossed);
+    // a take from the host past every byte of the pool, which the platform refuses and notes on the error stream
+    void *past = NULL;
+    const unsigned int past_refused =
+        (unsigned int)((platform_device_room_taken(1ULL << 40u, DEVICE_TEST_PLACE, 1, &past) == 0) && (past == NULL));
     platform_device_given(record_cell, DEVICE_TEST_PLACE);
     unsigned int failed = device_test_check((unsigned int)stored, "the memory of the pool comes from the system");
     failed += device_test_check((unsigned int)(declared && (record.before > 2ULL * PLATFORM_DEVICE_POOL_BYTES)),
@@ -234,8 +238,9 @@ int program_main(int argc, char **argv)
     failed += device_test_check(record.refused, "a take past the bytes of the pool is refused");
     failed += device_test_check(crossed, "40 MiB cross in, a fill and a device copy run, and 40 MiB cross out");
     failed += device_test_check(crossing_agrees, "every byte that crosses out is the byte that the host predicts");
+    failed += device_test_check(past_refused, "a take from the host past the bytes of the pool is refused");
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  platform device test: 16 checks, ");
+    mmgr_line_put(output_line, "  platform device test: 17 checks, ");
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();

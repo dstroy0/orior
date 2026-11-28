@@ -28,8 +28,9 @@
 // declaration, submits the job, and then runs the records. Its exit status is the file's and the job's: a device call
 // that fails is a "results" line the test grades, as before the probe was a job.
 
-#include "../../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
+#include "../../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "periodic_energy.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -291,7 +292,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
 
     EnergyMeasurement live;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &live, .bytes = sizeof(live), .val = 0);
-    (void)cudaGetLastError();
+    (void)platform_device_waited();
     const int recovered = energy_recover(results, values, length, record->reach, sums, &live);
     probe_measurement("recover", recovered, &live, places);
     probe_results(results);
@@ -347,7 +348,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
 
     if ((record->period != 0ull) && (length != 0ull))
     {
-        (void)cudaGetLastError();
+        (void)platform_device_waited();
         const int averaged =
             energy_welford(results, values, length, record->period, welford_numerator, welford_denominator);
         {
@@ -397,7 +398,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
         EnergyMeasurement band;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &band, .bytes = sizeof(band), .val = 0);
         unsigned long long reached = 0ull;
-        (void)cudaGetLastError();
+        (void)platform_device_waited();
         const int banded = energy_band_top(results, values, length, record->reach, record->draws, record->key, shuffled,
                                            sums, &band, &reached);
         {

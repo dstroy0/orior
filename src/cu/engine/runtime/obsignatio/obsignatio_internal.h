@@ -19,10 +19,9 @@
 #endif
 
 #if defined(__CUDACC__)
-static_assert(cudaSuccess == 0, "the engine reads a CUDA status of 0 as success");
 #endif
 
-// cudaError_t enumerates non-negative codes below INT_MAX. The status converts to int exactly
+// the status of a call of the platform: 0 for success, and 1 for a refusal
 #define OBSIGNATIO_STATUS_CHECK(call_, evacaddr_, error_)                                                              \
     engine_status_check((int)(call_), ENGINE_MODULE_OBSIGNATIO, (unsigned int)__LINE__, (const void *)(evacaddr_),     \
                         (error_))

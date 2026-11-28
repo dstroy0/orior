@@ -14,8 +14,8 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
 
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <cuda_runtime.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -148,8 +148,8 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    cudaDeviceProp properties;
-    if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
+    PlatformDeviceIdentity properties;
+    if (!platform_device_identity_read(&properties))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -163,8 +163,7 @@ int program_main(int count, char **arguments)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid.bytes,
-               .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
     unsigned long long luid = 0ull;
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &luid, .src = properties.luid, .bytes = sizeof(luid));
@@ -199,9 +198,10 @@ int program_main(int count, char **arguments)
         platform_line_out_ended();
     }
     void *device_memory = NULL;
-    job_check(cudaMalloc(&device_memory, JOB_TEST_BYTES) == cudaSuccess, "the job takes device memory");
-    job_check(cudaMemset(device_memory, 1, JOB_TEST_BYTES) == cudaSuccess, "the job touches it");
-    cudaDeviceSynchronize();
+    job_check(platform_device_room_taken(JOB_TEST_BYTES, platform_place_g_program_owner, 1, (void **)&device_memory),
+              "the job takes device memory");
+    job_check(platform_device_filled(device_memory, (unsigned char)(1), JOB_TEST_BYTES), "the job touches it");
+    (void)platform_device_waited();
     job_sleep_milliseconds(400u);
     answer = (client != NULL) ? tessera_job_release(client, &ticket, &error) : -1L;
     job_check(answer == 0L, "the job releases");
@@ -268,7 +268,7 @@ int program_main(int count, char **arguments)
     job_check((answer == 0L) && job_ticket_sealed(ticket.lost_path),
               "the lost ticket is sealed with the precalc note in it");
 
-    cudaFree(device_memory);
+    platform_device_given(device_memory, platform_place_g_program_owner);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  tessera job test: ");

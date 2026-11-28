@@ -4,6 +4,7 @@
 #ifndef SIM_CAMERA_RENDER_H
 #define SIM_CAMERA_RENDER_H
 
+#include "../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera_scene.h"
 
@@ -230,25 +231,34 @@ static inline int sim_render(SimResults *results, const SimScene *scene, const S
     SimBody *device_body = NULL;
     unsigned long long *device_truth = NULL;
     unsigned long long *device_clipped = NULL;
-    int ok = sim_status_check(results, cudaMalloc((void **)&device_clipped, sizeof(unsigned long long)),
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                                          (void **)&device_clipped),
                               "render: clip count");
-    ok =
-        ok && sim_status_check(results, cudaMemset(device_clipped, 0, sizeof(unsigned long long)), "render: clip zero");
+    ok = ok && sim_status_check(results,
+                                !platform_device_filled(device_clipped, (unsigned char)(0), sizeof(unsigned long long)),
+                                "render: clip zero");
     if (ok && (scene->bodies != 0u))
     {
-        ok = sim_status_check(results, cudaMalloc((void **)&device_body, scene->bodies * sizeof(SimBody)),
+        ok = sim_status_check(results,
+                              !platform_device_room_taken(scene->bodies * sizeof(SimBody),
+                                                          platform_place_g_program_owner, 1, (void **)&device_body),
                               "render: bodies");
         ok = ok &&
-             sim_status_check(
-                 results, cudaMemcpy(device_body, scene->body, scene->bodies * sizeof(SimBody), cudaMemcpyHostToDevice),
-                 "render: bodies copy");
+             sim_status_check(results,
+                              !platform_device_crossed_into(device_body, scene->body, scene->bodies * sizeof(SimBody)),
+                              "render: bodies copy");
         launch.body = device_body;
     }
     if (ok && (host_truth != NULL) && (truth_words != 0ULL))
     {
-        ok = sim_status_check(results, cudaMalloc((void **)&device_truth, truth_words * sizeof(unsigned long long)),
+        ok = sim_status_check(results,
+                              !platform_device_room_taken(truth_words * sizeof(unsigned long long),
+                                                          platform_place_g_program_owner, 1, (void **)&device_truth),
                               "render: truth");
-        ok = ok && sim_status_check(results, cudaMemset(device_truth, 0, truth_words * sizeof(unsigned long long)),
+        ok = ok && sim_status_check(results,
+                                    !platform_device_filled(device_truth, (unsigned char)(0),
+                                                            truth_words * sizeof(unsigned long long)),
                                     "render: truth zero");
     }
     if (ok)
@@ -257,25 +267,24 @@ static inline int sim_render(SimResults *results, const SimScene *scene, const S
         // the grid is below 2^31 blocks for every scene here
         sim_render_kernel<<<(unsigned int)blocks, (unsigned int)SIM_RENDER_THREADS>>>(
             launch, *camera, device_lanes, device_signal, device_truth, device_clipped);
-        ok = sim_status_check(results, cudaGetLastError(), "render: launch");
-        ok = ok && sim_status_check(results, cudaDeviceSynchronize(), "render: run");
+        ok = sim_status_check(results, !platform_device_waited(), "render: launch");
+        ok = ok && sim_status_check(results, !platform_device_waited(), "render: run");
     }
     if (ok)
     {
-        ok = sim_status_check(results,
-                              cudaMemcpy(clipped, device_clipped, sizeof(unsigned long long), cudaMemcpyDeviceToHost),
-                              "render: clip read");
+        ok =
+            sim_status_check(results, !platform_device_crossed_out(clipped, device_clipped, sizeof(unsigned long long)),
+                             "render: clip read");
     }
     if (ok && (device_truth != NULL))
     {
         ok = sim_status_check(
-            results,
-            cudaMemcpy(host_truth, device_truth, truth_words * sizeof(unsigned long long), cudaMemcpyDeviceToHost),
+            results, !platform_device_crossed_out(host_truth, device_truth, truth_words * sizeof(unsigned long long)),
             "render: truth read");
     }
-    cudaFree(device_truth);
-    cudaFree(device_body);
-    cudaFree(device_clipped);
+    platform_device_given(device_truth, platform_place_g_program_owner);
+    platform_device_given(device_body, platform_place_g_program_owner);
+    platform_device_given(device_clipped, platform_place_g_program_owner);
     return ok;
 }
 

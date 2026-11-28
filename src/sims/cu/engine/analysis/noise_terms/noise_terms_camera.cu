@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_terms_camera.cu: the camera, lines, flicker and neighbors
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_terms_internal.h"
 
@@ -35,10 +36,10 @@ int terms_render(SimResults *results, const SimScene *scene, const SimCamera *ca
                  unsigned short *lanes, unsigned long long count)
 {
     unsigned long long clipped = 0ULL;
-    const int ok = sim_render(results, scene, camera, device_lanes, NULL, NULL, &clipped) &&
-                   sim_status_check(
-                       results, cudaMemcpy(lanes, device_lanes, count * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                       "lanes read");
+    const int ok =
+        sim_render(results, scene, camera, device_lanes, NULL, NULL, &clipped) &&
+        sim_status_check(results, !platform_device_crossed_out(lanes, device_lanes, count * sizeof(unsigned short)),
+                         "lanes read");
     sim_check(results, ok && (clipped == 0ULL), "the scene rendered with no lane clipped");
     return ok && (clipped == 0ULL);
 }

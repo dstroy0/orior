@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_device_overlap.cu: the overlap step
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -32,7 +33,7 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
         {
             max_tree_overlap_threshold_kernel<<<(top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
                 resident->frame_values[place], top, value, &overlap->thresholds[frame]);
-            ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), &overlap->thresholds[frame], error);
+            ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), &overlap->thresholds[frame], error);
         }
     }
     ok =
@@ -44,7 +45,7 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
         max_tree_cc_start_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->frame_code[overlap->frame_place[frame]], count,
                                                              thresholds[frame], overlap->ranges[frame],
                                                              overlap->label[frame]);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), overlap->label[frame], error) &&
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->label[frame], error) &&
              max_tree_cc(overlap->ranges[frame], overlap->depth, overlap->height, overlap->width, overlap->label[frame],
                          overlap->moved, error) &&
              MAX_TREE_CHECK(
@@ -55,7 +56,7 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
         {
             max_tree_roots_kernel<<<spread, MAX_TREE_BLOCK>>>(overlap->ranges[frame], overlap->label[frame], count,
                                                               &overlap->tallies[frame]);
-            ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), &overlap->tallies[frame], error);
+            ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), &overlap->tallies[frame], error);
         }
     }
     if (ok != 0)
@@ -65,7 +66,7 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
             overlap->height, overlap->width, overlap->lag[0], overlap->lag[1], overlap->lag[2], overlap->pairs[0]);
         size_t bytes = overlap->scratch_bytes;
         // The cut of the frame holds the voxel count below 2^32, and the sort takes it as int
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), overlap->pairs[0], error) &&
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->pairs[0], error) &&
              MAX_TREE_STATUS_CHECK(cub::DeviceRadixSort::SortKeys(overlap->scratch, bytes, overlap->pairs[0],
                                                                   overlap->pairs[1], (int)count),
                                    overlap->pairs[1], error);
@@ -105,7 +106,7 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
                                                              overlap->probes[0], overlap->probes[1], overlap->pairs[1],
                                                              count, overlap->links_present);
         }
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), overlap->tallies, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->tallies, error);
     }
     unsigned int tallies[MAX_TREE_OVERLAP_TALLIES] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     ok = ok &&

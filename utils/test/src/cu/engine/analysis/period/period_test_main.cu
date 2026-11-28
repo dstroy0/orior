@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // period_test_main.cu: volumes, errors and main
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "period_test_internal.h"
 
@@ -284,7 +285,8 @@ int program_main(int count, char **arguments)
     mmgr_line_put(&results.line, " axes\n");
 
     unsigned short *device_lanes = NULL;
-    const int allocated = cudaMalloc((void **)&device_lanes, 64u * sizeof(unsigned short)) == cudaSuccess;
+    const int allocated = platform_device_room_taken(64u * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                                     (void **)&device_lanes);
     sim_check(&results, allocated, "device allocation for the errors");
     if (allocated != 0)
     {
@@ -321,7 +323,7 @@ int program_main(int count, char **arguments)
                   (period_read(&request) == PERIOD_ERROR) && (error.type == ENGINE_ERROR_REQUEST) &&
                       (error.module == ENGINE_MODULE_PERIOD),
                   "a given band with draws of its own");
-        cudaFree(device_lanes);
+        platform_device_given(device_lanes, platform_place_g_program_owner);
     }
 
     sim_check(&results, period_reserve_bytes(0ull, 1ull) == 0ull, "a pool for no voxels is 0 bytes");

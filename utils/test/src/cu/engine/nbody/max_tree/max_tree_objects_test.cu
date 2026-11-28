@@ -10,8 +10,7 @@
 #include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the most voxels of a case, and the most bodies that a case holds
@@ -116,8 +115,8 @@ static long objects_test_run(const ObjectsTestCase *test_case, const unsigned in
     const size_t bytes = (size_t)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
     void *device = NULL;
     long found = -1L;
-    if ((cudaMalloc(&device, bytes) == cudaSuccess) &&
-        (cudaMemcpy(device, residual, bytes, cudaMemcpyHostToDevice) == cudaSuccess))
+    if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
+        (platform_device_crossed_into(device, residual, bytes)))
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -141,7 +140,7 @@ static long objects_test_run(const ObjectsTestCase *test_case, const unsigned in
         request.error = &error;
         found = max_tree_objects(&request);
     }
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
     return found;
 }
 

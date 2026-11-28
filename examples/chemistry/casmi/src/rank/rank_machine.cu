@@ -4,8 +4,7 @@
 // device over records the host stores, and a record's fields read and written as exact integers
 #include "rank_internal.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdlib.h>
 
@@ -97,10 +96,10 @@ int rank_device_room(void **buffer, size_t *room, size_t bytes)
     {
         return 1;
     }
-    cudaFree(*buffer);
+    platform_device_given(*buffer, platform_place_g_program_owner);
     *buffer = NULL;
     *room = 0u;
-    if (cudaMalloc(buffer, bytes) != cudaSuccess)
+    if (!platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)(buffer)))
     {
         *buffer = NULL;
         return 0;
@@ -226,8 +225,8 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
             {
                 const size_t bytes = (size_t)(piece_bodies[member] * machine->limbs[member]) * sizeof(unsigned int);
                 ok = rank_device_room((void **)&device_in[member], &in_room[member], bytes + 4u) &&
-                     (cudaMemcpy(device_in[member], members[member] + (least[member] * machine->limbs[member]), bytes,
-                                 cudaMemcpyHostToDevice) == cudaSuccess);
+                     (platform_device_crossed_into(device_in[member],
+                                                   members[member] + (least[member] * machine->limbs[member]), bytes));
             }
             run_in[member] = device_in[same_member];
         }
@@ -235,7 +234,7 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
         {
             const size_t bytes = (size_t)(lanes * count) * sizeof(unsigned int);
             ok = rank_device_room((void **)&device_index, &index_room, bytes) &&
-                 (cudaMemcpy(device_index, index, bytes, cudaMemcpyHostToDevice) == cudaSuccess);
+                 (platform_device_crossed_into(device_index, index, bytes));
         }
         if (ok && (index != NULL) && !whole)
         {
@@ -249,7 +248,7 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
             }
             const size_t bytes = (size_t)(piece * count) * sizeof(unsigned int);
             ok = rank_device_room((void **)&device_index, &index_room, bytes) &&
-                 (cudaMemcpy(device_index, piece_index, bytes, cudaMemcpyHostToDevice) == cudaSuccess);
+                 (platform_device_crossed_into(device_index, piece_index, bytes));
         }
         const size_t out_bytes = (size_t)(piece * out_limbs) * sizeof(unsigned int);
         ok = ok && rank_device_room((void **)&device_out, &out_room, out_bytes);
@@ -270,16 +269,16 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
                 rank_error_line(results, "errored", &error);
             }
         }
-        ok = ok && (cudaMemcpy(out + (start * out_limbs), device_out, out_bytes, cudaMemcpyDeviceToHost) == cudaSuccess);
+        ok = ok && (platform_device_crossed_out(out + (start * out_limbs), device_out, out_bytes));
         start += piece;
     }
     *microseconds += engine_clock_microseconds() - started;
     for (unsigned int member = 0u; member < ENGINE_RECORD_MEMBERS_MAX; member += 1u)
     {
-        cudaFree(device_in[member]);
+        platform_device_given(device_in[member], platform_place_g_program_owner);
     }
-    cudaFree(device_index);
-    cudaFree(device_out);
+    platform_device_given(device_index, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     rank_cell_released(piece_index);
     return ok;
 }

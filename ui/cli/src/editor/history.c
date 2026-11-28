@@ -13,8 +13,8 @@
 
 static const char *const s_no_home = "impero has no folder of its own here";
 
-// The stamps of a folder of snapshots as one call reads them: in a movable cell of the call grown as they are
-// found, how many there are and the cell's capacity
+// The stamps of a folder of snapshots as one call reads them, in a movable cell of the call that grows as it finds
+// them. Also how many there are, and the cell's capacity
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -257,9 +257,9 @@ EMBED_INLINE int cli_snapshot_save(const HistoryCtx *args)
     return written;
 }
 
-// the snapshot of `size` bytes of `text` written into the folder `folder` of the file's snapshots, the text before
-// the edit first where it differs and no snapshot stands, none where the newest snapshot is the text already, and
-// the snapshots past the retained count removed: 1, or 0 with why in `err_msg`
+// the snapshot of `size` bytes of `text`, written into the folder `folder` of the file's snapshots. The text before the
+// edit goes first where it differs and no snapshot is there. Nothing goes where the newest snapshot is the text
+// already. The snapshots past the kept count go. 1, or 0 with why in `err_msg`
 EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
 {
     const char *const folder = args->folder;
@@ -308,7 +308,7 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
         mmgr_line_put(args->err_msg, ": it could not be written");
         return 0;
     }
-    // the snapshot written counts among the stamps; the oldest past the retained count are removed
+    // the written snapshot counts among the stamps, and the oldest past the kept count go
     stamp_count += 1u;
     for (unsigned int old = 0u;
          (stamp_count > CLI_HISTORY_RETAIN_MAX) && (old < (stamp_count - CLI_HISTORY_RETAIN_MAX)); old += 1u)

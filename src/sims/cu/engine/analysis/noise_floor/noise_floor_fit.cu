@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_floor_fit.cu: fits, bins, spreads and main
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_floor_internal.h"
 
@@ -53,14 +54,22 @@ static int floor_bins_open(SimResults *results, FloorBins *bins)
 {
     bins->count = NULL;
     bins->total = NULL;
-    int ok =
-        sim_status_check(results, cudaMalloc((void **)&bins->count, FLOOR_LEVELS * sizeof(unsigned long long)), "bins");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&bins->total, FLOOR_LEVELS * sizeof(unsigned long long)),
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken(FLOOR_LEVELS * sizeof(unsigned long long),
+                                                          platform_place_g_program_owner, 1, (void **)&bins->count),
+                              "bins");
+    ok = ok && sim_status_check(results,
+                                !platform_device_room_taken(FLOOR_LEVELS * sizeof(unsigned long long),
+                                                            platform_place_g_program_owner, 1, (void **)&bins->total),
                                 "bins");
-    ok = ok &&
-         sim_status_check(results, cudaMemset(bins->count, 0, FLOOR_LEVELS * sizeof(unsigned long long)), "bins zero");
-    ok = ok &&
-         sim_status_check(results, cudaMemset(bins->total, 0, FLOOR_LEVELS * sizeof(unsigned long long)), "bins zero");
+    ok = ok && sim_status_check(
+                   results,
+                   !platform_device_filled(bins->count, (unsigned char)(0), FLOOR_LEVELS * sizeof(unsigned long long)),
+                   "bins zero");
+    ok = ok && sim_status_check(
+                   results,
+                   !platform_device_filled(bins->total, (unsigned char)(0), FLOOR_LEVELS * sizeof(unsigned long long)),
+                   "bins zero");
     return ok;
 }
 
@@ -68,19 +77,18 @@ static int floor_bins_fit(SimResults *results, const FloorBins *bins, unsigned l
                           unsigned long long *total, FloorLine *fit)
 {
     int ok = sim_status_check(
-        results, cudaMemcpy(count, bins->count, FLOOR_LEVELS * sizeof(unsigned long long), cudaMemcpyDeviceToHost),
+        results, !platform_device_crossed_out(count, bins->count, FLOOR_LEVELS * sizeof(unsigned long long)),
         "bins read");
-    ok = ok &&
-         sim_status_check(
-             results, cudaMemcpy(total, bins->total, FLOOR_LEVELS * sizeof(unsigned long long), cudaMemcpyDeviceToHost),
-             "bins read");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_out(total, bins->total, FLOOR_LEVELS * sizeof(unsigned long long)),
+                   "bins read");
     return ok && floor_fit(count, total, fit);
 }
 
 static void floor_bins_close(FloorBins *bins)
 {
-    cudaFree(bins->total);
-    cudaFree(bins->count);
+    platform_device_given(bins->total, platform_place_g_program_owner);
+    platform_device_given(bins->count, platform_place_g_program_owner);
 }
 
 // The spreads of the truth route: `D^2` times a bound on the variance of its intercept and of its slope (Derived).
@@ -201,8 +209,13 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
     {
         ok = floor_bins_open(results, &bins[route]) && ok;
     }
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&device_coherence, sizeof(FloorCoherence)), "coherence");
-    ok = ok && sim_status_check(results, cudaMemset(device_coherence, 0, sizeof(FloorCoherence)), "coherence zero");
+    ok = ok && sim_status_check(results,
+                                !platform_device_room_taken(sizeof(FloorCoherence), platform_place_g_program_owner, 1,
+                                                            (void **)&device_coherence),
+                                "coherence");
+    ok = ok && sim_status_check(results,
+                                !platform_device_filled(device_coherence, (unsigned char)(0), sizeof(FloorCoherence)),
+                                "coherence zero");
     if (ok)
     {
         const unsigned long long blocks = sim_launch_blocks((scene->frames - 1ULL) * voxels, SIM_RENDER_THREADS);
@@ -210,8 +223,8 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
         floor_transfer_kernel<<<(unsigned int)blocks, (unsigned int)SIM_RENDER_THREADS>>>(
             device_lanes, device_signal, scene->frames, voxels, scene->extent[2], bins[0], bins[1], bins[2],
             device_coherence);
-        ok = sim_status_check(results, cudaGetLastError(), "transfer: launch");
-        ok = ok && sim_status_check(results, cudaDeviceSynchronize(), "transfer: run");
+        ok = sim_status_check(results, !platform_device_waited(), "transfer: launch");
+        ok = ok && sim_status_check(results, !platform_device_waited(), "transfer: run");
     }
     unsigned long long *const count =
         (unsigned long long *)platform_cell_taken((unsigned long long)(FLOOR_LEVELS * sizeof(unsigned long long)),
@@ -235,9 +248,9 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
         }
     }
     FloorCoherence coherence;
-    ok = ok && sim_status_check(
-                   results, cudaMemcpy(&coherence, device_coherence, sizeof(FloorCoherence), cudaMemcpyDeviceToHost),
-                   "coherence read");
+    ok = ok &&
+         sim_status_check(results, !platform_device_crossed_out(&coherence, device_coherence, sizeof(FloorCoherence)),
+                          "coherence read");
     sim_check(results, ok, "the transfer curve's three routes were measured");
     // the truth route's D = N B - A^2, checked positive before any ratio over it
     const int spanned = ok && (fit[0].denominator.sign > 0);
@@ -329,7 +342,7 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
     platform_cell_released(truth_count, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(total, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(count, (unsigned int)platform_place_g_program_owner);
-    cudaFree(device_coherence);
+    platform_device_given(device_coherence, platform_place_g_program_owner);
     for (unsigned int route = 0u; route < FLOOR_ROUTES; route += 1u)
     {
         floor_bins_close(&bins[route]);
@@ -397,15 +410,18 @@ int program_main(int argc, char **argv)
     unsigned int *device_signal = NULL;
     unsigned long long clipped = 0ULL;
     ok = ok && (lanes != NULL);
-    ok = ok &&
-         sim_status_check(&results, cudaMalloc((void **)&device_lanes, lanes_count * sizeof(unsigned short)), "lanes");
-    ok = ok &&
-         sim_status_check(&results, cudaMalloc((void **)&device_signal, lanes_count * sizeof(unsigned int)), "signal");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_room_taken(lanes_count * sizeof(unsigned short),
+                                                            platform_place_g_program_owner, 1, (void **)&device_lanes),
+                                "lanes");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_room_taken(lanes_count * sizeof(unsigned int),
+                                                            platform_place_g_program_owner, 1, (void **)&device_signal),
+                                "signal");
     ok = ok && sim_render(&results, &scene, &camera, device_lanes, device_signal, NULL, &clipped);
-    ok = ok &&
-         sim_status_check(&results,
-                          cudaMemcpy(lanes, device_lanes, lanes_count * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                          "lanes read");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
+                                "lanes read");
     sim_check(&results, ok && (clipped == 0ULL), "the lattice rendered with no lane clipped");
     if (ok)
     {
@@ -414,8 +430,8 @@ int program_main(int argc, char **argv)
         floor_transfer(&results, &scene, &camera, device_lanes, device_signal);
     }
 
-    cudaFree(device_signal);
-    cudaFree(device_lanes);
+    platform_device_given(device_signal, platform_place_g_program_owner);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(lanes, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(regenerated, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(lengths, (unsigned int)platform_place_g_program_owner);

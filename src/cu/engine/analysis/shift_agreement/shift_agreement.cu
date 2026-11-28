@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // shift_agreement.cu: the kernels and the agreement's arithmetic
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "shift_agreement_internal.h"
 
@@ -268,7 +269,7 @@ unsigned int device_agreement_power(unsigned int base, unsigned long long expone
 
 int agreement_launched(void)
 {
-    return (cudaGetLastError() == cudaSuccess) ? 1 : 0;
+    return (platform_device_waited()) ? 1 : 0;
 }
 
 // One entry for every power of two from 1 to the longest axis, at the index of its logarithm. Every padded length that

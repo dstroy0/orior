@@ -43,8 +43,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -480,10 +479,12 @@ static int lobes_sweep(SimResults *job, LobesStage *stage, unsigned long long la
     const unsigned int out_limbs = stage->layout.out_limbs;
     unsigned int *device_shared = NULL;
     unsigned int *device_out = NULL;
-    ok = ok && (cudaMalloc((void **)&device_shared, stage->shared_count * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_out, lanes * out_limbs * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMemcpy(device_shared, stage->shared, stage->shared_count * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess);
+    ok = ok &&
+         (platform_device_room_taken(stage->shared_count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_shared)) &&
+         (platform_device_room_taken(lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_out)) &&
+         (platform_device_crossed_into(device_shared, stage->shared, stage->shared_count * sizeof(unsigned int)));
     const CycleRecordRunRequest run = {stage->record, {device_shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes,
                                        device_out, error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
@@ -493,8 +494,7 @@ static int lobes_sweep(SimResults *job, LobesStage *stage, unsigned long long la
     stage->records = (unsigned int *)lobes_cleared(stage->record_count, sizeof(unsigned int), 1);
     unsigned int *const host_out = (unsigned int *)lobes_cleared(checked * out_limbs, sizeof(unsigned int), 1);
     ok = ok && (stage->records != NULL) && (host_out != NULL) &&
-         (cudaMemcpy(stage->records, device_out, stage->record_count * sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-          cudaSuccess);
+         (platform_device_crossed_out(stage->records, device_out, stage->record_count * sizeof(unsigned int)));
     const CycleRecordHostRequest host = {
         &stage->layout, {stage->shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, checked, host_out, error};
     stage->same = ok && (cycle_record_run_host(&host) == (long)checked) &&
@@ -502,8 +502,8 @@ static int lobes_sweep(SimResults *job, LobesStage *stage, unsigned long long la
                               .bytes = checked * out_limbs * sizeof(unsigned int)) == 0);
     lobes_check(job, stage->same, "the host's ", name, " records equal the device's word for word");
     platform_cell_released(host_out, platform_place_g_program_owner);
-    cudaFree(device_shared);
-    cudaFree(device_out);
+    platform_device_given(device_shared, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     return ok;
 }
 

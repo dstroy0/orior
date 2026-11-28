@@ -9,8 +9,7 @@
 #include "../../../../../src/cu/engine/engine.h"
 #include "../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -88,8 +87,9 @@ static long codec_test_bits_kernels(const int *values, const unsigned long long 
 {
     void *device = NULL;
     long answer = -1L;
-    if ((cudaMalloc(&device, (size_t)CODEC_TEST_LANES * sizeof(int)) == cudaSuccess) &&
-        (cudaMemcpy(device, values, (size_t)CODEC_TEST_LANES * sizeof(int), cudaMemcpyHostToDevice) == cudaSuccess))
+    if ((platform_device_room_taken((size_t)CODEC_TEST_LANES * sizeof(int), platform_place_g_program_owner, 1,
+                                    (void **)&device)) &&
+        (platform_device_crossed_into(device, values, (size_t)CODEC_TEST_LANES * sizeof(int))))
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -123,7 +123,7 @@ static long codec_test_bits_kernels(const int *values, const unsigned long long 
             answer = compression_encode(&code);
         }
     }
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
     return answer;
 }
 

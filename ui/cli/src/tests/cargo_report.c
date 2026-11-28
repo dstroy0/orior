@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cargo_report.c: what cargo test and the test harness write, read: results, failures, the places they name, a build's
-// first error, and the folder a package's paths are written from
+// cargo_report.c: what cargo test and the test harness write, read. That is results, failures, the places that they
+// name, and a build's first error. Also the folder that a package's paths start from
 #include "cargo_report.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -38,8 +38,8 @@ typedef struct
     CliCargoFailure *failure;
     VerbaLinea *text_verba_linea_pointer;
 } CargoReportCtx;
-// the next line of `size` bytes from `at`, a "\r" before its "\n" taken off, as its start and length: 1, or 0 where
-// none is left
+// the next line of `size` bytes from `at`, with a "\r" before its "\n" taken off, as its start and length. 1, or 0
+// where none stays
 EMBED_INLINE int report_line(const CargoReportCtx *args)
 {
     const char *text = args->text;
@@ -294,8 +294,8 @@ void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args)
 {
     const char *out = args->out;
     unsigned long long size = args->size;
-    // the failures in a cell of the count the report names, and their messages, each a part of the report, in a cell
-    // of its size
+    // the failures in a cell of the count that the report names. Also their messages, each a part of the report, in a
+    // cell of its size
     unsigned int named = 0u;
     unsigned long long at = 0ULL;
     unsigned long long start = 0ULL;

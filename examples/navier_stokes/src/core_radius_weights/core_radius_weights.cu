@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // core_radius_weights.cu: the orders, their rule and the carry on the device (core_radius_weights.h)
+#include "../../../../includes/platform/platform_device.h"
 #include "core_radius_weights.h"
 
 #include "../../../../includes/platform/platform.h"
@@ -627,23 +628,25 @@ void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsi
     const size_t residue_bytes = (size_t)CORE_RADIUS_TYPES * orders * primes_count * modes * sizeof(uint32_t);
     const size_t sum_bytes = (size_t)CORE_RADIUS_SUMS * primes_count * modes * sizeof(uint32_t);
     const size_t lengths_bytes = (size_t)lengths_count * sizeof(uint32_t);
-    device->available = host && (cudaGetDeviceCount(&count) == cudaSuccess) && (count > 0) &&
-                        (cudaMalloc((void **)&device->residues, residue_bytes) == cudaSuccess) &&
-                        (cudaMemset(device->residues, 0, residue_bytes) == cudaSuccess) &&
-                        (cudaMalloc((void **)&device->lengths_device, lengths_bytes) == cudaSuccess) &&
-                        (cudaMemset(device->lengths_device, 0, lengths_bytes) == cudaSuccess) &&
-                        (cudaMalloc((void **)&device->primes_device, primes_count * sizeof(uint32_t)) == cudaSuccess) &&
-                        (cudaMemcpy(device->primes_device, device->primes, primes_count * sizeof(uint32_t),
-                                    cudaMemcpyHostToDevice) == cudaSuccess) &&
-                        (cudaMalloc((void **)&device->sums, sum_bytes) == cudaSuccess);
+    device->available =
+        host && (platform_device_counted(&count)) && (count > 0) &&
+        (platform_device_room_taken(residue_bytes, platform_place_g_program_owner, 1, (void **)&device->residues)) &&
+        (platform_device_filled(device->residues, (unsigned char)(0), residue_bytes)) &&
+        (platform_device_room_taken(lengths_bytes, platform_place_g_program_owner, 1,
+                                    (void **)&device->lengths_device)) &&
+        (platform_device_filled(device->lengths_device, (unsigned char)(0), lengths_bytes)) &&
+        (platform_device_room_taken(primes_count * sizeof(uint32_t), platform_place_g_program_owner, 1,
+                                    (void **)&device->primes_device)) &&
+        (platform_device_crossed_into(device->primes_device, device->primes, primes_count * sizeof(uint32_t))) &&
+        (platform_device_room_taken(sum_bytes, platform_place_g_program_owner, 1, (void **)&device->sums));
 }
 
 void core_radius_device_close(CoreRadiusDevice *device)
 {
-    cudaFree(device->residues);
-    cudaFree(device->lengths_device);
-    cudaFree(device->primes_device);
-    cudaFree(device->sums);
+    platform_device_given(device->residues, platform_place_g_program_owner);
+    platform_device_given(device->lengths_device, platform_place_g_program_owner);
+    platform_device_given(device->primes_device, platform_place_g_program_owner);
+    platform_device_given(device->sums, platform_place_g_program_owner);
     platform_cell_released(device->lengths, platform_place_g_program_owner);
     platform_cell_released(device->primes, platform_place_g_program_owner);
     platform_cell_released(device->inverse, platform_place_g_program_owner);
@@ -711,10 +714,9 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
     // a length is at max the device's modes, which fit 32 bits
     device->lengths[at] = (uint32_t)weights->count;
     device->available =
-        (cudaMemcpy(device->residues + at * device->primes_count * device->modes, residues,
-                    (size_t)residues_count * sizeof(uint32_t), cudaMemcpyHostToDevice) == cudaSuccess) &&
-        (cudaMemcpy(device->lengths_device + at, &device->lengths[at], sizeof(uint32_t), cudaMemcpyHostToDevice) ==
-         cudaSuccess);
+        (platform_device_crossed_into(device->residues + at * device->primes_count * device->modes, residues,
+                                      (size_t)residues_count * sizeof(uint32_t))) &&
+        (platform_device_crossed_into(device->lengths_device + at, &device->lengths[at], sizeof(uint32_t)));
     platform_cell_released(residues, platform_place_g_program_owner);
 }
 
@@ -771,9 +773,9 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
     unsigned long long *const digits = (unsigned long long *)platform_cell_taken(
         (unsigned long long)device->primes_count * sizeof(unsigned long long), platform_place_g_program_owner, 1);
     s_core_radius_unmet |= ((residues == NULL) || (digits == NULL)) ? 1 : 0;
-    device->available = (residues != NULL) && (digits != NULL) && (cudaGetLastError() == cudaSuccess) &&
-                        (cudaMemcpy(residues, device->sums, (size_t)residues_count * sizeof(uint32_t),
-                                    cudaMemcpyDeviceToHost) == cudaSuccess);
+    device->available =
+        (residues != NULL) && (digits != NULL) && (platform_device_waited()) &&
+        (platform_device_crossed_out(residues, device->sums, (size_t)residues_count * sizeof(uint32_t)));
     if (!device->available)
     {
         platform_cell_released(residues, platform_place_g_program_owner);

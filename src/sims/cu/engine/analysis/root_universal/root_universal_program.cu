@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // root_universal_program.cu: floors, regions, programs, volumes and the crystal
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "root_universal_internal.h"
 
@@ -109,14 +110,17 @@ int root_volume_open(SimResults *results, RootVolume *volume, const unsigned lon
                                                             platform_place_g_program_owner, 0);
     int ok = (volume->host != NULL) && (volume->rebuilt != NULL);
     sim_check(results, ok, "the volume's host lanes were allocated");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&volume->device, volume->lanes * sizeof(unsigned short)),
-                                "device lanes");
+    ok =
+        ok && sim_status_check(results,
+                               !platform_device_room_taken(volume->lanes * sizeof(unsigned short),
+                                                           platform_place_g_program_owner, 1, (void **)&volume->device),
+                               "device lanes");
     return ok;
 }
 
 void root_volume_close(RootVolume *volume)
 {
-    cudaFree(volume->device);
+    platform_device_given(volume->device, platform_place_g_program_owner);
     platform_cell_released(volume->host, platform_place_g_program_owner);
     platform_cell_released(volume->rebuilt, platform_place_g_program_owner);
 }
@@ -131,11 +135,11 @@ int root_volume_render(SimResults *results, RootVolume *volume, const SimCamera 
     unsigned long long clipped = 0ULL;
     int ok = sim_render(results, &volume->scene, camera, volume->device, NULL, NULL, &clipped);
     sim_check(results, ok && (clipped == 0ULL), "the volume rendered with nothing clipped");
-    ok = ok && (clipped == 0ULL) &&
-         sim_status_check(
-             results,
-             cudaMemcpy(volume->host, volume->device, volume->lanes * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-             "lanes read");
+    ok =
+        ok && (clipped == 0ULL) &&
+        sim_status_check(
+            results, !platform_device_crossed_out(volume->host, volume->device, volume->lanes * sizeof(unsigned short)),
+            "lanes read");
     return ok;
 }
 
@@ -159,9 +163,9 @@ int root_lift_crystal(SimResults *results, const RootVolume *volume, const Tower
     lift.error = &error;
     int ok = (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE);
     sim_check(results, ok, "tower_lift accepted the edge program");
-    ok = ok && sim_status_check(results,
-                                cudaMemcpy(crystal, coefficients, volume->lanes * sizeof(int), cudaMemcpyDeviceToHost),
-                                "crystal read");
+    ok = ok &&
+         sim_status_check(results, !platform_device_crossed_out(crystal, coefficients, volume->lanes * sizeof(int)),
+                          "crystal read");
     return ok;
 }
 
@@ -190,8 +194,7 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
     sim_check(results, ok, "tower_lift accepted the edge program");
     if (ok && (crystal != NULL))
     {
-        ok = sim_status_check(results,
-                              cudaMemcpy(crystal, coefficients, volume->lanes * sizeof(int), cudaMemcpyDeviceToHost),
+        ok = sim_status_check(results, !platform_device_crossed_out(crystal, coefficients, volume->lanes * sizeof(int)),
                               "crystal read");
     }
     unsigned long long chunks = 0ULL;
@@ -216,7 +219,9 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
     if (ok)
     {
         ok = (tower_capacity(volume->extent, &device_buffer, &error) == 0L) &&
-             sim_status_check(results, cudaMemset(device_buffer, 0, volume->lanes * sizeof(int)), "crystal wipe");
+             sim_status_check(results,
+                              !platform_device_filled(device_buffer, (unsigned char)(0), volume->lanes * sizeof(int)),
+                              "crystal wipe");
         sim_check(results, ok, "the stored crystal was wiped before decoding");
     }
     if (ok)

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pi_plane_main.cu: main
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pi_plane_internal.h"
 
@@ -124,10 +125,15 @@ int program_main(int count, char **arguments)
     unsigned int *device_longest = NULL;
     ok = ok && sim_job_submit(&results, "pi_plane", count, arguments,
                               (unsigned long long)bits_count * (1ULL + sizeof(unsigned int)));
-    ok = ok && sim_status_check(&results, cudaMalloc((void **)&device_bits, bits_count), "bits");
     ok = ok &&
-         sim_status_check(&results, cudaMalloc((void **)&device_longest, (size_t)bits_count * sizeof(unsigned int)),
-                          "the lags' longest runs");
+         sim_status_check(
+             &results,
+             !platform_device_room_taken(bits_count, platform_place_g_program_owner, 1, (void **)&device_bits), "bits");
+    ok =
+        ok && sim_status_check(&results,
+                               !platform_device_room_taken((size_t)bits_count * sizeof(unsigned int),
+                                                           platform_place_g_program_owner, 1, (void **)&device_longest),
+                               "the lags' longest runs");
     ok = ok && plane_lag_device(&results, bits, bits_count, device_bits, device_longest, longest);
     if (ok)
     {
@@ -447,8 +453,8 @@ int program_main(int count, char **arguments)
         plane_given(under);
     }
 
-    cudaFree(device_bits);
-    cudaFree(device_longest);
+    platform_device_given(device_bits, platform_place_g_program_owner);
+    platform_device_given(device_longest, platform_place_g_program_owner);
     plane_given(sphere_drawn);
     plane_given(sphere_orders[1]);
     plane_given(sphere_orders[0]);

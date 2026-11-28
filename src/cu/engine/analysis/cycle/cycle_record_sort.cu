@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_record_sort.cu: the order of a sweep's records by an output, run by run, on the device
+#include "../../../../../includes/platform/platform_device.h"
 #include "cycle_record_internal.h"
 
 // the owner that the cells of a sort count to
@@ -292,31 +293,31 @@ static int cycle_sort_radix(const CycleRecordSortRequest *request, EngineError *
     if (ok != 0)
     {
         cycle_sort_identity_kernel<<<fill_blocks, CYCLE_BLOCK>>>(from, count);
-        ok = CYCLE_STATUS_CHECK(cudaGetLastError(), from, error);
+        ok = CYCLE_STATUS_CHECK(!platform_device_waited(), from, error);
     }
     for (unsigned int pass = 0u; (ok != 0) && (pass < passes); pass += 1u)
     {
         cycle_sort_count_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, from, count, request->group,
                                                          request->out_limbs, request->offset, request->bits,
                                                          field_passes, pass, stretch, threads, counts);
-        ok = CYCLE_STATUS_CHECK(cudaGetLastError(), counts, error);
+        ok = CYCLE_STATUS_CHECK(!platform_device_waited(), counts, error);
         if (ok != 0)
         {
             cycle_sort_scan_kernel<<<1u, CYCLE_SORT_SCAN_THREADS>>>(counts, entries);
-            ok = CYCLE_STATUS_CHECK(cudaGetLastError(), counts, error);
+            ok = CYCLE_STATUS_CHECK(!platform_device_waited(), counts, error);
         }
         if (ok != 0)
         {
             cycle_sort_scatter_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, from, to, count, request->group,
                                                                request->out_limbs, request->offset, request->bits,
                                                                field_passes, pass, stretch, threads, counts);
-            ok = CYCLE_STATUS_CHECK(cudaGetLastError(), to, error);
+            ok = CYCLE_STATUS_CHECK(!platform_device_waited(), to, error);
         }
         unsigned int *const swapped = from;
         from = to;
         to = swapped;
     }
-    ok = ok && CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), request->order, error);
+    ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error);
     tessera_job_given(counts_cell, CYCLE_SORT_PLACE);
     tessera_job_given(spare_cell, CYCLE_SORT_PLACE);
     return ok;
@@ -340,37 +341,22 @@ extern "C" long cycle_record_sort(const CycleRecordSortRequest *request)
     {
         width *= 2ULL;
     }
-    int device = 0;
-    int shared_max = 0;
-    int ok = CYCLE_STATUS_CHECK(cudaGetDevice(&device), &device, error) &&
-             CYCLE_STATUS_CHECK(cudaDeviceGetAttribute(&shared_max, cudaDevAttrMaxSharedMemoryPerBlockOptin, device),
-                                &shared_max, error);
-    if (ok == 0)
-    {
-        return CYCLE_ERROR;
-    }
+    int ok = 1;
     // the network's keys and places for a run padded to a power of two
     const unsigned long long shared_bytes = width * ((unsigned long long)limbs + 1ULL) * sizeof(unsigned int);
-    // the attribute is a positive byte count the runtime reports, and it re-signs to unsigned exactly
-    if (shared_bytes <= (unsigned long long)shared_max)
+    // The network runs where its shared bytes fit the shared bytes of any block, which need no attribute of the
+    // kernel. A wider run sorts by its radix
+    if (shared_bytes <= (unsigned long long)PLATFORM_DEVICE_SHARED_BLOCK_BYTES)
     {
         const unsigned int threads =
             (unsigned int)((width < CYCLE_SORT_NETWORK_THREADS) ? ((width < 32ULL) ? 32ULL : width)
                                                                 : CYCLE_SORT_NETWORK_THREADS);
         const unsigned int blocks = (unsigned int)((runs < CYCLE_RECORD_BLOCKS_MAX) ? runs : CYCLE_RECORD_BLOCKS_MAX);
-        // the shared bytes are at max the device's max, an int
-        ok = CYCLE_STATUS_CHECK(cudaFuncSetAttribute(cycle_sort_network_kernel,
-                                                     cudaFuncAttributeMaxDynamicSharedMemorySize, (int)shared_bytes),
-                                request, error);
-        if (ok != 0)
-        {
-            // the width is at max the shared memory's words, an unsigned int
-            cycle_sort_network_kernel<<<blocks, threads, (size_t)shared_bytes>>>(
-                request->records, runs, request->group, request->out_limbs, request->offset, request->bits, limbs,
-                (unsigned int)width, request->order);
-            ok = CYCLE_STATUS_CHECK(cudaGetLastError(), request->order, error) &&
-                 CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), request->order, error);
-        }
+        // the width is at max the shared memory's words, an unsigned int
+        cycle_sort_network_kernel<<<blocks, threads, (size_t)shared_bytes>>>(
+            request->records, runs, request->group, request->out_limbs, request->offset, request->bits, limbs,
+            (unsigned int)width, request->order);
+        ok = CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error);
     }
     else
     {

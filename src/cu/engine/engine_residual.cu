@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_residual.cu: the residual: keys, planes and their growth
+#include "../../../includes/platform/platform_device.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "runtime/daemon/tessera_job.h"
@@ -275,18 +276,18 @@ extern "C" long engine_residual(const EngineResidualRequest *request, const unsi
     sweep_request.error = error;
     const int key_runs = (request->unit_sweep != ENGINE_RESIDUAL_BY_UNIT_SWEEP) ? 1 : 0;
     const int sweep_runs = (request->unit_sweep != ENGINE_RESIDUAL_BY_KEY) ? 1 : 0;
-    steps_succeeded = steps_succeeded && ENGINE_STATUS_CHECK(cudaDeviceSynchronize(), resident->volume, error);
+    steps_succeeded = steps_succeeded && ENGINE_STATUS_CHECK(!platform_device_waited(), resident->volume, error);
     const unsigned long long key_started = engine_clock_microseconds();
     steps_succeeded = steps_succeeded &&
                       ((key_runs == 0) ||
                        (ENGINE_CHECK(cycle_run(&cycle_request) == 1L, resident->key, error, ENGINE_ERROR_RESOURCE) &&
-                        ENGINE_STATUS_CHECK(cudaDeviceSynchronize(), resident->residual, error)));
+                        ENGINE_STATUS_CHECK(!platform_device_waited(), resident->residual, error)));
     const unsigned long long sweep_started = engine_clock_microseconds();
     steps_succeeded =
         steps_succeeded &&
         ((sweep_runs == 0) || (ENGINE_CHECK(unit_sweep_residual(&sweep_request) == 0L, sweep_request.device_out, error,
                                             ENGINE_ERROR_RESOURCE) &&
-                               ENGINE_STATUS_CHECK(cudaDeviceSynchronize(), sweep_request.device_out, error)));
+                               ENGINE_STATUS_CHECK(!platform_device_waited(), sweep_request.device_out, error)));
     const unsigned long long sweep_finished = engine_clock_microseconds();
     unsigned long long differing_lanes = 0ULL;
     const UnitSweepComparison comparison = {
@@ -394,7 +395,7 @@ extern "C" long engine_residual_planes(const EngineResidualPlanesRequest *reques
     ok = ok &&
          ENGINE_CHECK(unit_sweep_residual(&sweep_request) == 0L, sweep_request.device_out, error,
                       ENGINE_ERROR_RESOURCE) &&
-         ENGINE_STATUS_CHECK(cudaDeviceSynchronize(), resident->residual, error);
+         ENGINE_STATUS_CHECK(!platform_device_waited(), resident->residual, error);
     if (ok == 0)
     {
         return ENGINE_ERROR;

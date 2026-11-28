@@ -15,8 +15,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include <stdint.h>
 
 #if defined(_WIN32)
@@ -177,21 +176,22 @@ static int device_pool_test_marks(SimResults *results, unsigned char *const *sli
         // a slice's mark is its place, 1 to 7
         device_pool_test_fill<<<1u, DEVICE_POOL_TEST_THREADS>>>(slice[at], s_device_pool_test_bytes[at],
                                                                 (unsigned char)(at + 1u));
-        ran = sim_status_check(results, cudaGetLastError(), "a slice is marked");
+        ran = sim_status_check(results, !platform_device_waited(), "a slice is marked");
     }
     int counted = ran;
     for (unsigned int at = 0u; (ran != 0) && (at < (DEVICE_POOL_TEST_SLICES - 1u)); at += 1u)
     {
         unsigned long long found = 0ull;
-        ran = sim_status_check(results, cudaMemset(matched, 0, sizeof(unsigned long long)), "the counter is zeroed");
+        ran =
+            sim_status_check(results, !platform_device_filled(matched, (unsigned char)(0), sizeof(unsigned long long)),
+                             "the counter is zeroed");
         if (ran != 0)
         {
             // a slice's mark is its place, 1 to 7
             device_pool_test_count<<<1u, DEVICE_POOL_TEST_THREADS>>>(slice[at], s_device_pool_test_bytes[at],
                                                                      (unsigned char)(at + 1u), matched);
-            ran = sim_status_check(results, cudaGetLastError(), "a slice is counted") &&
-                  sim_status_check(results,
-                                   cudaMemcpy(&found, matched, sizeof(unsigned long long), cudaMemcpyDeviceToHost),
+            ran = sim_status_check(results, !platform_device_waited(), "a slice is counted") &&
+                  sim_status_check(results, !platform_device_crossed_out(&found, matched, sizeof(unsigned long long)),
                                    "the count is read");
         }
         counted = counted && (ran != 0) && (found == s_device_pool_test_bytes[at]);
@@ -235,12 +235,14 @@ static void device_pool_test_slices(SimResults *results)
     sim_check(results, taken && (pool.used == DEVICE_POOL_TEST_SUM),
               "each take in the plan's order returns the slice the plan arranged");
     // the pool is one page, 2 MiB
-    int ran = taken && sim_status_check(results, cudaMemset(pool.base, 0, (size_t)pool.bytes), "the pool is zeroed");
+    int ran =
+        taken && sim_status_check(results, !platform_device_filled(pool.base, (unsigned char)(0), (size_t)pool.bytes),
+                                  "the pool is zeroed");
     // the last slice, 8 bytes on a 256-byte boundary, stores the kernels' count
     ran = ran && device_pool_test_marks(results, slice, (unsigned long long *)slice[DEVICE_POOL_TEST_SLICES - 1u]);
     unsigned char read[2560];
-    ran = ran && sim_status_check(results, cudaMemcpy(read, pool.base, sizeof(read), cudaMemcpyDeviceToHost),
-                                  "the slices are read");
+    ran = ran &&
+          sim_status_check(results, !platform_device_crossed_out(read, pool.base, sizeof(read)), "the slices are read");
     int apart = ran;
     for (unsigned long long byte = 0ull; byte < sizeof(read); byte += 1ull)
     {
@@ -320,11 +322,10 @@ static void device_pool_test_measurement(SimResults *results, const char *what, 
 static void device_pool_test_cost(SimResults *results)
 {
     int device = 0;
-    cudaDeviceProp properties;
+    PlatformDeviceIdentity properties;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &properties, .bytes = sizeof(properties), .val = 0);
     const int known =
-        sim_status_check(results, cudaGetDevice(&device), "the device is named") &&
-        sim_status_check(results, cudaGetDeviceProperties(&properties, device), "the device's properties are read");
+        sim_status_check(results, !platform_device_identity_read(&properties), "the device's properties are read");
     unsigned long long luid = 0ull;
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &luid, .src = properties.luid, .bytes = sizeof(luid));
@@ -333,8 +334,7 @@ static void device_pool_test_cost(SimResults *results)
     // a process id is positive
     const unsigned long long pid = (unsigned long long)getpid();
 #endif
-    TesseraMeasure *const measure =
-        known ? tessera_measure_open((const unsigned char *)properties.uuid.bytes, luid) : NULL;
+    TesseraMeasure *const measure = known ? tessera_measure_open((const unsigned char *)properties.uuid, luid) : NULL;
     const DevicePoolTestCounter counter = {measure, pid};
     sim_check(results, counter.measure != NULL, "the device's counter opens for this process");
     if (counter.measure == NULL)
@@ -367,13 +367,15 @@ static void device_pool_test_cost(SimResults *results)
     for (unsigned int at = 0u; (read != 0) && (at < DEVICE_POOL_TEST_TOWER_BUFFERS); at += 1u)
     {
         // each buffer is below 2^32 bytes
-        read = sim_status_check(results, cudaMalloc(&buffers[at], (size_t)buffer_bytes[at]),
+        read = sim_status_check(results,
+                                !platform_device_room_taken((size_t)buffer_bytes[at], platform_place_g_program_owner, 1,
+                                                            (void **)&buffers[at]),
                                 "a buffer is allocated separately");
     }
     read = read && device_pool_test_read(&counter, &apart);
     for (unsigned int at = 0u; at < DEVICE_POOL_TEST_TOWER_BUFFERS; at += 1u)
     {
-        cudaFree(buffers[at]);
+        platform_device_given(buffers[at], platform_place_g_program_owner);
     }
     tessera_measure_close(counter.measure);
     sim_check(results, read, "every reading of the device's counter is taken");

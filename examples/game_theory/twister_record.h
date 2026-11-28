@@ -20,6 +20,7 @@
 #define TWISTER_RECORD_H
 
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "game_record.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -195,14 +196,14 @@ static inline void twister_close(TwisterSet *set)
     {
         game_release(&set->programs[which]);
     }
-    cudaFree(set->state);
-    cudaFree(set->fresh);
-    cudaFree(set->stream);
-    cudaFree(set->steps);
-    cudaFree(set->seeds);
-    cudaFree(set->requests);
-    cudaFree(set->index);
-    cudaFree(set->out);
+    platform_device_given(set->state, platform_place_g_program_owner);
+    platform_device_given(set->fresh, platform_place_g_program_owner);
+    platform_device_given(set->stream, platform_place_g_program_owner);
+    platform_device_given(set->steps, platform_place_g_program_owner);
+    platform_device_given(set->seeds, platform_place_g_program_owner);
+    platform_device_given(set->requests, platform_place_g_program_owner);
+    platform_device_given(set->index, platform_place_g_program_owner);
+    platform_device_given(set->out, platform_place_g_program_owner);
     platform_cell_released(set->place, platform_place_g_program_owner);
     platform_cell_released(set->host_index, platform_place_g_program_owner);
     platform_cell_released(set->host_out, platform_place_g_program_owner);
@@ -249,9 +250,27 @@ static inline int twister_run(SimResults *results, TwisterSet *set, unsigned int
                                        lanes,
                                        set->out,
                                        &error};
-    return sim_status_check(results, cudaMemcpy(set->index, index, lanes * members * 4ULL, cudaMemcpyHostToDevice),
+    return sim_status_check(results, !platform_device_crossed_into(set->index, index, lanes * members * 4ULL),
                             "twister index sent") &&
            (cycle_record_run(&run) == (long)lanes);
+}
+
+// The rows of a block of the device, each copied through the platform: `height` rows of `width` bytes. The rows
+// of the source are `from_pitch` bytes apart, and those of the copy `into_pitch` bytes apart. 1, or 0 where a copy
+// fails
+static inline int twister_rows_copied(void *into, unsigned long long into_pitch, const void *from,
+                                      unsigned long long from_pitch, unsigned long long width,
+                                      unsigned long long height)
+{
+    for (unsigned long long row = 0ULL; row < height; row += 1u)
+    {
+        if (!platform_device_copied((unsigned char *)into + (row * into_pitch),
+                                    (const unsigned char *)from + (row * from_pitch), width))
+        {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 /**
@@ -266,9 +285,9 @@ static inline int twister_run(SimResults *results, TwisterSet *set, unsigned int
 static inline int twister_place_column(SimResults *results, TwisterSet *set, const unsigned int *from, unsigned int at)
 {
     return sim_status_check(results,
-                            cudaMemcpy2D(set->state + ((unsigned long long)at * TWISTER_RECORD_LIMBS),
-                                         TWISTER_WORDS * TWISTER_RECORD_BYTES, from, TWISTER_RECORD_BYTES,
-                                         TWISTER_RECORD_BYTES, set->count, cudaMemcpyDeviceToDevice),
+                            !twister_rows_copied(set->state + ((unsigned long long)at * TWISTER_RECORD_LIMBS),
+                                                 TWISTER_WORDS * TWISTER_RECORD_BYTES, from, TWISTER_RECORD_BYTES,
+                                                 TWISTER_RECORD_BYTES, set->count),
                             "twister column placed");
 }
 
@@ -317,10 +336,10 @@ static inline int twister_seed_step(SimResults *results, TwisterSet *set, unsign
 static inline int twister_wrap(SimResults *results, TwisterSet *set)
 {
     return sim_status_check(results,
-                            cudaMemcpy2D(set->state, TWISTER_WORDS * TWISTER_RECORD_BYTES,
-                                         set->state + ((TWISTER_WORDS - 1ULL) * TWISTER_RECORD_LIMBS),
-                                         TWISTER_WORDS * TWISTER_RECORD_BYTES, TWISTER_RECORD_BYTES, set->count,
-                                         cudaMemcpyDeviceToDevice),
+                            !twister_rows_copied(set->state, TWISTER_WORDS * TWISTER_RECORD_BYTES,
+                                                 set->state + ((TWISTER_WORDS - 1ULL) * TWISTER_RECORD_LIMBS),
+                                                 TWISTER_WORDS * TWISTER_RECORD_BYTES, TWISTER_RECORD_BYTES,
+                                                 set->count),
                             "twister wrap");
 }
 
@@ -366,11 +385,10 @@ static inline int twister_refill(SimResults *results, TwisterSet *set)
         const unsigned long long bodies[ENGINE_RECORD_MEMBERS_MAX] = {words, words, words};
         ok = twister_run(results, set, TWISTER_TWIST, inputs, bodies, set->host_index, lane) &&
              sim_status_check(results,
-                              cudaMemcpy2D(set->fresh + ((unsigned long long)first * TWISTER_RECORD_LIMBS),
-                                           TWISTER_WORDS * TWISTER_RECORD_BYTES, set->out,
-                                           (unsigned long long)width * TWISTER_RECORD_BYTES,
-                                           (unsigned long long)width * TWISTER_RECORD_BYTES, count,
-                                           cudaMemcpyDeviceToDevice),
+                              !twister_rows_copied(set->fresh + ((unsigned long long)first * TWISTER_RECORD_LIMBS),
+                                                   TWISTER_WORDS * TWISTER_RECORD_BYTES, set->out,
+                                                   (unsigned long long)width * TWISTER_RECORD_BYTES,
+                                                   (unsigned long long)width * TWISTER_RECORD_BYTES, count),
                               "twist placed");
     }
     // the new state is the state now
@@ -381,14 +399,16 @@ static inline int twister_refill(SimResults *results, TwisterSet *set)
     {
         const unsigned long long grown = set->capacity * 2ULL;
         unsigned int *stream = NULL;
-        ok = sim_status_check(results, cudaMalloc((void **)&stream, grown * words * TWISTER_RECORD_BYTES), "stream") &&
-             sim_status_check(
-                 results,
-                 cudaMemcpy(stream, set->stream, set->rounds * words * TWISTER_RECORD_BYTES, cudaMemcpyDeviceToDevice),
-                 "stream moved");
+        ok = sim_status_check(results,
+                              !platform_device_room_taken(grown * words * TWISTER_RECORD_BYTES,
+                                                          platform_place_g_program_owner, 1, (void **)&stream),
+                              "stream") &&
+             sim_status_check(results,
+                              !platform_device_copied(stream, set->stream, set->rounds * words * TWISTER_RECORD_BYTES),
+                              "stream moved");
         if (ok)
         {
-            cudaFree(set->stream);
+            platform_device_given(set->stream, platform_place_g_program_owner);
             set->stream = stream;
             set->capacity = grown;
         }
@@ -402,8 +422,8 @@ static inline int twister_refill(SimResults *results, TwisterSet *set)
     const unsigned long long bodies[ENGINE_RECORD_MEMBERS_MAX] = {words, 0ULL, 0ULL};
     ok = ok && twister_run(results, set, TWISTER_TEMPER, inputs, bodies, set->host_index, words) &&
          sim_status_check(results,
-                          cudaMemcpy(set->stream + (set->rounds * words * TWISTER_RECORD_LIMBS), set->out,
-                                     words * TWISTER_RECORD_BYTES, cudaMemcpyDeviceToDevice),
+                          !platform_device_copied(set->stream + (set->rounds * words * TWISTER_RECORD_LIMBS), set->out,
+                                                  words * TWISTER_RECORD_BYTES),
                           "stream written");
     set->rounds += ok ? 1ULL : 0ULL;
     return ok;
@@ -449,27 +469,50 @@ static inline int twister_open(SimResults *results, TwisterSet *set, const unsig
         (unsigned int *)platform_cell_taken((size_t)(count * 4ULL * 4ULL), platform_place_g_program_owner, 0);
     set->host_requests =
         (unsigned int *)platform_cell_taken((size_t)(count * 2ULL * 4ULL), platform_place_g_program_owner, 0);
-    ok = ok && (set->place != NULL) && (set->host_index != NULL) && (set->host_out != NULL) &&
-         (set->host_requests != NULL) &&
-         sim_status_check(results, cudaMalloc((void **)&set->state, words * TWISTER_RECORD_BYTES), "state") &&
-         sim_status_check(results, cudaMalloc((void **)&set->fresh, words * TWISTER_RECORD_BYTES), "fresh state") &&
-         sim_status_check(results, cudaMalloc((void **)&set->stream, set->capacity * words * TWISTER_RECORD_BYTES),
-                          "stream") &&
-         sim_status_check(results, cudaMalloc((void **)&set->steps, TWISTER_WORDS * 4ULL), "steps") &&
-         sim_status_check(results, cudaMalloc((void **)&set->seeds, count * 4ULL), "seeds") &&
-         sim_status_check(results, cudaMalloc((void **)&set->requests, count * 2ULL * 4ULL), "requests") &&
-         sim_status_check(results, cudaMalloc((void **)&set->index, words * 3ULL * 4ULL), "twister index") &&
-         sim_status_check(results, cudaMalloc((void **)&set->out, words * TWISTER_RECORD_BYTES), "twister out") &&
-         sim_status_check(results, cudaMemset(set->state, 0, words * TWISTER_RECORD_BYTES), "state cleared") &&
-         sim_status_check(results, cudaMemcpy(set->seeds, seeds, count * 4ULL, cudaMemcpyHostToDevice), "seeds sent");
+    ok =
+        ok && (set->place != NULL) && (set->host_index != NULL) && (set->host_out != NULL) &&
+        (set->host_requests != NULL) &&
+        sim_status_check(results,
+                         !platform_device_room_taken(words * TWISTER_RECORD_BYTES, platform_place_g_program_owner, 1,
+                                                     (void **)&set->state),
+                         "state") &&
+        sim_status_check(results,
+                         !platform_device_room_taken(words * TWISTER_RECORD_BYTES, platform_place_g_program_owner, 1,
+                                                     (void **)&set->fresh),
+                         "fresh state") &&
+        sim_status_check(results,
+                         !platform_device_room_taken(set->capacity * words * TWISTER_RECORD_BYTES,
+                                                     platform_place_g_program_owner, 1, (void **)&set->stream),
+                         "stream") &&
+        sim_status_check(
+            results,
+            !platform_device_room_taken(TWISTER_WORDS * 4ULL, platform_place_g_program_owner, 1, (void **)&set->steps),
+            "steps") &&
+        sim_status_check(
+            results, !platform_device_room_taken(count * 4ULL, platform_place_g_program_owner, 1, (void **)&set->seeds),
+            "seeds") &&
+        sim_status_check(results,
+                         !platform_device_room_taken(count * 2ULL * 4ULL, platform_place_g_program_owner, 1,
+                                                     (void **)&set->requests),
+                         "requests") &&
+        sim_status_check(
+            results,
+            !platform_device_room_taken(words * 3ULL * 4ULL, platform_place_g_program_owner, 1, (void **)&set->index),
+            "twister index") &&
+        sim_status_check(results,
+                         !platform_device_room_taken(words * TWISTER_RECORD_BYTES, platform_place_g_program_owner, 1,
+                                                     (void **)&set->out),
+                         "twister out") &&
+        sim_status_check(results, !platform_device_filled(set->state, (unsigned char)(0), words * TWISTER_RECORD_BYTES),
+                         "state cleared") &&
+        sim_status_check(results, !platform_device_crossed_into(set->seeds, seeds, count * 4ULL), "seeds sent");
     unsigned int step_numbers[TWISTER_WORDS];
     for (unsigned int step = 0u; step < TWISTER_WORDS; step += 1u)
     {
         step_numbers[step] = step;
     }
-    ok = ok &&
-         sim_status_check(results, cudaMemcpy(set->steps, step_numbers, sizeof(step_numbers), cudaMemcpyHostToDevice),
-                          "steps sent");
+    ok = ok && sim_status_check(results, !platform_device_crossed_into(set->steps, step_numbers, sizeof(step_numbers)),
+                                "steps sent");
     // init_genrand(19650218): word 0 is the constant, and each word i from word i - 1. Each is the same for every
     // generator.
     unsigned int *const column = set->host_out;
@@ -479,9 +522,12 @@ static inline int twister_open(SimResults *results, TwisterSet *set, const unsig
         column[(2ULL * one) + 1ULL] = 0u;
     }
     unsigned int *device_column = NULL;
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&device_column, count * TWISTER_RECORD_BYTES), "column") &&
+    ok = ok &&
          sim_status_check(results,
-                          cudaMemcpy(device_column, column, count * TWISTER_RECORD_BYTES, cudaMemcpyHostToDevice),
+                          !platform_device_room_taken(count * TWISTER_RECORD_BYTES, platform_place_g_program_owner, 1,
+                                                      (void **)&device_column),
+                          "column") &&
+         sim_status_check(results, !platform_device_crossed_into(device_column, column, count * TWISTER_RECORD_BYTES),
                           "column sent") &&
          twister_place_column(results, set, device_column, 0u);
     for (unsigned int at = 1u; ok && (at < TWISTER_WORDS); at += 1u)
@@ -518,11 +564,10 @@ static inline int twister_open(SimResults *results, TwisterSet *set, const unsig
         column[(2ULL * one) + 1ULL] = 0u;
     }
     ok = ok &&
-         sim_status_check(results,
-                          cudaMemcpy(device_column, column, count * TWISTER_RECORD_BYTES, cudaMemcpyHostToDevice),
+         sim_status_check(results, !platform_device_crossed_into(device_column, column, count * TWISTER_RECORD_BYTES),
                           "column sent") &&
          twister_place_column(results, set, device_column, 0u);
-    cudaFree(device_column);
+    platform_device_given(device_column, platform_place_g_program_owner);
     ok = ok && twister_refill(results, set);
     sim_check(results, ok, "the twister seeds every generator and fills its first round");
     return ok;
@@ -589,11 +634,10 @@ static inline int twister_below(SimResults *results, TwisterSet *set, const unsi
         const unsigned long long bodies[ENGINE_RECORD_MEMBERS_MAX] = {set->rounds * words, open, 0ULL};
         ok = ok &&
              sim_status_check(results,
-                              cudaMemcpy(set->requests, set->host_requests, open * 2ULL * 4ULL, cudaMemcpyHostToDevice),
+                              !platform_device_crossed_into(set->requests, set->host_requests, open * 2ULL * 4ULL),
                               "requests sent") &&
              twister_run(results, set, TWISTER_DRAW, inputs, bodies, set->host_index, open) &&
-             sim_status_check(results,
-                              cudaMemcpy(set->host_out, set->out, open * out_limbs * 4ULL, cudaMemcpyDeviceToHost),
+             sim_status_check(results, !platform_device_crossed_out(set->host_out, set->out, open * out_limbs * 4ULL),
                               "draws read");
         unsigned long long still = 0ULL;
         for (unsigned long long at = 0ULL; ok && (at < open); at += 1ULL)

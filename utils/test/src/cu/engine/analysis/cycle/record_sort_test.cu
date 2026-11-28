@@ -22,8 +22,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -138,7 +137,8 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
         (unsigned char *)platform_cell_taken((size_t)SORT_TEST_RECORDS, platform_place_g_program_owner, 0);
     unsigned int *order_on_device = NULL;
     int ok = (device_order != NULL) && (host_order != NULL) && (seen != NULL) &&
-             (cudaMalloc((void **)&order_on_device, (size_t)SORT_TEST_RECORDS * sizeof(unsigned int)) == cudaSuccess);
+             (platform_device_room_taken((size_t)SORT_TEST_RECORDS * sizeof(unsigned int),
+                                         platform_place_g_program_owner, 1, (void **)&order_on_device));
     sort_check(results, ok, "the orders are allocated on the host and the device");
     const unsigned int offsets[SORT_TEST_FIELDS] = {0u, 30u, 32u, 7u, 7u, 0u};
     const unsigned int bits[SORT_TEST_FIELDS] = {1u, 4u, 32u, 37u, 200u, 32u * SORT_TEST_RECORD_LIMBS};
@@ -149,18 +149,17 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
         {
             records[word] = (unsigned int)sort_random();
         }
-        ok = cudaMemcpy(device_records, records, words * sizeof(unsigned int), cudaMemcpyHostToDevice) == cudaSuccess;
+        ok = platform_device_crossed_into(device_records, records, words * sizeof(unsigned int));
         for (unsigned int g = 0u; (ok != 0) && (g < SORT_TEST_GROUPS); g += 1u)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-            const int both =
-                (sort_run(1, device_records, SORT_TEST_RECORDS, groups[g], SORT_TEST_RECORD_LIMBS, offsets[field],
-                          bits[field], order_on_device, &error) != CYCLE_ERROR) &&
-                (cudaMemcpy(device_order, order_on_device, (size_t)SORT_TEST_RECORDS * sizeof(unsigned int),
-                            cudaMemcpyDeviceToHost) == cudaSuccess) &&
-                (sort_run(0, records, SORT_TEST_RECORDS, groups[g], SORT_TEST_RECORD_LIMBS, offsets[field], bits[field],
-                          host_order, &error) != CYCLE_ERROR);
+            const int both = (sort_run(1, device_records, SORT_TEST_RECORDS, groups[g], SORT_TEST_RECORD_LIMBS,
+                                       offsets[field], bits[field], order_on_device, &error) != CYCLE_ERROR) &&
+                             (platform_device_crossed_out(device_order, order_on_device,
+                                                          (size_t)SORT_TEST_RECORDS * sizeof(unsigned int))) &&
+                             (sort_run(0, records, SORT_TEST_RECORDS, groups[g], SORT_TEST_RECORD_LIMBS, offsets[field],
+                                       bits[field], host_order, &error) != CYCLE_ERROR);
             const int same = both && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_order, .other = host_order,
                                                  .bytes = (size_t)SORT_TEST_RECORDS * sizeof(unsigned int)) == 0);
             char what[200];
@@ -201,7 +200,7 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
                    (device != 0) ? "the device refuses a field that passes its record"
                                  : "the host refuses a field that passes its record");
     }
-    cudaFree(order_on_device);
+    platform_device_given(order_on_device, platform_place_g_program_owner);
     platform_cell_released(device_order, platform_place_g_program_owner);
     platform_cell_released(host_order, platform_place_g_program_owner);
     platform_cell_released(seen, platform_place_g_program_owner);
@@ -243,10 +242,11 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     unsigned int *device_order = NULL;
     unsigned int *device_out = NULL;
     ok = ok && (order != NULL) && (out != NULL) &&
-         (cudaMemcpy(device_records, records, words * sizeof(unsigned int), cudaMemcpyHostToDevice) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_order, (size_t)SORT_TEST_RECORDS * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_out, (size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int)) ==
-          cudaSuccess) &&
+         (platform_device_crossed_into(device_records, records, words * sizeof(unsigned int))) &&
+         (platform_device_room_taken((size_t)SORT_TEST_RECORDS * sizeof(unsigned int), platform_place_g_program_owner,
+                                     1, (void **)&device_order)) &&
+         (platform_device_room_taken((size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_out)) &&
          (sort_run(1, device_records, SORT_TEST_RECORDS, group, SORT_TEST_RECORD_LIMBS, 32u, 32u, device_order,
                    &error) != CYCLE_ERROR);
     CycleRecordRunRequest sweep;
@@ -259,10 +259,8 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     sweep.device_out = device_out;
     sweep.error = &error;
     ok = ok && (cycle_record_run(&sweep) != CYCLE_ERROR) &&
-         (cudaMemcpy(out, device_out, (size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int),
-                     cudaMemcpyDeviceToHost) == cudaSuccess) &&
-         (cudaMemcpy(order, device_order, (size_t)SORT_TEST_RECORDS * sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-          cudaSuccess);
+         (platform_device_crossed_out(out, device_out, (size_t)SORT_TEST_RECORDS * out_limbs * sizeof(unsigned int))) &&
+         (platform_device_crossed_out(order, device_order, (size_t)SORT_TEST_RECORDS * sizeof(unsigned int)));
     sort_check(results, ok, "the program sweeps the records through the order as its index");
     int rising = ok;
     int matching = ok;
@@ -292,8 +290,8 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     }
     sort_check(results, matching, "each swept output is the field of the lane the order names");
     sort_check(results, rising, "each run of 1024 swept outputs rises");
-    cudaFree(device_order);
-    cudaFree(device_out);
+    platform_device_given(device_order, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(order, platform_place_g_program_owner);
     platform_cell_released(out, platform_place_g_program_owner);
     if (record != NULL)
@@ -326,15 +324,16 @@ int program_main(int count, char **arguments)
         unsigned int *const records =
             (unsigned int *)platform_cell_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 0);
         unsigned int *device_records = NULL;
-        const int opened =
-            (records != NULL) && (cudaMalloc((void **)&device_records, words * sizeof(unsigned int)) == cudaSuccess);
+        const int opened = (records != NULL) &&
+                           (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                                       (void **)&device_records));
         sort_check(&results, opened, "the random records are allocated on the host and the device");
         if (opened != 0)
         {
             sort_records(&results, records, device_records);
             sort_index(&results, records, device_records);
         }
-        cudaFree(device_records);
+        platform_device_given(device_records, platform_place_g_program_owner);
         platform_cell_released(records, platform_place_g_program_owner);
     }
     sim_job_release(&job);

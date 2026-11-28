@@ -33,9 +33,7 @@
 #include "../../platform/platform.h"
 #include "arm_cuda.h"
 
-#include <cuda_runtime.h>
-
-
+#include "../../platform/platform_device.h"
 /** @brief Threads per block. 256 suits each device of the build, and needs no change here. */
 #define ORIOR_GPU_BLOCK 256u
 
@@ -268,7 +266,7 @@ __global__ static void agreement_kernel(const OriorExactInteger *positions, cons
 extern "C" int orior_exact_cuda_available(void)
 {
     int devices = 0;
-    if (cudaGetDeviceCount(&devices) != cudaSuccess)
+    if (!platform_device_counted(&devices))
     {
         return 0;
     }
@@ -278,23 +276,22 @@ extern "C" int orior_exact_cuda_available(void)
 extern "C" int orior_exact_cuda_describe(char *text, size_t capacity)
 {
     int devices = 0;
-    if ((cudaGetDeviceCount(&devices) != cudaSuccess) || (devices <= 0))
+    if ((!platform_device_counted(&devices)) || (devices <= 0))
     {
         return 0;
     }
-    cudaDeviceProp properties;
-    if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
+    PlatformDeviceFacts facts;
+    if (!platform_device_facts_read(&facts))
     {
         return 0;
     }
     VerbaLinea formed_line_1 = mmgr_line_over(text, capacity);
-    mmgr_line_put(&formed_line_1, properties.name);
-    mmgr_line_put(&formed_line_1, ", compute ");
-    mmgr_line_decimal_signed(&formed_line_1, properties.major);
+    mmgr_line_put(&formed_line_1, "compute ");
+    mmgr_line_decimal_signed(&formed_line_1, facts.major);
     mmgr_line_put(&formed_line_1, ".");
-    mmgr_line_decimal_signed(&formed_line_1, properties.minor);
+    mmgr_line_decimal_signed(&formed_line_1, facts.minor);
     mmgr_line_put(&formed_line_1, ", ");
-    mmgr_line_decimal_signed(&formed_line_1, properties.multiProcessorCount);
+    mmgr_line_decimal_signed(&formed_line_1, facts.processors);
     mmgr_line_put(&formed_line_1, " SMs");
     (void)mmgr_line_finish(&formed_line_1);
     (void)(int)formed_line_1.at;
@@ -321,19 +318,20 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
 
     // The displaced positions take as much device memory as the positions do. The kernel writes
     // them and nothing reads them back. They are never copied in either direction.
-    if ((cudaMalloc((void **)&device_positions, position_bytes) != cudaSuccess) ||
-        (cudaMalloc((void **)&device_values, value_bytes) != cudaSuccess) ||
-        (cudaMalloc((void **)&device_lag, sizeof(OriorExactInteger)) != cudaSuccess) ||
-        (cudaMalloc((void **)&device_displaced, position_bytes) != cudaSuccess) ||
-        (cudaMalloc((void **)&device_agreed, sizeof(unsigned int)) != cudaSuccess))
+    if ((!platform_device_room_taken(position_bytes, platform_place_g_program_owner, 1, (void **)&device_positions)) ||
+        (!platform_device_room_taken(value_bytes, platform_place_g_program_owner, 1, (void **)&device_values)) ||
+        (!platform_device_room_taken(sizeof(OriorExactInteger), platform_place_g_program_owner, 1,
+                                     (void **)&device_lag)) ||
+        (!platform_device_room_taken(position_bytes, platform_place_g_program_owner, 1, (void **)&device_displaced)) ||
+        (!platform_device_room_taken(sizeof(unsigned int), platform_place_g_program_owner, 1, (void **)&device_agreed)))
     {
         goto done;
     }
 
-    if ((cudaMemcpy(device_positions, positions, position_bytes, cudaMemcpyHostToDevice) != cudaSuccess) ||
-        (cudaMemcpy(device_values, values, value_bytes, cudaMemcpyHostToDevice) != cudaSuccess) ||
-        (cudaMemcpy(device_lag, lag, sizeof(OriorExactInteger), cudaMemcpyHostToDevice) != cudaSuccess) ||
-        (cudaMemset(device_agreed, 0, sizeof(unsigned int)) != cudaSuccess))
+    if ((!platform_device_crossed_into(device_positions, positions, position_bytes)) ||
+        (!platform_device_crossed_into(device_values, values, value_bytes)) ||
+        (!platform_device_crossed_into(device_lag, lag, sizeof(OriorExactInteger))) ||
+        (!platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned int))))
     {
         goto done;
     }
@@ -342,7 +340,7 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
         const unsigned int blocks = (unsigned int)((count + (size_t)ORIOR_GPU_BLOCK - 1u) / (size_t)ORIOR_GPU_BLOCK);
         agreement_kernel<<<blocks, ORIOR_GPU_BLOCK>>>(device_positions, device_values, count, device_lag,
                                                       device_displaced, device_agreed);
-        if ((cudaGetLastError() != cudaSuccess) || (cudaDeviceSynchronize() != cudaSuccess))
+        if ((!platform_device_waited()) || (!platform_device_waited()))
         {
             goto done;
         }
@@ -350,7 +348,7 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
 
     {
         unsigned int agreed = 0u;
-        if (cudaMemcpy(&agreed, device_agreed, sizeof(unsigned int), cudaMemcpyDeviceToHost) != cudaSuccess)
+        if (!platform_device_crossed_out(&agreed, device_agreed, sizeof(unsigned int)))
         {
             goto done;
         }
@@ -358,11 +356,11 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
     }
 
 done:
-    cudaFree(device_positions);
-    cudaFree(device_values);
-    cudaFree(device_lag);
-    cudaFree(device_displaced);
-    cudaFree(device_agreed);
+    platform_device_given(device_positions, platform_place_g_program_owner);
+    platform_device_given(device_values, platform_place_g_program_owner);
+    platform_device_given(device_lag, platform_place_g_program_owner);
+    platform_device_given(device_displaced, platform_place_g_program_owner);
+    platform_device_given(device_agreed, platform_place_g_program_owner);
     return answer;
 }
 

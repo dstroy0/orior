@@ -11,8 +11,7 @@
 #include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the extent of each residual, its voxels, and the most bodies, probes and steps of a case
@@ -129,8 +128,8 @@ static long paths_test_objects(const unsigned int *residual, EngineBody *bodies)
     const size_t bytes = (size_t)PATHS_TEST_VOXELS * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int);
     void *device = NULL;
     long found = -1L;
-    if ((cudaMalloc(&device, bytes) == cudaSuccess) &&
-        (cudaMemcpy(device, residual, bytes, cudaMemcpyHostToDevice) == cudaSuccess))
+    if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
+        (platform_device_crossed_into(device, residual, bytes)))
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -146,7 +145,7 @@ static long paths_test_objects(const unsigned int *residual, EngineBody *bodies)
         request.error = &error;
         found = max_tree_objects(&request);
     }
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
     return found;
 }
 
@@ -200,7 +199,8 @@ static long paths_test_pack(long bodies, PathsTestAnswers *answers)
     }
     void *device = NULL;
     long packed = -1L;
-    if ((cudaMalloc(&device, bytes) == cudaSuccess) && (cudaMemset(device, 0, bytes) == cudaSuccess))
+    if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
+        (platform_device_filled(device, (unsigned char)(0), bytes)))
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -212,13 +212,12 @@ static long paths_test_pack(long bodies, PathsTestAnswers *answers)
         request.mismatches = &answers->pack_mismatches;
         request.error = &error;
         packed = max_tree_pack(&request);
-        if ((packed == MAX_TREE_ERROR) ||
-            (cudaMemcpy(answers->pack_words, device, bytes, cudaMemcpyDeviceToHost) != cudaSuccess))
+        if ((packed == MAX_TREE_ERROR) || (!platform_device_crossed_out(answers->pack_words, device, bytes)))
         {
             packed = -1L;
         }
     }
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
     return packed;
 }
 
@@ -288,12 +287,11 @@ static int paths_test_frame(const unsigned int *residual)
         (unsigned int *)platform_cell_taken(value_words * sizeof(unsigned int), platform_place_g_program_owner, 1);
     int agree = (codes != NULL) && (frame_codes != NULL) && (values != NULL) && (resident->frame_ready[place] != 0u) &&
                 (top == resident->top) &&
-                (cudaMemcpy(codes, resident->code, PATHS_TEST_VOXELS * sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-                 cudaSuccess) &&
-                (cudaMemcpy(frame_codes, resident->frame_code[place], PATHS_TEST_VOXELS * sizeof(unsigned int),
-                            cudaMemcpyDeviceToHost) == cudaSuccess) &&
-                (cudaMemcpy(values, resident->frame_values[place], (size_t)value_words * sizeof(unsigned int),
-                            cudaMemcpyDeviceToHost) == cudaSuccess) &&
+                (platform_device_crossed_out(codes, resident->code, PATHS_TEST_VOXELS * sizeof(unsigned int))) &&
+                (platform_device_crossed_out(frame_codes, resident->frame_code[place],
+                                             PATHS_TEST_VOXELS * sizeof(unsigned int))) &&
+                (platform_device_crossed_out(values, resident->frame_values[place],
+                                             (size_t)value_words * sizeof(unsigned int))) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = codes, .other = frame_codes,
                             .bytes = PATHS_TEST_VOXELS * sizeof(unsigned int)) == 0);
     for (unsigned int voxel = 0u; (agree != 0) && (voxel < PATHS_TEST_VOXELS); voxel++)

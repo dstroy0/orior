@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ipp_jobs.c: what printing requests of a printer by IPP: its attributes, a job printed, a job's state, a job canceled,
-// and the printers a CUPS server shares
+// ipp_jobs.c: what a print requests of a printer by IPP. That is its attributes, a printed job, a job's state, and a
+// canceled job. Also the printers that a CUPS server shares
 #include "ipp.h"
 
-// the request and the answer, under the lock while one is sent; and the id of the next request
+// the request and the answer, under the lock while the call sends one. Also the id of the next request
 static CliIppMessage s_request;
 static CliIppMessage s_answer;
 static unsigned int s_next = 1u;
 
-// the request and the answer given back once the answer is read, and the lock given with them
+// the request and the answer, given back once the call reads the answer, and the lock given with them
 static void cli_jobs_let_go(void)
 {
     g_platform_guard->persistent_buf_release(s_request.group, g_cli_ipp_owner);

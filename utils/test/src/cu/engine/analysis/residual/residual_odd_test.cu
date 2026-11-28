@@ -24,8 +24,7 @@
 #include "sim.h"
 #include "../../../../../../../src/cu/engine/analysis/unit_sweep/unit_sweep.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdlib.h>
 
@@ -296,9 +295,9 @@ static unsigned long long odd_test_differ(const OddTestHost *host, unsigned int 
 
 static int odd_test_read(const unsigned int *device_lanes, unsigned int voxels, OddTestHost *host)
 {
-    return (cudaDeviceSynchronize() == cudaSuccess) &&
-           (cudaMemcpy(host->lanes, device_lanes, (size_t)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int),
-                       cudaMemcpyDeviceToHost) == cudaSuccess);
+    return (platform_device_waited()) &&
+           (platform_device_crossed_out(host->lanes, device_lanes,
+                                        (size_t)voxels * ENGINE_RESIDUAL_LIMBS * sizeof(unsigned int)));
 }
 
 // a set's spaced pairs into a request's, which fits ENGINE_SPACINGS spacings to the set's ODD_TEST_SPACINGS
@@ -402,8 +401,8 @@ static void odd_test_case(SimResults *results, const unsigned int *extent, unsig
         counts->nonzero += (host->expected[voxel] != 0ll) ? 1ull : 0ull;
     }
     counts->lanes += voxels;
-    const int placed = (cudaMemcpy(device->volume, host->volume, (size_t)voxels * sizeof(unsigned short),
-                                   cudaMemcpyHostToDevice) == cudaSuccess);
+    const int placed =
+        (platform_device_crossed_into(device->volume, host->volume, (size_t)voxels * sizeof(unsigned short)));
     const int keyed = placed && odd_test_key(extent, &set, device, host);
     sim_check(results, keyed, "the key is encoded from the residual's program and run");
     const unsigned long long key_differ = keyed ? odd_test_differ(host, voxels) : voxels;
@@ -502,8 +501,8 @@ static void odd_test_period(SimResults *results, const OddTestDevice *device, Od
             // a value of at max 16 bits narrows to unsigned short exactly
             host->volume[voxel] = (unsigned short)PERIOD_TEST_VALUES[voxel % period];
         }
-        const int placed = (cudaMemcpy(device->volume, host->volume, (size_t)extent[2] * sizeof(unsigned short),
-                                       cudaMemcpyHostToDevice) == cudaSuccess);
+        const int placed =
+            (platform_device_crossed_into(device->volume, host->volume, (size_t)extent[2] * sizeof(unsigned short)));
         const unsigned int combed[ENGINE_AXES] = {0u, 0u, period};
         const unsigned int bare[ENGINE_AXES] = {0u, 0u, 0u};
         const unsigned int taps = period + background[2];
@@ -604,11 +603,13 @@ int program_main(int count, char **arguments)
     OddTestDevice device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
     const size_t lane_words = (size_t)ODD_TEST_VOXELS_MAX * ENGINE_RESIDUAL_LIMBS;
-    const int passed =
-        (admitted != 0) && (host != NULL) &&
-        (cudaMalloc((void **)&device.volume, (size_t)ODD_TEST_VOXELS_MAX * sizeof(unsigned short)) == cudaSuccess) &&
-        (cudaMalloc((void **)&device.key_out, lane_words * sizeof(unsigned int)) == cudaSuccess) &&
-        (cudaMalloc((void **)&device.sweep_out, lane_words * sizeof(unsigned int)) == cudaSuccess);
+    const int passed = (admitted != 0) && (host != NULL) &&
+                       (platform_device_room_taken((size_t)ODD_TEST_VOXELS_MAX * sizeof(unsigned short),
+                                                   platform_place_g_program_owner, 1, (void **)&device.volume)) &&
+                       (platform_device_room_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                                   (void **)&device.key_out)) &&
+                       (platform_device_room_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                                   (void **)&device.sweep_out));
     if (admitted != 0)
     {
         sim_check(&results, passed, "the test's buffers are allocated on the host and the device");
@@ -632,9 +633,9 @@ int program_main(int count, char **arguments)
     }
     if (admitted != 0)
     {
-        cudaFree(device.volume);
-        cudaFree(device.key_out);
-        cudaFree(device.sweep_out);
+        platform_device_given(device.volume, platform_place_g_program_owner);
+        platform_device_given(device.key_out, platform_place_g_program_owner);
+        platform_device_given(device.sweep_out, platform_place_g_program_owner);
         unit_sweep_release();
     }
     platform_cell_released(host, platform_place_g_program_owner);

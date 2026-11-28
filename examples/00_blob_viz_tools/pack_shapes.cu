@@ -24,6 +24,7 @@
  */
 
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include <math.h>
@@ -328,18 +329,19 @@ int program_main(int argc, char **argv)
     int *flags = NULL;
     float *placed = NULL;
 
-    if (cudaMalloc(&scratch, (size_t)batch * dims * sizeof(float)) != cudaSuccess)
+    if (!platform_device_room_taken((size_t)batch * dims * sizeof(float), platform_place_g_program_owner, 1,
+                                    (void **)&scratch))
     {
         fprintf(stderr, "the device errored on a batch at %d dimensions\n", dims);
         return 1;
     }
-    cudaMalloc(&flags, (size_t)batch * sizeof(int));
+    (void)platform_device_room_taken((size_t)batch * sizeof(int), platform_place_g_program_owner, 1, (void **)&flags);
 
     /* One batch first, to measure what the middle distance between two points on this surface is.
      * The gap is a fraction of that, measured on the same type of points that are about to be
      * packed and not on a fresh draw with its own character. */
     make_points<<<(batch + block - 1) / block, block>>>(scratch, batch, dims, shape, seed);
-    if (cudaDeviceSynchronize() != cudaSuccess)
+    if (!platform_device_waited())
     {
         fprintf(stderr, "placing the candidates failed\n");
         return 1;
@@ -353,7 +355,7 @@ int program_main(int argc, char **argv)
         fprintf(stderr, "the pool could not meet the cells of the measure\n");
         return 1;
     }
-    cudaMemcpy(some, scratch, (size_t)batch * dims * sizeof(float), cudaMemcpyDeviceToHost);
+    (void)platform_device_crossed_out(some, scratch, (size_t)batch * dims * sizeof(float));
     unsigned int gap_count = 0u;
     for (int pair = 0; pair < 2000; pair++)
     {
@@ -376,7 +378,8 @@ int program_main(int argc, char **argv)
     float limit = gap * gap;
 
     int capacity = 300000;
-    if (cudaMalloc(&placed, (size_t)capacity * dims * sizeof(float)) != cudaSuccess)
+    if (!platform_device_room_taken((size_t)capacity * dims * sizeof(float), platform_place_g_program_owner, 1,
+                                    (void **)&placed))
     {
         fprintf(stderr, "the device errored memory for the accepted set\n");
         return 1;
@@ -413,8 +416,8 @@ int program_main(int argc, char **argv)
         {
             clear_of_placed<<<(wide + block - 1) / block, block>>>(placed, count, scratch, wide, dims, limit, flags);
         }
-        cudaMemcpy(clear, flags, (size_t)wide * sizeof(int), cudaMemcpyDeviceToHost);
-        cudaMemcpy(here, scratch, (size_t)wide * dims * sizeof(float), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(clear, flags, (size_t)wide * sizeof(int));
+        (void)platform_device_crossed_out(here, scratch, (size_t)wide * dims * sizeof(float));
         tried += wide;
 
         /* The device reported which candidates clear everything accepted before this batch began. What it
@@ -456,8 +459,8 @@ int program_main(int argc, char **argv)
 
         if (added > 0)
         {
-            cudaMemcpy(placed + (size_t)was * dims, &mine[(size_t)was * dims], (size_t)added * dims * sizeof(float),
-                       cudaMemcpyHostToDevice);
+            (void)platform_device_crossed_into(placed + (size_t)was * dims, &mine[(size_t)was * dims],
+                                               (size_t)added * dims * sizeof(float));
         }
         if (count >= capacity)
         {
@@ -504,8 +507,8 @@ int program_main(int argc, char **argv)
     platform_cell_released(mine, platform_place_g_program_owner);
     platform_cell_released(clear, platform_place_g_program_owner);
     platform_cell_released(here, platform_place_g_program_owner);
-    cudaFree(scratch);
-    cudaFree(placed);
-    cudaFree(flags);
+    platform_device_given(scratch, platform_place_g_program_owner);
+    platform_device_given(placed, platform_place_g_program_owner);
+    platform_device_given(flags, platform_place_g_program_owner);
     return 0;
 }

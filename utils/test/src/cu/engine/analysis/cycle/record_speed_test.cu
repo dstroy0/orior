@@ -10,10 +10,11 @@
 // - mix: six rounds of a xor, a product by a constant, a sum and a 32-bit wrap over two 32-bit fields, then the golden
 //   ladder of the last pair
 // The test is one job on the device's tessera daemon, submitted before the first program is loaded onto the device.
+#include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
@@ -204,14 +205,14 @@ int program_main(int count, char **arguments)
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
     ok = ok &&
-         sim_status_check(
-             &results,
-             cudaMalloc((void **)&device_atoms, (size_t)SPEED_TEST_LANES * in_limbs_max * sizeof(unsigned int)),
-             "the lanes' fields on the device") &&
-         sim_status_check(
-             &results,
-             cudaMalloc((void **)&device_record, (size_t)SPEED_TEST_LANES * out_limbs_max * sizeof(unsigned int)),
-             "the lanes' records on the device");
+         sim_status_check(&results,
+                          !platform_device_room_taken((size_t)SPEED_TEST_LANES * in_limbs_max * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device_atoms),
+                          "the lanes' fields on the device") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken((size_t)SPEED_TEST_LANES * out_limbs_max * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device_record),
+                          "the lanes' records on the device");
 
     for (unsigned int at = 0u; (ok != 0) && (at < SPEED_TEST_PROGRAMS); at += 1u)
     {
@@ -219,11 +220,10 @@ int program_main(int count, char **arguments)
         const EngineRecordLayout *const layout = &layouts[at];
         const size_t in_words = (size_t)SPEED_TEST_LANES * program->in_limbs;
         CycleRecord *record = NULL;
-        int loaded =
-            sim_status_check(&results,
-                             cudaMemcpy(device_atoms, atoms, in_words * sizeof(unsigned int), cudaMemcpyHostToDevice),
-                             "the fields copied to the device") &&
-            (cycle_record_load(layout, &record, &error) != CYCLE_ERROR);
+        int loaded = sim_status_check(
+                         &results, !platform_device_crossed_into(device_atoms, atoms, in_words * sizeof(unsigned int)),
+                         "the fields copied to the device") &&
+                     (cycle_record_load(layout, &record, &error) != CYCLE_ERROR);
         sim_check(&results, loaded, program->name);
         unsigned long long best = ~0ull;
         int ran = loaded;
@@ -242,14 +242,14 @@ int program_main(int count, char **arguments)
         const size_t checked_words = (size_t)SPEED_TEST_CHECKED * layout->out_limbs;
         const CycleRecordHostRequest host = {
             layout, {atoms, NULL, NULL}, {SPEED_TEST_LANES, 0ull, 0ull}, NULL, SPEED_TEST_CHECKED, host_out, &error};
-        const int same = (ran != 0) &&
-                         sim_status_check(&results,
-                                          cudaMemcpy(device_out, device_record, checked_words * sizeof(unsigned int),
-                                                     cudaMemcpyDeviceToHost),
-                                          "the records copied back") &&
-                         (cycle_record_run_host(&host) == (long)SPEED_TEST_CHECKED) &&
-                         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
-                                     .bytes = checked_words * sizeof(unsigned int)) == 0);
+        const int same =
+            (ran != 0) &&
+            sim_status_check(
+                &results, !platform_device_crossed_out(device_out, device_record, checked_words * sizeof(unsigned int)),
+                "the records copied back") &&
+            (cycle_record_run_host(&host) == (long)SPEED_TEST_CHECKED) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
+                        .bytes = checked_words * sizeof(unsigned int)) == 0);
         sim_check(&results, same, "the device's first 65,536 records equal the host's word for word");
         if ((ran != 0) && (best != 0ull))
         {
@@ -278,8 +278,8 @@ int program_main(int count, char **arguments)
         ok = loaded;
     }
 
-    cudaFree(device_atoms);
-    cudaFree(device_record);
+    platform_device_given(device_atoms, platform_place_g_program_owner);
+    platform_device_given(device_record, platform_place_g_program_owner);
     platform_cell_released(atoms, platform_place_g_program_owner);
     platform_cell_released(host_out, platform_place_g_program_owner);
     platform_cell_released(device_out, platform_place_g_program_owner);

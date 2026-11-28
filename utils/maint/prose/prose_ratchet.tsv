@@ -788,7 +788,7 @@ ui/cli/src/command_line/pool.c	9
 ui/cli/src/command_line/pool.h	5
 ui/cli/src/command_line/prompt.c	5
 ui/cli/src/command_line/prompt.h	8
-ui/cli/src/command_line/rings.h	16
+ui/cli/src/command_line/rings.h	11
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.c	13
 ui/cli/src/comms/comms.h	38
@@ -821,7 +821,6 @@ ui/cli/src/databases/db_lite.c	10
 ui/cli/src/databases/db_open.c	10
 ui/cli/src/databases/db_pane.c	15
 ui/cli/src/databases/db_pane.h	19
-ui/cli/src/databases/db_pane_act.c	4
 ui/cli/src/databases/db_pane_internal.h	21
 ui/cli/src/databases/db_pane_tree.c	2
 ui/cli/src/databases/db_results.c	11
@@ -832,7 +831,6 @@ ui/cli/src/databases/mysql_internal.h	9
 ui/cli/src/databases/mysql_rows.c	5
 ui/cli/src/databases/mysql_rsa.c	5
 ui/cli/src/databases/mysql_sign.c	10
-ui/cli/src/databases/pg.c	5
 ui/cli/src/databases/pg.h	9
 ui/cli/src/databases/pg_internal.h	6
 ui/cli/src/databases/pg_rows.c	5
@@ -842,7 +840,6 @@ ui/cli/src/databases/sql.h	8
 ui/cli/src/databases/sql_does.c	8
 ui/cli/src/debug/dap.c	9
 ui/cli/src/debug/dap_internal.h	18
-ui/cli/src/debug/dap_start.c	4
 ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	34
 ui/cli/src/debug/debug_arguments.c	5
@@ -857,18 +854,14 @@ ui/cli/src/debug/debug_session.c	8
 ui/cli/src/debug/debug_start.c	11
 ui/cli/src/debug/debug_start.h	5
 ui/cli/src/debug/debug_step.c	7
-ui/cli/src/debug/debug_watch.c	4
 ui/cli/src/debug/profile.c	17
 ui/cli/src/debug/profile.h	5
 ui/cli/src/debug/recording.h	9
-ui/cli/src/debug/recording_answer.c	4
 ui/cli/src/debug/recording_internal.h	39
 ui/cli/src/debug/recording_read.c	30
-ui/cli/src/debug/recording_replay.c	4
 ui/cli/src/debug/recording_serve.c	20
 ui/cli/src/debug/recording_values.c	7
 ui/cli/src/deploy/containers.h	5
-ui/cli/src/deploy/containers_internal.h	5
 ui/cli/src/deploy/deploy.h	12
 ui/cli/src/deploy/deploy_gather.c	6
 ui/cli/src/deploy/deploy_internal.h	31
@@ -877,15 +870,12 @@ ui/cli/src/deploy/deploy_send.c	6
 ui/cli/src/deploy/deploy_standing.c	8
 ui/cli/src/deploy/deploy_there.c	12
 ui/cli/src/deploy/devcontainer.h	17
-ui/cli/src/deploy/devcontainer_internal.h	4
 ui/cli/src/deploy/devcontainer_plan.c	8
 ui/cli/src/deploy/devcontainer_up.c	7
 ui/cli/src/editor/archive.h	16
 ui/cli/src/editor/archive_internal.h	14
 ui/cli/src/editor/archive_pack.c	6
-ui/cli/src/editor/archive_zip.c	4
 ui/cli/src/editor/bridge.h	7
-ui/cli/src/editor/defs.h	4
 ui/cli/src/editor/document.c	14
 ui/cli/src/editor/document.h	1
 ui/cli/src/editor/document_store.c	38
@@ -896,7 +886,6 @@ ui/cli/src/editor/files_bring.c	8
 ui/cli/src/editor/files_fuzzy.c	10
 ui/cli/src/editor/files_hits.c	10
 ui/cli/src/editor/files_paste.c	9
-ui/cli/src/editor/files_ranked.c	4
 ui/cli/src/editor/files_read.c	7
 ui/cli/src/editor/files_search.c	20
 ui/cli/src/editor/files_search_hits.c	8
@@ -911,7 +900,6 @@ ui/cli/src/editor/highlight.h	31
 ui/cli/src/editor/highlight_internal.h	16
 ui/cli/src/editor/highlight_line.c	37
 ui/cli/src/editor/highlight_store.c	1
-ui/cli/src/editor/history.c	4
 ui/cli/src/editor/history.h	8
 ui/cli/src/editor/latex.h	15
 ui/cli/src/editor/latex_internal.h	10
@@ -924,14 +912,10 @@ ui/cli/src/editor/vim_commands.c	6
 ui/cli/src/editor/vim_internal.h	29
 ui/cli/src/editor/vim_motions.c	1
 ui/cli/src/editor/watch_internal.h	10
-ui/cli/src/editor/watch_read.c	4
-ui/cli/src/machine/cores.c	4
-ui/cli/src/machine/file_cell.c	5
 ui/cli/src/machine/host.c	7
 ui/cli/src/machine/install.c	10
 ui/cli/src/machine/install.h	8
 ui/cli/src/machine/net.c	7
-ui/cli/src/machine/raised.h	5
 ui/cli/src/machine/reach.c	42
 ui/cli/src/machine/reach.h	5
 ui/cli/src/machine/report.c	13
@@ -945,7 +929,6 @@ ui/cli/src/machine/settings_layers.c	8
 ui/cli/src/machine/settings_sync.c	6
 ui/cli/src/machine/settings_sync_import.c	9
 ui/cli/src/machine/settings_sync_internal.h	11
-ui/cli/src/machine/settings_sync_undo.c	4
 ui/cli/src/machine/state.c	7
 ui/cli/src/machine/state.h	16
 ui/cli/src/machine/state_internal.h	8
@@ -954,7 +937,6 @@ ui/cli/src/machine/trust.c	6
 ui/cli/src/machine/trust.h	22
 ui/cli/src/notebooks/jupyter.c	16
 ui/cli/src/notebooks/jupyter.h	23
-ui/cli/src/notebooks/jupyter_folders.c	4
 ui/cli/src/notebooks/jupyter_internal.h	28
 ui/cli/src/notebooks/jupyter_readers.c	6
 ui/cli/src/notebooks/jupyter_requests.c	5
@@ -976,13 +958,10 @@ ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate.c	6
 ui/cli/src/plugins/validate.h	16
 ui/cli/src/plugins/validate_axioms.c	5
-ui/cli/src/plugins/validate_code.c	5
 ui/cli/src/plugins/validate_internal.h	19
 ui/cli/src/plugins/validate_messages.c	6
-ui/cli/src/plugins/validate_report.c	4
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/ipp_exchange.c	9
-ui/cli/src/print/ipp_jobs.c	4
 ui/cli/src/print/page.c	25
 ui/cli/src/print/pdf.c	5
 ui/cli/src/print/print.h	16
@@ -990,7 +969,6 @@ ui/cli/src/print/raster.c	21
 ui/cli/src/programs/binary.c	6
 ui/cli/src/programs/binary_elf.c	14
 ui/cli/src/programs/disasm_verify_read.c	25
-ui/cli/src/programs/disasm_verify_steps.c	4
 ui/cli/src/programs/executables_advice.c	6
 ui/cli/src/programs/executables_cargo.c	9
 ui/cli/src/programs/executables_cmake.c	1
@@ -1001,7 +979,6 @@ ui/cli/src/programs/executables_read.c	5
 ui/cli/src/programs/executables_steps.c	1
 ui/cli/src/programs/sea.c	5
 ui/cli/src/requests/requests.h	38
-ui/cli/src/requests/requests_answer.c	4
 ui/cli/src/requests/requests_curl.c	13
 ui/cli/src/requests/requests_history.c	13
 ui/cli/src/requests/requests_internal.h	44
@@ -1014,7 +991,6 @@ ui/cli/src/runs/job_runs_internal.h	2
 ui/cli/src/runs/protocol.h	9
 ui/cli/src/runs/qry.c	12
 ui/cli/src/runs/qry.h	53
-ui/cli/src/runs/query_jobs.c	4
 ui/cli/src/runs/ran.c	13
 ui/cli/src/runs/run_file.c	6
 ui/cli/src/runs/runner.c	2
@@ -1023,7 +999,6 @@ ui/cli/src/runs/runner_internal.h	11
 ui/cli/src/runs/runner_lines.c	10
 ui/cli/src/runs/runner_run.c	21
 ui/cli/src/scripts/scripts.c	2
-ui/cli/src/servers/lsp.c	4
 ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/lsp_internal.h	16
 ui/cli/src/servers/lsp_start.c	6
@@ -1040,15 +1015,12 @@ ui/cli/src/servers/servers_jobs.c	5
 ui/cli/src/servers/servers_launch.c	9
 ui/cli/src/servers/servers_offers.c	6
 ui/cli/src/servers/servers_panels.c	6
-ui/cli/src/servers/servers_plugins_program.c	4
 ui/cli/src/servers/servers_problems.c	1
 ui/cli/src/servers/servers_recv.c	10
-ui/cli/src/servers/servers_running.c	5
 ui/cli/src/servers/servers_shapes.c	10
 ui/cli/src/terminal/shells.c	10
 ui/cli/src/terminal/terminal_tabs.h	15
 ui/cli/src/terminal/xterm.c	53
-ui/cli/src/tests/cargo_report.c	4
 ui/cli/src/tests/cargo_report.h	9
 ui/cli/src/tests/cargo_run.c	18
 ui/cli/src/tests/cargo_scan.c	6
@@ -1075,7 +1047,6 @@ ui/cli/src/text/sort.c	8
 ui/cli/src/text/text.c	22
 ui/cli/src/text/text.h	21
 ui/cli/src/text/typed.h	6
-ui/cli/src/toolchains/checkers.c	4
 ui/cli/src/toolchains/checkers.h	10
 ui/cli/src/toolchains/checkers_internal.h	8
 ui/cli/src/toolchains/checkers_lines.c	5
@@ -1581,10 +1552,10 @@ utils/test/src/cu/engine/analysis/cycle/record_tower_test_internal.h	11
 utils/test/src/cu/engine/analysis/cycle/record_tower_test_oracle.cu	8
 utils/test/src/cu/engine/analysis/cycle/record_tower_test_ruleset.cu	5
 utils/test/src/cu/engine/analysis/noise_detector/noise_detector_paths_test.cu	2
-utils/test/src/cu/engine/analysis/period/period_probe.cu	6
+utils/test/src/cu/engine/analysis/period/period_probe.cu	5
 utils/test/src/cu/engine/analysis/period/period_record_test.cu	9
 utils/test/src/cu/engine/analysis/period/period_test_main.cu	3
-utils/test/src/cu/engine/analysis/periodic_energy_probe.cu	14
+utils/test/src/cu/engine/analysis/periodic_energy_probe.cu	11
 utils/test/src/cu/engine/analysis/residual/residual_odd_test.cu	16
 utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_paths_test.cu	2
 utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_reserve_test.cu	1
@@ -1621,7 +1592,6 @@ utils/test/src/cu/engine/rmc/rulesets/flagless/ptx.krs	11
 utils/test/src/cu/engine/rmc/web_check.c	13
 utils/test/src/cu/engine/rmc/web_check.sh	3
 utils/test/src/cu/engine/runtime/daemon/tessera_burn.c	1
-utils/test/src/cu/engine/runtime/daemon/tessera_crossing_test.cu	1
 utils/test/src/cu/engine/runtime/daemon/tessera_crossing_test.sh	1
 utils/test/src/cu/engine/runtime/daemon/tessera_frame_test.c	2
 utils/test/src/cu/engine/runtime/daemon/tessera_job_test.cu	15

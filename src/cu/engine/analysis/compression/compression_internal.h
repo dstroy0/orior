@@ -11,9 +11,7 @@
 
 #include <cuda_runtime.h>
 
-static_assert(cudaSuccess == 0, "the engine reads a CUDA status of 0 as success");
-
-// cudaError_t enumerates non-negative codes below INT_MAX: the status converts to int exactly
+// the status of a call of the platform: 0 for success, and 1 for a refusal
 #define COMPRESSION_STATUS_CHECK(call_, evacaddr_, error_)                                                             \
     engine_status_check((int)(call_), ENGINE_MODULE_COMPRESSION, (unsigned int)__LINE__, (const void *)(evacaddr_),    \
                         (error_))

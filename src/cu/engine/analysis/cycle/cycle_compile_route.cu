@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_compile_route.cu: caching programs, the route and the device's code generator
 #include "../../../../../includes/file_defs/krs/ruleset_reader.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
@@ -112,11 +113,10 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
     program.length = length;
     // the source the process keeps to find the program by, in a movable cell
     program.source = cycle_kept(text, length);
-    const int loaded =
-        (cubin.bytes != NULL) && (program.source != NULL) &&
-        (cudaLibraryLoadData(&program.library, cubin.bytes, NULL, NULL, 0u, NULL, NULL, 0u) == cudaSuccess) &&
-        (cudaLibraryGetKernel(&program.kernel, program.library, "cycle_program") == cudaSuccess) &&
-        cycle_program_kept(&program);
+    const int loaded = (cubin.bytes != NULL) && (program.source != NULL) &&
+                       platform_device_library_loaded(cubin.bytes, &program.library) &&
+                       platform_device_library_kernel(program.library, "cycle_program", &program.kernel) &&
+                       cycle_program_kept(&program);
     const unsigned long long cubin_bytes = cubin.count;
     const int had_cubin = cubin.bytes != NULL;
     cycle_image_ended(&cubin);
@@ -125,7 +125,7 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
         platform_movable_released(program.source, platform_place_g_program_owner);
         if (program.library != NULL)
         {
-            cudaLibraryUnload(program.library);
+            platform_device_library_unloaded(program.library);
         }
         if (report != 0)
         {
@@ -211,7 +211,7 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
 
 // a reference to a program loaded in this process given back, where `kernel` is one; the last reference released
 // unloads it
-void cycle_program_release(cudaKernel_t kernel)
+void cycle_program_release(void *kernel)
 {
     for (unsigned long long at = 0ULL; (kernel != NULL) && (at < s_cycle_program_count); at += 1ULL)
     {
@@ -221,7 +221,7 @@ void cycle_program_release(cudaKernel_t kernel)
             program->holders -= 1ULL;
             if (program->holders == 0ULL)
             {
-                cudaLibraryUnload(program->library);
+                platform_device_library_unloaded(program->library);
                 platform_movable_released(program->source, platform_place_g_program_owner);
                 // the programs after it move down one place, and the order of the rest holds
                 const unsigned long long after = s_cycle_program_count - at - 1ULL;
@@ -255,19 +255,20 @@ static TargetInfo cycle_target_info(const CycleTarget *lane_target)
 static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *record, const CycleTarget *lane_target,
                                int lto, int report)
 {
-    cudaFuncAttributes attributes;
-    size_t limit = 0u;
-    if ((cudaDeviceGetLimit(&limit, cudaLimitStackSize) != cudaSuccess) ||
-        (cudaFuncGetAttributes(&attributes, (const void *)record->kernel) != cudaSuccess) ||
-        (attributes.localSizeBytes <= limit))
+    PlatformDeviceKernelFacts attributes;
+    PlatformDeviceFacts facts;
+    const int known = platform_device_facts_read(&facts);
+    const size_t limit = (known != 0) ? (size_t)facts.stack_bytes : 0u;
+    if ((known == 0) || !platform_device_kernel_facts_read(record->kernel, &attributes) ||
+        (attributes.local_bytes <= limit))
     {
         // an error the runtime still retains is the attempt's own, dropped before a run reads it as its own
-        cudaGetLastError();
+        (void)platform_device_waited();
         return;
     }
-    const cudaKernel_t ptx = record->kernel;
+    void *const ptx = record->kernel;
     const unsigned int ptx_places = record->places;
-    const size_t ptx_frame = attributes.localSizeBytes;
+    const size_t ptx_frame = attributes.local_bytes;
     CodeGenerator &generator = code_generator("c.krs");
     const Ruleset *const rules = generator.ruleset(report);
     const unsigned long long began = platform_clock_ns();
@@ -283,8 +284,8 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
     const int built = wrote && cycle_program_load(layout, record, lane_target, platform_text_bytes(&source),
                                                   platform_text_size(&source), 0, lto, written, report);
     platform_text_ended(&source);
-    const int read = built && (cudaFuncGetAttributes(&attributes, (const void *)record->kernel) == cudaSuccess);
-    const size_t source_frame = (read != 0) ? attributes.localSizeBytes : 0u;
+    const int read = built && platform_device_kernel_facts_read(record->kernel, &attributes);
+    const size_t source_frame = (read != 0) ? attributes.local_bytes : 0u;
     const int source_runs = (read != 0) && (source_frame < ptx_frame);
     if (source_runs != 0)
     {
@@ -300,7 +301,7 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
         record->kernel = ptx;
         record->places = ptx_places;
     }
-    cudaGetLastError();
+    (void)platform_device_waited();
     if (report != 0)
     {
         char character[64];
@@ -618,12 +619,11 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
         }
         return 0;
     }
-    int device = 0;
-    int major = 0;
-    int minor = 0;
-    if (!cycle_compiler_ready() || !cycle_linker_ready() || (cudaGetDevice(&device) != cudaSuccess) ||
-        (cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device) != cudaSuccess) ||
-        (cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, device) != cudaSuccess))
+    PlatformDeviceFacts facts;
+    const int known = platform_device_facts_read(&facts);
+    const int major = (known != 0) ? (int)facts.major : 0;
+    const int minor = (known != 0) ? (int)facts.minor : 0;
+    if (!cycle_compiler_ready() || !cycle_linker_ready() || (known == 0))
     {
         if (report != 0)
         {

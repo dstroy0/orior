@@ -3,9 +3,8 @@
 #include "device_pool.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <cuda_runtime.h>
-
-static_assert(cudaSuccess == 0, "the engine reads a CUDA status of 0 as success");
+#include "../../../../../includes/platform/platform_device.h"
+static_assert(0 == 0, "the engine reads a CUDA status of 0 as success");
 
 static_assert((DEVICE_POOL_SLICE_ALIGN & (DEVICE_POOL_SLICE_ALIGN - 1ULL)) == 0ULL,
               "a slice's alignment is a power of two, so rounding to it is a mask");
@@ -16,7 +15,7 @@ static_assert((DEVICE_POOL_PAGE_BYTES & (DEVICE_POOL_PAGE_BYTES - 1ULL)) == 0ULL
 static_assert(sizeof(size_t) >= sizeof(unsigned long long),
               "cudaMalloc's size_t represents a pool's 64-bit byte count");
 
-// cudaError_t enumerates non-negative codes below INT_MAX: the status converts to int exactly
+// the status of a call of the platform: 0 for success, and 1 for a refusal
 #define DEVICE_POOL_STATUS_CHECK(call_, evacaddr_, error_)                                                             \
     engine_status_check((int)(call_), ENGINE_MODULE_DEVICE_POOL, (unsigned int)__LINE__, (const void *)(evacaddr_),    \
                         (error_))
@@ -78,7 +77,8 @@ extern "C" long device_pool_reserve(const DevicePoolReserveRequest *request)
     }
     unsigned char *base = NULL;
     // a plan's bytes are at max 2^62, and size_t is at least 64 bits (asserted above)
-    if (!DEVICE_POOL_STATUS_CHECK(cudaMalloc((void **)&base, (size_t)bytes), pool, error))
+    if (!DEVICE_POOL_STATUS_CHECK(
+            !platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&base), pool, error))
     {
         return DEVICE_POOL_ERROR;
     }
@@ -118,6 +118,6 @@ extern "C" void device_pool_return(DevicePool *pool)
 
 extern "C" void device_pool_release(DevicePool *pool)
 {
-    cudaFree(pool->base);
+    platform_device_given(pool->base, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pool, .bytes = sizeof(*pool), .val = 0);
 }

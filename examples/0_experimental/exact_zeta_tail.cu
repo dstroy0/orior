@@ -36,8 +36,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -244,22 +243,24 @@ int program_main(int count, char **arguments)
     unsigned int *device_shared = NULL;
     unsigned int *device_index = NULL;
     unsigned int *device_record = NULL;
-    ok = ok && (cudaMalloc((void **)&device_points, point_words * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_shared, shared_words * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_index, points * 2ull * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_record, out_words * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMemcpy(device_points, point_records, point_words * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-          cudaSuccess) &&
-         (cudaMemcpy(device_shared, shared, shared_words * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-          cudaSuccess) &&
-         (cudaMemcpy(device_index, index, points * 2ull * sizeof(unsigned int), cudaMemcpyHostToDevice) == cudaSuccess);
+    ok = ok &&
+         (platform_device_room_taken(point_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_points)) &&
+         (platform_device_room_taken(shared_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_shared)) &&
+         (platform_device_room_taken(points * 2ull * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_index)) &&
+         (platform_device_room_taken(out_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_record)) &&
+         (platform_device_crossed_into(device_points, point_records, point_words * sizeof(unsigned int))) &&
+         (platform_device_crossed_into(device_shared, shared, shared_words * sizeof(unsigned int))) &&
+         (platform_device_crossed_into(device_index, index, points * 2ull * sizeof(unsigned int)));
     if (ok)
     {
         const CycleRecordRunRequest run = {record, {device_points, device_shared, NULL}, {points, 1ull, 0ull},
                                            device_index, points, device_record, &error};
         ok = (cycle_record_run(&run) == (long)points) &&
-             (cudaMemcpy(device_out, device_record, out_words * sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-              cudaSuccess);
+             (platform_device_crossed_out(device_out, device_record, out_words * sizeof(unsigned int)));
     }
     sim_check(&job, ok, "the tail program sweeps every point on the device");
     const CycleRecordHostRequest host = {
@@ -290,10 +291,10 @@ int program_main(int count, char **arguments)
     }
     sim_check(&job, out != NULL, "the records are written out");
 
-    cudaFree(device_points);
-    cudaFree(device_shared);
-    cudaFree(device_index);
-    cudaFree(device_record);
+    platform_device_given(device_points, platform_place_g_program_owner);
+    platform_device_given(device_shared, platform_place_g_program_owner);
+    platform_device_given(device_index, platform_place_g_program_owner);
+    platform_device_given(device_record, platform_place_g_program_owner);
     if (record != NULL)
     {
         cycle_record_release(record);

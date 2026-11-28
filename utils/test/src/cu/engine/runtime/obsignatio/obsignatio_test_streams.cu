@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_test_streams.cu: lanes and bit streams
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_test_internal.h"
@@ -83,16 +84,19 @@ void test_lanes_reference(TestResults *results)
             // a byte index taken modulo 251 lies below 256
             lane_bytes[byte] = (unsigned char)(byte % TEST_PATTERN_PERIOD);
         }
-        ready = ready && (cudaMalloc((void **)&device_lanes, (size_t)bytes) == cudaSuccess) &&
-                (cudaMalloc((void **)&device_nodes, (size_t)node_bytes) == cudaSuccess) &&
-                (cudaMemcpy(device_lanes, lane_bytes, (size_t)bytes, cudaMemcpyHostToDevice) == cudaSuccess) &&
-                (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
-                (cudaMemcpy(device, device_nodes, (size_t)node_bytes, cudaMemcpyDeviceToHost) == cudaSuccess) &&
-                test_lanes_host(lane_bytes, extent, host);
+        ready =
+            ready &&
+            (platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&device_lanes)) &&
+            (platform_device_room_taken((size_t)node_bytes, platform_place_g_program_owner, 1,
+                                        (void **)&device_nodes)) &&
+            (platform_device_crossed_into(device_lanes, lane_bytes, (size_t)bytes)) &&
+            (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
+            (platform_device_crossed_out(device, device_nodes, (size_t)node_bytes)) &&
+            test_lanes_host(lane_bytes, extent, host);
         test_count(results, ready && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host, .other = device,
                                                  .bytes = (size_t)node_bytes) == 0));
-        cudaFree(device_nodes);
-        cudaFree(device_lanes);
+        platform_device_given(device_nodes, platform_place_g_program_owner);
+        platform_device_given(device_lanes, platform_place_g_program_owner);
         platform_cell_released(device, platform_place_g_program_owner);
         platform_cell_released(host, platform_place_g_program_owner);
         platform_cell_released(lane_bytes, platform_place_g_program_owner);
@@ -119,23 +123,21 @@ void test_lanes_locality(TestResults *results)
         // a value taken modulo 65536 fits an unsigned short
         host_lanes[lane] = (unsigned short)((lane * TEST_PATTERN_PERIOD) % 65536ull);
     }
-    ready = ready && (cudaMalloc((void **)&device_lanes, (size_t)lanes * sizeof(unsigned short)) == cudaSuccess) &&
-            (cudaMalloc((void **)&device_nodes, node_bytes) == cudaSuccess) &&
-            (cudaMemcpy(device_lanes, host_lanes, (size_t)lanes * sizeof(unsigned short), cudaMemcpyHostToDevice) ==
-             cudaSuccess) &&
+    ready = ready &&
+            (platform_device_room_taken((size_t)lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                        (void **)&device_lanes)) &&
+            (platform_device_room_taken(node_bytes, platform_place_g_program_owner, 1, (void **)&device_nodes)) &&
+            (platform_device_crossed_into(device_lanes, host_lanes, (size_t)lanes * sizeof(unsigned short))) &&
             (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
-            (cudaMemcpy(base, device_nodes, node_bytes, cudaMemcpyDeviceToHost) == cudaSuccess);
+            (platform_device_crossed_out(base, device_nodes, node_bytes));
     for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
     {
         // a bit index below 16 selects one bit of a lane, and the XOR stays below 65536
         const unsigned short changed = (unsigned short)(host_lanes[lane] ^ (1u << (unsigned int)(lane % 16ull)));
-        const int ran =
-            ready &&
-            (cudaMemcpy(&device_lanes[lane], &changed, sizeof(changed), cudaMemcpyHostToDevice) == cudaSuccess) &&
-            (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
-            (cudaMemcpy(flipped, device_nodes, node_bytes, cudaMemcpyDeviceToHost) == cudaSuccess) &&
-            (cudaMemcpy(&device_lanes[lane], &host_lanes[lane], sizeof(changed), cudaMemcpyHostToDevice) ==
-             cudaSuccess);
+        const int ran = ready && (platform_device_crossed_into(&device_lanes[lane], &changed, sizeof(changed))) &&
+                        (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
+                        (platform_device_crossed_out(flipped, device_nodes, node_bytes)) &&
+                        (platform_device_crossed_into(&device_lanes[lane], &host_lanes[lane], sizeof(changed)));
         const unsigned long long row = lane / extent[3];
         const unsigned long long plane = row / extent[2];
         const unsigned long long volume = plane / extent[1];
@@ -152,8 +154,8 @@ void test_lanes_locality(TestResults *results)
         }
         test_count(results, local);
     }
-    cudaFree(device_nodes);
-    cudaFree(device_lanes);
+    platform_device_given(device_nodes, platform_place_g_program_owner);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(flipped, platform_place_g_program_owner);
     platform_cell_released(base, platform_place_g_program_owner);
     platform_cell_released(host_lanes, platform_place_g_program_owner);
@@ -168,10 +170,12 @@ void test_lanes_closed(TestResults *results)
     unsigned char *device_nodes = NULL;
     unsigned char before[OBSIGNATIO_SIGNUM_BYTES];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = before, .bytes = sizeof(before), .val = 0xA5);
-    const int ready = (cudaMalloc((void **)&device_lanes, 2u * sizeof(unsigned short)) == cudaSuccess) &&
-                      (cudaMalloc((void **)&device_nodes, OBSIGNATIO_SIGNUM_BYTES) == cudaSuccess) &&
-                      (cudaMemset(device_lanes, 0, 2u * sizeof(unsigned short)) == cudaSuccess) &&
-                      (cudaMemcpy(device_nodes, before, sizeof(before), cudaMemcpyHostToDevice) == cudaSuccess);
+    const int ready = (platform_device_room_taken(2u * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                                  (void **)&device_lanes)) &&
+                      (platform_device_room_taken(OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
+                                                  (void **)&device_nodes)) &&
+                      (platform_device_filled(device_lanes, (unsigned char)(0), 2u * sizeof(unsigned short))) &&
+                      (platform_device_crossed_into(device_nodes, before, sizeof(before)));
     EngineError error;
     const ObsignatioLanesRequest cases[] = {{device_lanes, zero_axes[0], device_nodes, &error},
                                             {device_lanes, zero_axes[1], device_nodes, &error},
@@ -185,7 +189,7 @@ void test_lanes_closed(TestResults *results)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         const long status = obsignatio_lanes(&cases[index]);
         unsigned char after[OBSIGNATIO_SIGNUM_BYTES];
-        const int read = cudaMemcpy(after, device_nodes, sizeof(after), cudaMemcpyDeviceToHost) == cudaSuccess;
+        const int read = platform_device_crossed_out(after, device_nodes, sizeof(after));
         test_count(results, ready && (status == OBSIGNATIO_ERROR) && read &&
                                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = after, .other = before,
                                             .bytes = sizeof(after)) == 0) &&
@@ -196,8 +200,8 @@ void test_lanes_closed(TestResults *results)
     test_count(results, obsignatio_lanes(NULL) == OBSIGNATIO_ERROR);
     test_count(results, (obsignatio_lanes_nodes(NULL) == 0ull) && (obsignatio_lanes_nodes(zero_axes[3]) == 0ull) &&
                             (obsignatio_lanes_nodes(extent) == 4ull));
-    cudaFree(device_nodes);
-    cudaFree(device_lanes);
+    platform_device_given(device_nodes, platform_place_g_program_owner);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
 }
 
 #define TEST_LENGTH_BYTES 8ull
@@ -314,21 +318,23 @@ static long test_bits_device(const unsigned int *device_limbs, const unsigned lo
 static int test_bit_device_place(const TestBitStream *stream, TestBitDevice *device)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
-    return (cudaMalloc((void **)&device->limbs, (size_t)stream->limb_count * sizeof(unsigned int)) == cudaSuccess) &&
-           (cudaMalloc((void **)&device->offsets, (size_t)stream->messages * sizeof(unsigned long long)) ==
-            cudaSuccess) &&
-           (cudaMalloc((void **)&device->signa, (size_t)stream->messages * OBSIGNATIO_SIGNUM_BYTES) == cudaSuccess) &&
-           (cudaMemcpy(device->limbs, stream->limbs, (size_t)stream->limb_count * sizeof(unsigned int),
-                       cudaMemcpyHostToDevice) == cudaSuccess) &&
-           (cudaMemcpy(device->offsets, stream->offsets, (size_t)stream->messages * sizeof(unsigned long long),
-                       cudaMemcpyHostToDevice) == cudaSuccess);
+    return (platform_device_room_taken((size_t)stream->limb_count * sizeof(unsigned int),
+                                       platform_place_g_program_owner, 1, (void **)&device->limbs)) &&
+           (platform_device_room_taken((size_t)stream->messages * sizeof(unsigned long long),
+                                       platform_place_g_program_owner, 1, (void **)&device->offsets)) &&
+           (platform_device_room_taken((size_t)stream->messages * OBSIGNATIO_SIGNUM_BYTES,
+                                       platform_place_g_program_owner, 1, (void **)&device->signa)) &&
+           (platform_device_crossed_into(device->limbs, stream->limbs,
+                                         (size_t)stream->limb_count * sizeof(unsigned int))) &&
+           (platform_device_crossed_into(device->offsets, stream->offsets,
+                                         (size_t)stream->messages * sizeof(unsigned long long)));
 }
 
 static void test_bit_device_release(TestBitDevice *device)
 {
-    cudaFree(device->signa);
-    cudaFree(device->offsets);
-    cudaFree(device->limbs);
+    platform_device_given(device->signa, platform_place_g_program_owner);
+    platform_device_given(device->offsets, platform_place_g_program_owner);
+    platform_device_given(device->limbs, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
 }
 
@@ -350,7 +356,7 @@ void test_bits_reference(const TestVectors *vectors, TestResults *results)
         const int ran =
             ready && test_bits_host(&stream, key, modes[mode], host) &&
             (test_bits_device(device.limbs, device.offsets, &stream, key, modes[mode], device.signa) == 0L) &&
-            (cudaMemcpy(read, device.signa, signa_bytes, cudaMemcpyDeviceToHost) == cudaSuccess);
+            (platform_device_crossed_out(read, device.signa, signa_bytes));
         for (unsigned long long message = 0ull; message < stream.messages; message += 1ull)
         {
             test_count(results,
@@ -377,18 +383,15 @@ void test_bits_locality(TestResults *results)
         ready ? (unsigned char *)platform_cell_taken(signa_bytes, platform_place_g_program_owner, 0) : NULL;
     ready = ready && (base != NULL) && (flipped != NULL) &&
             (test_bits_device(device.limbs, device.offsets, &stream, NULL, OBSIGNATIO_MODE_HASH, device.signa) == 0L) &&
-            (cudaMemcpy(base, device.signa, signa_bytes, cudaMemcpyDeviceToHost) == cudaSuccess);
+            (platform_device_crossed_out(base, device.signa, signa_bytes));
     for (unsigned long long bit = 0ull; bit < (stream.limb_count * 32ull); bit += 1ull)
     {
         const unsigned int changed = stream.limbs[bit / 32ull] ^ (1u << (bit % 32ull));
         const int ran =
-            ready &&
-            (cudaMemcpy(&device.limbs[bit / 32ull], &changed, sizeof(changed), cudaMemcpyHostToDevice) ==
-             cudaSuccess) &&
+            ready && (platform_device_crossed_into(&device.limbs[bit / 32ull], &changed, sizeof(changed))) &&
             (test_bits_device(device.limbs, device.offsets, &stream, NULL, OBSIGNATIO_MODE_HASH, device.signa) == 0L) &&
-            (cudaMemcpy(flipped, device.signa, signa_bytes, cudaMemcpyDeviceToHost) == cudaSuccess) &&
-            (cudaMemcpy(&device.limbs[bit / 32ull], &stream.limbs[bit / 32ull], sizeof(changed),
-                        cudaMemcpyHostToDevice) == cudaSuccess);
+            (platform_device_crossed_out(flipped, device.signa, signa_bytes)) &&
+            (platform_device_crossed_into(&device.limbs[bit / 32ull], &stream.limbs[bit / 32ull], sizeof(changed)));
         int local = ran;
         for (unsigned long long message = 0ull; ran && (message < stream.messages); message += 1ull)
         {
@@ -438,11 +441,11 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = backward, .src = stream.offsets,
                    .bytes = (size_t)stream.messages * sizeof(unsigned long long));
         backward[2] = backward[3] + 1ull;
-        ready = (cudaMemcpy(device.signa, before, signa_bytes, cudaMemcpyHostToDevice) == cudaSuccess) &&
-                (cudaMalloc((void **)&device_backward, (size_t)stream.messages * sizeof(unsigned long long)) ==
-                 cudaSuccess) &&
-                (cudaMemcpy(device_backward, backward, (size_t)stream.messages * sizeof(unsigned long long),
-                            cudaMemcpyHostToDevice) == cudaSuccess);
+        ready = (platform_device_crossed_into(device.signa, before, signa_bytes)) &&
+                (platform_device_room_taken((size_t)stream.messages * sizeof(unsigned long long),
+                                            platform_place_g_program_owner, 1, (void **)&device_backward)) &&
+                (platform_device_crossed_into(device_backward, backward,
+                                              (size_t)stream.messages * sizeof(unsigned long long)));
     }
     EngineError error;
     const ObsignatioBitsRequest cases[] = {
@@ -460,7 +463,7 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         const long status = obsignatio_bits(&cases[index]);
-        const int read = ready && (cudaMemcpy(after, device.signa, signa_bytes, cudaMemcpyDeviceToHost) == cudaSuccess);
+        const int read = ready && (platform_device_crossed_out(after, device.signa, signa_bytes));
         test_count(results,
                    read && (status == OBSIGNATIO_ERROR) &&
                        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = after, .other = before, .bytes = signa_bytes) == 0) &&
@@ -473,7 +476,7 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const ObsignatioBitsRequest nothing = {NULL, NULL, 0ull, 0ull, NULL, OBSIGNATIO_MODE_HASH, NULL, &error};
     test_count(results, (obsignatio_bits(&nothing) == 0L) && (error.type == ENGINE_ERROR_NONE));
-    cudaFree(device_backward);
+    platform_device_given(device_backward, platform_place_g_program_owner);
     platform_cell_released(backward, platform_place_g_program_owner);
     platform_cell_released(after, platform_place_g_program_owner);
     platform_cell_released(before, platform_place_g_program_owner);

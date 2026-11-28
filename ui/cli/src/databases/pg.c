@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pg.c: a PostgreSQL connection's messages, read off the socket through a capacity of their own and sent whole; a
-// statement started by the simple query protocol, its rows read a page at a time, and a statement running stopped by
-// a cancel request
+// pg.c: a PostgreSQL connection's messages, read off the socket through a capacity of their own, and sent whole. Also a
+// statement started by the simple query protocol, with its rows read a page at a time. Last, a running statement
+// stopped by a cancel request
 #include "../command_line/pool.h"
 #include "../machine/net.h"
 #include "../text/json_tree.h"
@@ -63,7 +63,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
     const unsigned long long size = (length > 4ULL) ? length - 4ULL : 0ULL;
     if (size > sizeof(args->pg->message))
     {
-        // a message past the capacity is read past, so that the connection reads on from the next
+        // the call reads past a message larger than the capacity. Thus the connection reads on from the next
         (void)EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = NULL, .size = size);
         char msg_buf[160];
         VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
@@ -252,8 +252,8 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     {
         at += 1u;
     }
-    // a link's record holds its socket, so the records are fixed outside the pool, one for each link open at once,
-    // where they punch no hole in the persistent tier
+    // a link's record holds its socket. Thus the records stay outside the pool, one for each link open at once, where
+    // they punch no hole in the persistent tier
     static CliPg s_places[CLI_PG_LINKS];
     pg = (at < CLI_PG_LINKS) ? &s_places[at] : NULL;
     if (pg != NULL)

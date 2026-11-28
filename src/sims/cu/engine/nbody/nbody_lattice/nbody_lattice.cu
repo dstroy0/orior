@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera.h"
@@ -316,21 +317,23 @@ int program_main(int count, char **arguments)
     sim_check(&results, ok, "host buffers");
     ok = ok && sim_job_submit(&results, "nbody_lattice", count, arguments,
                               lanes_count * (sizeof(unsigned short) + sizeof(unsigned int)));
-    ok = ok &&
-         sim_status_check(&results, cudaMalloc((void **)&device_lanes, lanes_count * sizeof(unsigned short)), "lanes");
-    ok = ok &&
-         sim_status_check(&results, cudaMalloc((void **)&device_signal, lanes_count * sizeof(unsigned int)), "signal");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_room_taken(lanes_count * sizeof(unsigned short),
+                                                            platform_place_g_program_owner, 1, (void **)&device_lanes),
+                                "lanes");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_room_taken(lanes_count * sizeof(unsigned int),
+                                                            platform_place_g_program_owner, 1, (void **)&device_signal),
+                                "signal");
 
     unsigned long long clipped = 0ULL;
     ok = ok && sim_render(&results, &scene, &camera, device_lanes, device_signal, truth, &clipped);
-    ok = ok &&
-         sim_status_check(&results,
-                          cudaMemcpy(lanes, device_lanes, lanes_count * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                          "lanes read");
-    ok = ok &&
-         sim_status_check(&results,
-                          cudaMemcpy(signal, device_signal, lanes_count * sizeof(unsigned int), cudaMemcpyDeviceToHost),
-                          "signal read");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
+                                "lanes read");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_crossed_out(signal, device_signal, lanes_count * sizeof(unsigned int)),
+                                "signal read");
     if (ok)
     {
         sim_truth_host(&scene, reference);
@@ -368,10 +371,9 @@ int program_main(int count, char **arguments)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &quiet, .bytes = sizeof(quiet), .val = 0);
     quiet.gain = 1ULL;
     ok = ok && sim_render(&results, &scene, &quiet, device_lanes, NULL, NULL, &clipped);
-    ok = ok &&
-         sim_status_check(&results,
-                          cudaMemcpy(again, device_lanes, lanes_count * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                          "quiet lanes read");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_crossed_out(again, device_lanes, lanes_count * sizeof(unsigned short)),
+                                "quiet lanes read");
     if (ok)
     {
         unsigned long long quiet_differ = 0ULL;
@@ -382,10 +384,9 @@ int program_main(int count, char **arguments)
         sim_check(&results, quiet_differ == 0ULL, "a noiseless camera renders the signal exactly");
     }
     ok = ok && sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
-    ok = ok &&
-         sim_status_check(&results,
-                          cudaMemcpy(again, device_lanes, lanes_count * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                          "second render read");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_crossed_out(again, device_lanes, lanes_count * sizeof(unsigned short)),
+                                "second render read");
     if (ok)
     {
         sim_check(&results,
@@ -414,8 +415,8 @@ int program_main(int count, char **arguments)
         mmgr_line_ch(&results.line, '\n');
     }
 
-    cudaFree(device_signal);
-    cudaFree(device_lanes);
+    platform_device_given(device_signal, platform_place_g_program_owner);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(reference, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(truth, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(signal, (unsigned int)platform_place_g_program_owner);

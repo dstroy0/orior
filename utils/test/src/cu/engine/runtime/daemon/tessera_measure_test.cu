@@ -4,8 +4,8 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_measure.h"
 
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <cuda_runtime.h>
 #include <stdio.h>
 
 #if defined(_WIN32)
@@ -96,8 +96,8 @@ int program_main(int count, char **arguments)
     (void)arguments;
     unsigned long long failed = 0ull;
     unsigned long long cases = 0ull;
-    cudaDeviceProp properties;
-    if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
+    PlatformDeviceIdentity properties;
+    if (!platform_device_identity_read(&properties))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -108,7 +108,7 @@ int program_main(int count, char **arguments)
         return 1;
     }
     unsigned char device[TESSERA_DEVICE_BYTES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = properties.uuid.bytes, .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
     unsigned long long luid = 0ull;
 #if defined(_WIN32)
     LUID adapter;
@@ -134,7 +134,7 @@ int program_main(int count, char **arguments)
     unsigned long long capacity = 0ull;
     unsigned long long in_use_before = 0ull;
     const int read_device = tessera_measure_device(measure, &capacity, &in_use_before);
-    failed += (read_device && (capacity >= properties.totalGlobalMem) && (in_use_before <= capacity)) ? 0ull : 1ull;
+    failed += (read_device && (capacity >= properties.memory_bytes) && (in_use_before <= capacity)) ? 0ull : 1ull;
     cases += 1ull;
     // under WSL no pid is read from outside: this process reads itself, as a job's client does there
     const int reported = tessera_measure_reported(measure) && tessera_self_paravirtual();
@@ -144,9 +144,10 @@ int program_main(int count, char **arguments)
     const int read_before = reported ? tessera_self_measure(luid, &used_before)
                                      : tessera_measure_process(measure, measure_test_self(), &used_before);
     void *block = NULL;
-    const int allocated = cudaMalloc(&block, MEASURE_TEST_BYTES) == cudaSuccess;
-    const int touched = allocated && (cudaMemset(block, 0x5A, MEASURE_TEST_BYTES) == cudaSuccess) &&
-                        (cudaDeviceSynchronize() == cudaSuccess);
+    const int allocated =
+        platform_device_room_taken(MEASURE_TEST_BYTES, platform_place_g_program_owner, 1, (void **)&block);
+    const int touched = allocated && (platform_device_filled(block, (unsigned char)(0x5A), MEASURE_TEST_BYTES)) &&
+                        (platform_device_waited());
     unsigned long long used_after = 0ull;
     const int read_after = reported ? tessera_self_measure(luid, &used_after)
                                     : tessera_measure_process(measure, measure_test_self(), &used_after);
@@ -167,7 +168,7 @@ int program_main(int count, char **arguments)
         mmgr_line_put(output_line, "  device ");
         mmgr_line_decimal(output_line, capacity, 1u);
         mmgr_line_put(output_line, " bytes (the runtime reports ");
-        mmgr_line_decimal(output_line, (unsigned long long)properties.totalGlobalMem, 1u);
+        mmgr_line_decimal(output_line, (unsigned long long)properties.memory_bytes, 1u);
         mmgr_line_put(output_line, "), in use ");
         mmgr_line_decimal(output_line, in_use_before, 1u);
         mmgr_line_put(output_line, " then ");
@@ -189,7 +190,7 @@ int program_main(int count, char **arguments)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    cudaFree(block);
+    platform_device_given(block, platform_place_g_program_owner);
     TesseraProcess *const self = tessera_process_open(measure_test_self());
     failed += ((self != NULL) && tessera_process_lives(self)) ? 0ull : 1ull;
     cases += 1ull;

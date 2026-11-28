@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_plugins_program.c: what a plugin's server starts as: the program its toolchain finds, and the arguments and
-// options it starts with, `{folder}` in each the folder the program was found in
+// servers_plugins_program.c: what a plugin's server starts as. That is the program that its toolchain finds, and the
+// arguments and options that it starts with. In each, `{folder}` is the folder that holds the program
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 
-// the program a plugin's server starts as, found by its toolchain where `server` names one, into `program`, and the
-// folder it was found in into `folder`, each sized for CLI_PATH_MAX_LEN: 1, or 0 with why given
+// the program that a plugin's server starts as, found by its toolchain where `server` names one, into `program`. The
+// folder that holds it goes into `folder`, each sized for CLI_PATH_MAX_LEN. 1, or 0 with why
 int cli_servers_plugin_program(const CliServersErrMsgJsonCtx *args)
 {
     const CliJson *json = args->json;

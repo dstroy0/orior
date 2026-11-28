@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_self_run.cu: inputs, the device and the run
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_self_internal.h"
 
@@ -186,10 +187,14 @@ static int qasm_self_device(const EngineRecordLayout *layout, const unsigned int
     CycleRecord *record = NULL;
     unsigned int *device_in = NULL;
     unsigned int *device_out = NULL;
-    int ok = (cycle_record_load(layout, &record, error) != CYCLE_ERROR) &&
-             QASM_STATUS_CHECK(cudaMalloc((void **)&device_in, in_bytes), &device_in, error) &&
-             QASM_STATUS_CHECK(cudaMalloc((void **)&device_out, out_bytes), &device_out, error) &&
-             QASM_STATUS_CHECK(cudaMemcpy(device_in, in, in_bytes, cudaMemcpyHostToDevice), device_in, error);
+    int ok =
+        (cycle_record_load(layout, &record, error) != CYCLE_ERROR) &&
+        QASM_STATUS_CHECK(!platform_device_room_taken(in_bytes, platform_place_g_program_owner, 1, (void **)&device_in),
+                          &device_in, error) &&
+        QASM_STATUS_CHECK(
+            !platform_device_room_taken(out_bytes, platform_place_g_program_owner, 1, (void **)&device_out),
+            &device_out, error) &&
+        QASM_STATUS_CHECK(!platform_device_crossed_into(device_in, in, in_bytes), device_in, error);
     if (ok)
     {
         CycleRecordRunRequest run;
@@ -201,10 +206,10 @@ static int qasm_self_device(const EngineRecordLayout *layout, const unsigned int
         run.device_out = device_out;
         run.error = error;
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
-             QASM_STATUS_CHECK(cudaMemcpy(out, device_out, out_bytes, cudaMemcpyDeviceToHost), out, error);
+             QASM_STATUS_CHECK(!platform_device_crossed_out(out, device_out, out_bytes), out, error);
     }
-    cudaFree(device_in);
-    cudaFree(device_out);
+    platform_device_given(device_in, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     if (record != NULL)
     {
         cycle_record_release(record);

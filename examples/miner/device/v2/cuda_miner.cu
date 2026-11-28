@@ -15,6 +15,7 @@
  */
 
 #include "../../../../includes/platform/platform.h"
+#include "../../../../includes/platform/platform_device.h"
 #include "cuda_miner.h"
 #include <device_launch_parameters.h>
 #include <stdio.h>
@@ -32,18 +33,21 @@
  *       to compute the shared rounds. The host cannot read a __constant__ array. The other choice is
  *       a second copy of the table. Such a copy gets one edit and then disagrees forever.
  */
-static const uint32_t s_round_constant[64] = {
-    0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
-    0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
-    0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
-    0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
-    0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
-    0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
-    0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
-    0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
+/** @brief The round constants of the standard, one list that the host table and the device table take. */
+#define MINER_ROUND_CONSTANTS                                                                                          \
+    0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,            \
+        0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,        \
+        0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,        \
+        0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,        \
+        0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,        \
+        0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,        \
+        0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,        \
+        0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u
 
-/** @brief The same constants on the device, filled from the host table at creation. */
-__constant__ uint32_t d_round_constant[64];
+static const uint32_t s_round_constant[64] = {MINER_ROUND_CONSTANTS};
+
+/** @brief The same constants on the device, from the same list at compile time. */
+__constant__ uint32_t d_round_constant[64] = {MINER_ROUND_CONSTANTS};
 
 /** @brief The standard's initial chaining value. */
 __constant__ uint32_t d_initial_state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
@@ -773,7 +777,6 @@ struct CudaMinerContext
     uint32_t *found_count = nullptr;
     uint32_t *found_nonces = nullptr;
     uint32_t found_limit = 0u;
-    cudaStream_t stream = nullptr;
 
     /** @brief Device counter for nonces that cleared the anchor in the last scan. */
     unsigned long long *anchor_survivors = nullptr;
@@ -939,12 +942,12 @@ static int execute_streamed_scan(CudaMinerContext *context, const CudaScanParame
     const uint32_t threads_per_block = 256u;
     const uint32_t blocks = (nonce_count + threads_per_block - 1u) / threads_per_block;
 
-    if (cudaMemsetAsync(context->found_count, 0, sizeof(uint32_t), context->stream) != cudaSuccess)
+    if (!platform_device_filled(context->found_count, (unsigned char)(0), sizeof(uint32_t)))
     {
         return 0;
     }
 
-    if (cudaMemsetAsync(context->anchor_survivors, 0, sizeof(unsigned long long), context->stream) != cudaSuccess)
+    if (!platform_device_filled(context->anchor_survivors, (unsigned char)(0), sizeof(unsigned long long)))
     {
         return 0;
     }
@@ -952,34 +955,33 @@ static int execute_streamed_scan(CudaMinerContext *context, const CudaScanParame
     CudaScanParameters launched = *parameters;
     fill_shared_front(&launched);
 
-    target_kernel<<<blocks, threads_per_block, 0, context->stream>>>(launched, nonce_base, nonce_count,
-                                                                     context->found_count, context->found_nonces,
-                                                                     context->found_limit, context->anchor_survivors);
+    target_kernel<<<blocks, threads_per_block>>>(launched, nonce_base, nonce_count, context->found_count,
+                                                 context->found_nonces, context->found_limit,
+                                                 context->anchor_survivors);
 
     uint32_t host_count = 0u;
-    if (cudaMemcpyAsync(&host_count, context->found_count, sizeof(uint32_t), cudaMemcpyDeviceToHost, context->stream) !=
-        cudaSuccess)
+    if (!platform_device_crossed_out(&host_count, context->found_count, sizeof(uint32_t)))
     {
         return 0;
     }
     context->last_anchor_survivors = 0u;
-    if (cudaMemcpyAsync(&context->last_anchor_survivors, context->anchor_survivors, sizeof(unsigned long long),
-                        cudaMemcpyDeviceToHost, context->stream) != cudaSuccess)
+    if (!platform_device_crossed_out(&context->last_anchor_survivors, context->anchor_survivors,
+                                     sizeof(unsigned long long)))
     {
         return 0;
     }
-    if (cudaStreamSynchronize(context->stream) != cudaSuccess)
+    if (!platform_device_waited())
     {
         return 0;
     }
 
-    const cudaError_t status = cudaGetLastError();
-    if (status != cudaSuccess)
+    const int status = (platform_device_waited() ? 0 : 1);
+    if (status != 0)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "[cuda] kernel failed: ");
-            mmgr_line_put(output_line, cudaGetErrorString(status));
+            mmgr_line_decimal_signed(output_line, (embed_i64)(status));
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -989,8 +991,7 @@ static int execute_streamed_scan(CudaMinerContext *context, const CudaScanParame
     const uint32_t copied = (host_count < context->found_limit) ? host_count : context->found_limit;
     if (copied > 0u)
     {
-        if (cudaMemcpy(found_nonces, context->found_nonces, copied * sizeof(uint32_t), cudaMemcpyDeviceToHost) !=
-            cudaSuccess)
+        if (!platform_device_crossed_out(found_nonces, context->found_nonces, copied * sizeof(uint32_t)))
         {
             return 0;
         }
@@ -1071,38 +1072,25 @@ CudaMinerContext *cuda_miner_create(uint32_t found_limit)
 {
     CudaMinerContext *context = new CudaMinerContext();
 
-    // One definition of the table, uploaded here. The host arm needs to read it too, and the host
-    // cannot read a __constant__ array.
-    if (cudaMemcpyToSymbol(d_round_constant, s_round_constant, sizeof(s_round_constant)) != cudaSuccess)
-    {
-        delete context;
-        return nullptr;
-    }
-
     context->found_limit = found_limit;
-    if (cudaMalloc(&context->found_count, sizeof(uint32_t)) != cudaSuccess)
+    if (!platform_device_room_taken(sizeof(uint32_t), platform_place_g_program_owner, 1,
+                                    (void **)&context->found_count))
     {
         delete context;
         return nullptr;
     }
-    if (cudaMalloc(&context->found_nonces, found_limit * sizeof(uint32_t)) != cudaSuccess)
+    if (!platform_device_room_taken(found_limit * sizeof(uint32_t), platform_place_g_program_owner, 1,
+                                    (void **)&context->found_nonces))
     {
-        cudaFree(context->found_count);
+        platform_device_given(context->found_count, platform_place_g_program_owner);
         delete context;
         return nullptr;
     }
-    if (cudaMalloc(&context->anchor_survivors, sizeof(unsigned long long)) != cudaSuccess)
+    if (!platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                    (void **)&context->anchor_survivors))
     {
-        cudaFree(context->found_nonces);
-        cudaFree(context->found_count);
-        delete context;
-        return nullptr;
-    }
-    if (cudaStreamCreate(&context->stream) != cudaSuccess)
-    {
-        cudaFree(context->anchor_survivors);
-        cudaFree(context->found_nonces);
-        cudaFree(context->found_count);
+        platform_device_given(context->found_nonces, platform_place_g_program_owner);
+        platform_device_given(context->found_count, platform_place_g_program_owner);
         delete context;
         return nullptr;
     }
@@ -1115,44 +1103,15 @@ void cuda_miner_destroy(CudaMinerContext *context)
     {
         return;
     }
-    cudaStreamDestroy(context->stream);
-    cudaFree(context->anchor_survivors);
-    cudaFree(context->found_nonces);
-    cudaFree(context->found_count);
+    platform_device_given(context->anchor_survivors, platform_place_g_program_owner);
+    platform_device_given(context->found_nonces, platform_place_g_program_owner);
+    platform_device_given(context->found_count, platform_place_g_program_owner);
     delete context;
 }
 
 unsigned long long cuda_miner_anchor_survivors(const CudaMinerContext *context)
 {
     return (context != nullptr) ? context->last_anchor_survivors : 0ull;
-}
-
-/**
- * @brief A stream that the survey paths own. Thus they never synchronize the whole device.
- *
- * @note WHY THIS EXISTS. A launch on the DEFAULT stream, and a call to cudaDeviceSynchronize,
- *       both serialize against every other consumer of the card. The default stream has implicit
- *       synchronization semantics with all blocking streams. A device-wide synchronize waits on
- *       every stream in every context. Thus a survey here would stall an unrelated kernel of
- *       somebody else. The hot mining path owns context->stream and waits with
- *       cudaStreamSynchronize.
- * @note Created once on first use and never destroyed, deliberately. A stream is a handle, and the
- *       process keeps one for its lifetime. A teardown per survey would cost an implicit
- *       synchronize, and bring back exactly what this removes.
- */
-static cudaStream_t survey_stream()
-{
-    static cudaStream_t held = nullptr;
-    if (held == nullptr)
-    {
-        if (cudaStreamCreate(&held) != cudaSuccess)
-        {
-            // A fallback to the default stream keeps the survey CORRECT, and only serial. That is the
-            // right direction to fail: a wrong count would be worse than a slow one.
-            held = nullptr;
-        }
-    }
-    return held;
 }
 
 // the counters a kernel writes at max, one a bit of a digest, that the host's table holds
@@ -1163,8 +1122,7 @@ static cudaStream_t survey_stream()
  *
  * @param[in]     counter_count How many counters the kernel writes.
  * @param[in,out] destination   Host counters, added to [BORROWS].
- * @param[in]     launch        Callable that launches the kernel given the device pointer and the
- *                              stream it must launch on.
+ * @param[in]     launch        Callable that launches the kernel given the device pointer.
  * @return                      Nonzero on success.
  */
 template <typename Launch>
@@ -1175,53 +1133,46 @@ static int accumulate_counters(unsigned counter_count, unsigned long long *desti
         return 0;
     }
     unsigned long long *device_counters = nullptr;
-    const cudaStream_t stream = survey_stream();
 
-    if (cudaMalloc(&device_counters, counter_count * sizeof(unsigned long long)) != cudaSuccess)
+    if (!platform_device_room_taken(counter_count * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                    (void **)&device_counters))
     {
         return 0;
     }
-    // Async on the stream of the survey. The synchronous cudaMemset synchronizes the device on some
-    // drivers: the same stall that this stream removes.
-    if (cudaMemsetAsync(device_counters, 0, counter_count * sizeof(unsigned long long), stream) != cudaSuccess)
+    if (!platform_device_filled(device_counters, (unsigned char)(0), counter_count * sizeof(unsigned long long)))
     {
-        cudaFree(device_counters);
+        platform_device_given(device_counters, platform_place_g_program_owner);
         return 0;
     }
 
-    launch(device_counters, stream);
+    launch(device_counters);
 
-    // STREAM SCOPED AND NOT DEVICE WIDE. cudaDeviceSynchronize waits on every stream in every
-    // context. A call to it here would stall any unrelated work on the card. A wait on this stream
-    // alone gives the same guarantee for this kernel, and no guarantee about the work of others.
-    // That allows the interleave.
-    if (cudaStreamSynchronize(stream) != cudaSuccess)
+    if (!platform_device_waited())
     {
-        cudaFree(device_counters);
+        platform_device_given(device_counters, platform_place_g_program_owner);
         return 0;
     }
-    const cudaError_t status = cudaGetLastError();
-    if (status != cudaSuccess)
+    const int status = (platform_device_waited() ? 0 : 1);
+    if (status != 0)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "[cuda] kernel failed: ");
-            mmgr_line_put(output_line, cudaGetErrorString(status));
+            mmgr_line_decimal_signed(output_line, (embed_i64)(status));
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        cudaFree(device_counters);
+        platform_device_given(device_counters, platform_place_g_program_owner);
         return 0;
     }
 
     unsigned long long host_counters[MINER_COUNTERS_MAX] = {0ull};
-    if (cudaMemcpy(host_counters, device_counters, counter_count * sizeof(unsigned long long),
-                   cudaMemcpyDeviceToHost) != cudaSuccess)
+    if (!platform_device_crossed_out(host_counters, device_counters, counter_count * sizeof(unsigned long long)))
     {
-        cudaFree(device_counters);
+        platform_device_given(device_counters, platform_place_g_program_owner);
         return 0;
     }
-    cudaFree(device_counters);
+    platform_device_given(device_counters, platform_place_g_program_owner);
 
     for (unsigned slot = 0u; slot < counter_count; slot += 1u)
     {
@@ -1233,15 +1184,15 @@ static int accumulate_counters(unsigned counter_count, unsigned long long *desti
 /** @brief Blocks to launch for the kernels that accumulate, sized to the device. */
 static unsigned survey_block_count()
 {
-    cudaDeviceProp properties;
+    PlatformDeviceFacts facts;
 
-    if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
+    if (!platform_device_facts_read(&facts))
     {
         return 256u;
     }
     // Enough blocks to fill every multiprocessor several times over, and few enough that the final
     // flush is a few hundred atomic adds instead of millions.
-    return (unsigned)properties.multiProcessorCount * 8u;
+    return (unsigned)facts.processors * 8u;
 }
 
 int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *parameters, uint32_t nonce_base,
@@ -1257,18 +1208,16 @@ int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *param
     unsigned long long bit_counts[256] = {0u};
     unsigned long long zero_counts[33] = {0u};
 
-    if (accumulate_counters(256u, bit_counts, [&](unsigned long long *device_bits, cudaStream_t stream) {
+    if (accumulate_counters(256u, bit_counts, [&](unsigned long long *device_bits) {
             unsigned long long *device_zeros = nullptr;
-            cudaMalloc(&device_zeros, 33u * sizeof(unsigned long long));
-            cudaMemsetAsync(device_zeros, 0, 33u * sizeof(unsigned long long), stream);
-            survey_nonces<<<blocks, SURVEY_THREADS, 0, stream>>>(*parameters, nonce_base, nonce_count, device_bits,
-                                                                 device_zeros);
-            cudaMemcpyAsync(zero_counts, device_zeros, 33u * sizeof(unsigned long long), cudaMemcpyDeviceToHost,
-                            stream);
+            (void)platform_device_room_taken(33u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                             (void **)&device_zeros);
+            (void)platform_device_filled(device_zeros, (unsigned char)(0), 33u * sizeof(unsigned long long));
+            survey_nonces<<<blocks, SURVEY_THREADS>>>(*parameters, nonce_base, nonce_count, device_bits, device_zeros);
+            (void)platform_device_crossed_out(zero_counts, device_zeros, 33u * sizeof(unsigned long long));
             // This lambda frees device_zeros. Thus it must wait for its own work first.
-            // Stream scoped: a wait on the device here would defeat the purpose of the stream.
-            cudaStreamSynchronize(stream);
-            cudaFree(device_zeros);
+            (void)platform_device_waited();
+            platform_device_given(device_zeros, platform_place_g_program_owner);
         }) == 0)
     {
         return 0;
@@ -1296,8 +1245,8 @@ int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *para
     }
 
     const unsigned blocks = survey_block_count();
-    return accumulate_counters(256u, difference_one_count, [&](unsigned long long *device_bits, cudaStream_t stream) {
-        keyhole_scan<<<blocks, SURVEY_THREADS, 0, stream>>>(*parameters, nonce_base, nonce_count, salt, device_bits);
+    return accumulate_counters(256u, difference_one_count, [&](unsigned long long *device_bits) {
+        keyhole_scan<<<blocks, SURVEY_THREADS>>>(*parameters, nonce_base, nonce_count, salt, device_bits);
     });
 }
 
@@ -1305,19 +1254,19 @@ int cuda_miner_device_report(char *text, size_t text_size)
 {
     int device_count = 0;
 
-    if ((cudaGetDeviceCount(&device_count) != cudaSuccess) || (device_count == 0))
+    if ((!platform_device_counted(&device_count)) || (device_count == 0))
     {
         snprintf(text, text_size, "no CUDA device");
         return 0;
     }
 
-    cudaDeviceProp properties;
-    cudaGetDeviceProperties(&properties, 0);
+    PlatformDeviceFacts facts;
+    if (!platform_device_facts_read(&facts))
+    {
+        snprintf(text, text_size, "no CUDA device");
+        return 0;
+    }
 
-    int clock_khz = 0;
-    cudaDeviceGetAttribute(&clock_khz, cudaDevAttrClockRate, 0);
-
-    snprintf(text, text_size, "%s, compute %d.%d, %d SMs, %.2f GHz", properties.name, properties.major,
-             properties.minor, properties.multiProcessorCount, clock_khz / 1.0e6);
-    return properties.multiProcessorCount;
+    snprintf(text, text_size, "compute %u.%u, %u SMs", facts.major, facts.minor, facts.processors);
+    return (int)facts.processors;
 }

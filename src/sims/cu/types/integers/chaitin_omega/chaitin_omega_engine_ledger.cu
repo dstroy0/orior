@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega_engine_ledger.cu: the engine's threads, ledger and buffers
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "chaitin_omega_internal.h"
 
@@ -198,18 +199,17 @@ int omega_buffer_reserve(OmegaBuffer *buffer, size_t bytes, int preserve)
         return 1;
     }
     void *grown = NULL;
-    if (cudaMalloc(&grown, bytes) != cudaSuccess)
+    if (!platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&grown))
     {
-        (void)cudaGetLastError();
+        (void)platform_device_waited();
         return 0;
     }
-    if ((preserve != 0) && (buffer->bytes != 0u) &&
-        (cudaMemcpy(grown, buffer->data, buffer->bytes, cudaMemcpyDeviceToDevice) != cudaSuccess))
+    if ((preserve != 0) && (buffer->bytes != 0u) && (!platform_device_copied(grown, buffer->data, buffer->bytes)))
     {
-        (void)cudaFree(grown);
+        platform_device_given(grown, platform_place_g_program_owner);
         return -1;
     }
-    (void)cudaFree(buffer->data);
+    platform_device_given(buffer->data, platform_place_g_program_owner);
     buffer->data = grown;
     buffer->bytes = bytes;
     return 1;
@@ -217,7 +217,7 @@ int omega_buffer_reserve(OmegaBuffer *buffer, size_t bytes, int preserve)
 
 void omega_buffer_release(OmegaBuffer *buffer)
 {
-    (void)cudaFree(buffer->data);
+    platform_device_given(buffer->data, platform_place_g_program_owner);
     buffer->data = NULL;
     buffer->bytes = 0u;
 }
@@ -242,9 +242,9 @@ int omega_buffer_scan(SimResults *results, OmegaBuffer *scratch, const unsigned 
                           "engine: scan");
     unsigned long long last[2] = {0ULL, 0ULL};
     ok = ok &&
-         sim_status_check(results, cudaMemcpy(&last[0], &sums[count - 1ULL], sizeof(last[0]), cudaMemcpyDeviceToHost),
+         sim_status_check(results, !platform_device_crossed_out(&last[0], &sums[count - 1ULL], sizeof(last[0])),
                           "engine: scan read") &&
-         sim_status_check(results, cudaMemcpy(&last[1], &values[count - 1ULL], sizeof(last[1]), cudaMemcpyDeviceToHost),
+         sim_status_check(results, !platform_device_crossed_out(&last[1], &values[count - 1ULL], sizeof(last[1])),
                           "engine: scan read");
     *total = last[0] + last[1];
     return ok;
@@ -276,7 +276,7 @@ int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const Omega
     omega_pool_insert_sizes<<<omega_pool_grid(count), OMEGA_POOL_BLOCK>>>(
         OMEGA_BUFFER(buffers, OMEGA_BUFFER_COUNTS, unsigned long long), job->length, job->from, count, sizes);
     unsigned long long total = 0ULL;
-    if ((sim_status_check(results, cudaGetLastError(), "engine: admission sizes") == 0) ||
+    if ((sim_status_check(results, !platform_device_waited(), "engine: admission sizes") == 0) ||
         (omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], sizes, bases, count, &total) == 0))
     {
         return 0;
@@ -304,7 +304,7 @@ int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const Omega
         OMEGA_BUFFER(buffers, OMEGA_BUFFER_TERMS, OmegaTerm), OMEGA_BUFFER(buffers, OMEGA_BUFFER_TOKENS, OmegaToken),
         OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED, OmegaToken),
         OMEGA_BUFFER(buffers, OMEGA_BUFFER_ENDS, unsigned long long));
-    if (sim_status_check(results, cudaGetLastError(), "engine: admission") == 0)
+    if (sim_status_check(results, !platform_device_waited(), "engine: admission") == 0)
     {
         return 0;
     }

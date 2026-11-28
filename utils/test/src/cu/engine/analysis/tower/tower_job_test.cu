@@ -8,8 +8,7 @@
 #include "../../../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the room of the largest lattice of the cases, and the bits of the edges
@@ -63,11 +62,11 @@ static long job_test_lifted(const unsigned short *lanes, const int *values, cons
     unsigned long long count = extent[0] * extent[1] * extent[2] * extent[3];
     const unsigned long long bytes = count * ((values != NULL) ? sizeof(int) : sizeof(unsigned short));
     void *device = NULL;
-    if ((cudaMalloc(&device, (size_t)bytes) != cudaSuccess) ||
-        (cudaMemcpy(device, (values != NULL) ? (const void *)values : (const void *)lanes, (size_t)bytes,
-                    cudaMemcpyHostToDevice) != cudaSuccess))
+    if ((!platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&device)) ||
+        (!platform_device_crossed_into(device, (values != NULL) ? (const void *)values : (const void *)lanes,
+                                       (size_t)bytes)))
     {
-        cudaFree(device);
+        platform_device_given(device, platform_place_g_program_owner);
         return -1L;
     }
     EngineError error;
@@ -89,9 +88,9 @@ static long job_test_lifted(const unsigned short *lanes, const int *values, cons
     const long lifted = tower_lift(&lift);
     if (lifted == 0L)
     {
-        cudaMemcpy(out, coefficients, (size_t)count * sizeof(int), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(out, coefficients, (size_t)count * sizeof(int));
     }
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
     return lifted;
 }
 
@@ -151,9 +150,10 @@ static long job_test_lowered(const unsigned short *lanes, const unsigned long lo
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     long answer = -1L;
     if ((tower_capacity(extent, &coefficients, &error) == 0L) &&
-        (cudaMemcpy(coefficients, crystal, (size_t)count * sizeof(int), cudaMemcpyHostToDevice) == cudaSuccess) &&
-        (cudaMalloc(&device, (size_t)count * sizeof(unsigned short)) == cudaSuccess) &&
-        (cudaMemcpy(device, lanes, (size_t)count * sizeof(unsigned short), cudaMemcpyHostToDevice) == cudaSuccess))
+        (platform_device_crossed_into(coefficients, crystal, (size_t)count * sizeof(int))) &&
+        (platform_device_room_taken((size_t)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                    (void **)&device)) &&
+        (platform_device_crossed_into(device, lanes, (size_t)count * sizeof(unsigned short))))
     {
         const unsigned short *device_rebuilt = NULL;
         TowerLowerRequest lower;
@@ -169,7 +169,7 @@ static long job_test_lowered(const unsigned short *lanes, const unsigned long lo
         lower.error = &error;
         answer = tower_lower(&lower);
     }
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
     return answer;
 }
 

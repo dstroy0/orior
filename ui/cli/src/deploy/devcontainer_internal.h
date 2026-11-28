@@ -27,16 +27,18 @@ typedef struct
     const char *folder;
 } CliPlanPositions;
 
-// the description at `file` read and made plain JSON, its tokens read, and nothing yet found too long: 1, or 0 with
-// why given, the plain text and its tokens in cells sized to it; those cells given back once the plan is made; 1 where
-// a text of it did not fit what a plan stores; and the cells the description occupies
+// the description at `file` read and made plain JSON, with its tokens read, and nothing yet found too long. The plain
+// text and its tokens are in cells with their size. 1, or 0 with why
 int cli_plan_description_read(const CliDevcontainerCtx *args);
+// those cells given back once the call makes the plan
 void cli_plan_description_free(void);
+// 1 where a text of it did not fit what a plan stores
 int cli_plan_overflow(void);
-// the string at token `value` decoded into `out`, sized for CLI_STRING_MAX_LEN: 1, or 0 where it is no string; the
-// member `name` of the description, and of the object at token `object` where it is a member found, 0 where none
+// the string at token `value`, decoded into `out`, sized for CLI_STRING_MAX_LEN. 1, or 0 where it is no string
 int cli_plan_string(const CliDevcontainerValueOutCtx *args);
+// the member `name` of the description, 0 where none is
 unsigned int cli_plan_member(const CliDevcontainerNameCtx *args);
+// the member `name` of the object at token `object`, where the call found it as a member. 0 where none is
 unsigned int cli_plan_member_get(const CliDevcontainerNameCtx *args);
 // the strings a value contains: itself where it is one, else each of an array's that is a string; their count, each
 // token into `tokens`
@@ -48,11 +50,12 @@ void cli_plan_list(const CliDevcontainerPlanTextCtx *args);
 // into `out`, sized for CLI_PATH_MAX_LEN
 void cli_plan_expand(const CliDevcontainerOutCtx *args);
 void cli_plan_join(const CliDevcontainerOutBaseCtx *args);
-// each member of the object at token `object` whose value is a string, its key and its value read in turn, put at
-// the end of `list`; each mount of the description's `mounts` read into the plan; the commands of the description's
-// `key` put at the end of `commands`, `count` of them so far
+// each member of the object at token `object` whose value is a string, put at the end of `list`. The call reads its key
+// and its value in turn
 void cli_plan_pairs(const CliDevcontainerObjectCtx *args);
+// each mount of the description's `mounts`, read into the plan
 void cli_plan_mounts(const CliDevcontainerObjectCtx *args);
+// the commands of the description's `key`, put at the end of `commands`, `count` of them so far
 void cli_plan_commands(const CliDevcontainerPlanCtx *args);
 
 struct CliDevcontainerPlanCtx

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_test_main.cu: device errors, staging, the report and main
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_test_internal.h"
@@ -105,8 +106,10 @@ int program_main(int argc, char **argv)
     unsigned char *device_pattern = NULL;
     unsigned char *device_signum = NULL;
     const int ready = (pattern != NULL) &&
-                      (cudaMalloc((void **)&device_pattern, (size_t)vectors.longest + 1u) == cudaSuccess) &&
-                      (cudaMalloc((void **)&device_signum, OBSIGNATIO_SIGNUM_BYTES) == cudaSuccess);
+                      (platform_device_room_taken((size_t)vectors.longest + 1u, platform_place_g_program_owner, 1,
+                                                  (void **)&device_pattern)) &&
+                      (platform_device_room_taken(OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
+                                                  (void **)&device_signum));
 #else
     const int ready = pattern != NULL;
 #endif
@@ -121,8 +124,7 @@ int program_main(int argc, char **argv)
         pattern[byte] = (unsigned char)(byte % TEST_PATTERN_PERIOD);
     }
 #if defined(__CUDACC__)
-    const int copied =
-        cudaMemcpy(device_pattern, pattern, (size_t)vectors.longest + 1u, cudaMemcpyHostToDevice) == cudaSuccess;
+    const int copied = platform_device_crossed_into(device_pattern, pattern, (size_t)vectors.longest + 1u);
 #else
     const int copied = 1;
 #endif
@@ -184,8 +186,8 @@ int program_main(int argc, char **argv)
         failures += tallies[index].failures;
     }
 #if defined(__CUDACC__)
-    cudaFree(device_signum);
-    cudaFree(device_pattern);
+    platform_device_given(device_signum, platform_place_g_program_owner);
+    platform_device_given(device_pattern, platform_place_g_program_owner);
 #endif
     platform_cell_released(pattern, platform_place_g_program_owner);
     test_vectors_release(&vectors);

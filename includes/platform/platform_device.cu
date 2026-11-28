@@ -60,8 +60,8 @@ typedef struct
 } PlatformDeviceArrival;
 
 // The arrival of the block that calls. Every thread orders its writes out to the host with the system fence (H2 of
-// Crossing/Protocol.lean), and the block waits for all of them. The first thread then adds 1 to the arrival word. The add
-// that answers base + blocks - 1 is the last add (last_is_final), and it alone stores the epoch into the done word
+// Crossing/Protocol.lean), and the block waits for all of them. The first thread then adds 1 to the arrival word. The
+// add that answers base + blocks - 1 is the last add (last_is_final), and it alone stores the epoch into the done word
 static __device__ void platform_device_arrived(const PlatformDeviceArrival *arrival)
 {
     __threadfence_system();
@@ -87,13 +87,137 @@ __global__ void platform_device_storage_kernel(uint8_t *storage, unsigned long l
     platform_device_arrived(&arrival);
 }
 
-// One thread: the pool placed, a cell of `bytes` taken by the take of MMgr, its address written to `answer` in the
-// staging region, and the arrival
-__global__ void platform_device_taken_kernel(unsigned long long bytes, unsigned int place, int ephemeral, void **answer,
-                                             PlatformDeviceArrival arrival)
+// The answer of a take in the head of the staging region: the cell, and the free bytes of the persistent tier
+// after the take
+typedef struct
 {
-    *answer = (platform_device_open() != 0) ? platform_device_cell_taken(bytes, place, ephemeral) : NULL;
+    void *cell;
+    unsigned long long available;
+} PlatformDeviceAnswer;
+
+// One thread: the pool placed, a cell of `bytes` taken by the take of MMgr, the answer written to `answer` in the
+// staging region, and the arrival
+__global__ void platform_device_taken_kernel(unsigned long long bytes, unsigned int place, int ephemeral,
+                                             PlatformDeviceAnswer *answer, PlatformDeviceArrival arrival)
+{
+    const int opened = platform_device_open();
+    answer->cell = (opened != 0) ? platform_device_cell_taken(bytes, place, ephemeral) : NULL;
+    answer->available = (opened != 0) ? platform_device_available() : 0ULL;
     platform_device_arrived(&arrival);
+}
+
+// The processors that a probe of the facts reached, one bit for each id of a processor
+#define PLATFORM_DEVICE_PROCESSOR_WORDS 4u
+static __device__ embed_atomic_word s_device_processors[PLATFORM_DEVICE_PROCESSOR_WORDS];
+
+// the threads that a processor holds at once, by the architecture that the device pass compiles for
+static __device__ unsigned int platform_device_threads_each(void)
+{
+#if defined(__CUDA_ARCH__) && ((__CUDA_ARCH__ == 750) || (__CUDA_ARCH__ == 1200))
+    return 1024u;
+#elif defined(__CUDA_ARCH__) && ((__CUDA_ARCH__ == 860) || (__CUDA_ARCH__ == 870) || (__CUDA_ARCH__ == 890))
+    return 1536u;
+#else
+    return 2048u;
+#endif
+}
+
+// fetch-or of embedded_types. The last block to arrive then counts the bits and writes the facts into `facts` in the
+// staging region. It then stores the epoch, as the arrival of Crossing/Protocol.lean does
+// staging region, and stores the epoch, as the arrival of Crossing/Protocol.lean does
+__global__ void platform_device_facts_kernel(PlatformDeviceFacts *facts, PlatformDeviceArrival arrival)
+{
+    if (threadIdx.x == 0u)
+    {
+        unsigned int processor = 0u;
+        asm volatile("mov.u32 %0, %%smid;" : "=r"(processor));
+        const unsigned int word = (processor / 64u) % PLATFORM_DEVICE_PROCESSOR_WORDS;
+        (void)EMBED_CALL(embed_atomic_word_fetch_or, EmbedAtomicWordFetchOrCfg, &s_device_processors[word],
+                         (embed_word)1u << (processor % 64u));
+    }
+    __threadfence();
+    __syncthreads();
+    if (threadIdx.x != 0u)
+    {
+        return;
+    }
+    const embed_word before =
+        EMBED_CALL(embed_atomic_word_fetch_add, EmbedAtomicWordFetchAddCfg, &s_device_arrived, (embed_word)1u);
+    if (before != (embed_word)(arrival.base + arrival.blocks - 1u))
+    {
+        return;
+    }
+    unsigned int processors = 0u;
+    for (unsigned int word = 0u; word < PLATFORM_DEVICE_PROCESSOR_WORDS; word += 1u)
+    {
+        processors += (unsigned int)__popcll(
+            (unsigned long long)EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &s_device_processors[word]));
+    }
+    const int opened = platform_device_open();
+    facts->processors = processors;
+#if defined(__CUDA_ARCH__)
+    facts->major = (unsigned int)(__CUDA_ARCH__ / 100);
+    facts->minor = (unsigned int)((__CUDA_ARCH__ % 100) / 10);
+#endif
+    facts->threads_each_processor = platform_device_threads_each();
+    facts->warp = (unsigned int)warpSize;
+    facts->shared_block_bytes = PLATFORM_DEVICE_SHARED_BLOCK_BYTES;
+    facts->stack_bytes = PLATFORM_DEVICE_STACK_BYTES;
+    facts->pool_bytes = s_device_storage_bytes;
+    facts->available_bytes = (opened != 0) ? platform_device_available() : 0ULL;
+    __threadfence_system();
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, arrival.done, (embed_word)arrival.epoch);
+}
+
+// One thread: the pool placed, its free bytes written to `answer` in the staging region, and the arrival
+__global__ void platform_device_available_kernel(PlatformDeviceAnswer *answer, PlatformDeviceArrival arrival)
+{
+    const int opened = platform_device_open();
+    answer->cell = NULL;
+    answer->available = (opened != 0) ? platform_device_available() : 0ULL;
+    platform_device_arrived(&arrival);
+}
+
+// The words of the barrier of the grid of a job, and its blocks (Crossing/Barrier.lean)
+static __device__ embed_atomic_word s_grid_arrived;
+static __device__ embed_atomic_word s_grid_generation;
+static __device__ unsigned int s_grid_blocks;
+
+// One thread: the barrier at 0 for a grid of `blocks` blocks, and the arrival
+__global__ void platform_device_grid_kernel(unsigned int blocks, PlatformDeviceArrival arrival)
+{
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_arrived, (embed_word)0u);
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_generation, (embed_word)0u);
+    s_grid_blocks = blocks;
+    platform_device_arrived(&arrival);
+}
+
+// The barrier. The first thread of a block reads the generation: the round of the block. It then adds 1 to
+// the arrival word with the fetch-add of embedded_types. The add that answers (round + 1) * blocks - 1 raises the
+// generation. Each other first thread reads the generation until it moves past the round. The block then passes
+extern "C" __device__ void platform_device_grid_synced(void)
+{
+    __syncthreads();
+    if ((threadIdx.x == 0u) && (threadIdx.y == 0u) && (threadIdx.z == 0u))
+    {
+        __threadfence();
+        const embed_word round = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &s_grid_generation);
+        const embed_word before =
+            EMBED_CALL(embed_atomic_word_fetch_add, EmbedAtomicWordFetchAddCfg, &s_grid_arrived, (embed_word)1u);
+        if (before == (((round + 1u) * (embed_word)s_grid_blocks) - 1u))
+        {
+            EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_generation, round + 1u);
+        }
+        else
+        {
+            while (EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &s_grid_generation) == round)
+            {
+                EMBED_TURNSTILE_SPIN_PAUSE();
+            }
+        }
+        __threadfence();
+    }
+    __syncthreads();
 }
 
 // One thread: the cell given back by the give of MMgr
@@ -193,8 +317,46 @@ static PlatformDeviceArrival platform_device_arrival_next(unsigned long long blo
     return arrival;
 }
 
+// the bytes of the pool of the device as the system gave them, 0 before the take
+static unsigned long long s_device_pool_bytes;
+
+// A note to the error stream that the device refused a part of the platform: the text, and the count after it
+static void platform_device_noted(const char *what, unsigned long long count, const char *after)
+{
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[256];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "  platform: ");
+    mmgr_line_put(&line, what);
+    mmgr_line_decimal(&line, count, 1u);
+    mmgr_line_put(&line, after);
+    const size_t length = mmgr_line_finish(&line);
+    platform_terminal_write(1, text, (unsigned long long)length);
+}
+
+// A note that the pool of the device refused a cell of `bytes` on a tier to the owner at `place`. It gives the bytes
+// that the persistent tier could still give, as the note of the host pool does
+static void platform_device_refused(unsigned long long bytes, unsigned int place, int ephemeral,
+                                    unsigned long long available)
+{
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[512];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "  platform: the pool of the device of ");
+    mmgr_line_decimal(&line, s_device_pool_bytes, 1u);
+    mmgr_line_put(&line, " bytes cannot meet a cell of ");
+    mmgr_line_decimal(&line, bytes, 1u);
+    mmgr_line_put(&line, (ephemeral != 0) ? " bytes on the temporary tier" : " bytes on the persistent tier");
+    mmgr_line_put(&line, " for ");
+    mmgr_line_put(&line, (place < (unsigned int)platform_place_count) ? mmgr_owner_table[place].name : "no owner");
+    mmgr_line_put(&line, ", with ");
+    mmgr_line_decimal(&line, available, 1u);
+    mmgr_line_put(&line, " bytes between the tiers; a program that needs more defines g_device_pool_bytes\n");
+    const size_t length = mmgr_line_finish(&line);
+    platform_terminal_write(1, text, (unsigned long long)length);
+}
+
 // The wait for the crossing of `epoch`: the done word read until it holds the epoch (crossing_read of
-// Crossing/Protocol.lean). A pause of the backoff comes between two reads. 1, or 0 where the wait passes its bound first
+// Crossing/Protocol.lean). A pause of the backoff comes between two reads. 1, or 0 where the wait passes its bound
+// first, which the call notes
 static int platform_device_epoch_waited(unsigned long long epoch)
 {
     const unsigned long long bound_ns = (g_device_wait_ns != 0ULL) ? g_device_wait_ns : PLATFORM_DEVICE_WAIT_NS;
@@ -211,6 +373,9 @@ static int platform_device_epoch_waited(unsigned long long epoch)
         // Explicit cast takes the difference modulo the word, which is correct across a roll of the clock
         if ((unsigned long long)(embed_word)(embed_clock_ns() - backoff.start_ns) >= bound_ns)
         {
+            platform_device_noted("the device did not end a crossing within ", bound_ns,
+                                  " ns; a kernel before it failed, or a program that waits longer defines "
+                                  "g_device_wait_ns\n");
             return 0;
         }
         EMBED_CALL(embed_turnstile_backoff_step, EmbedTurnstileBackoffStepCfg, done, found, 0u, &backoff, EMBED_FALSE);
@@ -240,8 +405,15 @@ extern "C" int platform_device_storage_taken(void)
     // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES. Explicit cast
     // takes the count of bytes in memory, which a size_t counts
     int taken = stacked && (cudaMalloc(&storage, (size_t)bytes) == cudaSuccess);
+    if (!taken)
+    {
+        platform_device_noted("the device cannot meet a pool of ", bytes,
+                              " bytes and the stack of its threads; a program that needs less defines "
+                              "g_device_pool_bytes\n");
+        return 0;
+    }
+    s_device_pool_bytes = bytes;
     // The staging region: a cell of the host pool that the system maps for the device, whole pages from a page
-    if (taken)
     {
         const unsigned long long stage_bytes = PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES;
         s_stage_cell = platform_cell_taken(stage_bytes + PLATFORM_DEVICE_PAGE_BYTES, platform_place_g_program_owner, 0);
@@ -255,6 +427,10 @@ extern "C" int platform_device_storage_taken(void)
     }
     if (!taken)
     {
+        platform_device_noted("the host cannot map a staging region of ",
+                              PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES,
+                              " bytes for the device from its pool; a program that needs it defines more "
+                              "g_program_pool_bytes\n");
         return 0;
     }
     s_stage_device = (unsigned char *)stage_device;
@@ -294,17 +470,23 @@ extern "C" int platform_device_room_taken(unsigned long long bytes, unsigned int
     {
         return 0;
     }
-    void **const answer_host = (void **)(void *)(s_stage + sizeof(embed_atomic_word));
-    void **const answer_device = (void **)(void *)(s_stage_device + sizeof(embed_atomic_word));
+    const PlatformDeviceAnswer *const answer_host =
+        (const PlatformDeviceAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
+    PlatformDeviceAnswer *const answer_device =
+        (PlatformDeviceAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     platform_device_taken_kernel<<<1, 1>>>(bytes, place, ephemeral, answer_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
     {
         return 0;
     }
-    *cell = *answer_host;
-    return ((*cell != NULL) || (bytes == 0ULL)) &&
-           ((*cell == NULL) || platform_device_spans_ran((unsigned char *)*cell, NULL, 0u, bytes));
+    *cell = answer_host->cell;
+    if ((*cell == NULL) && (bytes != 0ULL))
+    {
+        platform_device_refused(bytes, place, ephemeral, answer_host->available);
+        return 0;
+    }
+    return (*cell == NULL) || platform_device_spans_ran((unsigned char *)*cell, NULL, 0u, bytes);
 }
 
 extern "C" void platform_device_given(void *cell, unsigned int place)
@@ -376,6 +558,298 @@ extern "C" int platform_device_waited(void)
 {
     // a fence: a crossing of no bytes after every launch before it, which H3 of Crossing/Protocol.lean orders
     return platform_device_storage_taken() && platform_device_spans_ran(NULL, NULL, 0u, 0ULL);
+}
+
+extern "C" int platform_device_grid_begun(unsigned int wanted, unsigned int *blocks)
+{
+    PlatformDeviceFacts facts;
+    *blocks = 0u;
+    if (!platform_device_facts_read(&facts) || (facts.processors == 0u) || (wanted == 0u))
+    {
+        return 0;
+    }
+    // one block a processor at max, so that every block of the grid is resident at once (H4 of Crossing/Barrier.lean)
+    const unsigned int count = (wanted < facts.processors) ? wanted : facts.processors;
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
+    platform_device_grid_kernel<<<1, 1>>>(count, arrival);
+    if (!platform_device_epoch_waited(arrival.epoch))
+    {
+        return 0;
+    }
+    *blocks = count;
+    return 1;
+}
+
+extern "C" int platform_device_stack_given(void)
+{
+    size_t stack = 0u;
+    if (cudaDeviceGetLimit(&stack, cudaLimitStackSize) != cudaSuccess)
+    {
+        return 0;
+    }
+    return (stack <= PLATFORM_DEVICE_STACK_BYTES) ||
+           (platform_device_waited() &&
+            (cudaDeviceSetLimit(cudaLimitStackSize, PLATFORM_DEVICE_STACK_BYTES) == cudaSuccess));
+}
+
+extern "C" int platform_device_counted(int *count)
+{
+    *count = platform_device_storage_taken() ? 1 : 0;
+    return 1;
+}
+
+// the blocks of the probe of the facts, many past the processors of any device, so that it reaches each of them
+#define PLATFORM_DEVICE_PROBE_BLOCKS 4096u
+
+// the facts that the probe measured, and 1 once it ran
+static PlatformDeviceFacts s_device_facts;
+static int s_device_facts_read;
+
+extern "C" int platform_device_facts_read(PlatformDeviceFacts *facts)
+{
+    if (!platform_device_storage_taken())
+    {
+        return 0;
+    }
+    // the probe crosses its facts out through the rounds of the staging region, which no crossing holds now
+    PlatformDeviceFacts *const facts_host = (PlatformDeviceFacts *)(void *)(s_stage + PLATFORM_DEVICE_STAGE_HEAD);
+    PlatformDeviceFacts *const facts_device =
+        (PlatformDeviceFacts *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD);
+    if (s_device_facts_read == 0)
+    {
+        const PlatformDeviceArrival arrival = platform_device_arrival_next(PLATFORM_DEVICE_PROBE_BLOCKS);
+        platform_device_facts_kernel<<<PLATFORM_DEVICE_PROBE_BLOCKS, 32u>>>(facts_device, arrival);
+        if (!platform_device_epoch_waited(arrival.epoch))
+        {
+            return 0;
+        }
+        s_device_facts = *facts_host;
+        s_device_facts_read = 1;
+    }
+    // the free bytes of the pool now
+    const PlatformDeviceAnswer *const answer_host =
+        (const PlatformDeviceAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
+    PlatformDeviceAnswer *const answer_device =
+        (PlatformDeviceAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
+    platform_device_available_kernel<<<1, 1>>>(answer_device, arrival);
+    if (!platform_device_epoch_waited(arrival.epoch))
+    {
+        return 0;
+    }
+    s_device_facts.available_bytes = answer_host->available;
+    *facts = s_device_facts;
+    return 1;
+}
+
+// The entry points of the driver that the platform takes, each by the name that the driver exports it under. A status
+// of 0 is success
+typedef struct
+{
+    int (*init)(unsigned int);
+    int (*device_get)(int *, int);
+    int (*context_retain)(void **, int);
+    int (*context_set)(void *);
+    int (*module_load)(void **, const void *);
+    int (*function_get)(void **, void *, const char *);
+    int (*module_unload)(void *);
+    int (*launch)(void *, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int,
+                  unsigned int, void *, void **, void **);
+    int (*function_attribute_set)(void *, int, int);
+    int (*function_attribute_get)(int *, int, void *);
+    int (*blocks_each)(int *, void *, int, size_t);
+    int (*device_attribute)(int *, int, int);
+    int (*uuid)(unsigned char *, int);
+    int (*luid)(unsigned char *, unsigned int *, int);
+    int (*memory_total)(size_t *, int);
+} PlatformDeviceDriver;
+
+// the attributes of the driver that the platform reads and sets, by their values in the interface of the driver
+#define PLATFORM_DEVICE_FUNCTION_THREADS_MOST 0
+#define PLATFORM_DEVICE_FUNCTION_SHARED 1
+#define PLATFORM_DEVICE_FUNCTION_LOCAL 3
+#define PLATFORM_DEVICE_FUNCTION_REGISTERS 4
+#define PLATFORM_DEVICE_FUNCTION_SHARED_DYNAMIC 8
+#define PLATFORM_DEVICE_FUNCTION_CARVEOUT 9
+#define PLATFORM_DEVICE_CARVEOUT_SHARED_MOST 100
+#define PLATFORM_DEVICE_ATTRIBUTE_SHARED_OPTIN 97
+
+// the driver, its device and 1 once both are open, and the primary context, which the runtime of the pool shares
+static PlatformDeviceDriver s_driver;
+static int s_driver_device;
+static void *s_driver_context;
+static int s_driver_open;
+
+// the address of the entry point `name` of the driver, or NULL
+static void *platform_device_entry(void *library, const char *name)
+{
+    return platform_library_symbol(library, name);
+}
+
+// The driver opened by name, its entry points taken and the primary context of the device made current for the thread
+// that calls. 1, or 0 where the driver or an entry point is not there
+static int platform_device_driver(void)
+{
+    if (s_driver_open == 0)
+    {
+        if (!platform_device_storage_taken())
+        {
+            return 0;
+        }
+#if defined(_WIN32)
+        void *const library = platform_library_opened("nvcuda.dll");
+#else
+        void *const library = platform_library_opened("libcuda.so.1");
+#endif
+        if (library == NULL)
+        {
+            return 0;
+        }
+        // the address of each entry point is the function that the driver exports under that name, which takes what
+        // its member allows. The platform turns an object pointer into a function pointer here and nowhere else
+        *(void **)&s_driver.init = platform_device_entry(library, "cuInit");
+        *(void **)&s_driver.device_get = platform_device_entry(library, "cuDeviceGet");
+        *(void **)&s_driver.context_retain = platform_device_entry(library, "cuDevicePrimaryCtxRetain");
+        *(void **)&s_driver.context_set = platform_device_entry(library, "cuCtxSetCurrent");
+        *(void **)&s_driver.module_load = platform_device_entry(library, "cuModuleLoadData");
+        *(void **)&s_driver.function_get = platform_device_entry(library, "cuModuleGetFunction");
+        *(void **)&s_driver.module_unload = platform_device_entry(library, "cuModuleUnload");
+        *(void **)&s_driver.launch = platform_device_entry(library, "cuLaunchKernel");
+        *(void **)&s_driver.function_attribute_set = platform_device_entry(library, "cuFuncSetAttribute");
+        *(void **)&s_driver.function_attribute_get = platform_device_entry(library, "cuFuncGetAttribute");
+        *(void **)&s_driver.blocks_each = platform_device_entry(library, "cuOccupancyMaxActiveBlocksPerMultiprocessor");
+        *(void **)&s_driver.device_attribute = platform_device_entry(library, "cuDeviceGetAttribute");
+        *(void **)&s_driver.uuid = platform_device_entry(library, "cuDeviceGetUuid_v2");
+        *(void **)&s_driver.luid = platform_device_entry(library, "cuDeviceGetLuid");
+        *(void **)&s_driver.memory_total = platform_device_entry(library, "cuDeviceTotalMem_v2");
+        const int taken = (s_driver.init != NULL) && (s_driver.device_get != NULL) &&
+                          (s_driver.context_retain != NULL) && (s_driver.context_set != NULL) &&
+                          (s_driver.module_load != NULL) && (s_driver.function_get != NULL) &&
+                          (s_driver.module_unload != NULL) && (s_driver.launch != NULL) &&
+                          (s_driver.function_attribute_set != NULL) && (s_driver.function_attribute_get != NULL) &&
+                          (s_driver.blocks_each != NULL) && (s_driver.device_attribute != NULL) &&
+                          (s_driver.uuid != NULL) && (s_driver.luid != NULL) && (s_driver.memory_total != NULL);
+        if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
+            (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
+        {
+            platform_device_noted("the driver is not there, or it refused the primary context of device ", 0ULL, "\n");
+            return 0;
+        }
+        s_driver_open = 1;
+    }
+    return s_driver.context_set(s_driver_context) == 0;
+}
+
+extern "C" int platform_device_library_loaded(const void *image, void **library)
+{
+    *library = NULL;
+    return platform_device_driver() && (s_driver.module_load(library, image) == 0);
+}
+
+extern "C" int platform_device_library_kernel(void *library, const char *name, void **kernel)
+{
+    *kernel = NULL;
+    return platform_device_driver() && (library != NULL) && (s_driver.function_get(kernel, library, name) == 0);
+}
+
+extern "C" void platform_device_library_unloaded(void *library)
+{
+    if ((library != NULL) && platform_device_driver())
+    {
+        (void)s_driver.module_unload(library);
+    }
+}
+
+extern "C" int platform_device_library_launched(void *kernel, unsigned int blocks, unsigned int threads,
+                                                unsigned int shared_bytes, void **args)
+{
+    // the stream 0 of the driver is the stream of every launch of the runtime. H3 thus orders the two alike
+    return platform_device_driver() && (kernel != NULL) &&
+           (s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL) == 0);
+}
+
+extern "C" int platform_device_kernel_shared_set(void *kernel, unsigned int shared_bytes)
+{
+    // Explicit cast takes a count of shared bytes below 2^31, which an int holds
+    return platform_device_driver() && (kernel != NULL) &&
+           (s_driver.function_attribute_set(kernel, PLATFORM_DEVICE_FUNCTION_SHARED_DYNAMIC, (int)shared_bytes) == 0) &&
+           (s_driver.function_attribute_set(kernel, PLATFORM_DEVICE_FUNCTION_CARVEOUT,
+                                            PLATFORM_DEVICE_CARVEOUT_SHARED_MOST) == 0);
+}
+
+extern "C" int platform_device_kernel_facts_read(void *kernel, PlatformDeviceKernelFacts *facts)
+{
+    int registers = 0;
+    int threads_most = 0;
+    int local_bytes = 0;
+    int shared_bytes = 0;
+    if (!platform_device_driver() || (kernel == NULL) ||
+        (s_driver.function_attribute_get(&registers, PLATFORM_DEVICE_FUNCTION_REGISTERS, kernel) != 0) ||
+        (s_driver.function_attribute_get(&threads_most, PLATFORM_DEVICE_FUNCTION_THREADS_MOST, kernel) != 0) ||
+        (s_driver.function_attribute_get(&local_bytes, PLATFORM_DEVICE_FUNCTION_LOCAL, kernel) != 0) ||
+        (s_driver.function_attribute_get(&shared_bytes, PLATFORM_DEVICE_FUNCTION_SHARED, kernel) != 0))
+    {
+        return 0;
+    }
+    // Explicit casts take counts that the driver gives as non-negative ints
+    facts->registers = (unsigned int)registers;
+    facts->threads_most = (unsigned int)threads_most;
+    facts->local_bytes = (unsigned long long)local_bytes;
+    facts->shared_bytes = (unsigned long long)shared_bytes;
+    return 1;
+}
+
+extern "C" int platform_device_kernel_blocks_each(void *kernel, unsigned int threads, unsigned int shared_bytes,
+                                                  unsigned int *blocks)
+{
+    int each = 0;
+    *blocks = 0u;
+    // Explicit casts take a count of threads below 2^31, which an int holds, and the shared bytes as a size
+    if (!platform_device_driver() || (kernel == NULL) ||
+        (s_driver.blocks_each(&each, kernel, (int)threads, (size_t)shared_bytes) != 0))
+    {
+        return 0;
+    }
+    *blocks = (each > 0) ? (unsigned int)each : 0u;
+    return 1;
+}
+
+extern "C" int platform_device_attribute_read(int attribute, int *value)
+{
+    *value = 0;
+    return platform_device_driver() && (s_driver.device_attribute(value, attribute, s_driver_device) == 0);
+}
+
+extern "C" int platform_device_shared_most(unsigned int *bytes)
+{
+    int most = 0;
+    *bytes = 0u;
+    if (!platform_device_driver() ||
+        (s_driver.device_attribute(&most, PLATFORM_DEVICE_ATTRIBUTE_SHARED_OPTIN, s_driver_device) != 0))
+    {
+        return 0;
+    }
+    *bytes = (most > 0) ? (unsigned int)most : 0u;
+    return 1;
+}
+
+extern "C" int platform_device_identity_read(PlatformDeviceIdentity *identity)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = identity, .bytes = sizeof(*identity), .val = 0);
+    size_t memory_bytes = 0u;
+    if (!platform_device_driver() || (s_driver.uuid(identity->uuid, s_driver_device) != 0) ||
+        (s_driver.memory_total(&memory_bytes, s_driver_device) != 0))
+    {
+        return 0;
+    }
+    identity->memory_bytes = (unsigned long long)memory_bytes;
+    // a driver of a system with no LUID, as on Linux, answers no LUID, and the call keeps it at 0
+    if (s_driver.luid(identity->luid, &identity->node_mask, s_driver_device) != 0)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = identity->luid, .bytes = sizeof(identity->luid), .val = 0);
+        identity->node_mask = 0u;
+    }
+    return 1;
 }
 
 #endif

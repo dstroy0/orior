@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_seal.cu: levels, bits, the seal and the lanes
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_internal.h"
@@ -65,20 +66,26 @@ __global__ static void obsignatio_level_kernel(const unsigned int *from, unsigne
                           obsignatio_thread_jump());
 }
 
+// the threads of a block of the seal
+#define OBSIGNATIO_SEAL_THREADS 256ULL
+
 static int obsignatio_launch_config(const void *kernel, unsigned long long work, unsigned int *grid,
                                     unsigned int *threads, EngineError *error)
 {
-    int least_grid = 0;
-    int block = 0;
-    if (OBSIGNATIO_STATUS_CHECK(cudaOccupancyMaxPotentialBlockSize(&least_grid, &block, kernel), kernel, error) == 0)
+    PlatformDeviceFacts facts;
+    if (OBSIGNATIO_STATUS_CHECK(!platform_device_facts_read(&facts), kernel, error) == 0)
     {
         return 0;
     }
-    // the occupancy query returns positive counts below INT_MAX. Both convert to unsigned exactly
-    const unsigned long long wanted = (work + (unsigned long long)block - 1ULL) / (unsigned long long)block;
-    // The grid stops at the grid of the occupancy, which an unsigned int holds
-    *grid = (wanted < (unsigned long long)least_grid) ? (unsigned int)wanted : (unsigned int)least_grid;
-    // a positive block size below INT_MAX converts to unsigned exactly
+    // Blocks of OBSIGNATIO_SEAL_THREADS threads, as many as the processors hold at once. Each thread walks the work by
+    // the width of the grid. The shape thus changes the speed alone
+    const unsigned long long block = OBSIGNATIO_SEAL_THREADS;
+    const unsigned long long resident =
+        ((unsigned long long)facts.processors * facts.threads_each_processor) / OBSIGNATIO_SEAL_THREADS;
+    const unsigned long long wanted = (work + block - 1ULL) / block;
+    const unsigned long long blocks = (wanted < resident) ? wanted : resident;
+    // a count of blocks at max the threads of the device, which an unsigned int holds
+    *grid = (unsigned int)((blocks != 0ULL) ? blocks : 1ULL);
     *threads = (unsigned int)block;
     return 1;
 }
@@ -130,7 +137,7 @@ extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
         obsignatio_chunk_kernel<<<grid, threads>>>(request->device_bytes, request->messages, request->length,
                                                    request->stride, chunks, key, request->mode, wide,
                                                    request->device_signa);
-        ok = OBSIGNATIO_STATUS_CHECK(cudaGetLastError(), request->device_bytes, error);
+        ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_bytes, error);
     }
     unsigned int *from = wide;
     unsigned int *to = narrow;
@@ -142,13 +149,13 @@ extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
         {
             obsignatio_level_kernel<<<grid, threads>>>(from, request->messages, width, key, request->mode, to,
                                                        request->device_signa);
-            ok = OBSIGNATIO_STATUS_CHECK(cudaGetLastError(), from, error);
+            ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), from, error);
         }
         unsigned int *const swapped = from;
         from = to;
         to = swapped;
     }
-    ok = ok && OBSIGNATIO_STATUS_CHECK(cudaDeviceSynchronize(), request->device_signa, error);
+    ok = ok && OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_signa, error);
     tessera_job_cells_given(&cells);
     return ok ? 0L : OBSIGNATIO_ERROR;
 }
@@ -232,7 +239,7 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
     {
         obsignatio_bits_check_kernel<<<grid, threads>>>(request->device_offsets, request->messages, request->bits,
                                                         device_broken);
-        ok = OBSIGNATIO_STATUS_CHECK(cudaGetLastError(), request->device_offsets, error) &&
+        ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_offsets, error) &&
              OBSIGNATIO_CHECK(tessera_job_crossed_out(&broken, device_broken, sizeof(unsigned int)), device_broken,
                               error) &&
              OBSIGNATIO_CHECK(broken == 0u, request->device_offsets, error) &&
@@ -242,8 +249,8 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
     {
         obsignatio_bits_kernel<<<grid, threads>>>(request->device_limbs, request->device_offsets, request->messages,
                                                   request->bits, key, request->mode, request->device_signa);
-        ok = OBSIGNATIO_STATUS_CHECK(cudaGetLastError(), request->device_limbs, error) &&
-             OBSIGNATIO_STATUS_CHECK(cudaDeviceSynchronize(), request->device_signa, error);
+        ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_limbs, error) &&
+             OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_signa, error);
     }
     tessera_job_given(cell, (unsigned int)platform_place_g_engine_owner);
     return ok ? 0L : OBSIGNATIO_ERROR;

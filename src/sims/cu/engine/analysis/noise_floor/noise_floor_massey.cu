@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_floor_massey.cu: bits, Massey, the mock and the transfer kernel
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_floor_internal.h"
 
@@ -93,34 +94,41 @@ static int floor_massey(SimResults *results, const FloorStream *streams, unsigne
     FloorStream *device_streams = NULL;
     unsigned int *device_lengths = NULL;
     unsigned int *device_regenerated = NULL;
-    int ok =
-        sim_status_check(results, cudaMalloc((void **)&device_streams, count * sizeof(FloorStream)), "massey: streams");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&device_lengths, count * sizeof(unsigned int)),
-                                "massey: lengths");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&device_regenerated, count * sizeof(unsigned int)),
-                                "massey: regenerated");
-    ok = ok && sim_status_check(
-                   results, cudaMemcpy(device_streams, streams, count * sizeof(FloorStream), cudaMemcpyHostToDevice),
-                   "massey: upload");
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken(count * sizeof(FloorStream), platform_place_g_program_owner,
+                                                          1, (void **)&device_streams),
+                              "massey: streams");
+    ok =
+        ok && sim_status_check(results,
+                               !platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                           1, (void **)&device_lengths),
+                               "massey: lengths");
+    ok =
+        ok && sim_status_check(results,
+                               !platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                           1, (void **)&device_regenerated),
+                               "massey: regenerated");
+    ok = ok &&
+         sim_status_check(results, !platform_device_crossed_into(device_streams, streams, count * sizeof(FloorStream)),
+                          "massey: upload");
     if (ok)
     {
         // the stream count is far below 2^31
         const unsigned int blocks = (unsigned int)sim_launch_blocks(count, FLOOR_THREADS);
         floor_massey_kernel<<<blocks, (unsigned int)FLOOR_THREADS>>>(device_streams, count, device_lengths,
                                                                      device_regenerated);
-        ok = sim_status_check(results, cudaGetLastError(), "massey: launch");
-        ok = ok && sim_status_check(results, cudaDeviceSynchronize(), "massey: run");
+        ok = sim_status_check(results, !platform_device_waited(), "massey: launch");
+        ok = ok && sim_status_check(results, !platform_device_waited(), "massey: run");
     }
-    ok = ok && sim_status_check(
-                   results, cudaMemcpy(lengths, device_lengths, count * sizeof(unsigned int), cudaMemcpyDeviceToHost),
-                   "massey: lengths read");
     ok = ok &&
-         sim_status_check(
-             results, cudaMemcpy(regenerated, device_regenerated, count * sizeof(unsigned int), cudaMemcpyDeviceToHost),
-             "massey: regenerated read");
-    cudaFree(device_regenerated);
-    cudaFree(device_lengths);
-    cudaFree(device_streams);
+         sim_status_check(results, !platform_device_crossed_out(lengths, device_lengths, count * sizeof(unsigned int)),
+                          "massey: lengths read");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_out(regenerated, device_regenerated, count * sizeof(unsigned int)),
+                   "massey: regenerated read");
+    platform_device_given(device_regenerated, platform_place_g_program_owner);
+    platform_device_given(device_lengths, platform_place_g_program_owner);
+    platform_device_given(device_streams, platform_place_g_program_owner);
     return ok;
 }
 

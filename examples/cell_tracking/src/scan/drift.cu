@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "drift.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define DRIFT_THREADS 256u
@@ -51,12 +50,14 @@ static int drift_reserve(size_t words)
 {
     DriftResident *const resident = &s_drift_resident;
     int ok = (resident->positives != NULL) ||
-             (cudaMalloc((void **)&resident->positives, sizeof(unsigned long long)) == cudaSuccess);
+             (platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&resident->positives));
     if ((ok != 0) && (words > resident->word_capacity))
     {
-        cudaFree(resident->words);
+        platform_device_given(resident->words, platform_place_g_program_owner);
         resident->words = NULL;
-        ok = (cudaMalloc((void **)&resident->words, words * sizeof(unsigned long long)) == cudaSuccess);
+        ok = (platform_device_room_taken(words * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&resident->words));
         resident->word_capacity = (ok != 0) ? words : 0u;
     }
     return ok;
@@ -79,18 +80,17 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
     const size_t words = (size_t)DRIFT_WORDS(voxels);
     DriftResident *const resident = &s_drift_resident;
     int ok = drift_reserve(words) &&
-             (cudaMemset(resident->words, 0, words * sizeof(unsigned long long)) == cudaSuccess) &&
-             (cudaMemset(resident->positives, 0, sizeof(unsigned long long)) == cudaSuccess);
+             (platform_device_filled(resident->words, (unsigned char)(0), words * sizeof(unsigned long long))) &&
+             (platform_device_filled(resident->positives, (unsigned char)(0), sizeof(unsigned long long)));
     const unsigned int blocks = (voxels + DRIFT_THREADS - 1u) / DRIFT_THREADS;
     unsigned long long positives = 0ull;
     if (ok != 0)
     {
         drift_pack_kernel<<<blocks, DRIFT_THREADS>>>(request->device_residual, voxels, request->limbs,
                                                      (unsigned int *)resident->words, resident->positives);
-        ok = (cudaGetLastError() == cudaSuccess) &&
-             (cudaMemcpy(request->positive, resident->words, words * sizeof(unsigned long long),
-                         cudaMemcpyDeviceToHost) == cudaSuccess) &&
-             (cudaMemcpy(&positives, resident->positives, sizeof(positives), cudaMemcpyDeviceToHost) == cudaSuccess);
+        ok = (platform_device_waited()) &&
+             (platform_device_crossed_out(request->positive, resident->words, words * sizeof(unsigned long long))) &&
+             (platform_device_crossed_out(&positives, resident->positives, sizeof(positives)));
     }
     // the positives are at max the voxels, below 2^31. They narrow to long exactly
     return (ok != 0) ? (long)positives : DRIFT_ERROR;

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_watch.c: a stop where the bytes of a name change, as the adapter takes data breakpoints: each set again whole
-// with each one added; and through lldb's own watchpoints where lldb-dap ends at reporting the stop of one, as on
-// Windows
+// debug_watch.c: a stop where the bytes of a name change, as the adapter takes data breakpoints. The call sets each
+// again whole with each one added. Where lldb-dap ends at the report of the stop of one, as on Windows, it goes through
+// lldb's own watchpoints
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
@@ -17,7 +17,7 @@ typedef struct
     unsigned int *number;
 } DebugWatchCtx;
 
-// the spaces a text is trimmed of
+// the spaces that the call trims off a text
 static const char s_spaces[] = " \t\n\r\f\v";
 
 // the watchpoint's number lldb names in what it answers, "Watchpoint created: Watchpoint 1: addr = ...", into
@@ -32,7 +32,7 @@ EMBED_INLINE int watch_number(const DebugWatchCtx *args)
     // each piece of the text between the marks, the first before any, read to its first colon
     for (unsigned long long start = 0ULL; start <= size;)
     {
-        // the next mark from `start`, or the text's end where none is left
+        // the next mark from `start`, or the text's end where none stays
         const char *const found = cellul.find(
             &(CatenaFinitaCfg){.src = text + start, .cap = size - start, .other = s_mark, .other_cap = mark});
         const unsigned long long end = (found != NULL) ? (unsigned long long)(found - text) : size;
@@ -67,8 +67,8 @@ EMBED_INLINE int watch_number(const DebugWatchCtx *args)
     return 0;
 }
 
-// the bytes lldb names as "address/size" watched by a watchpoint of lldb's own, whose stop orior's script turns into a
-// stop at the next instruction the program runs: 1, or 0 with why given
+// the bytes that lldb names as "address/size", watched by a watchpoint of lldb's own. Then orior's script turns its
+// stop into a stop at the next instruction that the program runs. 1, or 0 with why
 EMBED_INLINE int watch_by_lldb(const DebugWatchCtx *args)
 {
     CliDebugSession *session = args->session;

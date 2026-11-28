@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_ranked.c: the quick open's files: the tree listed behind the window, and the files that answer a query, the
-// best first. A file whose name equals what was typed scores over any match, one whose name starts with it half that,
-// and one opened lately over the match itself. The ranking is one pass over the sorted files into a bounded list
-// retained in score order, a file's place in it found by a binary search; the answer is one cell sized to it
+// best first. A file whose name equals the typed text scores over any match, and one whose name starts with it scores
+// half that. One opened lately scores over the match itself. The rank is one pass over the sorted files into a bounded
+// list, kept in score order. A binary search finds a file's place in it, and the answer is one cell with its size
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"

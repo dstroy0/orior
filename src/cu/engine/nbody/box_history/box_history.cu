@@ -4,8 +4,7 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "box_history.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #define BOX_HISTORY_THREADS 256u
 
 static_assert((ENGINE_HISTORY_BITS * 4u) == 64u, "box_history: a window's counts fill one 64 bit word, a nibble a bit");
@@ -208,18 +207,18 @@ extern "C" long box_history_gather(const BoxHistoryRequest *request)
                 box_history_gather_kernel<<<body_blocks, BOX_HISTORY_THREADS>>>(
                     device_key, box_extent, device_extents, request->bodies, windows, window, bit, device_counts);
             }
-            steps_succeeded = steps_succeeded && (cudaGetLastError() == cudaSuccess);
+            steps_succeeded = steps_succeeded && (platform_device_waited());
         }
         if (steps_succeeded && (request->bodies != 0u))
         {
             box_history_walk_kernel<<<body_blocks, BOX_HISTORY_THREADS>>>(device_window_counts, box_extent,
                                                                           device_extents, request->bodies, windows,
                                                                           window, device_counts, device_disagreements);
-            steps_succeeded = (cudaGetLastError() == cudaSuccess);
+            steps_succeeded = (platform_device_waited());
         }
     }
     unsigned long long host_disagreements = 0ULL;
-    steps_succeeded = steps_succeeded && (cudaDeviceSynchronize() == cudaSuccess) &&
+    steps_succeeded = steps_succeeded && (platform_device_waited()) &&
                       tessera_job_crossed_out(&host_disagreements, device_disagreements, sizeof(unsigned long long)) &&
                       tessera_job_crossed_out(request->counts, device_counts,
                                               (unsigned long long)count_entries * sizeof(unsigned int));

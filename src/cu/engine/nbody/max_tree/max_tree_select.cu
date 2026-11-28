@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_select.cu: admission, gather, count and scatter
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 
 __global__ static void max_tree_select_kernel(const unsigned int *residual, unsigned int voxels, unsigned int *admits)
@@ -136,7 +137,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     if (ok != 0)
     {
         max_tree_select_kernel<<<spread, MAX_TREE_BLOCK>>>(device_residual, (unsigned int)voxels, device_admits);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), device_admits, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_admits, error);
     }
     unsigned int *const admits = (unsigned int *)platform_cell_taken(
         (unsigned long long)(voxels * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
@@ -159,7 +160,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     {
         max_tree_gather_kernel<<<spread, MAX_TREE_BLOCK>>>(device_admits, device_offsets, (unsigned int)voxels,
                                                            device_order);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), device_order, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_order, error);
     }
     unsigned int *const counts = (unsigned int *)platform_cell_taken(
         (unsigned long long)((size_t)blocks * MAX_TREE_BUCKETS * sizeof(unsigned int)),
@@ -169,7 +170,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     {
         max_tree_count_kernel<<<blocks, MAX_TREE_BLOCK>>>(device_residual, device_order, selected_count, at,
                                                           device_counts);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), device_counts, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_counts, error);
         ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(counts, device_counts, bucket_bytes), counts, error,
                                   ENGINE_ERROR_RESOURCE);
         unsigned int place = 0u;
@@ -191,7 +192,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
             const unsigned int walkers = (unsigned int)((blocks + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK);
             max_tree_scatter_kernel<<<walkers, MAX_TREE_BLOCK>>>(device_residual, device_order, selected_count, at,
                                                                  device_places, device_sorted);
-            ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), device_sorted, error);
+            ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_sorted, error);
         }
         unsigned int *const swap = device_order;
         device_order = device_sorted;

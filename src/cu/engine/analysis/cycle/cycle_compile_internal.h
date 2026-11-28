@@ -113,8 +113,8 @@ struct CycleCompiledProgram
 {
     const void *source;
     unsigned long long length;
-    cudaLibrary_t library;
-    cudaKernel_t kernel;
+    void *library;
+    void *kernel;
     unsigned long long holders;
 };
 
