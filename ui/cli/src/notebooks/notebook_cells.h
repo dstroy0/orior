@@ -1,16 +1,22 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_cells.h: a notebook open in the window as cells: the notebook a file's text reads as, a Jupyter notebook's
-// JSON or a percent script, arranged as a model under the key its view is under. Each cell's source is a text of
-// the document store under `<key>#<id>`, colored by the kernel language's grammar or the markdown grammar, and each
-// output's text one under `<key>#<id>.<output>`, colored by the xterm grammar. The model lists the cells in order,
-// each with its type, its run count, its outputs, whether it runs, failed or is on cells changed since it ran,
-// and the rows it takes in the work: a row each line of its source, one for a markdown cell not being edited, a row
-// each line of its outputs, an output of more than twice CLI_NOTEBOOK_CUT_LINES lines cut to its first and last
-// lines with a row between them, and the row that adds a cell after it. The row each cell starts at is in one
-// cell of the model, sorted, and a row is found among them by a binary search. A kernel's messages reach the model
-// through a ring the receiver fills on the kernel's thread and the step drains on the view's (notebook_cells.c,
-// notebook_cells_rows.c)
+// notebook_cells.h: a notebook open in the window as cells. It is the notebook that a file's text reads as, a Jupyter
+// notebook's JSON or a percent script. The model holds it under the key of its view.
+//
+// Each cell's source is a text of the document store under `<key>#<id>`. The kernel language's grammar or the markdown
+// grammar colors it. Each output's text is one under `<key>#<id>.<output>`, and the xterm grammar colors it.
+//
+// The model lists the cells in order, each with its type, its run count, and its outputs. Also whether it runs, failed,
+// or is on cells changed since it ran. Then the rows it takes in the work:
+//
+// - a row for each line of its source, or one for a markdown cell that the reader does not edit.
+// - a row for each line of its outputs. An output of more than twice CLI_NOTEBOOK_CUT_LINES lines shows its first and
+//   last lines, with a row between them.
+// - the row that adds a cell after it.
+//
+// The row that each cell starts at is in one cell of the model, in order, and a binary search finds a row among them. A
+// kernel's messages reach the model through a ring. The receiver fills it on the kernel's thread, and the step drains
+// it on the view's (notebook_cells.c, notebook_cells_rows.c).
 #ifndef NOTEBOOK_CELLS_H
 #define NOTEBOOK_CELLS_H
 #include "../command_line/cli_internal.h"

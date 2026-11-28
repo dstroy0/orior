@@ -1,12 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// stick.c: the measuring stick: every function of the CUDA language in a kernel of its own (measuring_stick.py),
-// compiled by nvcc and disassembled, the answer key what the engine builds for each function is checked against; nvcc
-// runs only where the stick's text changed since the container beside it was compiled. The engine's stick: each kernel
-// read form by form through `cu.krs` and written in `sass.krs`, checked against nvcc's listing on the host, its
-// encodings read back through nvdisasm. The read: nvcc's listing read kernel by kernel, and against `sass.krs`, into
-// `measuring_stick.md` (measuring_stick_read.c). Nothing goes to a device. The listing and each kernel's read are
-// passed to the run's writer under their paths, the files a run writes
+// stick.c: the stick: every function of the CUDA language in a kernel of its own (measuring_stick.py), compiled by nvcc
+// and disassembled. It is the answer key against which the call checks what the engine builds for each function. The
+// compiler nvcc runs only where the stick's text changed since the last compile of the container beside it.
+//
+// The engine's stick: the engine reads each kernel form by form through `cu.krs` and writes it in `sass.krs`. The call
+// checks it against nvcc's listing on the host, and reads its encodings back through nvdisasm.
+//
+// The read: nvcc's listing read kernel by kernel, and against `sass.krs`, into `measuring_stick.md`
+// (measuring_stick_read.c). Nothing goes to a device. The listing and each kernel's read go to the run's writer under
+// their paths, the files that a run writes.
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
@@ -366,8 +369,8 @@ EMBED_INLINE int query_stick_vendor(const StickCtx *args)
     int whole = EMBED_CALL(query_vendor_read, StickCtx, .context = context, .run = &s_run, .err_msg = err_msg);
     if (whole)
     {
-        // the record is the read's to write through the run's writer; named here as a leaf, so that it is displayed and
-        // requested
+// the record is the read's to write through the run's writer. The call names it here as a leaf. Thus the window shows
+// it, and a request can name it
         const char *const left[1] = {record};
         EMBED_CALL(query_count_err_msg_internal.run_leave, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = left,
                    .count = 1u);

@@ -1,14 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// learn.c: the part passes (khw_learn.c, run_channel.h): a part pass is one live run whose every round is checked
-// before the part by the airlock, the carrier with the part taken out popping each question's container and the cross
-// reading them against the vendor's disassembler, and fixed where a count of registers fixes it. `discover` seeds the
-// kernel's own form into the working set the first time and after that widens the forms the part has classified a
-// round; `seed` is a discover pass seeded as well from a listing of the vendor's compiler; `turns` requests the turns
-// of the forms a discover left; `registers` sets the runs those find to the two registers. `rounds` widens for a count
-// of rounds; `dry` puts every question to the dry carrier and checks each at the gate with the part taken out;
-// `enumerate` emits one place's questions for the cross to read. This file reads a learn's words and gives what the
-// passes share; learn_steps.c runs them
+// learn.c: the part passes (khw_learn.c, run_channel.h). A part pass is one live run whose every round goes through the
+// airlock before the part. In the airlock, the carrier, with the part taken out, pops each question's container, and
+// the cross reads them against the vendor's disassembler. The call fixes a round where a count of registers fixes it.
+//
+// `discover` seeds the kernel's own form into the working set the first time. After that, it widens a round of the
+// forms that the part classified. `seed` is a discover pass, seeded as well from a listing of the vendor's compiler.
+// `turns` requests the turns of the forms that a discover left. `registers` sets the runs that those find to the two
+// registers.
+//
+// `rounds` widens for a count of rounds. `dry` puts every question to the dry carrier, and checks each at the gate with
+// the part taken out. `enumerate` emits one place's questions for the cross to read. This file reads a learn's words
+// and gives what the passes share, and learn_steps.c runs them.
 #include "learn_internal.h"
 
 #include "../../../cli/src/text/text.h"

@@ -1099,7 +1099,6 @@ ui/cli/src/notebooks/jupyter_wire.c	8
 ui/cli/src/notebooks/notebook.c	7
 ui/cli/src/notebooks/notebook.h	7
 ui/cli/src/notebooks/notebook_cells.c	30
-ui/cli/src/notebooks/notebook_cells.h	7
 ui/cli/src/notebooks/notebook_cells_internal.h	29
 ui/cli/src/notebooks/notebook_cells_rows.c	1
 ui/cli/src/notebooks/notebook_edit.c	7
@@ -1245,7 +1244,6 @@ ui/cli/src/servers/servers_launch.c	9
 ui/cli/src/servers/servers_named.c	2
 ui/cli/src/servers/servers_offers.c	6
 ui/cli/src/servers/servers_panels.c	6
-ui/cli/src/servers/servers_parse.c	7
 ui/cli/src/servers/servers_plugins.c	11
 ui/cli/src/servers/servers_plugins_program.c	4
 ui/cli/src/servers/servers_problems.c	5
@@ -1376,7 +1374,6 @@ ui/gui/src/references.h	3
 ui/gui/src/rename.c	1
 ui/gui/src/rename.h	10
 ui/gui/src/requests.c	6
-ui/gui/src/requests.h	6
 ui/gui/src/run.c	5
 ui/gui/src/run.h	4
 ui/gui/src/runs.c	3
@@ -1426,7 +1423,6 @@ ui/query/src/commands_list.c	1
 ui/query/src/learn/course.c	12
 ui/query/src/learn/cross.c	9
 ui/query/src/learn/decode.c	1
-ui/query/src/learn/learn.c	6
 ui/query/src/learn/learn_files.c	2
 ui/query/src/learn/learn_internal.h	8
 ui/query/src/learn/learn_steps.c	13
@@ -1434,7 +1430,6 @@ ui/query/src/learn/pairs.c	3
 ui/query/src/learn/pairs_internal.h	9
 ui/query/src/learn/pairs_judged.c	3
 ui/query/src/learn/pairs_modes.c	1
-ui/query/src/learn/stick.c	7
 ui/query/src/learn/tables.c	4
 ui/query/src/learn/tables_internal.h	3
 ui/query/src/learn/tables_pull.c	2

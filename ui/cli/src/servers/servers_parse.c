@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_parse.c: the parse of a file the editor has open: its server's semantic tokens and folding ranges where
-// its server gives them, none where no server reads it or the file is given its server as a slice, orior's
-// highlighter coloring it and its server not asked. A parse is cached, by the file's key with its text's hash, until
-// the file's text changes, and is read one at a time, so that a parse requested for again meanwhile waits for it and
-// is answered from what was cached, into storage of what its answers give
+// servers_parse.c: the parse of a file that the editor has open. It is its server's semantic tokens and folding ranges,
+// where its server gives them. It is none where no server reads the file, or where its server gets the file as a slice.
+// Then orior's highlighter colors it, and the call does not ask its server.
+//
+// The store keeps a parse by the file's key with its text's hash, until the file's text changes. The call reads one
+// parse at a time. Thus a request for the same parse in the meantime waits for it, and the answer comes from the store.
+// The call writes the answer into the storage that its answers fill.
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 
