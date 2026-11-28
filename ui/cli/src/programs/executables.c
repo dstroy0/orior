@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables.c: a toolchain's program found where the toolchains window finds the tool, a program's version and a
-// tool's output read, and the file a job's build made read back from its id and the lines its build printed
+// executables.c: a toolchain's program, found where the toolchains window finds the tool. Also a program's version, and
+// a tool's output read. Last, the file that a job's build made, read back from its id and the lines that its build
+// printed
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -181,9 +182,9 @@ typedef struct
     const char *const *parts;
     unsigned int count;
 } ExecutablesCtx;
-// the folder Cargo builds the package of `manifest` into, as `cargo metadata` run in the package's folder reports,
-// where Cargo reads the package's own settings as its build does, into `out`, sized for CLI_PATH_MAX_LEN: 1, or 0 with
-// why given
+// the folder that Cargo builds the package of `manifest` into, as `cargo metadata` reports it when it runs in the
+// package's folder. Cargo reads the package's own settings there as its build does. The call puts it into `out`, sized
+// for CLI_PATH_MAX_LEN. 1, or 0 with why
 EMBED_INLINE int cli_cargo_target(const ExecutablesCtx *args)
 {
     char *out = args->out;
@@ -261,9 +262,9 @@ EMBED_INLINE int cli_cargo_target(const ExecutablesCtx *args)
     return 1;
 }
 
-// the program .NET's build made, from the last line it printed for the project, into `out`, sized for
-// CLI_PATH_MAX_LEN: a folder it published to contains the program, and an assembly has the program beside it. 1, or 0
-// with why given
+// the program that .NET's build made, from the last line it printed for the project, into `out`, sized for
+// CLI_PATH_MAX_LEN. A folder that it published to contains the program, and an assembly has the program beside it. 1,
+// or 0 with why
 int cli_dotnet_artifact(const CliExecutablesNameOutErrMsgCtx *args)
 {
     const CliRunLines *lines = args->lines;

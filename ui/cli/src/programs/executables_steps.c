@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_steps.c: the job that builds a program the tree's scripts make: what it declares of itself and its steps,
-// each run with the build's own tool
+// executables_steps.c: the job that builds a program that the tree's scripts make. That is what it declares of itself,
+// and its steps, each run with the build's own tool
 #include "../text/text.h"
 #include "executables_internal.h"
 
@@ -204,8 +204,8 @@ EMBED_INLINE void cli_cargo_steps(const ExecutablesStepsCtx *args)
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
 }
 
-// the steps of a CMake build: the file API's query requested for its code model and toolchains, which the code help
-// reads the build's compilers from, then the configure and the build
+// the steps of a CMake build. First the call requests the file API's query for its code model and toolchains, which the
+// code help reads the build's compilers from. Then the configure and the build
 EMBED_INLINE void cli_cmake_steps(const ExecutablesStepsCtx *args)
 {
     const char *root = args->root;
@@ -370,8 +370,8 @@ EMBED_INLINE void cli_dotnet_steps(const ExecutablesStepsCtx *args)
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
 }
 
-// the steps of a Node bin's build: Node's own single executable, run as orior's own `sea`, bun build --compile, or
-// deno compile, the one the job's `with` names
+// the steps of a Node bin's build, by the one that the job's `with` names. That is Node's own single executable, run as
+// orior's own `sea`, or bun build --compile, or deno compile
 EMBED_INLINE void cli_npm_steps(const ExecutablesStepsCtx *args)
 {
     CliCatalog *catalog = args->catalog;

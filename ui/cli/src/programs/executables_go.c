@@ -6,8 +6,8 @@
 #include "executables_internal.h"
 #include "sea.h"
 
-// an entry of a folder of a Go module: a folder to look in after, where it is no module of its own, or a Go file other
-// than a test that declares `package main`
+// an entry of a folder of a Go module. It is a folder to look in after, where it is no module of its own. Or it is a Go
+// file other than a test that declares `package main`
 static void cli_go_each(const CliEachNameIsFolderCfg *args)
 {
     const char *name = args->name;
@@ -48,8 +48,8 @@ static void cli_go_each(const CliEachNameIsFolderCfg *args)
     }
 }
 
-// the main packages of the Go module whose go.mod is `module`: each named by its folder, and the module's own folder by
-// the last part of the module's path, with the package's folder as `go build` takes it
+// the main packages of the Go module whose go.mod is `module`. The call names each by its folder, and the module's own
+// folder by the last part of the module's path. The package's folder is as `go build` takes it
 void cli_go_mains(const CliExecutablesTextModuleCtx *args)
 {
     args->mains->count = 0u;
@@ -161,10 +161,10 @@ void cli_go_mains(const CliExecutablesTextModuleCtx *args)
     }
 }
 
-// the programs that can build a bin, the one a job takes unless instructed otherwise first: Bun where the package
-// contains Bun's lock and Deno where it contains Deno's settings; else Node itself where the script requires no module
-// outside Node, which a single executable of Node's cannot contain, and else the bundlers, those the machine has before
-// those it lacks
+// the programs that can build a bin, with the one that a job takes first unless the job says otherwise. That is Bun
+// where the package contains Bun's lock, and Deno where it contains Deno's settings. Else it is Node itself where the
+// script requires no module outside Node, which a single executable of Node's cannot contain. Else it is the bundlers,
+// those that the machine has before those it lacks
 void cli_npm_builders(const CliExecutablesFolderCtx *args)
 {
     static char s_outside[4][CLI_NAME_MAX_LEN];

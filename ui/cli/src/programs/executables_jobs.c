@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_jobs.c: the facts of this machine a build job is made from, the C compiler and linker a build for another
-// machine needs, and the params of the job that builds each program the tree's scripts make
+// executables_jobs.c: the facts of this machine that make a build job, and the C compiler and linker that a build for
+// another machine needs. Also the params of the job that builds each program that the tree's scripts make
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "executables_internal.h"
@@ -11,7 +11,7 @@ static const char s_this_machine[] = "this machine";
 
 static const char s_as_go_chooses[] = "as Go chooses";
 
-// the targets a Rust binary can be built for, by Rust's own names: the musl ones link as a whole file that requires
+// the targets that Rust can build a binary for, by Rust's own names. The musl ones link as a whole file that requires
 // no glibc
 static const char *const s_rust_targets[8] = {
     s_this_machine,           "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-gnu",

@@ -41,7 +41,7 @@ int cli_run_cells_alloc(const CliRunnerRunCtx *args)
         return 0;
     }
     // the run's lines are rings over the run place's span of the rings block, where they punch no hole in the
-    // persistent tier; emptied for this run
+    // persistent tier. The call empties them for this run
     static CliRunLines s_lines[CLI_RUNS_MAX];
     const unsigned long long place = (unsigned long long)(args->run - g_cli_runs);
     CliRunLines *const lines = &s_lines[place];
@@ -143,7 +143,7 @@ int cli_runs_start(const CliRunnerErrMsgCfg *args)
     {
         return 0;
     }
-    // every step that runs made once now: a step that cannot be made refuses the run before it starts
+    // the call makes every step that runs once, now: a step that the call cannot make refuses the run before it starts
     const CliJob *const job_at = &args->catalog->job[args->job];
     for (unsigned int at = 0u; at < job_at->steps; at += 1u)
     {
@@ -194,8 +194,8 @@ int cli_runs_start(const CliRunnerErrMsgCfg *args)
     cli_lines_clear(&(CliRunLinesCfg){.lines = run->lines});
     run->has_first = 0;
     run->began = cli_clock_milliseconds();
-    // the run's start reported before any line of it, so that a reader knows the run and its job first, the job read
-    // out of the run's cell for the report
+    // the run's start, reported before any line of it. Thus a reader knows the run and its job first. The call reads
+    // the job out of the run's cell for the report
     CliRunPinned pinned;
     const int pinned_read =
         EMBED_CALL(cli_runner_run_internal.run_pinned, CliRunnerRunCtx, .run = run, .pinned = &pinned);

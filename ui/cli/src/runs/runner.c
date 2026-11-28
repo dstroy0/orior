@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// runner.c: the programs a job's steps run, a step's command made from its arguments and the values given, with the
-// line the window shows for it, and whether values do for a job
+// runner.c: the programs that a job's steps run, and a step's command made from its arguments and the given values.
+// Also the line that the window shows for it, and whether values suit a job
 #include "runner.h"
 #include "../toolchains/toolchains.h"
 
@@ -189,8 +189,8 @@ unsigned long long cli_lines_read(const CliRunnerLinesIndexCfg *args)
     const CliRunnerLine line = cli_lines_record(args);
     if ((args->out != NULL) && (args->capacity != 0ULL))
     {
-        // the line's bytes out of the text ring, ahead of its tail by the bytes put before them less the bytes
-        // consumed since, a difference that wraps right in the unsigned int
+        // the line's bytes out of the text ring, ahead of its tail by the bytes put before them less the bytes consumed
+        // since. That difference wraps right in the unsigned int
         const unsigned long long copied = (line.length < args->capacity) ? line.length : args->capacity - 1ULL;
         anularis.peek(&(AnularisCfg){.ring = &lines->text,
                                      .offset = line.start - lines->text_taken,
@@ -324,8 +324,8 @@ int cli_runner_program_words(const CliRunnerVariableCfg *args)
     return words_read;
 }
 
-// the program `variable` names, read into `text`, sized for `capacity`, as its words put into `words`: 1, or 0
-// where it is not set or names none
+// the program that `variable` names, read into `text`, sized for `capacity`, with its words put into `words`. 1, or 0
+// where it has no value or names none
 EMBED_INLINE int cli_runner_text_words(const RunnerCtx *args)
 {
     char *text = args->text_out;

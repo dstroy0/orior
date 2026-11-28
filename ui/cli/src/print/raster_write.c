@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// raster_write.c: pages of pixels written as PWG raster, which every IPP Everywhere printer takes, or Apple's raster,
-// which AirPrint printers take. Each line of pixels is written with the count of the lines like it that follow, and
-// each run of one pixel or of different ones with its length
+// raster_write.c: pages of pixels written as PWG raster, which every IPP Everywhere printer takes, or as Apple's
+// raster, which AirPrint printers take. The call writes each line of pixels with the count of the lines like it that
+// follow. It writes each run of one pixel, or of different ones, with its length
 #include "../../../../includes/arith/arith.h"
 #include "print.h"
 
@@ -29,8 +29,8 @@ EMBED_INLINE int cli_same_pixel(const RasterWriteCtx *args)
                                    .bytes = args->pixel}) == 0;
 }
 
-// a row of `width` pixels of `pixel` bytes written as its runs: a run of one pixel as its count less one and the pixel,
-// a run of different pixels as 257 less its length and the pixels
+// a row of `width` pixels of `pixel` bytes, written as its runs. A run of one pixel is its count less one, and the
+// pixel. A run of different pixels is 257 less its length, and the pixels
 EMBED_INLINE void cli_row_compress(const RasterWriteCtx *args)
 {
     const unsigned char *const row = args->row;
