@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_read.c: the tree's build scripts found, to CLI_EXECUTABLES_DEEP folders deep past the folders a build
-// writes into or a package manager fills and those whose names start with a dot, and every program they make read
+// executables_read.c: the tree's build scripts found, to CLI_EXECUTABLES_DEEP folders deep. The search passes the
+// folders that a build writes into or a package manager fills, and those whose names start with a dot. Also every
+// program that they make, read
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
@@ -10,8 +11,8 @@
 // folders a build writes into or a package manager fills, which contain no build scripts of the tree's
 static const char *const s_skipped[8] = {"target", "node_modules", "build", "out", "dist", "vendor", "bin", "obj"};
 
-// The scripts found and what is read of a script, a cell taken with the lock and given back with it; each script's
-// text is a cell of its own
+// The scripts found, and what the call reads of a script, a cell taken with the lock and given back with it. Each
+// script's text is a cell of its own
 typedef struct
 {
     CliWalk walk;
@@ -259,9 +260,9 @@ EMBED_INLINE void cli_found_append(const ExecutablesReadCtx *args)
     args->found->count += 1u;
 }
 
-// the programs of the CMake or the Meson projects among the scripts found: each script named `file` that calls
-// project() with none above it in the tree names a project, whose targets are those of every such file under its
-// folder
+// the programs of the CMake or the Meson projects among the found scripts. Each script named `file` that calls
+// project() with none above it in the tree names a project. The project's targets are those of every such file under
+// its folder
 static void cli_projects(const ExecutablesReadCtx *args)
 {
     for (unsigned int top = 0u; top < args->walk->found_count; top += 1u)
@@ -455,8 +456,8 @@ EMBED_INLINE void cli_script_text_read(const ExecutablesReadCtx *args)
     }
 }
 
-// the programs a script of a type other than CMake's and Meson's makes put after those found, its text read into a
-// cell of its size
+// the programs that a script of a type other than CMake's and Meson's makes, put after those found. The call reads its
+// text into a cell of its size
 EMBED_INLINE void cli_script_read(const ExecutablesReadCtx *args)
 {
     char *const text =

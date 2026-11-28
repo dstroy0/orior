@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_ready.c: the request at a line of a file of requests made ready to go: its address, headers and body
-// filled with the variables of the file over those of the environment chosen, an address with no scheme sent over
-// http, and a body named by `< path` read from beside the file
+// requests_ready.c: the request at a line of a file of requests, made ready to go. Its address, headers and body take
+// the variables of the file over those of the chosen environment. An address with no scheme goes over http. The call
+// reads a body named by `< path` from beside the file
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
@@ -148,7 +148,7 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
             .src = args->sent->url, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES}) == NULL)
     {
         const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->url, .cap = CLI_POOL_BYTES});
-        // a program on this machine is reached in the clear, and any other over TLS
+        // the call reaches a program on this machine in the clear, and any other over TLS
         const int here =
             cellul.starts(&(CatenaFinitaCfg){.src = args->sent->url, .other = "localhost", .cap = CLI_POOL_BYTES}) ||
             cellul.starts(&(CatenaFinitaCfg){.src = args->sent->url, .other = "127.", .cap = CLI_POOL_BYTES}) ||
@@ -237,7 +237,7 @@ int cli_requests_ready(const CliRequestsTextCtx *args)
                        .request = request, .out = args->key);
         }
     }
-    // what is sent was copied out of the file read, so the file read is given back here
+    // the call copied what it sends out of the read file. Thus it gives back the read file here
     g_platform_guard->persistent_buf_release(g_cli_requests_parsed.requests, g_cli_requests_owner);
     g_platform_guard->persistent_buf_release(g_cli_requests_parsed.text, g_cli_requests_owner);
     g_cli_requests_parsed.requests = NULL;

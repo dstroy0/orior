@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lsp_wire.c: the Language Server Protocol's wire: a message framed with its Content-Length and written, a message
-// read back by its length, the members of its top object found, and a file's path and its URI each read as the other
+// lsp_wire.c: the Language Server Protocol's wire. That is a message framed with its Content-Length and written, and a
+// message read back by its length. Also the members of its top object found, and a file's path and its URI each read as
+// the other
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
@@ -9,7 +10,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "lsp.h"
 
-// the max bytes of a text escaped at once as it is written, and the capacity they take escaped
+// the max bytes of a text that the call escapes at once as it writes it, and the capacity that they take escaped
 #define CLI_LSP_PIECE 2048u
 #define CLI_LSP_ESCAPED 16384u
 
@@ -52,15 +53,15 @@ EMBED_INLINE unsigned long long wire_piece_end(const LspWireCtx *args)
     return end;
 }
 
-// a part's bytes as they go on the wire, written by `writer` where it is given, else only counted: their count, or the
-// count with 1 into `failed` where the writer failed
+// a part's bytes as they go on the wire, written by `writer` where the caller gives it, else only counted. Their count,
+// or the count with 1 into `failed` where the writer failed
 EMBED_INLINE unsigned long long wire_part(const LspWireCtx *args)
 {
     int *failed = args->failed;
     if (args->part->cell != NULL)
     {
-        // a part in a movable cell goes on the wire a window at a time, read out of the cell as it goes, a character
-        // never cut between windows
+        // a part in a movable cell goes on the wire a window at a time, read out of the cell as it goes. The call never
+        // cuts a character between windows
         char window[CLI_LSP_PIECE + 4u];
         unsigned long long count = 0ULL;
         unsigned long long at = 0ULL;

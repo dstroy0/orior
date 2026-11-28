@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// json_taken.c: a JSON tree in a cell of its own, sized to the text it is read from: its tokens counted before the
-// read, the nodes and texts one cell, the tokens a cell given back as the read ends
+// json_taken.c: a JSON tree in a cell of its own, sized to the text that the call reads it from. The call counts its
+// tokens before the read. The nodes and texts are one cell, and the tokens a cell given back as the read ends
 #include "json_tree.h"
 
 #include "../command_line/pool.h"
@@ -233,7 +233,7 @@ void cli_json_extent(const CliJsonTreeNodeNodesCfg *args)
     for (unsigned int child = one->first; (child != CLI_JSON_NONE) && (child < args->json_read->nodes);
          child = args->json_read->node[child].next)
     {
-        // a member's key is stored again where the member is copied
+        // the call stores a member's key again where it copies the member
         *text += (one->type == CFG_JSON_OBJECT)
                      ? (cellul.len(&(CatenaFinitaCfg){.src = args->json_read->text + args->json_read->node[child].key,
                                                       .cap = CLI_POOL_BYTES}) +
@@ -257,7 +257,7 @@ unsigned int cli_json_file_alloc(const CliJsonTreeErrMsgCfg *args)
         mmgr_line_put(args->err_msg, ": it could not be read");
         return CLI_JSON_NONE;
     }
-    // the tree stores its texts of its own, and the file is let go as the read ends
+    // the tree stores its texts of its own, and the call lets the file go as the read ends
     const unsigned int root =
         EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = args->json,
                    .text = (const char *)bytes, .size = size, .nodes_more = args->nodes_more,

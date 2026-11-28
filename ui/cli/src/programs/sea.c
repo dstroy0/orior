@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sea.c: the modules a script requires from outside Node, the fuse Node reads to know a blob was added, a Windows
-// program's signature, and the note a Linux program's blob goes in
+// sea.c: the modules that a script requires from outside Node, and the fuse that tells Node that a blob is in the
+// program. Also a Windows program's signature, and the note that a Linux program's blob goes in
 #include "sea.h"
 #include "../text/text.h"
 
-// the fuse Node reads to know a blob was added, as Node's documentation gives it, and the name the blob is added under
+// the fuse that tells Node that a blob is in the program, as Node's documentation gives it. Also the name that the blob
+// goes under
 static const char s_fuse[] = "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:0";
 
 static const char s_resource[] = "NODE_SEA_BLOB";
@@ -326,8 +327,8 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
     args->note->head_size = 12ULL + (((name_size + 3ULL) / 4ULL) * 4ULL);
     const unsigned long long padded = ((args->data_size + 3ULL) / 4ULL) * 4ULL;
     const unsigned long long length = args->note->note_at - args->note->region + args->note->head_size + padded;
-    // the headers as they become: PT_PHDR set to the table's new place, a load of the new segment after the last load,
-    // and the note last
+    // the headers as they become: PT_PHDR set to the table's new place, and a load of the new segment after the last
+    // load. The note goes last
     unsigned long long put = 0ULL;
     for (unsigned long long at = 0ULL; at <= count; at += 1ULL)
     {

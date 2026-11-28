@@ -1,19 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pdf.c: the pages arranged as a PDF of orior's own writing: PDF 1.4, its text in the Courier faces every PDF reader
-// contains, regular, bold, oblique and bold oblique, encoded as WinAnsi, a character that has no place there written as
-// a question mark. Only the pages the layout names are written
+// pdf.c: the pages arranged as a PDF of orior's own writing, PDF 1.4. Its text is in the Courier faces that every PDF
+// reader contains: regular, bold, oblique and bold oblique. The call encodes it as WinAnsi, and writes a character that
+// has no place there as a question mark. The call writes only the pages that the layout names
 #include "../../../../includes/arith/arith.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "print.h"
 
-// the bytes a page's contents are taken with
+// the bytes that the call takes a page's contents with
 #define CLI_PDF_CONTENT_CAPACITY (4ULL << 20u)
 
 // the color of the line numbers
 static const unsigned char s_number_color[3] = {0x88u, 0x88u, 0x88u};
 
-// The characters past Latin-1's printing ones WinAnsi writes from 0x80 to 0x9F, each its byte
+// The characters past Latin-1's printable ones that WinAnsi writes from 0x80 to 0x9F, each its byte
 static const unsigned int s_win_ansi[27][2] = {
     {0x20acu, 0x80u}, {0x201au, 0x82u}, {0x0192u, 0x83u}, {0x201eu, 0x84u}, {0x2026u, 0x85u}, {0x2020u, 0x86u},
     {0x2021u, 0x87u}, {0x02c6u, 0x88u}, {0x2030u, 0x89u}, {0x0160u, 0x8au}, {0x2039u, 0x8bu}, {0x0152u, 0x8cu},
@@ -260,7 +260,7 @@ void cli_print_pdf(const CliPrintLayoutListingOutCfg *args)
     *pages = 0ULL;
     if ((printed == NULL) || (offsets == NULL) || !begun)
     {
-        // with no capacity to write it in, nothing is written
+        // with no capacity to write it in, the call writes nothing
         g_platform_guard->persistent_buf_release(printed, g_cli_print_owner);
         g_platform_guard->persistent_buf_release(offsets, g_cli_print_owner);
         platform_text_ended(&content);

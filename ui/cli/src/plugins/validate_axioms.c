@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// validate_axioms.c: the last check's messages read: the mathematics it found wrong, and each axiom a theorem rests
-// on past those trusted, found by the theorem's declaration in the code
+// validate_axioms.c: the last check's messages, read. That is the mathematics that it found wrong, and each axiom that
+// a theorem rests on past the trusted ones. The call finds each by the theorem's declaration in the code
 #include "../text/text.h"
 #include "validate_internal.h"
 
@@ -84,8 +84,8 @@ EMBED_INLINE unsigned long long report_short(const ValidateAxiomsCtx *args)
     return start;
 }
 
-// each theorem's declaration found in the code into `list`, in the order of their lines, and the lines it runs to, up
-// to the next theorem's: their count, one at most for each of the `answers` in `axioms`
+// each theorem's declaration found in the code into `list`, in the order of their lines. Also the lines that each runs
+// to, up to the next theorem's. Their count, one at max for each of the `answers` in `axioms`
 EMBED_INLINE unsigned int report_declare(const ValidateAxiomsCtx *args)
 {
     const CliJson *const json = &g_cli_validate->json;
@@ -162,9 +162,9 @@ EMBED_INLINE void report_explained(const ValidateAxiomsCtx *args)
     }
 }
 
-// the axioms the answer `answer` rests on that the tool does not trust written into `out`, `; ` between them, each with
-// its note, and whether they are all gaps the tool names and whether any is into `all_gaps` and `any_gap`: whether any
-// is written
+// the axioms that the answer `answer` rests on and the tool does not trust, written into `out` with `; ` between them,
+// each with its note. Whether they are all gaps that the tool names, into `all_gaps`, and whether any is, into
+// `any_gap`. Whether the call wrote any
 EMBED_INLINE int report_axioms_listed(const ValidateAxiomsCtx *args)
 {
     const CliJson *const json = &g_cli_validate->json;
@@ -208,7 +208,7 @@ EMBED_INLINE int report_axioms_listed(const ValidateAxiomsCtx *args)
     return others;
 }
 
-// whether a proof failed between the line `line` and before `ends`: a proof that does not check is on a gap the
+// whether a proof failed between the line `line` and before `ends`. A proof that does not check is on a gap that the
 // prover put there, which the error reports
 EMBED_INLINE int report_failed(const ValidateAxiomsCtx *args)
 {

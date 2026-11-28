@@ -52,9 +52,9 @@ static int lsp_input_write(const CliSinkBytesSizeCfg *args)
                       .pipe_handle = ((CliLsp *)args->sink)->spawned.in, .bytes = bytes, .size = size);
 }
 
-// a server's place taken, referenced once, numbered apart from every other started, and made empty: the server, or
-// NULL where every place is taken. A server's record holds the wake its readers wait on, so the records are fixed
-// outside the pool, one for each server run at once, where they punch no hole in the persistent tier
+// a server's place taken, referenced once, numbered apart from every other started, and made empty. The server, or NULL
+// where no place is free. A server's record holds the wake that its readers wait on. Thus the records stay fixed
+// outside the pool, one for each server that runs at once. There they punch no hole in the persistent tier
 static CliLsp *lsp_position_alloc(void)
 {
     static unsigned int s_started;
@@ -94,8 +94,8 @@ typedef struct
     unsigned long long length;
     VerbaLinea *out;
 } LspStartCtx;
-// the params of `initialize` written into `out`: this process, the tree by its URI and its folder's name, what orior
-// can do, the server's own options, and orior's name
+// the params of `initialize` written into `out`: this process, and the tree by its URI and its folder's name. Also what
+// orior can do, the server's own options, and orior's name
 EMBED_INLINE void lsp_initialize_params(const LspStartCtx *args)
 {
     unsigned long long length = args->length;
@@ -267,8 +267,8 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     }
     EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_SPAWNED);
     EMBED_CALL(cli_lsp_internal.readers_start, CliLspCtx, .lsp = lsp);
-    // the params in a cell of the max they hold: the tree's URI twice, its folder's name escaped, what orior can do,
-    // the server's options and the members around them
+    // the params in a cell of the max that they hold: the tree's URI twice, and its folder's name escaped. Also what
+    // orior can do, the server's options, and the members around them
     const unsigned long long params_capacity =
         (CLI_PATH_MAX_LEN * 12ULL) + sizeof(s_capabilities) + args->length + 256ULL;
     char *const params_text = g_platform_guard->temporary_buf_alloc(params_capacity, g_cli_servers_owner);

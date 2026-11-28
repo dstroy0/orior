@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// jupyter_requests.c: what impero requests of a running kernel: requests sent and their replies waited for, code
-// run, what it runs interrupted, whether it still runs, and the kernel stopped, its process ended where it does not
-// stop
+// jupyter_requests.c: what impero requests of a running kernel. That is requests sent and their replies waited for, and
+// code run. Also what it runs, interrupted, and whether it still runs. Last, the kernel stopped, with its process ended
+// where it does not stop
 #include "jupyter_internal.h"
 
-// how often a stopping kernel is looked at, in milliseconds
+// how often the call looks at a kernel that stops, in milliseconds
 #define CLI_KERNEL_STOP_LOOK 50u
 
 void cli_kernel_end(const CliJupyterAtCtx *args)
@@ -36,8 +36,8 @@ typedef struct
     CliKernel *kernel;
     const char *channel;
 } JupyterRequestsCtx;
-// the socket of the channel named, the control socket for "control" and the shell socket for any other, and the lock
-// a write to it is made under
+// the socket of the named channel: the control socket for "control", and the shell socket for any other. Also the lock
+// that a write to it goes under
 EMBED_INLINE const CliSocket *jupyter_socket_get(const JupyterRequestsCtx *args)
 {
     const int control =

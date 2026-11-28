@@ -890,7 +890,6 @@ ui/cli/src/machine/report_file.c	10
 ui/cli/src/machine/root.c	12
 ui/cli/src/machine/settings.c	15
 ui/cli/src/machine/settings.h	17
-ui/cli/src/machine/settings_internal.h	5
 ui/cli/src/machine/settings_layers.c	8
 ui/cli/src/machine/settings_sync.c	6
 ui/cli/src/machine/settings_sync_import.c	9
@@ -905,7 +904,6 @@ ui/cli/src/notebooks/jupyter.c	16
 ui/cli/src/notebooks/jupyter.h	23
 ui/cli/src/notebooks/jupyter_internal.h	28
 ui/cli/src/notebooks/jupyter_readers.c	6
-ui/cli/src/notebooks/jupyter_requests.c	5
 ui/cli/src/notebooks/jupyter_specs.c	7
 ui/cli/src/notebooks/notebook.c	7
 ui/cli/src/notebooks/notebook.h	7
@@ -923,13 +921,11 @@ ui/cli/src/plugins/plugins_code.c	6
 ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate.c	6
 ui/cli/src/plugins/validate.h	16
-ui/cli/src/plugins/validate_axioms.c	5
 ui/cli/src/plugins/validate_internal.h	19
 ui/cli/src/plugins/validate_messages.c	6
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/ipp_exchange.c	9
 ui/cli/src/print/page.c	25
-ui/cli/src/print/pdf.c	5
 ui/cli/src/print/print.h	16
 ui/cli/src/print/raster.c	21
 ui/cli/src/programs/binary.c	6
@@ -941,15 +937,13 @@ ui/cli/src/programs/executables_cmake.c	1
 ui/cli/src/programs/executables_compare.c	6
 ui/cli/src/programs/executables_dotnet.c	8
 ui/cli/src/programs/executables_internal.h	31
-ui/cli/src/programs/executables_read.c	5
 ui/cli/src/programs/executables_steps.c	1
-ui/cli/src/programs/sea.c	5
 ui/cli/src/requests/requests.h	38
 ui/cli/src/requests/requests_curl.c	13
 ui/cli/src/requests/requests_history.c	13
 ui/cli/src/requests/requests_internal.h	44
 ui/cli/src/requests/requests_parse.c	10
-ui/cli/src/requests/requests_ready.c	7
+ui/cli/src/requests/requests_ready.c	1
 ui/cli/src/requests/requests_send.c	9
 ui/cli/src/requests/requests_values.c	9
 ui/cli/src/runs/job_runs.c	29
@@ -967,8 +961,6 @@ ui/cli/src/runs/runner_run.c	21
 ui/cli/src/scripts/scripts.c	2
 ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/lsp_internal.h	16
-ui/cli/src/servers/lsp_start.c	6
-ui/cli/src/servers/lsp_wire.c	5
 ui/cli/src/servers/servers_check_files.c	6
 ui/cli/src/servers/servers_check_one.c	1
 ui/cli/src/servers/servers_check_room.c	2
@@ -1001,7 +993,6 @@ ui/cli/src/tests/test_runs.h	8
 ui/cli/src/tests/test_runs_internal.h	27
 ui/cli/src/text/edits.c	7
 ui/cli/src/text/json_number.c	14
-ui/cli/src/text/json_taken.c	5
 ui/cli/src/text/json_tree.c	2
 ui/cli/src/text/json_tree_write.c	8
 ui/cli/src/text/keyed.c	6
