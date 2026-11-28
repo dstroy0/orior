@@ -1658,7 +1658,6 @@ utils/maint/catalog/catalog_verify.py	31
 utils/maint/chain/check_2021.py	21
 utils/maint/chain/check_pool_phase.py	4
 utils/maint/chain/collision_entropy.py	5
-utils/maint/chain/fetch_blocks.py	8
 utils/maint/chain/fetch_deep.py	13
 utils/maint/chain/fetch_labeled.py	12
 utils/maint/chain/leak_series.py	18

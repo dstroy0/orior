@@ -1,0 +1,85 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+/**
+ * @file bench_chain_records.h
+ * @brief The block records of utils/maint/chain/blocks.bin, which utils/maint/chain/fetch_blocks.py writes.
+ * @author dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
+ *
+ * @note A record is BENCH_CHAIN_RECORD_BYTES bytes: the height as four bytes, least significant first, then the 80
+ *       bytes of the header as the chain holds them. Then the 32 bytes of the block hash that the explorer reports, in
+ *       the order that SHA256d gives them. The records come newest first.
+ * @warning A file past BENCH_CHAIN_BLOCKS_MAX records writes its reason to the error stream, and the read gives no
+ *          records. A file that ends inside a record does the same.
+ */
+
+#ifndef BENCH_CHAIN_RECORDS_H
+#define BENCH_CHAIN_RECORDS_H
+
+#include "memoria_operor/memoria_operor.h"
+
+#include <stdint.h>
+#include <stdio.h>
+
+/** @brief The bytes of one record of the file. */
+#define BENCH_CHAIN_RECORD_BYTES 116u
+
+/** @brief The records of a file at max: the blocks that fetch_blocks.py asks for. */
+#define BENCH_CHAIN_BLOCKS_MAX 1000u
+
+/** @brief One block: its height, its header, and the hash that the explorer reports for it. */
+typedef struct
+{
+    uint32_t height;
+    uint8_t header[80];
+    uint8_t id[32];
+} BenchChainBlock;
+
+/**
+ * @brief Returns the word of a header at `offset`, least significant byte first, as the chain holds it.
+ *
+ * @param[in] header The 80 bytes [BORROWS].
+ * @param[in] offset The place of the word: 0 the version, 68 the time, 72 the bits, 76 the nonce.
+ * @return           The word.
+ */
+static inline uint32_t bench_chain_word(const uint8_t *header, unsigned offset)
+{
+    return (uint32_t)header[offset] | ((uint32_t)header[offset + 1u] << 8u) | ((uint32_t)header[offset + 2u] << 16u) |
+           ((uint32_t)header[offset + 3u] << 24u);
+}
+
+/**
+ * @brief Reads the records of a file into `blocks`.
+ *
+ * @param[in]  path   The file [BORROWS].
+ * @param[out] blocks Room for BENCH_CHAIN_BLOCKS_MAX blocks [BORROWS].
+ * @return            The blocks read, or 0 where the read fails or the file holds no whole run of records.
+ */
+static inline size_t bench_chain_read(const char *path, BenchChainBlock *blocks)
+{
+    // the bytes of the file, one more than the records at max, so that a longer file shows
+    static uint8_t bytes[(BENCH_CHAIN_BLOCKS_MAX * BENCH_CHAIN_RECORD_BYTES) + 1u];
+    FILE *const handle = fopen(path, "rb");
+    if (handle == NULL)
+    {
+        return 0u;
+    }
+    const size_t read = fread(bytes, 1u, sizeof(bytes), handle);
+    fclose(handle);
+    if ((read == sizeof(bytes)) || ((read % BENCH_CHAIN_RECORD_BYTES) != 0u))
+    {
+        fprintf(stderr, "bench_chain_records: %s holds %zu bytes, not a whole run of at most %u records of %u\n", path,
+                read, BENCH_CHAIN_BLOCKS_MAX, BENCH_CHAIN_RECORD_BYTES);
+        return 0u;
+    }
+    const size_t count = read / BENCH_CHAIN_RECORD_BYTES;
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        const uint8_t *const record = &bytes[at * BENCH_CHAIN_RECORD_BYTES];
+        blocks[at].height = bench_chain_word(record, 0u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blocks[at].header, .src = record + 4u, .bytes = 80u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blocks[at].id, .src = record + 84u, .bytes = 32u);
+    }
+    return count;
+}
+
+#endif

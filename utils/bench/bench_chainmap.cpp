@@ -22,19 +22,13 @@
  *       fail.
  */
 
-#include "json_value.h"
+#include "bench_bound.h"
+#include "bench_chain_records.h"
 #include "sha256_core.h"
 
-#include <algorithm>
-#include <chrono>
 #include <math.h>
-#include <complex>
 #include <stdint.h>
 #include <stdio.h>
-#include <fstream>
-#include <sstream>
-#include <string>
-#include <vector>
 
 namespace
 {
@@ -49,20 +43,20 @@ int g_checks_failed = 0;
  * @param[in] passed Whether the check passed.
  * @param[in] detail The observed result, printed on failure.
  */
-void check(const std::string &name, bool passed, const std::string &detail = "")
+void check(const char *name, bool passed, const char *detail = "")
 {
     g_checks_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name.c_str());
+        printf("  [PASS] %s\n", name);
     }
     else
     {
         g_checks_failed += 1;
-        printf("  [FAIL] %s\n", name.c_str());
-        if (!detail.empty())
+        printf("  [FAIL] %s\n", name);
+        if (detail[0] != '\0')
         {
-            printf("         %s\n", detail.c_str());
+            printf("         %s\n", detail);
         }
     }
 }
@@ -79,66 +73,78 @@ struct ChainBlock
     uint32_t nbits;
 };
 
+/** @brief The blocks of the chain, oldest first, and their count. */
+ChainBlock g_chain[BENCH_CHAIN_BLOCKS_MAX];
+size_t g_chain_count = 0u;
+
 /**
- * @brief Reads the corpus and extracts the parts a chain test needs.
+ * @brief Returns the order of two blocks by height, lowest first, for memor.sort.
  *
- * @param[in]  path   Where the corpus is.
- * @param[out] blocks Where the blocks land, oldest first [BORROWS].
- * @return            True where the file parsed.
+ * @param[in] left  One block [BORROWS].
+ * @param[in] right The other block [BORROWS].
+ * @return          -1, 0 or 1 as the first height is below, equal to or above the second.
  */
-bool load_chain(const std::string &path, std::vector<ChainBlock> &blocks)
+int height_order(const void *left, const void *right)
 {
-    std::ifstream file(path);
-    if (!file.is_open())
-    {
-        return false;
-    }
-    std::stringstream buffer;
-    buffer << file.rdbuf();
+    const uint32_t one = ((const ChainBlock *)left)->height;
+    const uint32_t other = ((const ChainBlock *)right)->height;
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
 
-    JsonValue document;
-    if (!json_parse(buffer.str(), document) || (document.type != JsonType::Array))
+/**
+ * @brief Reads the corpus and extracts the parts a chain test needs, oldest first.
+ *
+ * @param[in] path Where the corpus is [BORROWS].
+ * @return         True where the file holds at least one block.
+ */
+bool load_chain(const char *path)
+{
+    static BenchChainBlock records[BENCH_CHAIN_BLOCKS_MAX];
+    static ChainBlock room[BENCH_CHAIN_BLOCKS_MAX];
+    const size_t count = bench_chain_read(path, records);
+    for (size_t at = 0u; at < count; at += 1u)
     {
-        return false;
-    }
+        const BenchChainBlock &record = records[at];
+        ChainBlock &block = g_chain[at];
+        block.height = record.height;
+        block.nonce = bench_chain_word(record.header, 76u);
+        block.timestamp = bench_chain_word(record.header, 68u);
+        block.version = bench_chain_word(record.header, 0u);
+        block.nbits = bench_chain_word(record.header, 72u);
 
-    for (const JsonValue &entry : document.elements)
-    {
-        const std::string identifier = entry.member("id").text;
-        if (identifier.size() != 64u)
+        // The explorer prints the hash most significant first, the record's last byte first. Thus the leading zeros
+        // count from byte 31 down, a nibble at a time, and the free bits are bytes 7 down to 0.
+        unsigned zeros = 0u;
+        for (unsigned nibble = 0u; nibble < 64u; nibble += 1u)
         {
-            continue;
+            const uint8_t byte = record.id[31u - (nibble / 2u)];
+            const unsigned value = ((nibble % 2u) == 0u) ? (unsigned)(byte >> 4u) : (unsigned)(byte & 0x0Fu);
+            if (value != 0u)
+            {
+                break;
+            }
+            zeros += 1u;
         }
-
-        ChainBlock block;
-        block.height = (uint32_t)entry.member("height").number;
-        block.nonce = (uint32_t)entry.member("nonce").number;
-        block.timestamp = (uint32_t)entry.member("timestamp").number;
-        block.version = (uint32_t)entry.member("version").number;
-        block.nbits = (uint32_t)entry.member("bits").number;
-
-        // The explorer prints the hash most significant first. Thus leading zeros are leading
-        // characters, and the free bits are the last ones.
-        // Explicit cast takes a count of at most 64 zeros, which an unsigned counts
-        const unsigned zeros =
-            (unsigned)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = identifier.c_str(),
-                                 .cap = (identifier.size() < 64u) ? identifier.size() : 64u, .other = "0");
         block.leading = zeros * 4u;
-        block.free_bits = std::stoull(identifier.substr(48u, 16u), nullptr, 16);
-        blocks.push_back(block);
+        block.free_bits = 0u;
+        for (unsigned byte = 8u; byte > 0u; byte -= 1u)
+        {
+            block.free_bits = (block.free_bits << 8u) | record.id[byte - 1u];
+        }
     }
-
-    std::sort(blocks.begin(), blocks.end(),
-              [](const ChainBlock &left, const ChainBlock &right) { return left.height < right.height; });
-    return !blocks.empty();
+    g_chain_count = count;
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_chain, .bytes = sizeof(ChainBlock), .scratch = room,
+                     .count = count, .order = height_order);
+    return count != 0u;
 }
 
 /**
  * @brief Correlation of the free bits between blocks separated by a lag.
  *
  * @param[in] blocks The chain, oldest first [BORROWS].
+ * @param[in] count  Its blocks.
  */
-void measure_chain_autocorrelation(const std::vector<ChainBlock> &blocks)
+void measure_chain_autocorrelation(const ChainBlock *blocks, size_t count)
 {
     printf("\n================================================================\n");
     printf("  1. Do consecutive block hashes agree beyond chance?\n");
@@ -153,14 +159,15 @@ void measure_chain_autocorrelation(const std::vector<ChainBlock> &blocks)
     double worst = 0.0;
     unsigned worst_lag = 0u;
 
-    for (unsigned lag : {1u, 2u, 3u, 5u, 8u, 13u, 21u, 34u, 55u, 89u, 144u, 233u})
+    const unsigned listed_lag[] = {1u, 2u, 3u, 5u, 8u, 13u, 21u, 34u, 55u, 89u, 144u, 233u};
+    for (unsigned lag : listed_lag)
     {
-        if (lag >= blocks.size())
+        if (lag >= count)
         {
             continue;
         }
         uint64_t agreeing = 0u;
-        const size_t pairs = blocks.size() - lag;
+        const size_t pairs = count - lag;
 
         for (size_t at = 0u; at < pairs; at += 1u)
         {
@@ -180,7 +187,7 @@ void measure_chain_autocorrelation(const std::vector<ChainBlock> &blocks)
         printf("  %8u %16.8f %+12.2f\n", lag, agreement, score);
     }
 
-    printf("\n  largest departure: lag %u at %+.2f sigma over %zu lags tested\n", worst_lag, worst, 12u);
+    printf("\n  largest departure: lag %u at %+.2f sigma over %u lags tested\n", worst_lag, worst, 12u);
     check("no lag shows agreement beyond chance", fabs(worst) < 4.0);
 }
 
@@ -188,8 +195,9 @@ void measure_chain_autocorrelation(const std::vector<ChainBlock> &blocks)
  * @brief The excess beyond the target, which an unstructured source makes geometric.
  *
  * @param[in] blocks The chain [BORROWS].
+ * @param[in] count  Its blocks.
  */
-void measure_excess_zeros(const std::vector<ChainBlock> &blocks)
+void measure_excess_zeros(const ChainBlock *blocks, size_t count)
 {
     printf("\n================================================================\n");
     printf("  2. Is the excess beyond the target geometric?\n");
@@ -207,9 +215,10 @@ void measure_excess_zeros(const std::vector<ChainBlock> &blocks)
     printf("  clearing k leading zero bits is 2^(256-k) over that target, capped at one.\n");
 
     unsigned lowest = 256u;
-    for (const ChainBlock &block : blocks)
+    for (size_t place = 0u; place < count; place += 1u)
     {
-        lowest = std::min(lowest, block.leading);
+        const ChainBlock &block = blocks[place];
+        lowest = bench_min(lowest, block.leading);
     }
 
     printf("\n  %10s %12s %14s %10s\n", "zero bits", "blocks", "predicted", "ratio");
@@ -223,8 +232,9 @@ void measure_excess_zeros(const std::vector<ChainBlock> &blocks)
         unsigned measured = 0u;
         double predicted = 0.0;
 
-        for (const ChainBlock &block : blocks)
+        for (size_t place = 0u; place < count; place += 1u)
         {
+            const ChainBlock &block = blocks[place];
             if (block.leading >= bits)
             {
                 measured += 1u;
@@ -241,9 +251,8 @@ void measure_excess_zeros(const std::vector<ChainBlock> &blocks)
                 if (target[rank] != 0u)
                 {
                     const unsigned high = 31u - (unsigned)__builtin_clz(target[rank]);
-                    target_log2 =
-                        (double)((7u - rank) * 32u + high) +
-                        log2(1.0 + ((double)(target[rank] & ((1u << high) - 1u)) / (double)(1u << high)));
+                    target_log2 = (double)((7u - rank) * 32u + high) +
+                                  log2(1.0 + ((double)(target[rank] & ((1u << high) - 1u)) / (double)(1u << high)));
                     break;
                 }
             }
@@ -258,19 +267,21 @@ void measure_excess_zeros(const std::vector<ChainBlock> &blocks)
             cells += 1u;
         }
         printf("  %10u %12u %14.1f %10.4f\n", bits, measured, predicted,
-                    (predicted > 0.0) ? ((double)measured / predicted) : 0.0);
+               (predicted > 0.0) ? ((double)measured / predicted) : 0.0);
     }
 
-    check("the overshoot matches uniform-below-target", (cells == 0u) || (chi_square < (double)cells * 8.0),
-          "chi-square " + std::to_string(chi_square) + " on " + std::to_string(cells) + " cells");
+    char detail[96];
+    snprintf(detail, sizeof(detail), "chi-square %f on %u cells", chi_square, cells);
+    check("the overshoot matches uniform-below-target", (cells == 0u) || (chi_square < (double)cells * 8.0), detail);
 }
 
 /**
  * @brief Whether the nonces that solved consecutive blocks carry any relation.
  *
  * @param[in] blocks The chain [BORROWS].
+ * @param[in] count  Its blocks.
  */
-void measure_nonce_sequence(const std::vector<ChainBlock> &blocks)
+void measure_nonce_sequence(const ChainBlock *blocks, size_t count)
 {
     printf("\n================================================================\n");
     printf("  3. Do the nonces that solved consecutive blocks relate?\n");
@@ -284,7 +295,7 @@ void measure_nonce_sequence(const std::vector<ChainBlock> &blocks)
     double sum_left_squared = 0.0;
     double sum_right_squared = 0.0;
     double sum_product = 0.0;
-    const size_t pairs = blocks.size() - 1u;
+    const size_t pairs = count - 1u;
 
     for (size_t at = 0u; at < pairs; at += 1u)
     {
@@ -298,42 +309,42 @@ void measure_nonce_sequence(const std::vector<ChainBlock> &blocks)
         sum_product += left * right;
     }
 
-    const double count = (double)pairs;
-    const double covariance = (sum_product / count) - ((sum_left / count) * (sum_right / count));
-    const double spread_left = sqrt((sum_left_squared / count) - ((sum_left / count) * (sum_left / count)));
-    const double spread_right = sqrt((sum_right_squared / count) - ((sum_right / count) * (sum_right / count)));
+    const double paired = (double)pairs;
+    const double covariance = (sum_product / paired) - ((sum_left / paired) * (sum_right / paired));
+    const double spread_left = sqrt((sum_left_squared / paired) - ((sum_left / paired) * (sum_left / paired)));
+    const double spread_right = sqrt((sum_right_squared / paired) - ((sum_right / paired) * (sum_right / paired)));
     const double correlation = covariance / (spread_left * spread_right);
 
     printf("\n  consecutive nonce correlation : %+.6f\n", correlation);
-    printf("  in standard errors            : %+.2f over %zu pairs\n", correlation * sqrt(count), pairs);
-    check("consecutive winning nonces are uncorrelated", fabs(correlation * sqrt(count)) < 4.0);
+    printf("  in standard errors            : %+.2f over %zu pairs\n", correlation * sqrt(paired), pairs);
+    check("consecutive winning nonces are uncorrelated", fabs(correlation * sqrt(paired)) < 4.0);
 }
 
 /**
  * @brief The period search: longer patterns, even ones that repeat.
  *
  * @param[in] blocks The chain [BORROWS].
+ * @param[in] count  Its blocks.
  * @note This is the claim, stated so that it can fail. A pattern that repeats, of any length up to
  *       half the corpus, would show as a peak in the power spectrum of the sequence.
  */
-void measure_chain_period(const std::vector<ChainBlock> &blocks)
+void measure_chain_period(const ChainBlock *blocks, size_t count)
 {
     printf("\n================================================================\n");
     printf("  4. Longer patterns, even if repeating\n");
     printf("================================================================\n");
-    printf("\n  Power spectrum of the free-bit sequence across %zu blocks. A repeat at any\n", blocks.size());
+    printf("\n  Power spectrum of the free-bit sequence across %zu blocks. A repeat at any\n", count);
     printf("  period would stand up as a peak. Under no structure the spectrum is flat and\n");
     printf("  the largest peak of N/2 bins lands near 2*ln(N/2) times the mean.\n");
 
     // Map each block to a centred value so the constant bin does not dominate.
-    std::vector<double> series;
-    series.reserve(blocks.size());
-    for (const ChainBlock &block : blocks)
+    double series[BENCH_CHAIN_BLOCKS_MAX];
+    for (size_t at = 0u; at < count; at += 1u)
     {
-        series.push_back(((double)(block.free_bits >> 32) / 4294967296.0) - 0.5);
+        series[at] = ((double)(blocks[at].free_bits >> 32) / 4294967296.0) - 0.5;
     }
 
-    const size_t length = series.size();
+    const size_t length = count;
     const size_t bins = length / 2u;
     double total_power = 0.0;
     double peak_power = 0.0;
@@ -341,13 +352,15 @@ void measure_chain_period(const std::vector<ChainBlock> &blocks)
 
     for (size_t bin = 1u; bin < bins; bin += 1u)
     {
-        std::complex<double> sum(0.0, 0.0);
+        double sum_real = 0.0;
+        double sum_imaginary = 0.0;
         for (size_t at = 0u; at < length; at += 1u)
         {
             const double angle = -2.0 * 3.14159265358979323846 * (double)bin * (double)at / (double)length;
-            sum += series[at] * std::complex<double>(cos(angle), sin(angle));
+            sum_real += series[at] * cos(angle);
+            sum_imaginary += series[at] * sin(angle);
         }
-        const double power = std::norm(sum);
+        const double power = (sum_real * sum_real) + (sum_imaginary * sum_imaginary);
         total_power += power;
         if (power > peak_power)
         {
@@ -361,40 +374,40 @@ void measure_chain_period(const std::vector<ChainBlock> &blocks)
     const double expected_peak = 2.0 * log((double)bins);
 
     printf("\n  strongest bin       : %zu, which is a period of %.1f blocks\n", peak_bin,
-                (peak_bin > 0u) ? ((double)length / (double)peak_bin) : 0.0);
+           (peak_bin > 0u) ? ((double)length / (double)peak_bin) : 0.0);
     printf("  its power over mean : %.3f\n", ratio);
     printf("  expected largest    : %.3f under no structure\n", expected_peak);
-    check("no period stands above what chance produces over this many bins", ratio < (expected_peak * 1.5),
-          "peak/mean " + std::to_string(ratio) + " against expected " + std::to_string(expected_peak));
+    char detail[96];
+    snprintf(detail, sizeof(detail), "peak/mean %f against expected %f", ratio, expected_peak);
+    check("no period stands above what chance produces over this many bins", ratio < (expected_peak * 1.5), detail);
 }
 
 } // namespace
 
 int main(int argument_count, char **arguments)
 {
-    const std::string path = (argument_count > 1) ? arguments[1] : "utils/maint/chain/blocks.json";
+    const char *const path = (argument_count > 1) ? arguments[1] : "utils/maint/chain/blocks.bin";
 
     printf("================================================================\n");
     printf("  The chain as an iterated map\n");
     printf("================================================================\n");
 
-    std::vector<ChainBlock> blocks;
-    if (!load_chain(path, blocks))
+    if (!load_chain(path))
     {
-        printf("\nCould not read %s. Run utils/maint/chain/fetch_blocks.py first.\n", path.c_str());
+        printf("\nCould not read %s. Run utils/maint/chain/fetch_blocks.py first.\n", path);
         return 1;
     }
-    printf("\n  %zu blocks, heights %u to %u\n", blocks.size(), blocks.front().height, blocks.back().height);
+    printf("\n  %zu blocks, heights %u to %u\n", g_chain_count, g_chain[0].height, g_chain[g_chain_count - 1u].height);
     printf("\n  Stated before any measurement: a block hash is not a uniform 256-bit value.\n");
     printf("  It is conditioned on clearing the target, so its top bits are forced to zero\n");
     printf("  and only the remainder is free. Every test below uses the free bits, because a\n");
     printf("  test on the whole hash would find enormous structure that is entirely the\n");
     printf("  conditioning and nothing to do with the chain.\n");
 
-    measure_chain_autocorrelation(blocks);
-    measure_excess_zeros(blocks);
-    measure_nonce_sequence(blocks);
-    measure_chain_period(blocks);
+    measure_chain_autocorrelation(g_chain, g_chain_count);
+    measure_excess_zeros(g_chain, g_chain_count);
+    measure_nonce_sequence(g_chain, g_chain_count);
+    measure_chain_period(g_chain, g_chain_count);
 
     printf("\n================================================================\n");
     printf("  %d checks run, %d failed\n", g_checks_run, g_checks_failed);
