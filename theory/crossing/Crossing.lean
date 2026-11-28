@@ -5,6 +5,7 @@ import Crossing.Protocol
 import Crossing.Witness
 import Crossing.Barrier
 import Crossing.BarrierWitness
+import Crossing.Residency
 
 /-!
 # The crossing of the host and the device
@@ -24,4 +25,8 @@ MMgr, which the cellblock theory of MMgr proves.
   word at the epoch gives the copy, and the end of every launch before the crossing.
 - `Witness`: a run that meets every hypothesis and reaches the done word. A state before it, where the view is
   short. The guard of H3, which holds each block at the start.
+- `Barrier`: the barrier of the grid of a job kernel. A block passes a round only once every block arrives in it.
+- `BarrierWitness`: two blocks through two rounds, and a block that waits for the other.
+- `Residency`: a job kernel declares the blocks of a processor, and the grid takes the processors times that count.
+  Each processor then holds its blocks within its limits, H4 of `Barrier` under H6 on the part.
 -/

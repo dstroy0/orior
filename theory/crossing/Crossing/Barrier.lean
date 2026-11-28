@@ -9,9 +9,16 @@ thread then adds 1 to the arrival word with `atomicAdd` of the device arm of emb
 `(generation + 1) * blocks - 1` comes last in its round, and it raises the generation word by 1. Each other block
 waits until the generation word moves past the round that it read. Then it passes.
 
+The blocks of the barrier are the blocks of the launch, which each block reads from its grid. A kernel of one thread
+sets both words to 0 on the stream before the launch. H3 runs it first.
+
+
 The model rests on hypothesis H4 on the launch. Every block of the grid is resident at once. Each block that waits
-thus lets the others run. The launch gives the grid one block a processor, the count that the device measures. H4 is a
-claim of liveness alone. No theorem here needs it, since each theorem is a claim of safety.
+thus lets the others run. H4 is a claim of liveness alone. No theorem here needs it, since each theorem is a claim of
+safety.
+
+The job kernel declares at compile time the blocks that a processor holds, and the grid is the processors times that
+count. `Crossing.Residency` shows that each processor then holds its blocks within its limits.
 
 The theorems:
 
