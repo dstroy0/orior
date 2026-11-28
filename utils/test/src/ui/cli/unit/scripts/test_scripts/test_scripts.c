@@ -7,7 +7,7 @@
 // reads names, and a refused reads refuses them. A whole path in the tree gives its path from the top, and a path
 // outside gives null. A secret that the plugin keeps reads back, a secret that it forgets reads null, and a key that
 // secrets does not list fails. A program that starts lists runs, and its input and output pass through orior. A
-// program that starts does not list is refused. A host past its memory ends, and the next ask starts it again. A quiet
+// child of such a program runs in the program's box. A program that starts does not list is refused. A host past its memory ends, and the next ask starts it again. A quiet
 // stops the host
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/plugins/plugins.h"
@@ -43,6 +43,15 @@ static const char s_code[] =
     "  child.on('error', () => resolve('refused'));\n"
     "  child.on('close', (code) => resolve(out + ':' + code));\n"
     "  child.stdin.write('ping');\n"
+    "  child.stdin.end();\n"
+    "}));\n"
+    "orior.commands.on('spawnChild', (program) => new Promise((resolve) => {\n"
+    "  const child = orior.process.spawn(program, ['-e', \"try { require('child_process').execFileSync(process.execPath, "
+    "['-e', '0']); process.stdout.write('ran'); } catch (error) { process.stdout.write('refused'); }\"]);\n"
+    "  let out = '';\n"
+    "  child.stdout.on('data', (piece) => { out += piece; });\n"
+    "  child.on('error', () => resolve('not started'));\n"
+    "  child.on('close', (code) => resolve(out + ':' + code));\n"
     "  child.stdin.end();\n"
     "}));\n"
     "orior.keep(() => ({ count }));\n";
@@ -193,6 +202,13 @@ void test_a_program_that_starts_lists_runs_with_each_byte_through_orior(void)
     counter_answered(CLI_SCRIPTS_STARTS, CLI_SCRIPTS_ALLOWED);
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("spawn", "\"node\""), s_why);
     TEST_ASSERT_EQUAL_STRING("\"ping:0\"", s_answer);
+}
+
+void test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box(void)
+{
+    counter_answered(CLI_SCRIPTS_STARTS, CLI_SCRIPTS_ALLOWED);
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("spawnChild", "\"node\""), s_why);
+    TEST_ASSERT_EQUAL_STRING("\"ran:0\"", s_answer);
 }
 
 void test_a_program_that_starts_does_not_list_is_refused(void)

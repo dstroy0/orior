@@ -7,7 +7,9 @@
 //
 // Each byte to and from the program goes through orior. Its output and its errors go to the host as the notification
 // `orior/process` {key, stream, data} in base64, and its end as {key, exit}. `process.write` writes to its input,
-// `process.close` closes its input, and `process.kill` ends its group. A program of a host that ends ends with it
+// `process.close` closes its input, and `process.kill` ends its group. A program of a host that ends ends with it.
+//
+// Each program starts confined in its box (cli_box_made), and each child of it runs in the same box
 #include "../command_line/pool.h"
 #include "../servers/lsp.h"
 #include "../text/base64.h"
@@ -275,8 +277,23 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     memor.set(&(MemoriaCfg){.dst = &process->spawned, .val = 0, .bytes = sizeof(process->spawned)});
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx, .spawned = &process->spawned,
-                    .words = words, .folder = args->root, .detached = 1, .err_msg = &err_msg))
+    // the box is temporary: the child reads it as it starts, and the start gives it back
+    CliBox *const box = g_platform_guard->temporary_buf_alloc(sizeof(CliBox), g_cli_scripts_owner);
+    char name[CLI_NAME_MAX_LEN];
+    VerbaLinea named = {name, sizeof(name), 0ULL};
+    mmgr_line_put(&named, args->id);
+    mmgr_line_put(&named, "_");
+    mmgr_line_decimal(&named, key, 1u);
+    const int boxed = (mmgr_line_finish(&named) != 0ULL) && (box != NULL) &&
+                      cli_box_made(args->root, program, name, NULL, box, &err_msg);
+    const PlatformSetting temporary[3] = {
+        {"TMPDIR", boxed ? box->cache : NULL}, {"TMP", boxed ? box->cache : NULL}, {"TEMP", boxed ? box->cache : NULL}};
+    const int spawned =
+        boxed && EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx, .spawned = &process->spawned,
+                            .words = words, .folder = args->root, .settings = temporary, .count = 3u, .detached = 1,
+                            .confined = 1, .box = &box->box, .err_msg = &err_msg);
+    g_platform_guard->persistent_buf_release(box, g_cli_scripts_owner);
+    if (!spawned)
     {
         cli_gate_shut(&s_processes_gate);
         process->used = 0;

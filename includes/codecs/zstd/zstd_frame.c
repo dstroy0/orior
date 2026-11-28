@@ -5,35 +5,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "zstd_internal.h"
 
-static const long zstd_literal_length_predefined[ZSTD_LITERAL_LENGTH_SYMBOLS] = {
-    4L, 3L, 2L, 2L, 2L, 2L, 2L, 2L, 2L, 2L, 2L, 2L, 2L, 1L, 1L,  1L,  2L,  2L,
-    2L, 2L, 2L, 2L, 2L, 2L, 2L, 3L, 2L, 1L, 1L, 1L, 1L, 1L, -1L, -1L, -1L, -1L};
-
-static const long zstd_match_length_predefined[ZSTD_MATCH_LENGTH_SYMBOLS] = {
-    1L, 4L, 3L, 2L, 2L, 2L, 2L, 2L, 2L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L,  1L,  1L,  1L,  1L,  1L,  1L, 1L,
-    1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, -1L, -1L, -1L, -1L, -1L, -1L, -1L};
-
-static const long zstd_offset_predefined[ZSTD_OFFSET_PREDEFINED_SYMBOLS] = {1L, 1L, 1L, 1L, 1L,  1L,  2L,  2L,  2L, 1L,
-                                                                            1L, 1L, 1L, 1L, 1L,  1L,  1L,  1L,  1L, 1L,
-                                                                            1L, 1L, 1L, 1L, -1L, -1L, -1L, -1L, -1L};
-
-static const unsigned int zstd_literal_length_baselines[ZSTD_LITERAL_LENGTH_SYMBOLS] = {
-    0u,  1u,  2u,  3u,  4u,  5u,  6u,  7u,  8u,   9u,   10u,  11u,   12u,   13u,   14u,   15u,    16u,    18u,
-    20u, 22u, 24u, 28u, 32u, 40u, 48u, 64u, 128u, 256u, 512u, 1024u, 2048u, 4096u, 8192u, 16384u, 32768u, 65536u};
-
-static const unsigned int zstd_literal_length_extra[ZSTD_LITERAL_LENGTH_SYMBOLS] = {
-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,  0u,  0u,  0u,  0u,  1u,  1u,
-    1u, 1u, 2u, 2u, 3u, 3u, 4u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u, 15u, 16u};
-
-static const unsigned int zstd_match_length_baselines[ZSTD_MATCH_LENGTH_SYMBOLS] = {
-    3u,  4u,  5u,  6u,  7u,  8u,  9u,  10u,  11u,  12u,  13u,   14u,   15u,   16u,   17u,    18u,    19u,   20u,
-    21u, 22u, 23u, 24u, 25u, 26u, 27u, 28u,  29u,  30u,  31u,   32u,   33u,   34u,   35u,    37u,    39u,   41u,
-    43u, 47u, 51u, 59u, 67u, 83u, 99u, 131u, 259u, 515u, 1027u, 2051u, 4099u, 8195u, 16387u, 32771u, 65539u};
-
-static const unsigned int zstd_match_length_extra[ZSTD_MATCH_LENGTH_SYMBOLS] = {
-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,  0u,  0u,  0u,  0u,  0u,  0u, 0u,
-    0u, 0u, 0u, 0u, 0u, 1u, 1u, 1u, 1u, 2u, 2u, 3u, 3u, 4u, 4u, 5u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u, 15u, 16u};
-
 static const ZstdTableType zstd_literal_length_type = {zstd_literal_length_predefined, ZSTD_LITERAL_LENGTH_SYMBOLS, 6u,
                                                        ZSTD_LITERAL_LENGTH_SYMBOLS, 9u};
 

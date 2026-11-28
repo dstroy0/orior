@@ -433,6 +433,7 @@ static const char *debug_row_text(const GuiPaneCfg *args)
 }
 
 const GuiPaneTable gui_debug_table = {
+    .remote_dot = 1,
     .row_text = debug_row_text,
     .tool = "debug",
     .foot = 1,

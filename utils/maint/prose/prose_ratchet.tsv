@@ -1864,7 +1864,6 @@ utils/test/src/ui/cli/unit/keyed/test_keyed/test_keyed.c	2
 utils/test/src/ui/cli/unit/latex/test_latex/test_latex.c	8
 utils/test/src/ui/cli/unit/link/test_link/test_link.c	2
 utils/test/src/ui/cli/unit/lossy/test_lossy/test_lossy.c	1
-utils/test/src/ui/cli/unit/lsp/test_lsp/test_lsp.c	10
 utils/test/src/ui/cli/unit/mapped/test_mapped/test_mapped.c	2
 utils/test/src/ui/cli/unit/maven/test_maven/test_maven.c	4
 utils/test/src/ui/cli/unit/mysql/test_mysql/test_mysql.c	12

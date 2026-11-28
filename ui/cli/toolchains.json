@@ -167,7 +167,7 @@
       "programs": ["cargo", "rustc", "rustfmt"],
       "runs": {"rust": "{rustc} {file} -o {out} && {out}"},
       "builds": {"rust": ["{rustc}", "-g", "-C", "opt-level=0", "{path}", "-o", "{out}"]},
-      "server": {"program": "rust-analyzer", "args": [], "languages": ["rust"], "setup": "rustup component add rust-analyzer", "projects": "Cargo.toml", "checks": "rust-analyzer/runFlycheck", "blocked": {"cargo": {"buildScripts": {"enable": false}}, "procMacro": {"enable": false}, "checkOnSave": false}, "trusted": {"check": {"overrideCommand": ["cargo", "build", "--workspace", "--all-targets", "--message-format=json-diagnostic-rendered-ansi", "--retain-going"]}}},
+      "server": {"program": "rust-analyzer", "args": [], "languages": ["rust"], "setup": "rustup component add rust-analyzer", "projects": "Cargo.toml", "checks": "rust-analyzer/runFlycheck", "blocked": {"cargo": {"buildScripts": {"enable": false}}, "procMacro": {"enable": false}, "checkOnSave": false}, "trusted": {"check": {"overrideCommand": ["cargo", "build", "--workspace", "--all-targets", "--message-format=json-diagnostic-rendered-ansi", "--keep-going"]}}, "box": {"runs": {"windows": ["%USERPROFILE%\\.rustup"], "any": ["~/.rustup"]}, "reads": {"windows": ["%USERPROFILE%\\.cargo"], "any": ["~/.cargo"]}, "build_setting": "CARGO_TARGET_DIR"}},
       "version": ["--version"],
       "formats": ["rust"],
       "format": {"program": "rustfmt", "args": ["--edition", "{edition}"]},

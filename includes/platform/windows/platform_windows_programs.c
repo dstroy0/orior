@@ -254,6 +254,11 @@ static void platform_start_refused(VerbaLinea *err_msg, DWORD error)
 
 int platform_program_shared(const PlatformStart *start, long long *code)
 {
+    if (!platform_programs_open())
+    {
+        mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
+        return 0;
+    }
     PlatformStartCell *const cell = platform_start_prepared(start);
     if (cell == NULL)
     {
@@ -525,7 +530,7 @@ static void platform_refusal_given(const PlatformStart *start, unsigned int stag
 // none or the system refuses one
 static HANDLE platform_job_made(const PlatformStart *start)
 {
-    const int killed = (start->detached || start->ends_with_starter) && !start->outlives;
+    const int killed = (start->detached || start->ends_with_starter || start->confined) && !start->outlives;
     if (start->outlives || (!killed && (start->processor_mask == 0ULL)))
     {
         return NULL;
@@ -537,9 +542,15 @@ static HANDLE platform_job_made(const PlatformStart *start)
     }
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &limits, .val = 0, .bytes = sizeof(limits));
+    // Nothing breaks away from a confined job. With no box it holds its one program and no other. With a box it holds
+    // the program and each child of it in one pool
+    const int breaks_away = start->ends_with_starter && !start->confined;
+    const int alone = start->confined && (start->box == NULL);
     limits.BasicLimitInformation.LimitFlags = (killed ? (DWORD)JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE : 0u) |
-                                              (start->ends_with_starter ? (DWORD)JOB_OBJECT_LIMIT_BREAKAWAY_OK : 0u) |
+                                              (breaks_away ? (DWORD)JOB_OBJECT_LIMIT_BREAKAWAY_OK : 0u) |
+                                              (alone ? (DWORD)JOB_OBJECT_LIMIT_ACTIVE_PROCESS : 0u) |
                                               ((start->processor_mask != 0ULL) ? (DWORD)JOB_OBJECT_LIMIT_AFFINITY : 0u);
+    limits.BasicLimitInformation.ActiveProcessLimit = alone ? 1u : 0u;
     // the mask covers the first 64 processors, which the machine word holds whole
     limits.BasicLimitInformation.Affinity = (ULONG_PTR)start->processor_mask;
     if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
@@ -584,11 +595,16 @@ static int platform_process_created(PlatformStartCell *cell, const PlatformStart
 int platform_program_started(const PlatformStart *start, PlatformProgram *program)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
-    if (start->confined)
+    if (!platform_programs_open())
     {
-        // a confined start needs the glue that hands each start of a child to this process, and none runs yet
-        platform_refusal_given(start, PLATFORM_REFUSED_START, ERROR_NOT_SUPPORTED);
-        mmgr_line_put(start->err_msg, "this system cannot confine the program's starts");
+        mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
+        return 0;
+    }
+    if (start->confined && start->outlives)
+    {
+        // a confined program lives in a job of its own, and one that outlives this process leaves every job
+        platform_refusal_given(start, PLATFORM_REFUSED_START, ERROR_INVALID_PARAMETER);
+        mmgr_line_put(start->err_msg, "a confined program cannot outlive this process");
         return 0;
     }
     PlatformStartCell *const cell = platform_start_prepared(start);
@@ -608,10 +624,23 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
         return 0;
     }
     HANDLE job = platform_job_made(start);
+    if (start->confined && (job == NULL))
+    {
+        const DWORD error = GetLastError();
+        platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
+        platform_ends_closed(&ends, 1);
+        platform_refusal_given(start, PLATFORM_REFUSED_START, error);
+        mmgr_line_put(start->err_msg, "no job to confine the program could be made");
+        return 0;
+    }
+    // A confined program with no box has no console at all. The host of a console is a process of the job, past its
+    // one. Its standard handles are its pipes. A program with a box keeps a console with no window. A child of it then
+    // opens no window of its own
     const int windowless = start->detached || start->windowless;
-    const DWORD flags = CREATE_UNICODE_ENVIRONMENT | platform_start_class(start->priority) |
-                        (windowless ? CREATE_NO_WINDOW : 0u) | (start->suspended ? CREATE_SUSPENDED : 0u) |
-                        EXTENDED_STARTUPINFO_PRESENT;
+    const DWORD console =
+        (start->confined && (start->box == NULL)) ? DETACHED_PROCESS : (windowless ? CREATE_NO_WINDOW : 0u);
+    const DWORD flags = CREATE_UNICODE_ENVIRONMENT | platform_start_class(start->priority) | console |
+                        (start->suspended ? CREATE_SUSPENDED : 0u) | EXTENDED_STARTUPINFO_PRESENT;
     // a fault in the program ends it with no dialog to wait on. The program inherits the error mode, which the call
     // sets back once it starts
     const UINT mode = start->fault_silent
@@ -624,7 +653,7 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
     int made = start->outlives &&
                platform_process_created(cell, start, &ends, NULL, flags | CREATE_BREAKAWAY_FROM_JOB, &process);
     made = made || platform_process_created(cell, start, &ends, (job != NULL) ? &job : NULL, flags, &process);
-    if (!made && (job != NULL) && !start->detached)
+    if (!made && (job != NULL) && !start->detached && !start->confined)
     {
         // a job that the system starts no program in leaves the program in none, on its processors all the same
         CloseHandle(job);
@@ -784,6 +813,11 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
                               PlatformProgram *program)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    if (!platform_programs_open())
+    {
+        mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
+        return 0;
+    }
     PlatformStartCell *const cell = platform_start_prepared(start);
     if (cell == NULL)
     {

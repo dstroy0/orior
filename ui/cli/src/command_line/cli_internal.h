@@ -427,6 +427,30 @@ int cli_spawn_as(const CliWordsErrMsgCtx *args);
 int cli_spawn_feed(const CliWordsErrMsgCtx *args);
 // the same, at `priority`
 int cli_spawn_piped_as(const CliWordsErrMsgCtx *args);
+
+// The box of a plugin's process and the paths that it holds. It reads the tree. It reads and runs the folder of its
+// program, and the folder of the real file where the program is a link. It writes the tree's build/ and its own cache
+// folder. `cache` is that folder, which is also the process's folder for its temporary files. A box also holds the
+// folders of `more` that the start gives, CLI_BOX_MORE of each list at most
+#define CLI_BOX_MORE 4u
+typedef struct
+{
+    PlatformBox box;
+    char tree[CLI_PATH_MAX_LEN];
+    char program[CLI_PATH_MAX_LEN];
+    char real[CLI_PATH_MAX_LEN];
+    char built[CLI_PATH_MAX_LEN];
+    char cache[CLI_PATH_MAX_LEN];
+    const char *reads[3u + CLI_BOX_MORE];
+    const char *writes[2u + CLI_BOX_MORE];
+    const char *runs[2u + CLI_BOX_MORE];
+} CliBox;
+
+// The box of the process `name`, which runs `program` in the tree at `root`, made into `box_out`. It also holds the
+// folders of `more`, or none where `more` is NULL [BORROWS]. The call makes the cache folder plugin_cache/<name> in
+// orior's own folder. 1, or 0 with why given, as where a list of `more` passes CLI_BOX_MORE (programs.c)
+int cli_box_made(const char *root, const char *program, const char *name, const PlatformBox *more, CliBox *box_out,
+                 VerbaLinea *err_msg);
 // `size` bytes written whole to that pipe. The return is 1, or 0 where the process stopped its read
 int cli_spawn_write(const CliPipeHandleCtx *args);
 // a process started as cli_spawn starts one, in a pseudo-terminal of its own `cols` wide and `rows` tall: the shell of
@@ -868,11 +892,10 @@ struct CliWordsErrMsgCtx
     unsigned int priority;
     // a handle the child inherits beside its pipe ends, 0 for none. Only Windows reads it
     unsigned long long inherited_handle;
-    // Where `confined`, each program that the child runs past its own waits on `child_decided` with `label`
-    // (platform.h)
+    // Where `confined`, the kernel refuses each child process that the child starts. Where the call also gives `box`,
+    // the kernel holds it and each child of it to the box (platform.h)
     int confined;
-    int (*child_decided)(const char *label, const char *program);
-    const char *label;
+    const PlatformBox *box;
 };
 
 struct CliWordsErrMsgSpawnedCtx

@@ -12,6 +12,13 @@ extern "C"
 
     long long zstd_decode(const EngineBytesRequest *request);
 
+    // The most bytes that the frame of `in_bytes` bytes takes, where each block of it goes raw
+    unsigned long long zstd_encode_bound(unsigned long long in_bytes);
+
+    // The bytes of `in` as one frame into `out`, its count the answer. ENGINE_BYTES_ERROR where `out` is too small or
+    // the pool cannot meet the cells of the search (zstd_encode.c)
+    long long zstd_encode(const EngineBytesRequest *request);
+
 #ifdef __cplusplus
 }
 #endif

@@ -54,6 +54,7 @@
     owner_(g_cli_scripts_owner, "cli_scripts")                           \
     owner_(g_cli_preview_owner, "cli_preview")                           \
     owner_(g_cli_quick_owner, "cli_quick")                               \
+    owner_(g_cli_remote_owner, "cli_remote")                             \
     owner_(g_cli_vim_owner, "cli_vim")                                   \
     owner_(g_cli_widgets_owner, "cli_widgets")                           \
     owner_(g_cli_platform_owner, "cli_platform")                         \

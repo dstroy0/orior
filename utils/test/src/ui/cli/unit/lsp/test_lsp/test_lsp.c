@@ -1,9 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_lsp.c: a path and its URI name each other, a server that ends is known to have ended with what it had open and why, a request the server sends
-// is answered later while it is received on meanwhile, a request's answer is its message returned, and a message is read by its length into a cell of
-// the owner named. A method outside the server's table does not reach its receiver, its request gets Method not found, and the log holds the drop. The
-// cases on a live server are ignored on a machine with no Python
+// test_lsp.c: a path and its URI name each other. The record of a server that ends holds what it had open and why. The
+// client answers a request of the server later, and it reads the server's next messages meanwhile. A request's answer
+// is its message, and the reader reads a message by its length into a cell of the owner named.
+//
+// A method outside the server's table does not reach its receiver, its request gets Method not found, and the log holds
+// the drop. The server and its child run in the server's box, which refuses a write outside it and the network. The
+// server writes a folder that the box lists beside its own. A machine with no Python passes over the cases on a live
+// server
 #include "ui/cli/src/command_line/pool.h"
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/servers/lsp.h"
@@ -11,7 +15,7 @@
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// A language server in Python that answers initialize, writes on its errors each file it is sent, and ends as orior/end requests
+// A language server in Python that answers initialize, writes on its errors each file that comes to it, and ends at orior/end
 static const char s_are_in[] = "import json, sys\n"
                                  "def read():\n"
                                  "    length = 0\n"
@@ -52,6 +56,26 @@ static const char s_are_in[] = "import json, sys\n"
                                  "    elif method is None and message.get(\"id\") == 9:\n"
                                  "        sys.stderr.write(\"refused \" + str(message.get(\"error\", {}).get(\"code\")) + \"\\n\")\n"
                                  "        sys.stderr.flush()\n"
+                                 "    elif method == \"orior/box\":\n"
+                                 "        import socket, subprocess\n"
+                                 "        done = []\n"
+                                 "        try:\n"
+                                 "            subprocess.run([sys.executable, \"-c\", \"pass\"], check=True)\n"
+                                 "            done.append(\"child ran\")\n"
+                                 "        except OSError:\n"
+                                 "            done.append(\"child refused\")\n"
+                                 "        try:\n"
+                                 "            open(message[\"params\"][\"outside\"], \"w\").write(\"x\")\n"
+                                 "            done.append(\"outside written\")\n"
+                                 "        except OSError:\n"
+                                 "            done.append(\"outside refused\")\n"
+                                 "        try:\n"
+                                 "            socket.socket(socket.AF_INET, socket.SOCK_STREAM).close()\n"
+                                 "            done.append(\"network opened\")\n"
+                                 "        except OSError:\n"
+                                 "            done.append(\"network refused\")\n"
+                                 "        sys.stderr.write(\"box: \" + \", \".join(done) + \"\\n\")\n"
+                                 "        sys.stderr.flush()\n"
                                  "    elif method == \"orior/echo\":\n"
                                  "        send({\"jsonrpc\": \"2.0\", \"id\": message[\"id\"], \"result\": message[\"params\"]})\n"
                                  "    elif method == \"orior/refuse\":\n"
@@ -62,7 +86,7 @@ static const char s_are_in[] = "import json, sys\n"
                                  "        sys.stderr.flush()\n"
                                  "        sys.exit(3)\n";
 
-// The request a server sent that is answered later, as its id's JSON, and the notifications received after it
+// The request that a server sent, which the case answers later, as its id's JSON, and the notifications that came after it
 typedef struct
 {
     char id[64];
@@ -130,8 +154,9 @@ static void method_recorded(const CliLspRecvCfg *args)
     }
 }
 
-// the stand-in server started in a folder of its own, its request callback `on_request`: NULL where it did not start; the case ignored with no Python
-static CliLsp *server_started(const char *name, void (*on_request)(const CliLspRecvCfg *args), void *context, char *dir)
+// The stand-in server started in a folder of its own, with its request callback `on_request`. Its box also holds the folders of `more`. The return
+// is NULL where it did not start. With no Python, the call ignores the case
+static CliLsp *server_started_in(const char *name, void (*on_request)(const CliLspRecvCfg *args), void *context, const PlatformBox *more, char *dir)
 {
     char python[CLI_PATH_MAX_LEN];
     char script[CLI_PATH_MAX_LEN];
@@ -145,10 +170,16 @@ static CliLsp *server_started(const char *name, void (*on_request)(const CliLspR
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "are_in.py", .joined = script);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script, .bytes = s_are_in, .size = sizeof(s_are_in) - 1u));
     const char *const args[1] = {script};
-    return EMBED_CALL(cli_lsp_err_msg.start, CliLspErrMsgCfg, .program = python, .request = args, .count = 1u, .root = dir, .options = "null", .length = 4ull, .settings = NULL, .setting_count = 0u, .recv = on_request, .context = context, .methods = s_taken, .method_count = 1u, .err_msg = &err_msg);
+    return EMBED_CALL(cli_lsp_err_msg.start, CliLspErrMsgCfg, .program = python, .request = args, .count = 1u, .root = dir, .options = "null", .length = 4ull, .settings = NULL, .setting_count = 0u, .recv = on_request, .context = context, .methods = s_taken, .method_count = 1u, .more = more, .err_msg = &err_msg);
 }
 
-// a server opened a file and was requested to end, and what it left recorded, once for the process
+// The stand-in started as server_started_in starts it, in a box with no folders past its own
+static CliLsp *server_started(const char *name, void (*on_request)(const CliLspRecvCfg *args), void *context, char *dir)
+{
+    return server_started_in(name, on_request, context, NULL, dir);
+}
+
+// a server that opened a file and took the request to end, and what it left in its record, once for the process
 static void ended_run_result(void)
 {
     char dir[CLI_PATH_MAX_LEN];
@@ -420,6 +451,77 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
     logged[size] = '\0';
     CLI_TEST_ASSERT_CONTAINS("\"event\":\"dropped\"", logged);
     CLI_TEST_ASSERT_CONTAINS("\"detail\":\"orior/unlisted\"", logged);
+}
+
+// The stand-in `name` started in its box, which also writes the folder `outside_name` where `listed`. It tries a child,
+// a write to that folder and a socket. The complaint that it writes on them comes into `complaint_text`, and whether it
+// still ran then into `alive`
+static void box_told(const char *name, const char *outside_name, int listed, char *complaint_text, unsigned long long capacity, int *alive)
+{
+    char dir[CLI_PATH_MAX_LEN];
+    char outside[CLI_PATH_MAX_LEN];
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    cli_unity_folder(outside_name, outside);
+    const char *const writes[1] = {outside};
+    const PlatformBox more = {.writes = writes, .write_count = 1u};
+    CliLsp *const server = server_started_in(name, request_answered_null, NULL, listed ? &more : NULL, dir);
+    TEST_ASSERT_NOT_NULL(server);
+    char outside_file[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = outside, .relative = "written.txt", .joined = outside_file);
+    char params[CLI_PATH_MAX_LEN * 2u];
+    VerbaLinea params_line = {params, sizeof(params), 0ull};
+    mmgr_line_put(&params_line, "{\"outside\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &params_line, .text = outside_file, .length = CLI_UNITY_LENGTH(outside_file));
+    mmgr_line_put(&params_line, "}");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_lsp_err_msg_length.notify, CliLspErrMsgLengthCfg, .lsp = server, .method = "orior/box", .params = params, .length = params_line.at, .err_msg = &err_msg));
+    VerbaLinea complaint = {complaint_text, capacity, 0ull};
+    const unsigned long long until = cli_clock_milliseconds() + 10000ull;
+    int told = 0;
+    while (!told && (cli_clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
+        complaint.at = 0ull;
+        EMBED_CALL(cli_lsp_path_out.complaint, CliLspPathOutCfg, .lsp = server, .out = &complaint);
+        (void)mmgr_line_finish(&complaint);
+        told = cellul.find(&(CatenaFinitaCfg){.src = complaint_text, .cap = complaint.at, .other = "box: ", .other_cap = CLI_POOL_BYTES}) != NULL;
+    }
+    *alive = EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server);
+    EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = server);
+    EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+}
+
+void test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network(void)
+{
+    char complaint_text[CLI_LSP_COMPLAINT * 2u];
+    int alive = 0;
+    box_told("lsp_box", "lsp_box_outside", 0, complaint_text, sizeof(complaint_text), &alive);
+    // Linux holds the box to its folders and refuses the network. Windows holds it to its job, and macOS refuses each
+    // child (platform.h)
+#if defined(_WIN32)
+    CLI_TEST_ASSERT_CONTAINS("box: child ran, outside written, network opened", complaint_text);
+#elif defined(__APPLE__)
+    CLI_TEST_ASSERT_CONTAINS("box: child refused, outside written, network opened", complaint_text);
+#else
+    CLI_TEST_ASSERT_CONTAINS("box: child ran, outside refused, network refused", complaint_text);
+#endif
+    TEST_ASSERT_TRUE(alive);
+}
+
+void test_a_server_writes_a_folder_that_its_box_lists_beside_its_own(void)
+{
+    char complaint_text[CLI_LSP_COMPLAINT * 2u];
+    int alive = 0;
+    box_told("lsp_box_more", "lsp_box_more_outside", 1, complaint_text, sizeof(complaint_text), &alive);
+    // Each system lets the server write the folder that the box lists. Linux still refuses the network (platform.h)
+#if defined(_WIN32)
+    CLI_TEST_ASSERT_CONTAINS("box: child ran, outside written, network opened", complaint_text);
+#elif defined(__APPLE__)
+    CLI_TEST_ASSERT_CONTAINS("box: child refused, outside written, network opened", complaint_text);
+#else
+    CLI_TEST_ASSERT_CONTAINS("box: child ran, outside written, network refused", complaint_text);
+#endif
+    TEST_ASSERT_TRUE(alive);
 }
 
 void test_a_message_read_into_a_cell_counts_to_the_owner_named_and_no_other(void)

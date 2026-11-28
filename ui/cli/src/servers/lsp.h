@@ -134,7 +134,10 @@ void cli_lsp_key_get(const CliLspLengthCfg *args);
 // Where `overseen` names it, the server reports to the overseer under that name. It reports its start, its readiness,
 // its stop, and an end it did not ask for. `overseen_role` is its `role` there. `methods`, `method_count` of them, are
 // the methods that `recv` takes. The call refuses a table past CLI_LSP_METHODS, or a name past CLI_LSP_METHOD_LEN,
-// before the server starts
+// before the server starts.
+//
+// The server starts confined in its box (cli_box_made), and each child of it runs in the same box (platform.h). The box
+// also holds the folders of `more`, or none where it is NULL
 CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args);
 // the server referenced once more
 void cli_lsp_ref(const CliLspContextCfg *args);
@@ -220,6 +223,7 @@ struct CliLspErrMsgCfg
     unsigned int overseen_role;
     const char *const *methods;
     unsigned int method_count;
+    const PlatformBox *more;
 };
 
 struct CliLspErrMsgLengthCfg

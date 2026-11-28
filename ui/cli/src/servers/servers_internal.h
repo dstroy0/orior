@@ -143,6 +143,10 @@ void cli_servers_read_state_lock(const CliServersReadStateAnswerCtx *args);
 //   whose own code is off, the second for one whose code runs
 // - `slices`: whether the editor gives it an open file as the slice of the tree for the lines in view. That is in place
 //   of the whole text of the file
+// - `box_read`, `box_write` and `box_run`: the folders that its box reads, writes and runs beside its own. They come
+//   from the `box` of the server in toolchains.json, where each list is a map by system, as `places` is
+// - `box_whole`: 0 where a list names more than CLI_BOX_MORE. The server then does not start
+// - `build_setting`: the setting of its environment that gets the folder of its builds, build/<tool> in the tree
 typedef struct
 {
     char tool[CLI_NAME_MAX_LEN];
@@ -161,6 +165,14 @@ typedef struct
     char blocked_args[8192];
     char trusted[8192];
     int slices;
+    char box_read[CLI_BOX_MORE][CLI_PATH_MAX_LEN];
+    unsigned int box_reads;
+    char box_write[CLI_BOX_MORE][CLI_PATH_MAX_LEN];
+    unsigned int box_writes;
+    char box_run[CLI_BOX_MORE][CLI_PATH_MAX_LEN];
+    unsigned int box_runs;
+    int box_whole;
+    char build_setting[CLI_NAME_MAX_LEN];
 } CliServerSpec;
 
 // the asks whose times a server that gets the slices of the tree keeps (CLI_SERVERS_REQUESTS). Then the quiet before

@@ -3,7 +3,8 @@
 // platform_linux_programs.c: the calls of the programs that Linux alone has (../platform_posix.h). A pipe closes on
 // exec from the call that makes it, a child takes its processors and the idle policy, a wait watches a descriptor of
 // the process, a pseudo-terminal comes from pty.h, and the tree of a program is read from /proc for its processor time
-// and its stop
+// and its stop. A confined child takes a seccomp filter that refuses the network, and each new process where it has no
+// box. A child with a box takes the box's Landlock rules
 #if defined(__linux__)
 // pipe2, the affinity mask, the idle policy, the descriptor of a process and openpty are the system's, outside strict
 // C11
@@ -13,14 +14,26 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(__linux__)
+#include <errno.h>
 #include <fcntl.h>
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/landlock.h>
+#include <linux/seccomp.h>
 #include <poll.h>
 #include <pty.h>
 #include <sched.h>
 #include <signal.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/prctl.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <utmp.h>
+
+#include "memoria_operor/memoria_operor.h"
 
 int platform_pipe_made(int ends[2])
 {
@@ -321,5 +334,218 @@ int platform_program_processor_time(const PlatformProgram *program, unsigned lon
     // the ticks of the clock in a second are positive where it answers
     *microseconds = (hertz > 0L) ? ((ticks * 1000000ULL) / (unsigned long long)hertz) : 0ULL;
     return hertz > 0L;
+}
+
+// The architecture that the filter of a confined child runs on, as seccomp names it. Then 1 where the architecture has
+// the calls fork and vfork, and the calls of x32 under its numbers. A system of another architecture confines no child
+#if defined(__x86_64__)
+#define PLATFORM_FILTER_ARCH AUDIT_ARCH_X86_64
+#define PLATFORM_FILTER_FORKS 1
+#elif defined(__aarch64__)
+#define PLATFORM_FILTER_ARCH AUDIT_ARCH_AARCH64
+#define PLATFORM_FILTER_FORKS 0
+#else
+#define PLATFORM_FILTER_FORKS 0
+#endif
+
+// 1 where this system builds a box: it has the seccomp calls that the filters name and the calls of Landlock
+#if defined(PLATFORM_FILTER_ARCH) && defined(__NR_clone3) && defined(__NR_io_uring_setup) &&                           \
+    defined(SYS_landlock_create_ruleset) && defined(LANDLOCK_CREATE_RULESET_VERSION)
+#define PLATFORM_BOXES 1
+#else
+#define PLATFORM_BOXES 0
+#endif
+
+#if PLATFORM_BOXES
+// The folders of the system that each box holds, beside the folders of the start's own box. A box runs the programs of
+// the first list, reads the second, and reads and writes the devices of the third
+static const char *const s_platform_box_runs[] = {"/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/opt"};
+static const char *const s_platform_box_reads[] = {"/etc", "/proc", "/sys", "/run"};
+static const char *const s_platform_box_writes[] = {"/dev"};
+
+// the rights of Landlock that the ABI `abi` of the kernel handles, every one of a file and a folder
+static unsigned long long platform_box_handled(long abi)
+{
+    unsigned long long rights = LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_READ_FILE |
+                                LANDLOCK_ACCESS_FS_READ_DIR | LANDLOCK_ACCESS_FS_REMOVE_DIR |
+                                LANDLOCK_ACCESS_FS_REMOVE_FILE | LANDLOCK_ACCESS_FS_MAKE_CHAR |
+                                LANDLOCK_ACCESS_FS_MAKE_DIR | LANDLOCK_ACCESS_FS_MAKE_REG | LANDLOCK_ACCESS_FS_MAKE_SOCK |
+                                LANDLOCK_ACCESS_FS_MAKE_FIFO | LANDLOCK_ACCESS_FS_MAKE_BLOCK | LANDLOCK_ACCESS_FS_MAKE_SYM;
+#if defined(LANDLOCK_ACCESS_FS_REFER)
+    rights |= (abi >= 2L) ? (unsigned long long)LANDLOCK_ACCESS_FS_REFER : 0ULL;
+#endif
+#if defined(LANDLOCK_ACCESS_FS_TRUNCATE)
+    rights |= (abi >= 3L) ? (unsigned long long)LANDLOCK_ACCESS_FS_TRUNCATE : 0ULL;
+#endif
+#if defined(LANDLOCK_ACCESS_FS_IOCTL_DEV)
+    rights |= (abi >= 5L) ? (unsigned long long)LANDLOCK_ACCESS_FS_IOCTL_DEV : 0ULL;
+#endif
+    return rights;
+}
+
+// The rights of Landlock that a rule on a file holds at most, as against a rule on a folder. They are the run, the
+// write and the read of a file. Then come its truncate and the ioctl of a device, bits 14 and 15 of the ABI
+#define PLATFORM_BOX_FILE_RIGHTS                                                                                       \
+    (LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_READ_FILE | (1ULL << 14u) |        \
+     (1ULL << 15u))
+
+// The rights to read, to read and run, and every right but the run of a program, of the rights in `handled`
+#define PLATFORM_BOX_READ (LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR)
+#define PLATFORM_BOX_RUN (PLATFORM_BOX_READ | LANDLOCK_ACCESS_FS_EXECUTE)
+
+// The rule of the ruleset `ruleset` that grants `access` beneath `path`, of the rights in `handled`. A rule on a file
+// holds only the rights of a file. 1, or 0 where the kernel refuses the rule. A path that is not there grants nothing
+static int platform_box_ruled(int ruleset, const char *path, unsigned long long access, unsigned long long handled)
+{
+    const int parent = open(path, O_PATH | O_CLOEXEC);
+    if (parent < 0)
+    {
+        return 1;
+    }
+    struct stat about;
+    const int folder = (fstat(parent, &about) == 0) && S_ISDIR(about.st_mode);
+    struct landlock_path_beneath_attr rule;
+    rule.allowed_access = (access & handled) & (folder ? ~0ULL : PLATFORM_BOX_FILE_RIGHTS);
+    rule.parent_fd = parent;
+    const long added =
+        (rule.allowed_access == 0ULL) ? 0L : syscall(SYS_landlock_add_rule, ruleset, LANDLOCK_RULE_PATH_BENEATH, &rule, 0u);
+    close(parent);
+    return added == 0L;
+}
+
+// the rules of `count` paths of `paths`, each granted `access`: 1, or 0 where the kernel refuses one
+static int platform_box_listed(int ruleset, const char *const *paths, unsigned int count, unsigned long long access,
+                               unsigned long long handled)
+{
+    int ruled = 1;
+    for (unsigned int at = 0u; ruled && (at < count); at += 1u)
+    {
+        ruled = platform_box_ruled(ruleset, paths[at], access, handled);
+    }
+    return ruled;
+}
+
+// The child kept in the box `box` through Landlock: the system's folders and the box's own, and no other. 1, or 0
+// with errno set where the kernel has no Landlock or refuses a rule
+static int platform_child_boxed(const PlatformBox *box)
+{
+    const long abi = syscall(SYS_landlock_create_ruleset, NULL, 0u, LANDLOCK_CREATE_RULESET_VERSION);
+    if (abi < 1L)
+    {
+        return 0;
+    }
+    const unsigned long long handled = platform_box_handled(abi);
+    struct landlock_ruleset_attr ruled;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ruled, .val = 0, .bytes = sizeof(ruled));
+    ruled.handled_access_fs = handled;
+    // a descriptor number fits an int
+    const int ruleset = (int)syscall(SYS_landlock_create_ruleset, &ruled, sizeof(ruled), 0u);
+    if (ruleset < 0)
+    {
+        return 0;
+    }
+    const unsigned long long writes = handled & ~(unsigned long long)LANDLOCK_ACCESS_FS_EXECUTE;
+    const int whole =
+        platform_box_listed(ruleset, s_platform_box_runs, sizeof(s_platform_box_runs) / sizeof(s_platform_box_runs[0]),
+                            PLATFORM_BOX_RUN, handled) &&
+        platform_box_listed(ruleset, s_platform_box_reads,
+                            sizeof(s_platform_box_reads) / sizeof(s_platform_box_reads[0]), PLATFORM_BOX_READ, handled) &&
+        platform_box_listed(ruleset, s_platform_box_writes,
+                            sizeof(s_platform_box_writes) / sizeof(s_platform_box_writes[0]), writes, handled) &&
+        platform_box_listed(ruleset, box->reads, box->read_count, PLATFORM_BOX_READ, handled) &&
+        platform_box_listed(ruleset, box->writes, box->write_count, writes, handled) &&
+        platform_box_listed(ruleset, box->runs, box->run_count, PLATFORM_BOX_RUN, handled) &&
+        (syscall(SYS_landlock_restrict_self, ruleset, 0u) == 0L);
+    close(ruleset);
+    return whole;
+}
+
+// The filter of a child with a box. It lets only its own architecture run, and it ends a call of x32. It refuses
+// io_uring_setup with ENOSYS, and a socket of IPv4, IPv6 or packets with EACCES. Each other call runs. The jumps go
+// forward only, and each counts the instructions that it passes over
+static const struct sock_filter s_platform_boxed_filter[15] = {
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PLATFORM_FILTER_ARCH, 1u, 0u),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+#if PLATFORM_FILTER_FORKS
+    BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000u, 9u, 0u),
+#else
+    BPF_STMT(BPF_JMP | BPF_JA, 0u),
+#endif
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_io_uring_setup, 6u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_socket, 0u, 4u),
+    // the family of a socket is its first argument
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AF_INET, 4u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AF_INET6, 3u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AF_PACKET, 2u, 0u),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (ENOSYS & SECCOMP_RET_DATA)),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EACCES & SECCOMP_RET_DATA)),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
+};
+
+// The filter of a child with no box. It refuses what the filter of a box refuses. It also refuses fork and vfork, and a
+// clone with no CLONE_THREAD, with EPERM, and clone3 with ENOSYS. The C library then makes its threads with clone
+static const struct sock_filter s_platform_unforked_filter[22] = {
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PLATFORM_FILTER_ARCH, 1u, 0u),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+#if PLATFORM_FILTER_FORKS
+    BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, 0x40000000u, 16u, 0u),
+#else
+    BPF_STMT(BPF_JMP | BPF_JA, 0u),
+#endif
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_io_uring_setup, 13u, 0u),
+#if PLATFORM_FILTER_FORKS
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_fork, 11u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_vfork, 10u, 0u),
+#else
+    BPF_STMT(BPF_JMP | BPF_JA, 0u),
+    BPF_STMT(BPF_JMP | BPF_JA, 0u),
+#endif
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone3, 10u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone, 0u, 2u),
+    // the flags of clone are its first argument, and CLONE_THREAD is in their low word
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
+    BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, CLONE_THREAD, 5u, 6u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_socket, 0u, 4u),
+    // the family of a socket is its first argument
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AF_INET, 5u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AF_INET6, 4u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AF_PACKET, 3u, 0u),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (ENOSYS & SECCOMP_RET_DATA)),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EACCES & SECCOMP_RET_DATA)),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
+};
+#endif
+
+int platform_child_confined(const PlatformStart *start)
+{
+#if PLATFORM_BOXES
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1L, 0L, 0L, 0L) != 0)
+    {
+        return 0;
+    }
+    if ((start->box != NULL) && !platform_child_boxed(start->box))
+    {
+        return 0;
+    }
+    // the kernel reads the filter and writes none of it
+    struct sock_fprog program;
+    program.len = (start->box != NULL) ? 15u : 22u;
+    program.filter = (struct sock_filter *)(uintptr_t)((start->box != NULL) ? s_platform_boxed_filter
+                                                                             : s_platform_unforked_filter);
+    return syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0u, &program) == 0L;
+#else
+    (void)start;
+    errno = ENOSYS;
+    return 0;
+#endif
 }
 #endif

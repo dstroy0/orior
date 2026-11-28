@@ -7,6 +7,32 @@
 #include "memoria_operor/memoria_operor.h"
 #include "platform_internal.h"
 
+// Whether the system starts processes at all. iOS starts none, and every other system that the platform builds for
+// does
+#if defined(__APPLE__) && defined(__has_include)
+#if __has_include(<TargetConditionals.h>)
+#include <TargetConditionals.h>
+#endif
+#endif
+#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
+#define PLATFORM_STARTS_PROGRAMS 0
+#else
+#define PLATFORM_STARTS_PROGRAMS 1
+#endif
+
+// 1 once the process takes the remote mode. A process sets it before its first thread, and every thread reads it after
+static int s_platform_programs_closed = (PLATFORM_STARTS_PROGRAMS == 0);
+
+void platform_programs_closed(void)
+{
+    s_platform_programs_closed = 1;
+}
+
+int platform_programs_open(void)
+{
+    return !s_platform_programs_closed;
+}
+
 unsigned long long platform_epoch_seconds(void)
 {
     return platform_epoch_microseconds() / 1000000ULL;

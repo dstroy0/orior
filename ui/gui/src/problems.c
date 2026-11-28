@@ -261,6 +261,7 @@ static const char *problems_row_text(const GuiPaneCfg *args)
 }
 
 const GuiPaneTable gui_problems_table = {
+    .remote_dot = 1,
     .row_text = problems_row_text,
     .tool = "problems",
     .rows = problems_rows,

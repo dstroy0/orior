@@ -1,7 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers.c: the projects a server is sent are found to six folders down, in order; a check stopped releases its
-// files waiting and reports it is done; clangd serves C and names CUDA files as CUDA; a hover reads as Markdown in each
+// files waiting and reports it is done; clangd serves C and names CUDA files as CUDA; the box of rust's server reads
+// cargo's folder, runs rustup's and names the setting of its builds' folder; rust-analyzer and pyright find a type
+// error in their boxes, which needs the folders of their toolchains; a hover reads as Markdown in each
 // shape; a workspace edit reads in either shape; edits are written by UTF-16 columns and preserve line ends; a
 // signature names each parameter by its span; a server requesting settings is sent its defaults; a file the check
 // releases stores its diagnostics and wakes its checker; a file names another in its includes and imports only; a
@@ -366,6 +368,127 @@ void test_clangd_names_cuda_files_as_cuda(void)
                 cellul.eq(&(CatenaFinitaCfg){.src = s_spec.id_name[at], .other = "cuda-cpp", .cap = CLI_POOL_BYTES}));
     }
     TEST_ASSERT_TRUE(cuda);
+}
+
+void test_rusts_server_box_reads_cargo_runs_rustup_and_builds_in_its_own_folder(void)
+{
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_servers_language_internal.spec_for, CliServersLanguageCtx, .language = "rust", .spec = &s_spec));
+    TEST_ASSERT_TRUE(s_spec.box_whole);
+    TEST_ASSERT_EQUAL_STRING("CARGO_TARGET_DIR", s_spec.build_setting);
+    // a folder of the box is there only where the machine has it
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(1u, s_spec.box_reads);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(1u, s_spec.box_runs);
+    TEST_ASSERT_EQUAL_UINT(0u, s_spec.box_writes);
+    TEST_ASSERT_TRUE((s_spec.box_reads == 0u) || (cellul.find(&(CatenaFinitaCfg){.src = s_spec.box_read[0],
+                                                                                 .cap = CLI_PATH_MAX_LEN,
+                                                                                 .other = ".cargo",
+                                                                                 .other_cap = CLI_POOL_BYTES}) != NULL));
+    TEST_ASSERT_TRUE((s_spec.box_runs == 0u) || (cellul.find(&(CatenaFinitaCfg){.src = s_spec.box_run[0],
+                                                                                .cap = CLI_PATH_MAX_LEN,
+                                                                                .other = ".rustup",
+                                                                                .other_cap = CLI_POOL_BYTES}) != NULL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_servers_language_internal.spec_for, CliServersLanguageCtx, .language = "c", .spec = &s_spec));
+    TEST_ASSERT_TRUE(s_spec.box_whole);
+    TEST_ASSERT_EQUAL_UINT(0u, s_spec.box_reads + s_spec.box_writes + s_spec.box_runs);
+    TEST_ASSERT_EQUAL_STRING("", s_spec.build_setting);
+}
+
+// The messages of the diagnostics that a server in its box passed on, each after the last, and their bytes
+static char s_box_messages[1u << 14u];
+static embed_atomic_usize s_box_messages_size;
+
+// a file's diagnostics from a server in its box, their messages put after those before
+static void box_diagnosed(const CliServerDiagnosticsCfg *args)
+{
+    const unsigned long long at = (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_box_messages_size);
+    VerbaLinea line = {s_box_messages, sizeof(s_box_messages), at};
+    for (unsigned int item = 0u; item < args->count; item += 1u)
+    {
+        mmgr_line_put_n(&line, args->item[item].message, args->item[item].message_length);
+        mmgr_line_ch(&line, '|');
+    }
+    if (mmgr_line_finish(&line) != 0ull)
+    {
+        // the size, below the bound of s_box_messages, widened into the atomic word
+        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_box_messages_size, .value = (embed_atomic_usize_value)line.at);
+    }
+}
+
+// The real server of `language` launched in its box in the tree `name`, with the `count` files of `paths` and `texts`
+// written there. The first file goes to the server open. 1 where a message of its diagnostics holds `wanted` within
+// three minutes. The server reads the toolchain's own folders through its box to find that error
+static int box_server_found(const char *language, const char *name, const char *const *paths, const char *const *texts, unsigned int count, const char *language_id, const char *wanted)
+{
+    char root[CLI_PATH_MAX_LEN];
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_language_internal.spec_for, CliServersLanguageCtx, .language = language, .spec = &s_spec));
+    cli_unity_folder(name, root);
+    char opened[CLI_PATH_MAX_LEN];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        char path[CLI_PATH_MAX_LEN];
+        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = paths[at], .joined = path);
+        char *const slash = (char *)cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN, .byte = '/'});
+        if ((slash != NULL) && (slash > path + CLI_UNITY_LENGTH(root)))
+        {
+            slash[0] = '\0';
+            (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
+            slash[0] = '/';
+        }
+        TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = texts[at], .size = CLI_UNITY_LENGTH(texts[at])));
+        if (at == 0u)
+        {
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = opened, .src = path, .cap = CLI_PATH_MAX_LEN});
+        }
+    }
+    s_box_messages[0] = '\0';
+    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_box_messages_size, .value = 0u);
+    CliServersSink sink = {.diagnostics = box_diagnosed};
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = sink.tree, .src = root, .cap = CLI_PATH_MAX_LEN});
+    CliLsp *const server = EMBED_CALL(cli_servers_root_internal.launch, CliServersRootCtx, .root = root, .sink = &sink, .err_msg = &err_msg, .spec_read = &s_spec);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_NOT_NULL_MESSAGE(server, why);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = opened, .language_id = language_id, .text = texts[0], .length = CLI_UNITY_LENGTH(texts[0]), .err_msg = &err_msg));
+    const unsigned long long until = cli_clock_milliseconds() + 180000ull;
+    int found = 0;
+    while (!found && (cli_clock_milliseconds() < until) && EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
+        const unsigned long long size = (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_box_messages_size);
+        found = cellul.find(&(CatenaFinitaCfg){.src = s_box_messages, .cap = size, .other = wanted, .other_cap = CLI_POOL_BYTES}) != NULL;
+    }
+    // the failure names whether the server still ran, the messages that it sent, and the last line of its errors
+    static char s_failure[sizeof(s_box_messages) + CLI_LSP_COMPLAINT + 64u];
+    VerbaLinea failure = {s_failure, sizeof(s_failure), 0ull};
+    mmgr_line_put(&failure, EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server) ? "still ran; messages: " : "ended; messages: ");
+    mmgr_line_put_n(&failure, s_box_messages, (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_box_messages_size));
+    mmgr_line_put(&failure, "; errors: ");
+    EMBED_CALL(cli_lsp_path_out.complaint, CliLspPathOutCfg, .lsp = server, .out = &failure);
+    (void)mmgr_line_finish(&failure);
+    EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = server);
+    EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+    TEST_ASSERT_TRUE_MESSAGE(found, s_failure);
+    return found;
+}
+
+void test_rust_analyzer_in_its_box_reads_std_through_rustup_and_cargo(void)
+{
+    static const char *const s_paths[3] = {"src/main.rs", "Cargo.toml", "Cargo.lock"};
+    static const char *const s_texts[3] = {
+        "fn main()\n{\n    let _x: u32 = String::new();\n}\n",
+        "[package]\nname = \"boxed\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\nname = \"boxed\"\nversion = \"0.1.0\"\n"};
+    TEST_ASSERT_TRUE(box_server_found("rust", "servers_box_rust", s_paths, s_texts, 3u, "rust", "String"));
+}
+
+void test_pyright_in_its_box_reads_its_own_typeshed(void)
+{
+    static const char *const s_paths[1] = {"a.py"};
+    static const char *const s_texts[1] = {"x: int = str()\n"};
+    TEST_ASSERT_TRUE(box_server_found("python", "servers_box_python", s_paths, s_texts, 1u, "python", "not assignable"));
 }
 
 void test_plain_text_has_no_server(void)

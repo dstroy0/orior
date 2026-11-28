@@ -41,6 +41,11 @@ int platform_pipe_made(int ends[2]);
 // system that has no such call leaves the child as it is
 void platform_child_placed(const PlatformStart *start);
 
+// The child of a confined start, before it runs its program. From now on the kernel holds it and its program to the box
+// of `start`. Where `start` gives no box, the kernel refuses each child process that it or its program starts. Threads
+// and the exec still run. 1, or 0 with errno set where the system has no such call
+int platform_child_confined(const PlatformStart *start);
+
 // The wait for the end of the child `child` through a descriptor of the process, `microseconds` at most, or with no
 // end where it is PLATFORM_WAIT_FOREVER. 1 where it waited, and 0 where the system gives no such descriptor and the
 // caller waits in steps. The wait can end early, and the caller looks at the child again

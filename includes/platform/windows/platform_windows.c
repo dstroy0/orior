@@ -613,6 +613,10 @@ static HANDLE platform_run_file(const char *path, int append)
 long platform_program_run_in(const char *const *arguments, const char *folder, const char *output, const char *errors,
                              int append)
 {
+    if (!platform_programs_open())
+    {
+        return -1L;
+    }
     // the command line: each argument in quotes, a space between them. The line has the bound that Windows sets on a
     // command line, and a line past it does not start
     char line[PLATFORM_COMMAND_LINE_BYTES];

@@ -1,0 +1,436 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// remote_host.c: the far end of the remote mode. The host holds the sessions and takes each connection to the session
+// that its hello names. The serve passes the standard streams of what ssh runs through to the host (remote.h)
+#include "remote_internal.h"
+#include "remote_programs.h"
+
+// the bytes of a hello frame: its head, a token and a number
+#define REMOTE_HELLO_BYTES (REMOTE_HEAD + CLI_REMOTE_TOKEN + 8ULL)
+// the bytes that the serve passes in one read
+#define REMOTE_SERVE_PIECE (64u << 10u)
+// the milliseconds that the serve waits for a host that it started to listen
+#define REMOTE_SERVE_START_MS 5000ULL
+
+// One session of the host: whether it is in use, its link, and its stream where a connection holds it. Then come the
+// bytes of the hello that named it, which the link reads before the stream
+typedef struct
+{
+    int used;
+    CliRemoteLink link;
+    unsigned long long stream;
+    int streamed;
+    unsigned char hello[REMOTE_HELLO_BYTES];
+    unsigned long long hello_taken;
+    CliRemoteFarPrograms programs;
+} RemoteHostSession;
+
+// One connection before its hello: whether it is in use, its stream, the bytes of the hello so far, and when it came
+typedef struct
+{
+    int used;
+    unsigned long long stream;
+    unsigned char hello[REMOTE_HELLO_BYTES];
+    unsigned long long got;
+    unsigned long long since_ms;
+} RemoteHostWaiting;
+
+// The host: its listener, its sessions and its connections that wait for their hellos. One host runs in a process
+static struct
+{
+    int listening;
+    unsigned long long listener;
+    RemoteHostSession sessions[CLI_REMOTE_SESSIONS];
+    RemoteHostWaiting waiting[CLI_REMOTE_SESSIONS];
+} s_host;
+
+// the bytes of a session's stream read, the bytes of its hello first
+static long long host_read(void *context, unsigned char *bytes, unsigned long long capacity)
+{
+    RemoteHostSession *const session = context;
+    if (session->hello_taken < REMOTE_HELLO_BYTES)
+    {
+        const unsigned long long left = REMOTE_HELLO_BYTES - session->hello_taken;
+        const unsigned long long size = (left < capacity) ? left : capacity;
+        memor.cpy(&(MemoriaCfg){.dst = bytes, .src = &session->hello[session->hello_taken], .bytes = size});
+        session->hello_taken += size;
+        // a count of at most the bytes of a hello
+        return (long long)size;
+    }
+    return platform_stream_read(session->stream, bytes, capacity);
+}
+
+static long long host_write(void *context, const unsigned char *bytes, unsigned long long size)
+{
+    RemoteHostSession *const session = context;
+    return platform_stream_written(session->stream, bytes, size);
+}
+
+// A body of a session that came. The echo sends it back, and the programs run it. A new session ends the programs of
+// the session before it
+static void host_recv(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
+{
+    RemoteHostSession *const session = context;
+    if (channel == CLI_REMOTE_ECHO)
+    {
+        char why[128];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &session->link, .channel = CLI_REMOTE_ECHO,
+                         .bytes = bytes, .size = size, .err_msg = &err_msg);
+    }
+    else if (channel == CLI_REMOTE_PROGRAMS)
+    {
+        cli_remote_far_taken(&session->programs, &session->link, bytes, size);
+    }
+    else if (channel == CLI_REMOTE_FRESH)
+    {
+        cli_remote_far_ended(&session->programs);
+    }
+}
+
+int cli_remote_host_path(const CliRemoteCfg *args)
+{
+    char home[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    {
+        mmgr_line_put(args->err_msg, "orior has no folder of its own for the host of the remote mode");
+        return 0;
+    }
+    VerbaLinea path = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&path, home);
+    mmgr_line_put(&path, "/remote");
+    const unsigned long long folder = path.at;
+    mmgr_line_put(&path, "/host.sock");
+    if (mmgr_line_finish(&path) == 0ULL)
+    {
+        mmgr_line_put(args->err_msg, "the path of the host's socket passes its bound");
+        return 0;
+    }
+    // the folder that only the reader can open, made where it is not there
+    args->path_out[folder] = '\0';
+    const int made = platform_folders_made(args->path_out, 0700u);
+    args->path_out[folder] = '/';
+    if (!made)
+    {
+        mmgr_line_put(args->err_msg, "the folder of the host's socket could not be made");
+    }
+    return made;
+}
+
+int cli_remote_host_begun(const CliRemoteCfg *args)
+{
+    memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
+    if (!platform_local_listened(args->path, &s_host.listener))
+    {
+        mmgr_line_put(args->err_msg, "the host could not listen at ");
+        mmgr_line_put(args->err_msg, args->path);
+        return 0;
+    }
+    s_host.listening = 1;
+    return 1;
+}
+
+// the session whose token the hello `hello` names, or a new one where none holds it: its place, or the count where no
+// place is free
+static unsigned int host_session_found(const unsigned char *hello)
+{
+    unsigned int free_place = CLI_REMOTE_SESSIONS;
+    for (unsigned int at = 0u; at < CLI_REMOTE_SESSIONS; at += 1u)
+    {
+        RemoteHostSession *const session = &s_host.sessions[at];
+        if (!session->used)
+        {
+            free_place = (free_place == CLI_REMOTE_SESSIONS) ? at : free_place;
+            continue;
+        }
+        if (memor.cmp(&(MemoriaCfg){.src = session->link.token, .other = &hello[REMOTE_HEAD],
+                                    .bytes = CLI_REMOTE_TOKEN}) == 0)
+        {
+            return at;
+        }
+    }
+    if (free_place == CLI_REMOTE_SESSIONS)
+    {
+        return CLI_REMOTE_SESSIONS;
+    }
+    RemoteHostSession *const session = &s_host.sessions[free_place];
+    char name[CLI_NAME_MAX_LEN];
+    VerbaLinea named = {name, sizeof(name), 0ULL};
+    mmgr_line_put(&named, "remote session ");
+    mmgr_line_decimal(&named, free_place, 1u);
+    (void)mmgr_line_finish(&named);
+    char why[128];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &session->link, .name = name, .far = 1,
+                    .recv = host_recv, .context = session, .err_msg = &err_msg))
+    {
+        return CLI_REMOTE_SESSIONS;
+    }
+    session->used = 1;
+    return free_place;
+}
+
+// The connection that waits at `at` read on toward its hello. A whole hello takes it to its session, in place of the
+// session's last connection. A connection with no hello in its time, or with bytes that are no hello, closes
+static int host_waiting_read(unsigned int at, unsigned long long now_ms)
+{
+    RemoteHostWaiting *const waiting = &s_host.waiting[at];
+    const long long got = platform_stream_read(waiting->stream, &waiting->hello[waiting->got],
+                                               REMOTE_HELLO_BYTES - waiting->got);
+    // a count of at most the bytes of a hello
+    waiting->got += (got > 0LL) ? (unsigned long long)got : 0ULL;
+    const int whole = (waiting->got == REMOTE_HELLO_BYTES);
+    const int hello = whole && (remote_number_read(waiting->hello, 4u) == (REMOTE_HELLO_BYTES - 4ULL)) &&
+                      (waiting->hello[4] == REMOTE_HELLO);
+    const unsigned int place = hello ? host_session_found(waiting->hello) : CLI_REMOTE_SESSIONS;
+    if ((got < 0LL) || (whole && (place == CLI_REMOTE_SESSIONS)) || ((now_ms - waiting->since_ms) > CLI_REMOTE_HELLO_MS))
+    {
+        platform_stream_closed(waiting->stream);
+        waiting->used = 0;
+        return 1;
+    }
+    if (!whole)
+    {
+        return got > 0LL;
+    }
+    RemoteHostSession *const session = &s_host.sessions[place];
+    if (session->streamed)
+    {
+        EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &session->link, .now_ms = now_ms);
+        platform_stream_closed(session->stream);
+    }
+    memor.cpy(&(MemoriaCfg){.dst = session->hello, .src = waiting->hello, .bytes = REMOTE_HELLO_BYTES});
+    session->hello_taken = 0ULL;
+    session->stream = waiting->stream;
+    session->streamed = 1;
+    waiting->used = 0;
+    const CliRemoteTransport transport = {host_write, host_read, session};
+    EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &session->link, .transport = &transport, .now_ms = now_ms);
+    return 1;
+}
+
+// The streams of the host's wait into `waits`: the listener, each connection that waits, and each session's stream.
+// A session's stream waits for room to write where its link has bytes to send. The answer is their count
+static unsigned int host_waits(PlatformWait *waits)
+{
+    unsigned int count = 0u;
+    waits[count] = (PlatformWait){s_host.listener, 0, 0};
+    count += 1u;
+    for (unsigned int at = 0u; at < CLI_REMOTE_SESSIONS; at += 1u)
+    {
+        if (s_host.waiting[at].used)
+        {
+            waits[count] = (PlatformWait){s_host.waiting[at].stream, 0, 0};
+            count += 1u;
+        }
+        const RemoteHostSession *const session = &s_host.sessions[at];
+        if (session->used && session->streamed)
+        {
+            const CliRemoteLink *const link = &session->link;
+            const int sending = (link->control_size != 0ULL) || (link->sent < link->head);
+            waits[count] = (PlatformWait){session->stream, sending, 0};
+            count += 1u;
+        }
+    }
+    return count;
+}
+
+int cli_remote_host_step(const CliRemoteCfg *args)
+{
+    const unsigned long long now_ms = args->now_ms;
+    PlatformWait waits[1u + (2u * CLI_REMOTE_SESSIONS)];
+    // a far program's output is no stream of the wait, and so the wait is short while one runs
+    int running = 0;
+    for (unsigned int at = 0u; (at < CLI_REMOTE_SESSIONS) && !running; at += 1u)
+    {
+        for (unsigned int one = 0u; (one < CLI_REMOTE_PROGRAMS_MAX) && s_host.sessions[at].used && !running; one += 1u)
+        {
+            running = s_host.sessions[at].programs.programs[one].used && !s_host.sessions[at].programs.programs[one].ended;
+        }
+    }
+    (void)platform_streams_waited(waits, host_waits(waits), running ? 2ULL : args->wait_ms);
+    int worked = 0;
+    unsigned long long stream = 0ULL;
+    for (unsigned int at = 0u; (at < CLI_REMOTE_SESSIONS) && !s_host.waiting[at].used; at += 1u)
+    {
+        // the first free place takes the next connection
+        if (platform_local_accepted(s_host.listener, &stream))
+        {
+            s_host.waiting[at] = (RemoteHostWaiting){1, stream, {0}, 0ULL, now_ms};
+            worked = 1;
+        }
+        break;
+    }
+    for (unsigned int at = 0u; at < CLI_REMOTE_SESSIONS; at += 1u)
+    {
+        if (s_host.waiting[at].used)
+        {
+            worked = host_waiting_read(at, now_ms) || worked;
+        }
+        RemoteHostSession *const session = &s_host.sessions[at];
+        if (!session->used)
+        {
+            continue;
+        }
+        worked = EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &session->link, .now_ms = now_ms) || worked;
+        worked = cli_remote_far_step(&session->programs, &session->link) || worked;
+        if (session->streamed && !session->link.attached)
+        {
+            platform_stream_closed(session->stream);
+            session->streamed = 0;
+        }
+        if (EMBED_CALL(cli_remote.state, CliRemoteCfg, .link = &session->link) == CLI_REMOTE_LOST)
+        {
+            cli_remote_far_ended(&session->programs);
+            EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &session->link);
+            session->used = 0;
+        }
+    }
+    return worked;
+}
+
+unsigned int cli_remote_host_sessions(void)
+{
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < CLI_REMOTE_SESSIONS; at += 1u)
+    {
+        count += s_host.sessions[at].used ? 1u : 0u;
+    }
+    return count;
+}
+
+void cli_remote_host_ended(void)
+{
+    for (unsigned int at = 0u; at < CLI_REMOTE_SESSIONS; at += 1u)
+    {
+        if (s_host.waiting[at].used)
+        {
+            platform_stream_closed(s_host.waiting[at].stream);
+        }
+        RemoteHostSession *const session = &s_host.sessions[at];
+        if (session->streamed)
+        {
+            platform_stream_closed(session->stream);
+        }
+        if (session->used)
+        {
+            cli_remote_far_ended(&session->programs);
+            EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &session->link);
+        }
+    }
+    if (s_host.listening)
+    {
+        platform_stream_closed(s_host.listener);
+    }
+    memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
+}
+
+int cli_remote_host(const CliRemoteCfg *args)
+{
+    char path[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .err_msg = args->err_msg) ||
+        !EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    unsigned long long idle_from = cli_clock_milliseconds();
+    for (;;)
+    {
+        const unsigned long long now_ms = cli_clock_milliseconds();
+        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = now_ms, .wait_ms = 1000ULL);
+        idle_from = (cli_remote_host_sessions() != 0u) ? now_ms : idle_from;
+        if ((now_ms - idle_from) > CLI_REMOTE_HOST_IDLE_MS)
+        {
+            break;
+        }
+    }
+    cli_remote_host_ended();
+    return 1;
+}
+
+// the host started apart from this process, with no input and no output, and it outlives the serve that starts it
+static int serve_host_started(VerbaLinea *err_msg)
+{
+    char program[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+                    .capacity_bytes = sizeof(program)))
+    {
+        mmgr_line_put(err_msg, "the serve could not name its own program");
+        return 0;
+    }
+    const char *const words[4] = {program, "sessions", "remote-host", NULL};
+    const PlatformStart start = {.words = words, .output = PLATFORM_OUTPUT_NONE, .outlives = 1, .err_msg = err_msg};
+    PlatformProgram host;
+    return platform_program_started(&start, &host);
+}
+
+int cli_remote_serve(const CliRemoteCfg *args)
+{
+    char path[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    unsigned long long host = 0ULL;
+    int joined = platform_local_joined(path, &host);
+    if (!joined && !serve_host_started(args->err_msg))
+    {
+        return 0;
+    }
+    const unsigned long long until = cli_clock_milliseconds() + REMOTE_SERVE_START_MS;
+    while (!joined && (cli_clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
+        joined = platform_local_joined(path, &host);
+    }
+    if (!joined)
+    {
+        mmgr_line_put(args->err_msg, "the host of the remote mode did not listen");
+        return 0;
+    }
+    // the bytes on the way each way: from the input to the host, and from the host to the output
+    static unsigned char s_up[REMOTE_SERVE_PIECE];
+    static unsigned char s_down[REMOTE_SERVE_PIECE];
+    unsigned long long up_at = 0ULL;
+    unsigned long long up_size = 0ULL;
+    unsigned long long down_at = 0ULL;
+    unsigned long long down_size = 0ULL;
+    const unsigned long long input = platform_standard_stream(0);
+    const unsigned long long output = platform_standard_stream(1);
+    int ended = 0;
+    while (!ended)
+    {
+        PlatformWait waits[2] = {{(up_size == up_at) ? input : host, up_size != up_at, 0},
+                                 {(down_size == down_at) ? host : output, down_size != down_at, 0}};
+        (void)platform_streams_waited(waits, 2u, 1000ULL);
+        if (up_size == up_at)
+        {
+            const long long got = platform_stream_read(input, s_up, sizeof(s_up));
+            ended = (got < 0LL);
+            // a count of at most the bytes of the piece
+            up_size = (got > 0LL) ? (unsigned long long)got : 0ULL;
+            up_at = 0ULL;
+        }
+        if (!ended && (up_at < up_size))
+        {
+            const long long put = platform_stream_written(host, &s_up[up_at], up_size - up_at);
+            ended = (put < 0LL);
+            up_at += (put > 0LL) ? (unsigned long long)put : 0ULL;
+        }
+        if (!ended && (down_size == down_at))
+        {
+            const long long got = platform_stream_read(host, s_down, sizeof(s_down));
+            ended = (got < 0LL);
+            down_size = (got > 0LL) ? (unsigned long long)got : 0ULL;
+            down_at = 0ULL;
+        }
+        if (!ended && (down_at < down_size))
+        {
+            const long long put = platform_stream_written(output, &s_down[down_at], down_size - down_at);
+            ended = (put < 0LL);
+            down_at += (put > 0LL) ? (unsigned long long)put : 0ULL;
+        }
+    }
+    platform_stream_closed(host);
+    return 1;
+}

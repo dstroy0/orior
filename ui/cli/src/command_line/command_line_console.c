@@ -12,6 +12,7 @@
 #include "../machine/reach.h"
 #include "../machine/report.h"
 #include "../programs/disasm_verify.h"
+#include "../remote/remote.h"
 #include "../runs/protocol.h"
 #include "../runs/runner.h"
 #include "../text/json_tree.h"
@@ -369,6 +370,20 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "report", .cap = CLI_POOL_BYTES}))
     {
         *code = EMBED_CALL(console_report_page, CommandLineConsoleCtx, .named = named, .words = words, .count = count);
+    }
+    // The far end of the remote mode: the host that holds its sessions, and the serve that the near end's ssh runs
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-host", .cap = CLI_POOL_BYTES}) ||
+             cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-serve", .cap = CLI_POOL_BYTES}))
+    {
+        VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+        const int host = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-host", .cap = CLI_POOL_BYTES});
+        const int ran = host ? EMBED_CALL(cli_remote_host_table.run, CliRemoteCfg, .err_msg = &err_msg)
+                             : EMBED_CALL(cli_remote_host_table.serve, CliRemoteCfg, .err_msg = &err_msg);
+        if (!ran)
+        {
+            EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
+        }
+        *code = ran ? 0 : CLI_WRONG;
     }
     // The far end of a session: the requests read from the input each run as impero runs a command line, on the tree
     // named where one is. With `--git` and the served tree's address, the tree is cloned into the folder named first,

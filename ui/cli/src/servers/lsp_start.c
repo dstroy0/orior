@@ -233,12 +233,33 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
         EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &lsp->words,
                    .word_text = args->request[at]);
     }
-    const unsigned int settings_used = (args->setting_count < 64u) ? args->setting_count : 64u;
+    // the box's three settings of the folder for temporary files come after the start's own
+    const unsigned int settings_given = (args->setting_count < 61u) ? args->setting_count : 61u;
     memor.cpy(
-        &(MemoriaCfg){.dst = lsp->settings, .src = args->settings, .bytes = settings_used * sizeof(args->settings[0])});
-    if (!EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx, .spawned = &lsp->spawned,
-                    .words = lsp->words.word_text, .folder = args->root, .settings = lsp->settings,
-                    .count = settings_used, .detached = 1, .err_msg = args->err_msg))
+        &(MemoriaCfg){.dst = lsp->settings, .src = args->settings, .bytes = settings_given * sizeof(args->settings[0])});
+    // the box is temporary: the child reads it as it starts, and the start gives it back
+    CliBox *const box = g_platform_guard->temporary_buf_alloc(sizeof(CliBox), g_cli_servers_owner);
+    char name[CLI_NAME_MAX_LEN];
+    VerbaLinea named = {name, sizeof(name), 0ULL};
+    mmgr_line_put(&named, "server_");
+    mmgr_line_decimal(&named, lsp->number, 1u);
+    (void)mmgr_line_finish(&named);
+    const int boxed = (box != NULL) && cli_box_made(args->root, args->program,
+                                                    (lsp->overseen[0] != '\0') ? lsp->overseen : name, args->more,
+                                                    box, args->err_msg);
+    const unsigned int settings_used = settings_given + (boxed ? 3u : 0u);
+    if (boxed)
+    {
+        lsp->settings[settings_given] = (PlatformSetting){"TMPDIR", box->cache};
+        lsp->settings[settings_given + 1u] = (PlatformSetting){"TMP", box->cache};
+        lsp->settings[settings_given + 2u] = (PlatformSetting){"TEMP", box->cache};
+    }
+    const int spawned = boxed && EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx,
+                                            .spawned = &lsp->spawned, .words = lsp->words.word_text,
+                                            .folder = args->root, .settings = lsp->settings, .count = settings_used,
+                                            .detached = 1, .confined = 1, .box = &box->box, .err_msg = args->err_msg);
+    g_platform_guard->persistent_buf_release(box, g_cli_servers_owner);
+    if (!spawned)
     {
         EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_FAILED);
         lsp->reserved = 0;

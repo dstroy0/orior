@@ -514,6 +514,10 @@ long platform_program_run(const char *const *arguments, const char *log)
 long platform_program_run_in(const char *const *arguments, const char *folder, const char *output, const char *errors,
                              int append)
 {
+    if (!platform_programs_open())
+    {
+        return -1L;
+    }
     const int flags = O_WRONLY | O_CREAT | ((append != 0) ? O_APPEND : O_TRUNC);
     posix_spawn_file_actions_t actions;
     (void)posix_spawn_file_actions_init(&actions);

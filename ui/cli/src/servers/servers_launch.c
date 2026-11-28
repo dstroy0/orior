@@ -34,13 +34,19 @@ typedef struct
 } CliServersProjects;
 
 // What a server is started with, a cell taken as it starts and given back once it has: its program's folder, its
-// words, the build's database clangd is given, and the PATH every step runs with
+// words, the build's database clangd is given, and the PATH every step runs with. Then come the folders that its box
+// holds beside its own, and the folder of its builds, build/<tool> in the tree
 typedef struct
 {
     CliFound found;
     CliWords words;
     CliDatabase database;
     char path[CLI_PATH_TEXT];
+    const char *box_read[CLI_BOX_MORE];
+    const char *box_write[CLI_BOX_MORE];
+    const char *box_run[CLI_BOX_MORE];
+    PlatformBox more;
+    char built[CLI_PATH_MAX_LEN];
 } CliServersLaunching;
 
 // an entry of a folder the search reads: a folder gone into, no deeper than the search goes, or a project
@@ -247,8 +253,29 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
                    .words = words);
         vs = launching->database.msvc ? cli_compile_db_vs_environment() : NULL;
     }
-    // the settings of the server's environment, the PATH and Visual Studio's where one is cl, in a cell of their count
-    const unsigned int max = 1u + ((vs != NULL) ? vs->count : 0u);
+    // the folders of the server's box in toolchains.json, beside the box's own. The box borrows the paths of the spec
+    const CliServerSpec *const spec = args->spec_read;
+    for (unsigned int at = 0u; at < CLI_BOX_MORE; at += 1u)
+    {
+        launching->box_read[at] = spec->box_read[at];
+        launching->box_write[at] = spec->box_write[at];
+        launching->box_run[at] = spec->box_run[at];
+    }
+    launching->more = (PlatformBox){.reads = launching->box_read,
+                                    .read_count = spec->box_reads,
+                                    .writes = launching->box_write,
+                                    .write_count = spec->box_writes,
+                                    .runs = launching->box_run,
+                                    .run_count = spec->box_runs};
+    VerbaLinea built = {launching->built, sizeof(launching->built), 0ULL};
+    mmgr_line_put(&built, root);
+    mmgr_line_put(&built, "/build/");
+    mmgr_line_put(&built, spec->tool);
+    const int built_whole = mmgr_line_finish(&built) != 0ULL;
+    const unsigned int builds = (spec->build_setting[0] != '\0') ? 1u : 0u;
+    // The settings of the server's environment, in a cell of their count. They are the PATH and Visual Studio's where
+    // one is cl. Then comes the folder of its builds, where its box names a setting for it
+    const unsigned int max = 1u + ((vs != NULL) ? vs->count : 0u) + builds;
     PlatformSetting *const setting =
         g_platform_guard->temporary_buf_alloc(max * sizeof(*setting), g_cli_servers_launch_owner);
     char *vs_path = NULL;
@@ -284,13 +311,24 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
         setting[settings] = (PlatformSetting){vs->name[at], vs->value[at]};
         settings += 1u;
     }
+    if ((setting != NULL) && (builds != 0u))
+    {
+        setting[settings] = (PlatformSetting){spec->build_setting, launching->built};
+        settings += 1u;
+    }
     CliServersSink *const server_sink = &s_server_sinks[s_server_sink_next % 64u];
     s_server_sink_next += 1u;
     *server_sink = *args->sink;
     char why[1024];
     VerbaLinea reason = {why, sizeof(why), 0ULL};
-    const int met = (setting != NULL) && mmgr_line_ok(&options.line);
-    if (!met)
+    const int boxed = spec->box_whole && built_whole;
+    const int met = boxed && (setting != NULL) && mmgr_line_ok(&options.line);
+    if (!boxed)
+    {
+        mmgr_line_put(&reason, "its box in toolchains.json names more folders than a box holds, or a path past "
+                               "its bound");
+    }
+    else if (!met)
     {
         mmgr_line_put(&reason, "the cells cannot meet its options or its environment");
     }
@@ -299,7 +337,8 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
                          .count = words->count, .root = root, .options = options.cell,
                          .length = platform_text_size(&options), .settings = setting, .setting_count = settings,
                          .recv = cli_servers_recv, .context = server_sink, .overseen = args->spec_read->tool,
-                         .methods = g_cli_servers_methods, .method_count = CLI_SERVERS_METHODS, .err_msg = &reason)
+                         .methods = g_cli_servers_methods, .method_count = CLI_SERVERS_METHODS,
+                         .more = &launching->more, .err_msg = &reason)
             : NULL;
     g_platform_guard->persistent_buf_release(vs_path, g_cli_servers_launch_owner);
     g_platform_guard->persistent_buf_release(setting, g_cli_servers_launch_owner);

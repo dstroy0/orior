@@ -100,6 +100,11 @@ static long long platform_status_code(int status)
 
 int platform_program_shared(const PlatformStart *start, long long *code)
 {
+    if (!platform_programs_open())
+    {
+        mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
+        return 0;
+    }
     const pid_t child = fork();
     if (child < 0)
     {
@@ -219,7 +224,8 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends, in
 }
 
 // The child of a fork made ready, then its program run: its standard descriptors, its group, its priority, its
-// processors, its environment and its folder. It waits on `go` first where the start suspends it. It does not return
+// processors, its environment, its folder and its confinement. It waits on `go` first where the start suspends it. A
+// confinement that the system refuses fails the start as a failed exec does. It does not return
 static void platform_child_run(const PlatformStart *start, const PlatformEnds *ends)
 {
     const int nothing = open("/dev/null", O_RDWR);
@@ -270,8 +276,13 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     {
         _exit(127);
     }
-    // exec takes its words as its declaration has them, and it writes to none of them
-    execvp(start->words[0], (char *const *)(uintptr_t)start->words);
+    // the confinement comes last, since the child forks no more, and the exec that follows still runs
+    const int confined = !start->confined || platform_child_confined(start);
+    if (confined)
+    {
+        // exec takes its words as its declaration has them, and it writes to none of them
+        execvp(start->words[0], (char *const *)(uintptr_t)start->words);
+    }
     if (ends->report[1] >= 0)
     {
         const int failed = errno;
@@ -306,11 +317,9 @@ static int platform_exec_reported(pid_t child, int report, int *code)
 int platform_program_started(const PlatformStart *start, PlatformProgram *program)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
-    if (start->confined)
+    if (!platform_programs_open())
     {
-        // a confined start needs the glue that hands each start of a child to this process, and none runs yet
-        platform_refusal_given(start, PLATFORM_REFUSED_START, (unsigned long long)ENOSYS);
-        mmgr_line_put(start->err_msg, "this system cannot confine the program's starts");
+        mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
         return 0;
     }
     if (start->input_piped)
@@ -393,6 +402,11 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
                               PlatformProgram *program)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
+    if (!platform_programs_open())
+    {
+        mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
+        return 0;
+    }
     // the system makes the pair and sizes the follower, as its own terminals do
     struct winsize size = {platform_terminal_extent(rows), platform_terminal_extent(cols), 0u, 0u};
     int leader = -1;

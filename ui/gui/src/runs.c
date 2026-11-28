@@ -282,6 +282,7 @@ static const char *runs_row_text(const GuiPaneCfg *args)
 }
 
 const GuiPaneTable gui_runs_table = {
+    .remote_dot = 1,
     .row_text = runs_row_text,
     .tool = "runs",
     .title = runs_title,

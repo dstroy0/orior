@@ -424,6 +424,7 @@ static unsigned int run_action_named(const GuiPaneCfg *args)
 }
 
 const GuiPaneTable gui_run_table = {
+    .remote_dot = 1,
     .row_text = run_row_text,
     .action_named = run_action_named,
     .tool = "run",

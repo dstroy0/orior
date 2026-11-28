@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // ed25519.c: Ed25519 as RFC 8032 states it. A field element of GF(2^255 - 19) is sixteen limbs of 16 bits in signed
 // 64-bit words, the limbs carried as the curve's arithmetic needs; a point is its extended coordinates X, Y, Z and T.
-// A signed word shifted right preserves its sign, as every compiler the tree builds with shifts it
+// A signed word shifted right preserves its sign, as every compiler the tree builds with shifts it. X25519 of RFC 7748
+// takes the same field, and its ladder is at the end (x25519.h)
 #include "ed25519.h"
+#include "x25519.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "../sha512/sha512.h"
@@ -468,3 +470,67 @@ int ed25519_verify(const unsigned char public_key[ED25519_PUBLIC_BYTES], const v
     ed25519_point_packed(again, point);
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = again, .other = signature, .bytes = 32u) == 0;
 }
+
+// (A - 2) / 4 of the Montgomery curve of X25519, 121665, as a field element (RFC 7748, section 5)
+static const Ed25519Field s_a24 = {0xdb41, 1};
+
+void x25519(unsigned char out[X25519_BYTES], const unsigned char scalar[X25519_BYTES],
+            const unsigned char point[X25519_BYTES])
+{
+    // the scalar clamped: its low three bits cleared, its top bit cleared and the bit below it set
+    unsigned char clamped[X25519_BYTES];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = clamped, .src = scalar, .bytes = X25519_BYTES);
+    clamped[31] = (unsigned char)((clamped[31] & 127u) | 64u);
+    clamped[0] = (unsigned char)(clamped[0] & 248u);
+    Ed25519Field x;
+    ed25519_unpacked(x, point);
+    // the ladder's two points in projective coordinates: (a : c) starts at infinity and (b : d) at the point
+    Ed25519Field a;
+    Ed25519Field b;
+    Ed25519Field c;
+    Ed25519Field d;
+    Ed25519Field e;
+    Ed25519Field f;
+    ed25519_set(a, s_one);
+    ed25519_set(b, x);
+    ed25519_set(c, s_zero);
+    ed25519_set(d, s_one);
+    for (int bit = 254; bit >= 0; bit -= 1)
+    {
+        // a bit of the scalar, 0 or 1
+        const long long swap = (long long)((clamped[bit >> 3] >> (bit & 7)) & 1u);
+        ed25519_swapped(a, b, swap);
+        ed25519_swapped(c, d, swap);
+        ed25519_add(e, a, c);
+        ed25519_sub(a, a, c);
+        ed25519_add(c, b, d);
+        ed25519_sub(b, b, d);
+        ed25519_square(d, e);
+        ed25519_square(f, a);
+        ed25519_mul(a, c, a);
+        ed25519_mul(c, b, e);
+        ed25519_add(e, a, c);
+        ed25519_sub(a, a, c);
+        ed25519_square(b, a);
+        ed25519_sub(c, d, f);
+        ed25519_mul(a, c, s_a24);
+        ed25519_add(a, a, d);
+        ed25519_mul(c, c, a);
+        ed25519_mul(a, d, f);
+        ed25519_mul(d, b, x);
+        ed25519_square(b, e);
+        ed25519_swapped(a, b, swap);
+        ed25519_swapped(c, d, swap);
+    }
+    Ed25519Field inverse;
+    ed25519_inverse(inverse, c);
+    ed25519_mul(a, a, inverse);
+    ed25519_packed(out, a);
+}
+
+void x25519_public_of(unsigned char out[X25519_BYTES], const unsigned char scalar[X25519_BYTES])
+{
+    static const unsigned char s_base[X25519_BYTES] = {9u};
+    x25519(out, scalar, s_base);
+}
+

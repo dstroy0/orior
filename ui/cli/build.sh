@@ -148,7 +148,7 @@ while IFS= read -r source; do
 done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
               -not -name '*_tessera_run.c' -not -name '*_window.c' | sort)
 SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
-          "$TOP/includes/platform/platform_pool.c")
+          "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c")
 # the one input's dispatch, which the window and the view's thread share
 SOURCES+=("$TOP/ui/gui/src/input_event.c")
 for source in "$TOP/includes/file_defs/qry/writer"/*.c; do
@@ -157,6 +157,14 @@ done
 SOURCES+=("$TOP/includes/file_defs/qry/qry_read.c" "$TOP/includes/formats/cfg_json/cfg_json.c"
           "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/ksg/ksg_seal.c"
           "$TOP/includes/file_defs/ksg/ksg_writing.c")
+# the codecs of the remote link: BLAKE3 names each payload, and zstd packs it and reads it back
+SOURCES+=("$TOP/includes/codecs/blake3/blake3.c")
+# the codecs of the link's ssh: X25519 and Ed25519 for its keys, ChaCha20 and Poly1305 for its cipher
+SOURCES+=("$TOP/includes/codecs/ed25519/ed25519.c" "$TOP/includes/codecs/sha512/sha512.c"
+          "$TOP/includes/codecs/chacha20/chacha20.c")
+for source in "$TOP/includes/codecs/zstd"/*.c; do
+    SOURCES+=("$source")
+done
 
 # the libraries a target's program links, and the name its program takes
 # the vector unit the target's code is built for, into VECTOR_WORDS: ORIOR_VECTOR names one, `avx2` on x86_64, or

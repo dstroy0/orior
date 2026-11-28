@@ -228,9 +228,6 @@ PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler 
 // the bytes of a buffer that one path of a file goes into, its terminator among them
 #define PLATFORM_PATH_BYTES 4096u
 
-// the bytes of the label of a confined start, its terminator among them
-#define PLATFORM_LABEL_BYTES 256u
-
 // the separator that this system writes between the folders of a path, as a text of one byte
 extern const char g_platform_separator[];
 
@@ -456,6 +453,20 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
 #define PLATFORM_PRIORITY_GUEST 2u
 #define PLATFORM_PRIORITY_IDLE 3u
 
+// The box of a confined program, which every child of it inherits. On Linux the program reads the files beneath
+// `reads`, reads and writes the files beneath `writes`, and runs the programs beneath `runs`. It also reads and runs
+// the programs of the system's own folders, and it reaches no network. Each list holds whole paths, and a path that is
+// not there grants nothing
+typedef struct
+{
+    const char *const *reads;   // The folders that it reads [BORROWS].
+    unsigned int read_count;    // The count of `reads`.
+    const char *const *writes;  // The folders that it reads and writes [BORROWS].
+    unsigned int write_count;   // The count of `writes`.
+    const char *const *runs;    // The folders whose programs it runs [BORROWS].
+    unsigned int run_count;     // The count of `runs`.
+} PlatformBox;
+
 // a setting of the environment of a program started: `name` set to `value`, or taken out where `value` is NULL
 typedef struct
 {
@@ -529,9 +540,8 @@ typedef struct
     unsigned long long inherited_handle; // One more handle of this process that it takes on Windows, or 0.
     VerbaLinea *err_msg;                 // Why a start failed.
     PlatformRefusal *refusal;            // Why a start failed, as the system gave it, or NULL.
-    int confined;                        // Each start of a child goes through its glue to `child_decided`.
-    int (*child_decided)(const char *label, const char *program); // 1 lets the program run, 0 refuses it.
-    const char *label; // The name that `child_decided` gets, copied at the start [BORROWS].
+    int confined;                        // It starts no child process: the kernel refuses each start.
+    const PlatformBox *box;              // Where `confined`, the box that it and each child of it run in, or NULL.
 } PlatformStart;
 
 // The program of `start` started, its output and its errors where `output` sends them. Where `detached`, it heads a job
@@ -541,11 +551,98 @@ typedef struct
 // its own that counts its processor time. Where the caller gives `refusal` and `suspended` is 0, a program that the
 // system cannot run is a failed start on every system.
 //
-// Where `confined`, the program starts no child of its own. Its glue hands each start to this process, and
-// `child_decided` gets `label` and the path of the program. A system with no glue refuses a confined start.
+// Where `confined`, the kernel refuses each child process that the program starts, and the program has no right past
+// those of this process. On Windows its job holds one process at most and lets nothing break away, and the program has
+// no console. On Linux a seccomp filter refuses each fork and each clone of a process, and on macOS the sandbox denies
+// each fork. Threads and an exec of the program itself still run. A system with no such call refuses a confined start.
+//
+// Where a confined start gives a `box`, the program may start children. On Linux Landlock holds it and each child to
+// the folders of the box. The seccomp filter refuses each socket of IPv4, IPv6 and packets. On Windows its job holds it
+// and each child in one pool. The job ends them all as it closes, and lets nothing break away. On macOS the system
+// builds no box, and the start refuses each child as a start with no box does.
 //
 // The return is 1, or 0 with the reason given
 int platform_program_started(const PlatformStart *start, PlatformProgram *program);
+
+// The remote mode: this process starts no program from now on, and its link to a far imp runs each one. Each call that
+// starts a program refuses from then on: platform_program_started, platform_program_shared, platform_program_terminal
+// and platform_program_run_in. A process sets the mode once, before its first thread. A system that starts no process
+// of any kind, as iOS, builds with PLATFORM_STARTS_PROGRAMS 0, and its process takes the remote mode from the start
+void platform_programs_closed(void);
+
+// 1 where this process starts programs, and 0 in the remote mode
+int platform_programs_open(void);
+
+// the reason that a start in the remote mode gives
+#define PLATFORM_PROGRAMS_CLOSED "this process starts no program: it runs in the remote mode"
+
+// ---- the streams of the remote mode ----
+
+// A stream is a handle of the system that reads and writes bytes and never waits. It is a local socket, or the standard
+// input or output of this process, or a TCP connection. Linux and macOS give each call. Windows gives the calls of a TCP
+// stream. It refuses a local socket and the standard streams, which only the far end of the remote mode needs
+
+// A local socket that listens at `path`, in a folder that only the reader can open, its handle into `listener`. A file
+// left at `path` by an ended listener goes first. 1, or 0 where the system refuses
+int platform_local_listened(const char *path, unsigned long long *listener);
+
+// The next connection that waits on `listener`, its stream into `stream`: 1, or 0 where none waits
+int platform_local_accepted(unsigned long long listener, unsigned long long *stream);
+
+// The listener at `path` joined, the stream into `stream`: 1, or 0 where none listens there
+int platform_local_joined(const char *path, unsigned long long *stream);
+
+// The standard input, where `output` is 0, or the standard output, as a stream that never waits
+unsigned long long platform_standard_stream(int output);
+
+// At most `capacity` bytes of `stream` read into `bytes`: their count, 0 where none waits, or -1 where it ended
+long long platform_stream_read(unsigned long long stream, void *bytes, unsigned long long capacity);
+
+// At most `size` bytes of `bytes` written to `stream`: their count, 0 where it takes none now, or -1 where it ended
+long long platform_stream_written(unsigned long long stream, const void *bytes, unsigned long long size);
+
+// One stream of a wait: its handle, and whether the wait is for room to write, else for bytes to read. `ready` is 1
+// after the wait where the stream is ready, or where it ended
+typedef struct
+{
+    unsigned long long stream;
+    int write;
+    int ready;
+} PlatformWait;
+
+// The wait for the first of `count` streams of `waits` to be ready, `milliseconds` at most: 1, or 0 where none was
+int platform_streams_waited(PlatformWait *waits, unsigned int count, unsigned long long milliseconds);
+
+// the stream or the listener let go
+void platform_stream_closed(unsigned long long stream);
+
+// A connection begun to the TCP `port` of `host`, its stream into `stream`. The connection goes on with no wait, and
+// platform_tcp_joined tells when it is open. 1, or 0 where the name gives no address or the system refuses. Each system
+// gives it, and the near end of the remote mode reaches its far host by it
+int platform_tcp_begun(const char *host, unsigned int port, unsigned long long *stream);
+
+// Whether the connection of `stream` is open: 1 where it is, 0 where it still goes on, and -1 where it failed
+int platform_tcp_joined(unsigned long long stream);
+
+// A pipe made within this process, its read end into `read_end` and its write end into `write_end`. Neither end goes to
+// a program that this process starts. The write end writes with no wait where `write_unwaited` is 1, and it waits as a
+// program's input does where it is 0. The read end waits as a program's output does. 1, or 0 where the system refuses.
+//
+// The remote mode hands such a pipe to a caller in place of the ends of a program on this machine. An end has the form
+// of an end of a program's record, and so every call on a program's ends takes it
+int platform_pipe_pair(unsigned long long *read_end, unsigned long long *write_end, int write_unwaited);
+
+// The end `end` of a pipe, or of a program's record, set to write with no wait. Linux and macOS set it, and on Windows
+// the call does nothing, as a pipe there takes its mode as platform_pipe_pair makes it
+void platform_pipe_unwaited(unsigned long long end);
+
+// At most `size` bytes of `bytes` written to the write end `write_end`, of a pipe or of a program. The write waits for
+// nothing where the end writes with no wait. The answer is their count, 0 where the pipe is full, or -1 where its reader
+// closed it
+long long platform_pipe_offered(unsigned long long write_end, const void *bytes, unsigned long long size);
+
+// the end `end` of a pipe that platform_pipe_pair made, closed
+void platform_pipe_closed(unsigned long long end);
 
 // a suspended program let run, and `held` let go
 void platform_program_resumed(PlatformProgram *program);

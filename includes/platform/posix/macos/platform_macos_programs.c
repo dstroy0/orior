@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_macos_programs.c: the calls of the programs that macOS alone has (../platform_posix.h). A pipe is set to
 // close on exec after it is made, a child keeps its processors and its policy, a wait goes in steps, a pseudo-terminal
-// comes from util.h, a tree's stop goes to the program's group, and the processor time of a tree is not read
+// comes from util.h, a tree's stop goes to the program's group, and the processor time of a tree is not read. A
+// confined child enters a sandbox that denies each fork
 #if defined(__APPLE__)
 // openpty and login_tty are BSD's, outside strict C11
 #define _DARWIN_C_SOURCE
@@ -11,9 +12,30 @@
 
 #if defined(__APPLE__)
 #include <fcntl.h>
+#include <sandbox.h>
 #include <signal.h>
 #include <unistd.h>
 #include <util.h>
+
+// the sandbox's profile of a confined child: every operation that the process may do now, less each fork
+static const char s_platform_unforked[] = "(version 1)(allow default)(deny process-fork)";
+
+int platform_child_confined(const PlatformStart *start)
+{
+    // macOS builds no box, and a start with a box takes the sandbox that denies each fork, as one with none does
+    (void)start;
+    char *why = NULL;
+    // sandbox_init is the system's one call that takes a profile's text, and Apple marks it as deprecated
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    const int entered = sandbox_init(s_platform_unforked, 0u, &why) == 0;
+    if (why != NULL)
+    {
+        sandbox_free_error(why);
+    }
+#pragma clang diagnostic pop
+    return entered;
+}
 
 int platform_pipe_made(int ends[2])
 {

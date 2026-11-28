@@ -37,7 +37,32 @@ typedef struct
     CliServerSpec *spec;
     const char *tool;
     const char *err_msg;
+    char (*rows)[CLI_PATH_MAX_LEN];
+    unsigned int *row_count;
 } ServersStartCtx;
+
+// The folders of the list `name` of the box at `object`, a map by system, copied into `rows`, their count into
+// `row_count`. 1, or 0 where the list names more than CLI_BOX_MORE
+EMBED_INLINE int start_box_list(const ServersStartCtx *args)
+{
+    CliToolchainsPaths folders = {NULL, 0u, 0u};
+    (void)EMBED_CALL(cli_toolchains_json_count.folders_for, CliToolchainsJsonCountCfg, .json = args->json,
+                     .by_system = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                             .json_read = args->json, .object = args->object, .name = args->name),
+                     .paths = &folders);
+    const unsigned int kept = (folders.count < CLI_BOX_MORE) ? folders.count : CLI_BOX_MORE;
+    for (unsigned int at = 0u; at < kept; at += 1u)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
+                                                                     .offset = (embed_word)at * CLI_PATH_MAX_LEN,
+                                                                     .dst = args->rows[at],
+                                                                     .bytes = CLI_PATH_MAX_LEN});
+    }
+    *args->row_count = kept;
+    const int whole = folders.count <= CLI_BOX_MORE;
+    cli_toolchains_paths_release(&(CliToolchainsPathsCfg){.paths = &folders});
+    return whole;
+}
 // a string member of a manifest object copied into `out`, sized for `capacity`
 EMBED_INLINE void start_string(const ServersStartCtx *args)
 {
@@ -163,6 +188,17 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
                                     .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                        .json_read = json, .object = args->server, .name = "slices"),
                                     .type = CFG_JSON_TRUE);
+    const unsigned int box = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                        .object = args->server, .name = "box");
+    const int reads_whole = EMBED_CALL(start_box_list, ServersStartCtx, .json = json, .object = box, .name = "reads",
+                                       .rows = args->spec->box_read, .row_count = &args->spec->box_reads);
+    const int writes_whole = EMBED_CALL(start_box_list, ServersStartCtx, .json = json, .object = box, .name = "writes",
+                                        .rows = args->spec->box_write, .row_count = &args->spec->box_writes);
+    const int runs_whole = EMBED_CALL(start_box_list, ServersStartCtx, .json = json, .object = box, .name = "runs",
+                                      .rows = args->spec->box_run, .row_count = &args->spec->box_runs);
+    args->spec->box_whole = reads_whole && writes_whole && runs_whole;
+    EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = box, .name = "build_setting",
+               .out = args->spec->build_setting, .capacity = sizeof(args->spec->build_setting));
 }
 
 int cli_servers_spec_for(const CliServersLanguageCtx *args)

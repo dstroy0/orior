@@ -546,6 +546,7 @@ static const char *tests_row_text(const GuiPaneCfg *args)
 }
 
 const GuiPaneTable gui_tests_table = {
+    .remote_dot = 1,
     .row_text = tests_row_text,
     .tool = "tests",
     .title = tests_title,

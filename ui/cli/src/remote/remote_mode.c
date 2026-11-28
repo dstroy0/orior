@@ -1,0 +1,187 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// remote_mode.c: the near end of the remote mode. Its thread steps the ssh, the link and the programs under one gate.
+// It joins the far host again where a connection ends (remote_mode.h)
+#include "remote_mode.h"
+#include "remote_programs.h"
+
+// The mode: whether it runs, what it joins, its link, its ssh, the moment of its next join, and its thread
+static struct
+{
+    int running;
+    char host[256];
+    char user[64];
+    char command[512];
+    unsigned long long rekey_bytes;
+    CliRemoteLink link;
+    CliRemoteSsh ssh;
+    int joined;
+    unsigned long long retry_ms;
+    PlatformWorker worker;
+    char key_path[CLI_PATH_MAX_LEN];
+    char known_path[CLI_PATH_MAX_LEN];
+} s_mode;
+
+// a body of the link that came: the programs take theirs, and a new session ends the programs before it
+static void mode_recv(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
+{
+    (void)context;
+    if (channel == CLI_REMOTE_PROGRAMS)
+    {
+        cli_remote_programs_taken(bytes, size);
+    }
+    else if (channel == CLI_REMOTE_FRESH)
+    {
+        cli_remote_programs_fresh();
+    }
+}
+
+// a new ssh to the far host begun and its channel given to the link: 1, or 0 where it could not begin
+static int mode_joined(unsigned long long now_ms)
+{
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &s_mode.ssh, .host = s_mode.host, .port = 22u,
+                    .user = s_mode.user, .command = s_mode.command, .rekey_bytes = s_mode.rekey_bytes,
+                    .key_path = s_mode.key_path, .known_hosts_path = s_mode.known_path, .now_ms = now_ms,
+                    .err_msg = &err_msg))
+    {
+        return 0;
+    }
+    CliRemoteTransport transport;
+    EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &s_mode.ssh, .transport_out = &transport);
+    EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_mode.link, .transport = &transport, .now_ms = now_ms);
+    return 1;
+}
+
+// One turn of the thread, under the gate: a join where none holds the link, then a step of each part. 1 where it did
+// work, and 0 where the mode ends
+static int mode_turn(int *worked)
+{
+    const unsigned long long now_ms = cli_clock_milliseconds();
+    const unsigned int ssh_state = s_mode.ssh.state;
+    if (s_mode.joined && ((ssh_state == CLI_SSH_FAILED) || (ssh_state == CLI_SSH_ENDED) || !s_mode.link.attached))
+    {
+        EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
+        EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_mode.link, .now_ms = now_ms);
+        s_mode.joined = 0;
+        s_mode.retry_ms = now_ms + CLI_REMOTE_MODE_RETRY_MS;
+    }
+    if (!s_mode.joined && (now_ms >= s_mode.retry_ms))
+    {
+        s_mode.joined = mode_joined(now_ms);
+        s_mode.retry_ms = now_ms + CLI_REMOTE_MODE_RETRY_MS;
+    }
+    *worked = 0;
+    if (s_mode.joined)
+    {
+        *worked = EMBED_CALL(cli_remote_ssh.step, CliRemoteSshCfg, .ssh = &s_mode.ssh, .now_ms = now_ms);
+    }
+    *worked = EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_mode.link, .now_ms = now_ms) || *worked;
+    *worked = cli_remote_programs_step() || *worked;
+    return s_mode.running;
+}
+
+// the thread of the mode: a turn, then a rest where no work waited, until the mode ends
+static void mode_thread(void *context)
+{
+    (void)context;
+    CliGate *const gate = cli_remote_programs_gate();
+    int going = 1;
+    while (going)
+    {
+        int worked = 0;
+        cli_gate_shut(gate);
+        going = mode_turn(&worked);
+        cli_gate_opened(gate);
+        if (!worked)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = CLI_REMOTE_MODE_REST_MS);
+        }
+    }
+}
+
+int cli_remote_mode_begun(const CliRemoteModeCfg *args)
+{
+    if (s_mode.running)
+    {
+        mmgr_line_put(args->err_msg, "the remote mode runs already");
+        return 0;
+    }
+    memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = sizeof(s_mode)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.host, .src = args->host, .cap = sizeof(s_mode.host)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.user, .src = args->user, .cap = sizeof(s_mode.user)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.command, .src = args->command, .cap = sizeof(s_mode.command)});
+    s_mode.rekey_bytes = args->rekey_bytes;
+    if (!EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = s_mode.key_path,
+                    .known_hosts_path_out = s_mode.known_path))
+    {
+        mmgr_line_put(args->err_msg, "the system names no home of the reader for its ssh key");
+        return 0;
+    }
+    char name[CLI_NAME_MAX_LEN];
+    VerbaLinea named = {name, sizeof(name), 0ULL};
+    mmgr_line_put(&named, s_mode.user);
+    mmgr_line_ch(&named, '@');
+    mmgr_line_put(&named, s_mode.host);
+    (void)mmgr_line_finish(&named);
+    if (!EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_mode.link, .name = name, .far = 0, .recv = mode_recv,
+                    .context = NULL, .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    char why[512];
+    VerbaLinea first = {why, sizeof(why), 0ULL};
+    // the first join reports why it failed, and the thread tries again after it
+    if (!EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &s_mode.ssh, .host = s_mode.host, .port = 22u,
+                    .user = s_mode.user, .command = s_mode.command, .rekey_bytes = s_mode.rekey_bytes,
+                    .key_path = s_mode.key_path, .known_hosts_path = s_mode.known_path,
+                    .now_ms = cli_clock_milliseconds(), .err_msg = &first))
+    {
+        (void)mmgr_line_finish(&first);
+        mmgr_line_put(args->err_msg, why);
+        EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
+        return 0;
+    }
+    CliRemoteTransport transport;
+    EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &s_mode.ssh, .transport_out = &transport);
+    EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_mode.link, .transport = &transport,
+               .now_ms = cli_clock_milliseconds());
+    s_mode.joined = 1;
+    s_mode.running = 1;
+    EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = &s_mode.link);
+    if (!platform_worker_started(&s_mode.worker, mode_thread, NULL))
+    {
+        s_mode.running = 0;
+        EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
+        EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
+        EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
+        mmgr_line_put(args->err_msg, "the thread of the remote mode did not start");
+        return 0;
+    }
+    return 1;
+}
+
+void cli_remote_mode_ended(void)
+{
+    if (!s_mode.running)
+    {
+        return;
+    }
+    CliGate *const gate = cli_remote_programs_gate();
+    cli_gate_shut(gate);
+    s_mode.running = 0;
+    cli_gate_opened(gate);
+    platform_worker_joined(&s_mode.worker);
+    EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
+    cli_gate_shut(gate);
+    cli_remote_programs_fresh();
+    cli_gate_opened(gate);
+    EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
+    EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
+}
+
+unsigned int cli_remote_mode_state(void)
+{
+    return s_mode.running ? s_mode.link.state : CLI_REMOTE_NONE;
+}
