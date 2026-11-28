@@ -10,10 +10,10 @@
 typedef struct CliBase64TextCfg CliBase64TextCfg;
 typedef struct CliBase64Cfg CliBase64Cfg;
 
-// `size` bytes of `bytes` written as base64; and the bytes base64 `text`, `length` bytes, gives, ASCII's whitespace in
-// it passed over, into `out`, sized for `capacity`, their count into `size`: 1, or 0 where it is not base64 or they do
-// not fit
+// `size` bytes of `bytes` written as base64
 void cli_base64(const CliBase64Cfg *args);
+// the bytes that base64 `text`, `length` bytes, gives, into `out`, sized for `capacity`, with their count into `size`.
+// The call passes over ASCII's whitespace in it. 1, or 0 where it is not base64 or they do not fit
 int cli_unbase64(const CliBase64TextCfg *args);
 
 struct CliBase64TextCfg

@@ -75,7 +75,7 @@ int cli_unbase64(const CliBase64TextCfg *args)
         }
         if (!ended)
         {
-            // a character after `=` in its group is passed over, as is `=` itself
+            // the call passes over a character after `=` in its group, and `=` itself
             padded = padded || (character == '=');
             const unsigned int sextet = EMBED_CALL(cli_sextet, Base64Ctx, .character = character);
             if (!padded && (sextet == 64u))

@@ -110,7 +110,7 @@ EMBED_INLINE void cli_folder(const FamiliesCtx *args)
     *count += (mmgr_line_finish(&line) != 0ULL) ? 1u : 0u;
 }
 
-// the folders the system saves its fonts in, into `folders`, which is sized for four: their count
+// the folders that the system saves its fonts in, into `folders`, which has room for four. The call returns their count
 EMBED_INLINE unsigned int cli_font_folders(const FamiliesCtx *args)
 {
     unsigned int count = 0u;

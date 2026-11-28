@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// testing.c: a tree's tests as the window lists them, each written as the window reads one; the rules a tree gives
-// pytest, read as pytest reads them, a setting's values split at spaces and commas with a TOML list's brackets and
-// quotes taken off, and a setting carried on to the lines indented under it; and a name matched to a rule
+// testing.c: a tree's tests as the window lists them, each written as the window reads one. Also the rules that a tree
+// gives pytest, read as pytest reads them. A setting's values split at spaces and commas, with a TOML list's brackets
+// and quotes taken off. A setting carries on to the lines indented under it. Last, a name matched to a rule
 #include "testing.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"

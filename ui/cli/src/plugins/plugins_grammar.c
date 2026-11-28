@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_grammar.c: a language plugin's grammar stored for the colorer under `plugin:<id>`. The grammar comes from the
-// kept settings of the plugin of that id, and the reader's plugin takes the place of one that comes with orior. The
-// tree's tables make the grammar whole, and the file stores it again only where the whole grammar changed. A language
+// kept settings of the plugin of that id. The reader's plugin takes the place of one that comes with orior. The tree's
+// tables make the grammar whole, and the file stores it again only where the whole grammar changed. A language
 // `<id>:<name>` is the language of the plugin `<id>` for the folder `<name>`
 #include "../command_line/pool.h"
 #include "../editor/highlight.h"

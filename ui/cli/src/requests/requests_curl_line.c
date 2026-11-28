@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_curl_line.c: the curl line that sends the request at a line of a file, for bash and the shells that read
-// quotes as it does, each part on a line of its own, written as a JSON string
+// quotes as it does. Each part is on a line of its own, and the call writes the whole as a JSON string
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 

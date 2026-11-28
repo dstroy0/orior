@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// validate_run.c: one check of the copy: the words that run the prover on it, the limits' settings just before the
-// file, and the check run within the tool's patience, its errors after its output
+// validate_run.c: one check of the copy. That is the words that run the prover on it, and the limits' settings just
+// before the file. Also the check run within the tool's patience, with its errors after its output
 #include "../text/text.h"
 #include "validate_internal.h"
 

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scripts.h: the script plugins. Each one's code runs in a Node process of its own, the host, which the window starts
-// with Node's permission model as it starts a language server. An ask starts the host where it does not run, and the
-// answer comes back. A quiet stores the state that the plugin keeps and stops the host. The next start hands that state
+// scripts.h: the script plugins. Each one's code runs in a Node process of its own, the host. The window starts it with
+// Node's permission model, as it starts a language server. An ask starts the host where it does not run, and the answer
+// comes back. A quiet stores the state that the plugin keeps and stops the host, and the next start hands that state
 // back. The overseer holds each host to the resources of its plugin.json (scripts.c, host.js)
 //
 // plugin.json's `resources` gives `memoryMiB` of working set, `cpuPercent` of one processor and `askSeconds` for one

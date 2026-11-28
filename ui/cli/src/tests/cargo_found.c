@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cargo_found.c: the Rust tests of a tree: each package's targets as Cargo finds them, and each target's modules
-// followed from its first file, `mod name;` by `mod name;`, for the functions marked as tests
+// cargo_found.c: the Rust tests of a tree. That is each package's targets as Cargo finds them, and each target's
+// modules followed from its first file, `mod name;` by `mod name;`, for the functions marked as tests
 #include "../command_line/pool.h"
 #include "../editor/files.h"
 #include "cargo_tests_internal.h"

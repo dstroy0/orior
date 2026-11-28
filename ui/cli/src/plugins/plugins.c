@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// plugins.c: the plugins found, those that come with orior and the reader's; the language each file opens as; a script
-// plugin's code, read from its folder for the reader's and built into the program for one that comes with orior; and a
-// name as an id
+// plugins.c: the plugins found, those that come with orior and the reader's. Also the language that each file opens as.
+// Then a script plugin's code, read from its folder for the reader's plugin, and built into the program for one that
+// comes with orior. Last, a name as an id
 #include "plugins.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"

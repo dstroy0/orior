@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // scripts_calls.c: the calls of `orior.*` that a host sends as `orior/call` {name, args} (scripts_internal.h). Each
-// call has its entry in a table. An entry can need a right: the path or the host of its first argument must be in the
-// right's list of plugin.json, and the reader must allow the right. A call of a right that the reader did not answer
-// waits. The window asks the reader, and the answer goes back to the host when the reader answers
+// call has its entry in a table. An entry can need a right. Then the path or the host of its first argument must be in
+// the right's list of plugin.json, and the reader must allow the right. A call of a right that the reader did not
+// answer waits. The window asks the reader, and the answer goes back to the host when the reader answers
 #include "../command_line/pool.h"
 #include "../editor/files.h"
 #include "../servers/lsp.h"

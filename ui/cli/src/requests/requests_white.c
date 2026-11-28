@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_white.c: the white characters of a file of requests as Rust's char::is_whitespace has them, a part trimmed
-// of them as Rust's str::trim trims it, and a text of a pool
+// requests_white.c: the white characters of a file of requests, as Rust's char::is_whitespace has them. Also a part
+// trimmed of them as Rust's str::trim trims it, and a text of a pool
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 

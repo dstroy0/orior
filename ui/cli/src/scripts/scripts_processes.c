@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // scripts_processes.c: the programs that a plugin asks orior to start (scripts_internal.h). The host gives the plugin a
-// stand-in of each program at once, under a key of the host's own, and sends `process.start`. orior checks the start
-// against the plugin's right `starts`, and the reader answers that right as each other right. orior then starts the
-// program at the tree's top. Each byte to and from it goes through orior. Its output and its errors go to the host as
-// the notification `orior/process` {key, stream, data} in base64, and its end as {key, exit}. `process.write` writes
-// to its input, `process.close` closes its input, and `process.kill` ends its group. A program of a host that ends
-// ends with it
+// stand-in of each program at once, under a key of the host's own. Then it sends `process.start`. Then orior checks the
+// start against the plugin's right `starts`, and the reader answers that right as each other right. Then orior starts
+// the program at the tree's top.
+//
+// Each byte to and from the program goes through orior. Its output and its errors go to the host as the notification
+// `orior/process` {key, stream, data} in base64, and its end as {key, exit}. `process.write` writes to its input,
+// `process.close` closes its input, and `process.kill` ends its group. A program of a host that ends ends with it
 #include "../command_line/pool.h"
 #include "../servers/lsp.h"
 #include "../text/base64.h"

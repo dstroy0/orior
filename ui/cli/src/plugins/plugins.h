@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// plugins.h: plugins, what the window takes in from outside its own code. plugins.c finds and reads them.
-// plugins_draft.c writes one from a few answers, and plugins_text.c lays one out and creates it. A language plugin is
-// a folder named by its id. The folder contains plugin.json, with these members:
+// plugins.h: plugins, what the window takes in from outside its own code. The file plugins.c finds and reads them. The
+// file plugins_draft.c writes one from a few answers, and plugins_text.c lays one out and creates it. A language plugin
+// is a folder named by its id. The folder contains plugin.json, with these members:
 //
 //   id, name, version       The plugin's own name for itself, the name it shows, and its version.
 //
