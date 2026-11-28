@@ -1,23 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_usages.c: the usages of the name at a place in a file of the tree, read off the leaves of the tree's
-// branches. A local's or a parameter's are the leaves of its name in the region of the function that declares it; any
-// other name's are the leaves of it, in every file the tree reads, whose definition in effect is the one in effect at
-// the place: the define in effect, else the first declaration of the name the file's walk met, so a function a header
-// declares and a file defines is one function, and a static of the same name in another file is another. Each file
-// holding the name is walked once, its leaves of the name noted as the walk passes them, and one that a local of the
-// function it is in shadows set aside. A name, a local, a parameter, a region's brackets and a statement's end
-// are known by the roles their grammar's tokens name; a function's region by its head declaring a function
+// branches. A local's or a parameter's usages are the leaves of its name in the region of the function that declares
+// it.
+//
+// Any other name's usages are its leaves in every file that the tree reads, where its definition in effect matches the
+// one at the place. That is the define in effect, else the first declaration of the name that the file's walk met. Thus
+// a function that a header declares and a file defines is one function. A static of the same name in another file is
+// another.
+//
+// The call walks once each file that holds the name, and notes its leaves of the name as the walk passes them. It sets
+// aside one that a local of its function shadows. The roles that their grammar's tokens name give a name, a local, a
+// parameter, a region's brackets and a statement's end. A head that declares a function gives a function's region.
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 
-// One leaf of the name a walk noted: its line, its span in UTF-16 units, its line's text, a place among the texts, and
-// how many bytes; the definition in effect there, its path a place among the paths, CLI_JSON_NONE for none, and its
-// line; whether the function region it is in declares the name a local or a parameter; and that region's first
-// leaf, CLI_JSON_NONE where it is in none
+// One leaf of the name that a walk noted: its line, its span in UTF-16 units, and its line's text. Also a place among
+// the texts, and how many bytes. Also the definition in effect there, its path a place among the paths, CLI_JSON_NONE
+// for none, and its line. Then whether the function region it is in declares the name a local or a parameter. Last,
+// that region's first leaf, CLI_JSON_NONE where it is in none
 typedef struct
 {
     unsigned int line;
@@ -30,8 +34,9 @@ typedef struct
     unsigned int defined_line;
     int local;
 } CliUsageNoted;
-// The usages being read: the name and its length; each walk's notes, their lines' texts and the definitions' paths, and
-// the regions of the branch noted last, each a line; that branch's leaves; and whether the cells refused a note
+// The usages in the read: the name and its length. Also each walk's notes, their lines' texts and the definitions'
+// paths, and the regions of the branch noted last, each a line. Last, that branch's leaves, and whether the cells
+// refused a note
 typedef struct
 {
     const char *name;
@@ -48,9 +53,9 @@ typedef struct
 // the bytes the notes, their texts, the definitions' paths, the regions and the tree's paths are each written in
 #define CLI_USAGES_CAPACITY (16ULL << 20u)
 
-// One top-level region of a branch's leaves: the first leaf of the statement its opening bracket closes over, the
-// bracket, the leaf after the bracket that closes it, whether its head declares a function, and whether it declares
-// the name a local or a parameter, -1 until it is read
+// One top-level region of a branch's leaves: the first leaf of the statement that its opening bracket closes over, and
+// the bracket. Also the leaf after the bracket that closes it, and whether its head declares a function. Last, whether
+// it declares the name a local or a parameter, -1 until the call reads it
 typedef struct
 {
     unsigned int head;
@@ -101,13 +106,13 @@ EMBED_INLINE CliUsageNoted usages_note_at(const SymbolsUsagesCtx *args)
 // the region at `at` of the branch noted last
 EMBED_INLINE CliUsageRegion *usages_region_at(const SymbolsUsagesCtx *args)
 {
-    // the regions were written one after another into a cell taken for them, on its own boundary
+// the call wrote the regions one after another into a cell taken for them, on its own boundary
     return (CliUsageRegion *)(void *)(args->usages->regions.cell + ((embed_word)args->at * sizeof(CliUsageRegion)));
 }
 
-// the top-level regions of `read`, each a bracket its grammar names a region's opening, at no depth, to the one that
-// closes it, its head the statement before it: after the last statement's end or region at no depth, or the last
-// directive's line; a function's where its head declares a function
+// the top-level regions of `read`. Each goes from a bracket that its grammar names a region's opening, at no depth, to
+// the one that closes it. Its head is the statement before it: after the last statement's end or region at no depth, or
+// the last directive's line. It is a function's where its head declares a function
 EMBED_INLINE void usages_regions_read(const SymbolsUsagesCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -208,7 +213,7 @@ EMBED_INLINE int usages_region_declares(const SymbolsUsagesCtx *args)
     return region->declares;
 }
 
-// a leaf of the name a walk passes noted with the definition in effect there, its line's text and its span, and
+// a leaf of the name that a walk passes, noted with the definition in effect there, its line's text and its span. Also
 // whether a local of the function region it is in shadows it
 static void usages_note(const CliEffectNotedCfg *args)
 {
@@ -265,8 +270,8 @@ static void usages_note(const CliEffectNotedCfg *args)
         !mmgr_line_ok(&usages->notes.line) || !mmgr_line_ok(&usages->texts.line) || !mmgr_line_ok(&usages->paths.line);
 }
 
-// the branch at `path`, `size` bytes of `text`, walked to its end, each of its leaves of the name noted in place of
-// those noted before: 1, or 0 with why given where the cells cannot meet the walk
+// the branch at `path`, `size` bytes of `text`, walked to its end. The call notes each of its leaves of the name in
+// place of those noted before. 1, or 0 with why where the cells cannot meet the walk
 EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
 {
     const char *path = args->path;
@@ -321,8 +326,8 @@ EMBED_INLINE int usages_same(const SymbolsUsagesCtx *args)
                .src = args->usages->paths.cell + args->one->defined, .other = args->defined, .cap = CLI_POOL_BYTES});
 }
 
-// each note of the branch at `path` passed on as a usage where it is in the region `region` of a local, else where
-// a local does not shadow it and its definition is `defined` at `line`
+// each note of the branch at `path` passed on as a usage where it is in the region `region` of a local. Else the call
+// passes it on where a local does not shadow it, and its definition is `defined` at `line`
 EMBED_INLINE void usages_dispatch(const SymbolsUsagesCtx *args)
 {
     for (unsigned int at = 0u; at < args->usages->noted; at += 1u)
@@ -341,8 +346,9 @@ EMBED_INLINE void usages_dispatch(const SymbolsUsagesCtx *args)
     }
 }
 
-// the first note of the branch at `path` passed on as the definition: the first in the region `region` of a local, else
-// the first on the line `line` whose definition is `defined` at `line`; whether one was
+// the first note of the branch at `path`, passed on as the definition. It is the first in the region `region` of a
+// local, else the first on the line `line` whose definition is `defined` at `line`. The call returns whether one was
+// there
 EMBED_INLINE int usages_first_dispatch(const SymbolsUsagesCtx *args)
 {
     for (unsigned int at = 0u; at < args->usages->noted; at += 1u)
@@ -382,13 +388,13 @@ EMBED_INLINE char *usages_text(const SymbolsUsagesCtx *args)
     }
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_tree_root, .relative = path, .joined = full);
-    // a text read mapped is read and never written
+// the call maps the text for a read, and never writes it
     return (char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = size,
                               .owner = g_cli_code_owner);
 }
 
-// the name the leaf at `line`, `col` of `size` bytes of `text` names, read in the language of the file at `path`, into
-// `name`, sized for CLI_NAME_MAX_LEN: its length, 0 where the place names no name
+// the name that the leaf at `line`, `col` names in `size` bytes of `text`, read in the language of the file at `path`.
+// It goes into `name`, sized for CLI_NAME_MAX_LEN. The call returns its length, 0 where the place names no name
 EMBED_INLINE unsigned long long usages_name_at(const SymbolsUsagesCtx *args)
 {
     const char *path = args->path;
@@ -472,8 +478,8 @@ EMBED_INLINE void usages_tree_paths(const SymbolsUsagesCtx *args)
     }
 }
 
-// the usages read across the tree's files but `path`, each holding the name walked, the notes whose definition is
-// `defined` at `line` passed on: 1, or 0 with why given
+// the usages read across the tree's files but `path`. The call walks each file that holds the name, and passes on the
+// notes whose definition is `defined` at `line`. 1, or 0 with why
 EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
 {
     PlatformText paths;
@@ -495,7 +501,7 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
             EMBED_CALL(usages_text, SymbolsUsagesCtx, .path = one, .open_text = args->open_text,
                        .open_text_context = args->open_text_context, .size_pointer = &size, .mapped = &mapped);
         unsigned long long found = 0ULL;
-        // a file whose bytes hold the name nowhere holds no leaf of it, and is not walked
+// a file whose bytes hold the name nowhere holds no leaf of it, and the call does not walk it
         if ((text != NULL) &&
             EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text, .length_value = size,
                        .required = args->usages_out->name, .size = args->usages_out->length, .at_pointer = &found))
@@ -520,9 +526,9 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
     return walked;
 }
 
-// the leaf of the name on the line `line` of the tree's file `defined`, the definition in effect at the place asked
-// about in the file at `path`, passed on, that file walked where it is not `path`: 1, 0 where its walk notes none
-// there, as for a define the compile database gives, or -1 with why given
+// the leaf of the name on the line `line` of the tree's file `defined`, passed on. It is the definition in effect at
+// the asked place in the file at `path`. The call walks that file where it is not `path`. 1, 0 where its walk notes
+// none there, as for a define that the compile database gives, or -1 with why
 EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
 {
     if (!cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = args->defined, .cap = CLI_POOL_BYTES}))
@@ -557,9 +563,9 @@ EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
                       .context = args->context);
 }
 
-// the usages read in the file at `path`, its `size` bytes of `text`, of the name `name`, and across the tree where
-// `across` is 1, or the definition in effect alone where `definition` is 1: 1, 0 where the place's leaf is no note or
-// its name has no definition, or -1 with why given
+// the usages of the name `name`, read in the file at `path`, its `size` bytes of `text`. Where `across` is 1, the call
+// reads them across the tree too. Where `definition` is 1, it reads the definition in effect alone. 1, 0 where the
+// place's leaf is no note or its name has no definition, or -1 with why
 EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
 {
     if (!usages_walk(args))
@@ -597,7 +603,7 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
     {
         return 0;
     }
-    // the definition is copied out of the notes, which the walks across the tree write over
+// the call copies the definition out of the notes, which the walks across the tree write over
     char defined[CLI_PATH_MAX_LEN];
     VerbaLinea defined_line = {defined, sizeof(defined), 0ULL};
     mmgr_line_put(&defined_line, args->usages_out->paths.cell + at.defined);

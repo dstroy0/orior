@@ -809,7 +809,6 @@ ui/cli/src/code/symbols_slice.c	34
 ui/cli/src/code/symbols_spans.c	10
 ui/cli/src/code/symbols_table.c	11
 ui/cli/src/code/symbols_tree.h	14
-ui/cli/src/code/symbols_usages.c	29
 ui/cli/src/command_line/at_terminal.c	8
 ui/cli/src/command_line/at_terminal.h	7
 ui/cli/src/command_line/at_terminal_tests.c	12
