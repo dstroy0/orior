@@ -192,7 +192,7 @@ void test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics(void
     VerbaLinea out = mmgr_line_over(s_written, sizeof(s_written));
     EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &found, .out = &out);
     (void)mmgr_line_finish(&out);
-    CLI_TEST_ASSERT_CONTAINS("[{\"range\":{\"start\":{\"line\":0,\"character\":4},\"end\":{\"line\":0,\"character\":5}},\"severity\":3,\"message\":{\"type\":\"markdown\",\"value\":\"snapshot here\"},\"source\":\"orior\",\"code\":\"snapshot\",\"data\":{\"orior\":[", s_written);
+    CLI_TEST_ASSERT_CONTAINS("[{\"range\":{\"start\":{\"line\":0,\"character\":4},\"end\":{\"line\":0,\"character\":5}},\"severity\":3,\"message\":{\"kind\":\"markdown\",\"value\":\"snapshot here\"},\"source\":\"orior\",\"code\":\"snapshot\",\"data\":{\"orior\":[", s_written);
     CLI_TEST_ASSERT_CONTAINS("{\"title\":\"Fix it\",\"edits\":[{\"from\":{\"line\":0,\"col\":4},\"to\":{\"line\":0,\"col\":5},\"text\":\"x\"}]}", s_written);
     CLI_TEST_ASSERT_CONTAINS("{\"title\":\"Run it\",\"run\":{\"folder\":\"sub\",\"line\":\"mvn -U\"}}", s_written);
     CLI_TEST_ASSERT_CONTAINS("{\"title\":\"Both\",\"edits\":[{\"from\":{\"line\":0,\"col\":4},\"to\":{\"line\":0,\"col\":5},\"text\":\"yy\"},{\"from\":{\"line\":1,\"col\":4},\"to\":{\"line\":1,\"col\":5},\"text\":\"yy\"}]}", s_written);

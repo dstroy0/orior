@@ -62,10 +62,10 @@ static const NrrdSpace nrrd_spaces[] = {{"right-anterior-superior", 0u},
                                         {"LPST", 1u},
                                         {"scanner-xyz", 0u},
                                         {"scanner-xyz-time", 1u},
-                                        {"3D-right-passed", 0u},
-                                        {"3D-left-passed", 0u},
-                                        {"3D-right-passed-time", 1u},
-                                        {"3D-left-passed-time", 1u}};
+                                        {"3D-right-handed", 0u},
+                                        {"3D-left-handed", 0u},
+                                        {"3D-right-handed-time", 1u},
+                                        {"3D-left-handed-time", 1u}};
 
 static const char *const nrrd_error[] = {"bzip2", "bz2", "ascii", "text", "txt", "hex"};
 

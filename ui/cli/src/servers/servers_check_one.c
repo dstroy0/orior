@@ -334,7 +334,7 @@ static void check_one_request(const ServersCheckOneCtx *args)
     unsigned long long items_at = 0ULL;
     unsigned long long items_length = 0ULL;
     char type[16];
-    if (!EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = answer, .size_value = size, .name = "type",
+    if (!EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = answer, .size_value = size, .name = "kind",
                     .start = &type_at, .length_pointer = &type_length) ||
         !EMBED_CALL(cli_lsp_capacity.string, CliLspCapacityCfg, .text = answer + type_at, .length = type_length,
                     .out_capacity = type, .capacity = sizeof(type)) ||

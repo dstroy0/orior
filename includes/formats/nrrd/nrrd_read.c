@@ -90,7 +90,7 @@ static unsigned int nrrd_field(NrrdSpan line, NrrdFields *fields)
     {
         return nrrd_sizes(value, fields);
     }
-    if (nrrd_equals(key, "types"))
+    if (nrrd_equals(key, "kinds"))
     {
         return nrrd_types(value, fields);
     }

@@ -82,7 +82,7 @@ int cli_executables_sign_steps(const CliExecutablesErrMsgCfg *args)
     char zip[CLI_PATH_MAX_LEN];
     EMBED_CALL(sign_with_extension, PosixSignCtx, .path = args->file, .extension = "zip", .out = zip);
     EMBED_CALL(cli_runner.command_begin, CliRunnerCfg, .command = &args->commands[1], .program = "ditto");
-    static const char *const s_ditto[3] = {"-c", "-k", "--retainParent"};
+    static const char *const s_ditto[3] = {"-c", "-k", "--keepParent"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         EMBED_CALL(cli_runner_command_word.command_word, CliRunnerCommandWordCfg, .command = &args->commands[1],
@@ -93,7 +93,7 @@ int cli_executables_sign_steps(const CliExecutablesErrMsgCfg *args)
     EMBED_CALL(cli_runner_command_word.command_word, CliRunnerCommandWordCfg, .command = &args->commands[1],
                .word_text = zip);
     VerbaLinea pack = {displayed[1], CLI_PATH_MAX_LEN * 4u, 0ULL};
-    mmgr_line_put(&pack, "ditto -c -k --retainParent ");
+    mmgr_line_put(&pack, "ditto -c -k --keepParent ");
     mmgr_line_put(&pack, args->file);
     mmgr_line_ch(&pack, ' ');
     mmgr_line_put(&pack, zip);

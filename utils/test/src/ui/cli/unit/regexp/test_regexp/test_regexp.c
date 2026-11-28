@@ -325,7 +325,7 @@ void test_with_no_case_flag_case_matters(void)
     assert_no_match("select", "", "SELECT", 0ull);
 }
 
-void test_character_and_number_properties_under_the_u_flag(void)
+void test_letter_and_number_properties_under_the_u_flag(void)
 {
     assert_match("\xCE\xB1\xCE\xB2_1'", "[\\p{L}_][\\p{L}\\p{N}_']*", "u", "\xCE\xB1\xCE\xB2_1' x", 0ull);
 }
@@ -338,6 +338,15 @@ void test_a_negated_property(void)
 void test_case_properties(void)
 {
     assert_match("\xC3\x8Atre", "\\p{Lu}\\p{Ll}+", "u", "\xC3\x8Atre!", 0ull);
+}
+
+// the long General_Category names of PropertyValueAliases.txt read as the short ones: Letter as L, Uppercase_Letter
+// as Lu, Lowercase_Letter as Ll
+void test_the_long_category_names_match_as_the_short_ones(void)
+{
+    assert_match("\xCE\xB1\xCE\xB2", "\\p{Letter}+", "u", "\xCE\xB1\xCE\xB2 1", 0ull);
+    assert_match("\xC3\x8Atre", "\\p{Uppercase_Letter}\\p{Lowercase_Letter}+", "u", "\xC3\x8Atre!", 0ull);
+    assert_no_match("\\p{Uppercase_Letter}", "u", "a", 0ull);
 }
 
 void test_with_no_u_flag_a_property_is_literal(void)

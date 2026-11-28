@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_bounds.c: a number checked against `minimum`, `max`, `exclusiveMinimum`, `exclusiveMaximum` and
+// schema_bounds.c: a number checked against `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and
 // `multipleOf`, draft 4's boolean exclusive bounds read beside them, the last bound it passes reported; and a string
 // against `minLength`, `maxLength`, counted in characters, and `pattern`
 #include "../../../../includes/arith/arith.h"
@@ -50,7 +50,7 @@ void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
     }
     if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "max"),
+                                      .name = "maximum"),
                    .value_f64s = &bound) &&
         ((number > bound) || (draft4_max && (number == bound))))
     {

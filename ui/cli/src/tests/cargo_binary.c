@@ -116,7 +116,7 @@ EMBED_INLINE int binary_line(const CargoBinaryCtx *args)
         (executable != NULL) &&
         EMBED_CALL(binary_is, CargoBinaryCtx, .target = &args->one->target, .json = &json,
                    .types = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
-                                       .object = target, .name = "type"),
+                                       .object = target, .name = "kind"),
                    .name = (name != NULL) ? name : "");
     if (named)
     {

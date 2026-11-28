@@ -94,8 +94,8 @@ EMBED_INLINE int regexp_escape_code(const RegexpAtomsCtx *args)
 // reader knows none of that name
 EMBED_INLINE unsigned int regexp_property_named(const RegexpAtomsCtx *args)
 {
-    static const char *const s_properties[8] = {"L",  "Character",           "N",  "Number",
-                                                "Lu", "Uppercase_Character", "Ll", "Lowercase_Character"};
+    static const char *const s_properties[8] = {"L",  "Letter",           "N",  "Number",
+                                                "Lu", "Uppercase_Letter", "Ll", "Lowercase_Letter"};
     const unsigned int *const characters = args->character;
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {

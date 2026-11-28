@@ -11,7 +11,7 @@ static const char s_schema[] = "{\n  \"$schema\": \"http://json-schema.org/draft
                                "\"How loud\"}},\n  \"properties\": {\n    \"$schema\": {\"type\": \"string\"},\n"
                                "    \"name\": {\"type\": \"string\", \"minLength\": 2, \"description\": \"The name\"},\n"
                                "    \"version\": {\"type\": \"string\", \"pattern\": \"^\\\\d+\\\\.\\\\d+\\\\.\\\\d+$\"},\n"
-                               "    \"count\": {\"type\": \"integer\", \"minimum\": 1, \"max\": 10},\n"
+                               "    \"count\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 10},\n"
                                "    \"level\": {\"$ref\": \"#/definitions/level\"},\n"
                                "    \"tags\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"uniqueItems\": true},\n"
                                "    \"old\": {\"type\": \"boolean\", \"deprecated\": true},\n"
