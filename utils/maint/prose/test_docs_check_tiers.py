@@ -307,8 +307,8 @@ class EveryRuleAgainstTheSentenceThatStatesIt(unittest.TestCase):
             "code-documentation:131",
         ),
         (
-            "The alignment is what matters max.",
-            "that matters max",
+            "The alignment is what matters most.",
+            "that matters most",
             "code-documentation:131",
         ),
         ("What matters is the alignment.", "what matters is", "code-documentation:131"),

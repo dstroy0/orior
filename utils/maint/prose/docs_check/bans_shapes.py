@@ -101,7 +101,7 @@ SHAPES = (
     # themselves whether that was a good idea.
     #
     # Closers. A sentence added after the fact was already stated, to land it.
-    r"\bis the type nobody\b",
+    r"\bis the kind nobody\b",
     r"\bnobody (looks at twice|reads twice|rechecks|checks twice)\b",
     r"\band they could not have\b",
     r"\bwhich is the whole\b",

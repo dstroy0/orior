@@ -86,8 +86,8 @@ class EveryExclusionErrorsAndSaysSo(unittest.TestCase):
 class VerbatimThirdPartyIsANamedConcept(unittest.TestCase):
     """Somebody else's words, reproduced byte for byte.
 
-    Three instances were found independently, which is what makes this a concept. The test that
-    matters max is the marker one: a path list is a chore somebody has to remember to extend, and
+    Three instances were found independently, which is what makes this a concept. The important test
+    is the marker one: a path list is a chore somebody has to remember to extend, and
     the way a chore fails is that a fourth corpus arrives and nobody adds it.
     """
 
@@ -350,7 +350,7 @@ class GeneratedRegionsAreAttributedAndNeverSuppressed(unittest.TestCase):
 class TheSubjectIsTheConvention(unittest.TestCase):
     """A passage about a writing convention has to be able to write the word it is about.
 
-    Bounded to the alphabet tier and to the run, which is what retains it from being a bypass.
+    Bounded to the alphabet tier and to the run, and thus it is not a bypass.
     """
 
     def test_a_passage_about_the_convention_may_write_the_word(self):

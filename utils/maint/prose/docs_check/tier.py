@@ -31,7 +31,7 @@ from .locale import LOCALE
 #
 #   `rather` is one token and matches one word. Stage_of calls it a word. Its ban is stated
 #   outright at code-documentation:110 and again at code-comments:200. It is TIER A.
-#   `\bis what (separates|retains|...)` is a construction by shape and by authority alike, and the
+#   `\bis what (separates|keeps|...)` is a construction by shape and by authority alike, and the
 #   verbs this file added to it beyond the standard's ten are TIER A all the same, because the
 #   construction is the thing banned and the verb list is how far it reaches.
 #   The X-not-Y patterns span several words and are TIER A. The superlative-adjective group spans
@@ -75,7 +75,7 @@ AUTHORITY = {
     r"\bwhat survives\b": "code-documentation:120",
     # The second pass. code-documentation:126 through :131.
     r"\bis what makes\b": "code-documentation:126, code-comments:205",
-    r"\bis what (separates|retains|tells|puts|says|makes|supplies|gives|decides|holds|stops|lets"
+    r"\bis what (separates|keeps|tells|puts|says|makes|supplies|gives|decides|holds|stops|lets"
     r"|carries|costs|reads|buys|pays|spends|earns|wins|prices|slots|books)\b": "code-documentation:126, code-comments:205",
     r"\b(is|was|are|were) an? [\w-]+ and never an? [\w-]+": "code-documentation:127",
     r"\band nothing more\b": "code-documentation:128, code-comments:207",
@@ -83,7 +83,7 @@ AUTHORITY = {
     r"\bthe one (thing|place|case|word|reason|table|file|grain|repair|mistake|addition|column)\b": "code-documentation:129, code-comments:207",
     r"\bthe whole of (the|what|it)\b": "code-documentation:130, code-comments:207",
     r"\bis precisely (what|why|the)\b": "code-documentation:131",
-    r"\b(what|that) matters (is|here|max)\b": "code-documentation:131",
+    r"\b(what|that) matters (is|here|most)\b": "code-documentation:131",
     # No rhetorical sentence shapes. code-documentation:146, code-comments:199.
     r"cost and not a defect": "code-documentation:146",
     r"\b(is|was|are|were) an? [\w-]+ and not an? [\w-]+": "code-documentation:146",
