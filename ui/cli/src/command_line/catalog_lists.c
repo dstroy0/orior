@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// catalog_lists.c: the catalog's lists and texts, each in a cell of its size counted to the catalog's owner: a
-// folder's entries in order, a list's capacity made as it fills, and each given back
+// catalog_lists.c: the catalog's lists and texts, each in a cell of its size, counted to the catalog's owner. That is a
+// folder's entries in order, and a list's capacity made as it fills. The call gives each back
 #include "../text/text.h"
 #include "callback_cfg.h"
 #include "catalog_internal.h"

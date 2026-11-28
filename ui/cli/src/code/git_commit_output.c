@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_commit_output.c: what git reported of a commit read for its line, and the lines of the commits made before one
-// that failed joined with why it failed
+// git_commit_output.c: what git reported of a commit, read for its line. Also the lines of the commits made before one
+// that failed, joined with why it failed
 #include "../text/text.h"
 #include "git_internal.h"
 

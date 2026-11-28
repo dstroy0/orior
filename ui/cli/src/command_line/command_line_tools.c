@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_tools.c: `imp file plugins`, every plugin with its id, where it comes from, its name and the
-// extensions it opens, one of the reader's that is in for one that comes with impero marked so; `imp file
-// new-plugin`, a language plugin written to the reader's plugins folder; and the toolchain `imp file toolchains
-// add` describes, its name, then each flag and its value, added
+// command_line_tools.c: `imp file plugins` lists every plugin with its id, where it comes from, its name and the
+// extensions it opens. It marks a plugin of the reader's that stands in for one that comes with impero.
+// `imp file new-plugin` writes a language plugin to the reader's plugins folder. `imp file toolchains add` adds the
+// toolchain that it describes, with its name, then each flag and its value
 #include "../plugins/plugins.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"

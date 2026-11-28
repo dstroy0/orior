@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// words.c: the words of one command a program is run with, each put after the words before it; and a character
-// written in UTF-8
+// words.c: the words of one command that runs a program, each put after the words before it. Also a character written
+// in UTF-8
 #include "cli_internal.h"
 
 void cli_words_append(const CliWordsWordsCtx *args)

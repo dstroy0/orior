@@ -7,7 +7,7 @@
 #include "../text/text.h"
 #include "command_line_internal.h"
 
-// the bytes a search's hits are written in, and a hit's line
+// the bytes that hold a search's hits, and a hit's line
 #define CLI_SEARCH_HITS_CAPACITY (32ULL << 20u)
 #define CLI_SEARCH_LINE_MORE 64ULL
 

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// structure_compare.c: two texts compared by structure: the lines changed, moved and reshaped, and the tokens of each
-// change changed or renamed, written as the window reads them
+// structure_compare.c: two texts compared by structure. That is the lines changed, moved and reshaped, and the tokens
+// of each change, changed or renamed. The call writes them as the window reads them
 #include "../command_line/pool.h"
 #include "structure_internal.h"
 

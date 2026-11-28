@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // git.h: what git reports about the tree. That is the branch that it is on, the files that differ from the last commit
-// and how, and the commits that touched a file. It is also the commits of every branch as a graph with the files that
-// each changed, the commit that last changed each line of a file, and the text of a file as one of those commits left
-// it. In a tree that git cannot read, each of these comes back empty.
+// and how, and the commits that touched a file. It is also the commits of every branch as a graph, with the files that
+// each changed. Also the commit that last changed each line of a file, and the text of a file as one of those commits
+// left it. In a tree that git cannot read, each of these comes back empty.
 //
 // Here too is what the Commit window and the Git menu tell git to do. That is to commit chosen files, push, pull where
 // nothing would merge, and put a file back as the last commit left it. It is also to act on branches, put changes

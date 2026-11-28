@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// prints.c: the lines a change added that print as a print for a task does, read from git's diff of each repository
-// of the tree and from the files new to git
+// prints.c: the lines that a change added that print as a print for a task does. The call reads them from git's diff of
+// each repository of the tree, and from the files new to git
 #include "prints.h"
 #include "../command_line/pool.h"
 #include "../editor/files_internal.h"

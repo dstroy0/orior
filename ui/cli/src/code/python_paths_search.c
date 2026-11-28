@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// python_paths_search.c: the tree's Python scripts that touch `sys.path` read, and the folders they name in the tree
-// counted, the max used first, the reading cached for thirty seconds
+// python_paths_search.c: the tree's Python scripts that touch `sys.path`, read. The call counts the folders that they
+// name in the tree, the most used first, and keeps the reading for thirty seconds
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../editor/files_internal.h"

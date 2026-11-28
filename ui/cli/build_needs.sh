@@ -1,11 +1,13 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# build_needs.sh: build.sh sources this file, with TOP, CC, AR, OBJCOPY and lld set. The function build_needs_met finds the
-# programs, headers and submodules that the build needs. When the machine does not have one, it gives the developer
+# build_needs.sh: build.sh sources this file, with TOP, CC, AR, OBJCOPY and lld set. The function build_needs_met finds
+# the programs, headers and submodules that the build needs. When the machine does not have one, it gives the developer
 # a list and the command that installs each part. Then the build stops before it compiles a file.
-# utils/test/window_host_probe.sh finds the package manager and the X11 headers. utils/test/window_packages.tsv gives
-# the package for each program and header. utils/test/window_managers.tsv gives the install command of each manager.
-# harness_build.py shows each line that starts with NEEDS_MARK. Thus the harness shows the full list.
+#
+# The script utils/test/window_host_probe.sh finds the package manager and the X11 headers. The table
+# utils/test/window_packages.tsv gives the package for each program and header. The table utils/test/window_managers.tsv
+# gives the install command of each manager. The script harness_build.py shows each line that starts with NEEDS_MARK.
+# Thus the harness shows the full list.
 NEEDS_MARK="  needs:"
 NEEDS_PACKAGES="$TOP/utils/test/window_packages.tsv"
 NEEDS_MANAGERS="$TOP/utils/test/window_managers.tsv"
