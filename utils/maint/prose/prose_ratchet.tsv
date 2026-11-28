@@ -1109,7 +1109,6 @@ ui/cli/src/plugins/validate_messages.c	6
 ui/cli/src/plugins/validate_report.c	4
 ui/cli/src/plugins/validate_run.c	1
 ui/cli/src/plugins/validate_tool.c	2
-ui/cli/src/preview/preview.h	29
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/font_families.c	1
 ui/cli/src/print/font_families.h	4

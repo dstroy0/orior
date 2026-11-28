@@ -1,16 +1,22 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview.h: the live preview of the view displayed, as the window draws it beside the text or alone over it: the type
-// of preview a file's path has, the mode chosen once for every file and saved, the view the preview is bound to, and
-// the step that positions the view's text out again as it changes, at max once a look, a Markdown text as items
-// (preview.c, preview_markdown.c). The items are in two movable cells sized to them, the items with the blocks after
-// them and the text the items draw, read out by copy at each site, each item a row of the first cell sorted by its top:
-// a run of text, a box, a rule, a line segment, or a block's rectangle, outlined while the cursor's line is in the
-// block. The item row passed out is a copy, with its text copied beside it, that the next row read replaces. The
-// preview's scroll top is here alone: the wheel moves it and leads the view's top along, the view's top moved by the
-// editor moves it in turn and leads nothing back, and the source line at a top and the top of a source line answer each
-// other between two blocks. A press on a link answers where it goes: a place in the preview, scrolled to, a file of the
-// tree to open, or an address opened in the reader's browser here
+// preview.h: the live preview of the displayed view, as the window draws it beside the text or alone over it. It holds
+// the type of preview that a file's path has, and the mode, chosen once for every file and saved. Also the view that
+// the preview is bound to. Then the step that sets the view's text out again as it changes, at max once a look. A
+// Markdown text goes as items (preview.c, preview_markdown.c).
+//
+// The items are in two movable cells with their size: the items with the blocks after them, and the text that the items
+// draw. The call reads them out by copy at each site. Each item is a row of the first cell, sorted by its top. It is a
+// run of text, a box, a rule, a line segment, or a block's rectangle. The rectangle has an outline while the cursor's
+// line is in the block. The item row passed out is a copy, with its text copied beside it, that the next row read
+// replaces.
+//
+// The preview's scroll top is here alone. The wheel moves it and leads the view's top along. The view's top, as the
+// editor moves it, moves it in turn and leads nothing back. The source line at a top and the top of a source line
+// answer each other between two blocks.
+//
+// A press on a link answers where it goes: a place in the preview, scrolled to, or a file of the tree to open. Or it is
+// an address opened in the reader's browser here.
 #ifndef CLI_PREVIEW_H
 #define CLI_PREVIEW_H
 #include "../command_line/cli_internal.h"
@@ -34,24 +40,24 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_LATEX 6u
 #define CLI_PREVIEW_REQUESTS 7u
 
-// the modes: no preview, the preview beside the text, and the preview alone over the editor's rectangle; the setting
-// the mode is saved under in orior's folder; and how often the text is looked at for a change while the preview shows,
-// in milliseconds
+// the modes: no preview, the preview beside the text, and the preview alone over the editor's rectangle. Also the
+// setting in orior's folder that holds the mode. Last, how often the call looks at the text for a change while the
+// preview shows, in milliseconds
 #define CLI_PREVIEW_OFF 0u
 #define CLI_PREVIEW_BESIDE 1u
 #define CLI_PREVIEW_ALONE 2u
 #define CLI_PREVIEW_MODE_KEY "preview.mode"
 #define CLI_PREVIEW_LOOK_MS 200ULL
 
-// the types of item: a run of text, a box, a rule, a line segment from its corner across its width and height, and a
-// block's rectangle, drawn only while marked
+// the types of item: a run of text, a box, a rule, and a block's rectangle. Also a line segment, from its corner across
+// its width and height. The window draws the rectangle only while it has the mark
 #define CLI_PREVIEW_ITEM_TEXT 0u
 #define CLI_PREVIEW_ITEM_BOX 1u
 #define CLI_PREVIEW_ITEM_RULE 2u
 #define CLI_PREVIEW_ITEM_SEGMENT 3u
 #define CLI_PREVIEW_ITEM_BLOCK 4u
 
-// the faces a run is drawn in, the interface's sans and the code face; and the flags of an item: bold, italic, struck
+// the faces that a run uses: the interface's sans and the code face. Also the flags of an item: bold, italic, struck
 // through, underlined, and marked by the cursor's line
 #define CLI_PREVIEW_FACE_SANS 0u
 #define CLI_PREVIEW_FACE_CODE 1u
@@ -61,9 +67,8 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_UNDERLINE 8u
 #define CLI_PREVIEW_HERE 16u
 
-// the color roles an item is drawn in, which the window maps to its palette: the text, the text quieter and quieter
-// still, the signal, the hairline, the code's ground, a link, the cursor's mark, none, and the first of the eight
-// slices
+// the color roles of an item, which the window maps to its palette: the text, and the text quieter and quieter still.
+// Also the signal, the hairline, the code's ground, a link, the cursor's mark, none, and the first of the eight slices
 #define CLI_PREVIEW_ROLE_TEXT 0u
 #define CLI_PREVIEW_ROLE_QUIET 1u
 #define CLI_PREVIEW_ROLE_FAINT 2u
@@ -75,17 +80,18 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_ROLE_NONE 8u
 #define CLI_PREVIEW_ROLE_SLICE 9u
 
-// what a press answers: nothing, a file of the tree to open, a place in the preview already scrolled to, and an
+// what a press answers: nothing, or a file of the tree to open. Also a place in the preview, already scrolled to, or an
 // address opened in the reader's browser
 #define CLI_PREVIEW_OPEN_NONE 0u
 #define CLI_PREVIEW_OPEN_FILE 1u
 #define CLI_PREVIEW_OPEN_PLACE 2u
 #define CLI_PREVIEW_OPEN_OUT 3u
 
-// One item, a row of the items cell: its type; its rectangle in the page's pixels from the preview's top left, a
-// segment's run across and down; a run's text, `length` bytes from `text` in the text cell, its face and its size in
-// the page's pixels; its color role, a box's stroke role and its corners' radius; its flags; the source line its block
-// starts on; and the address a link goes to, `link_length` bytes from `link` in the text cell, none where 0
+// One item, a row of the items cell: its type, and its rectangle in unscaled pixels from the preview's top left. A
+// segment's rectangle is its run across and down. Also a run's text, `length` bytes from `text` in the text cell, its
+// face, and its size in unscaled pixels. Then its color role, a box's stroke role and its corners' radius, and its
+// flags. Then the source line that its block starts on. Last, the address that a link goes to, `link_length` bytes from
+// `link` in the text cell, none where 0
 typedef struct
 {
     unsigned int type;
@@ -106,8 +112,9 @@ typedef struct
     unsigned int link_length;
 } CliPreviewItem;
 
-// One block of the preview, a row after the items in the items cell, in the order of the source: the line it starts on,
-// its top in the page's pixels, its block item's row, how deep in other blocks it is, and whether it is a heading
+// One block of the preview, a row after the items in the items cell, in the order of the source. It holds the line it
+// starts on, its top in unscaled pixels, and its block item's row. Also how deep in other blocks it is, and whether it
+// is a heading
 typedef struct
 {
     unsigned int line;
@@ -117,10 +124,10 @@ typedef struct
     int heading;
 } CliPreviewBlock;
 
-// The items of a preview in their two movable cells: the items' cell and how many items, where its first block starts
-// and how many blocks, the text's cell and its bytes, and the height every item fills in the page's pixels, counted as
-// items are added; a cell is NULL where it carries nothing. The item `at_` starts CLI_PREVIEW_ITEM_AT(at_) bytes into
-// the items' cell and the block `at_` CLI_PREVIEW_BLOCK_AT(items_, at_)
+// The items of a preview in their two movable cells: the items' cell and how many items. Also where its first block
+// starts and how many blocks. Then the text's cell and its bytes, and the height that every item fills in unscaled
+// pixels, counted as the call adds items. A cell is NULL where it carries nothing. The item `at_` starts
+// CLI_PREVIEW_ITEM_AT(at_) bytes into the items' cell, and the block `at_` CLI_PREVIEW_BLOCK_AT(items_, at_)
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -137,8 +144,8 @@ typedef struct
 // the max bytes of a run's text the item row passes out beside the row, the run's `length` cut to them
 #define CLI_PREVIEW_ROW_TEXT 4096u
 
-// Where a press goes: the file's path from the tree's top, the line to open it at where `placed`, the target, one of
-// CLI_PREVIEW_OPEN_*, and the preview's top a place in it scrolled to
+// Where a press goes: the file's path from the tree's top, and the line to open it at where `placed`. Also the target,
+// one of CLI_PREVIEW_OPEN_*, and the preview's top, a place in it scrolled to
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];
@@ -148,21 +155,24 @@ typedef struct
     int top_px;
 } CliPreviewOpen;
 
-// the preview begun with the mode saved among `entries`, off where none is saved; the type of preview the file at
-// `path` has, CLI_PREVIEW_NONE for none; the mode; the mode set for every file and saved: the mode `word` reads,
-// off, beside or alone, where it is not NULL, else `mode` where the preview is in another, and off where it is
-// in `mode` already; the view under `key` bound, its path read from the views, the items let go and the top put at 0
-// where the view, its path or its type changed: 1 where it did, NULL unbinding; and the step at `now_ms` for the view
-// under `key` displayed in a rectangle `width_px` by `height_px` frame pixels at `scale`: the view bound, the text
-// arranged again where it changed since the last look and a look is owed or the width moved, the top following the
-// view's where the editor moved it, and the block of the cursor's line marked: 1 where the preview draws anew; and when
-// the next look is owed, 0 for none
+// the preview begun with the mode saved among `entries`, off where the store holds none
 void cli_preview_begin(const CliPreviewCfg *args);
+// the type of preview that the file at `path` has, CLI_PREVIEW_NONE for none
 unsigned int cli_preview_type(const CliPreviewCfg *args);
+// the mode
 unsigned int cli_preview_mode_get(const CliPreviewCfg *args);
+// the mode set for every file, and saved. It is the mode that `word` reads, off, beside or alone, where `word` is not
+// NULL. Else it is `mode` where the preview is in another, and off where it is in `mode` already
 void cli_preview_mode_set(const CliPreviewCfg *args);
+// the view under `key` bound, with its path read from the views. Where the view, its path or its type changed, the call
+// lets the items go and puts the top at 0. 1 where it did. NULL unbinds
 int cli_preview_show(const CliPreviewCfg *args);
+// the step at `now_ms` for the view under `key`, shown in a rectangle `width_px` by `height_px` frame pixels at
+// `scale`. The view stays bound. The call arranges the text again where it changed since the last look, and a look is
+// due or the width moved. The top follows the view's where the editor moved it, and the block of the cursor's line gets
+// the mark. 1 where the preview draws anew
 int cli_preview_step(const CliPreviewCfg *args);
+// when the next look is due, 0 for none
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args);
 struct CliPreviewCfg
 {
@@ -198,14 +208,15 @@ EMBED_TABLE_STORAGE CliPreviewNs cli_preview EMBED_UNUSED = {
     .deadline_ms = cli_preview_deadline_ms,
 };
 
-// how many items the preview has; the item `at` copied out of its cell, its text copied beside it and its first byte
-// into `text_out` where it is not NULL, the copy located until the next row is read: the item, NULL past the last;
-// the first item a draw from the top `top_px` starts at, the first item of the outermost
-// block located at that top, found by a binary search over the blocks' tops; and the height every item fills, in the
-// page's pixels
+// how many items the preview has
 unsigned int cli_preview_item_count(const CliPreviewItemCfg *args);
+// the item `at`, copied out of its cell, with its text copied beside it and its first byte into `text_out` where that
+// is not NULL. The copy stays until the next read of a row. The item, NULL past the last
 const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args);
+// the first item that a draw from the top `top_px` starts at: the first item of the outermost block at that top. A
+// binary search over the blocks' tops finds it
 unsigned int cli_preview_item_first(const CliPreviewItemCfg *args);
+// the height that every item fills, in unscaled pixels
 int cli_preview_item_extent(const CliPreviewItemCfg *args);
 struct CliPreviewItemCfg
 {
@@ -229,15 +240,17 @@ EMBED_TABLE_STORAGE CliPreviewItemNs cli_preview_item EMBED_UNUSED = {
     .extent = cli_preview_item_extent,
 };
 
-// the top moved by `delta_px` page pixels, no further up than the first item and no further down than the last fills
-// the rectangle, and in the beside mode the source line at the new top passed to the view as its scroll, the view's
-// top read back so the follow leads nothing: 1 where the top moved; the top in the page's pixels; the source line at
-// the top `top_px`, between the two blocks it is between, its fraction of a line in 65536ths into `fraction_out`
-// where it is not NULL; and the top of the source line `line` and `line_fraction` 65536ths, between the two blocks it
-// falls between, each a binary search over the blocks
+// the top moved by `delta_px` unscaled pixels, no further up than the first item, and no further down than where the
+// last fills the rectangle. In the beside mode, the call passes the source line at the new top to the view as its
+// scroll. Then it reads the view's top back. Thus the follow leads nothing. 1 where the top moved
 int cli_preview_scroll_by(const CliPreviewScrollCfg *args);
+// the top, in unscaled pixels
 int cli_preview_scroll_top(const CliPreviewScrollCfg *args);
+// the source line at the top `top_px`, between the two blocks that it is between. Its fraction of a line, in 65536ths,
+// goes into `fraction_out` where that is not NULL. A binary search over the blocks finds it
 unsigned long long cli_preview_scroll_line_at(const CliPreviewScrollCfg *args);
+// the top of the source line `line` and `line_fraction` 65536ths, between the two blocks that it falls between. A
+// binary search over the blocks finds it
 int cli_preview_scroll_top_of(const CliPreviewScrollCfg *args);
 struct CliPreviewScrollCfg
 {
@@ -263,11 +276,12 @@ EMBED_TABLE_STORAGE CliPreviewScrollNs cli_preview_scroll EMBED_UNUSED = {
     .top_of = cli_preview_scroll_top_of,
 };
 
-// the innermost block at or before the source line `line` marked, the block marked before let go: 1 where the mark
-// moved; and a press at `x`, `y` page pixels from the preview's top left resolved into `open_out`: a link to a place of
-// the preview scrolls there, one to a file of the tree answers the file, one to an address out of the tree is opened
-// in the reader's browser: the target, CLI_PREVIEW_OPEN_NONE where the press is on no link
+// the innermost block at or before the source line `line` marked, with the block marked before let go. 1 where the mark
+// moved
 int cli_preview_mark_line(const CliPreviewMarkCfg *args);
+// a press at `x`, `y` unscaled pixels from the preview's top left, resolved into `open_out`. A link to a place of the
+// preview scrolls there, and one to a file of the tree answers the file. The call opens one to an address out of the
+// tree in the reader's browser. The target, CLI_PREVIEW_OPEN_NONE where the press is on no link
 unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args);
 struct CliPreviewMarkCfg
 {
