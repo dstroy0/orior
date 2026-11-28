@@ -1238,7 +1238,6 @@ ui/cli/src/servers/servers_act.c	4
 ui/cli/src/servers/servers_actions.c	5
 ui/cli/src/servers/servers_calls.c	11
 ui/cli/src/servers/servers_changed.c	12
-ui/cli/src/servers/servers_check.c	21
 ui/cli/src/servers/servers_check_files.c	6
 ui/cli/src/servers/servers_check_one.c	1
 ui/cli/src/servers/servers_check_room.c	16

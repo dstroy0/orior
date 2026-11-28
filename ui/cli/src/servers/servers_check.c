@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_check.c: the tree's check: whether it is on, the tree's files, the files waiting, and how many of the files
-// it was given are done. Each file of a language with a server is queued for it, a server that checks its projects as
-// a whole instructed to check them in place of that, unless the tree's own code is disabled, as such a check builds and
-// runs it. CHECKING threads, started once, take the files waiting in turn, and the check is notified how far it has
-// gone as each is done
+// servers_check.c: the tree's check. It holds whether it is on, the tree's files, the files that wait, and how many of
+// the files it got the check finished. The check puts in the queue each file of a language with a server. It tells a
+// server that checks its projects as a whole to check them in place of that. It does not where the tree's own code is
+// off, since such a check builds and runs it.
+//
+// CHECKING threads, started once, take the files that wait in turn. The check reports how far it went as each ends.
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "servers_internal.h"
@@ -20,8 +21,8 @@ static unsigned int s_checker_index[CLI_SERVERS_CHECKING];
 // the first checker serves the ring of the files a change puts first, the others the tree's files
 EMBED_STATIC_ASSERT(CLI_SERVERS_CHECKING >= 2u, "the check needs a checker for each of its two rings");
 
-// every file waiting let go: the generation moved on, so a checker drops each as it pops it and gives its server's
-// reference back, the checkers woken to do so; with the queue's lock acquired
+// every file that waits let go. The generation moves on. Thus a checker drops each as it pops it, and gives its
+// server's reference back. The call wakes the checkers for that, and holds the queue's lock
 static void check_queue_clear(void)
 {
     EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_queue.generation,
@@ -60,7 +61,7 @@ static unsigned int check_file_find(const ServersCheckCtx *args)
     }
     return CLI_SERVERS_NO_FILE;
 }
-// how far the check has gone reported where it goes
+// how far the check went, reported where it goes
 EMBED_INLINE void check_progress_emit(const ServersCheckCtx *args)
 {
     if (args->sink->check_moved != NULL)
@@ -70,9 +71,10 @@ EMBED_INLINE void check_progress_emit(const ServersCheckCtx *args)
     }
 }
 
-// a checker thread: a ticket of its ring taken, the first checker's the ring of the files a change puts first and the
-// others' the ring of the tree's files; the file pushed under it, once the check has somewhere to report, popped,
-// checked where its generation is the check's and counted done, and its cell released
+// a checker thread. It takes a ticket of its ring. The first checker takes the ring of the files that a change puts
+// first, and the others take the ring of the tree's files. Once the check has somewhere to report, the checker pops the
+// file pushed under the ticket. It checks the file where its generation is the check's, counts it as done, and releases
+// its cell
 static void check_checker(void *context)
 {
     const unsigned int checker = *(const unsigned int *)context;
@@ -102,7 +104,7 @@ static void check_checker(void *context)
         CliServersQueued one = {NULL, 0ULL, CLI_SERVERS_NO_FILE, 0u};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
-        // a stale file's marks went with its check's cells, so only a fresh file's mark is cleared
+// a stale file's marks went with its check's cells. Thus the checker clears only a fresh file's mark
         const int stale = one.generation !=
                           EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.generation);
         if (!stale)
@@ -382,7 +384,7 @@ unsigned int cli_servers_check_queue(const CliServersCountCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        // a tree's file already waiting is not queued again
+// the call does not put again in the queue a tree's file that waits already
         const unsigned int file = EMBED_CALL(check_file_find, ServersCheckCtx, .path = args->paths[at]);
         unsigned char waiting = 0u;
         if (file != CLI_SERVERS_NO_FILE)
