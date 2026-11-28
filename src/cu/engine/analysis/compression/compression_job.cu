@@ -145,7 +145,7 @@ __device__ int compression_encode_staged(const void *job_record, const PlatformD
     return 1;
 }
 
-__global__ void compression_encode_job_kernel(const void *job)
+__global__ void PLATFORM_DEVICE_JOB(COMPRESSION_THREADS) compression_encode_job_kernel(const void *job)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)compression_encode_staged(job, grid);
@@ -236,9 +236,11 @@ extern "C" long compression_encode_job(const CompressionEncodeJobRequest *reques
     // Explicit cast gives the address of the record of the stage as the one argument of the kernel
     void *args[1] = {(void *)&job_cell};
     ok = ok &&
-         COMPRESSION_CHECK(platform_device_job_ran([&](unsigned int blocks) {
-                               compression_encode_job_kernel<<<blocks, COMPRESSION_THREADS>>>(job_cell);
-                           }),
+         COMPRESSION_CHECK(platform_device_job_ran(COMPRESSION_THREADS,
+                                                   [&](unsigned int blocks) {
+                                                       compression_encode_job_kernel<<<blocks, COMPRESSION_THREADS>>>(
+                                                           job_cell);
+                                                   }),
                            request, request->error, ENGINE_ERROR_RESOURCE) &&
          compression_encode_stage_agreed(request, &stage, &cells);
     tessera_job_cells_given(&cells);
@@ -267,7 +269,7 @@ __device__ int compression_decode_staged(const void *job_record, const PlatformD
     return 1;
 }
 
-__global__ void compression_decode_job_kernel(const void *job)
+__global__ void PLATFORM_DEVICE_JOB(COMPRESSION_THREADS) compression_decode_job_kernel(const void *job)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)compression_decode_staged(job, grid);
@@ -349,9 +351,11 @@ extern "C" long compression_decode_job(const CompressionDecodeJobRequest *reques
     int ok = compression_decode_stage_crossed(request, NULL, &cells, &stage);
     const void *job_cell = stage.job;
     ok = ok &&
-         COMPRESSION_CHECK(platform_device_job_ran([&](unsigned int blocks) {
-                               compression_decode_job_kernel<<<blocks, COMPRESSION_THREADS>>>(job_cell);
-                           }),
+         COMPRESSION_CHECK(platform_device_job_ran(COMPRESSION_THREADS,
+                                                   [&](unsigned int blocks) {
+                                                       compression_decode_job_kernel<<<blocks, COMPRESSION_THREADS>>>(
+                                                           job_cell);
+                                                   }),
                            request, request->error, ENGINE_ERROR_RESOURCE) &&
          compression_decode_stage_agreed(request, &stage);
     tessera_job_cells_given(&cells);

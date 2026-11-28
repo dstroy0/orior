@@ -231,7 +231,7 @@ __device__ static inline void cycle_fold(unsigned int *total, unsigned int limbs
     }
 }
 
-template <unsigned int WIDE> __global__ static void cycle_kernel(CycleLaunch launch)
+template <unsigned int WIDE> __global__ static void PLATFORM_DEVICE_JOB(CYCLE_BLOCK) cycle_kernel(CycleLaunch launch)
 {
     const unsigned long long first = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     unsigned int value[WIDE];

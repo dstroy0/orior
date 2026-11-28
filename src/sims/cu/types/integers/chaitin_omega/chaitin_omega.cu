@@ -325,7 +325,13 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
         return 0;
     }
     // the free bytes of the pool of the device
-    const size_t free_bytes = (size_t)facts.available_bytes;
+    unsigned long long free_pool = 0ULL;
+    ok = sim_status_check(results, !platform_device_free_read(&free_pool), "device: free bytes");
+    if (ok == 0)
+    {
+        return 0;
+    }
+    const size_t free_bytes = (size_t)free_pool;
     const size_t buffers_bytes = omega_buffers_bytes(tokens, token_capacity);
     size_t blocks = ((size_t)facts.processors * OMEGA_THREADS_PER_SM) / OMEGA_BLOCK;
     while ((blocks > 1u) && ((blocks * OMEGA_BLOCK * buffers_bytes) > (free_bytes / 2u)))

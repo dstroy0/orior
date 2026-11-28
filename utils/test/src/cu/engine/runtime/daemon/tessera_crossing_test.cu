@@ -30,7 +30,7 @@ typedef struct
 static __device__ unsigned long long *s_squares;
 
 // The job: the squares, a sync of the grid, then the sum and the count in the first thread, which decides the rest
-__global__ void job_test_kernel(const unsigned int *values, JobTestAnswer *answer)
+__global__ void PLATFORM_DEVICE_JOB(JOB_TEST_THREADS) job_test_kernel(const unsigned int *values, JobTestAnswer *answer)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -112,7 +112,7 @@ int program_main(int argc, char **argv)
                                                platform_place_g_engine_owner, &device_values) &&
                         tessera_job_cell_taken(sizeof(JobTestAnswer), platform_place_g_engine_owner, &device_answer);
     unsigned int failed = job_test_check(crossed, "the values and the empty answer cross in");
-    const int ran = crossed && platform_device_job_ran([&](unsigned int blocks) {
+    const int ran = crossed && platform_device_job_ran(JOB_TEST_THREADS, [&](unsigned int blocks) {
                         job_test_kernel<<<blocks, JOB_TEST_THREADS>>>((const unsigned int *)device_values,
                                                                       (JobTestAnswer *)device_answer);
                     });

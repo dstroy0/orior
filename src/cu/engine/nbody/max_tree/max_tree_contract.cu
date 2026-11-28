@@ -149,7 +149,7 @@ struct MaxTreeContractJob
 //
 // The tick of a hook counts across the rounds. The grid reads the mark after the round, and a round that joined nothing
 // ends the loop. moved[2] keeps the last tick that joined, plus 1
-__global__ void max_tree_contract_job_kernel(MaxTreeContractJob job)
+__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK) max_tree_contract_job_kernel(MaxTreeContractJob job)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -218,8 +218,9 @@ int max_tree_contract(const unsigned int *residual, unsigned int depth, unsigned
 {
     MaxTreeContractJob job = {residual, depth, height, width, faces, belongs, strongest, partner, bound, moved};
     // Explicit cast gives the address of the record of the job as the one argument of the kernel
-    return MAX_TREE_CHECK(platform_device_job_ran([&](unsigned int blocks) {
-                              max_tree_contract_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job);
-                          }),
+    return MAX_TREE_CHECK(platform_device_job_ran(MAX_TREE_BLOCK,
+                                                  [&](unsigned int blocks) {
+                                                      max_tree_contract_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job);
+                                                  }),
                           bound, error, ENGINE_ERROR_RESOURCE);
 }

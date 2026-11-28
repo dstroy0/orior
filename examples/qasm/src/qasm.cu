@@ -283,9 +283,9 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
         &space->phases, &space->overflow};
     if (on_host == 0)
     {
-        PlatformDeviceFacts facts;
-        if (!QASM_STATUS_CHECK(!platform_device_facts_read(&facts), space, error) ||
-            !QASM_CHECK(qasm_device_bytes(circuit) <= facts.available_bytes, space, error, ENGINE_ERROR_RESOURCE))
+        unsigned long long free_bytes = 0ULL;
+        if (!QASM_STATUS_CHECK(!platform_device_free_read(&free_bytes), space, error) ||
+            !QASM_CHECK(qasm_device_bytes(circuit) <= free_bytes, space, error, ENGINE_ERROR_RESOURCE))
         {
             return 0;
         }

@@ -10,10 +10,11 @@ int max_tree_cc(const unsigned char *ranges, unsigned int depth, unsigned int he
                 unsigned int *parent, unsigned int *moved, EngineError *error)
 {
     // Explicit casts give the addresses of the arguments of the kernel as its argument list
-    return MAX_TREE_CHECK(platform_device_job_ran([&](unsigned int blocks) {
-                              max_tree_cc_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(ranges, depth, height, width, parent,
-                                                                                 moved);
-                          }),
+    return MAX_TREE_CHECK(platform_device_job_ran(MAX_TREE_BLOCK,
+                                                  [&](unsigned int blocks) {
+                                                      max_tree_cc_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(
+                                                          ranges, depth, height, width, parent, moved);
+                                                  }),
                           parent, error, ENGINE_ERROR_RESOURCE);
 }
 

@@ -325,7 +325,7 @@ extern "C" long cycle_record_run(const CycleRecordRunRequest *request)
         engine_note_written(&note);
     }
     // the reservation of the frame goes back whether the sweep succeeded or not
-    const int returned = cycle_stack_return((size_t)facts.stack_bytes, request->device_out, error);
+    const int returned = cycle_stack_return(PLATFORM_DEVICE_STACK_BYTES, request->device_out, error);
     ok = ok && returned &&
          CYCLE_CHECK(tessera_job_crossed_out(&error_count, record->device_error, sizeof(unsigned int)),
                      record->device_error, error, ENGINE_ERROR_RESOURCE) &&

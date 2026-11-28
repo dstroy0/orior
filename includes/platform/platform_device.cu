@@ -110,22 +110,17 @@ __global__ void platform_device_taken_kernel(unsigned long long bytes, unsigned 
 #define PLATFORM_DEVICE_PROCESSOR_WORDS 4u
 static __device__ embed_atomic_word s_device_processors[PLATFORM_DEVICE_PROCESSOR_WORDS];
 
-// the threads that a processor holds at once, by the architecture that the device pass compiles for
-static __device__ unsigned int platform_device_threads_each(void)
+// What the probe measures: the processors that it reaches, and the architecture of the device pass that runs it
+typedef struct
 {
-#if defined(__CUDA_ARCH__) && ((__CUDA_ARCH__ == 750) || (__CUDA_ARCH__ == 1200))
-    return 1024u;
-#elif defined(__CUDA_ARCH__) && ((__CUDA_ARCH__ == 860) || (__CUDA_ARCH__ == 870) || (__CUDA_ARCH__ == 890))
-    return 1536u;
-#else
-    return 2048u;
-#endif
-}
+    unsigned int processors;
+    unsigned int arch;
+} PlatformDeviceProbe;
 
-// fetch-or of embedded_types. The last block to arrive then counts the bits and writes the facts into `facts` in the
-// staging region. It then stores the epoch, as the arrival of Crossing/Protocol.lean does
-// staging region, and stores the epoch, as the arrival of Crossing/Protocol.lean does
-__global__ void platform_device_facts_kernel(PlatformDeviceFacts *facts, PlatformDeviceArrival arrival)
+// The probe of the facts of the device, which runs once. The first thread of each block sets the bit of its processor
+// with the fetch-or of embedded_types. The last block to arrive counts the bits, and writes them with the architecture
+// into `probe` in the staging region. It then stores the epoch, as the arrival of Crossing/Protocol.lean does
+__global__ void platform_device_probe_kernel(PlatformDeviceProbe *probe, PlatformDeviceArrival arrival)
 {
     if (threadIdx.x == 0u)
     {
@@ -153,18 +148,10 @@ __global__ void platform_device_facts_kernel(PlatformDeviceFacts *facts, Platfor
         processors += (unsigned int)__popcll(
             (unsigned long long)EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &s_device_processors[word]));
     }
-    const int opened = platform_device_open();
-    facts->processors = processors;
+    probe->processors = processors;
 #if defined(__CUDA_ARCH__)
-    facts->major = (unsigned int)(__CUDA_ARCH__ / 100);
-    facts->minor = (unsigned int)((__CUDA_ARCH__ % 100) / 10);
+    probe->arch = (unsigned int)__CUDA_ARCH__;
 #endif
-    facts->threads_each_processor = platform_device_threads_each();
-    facts->warp = (unsigned int)warpSize;
-    facts->shared_block_bytes = PLATFORM_DEVICE_SHARED_BLOCK_BYTES;
-    facts->stack_bytes = PLATFORM_DEVICE_STACK_BYTES;
-    facts->pool_bytes = s_device_storage_bytes;
-    facts->available_bytes = (opened != 0) ? platform_device_available() : 0ULL;
     __threadfence_system();
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, arrival.done, (embed_word)arrival.epoch);
 }
@@ -178,22 +165,19 @@ __global__ void platform_device_available_kernel(PlatformDeviceAnswer *answer, P
     platform_device_arrived(&arrival);
 }
 
-// The words of the barrier of the grid of a job, and its blocks (Crossing/Barrier.lean)
+// The words of the barrier of the grid of a job (Crossing/Barrier.lean)
 static __device__ embed_atomic_word s_grid_arrived;
 static __device__ embed_atomic_word s_grid_generation;
-static __device__ unsigned int s_grid_blocks;
 
-// One thread: the barrier at 0 for a grid of `blocks` blocks, and the arrival
-__global__ void platform_device_grid_kernel(unsigned int blocks, PlatformDeviceArrival arrival)
+// One thread: both words of the barrier at 0, on the stream before the launch of a job, which H3 runs after it
+__global__ void platform_device_grid_kernel(void)
 {
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_arrived, (embed_word)0u);
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_generation, (embed_word)0u);
-    s_grid_blocks = blocks;
-    platform_device_arrived(&arrival);
 }
 
 // The barrier. The first thread of a block reads the generation: the round of the block. It then adds 1 to
-// the arrival word with the fetch-add of embedded_types. The add that answers (round + 1) * blocks - 1 raises the
+// the arrival word with the fetch-add of embedded_types. The add that answers (round + 1) * gridDim.x - 1 raises the
 // generation. Each other first thread reads the generation until it moves past the round. The block then passes
 extern "C" __device__ void platform_device_grid_synced(void)
 {
@@ -204,7 +188,8 @@ extern "C" __device__ void platform_device_grid_synced(void)
         const embed_word round = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &s_grid_generation);
         const embed_word before =
             EMBED_CALL(embed_atomic_word_fetch_add, EmbedAtomicWordFetchAddCfg, &s_grid_arrived, (embed_word)1u);
-        if (before == (((round + 1u) * (embed_word)s_grid_blocks) - 1u))
+        // the blocks of the barrier are the blocks of the launch
+        if (before == (((round + 1u) * (embed_word)gridDim.x) - 1u))
         {
             EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_generation, round + 1u);
         }
@@ -316,6 +301,12 @@ static PlatformDeviceArrival platform_device_arrival_next(unsigned long long blo
     s_arrivals += blocks;
     return arrival;
 }
+
+// the blocks of the probe of the facts, many past the processors of any device, so that it reaches each of them
+#define PLATFORM_DEVICE_PROBE_BLOCKS 4096u
+
+// the facts that the take of the pool measured, for the life of the program
+static PlatformDeviceFacts s_device_facts;
 
 // the bytes of the pool of the device as the system gave them, 0 before the take
 static unsigned long long s_device_pool_bytes;
@@ -438,8 +429,31 @@ extern "C" int platform_device_storage_taken(void)
     // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Protocol.lean delivers
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     platform_device_storage_kernel<<<1, 1>>>((uint8_t *)storage, bytes, arrival);
-    s_device_storage_taken = platform_device_epoch_waited(arrival.epoch);
-    return s_device_storage_taken;
+    if (!platform_device_epoch_waited(arrival.epoch))
+    {
+        return 0;
+    }
+    // The facts of the device, measured once for the life of the program. The probe crosses them out through the
+    // rounds of the staging region, which no crossing holds now. Each limit of a processor then comes from the table
+    PlatformDeviceProbe *const probe_host = (PlatformDeviceProbe *)(void *)(s_stage + PLATFORM_DEVICE_STAGE_HEAD);
+    PlatformDeviceProbe *const probe_device =
+        (PlatformDeviceProbe *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD);
+    const PlatformDeviceArrival probed = platform_device_arrival_next(PLATFORM_DEVICE_PROBE_BLOCKS);
+    platform_device_probe_kernel<<<PLATFORM_DEVICE_PROBE_BLOCKS, 32u>>>(probe_device, probed);
+    if (!platform_device_epoch_waited(probed.epoch) || !PLATFORM_DEVICE_ARCH_KNOWN(probe_host->arch))
+    {
+        platform_device_noted(
+            "the device runs an architecture that the table of processors does not hold: ", probe_host->arch, "\n");
+        return 0;
+    }
+    s_device_facts.processors = probe_host->processors;
+    s_device_facts.arch = probe_host->arch;
+    s_device_facts.major = probe_host->arch / 100u;
+    s_device_facts.minor = (probe_host->arch % 100u) / 10u;
+    s_device_facts.threads_each_processor = PLATFORM_DEVICE_ARCH_THREADS(probe_host->arch);
+    s_device_facts.pool_bytes = bytes;
+    s_device_storage_taken = 1;
+    return 1;
 }
 
 // The grid of a crossing of `count` bytes into `into`, from `from` or filled with `value`, and the wait for it. The
@@ -560,22 +574,33 @@ extern "C" int platform_device_waited(void)
     return platform_device_storage_taken() && platform_device_spans_ran(NULL, NULL, 0u, 0ULL);
 }
 
-extern "C" int platform_device_grid_begun(unsigned int wanted, unsigned int *blocks)
+extern "C" unsigned int platform_device_job_blocks(unsigned int threads)
 {
-    PlatformDeviceFacts facts;
+    // the same count as PLATFORM_DEVICE_JOB gives the kernel in the device pass, at the architecture that runs it
+    return (s_device_storage_taken != 0)
+               ? PLATFORM_DEVICE_BLOCKS_EACH(s_device_facts.arch, threads, PLATFORM_DEVICE_JOB_REGISTERS, 0u)
+               : 0u;
+}
+
+extern "C" int platform_device_grid_begun(unsigned int wanted, unsigned int threads, unsigned int *blocks)
+{
     *blocks = 0u;
-    if (!platform_device_facts_read(&facts) || (facts.processors == 0u) || (wanted == 0u))
+    if (!platform_device_storage_taken() || (wanted == 0u) || (threads == 0u))
     {
         return 0;
     }
-    // one block a processor at max, so that every block of the grid is resident at once (H4 of Crossing/Barrier.lean)
-    const unsigned int count = (wanted < facts.processors) ? wanted : facts.processors;
-    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
-    platform_device_grid_kernel<<<1, 1>>>(count, arrival);
-    if (!platform_device_epoch_waited(arrival.epoch))
+    // the processors times the blocks that one of them holds, so that every block is resident at once (H4 of
+    // Crossing/Barrier.lean, by Crossing/Residency.lean)
+    const unsigned long long resident =
+        (unsigned long long)s_device_facts.processors * platform_device_job_blocks(threads);
+    // Explicit cast takes a count of blocks at max `wanted`, which an unsigned int holds
+    const unsigned int count = (unsigned int)((wanted < resident) ? wanted : resident);
+    if (count == 0u)
     {
         return 0;
     }
+    // the barrier at 0 on the stream before the launch, which H3 runs first with no wait of the host
+    platform_device_grid_kernel<<<1, 1>>>();
     *blocks = count;
     return 1;
 }
@@ -598,35 +623,23 @@ extern "C" int platform_device_counted(int *count)
     return 1;
 }
 
-// the blocks of the probe of the facts, many past the processors of any device, so that it reaches each of them
-#define PLATFORM_DEVICE_PROBE_BLOCKS 4096u
-
-// the facts that the probe measured, and 1 once it ran
-static PlatformDeviceFacts s_device_facts;
-static int s_device_facts_read;
-
 extern "C" int platform_device_facts_read(PlatformDeviceFacts *facts)
 {
     if (!platform_device_storage_taken())
     {
         return 0;
     }
-    // the probe crosses its facts out through the rounds of the staging region, which no crossing holds now
-    PlatformDeviceFacts *const facts_host = (PlatformDeviceFacts *)(void *)(s_stage + PLATFORM_DEVICE_STAGE_HEAD);
-    PlatformDeviceFacts *const facts_device =
-        (PlatformDeviceFacts *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD);
-    if (s_device_facts_read == 0)
+    *facts = s_device_facts;
+    return 1;
+}
+
+extern "C" int platform_device_free_read(unsigned long long *bytes)
+{
+    *bytes = 0ULL;
+    if (!platform_device_storage_taken())
     {
-        const PlatformDeviceArrival arrival = platform_device_arrival_next(PLATFORM_DEVICE_PROBE_BLOCKS);
-        platform_device_facts_kernel<<<PLATFORM_DEVICE_PROBE_BLOCKS, 32u>>>(facts_device, arrival);
-        if (!platform_device_epoch_waited(arrival.epoch))
-        {
-            return 0;
-        }
-        s_device_facts = *facts_host;
-        s_device_facts_read = 1;
+        return 0;
     }
-    // the free bytes of the pool now
     const PlatformDeviceAnswer *const answer_host =
         (const PlatformDeviceAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
     PlatformDeviceAnswer *const answer_device =
@@ -637,8 +650,7 @@ extern "C" int platform_device_facts_read(PlatformDeviceFacts *facts)
     {
         return 0;
     }
-    s_device_facts.available_bytes = answer_host->available;
-    *facts = s_device_facts;
+    *bytes = answer_host->available;
     return 1;
 }
 

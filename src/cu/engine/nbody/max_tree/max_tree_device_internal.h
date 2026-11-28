@@ -139,8 +139,9 @@ __global__ void max_tree_level_pick_kernel(const int *counts, unsigned int top, 
 __global__ void max_tree_cc_start_kernel(const unsigned int *code, unsigned int voxels, unsigned int level,
                                          unsigned char *ranges, unsigned int *parent);
 
-__global__ void max_tree_cc_job_kernel(const unsigned char *ranges, unsigned int depth, unsigned int height,
-                                       unsigned int width, unsigned int *parent, unsigned int *moved);
+__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK)
+    max_tree_cc_job_kernel(const unsigned char *ranges, unsigned int depth, unsigned int height, unsigned int width,
+                           unsigned int *parent, unsigned int *moved);
 
 // The components of the range, each voxel in it pointed at the root of its component in `parent`. One cooperative
 // launch runs the rounds and decides on the device when they end. `moved` is one word of the device for the mark of a

@@ -77,21 +77,81 @@ extern "C"
 // the shared bytes that a block of any kernel holds, with no attribute of the kernel set
 #define PLATFORM_DEVICE_SHARED_BLOCK_BYTES 49152u
 
-    // The facts of the device, as the device measures them. A probe grid sets the bit of each processor that it
-    // reaches. The architecture is that of the device pass. The pool and its free bytes are those of
-    // MMgr on the device
+// The limits of one processor of each architecture, by its number as __CUDA_ARCH__ gives it (theory/crossing,
+// Crossing/Residency.lean, `table`). They are its threads, its registers, its most shared bytes and its blocks.
+// Tables 33 and 34 of the CUDA C++ Programming Guide give them. Each is a fact of the part, fixed at
+// compile time. The device pass refuses an architecture outside the table
+#define PLATFORM_DEVICE_ARCH_KNOWN(arch_)                                                                              \
+    (((arch_) == 750) || ((arch_) == 800) || ((arch_) == 860) || ((arch_) == 870) || ((arch_) == 890) ||               \
+     ((arch_) == 900) || ((arch_) == 1000) || ((arch_) == 1030) || ((arch_) == 1100) || ((arch_) == 1200) ||           \
+     ((arch_) == 1210))
+#define PLATFORM_DEVICE_ARCH_THREADS(arch_)                                                                            \
+    ((((arch_) == 750) || ((arch_) == 1100))                                           ? 1024u                         \
+     : (((arch_) == 860) || ((arch_) == 870) || ((arch_) == 890) || ((arch_) >= 1200)) ? 1536u                         \
+                                                                                       : 2048u)
+#define PLATFORM_DEVICE_ARCH_REGISTERS(arch_) 65536u
+#define PLATFORM_DEVICE_ARCH_SHARED(arch_)                                                                             \
+    (((arch_) == 750)                                              ? 65536u                                            \
+     : (((arch_) == 800) || ((arch_) == 870))                      ? 167936u                                           \
+     : (((arch_) == 860) || ((arch_) == 890) || ((arch_) >= 1200)) ? 102400u                                           \
+                                                                   : 233472u)
+#define PLATFORM_DEVICE_ARCH_BLOCKS(arch_)                                                                             \
+    ((((arch_) == 750) || ((arch_) == 860) || ((arch_) == 870) || ((arch_) == 1100)) ? 16u                             \
+     : (((arch_) == 890) || ((arch_) >= 1200))                                       ? 24u                             \
+                                                                                     : 32u)
+
+// the quotient of a limit by what one block takes, or the limit itself where a block takes none of it (`per`)
+#define PLATFORM_DEVICE_PER(limit_, take_) (((take_) == 0u) ? (limit_) : ((limit_) / (take_)))
+
+// the least of two counts
+#define PLATFORM_DEVICE_LEAST(left_, right_) (((left_) < (right_)) ? (left_) : (right_))
+
+// The blocks of a job kernel that one processor of `arch_` holds (`blocksEach`). A block has `threads_` threads,
+// `registers_` registers a thread and `shared_` shared bytes. The count is the least that the limits allow.
+// computed_fits of Crossing/Residency.lean proves that the count fits each limit
+#define PLATFORM_DEVICE_BLOCKS_EACH(arch_, threads_, registers_, shared_)                                              \
+    PLATFORM_DEVICE_LEAST(                                                                                             \
+        PLATFORM_DEVICE_LEAST(PLATFORM_DEVICE_PER(PLATFORM_DEVICE_ARCH_THREADS(arch_), (threads_)),                    \
+                              PLATFORM_DEVICE_PER(PLATFORM_DEVICE_ARCH_REGISTERS(arch_), (threads_) * (registers_))),  \
+        PLATFORM_DEVICE_LEAST(PLATFORM_DEVICE_PER(PLATFORM_DEVICE_ARCH_SHARED(arch_), (shared_)),                      \
+                              PLATFORM_DEVICE_ARCH_BLOCKS(arch_)))
+
+// the registers a thread that a job kernel declares where it declares no other count
+#define PLATFORM_DEVICE_JOB_REGISTERS 64u
+
+#if defined(__CUDA_ARCH__)
+#if !PLATFORM_DEVICE_ARCH_KNOWN(__CUDA_ARCH__)
+#error "platform_device.h: the device pass compiles for an architecture that the table of processors does not hold"
+#endif
+// The bounds of a job kernel of `threads_` threads a block and PLATFORM_DEVICE_JOB_REGISTERS registers a thread. The
+// compiler then holds its registers so that one processor of the architecture of the pass holds the blocks of the
+// table at once
+#define PLATFORM_DEVICE_JOB(threads_)                                                                                  \
+    __launch_bounds__((threads_),                                                                                      \
+                      PLATFORM_DEVICE_BLOCKS_EACH(__CUDA_ARCH__, (threads_), PLATFORM_DEVICE_JOB_REGISTERS, 0u))
+#else
+#define PLATFORM_DEVICE_JOB(threads_) __launch_bounds__((threads_))
+#endif
+
+    // The facts of the device. The device measures the processors and its architecture once, at the take of the pool.
+    // The limits of a processor are those of the table for that architecture. The pool is the pool of MMgr on the
+    // device
     typedef struct
     {
         unsigned int processors;
+        unsigned int arch;
         unsigned int major;
         unsigned int minor;
         unsigned int threads_each_processor;
-        unsigned int warp;
-        unsigned int shared_block_bytes;
-        unsigned long long stack_bytes;
         unsigned long long pool_bytes;
-        unsigned long long available_bytes;
     } PlatformDeviceFacts;
+
+    // the bytes that the persistent tier of the pool of the device can still give, which a kernel reads now
+    PLATFORM_DEVICE_EXPORT int platform_device_free_read(unsigned long long *bytes);
+
+    // The blocks of a job kernel of `threads` threads a block that one processor of the device holds. The count comes
+    // from the table at the architecture that the device measured. It is the count of PLATFORM_DEVICE_JOB
+    PLATFORM_DEVICE_EXPORT unsigned int platform_device_job_blocks(unsigned int threads);
 
     // The driver of the device, reached by its name. It does what no kernel of the platform can do. It loads a library
     // of device code that a program builds while it runs, with its kernels. The calls run in the primary context of
@@ -155,8 +215,8 @@ extern "C"
     // else 0. The platform runs on one device. The call gives 1
     PLATFORM_DEVICE_EXPORT int platform_device_counted(int *count);
 
-    // The facts of the device written into `facts`. The probe runs once, and the free bytes read again on each call.
-    // 1, or 0 where the pool or the wait refuses
+    // The facts of the device written into `facts`, which the take of the pool measured. No kernel runs. 1, or 0 where
+    // the pool refuses
     PLATFORM_DEVICE_EXPORT int platform_device_facts_read(PlatformDeviceFacts *facts);
 
 #ifdef __cplusplus
@@ -219,14 +279,14 @@ extern "C"
     __device__ unsigned long long platform_device_available(void);
 
     // The barrier of the grid of a job kernel (theory/crossing, Crossing/Barrier.lean). Every thread of the grid calls
-    // it, and none returns before each block of the grid arrived. The grid holds one block a processor at max, as
-    // platform_device_grid_begun answers, so that every block is resident at once
+    // it, and none returns before each block of the grid arrived. The blocks of the barrier are those of the launch.
+    // The grid holds the blocks that PLATFORM_DEVICE_JOB declares, so that every block is resident at once
     __device__ void platform_device_grid_synced(void);
 
-    // The grid of a job: its blocks, the barrier at 0, ready for one launch of `*blocks` blocks. The grid takes
-    // `wanted` blocks, at max one a processor, and `*blocks` takes the count. 1, or 0 where the pool or the wait
-    // refuses
-    int platform_device_grid_begun(unsigned int wanted, unsigned int *blocks);
+    // The grid of a job kernel of `threads` threads a block. The call gives its blocks, and launches a kernel that
+    // sets the barrier to 0 on the stream before the launch of the job. The grid takes `wanted` blocks, at max the processors times the blocks of
+    // platform_device_job_blocks, and `*blocks` takes the count. The call does not wait. 1, or 0 where the pool refuses
+    int platform_device_grid_begun(unsigned int wanted, unsigned int threads, unsigned int *blocks);
 
     // The stack of each device thread back to PLATFORM_DEVICE_STACK_BYTES, where a launch of a wider frame raised it.
     // The stack is part of the memory that the platform takes from the system, and the call gives the rest back. 1, or
@@ -263,12 +323,12 @@ static __device__ inline PlatformDeviceGrid platform_device_this_grid(void)
     return PlatformDeviceGrid();
 }
 
-// The run of a job: the grid begun, `launch` called with its blocks to launch the job kernel, and the wait for it. 1,
-// or 0 where the grid or the wait refuses
-template <typename Launch> static inline int platform_device_job_ran(Launch launch)
+// The run of a job kernel of `threads` threads a block. The grid begins, and `launch` launches the kernel with its
+// blocks. The call then waits for it. 1, or 0 where the grid or the wait refuses
+template <typename Launch> static inline int platform_device_job_ran(unsigned int threads, Launch launch)
 {
     unsigned int blocks = 0u;
-    if (!platform_device_grid_begun(0xFFFFFFFFu, &blocks))
+    if (!platform_device_grid_begun(0xFFFFFFFFu, threads, &blocks))
     {
         return 0;
     }

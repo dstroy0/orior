@@ -117,7 +117,7 @@ __device__ int tower_lift_staged(const void *job_record, const PlatformDeviceGri
     return clear;
 }
 
-__global__ void tower_lift_job_kernel(const void *job)
+__global__ void PLATFORM_DEVICE_JOB(TOWER_THREADS) tower_lift_job_kernel(const void *job)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)tower_lift_staged(job, grid);
@@ -230,6 +230,7 @@ extern "C" long tower_lift_job(const TowerLiftJobRequest *request)
     void *args[1] = {(void *)&job_cell};
     ok = ok &&
          TOWER_CHECK(platform_device_job_ran(
+                         TOWER_THREADS,
                          [&](unsigned int blocks) { tower_lift_job_kernel<<<blocks, TOWER_THREADS>>>(job_cell); }),
                      request, error, ENGINE_ERROR_RESOURCE) &&
          tower_lift_stage_agreed(request, &stage);
@@ -357,7 +358,7 @@ __device__ int tower_lower_staged(const void *job_record, const PlatformDeviceGr
     return clear;
 }
 
-__global__ void tower_lower_job_kernel(const void *job)
+__global__ void PLATFORM_DEVICE_JOB(TOWER_THREADS) tower_lower_job_kernel(const void *job)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)tower_lower_staged(job, grid);
@@ -472,6 +473,7 @@ extern "C" long tower_lower_job(const TowerLowerJobRequest *request)
     const void *job_cell = stage.job;
     ok = ok &&
          TOWER_CHECK(platform_device_job_ran(
+                         TOWER_THREADS,
                          [&](unsigned int blocks) { tower_lower_job_kernel<<<blocks, TOWER_THREADS>>>(job_cell); }),
                      request, error, ENGINE_ERROR_RESOURCE) &&
          tower_lower_stage_agreed(request, &stage);

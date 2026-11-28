@@ -180,7 +180,7 @@ struct MaxTreeCodeContractJob
 
 // The contraction over the codes as one job of the device, as max_tree_contract_job_kernel runs it over the residual.
 // The choice reads one key of the code of a voxel in place of the words of the residual
-__global__ void max_tree_code_contract_job_kernel(MaxTreeCodeContractJob job)
+__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK) max_tree_code_contract_job_kernel(MaxTreeCodeContractJob job)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -246,10 +246,11 @@ int max_tree_code_contract(const unsigned int *code, unsigned int depth, unsigne
 {
     MaxTreeCodeContractJob job = {code, depth, height, width, faces, belongs, best, partner, bound, moved};
     // Explicit cast gives the address of the record of the job as the one argument of the kernel
-    return MAX_TREE_CHECK(platform_device_job_ran([&](unsigned int blocks) {
-                              max_tree_code_contract_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job);
-                          }),
-                          bound, error, ENGINE_ERROR_RESOURCE);
+    return MAX_TREE_CHECK(
+        platform_device_job_ran(
+            MAX_TREE_BLOCK,
+            [&](unsigned int blocks) { max_tree_code_contract_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job); }),
+        bound, error, ENGINE_ERROR_RESOURCE);
 }
 
 __global__ void max_tree_faces_differ_kernel(const unsigned char *one, const unsigned char *other, unsigned int faces,
@@ -406,8 +407,9 @@ __device__ static void max_tree_cc_flatten_span(const unsigned char *ranges, uns
 // a hook and MAX_TREE_JUMPS jumps, with a sync of the grid after each step. The grid reads `moved` after the round, and
 // a round that hooked nothing ends the loop. The flatten then points each voxel at its root. The root of a component
 // is its least voxel, whatever the order of the hooks
-__global__ void max_tree_cc_job_kernel(const unsigned char *ranges, unsigned int depth, unsigned int height,
-                                       unsigned int width, unsigned int *parent, unsigned int *moved)
+__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK)
+    max_tree_cc_job_kernel(const unsigned char *ranges, unsigned int depth, unsigned int height, unsigned int width,
+                           unsigned int *parent, unsigned int *moved)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();

@@ -111,7 +111,8 @@ template <unsigned int WIDE> static int cycle_launch(CycleLaunch launch, EngineE
     const unsigned long long needed = (launch.total + CYCLE_BLOCK - 1u) / CYCLE_BLOCK;
     // one launch over every sweep, the grid of the platform with its barrier between the sweeps
     unsigned int resident = 0u;
-    if (platform_device_grid_begun((unsigned int)((needed < 0xFFFFFFFFULL) ? needed : 0xFFFFFFFFULL), &resident))
+    if (platform_device_grid_begun((unsigned int)((needed < 0xFFFFFFFFULL) ? needed : 0xFFFFFFFFULL), CYCLE_BLOCK,
+                                   &resident))
     {
         cycle_step_digits(launch, (unsigned long long)resident * CYCLE_BLOCK);
         launch.sweep_first = 0u;

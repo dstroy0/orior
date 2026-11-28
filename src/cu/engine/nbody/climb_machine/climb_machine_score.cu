@@ -135,7 +135,7 @@ __device__ static void machine_decide_climber(const MachineClimbJob *job, unsign
 // scores every entry, then lets each climber step to its best candidate. A sync of the grid follows each step. A
 // climber that does not step stops, with its score at its center. The grid reads the mark after the round, and a
 // round that moved no climber ends the loop
-__global__ void machine_climb_job_kernel(MachineClimbJob job)
+__global__ void PLATFORM_DEVICE_JOB(CLIMB_MACHINE_BLOCK) machine_climb_job_kernel(MachineClimbJob job)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -173,6 +173,7 @@ int machine_climbed(const MachineClimbJob *job)
 {
     MachineClimbJob arguments = *job;
     // Explicit cast gives the address of the kernel as the job that tessera runs
-    return platform_device_job_ran(
-        [&](unsigned int blocks) { machine_climb_job_kernel<<<blocks, CLIMB_MACHINE_BLOCK>>>(arguments); });
+    return platform_device_job_ran(CLIMB_MACHINE_BLOCK, [&](unsigned int blocks) {
+        machine_climb_job_kernel<<<blocks, CLIMB_MACHINE_BLOCK>>>(arguments);
+    });
 }

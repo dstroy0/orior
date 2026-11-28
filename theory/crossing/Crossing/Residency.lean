@@ -33,6 +33,7 @@ structure Processor where
   registers : Nat
   shared : Nat
   blocks : Nat
+  deriving DecidableEq
 
 /-- What a job kernel declares at compile time for one block. -/
 structure Declared where
@@ -115,12 +116,14 @@ theorem resident (p : Processor) (d : Declared) (processors q : Nat) (hq : q < p
   rw [load_grid processors (blocksEach p d) q hq]
   exact computed_fits p d
 
-/-- The limits of one processor of each architecture of the table, by its number. They are its threads, its
-    registers, the most shared bytes that it gives, and its blocks. -/
+/-- The limits of one processor of each architecture of the table, by its number as `__CUDA_ARCH__` gives it. They
+    are its threads, its registers, its most shared bytes and its blocks. Tables 33 and 34 of the CUDA C++
+    Programming Guide give them. -/
 def table : List (Nat × Processor) :=
-  [(70, ⟨2048, 65536, 98304, 32⟩), (75, ⟨1024, 65536, 65536, 16⟩), (80, ⟨2048, 65536, 167936, 32⟩),
-   (86, ⟨1536, 65536, 102400, 16⟩), (87, ⟨1536, 65536, 167936, 16⟩), (89, ⟨1536, 65536, 102400, 24⟩),
-   (90, ⟨2048, 65536, 233472, 32⟩)]
+  [(750, ⟨1024, 65536, 65536, 16⟩), (800, ⟨2048, 65536, 167936, 32⟩), (860, ⟨1536, 65536, 102400, 16⟩),
+   (870, ⟨1536, 65536, 167936, 16⟩), (890, ⟨1536, 65536, 102400, 24⟩), (900, ⟨2048, 65536, 233472, 32⟩),
+   (1000, ⟨2048, 65536, 233472, 32⟩), (1030, ⟨2048, 65536, 233472, 32⟩), (1100, ⟨1024, 65536, 233472, 16⟩),
+   (1200, ⟨1536, 65536, 102400, 24⟩), (1210, ⟨1536, 65536, 102400, 24⟩)]
 
 /-- A job kernel of 256 threads, 40 registers a thread, and no shared bytes. -/
 def job : Declared := ⟨256, 40, 0⟩

@@ -15,7 +15,8 @@ const char *g_schedule_path = NULL;
 int schedule_program(const char *set, char *const *names, unsigned int count)
 {
     PlatformDeviceFacts facts;
-    if (!platform_device_facts_read(&facts))
+    unsigned long long free_bytes = 0ULL;
+    if (!platform_device_facts_read(&facts) || !platform_device_free_read(&free_bytes))
     {
         {
             EngineNote engine_note;
@@ -26,7 +27,7 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
         }
         return 0;
     }
-    const unsigned long long cap = facts.available_bytes / 3ULL * 2ULL;
+    const unsigned long long cap = free_bytes / 3ULL * 2ULL;
     PlatformFile *const out = platform_file_open(g_schedule_path, "w");
     if (out == NULL)
     {
@@ -43,7 +44,7 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  tower: ");
-        mmgr_line_decimal(output_line, facts.available_bytes >> 20u, 1u);
+        mmgr_line_decimal(output_line, free_bytes >> 20u, 1u);
         mmgr_line_put(output_line, " MiB free of ");
         mmgr_line_decimal(output_line, facts.pool_bytes >> 20u, 1u);
         mmgr_line_put(output_line, ", scheduling against ");
@@ -57,7 +58,7 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
     }
     {
         mmgr_line_put(platform_file_line(out), "  \"tower\": {\"free\": ");
-        mmgr_line_decimal(platform_file_line(out), facts.available_bytes, 1u);
+        mmgr_line_decimal(platform_file_line(out), free_bytes, 1u);
         mmgr_line_put(platform_file_line(out), ", \"total\": ");
         mmgr_line_decimal(platform_file_line(out), facts.pool_bytes, 1u);
         mmgr_line_put(platform_file_line(out), ", \"cap\": ");

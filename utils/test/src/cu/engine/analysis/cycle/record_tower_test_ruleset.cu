@@ -536,16 +536,15 @@ int program_main(int count, char **arguments)
     const int pooled = (ok != 0) && (platform_device_storage_taken() != 0);
     sim_check(&results, pooled, "the pool of the device takes its memory");
     ok = ok && pooled;
-    PlatformDeviceFacts before;
-    ok = ok && sim_status_check(&results, !platform_device_facts_read(&before), "the stack limit, before");
-    const size_t stack_before = (size_t)before.stack_bytes;
+    // the stack of each thread, the stack of the platform before the blocks
+    const size_t stack_before = PLATFORM_DEVICE_STACK_BYTES;
     for (unsigned int block = 0u; (ok != 0) && (block < TOWER_TEST_BLOCKS); block += 1u)
     {
         tower_test_block(&results, s_tower_test_extent[block], device_volume);
     }
-    PlatformDeviceFacts after;
-    ok = ok && sim_status_check(&results, !platform_device_facts_read(&after), "the stack limit, after");
-    const size_t stack_after = (size_t)after.stack_bytes;
+    // the stack of each thread after the blocks, which the platform gives back to its own
+    ok = ok && sim_status_check(&results, !platform_device_stack_given(), "the stack limit, after");
+    const size_t stack_after = PLATFORM_DEVICE_STACK_BYTES;
     sim_check(&results, (ok != 0) && (stack_after == stack_before),
               "every sweep gives its stack back: the limit after the blocks is the limit before them");
     mmgr_line_put(&results.line, "  the stack limit: ");

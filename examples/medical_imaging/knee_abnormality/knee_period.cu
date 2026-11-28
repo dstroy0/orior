@@ -2772,9 +2772,11 @@ static int knee_ladder(int argc, char **argv)
     PlatformDeviceFacts facts;
     const int known = platform_device_facts_read(&facts);
     // the free bytes and all the bytes of the pool of the device
-    const size_t device_free = (known != 0) ? (size_t)facts.available_bytes : 0u;
+    unsigned long long free_pool = 0ULL;
+    const int freed = (known != 0) && platform_device_free_read(&free_pool);
+    const size_t device_free = (freed != 0) ? (size_t)free_pool : 0u;
     const size_t device_total = (known != 0) ? (size_t)facts.pool_bytes : 0u;
-    if (known == 0)
+    if ((known == 0) || (freed == 0))
     {
         fprintf(stderr, "  the device did not report its memory\n");
         return 1;

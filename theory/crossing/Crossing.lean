@@ -6,6 +6,8 @@ import Crossing.Witness
 import Crossing.Barrier
 import Crossing.BarrierWitness
 import Crossing.Residency
+import Crossing.Architecture
+import Crossing.Sm86
 
 /-!
 # The crossing of the host and the device
@@ -29,4 +31,7 @@ MMgr, which the cellblock theory of MMgr proves.
 - `BarrierWitness`: two blocks through two rounds, and a block that waits for the other.
 - `Residency`: the blocks of a processor follow from its limits and the declared use of a job kernel, on any part.
   The grid of the processors times that count holds each processor in its limits, H4 of `Barrier` under H6.
+- `Architecture`: the invariants of an architecture. On any architecture that meets them, a job kernel within the
+  bounds of the platform runs and fits.
+- `Sm86`: the model of sm_86, which proves each invariant.
 -/

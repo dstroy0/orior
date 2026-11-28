@@ -93,7 +93,7 @@ struct MaxTreeLabelJob
 // the mark, then runs MAX_TREE_TICKS ticks of a spread across the faces and MAX_TREE_JUMPS jumps. A sync of the grid
 // follows each step. With `every` set, the spread crosses every face, and else only the bound faces. The grid reads the
 // mark after the round, and a round that moved no label ends the loop
-__global__ void max_tree_label_job_kernel(MaxTreeLabelJob job)
+__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK) max_tree_label_job_kernel(MaxTreeLabelJob job)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -141,9 +141,10 @@ static int max_tree_label(const unsigned char *ranges, const unsigned char *boun
 {
     MaxTreeLabelJob job = {ranges, bound, every, depth, height, width, label, moved};
     // Explicit cast gives the address of the record of the job as the one argument of the kernel
-    return MAX_TREE_CHECK(platform_device_job_ran(
-                              [&](unsigned int blocks) { max_tree_label_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job); }),
-                          label, error, ENGINE_ERROR_RESOURCE);
+    return MAX_TREE_CHECK(
+        platform_device_job_ran(
+            MAX_TREE_BLOCK, [&](unsigned int blocks) { max_tree_label_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job); }),
+        label, error, ENGINE_ERROR_RESOURCE);
 }
 
 extern "C" long max_tree_bind(const MaxTreeBindRequest *request)

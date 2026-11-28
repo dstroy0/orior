@@ -256,11 +256,9 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
                                int lto, int report)
 {
     PlatformDeviceKernelFacts attributes;
-    PlatformDeviceFacts facts;
-    const int known = platform_device_facts_read(&facts);
-    const size_t limit = (known != 0) ? (size_t)facts.stack_bytes : 0u;
-    if ((known == 0) || !platform_device_kernel_facts_read(record->kernel, &attributes) ||
-        (attributes.local_bytes <= limit))
+    // the stack of each thread, the stack of the platform
+    const size_t limit = PLATFORM_DEVICE_STACK_BYTES;
+    if (!platform_device_kernel_facts_read(record->kernel, &attributes) || (attributes.local_bytes <= limit))
     {
         // an error the runtime still retains is the attempt's own, dropped before a run reads it as its own
         (void)platform_device_waited();

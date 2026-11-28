@@ -286,7 +286,8 @@ unsigned long long entry_lanes(const unsigned long long extent[4])
 
 // The decode, then the lower of the crystal that the decode writes. The lower reads the crystal after the sync at the
 // end of the decode
-__global__ void entry_iapx_decode_job_kernel(const void *decode, const void *lower)
+__global__ void PLATFORM_DEVICE_JOB(ENTRY_JOB_THREADS)
+    entry_iapx_decode_job_kernel(const void *decode, const void *lower)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)compression_decode_staged(decode, grid);
@@ -325,9 +326,11 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
     // Explicit casts give the addresses of the records of the stages as the arguments of the kernel
     void *args[2] = {(void *)&decode_job, (void *)&lower_job};
     ok = ok &&
-         ENGINE_CHECK(platform_device_job_ran([&](unsigned int blocks) {
-                          entry_iapx_decode_job_kernel<<<blocks, ENTRY_JOB_THREADS>>>(decode_job, lower_job);
-                      }),
+         ENGINE_CHECK(platform_device_job_ran(ENTRY_JOB_THREADS,
+                                              [&](unsigned int blocks) {
+                                                  entry_iapx_decode_job_kernel<<<blocks, ENTRY_JOB_THREADS>>>(
+                                                      decode_job, lower_job);
+                                              }),
                       stream, error, ENGINE_ERROR_RESOURCE) &&
          compression_decode_stage_agreed(&code, &code_stage) && tower_lower_stage_agreed(&lower, &lower_stage);
     tessera_job_cells_given(&cells);
@@ -335,7 +338,8 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
 }
 
 // The lift, then the encode of the coefficients that the lift writes. The encode runs where the lift leaves no flag
-__global__ void entry_iapx_encode_job_kernel(const void *lift, const void *encode)
+__global__ void PLATFORM_DEVICE_JOB(ENTRY_JOB_THREADS)
+    entry_iapx_encode_job_kernel(const void *lift, const void *encode)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     if (tower_lift_staged(lift, grid) != 0)
@@ -377,9 +381,11 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
     const void *encode_job = code_stage.job;
     // Explicit casts give the addresses of the records of the stages as the arguments of the kernel
     ok = ok &&
-         ENGINE_CHECK(platform_device_job_ran([&](unsigned int blocks) {
-                          entry_iapx_encode_job_kernel<<<blocks, ENTRY_JOB_THREADS>>>(lift_job, encode_job);
-                      }),
+         ENGINE_CHECK(platform_device_job_ran(ENTRY_JOB_THREADS,
+                                              [&](unsigned int blocks) {
+                                                  entry_iapx_encode_job_kernel<<<blocks, ENTRY_JOB_THREADS>>>(
+                                                      lift_job, encode_job);
+                                              }),
                       stream, error, ENGINE_ERROR_RESOURCE) &&
          tower_lift_stage_agreed(&lift, &lift_stage) && compression_encode_stage_agreed(&code, &code_stage, &cells);
     tessera_job_cells_given(&cells);
