@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// measuring_stick_read.c: nvcc's listing of the measuring stick read kernel by kernel, the answer key what the engine
-// builds for each function of the language is compared against. A kernel's operations are its instructions' operations,
-// the guard cut and NOP left out, each as many times as it is written. Every operation nvcc writes that no form of
-// sass.krs writes is where sass.krs falls short, and the record counts the kernels each is in.
+// measuring_stick_read.c: the listing that nvcc writes of the `measuring_stick` read, kernel by kernel. It is the
+// answer key, and the reader compares what the engine builds for each function of the language against it. The
+// operations of a kernel are the operations of its instructions, with the guard cut and NOP left out. Each counts as
+// many times as the kernel writes it. Where nvcc writes an operation that no form of sass.krs writes, sass.krs falls
+// short. The record counts the kernels that hold each such operation.
 //
 // Given the run of `orior protocol stick engine`, the reader compares each kernel that the run writes through cu.krs
 // and sass.krs against nvcc's. It compares the operations nvdisasm reads back from the kernel's encodings against the
