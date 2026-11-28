@@ -21,8 +21,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
-#include <cuda_runtime.h>
-
 #include <stddef.h>
 
 // the max the test puts on the device at once: a lane's forms, records and bytes, and the assembly printer, each a

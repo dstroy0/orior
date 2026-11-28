@@ -26,8 +26,6 @@
 #include "../../../engine/rmc/code_generator.h"
 #include "../../../engine/rmc/codegen_device.h"
 
-#include <cuda_runtime.h>
-
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>

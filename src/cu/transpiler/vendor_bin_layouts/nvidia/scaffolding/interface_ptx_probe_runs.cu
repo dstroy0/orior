@@ -367,7 +367,8 @@ int probe_cubins(ProbeWriter *writer, const char *header, int major, int minor, 
     return 0;
 }
 
-// the kernel run over `count` cases of `in`, its outputs into `out`: 0, or 1 where the device refused a call
+// The kernel run over `count` cases of `in` as a bounded launch, its outputs into `out`. The call reads the end of the
+// launch with no wait until the part ends it or gives an error. 0, or the status of the driver where it refused
 static int probe_run(void *kernel, const unsigned int *in, unsigned int *out, unsigned int count)
 {
     unsigned int *device_in = NULL;
@@ -382,36 +383,51 @@ static int probe_run(void *kernel, const unsigned int *in, unsigned int *out, un
     status = (status == 0) ? (platform_device_crossed_into(device_in, in, in_bytes) ? 0 : 1) : status;
     void *arguments[] = {(void *)&device_in, (void *)&device_out, (void *)&count};
     const unsigned int blocks = (count + PROBE_THREADS - 1u) / PROBE_THREADS;
-    status = (status == 0) ? (platform_device_library_launched(kernel, blocks, PROBE_THREADS, 0u, arguments) ? 0 : 1)
-                           : status;
-    status = (status == 0) ? (platform_device_waited() ? 0 : 1) : status;
+    PlatformDeviceBounded bounded;
+    if ((status == 0) && !platform_device_bounded_launched(kernel, blocks, PROBE_THREADS, 0u, arguments, &bounded))
+    {
+        status = (bounded.status != 0) ? bounded.status : 1;
+    }
+    while ((status == 0) && !platform_device_bounded_reached(&bounded))
+    {
+        status = (bounded.status != PLATFORM_DEVICE_STATUS_NOT_READY) ? bounded.status : 0;
+        platform_paused(0ULL);
+    }
     status = (status == 0) ? (platform_device_crossed_out(out, device_out, out_bytes) ? 0 : 1) : status;
     platform_device_given(device_in, platform_place_g_program_owner);
     platform_device_given(device_out, platform_place_g_program_owner);
     return status;
 }
 
-// the error a question the device errored gave, then the error the next allocation gives: whether the context
-// survived the error
+// The status and the name of the error that a question gave the device. Then the error that the next take of a cell
+// gives, which shows whether the context lived past the error
 static int probe_error(int status)
 {
+    const char *name = NULL;
+    (void)platform_device_status_named(status, &name);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "error ");
-        mmgr_line_decimal_signed(output_line, (int)status);
+        mmgr_line_decimal_signed(output_line, (embed_i64)status);
         mmgr_line_put(output_line, " ");
-        mmgr_line_decimal_signed(output_line, (embed_i64)(status));
+        mmgr_line_put(output_line, (name != NULL) ? name : "unnamed");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
     void *after = NULL;
-    const int next = (platform_device_room_taken(4u, platform_place_g_program_owner, 1, (void **)&after) ? 0 : 1);
+    int next = 0;
+    const char *next_name = NULL;
+    if (!platform_device_room_taken(4u, platform_place_g_program_owner, 1, &after))
+    {
+        (void)platform_device_failure_read(&next, &next_name);
+    }
+    platform_device_given(after, platform_place_g_program_owner);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "after ");
-        mmgr_line_decimal_signed(output_line, (int)next);
+        mmgr_line_decimal_signed(output_line, (embed_i64)next);
         mmgr_line_put(output_line, " ");
-        mmgr_line_decimal_signed(output_line, (embed_i64)(next));
+        mmgr_line_put(output_line, (next_name != NULL) ? next_name : "none");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }

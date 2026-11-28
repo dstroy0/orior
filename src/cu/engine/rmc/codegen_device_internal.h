@@ -15,7 +15,6 @@
 
 int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right);
 #if (defined(__CUDACC__))
-#include <cuda_runtime.h>
 
 // the threads a block of the code generator's kernels runs
 #define CODEGEN_THREADS 256u

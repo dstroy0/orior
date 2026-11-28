@@ -9,8 +9,6 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "../../runtime/device_pool/device_pool.h"
 
-#include <cuda_runtime.h>
-
 #include <stdlib.h>
 
 #define SHIFT_AGREEMENT_BLOCK 256u

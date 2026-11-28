@@ -12,8 +12,6 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
 #include <stdlib.h>
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal

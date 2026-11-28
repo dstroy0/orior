@@ -172,10 +172,10 @@ int program_main(int count, char **arguments)
                         .ci = EMBED_FALSE) != NULL),
         "membership: every defined answer of every form agrees with the host's integers");
 
-    interface_ptx_error(&test, "address", "error 700 cudaErrorIllegalAddress",
+    interface_ptx_error(&test, "address", "error 700 CUDA_ERROR_ILLEGAL_ADDRESS",
                         "a load from address 16 errors as an illegal address (700)");
     interface_ptx_alive(&test, "an illegal address");
-    interface_ptx_error(&test, "misaligned", "error 716 cudaErrorMisalignedAddress",
+    interface_ptx_error(&test, "misaligned", "error 716 CUDA_ERROR_MISALIGNED_ADDRESS",
                         "a 32-bit load one byte in errors as a misaligned address (716)");
     interface_ptx_alive(&test, "a misaligned address");
     interface_ptx_error(&test, "trap", NULL, "trap errors with a CUDA error");

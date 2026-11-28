@@ -12,7 +12,6 @@
 // the host and the device share are the functions of the host alone. That part has no kernels and no calls that launch
 // them
 #if defined(__CUDACC__)
-#include <cuda_runtime.h>
 #define OBSIGNATIO_SHARED __host__ __device__
 #else
 #define OBSIGNATIO_SHARED

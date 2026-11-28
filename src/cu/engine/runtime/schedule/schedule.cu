@@ -8,8 +8,6 @@
 
 #include "../../engine.h"
 
-#include <cuda_runtime.h>
-
 const char *g_schedule_path = NULL;
 
 int schedule_program(const char *set, char *const *names, unsigned int count)

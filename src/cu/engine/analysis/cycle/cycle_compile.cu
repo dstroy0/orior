@@ -278,21 +278,12 @@ static int cycle_host_compiler_run(const char *source, const char *library, cons
 
 static void *cycle_host_library_open(const char *path)
 {
-#if defined(_WIN32)
-    // the program stores a module handle as a plain pointer beside the Linux one
-    return (void *)LoadLibraryA(path);
-#else
-    return dlopen(path, RTLD_NOW | RTLD_LOCAL);
-#endif
+    return platform_library_opened(path);
 }
 
 static void cycle_host_library_close(void *library)
 {
-#if defined(_WIN32)
-    FreeLibrary((HMODULE)library);
-#else
-    dlclose(library);
-#endif
+    platform_library_closed(library);
 }
 
 // the host program added to the table: 1, or 0 where the table holds CYCLE_HOST_PROGRAMS_MAX already
@@ -427,14 +418,9 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
     program.holders = 1ULL;
     if (program.library != NULL)
     {
-#if defined(_WIN32)
-        // the resident's and the grid setter's addresses are cast back to the functions the host prelude gives them
-        program.entry = (CycleHostEntry)GetProcAddress((HMODULE)program.library, "cycle_program");
-        program.grid = (CycleHostGrid)GetProcAddress((HMODULE)program.library, "cycle_host_grid");
-#else
-        program.entry = (CycleHostEntry)dlsym(program.library, "cycle_program");
-        program.grid = (CycleHostGrid)dlsym(program.library, "cycle_host_grid");
-#endif
+        // the addresses of the resident and the grid setter are the functions that the host prelude gives them
+        *(void **)&program.entry = platform_library_symbol(program.library, "cycle_program");
+        *(void **)&program.grid = platform_library_symbol(program.library, "cycle_host_grid");
     }
     // the source the process keeps to find the program by, in a movable cell
     program.source = cycle_kept(bytes, length);

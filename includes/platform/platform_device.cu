@@ -11,6 +11,7 @@
 // timer of the device, in nanoseconds. The place of a thread is its index in the grid
 #include "platform_device.h"
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_turnstile.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "memoria_operor/memoria_operor.h"
@@ -18,8 +19,6 @@
 
 #include "platform.h"
 #include "platform_places.h"
-
-#include <stdio.h>
 
 // The device copy of the owner table and its count, the device half of MMGR_OWNERS. Its places and its records come
 // from the list that platform_pool.c positions the host copy from. Both passes see the two objects, as the host pass
@@ -45,6 +44,22 @@ __device__ const size_t mmgr_owner_table_count_device = (size_t)platform_device_
 // temporary tier come off its top beside the bytes that the program declares, as they do on the host
 static __device__ uint8_t *s_device_storage;
 static __device__ unsigned long long s_device_storage_bytes;
+
+// The record of the note of the device (theory/crossing, Crossing/Note.lean), in the host memory that the device sees.
+// A thread of the device claims it with atomicOr of 1 on `claim`. The thread whose claim answers 0 writes `text`,
+// then stores 1 into `ready`. Each other thread adds 1 to `dropped`. The host writes the note out at its next wait,
+// and then stores 0 into each word
+#define PLATFORM_DEVICE_NOTE_TEXT 192u
+typedef struct
+{
+    embed_atomic_word claim;
+    embed_atomic_word ready;
+    embed_atomic_word dropped;
+    char text[PLATFORM_DEVICE_NOTE_TEXT];
+} PlatformDeviceNote;
+
+// the address on the device of the record of the note, which the storage kernel writes
+static __device__ PlatformDeviceNote *s_device_note;
 
 // The arrival word of the crossings. Each block of a crossing adds 1 to it after its spans (theory/crossing,
 // Crossing/Arrival.lean). The word only rises. Each crossing thus counts its blocks from the arrivals before it
@@ -79,11 +94,12 @@ static __device__ void platform_device_arrived(const PlatformDeviceArrival *arri
 }
 
 // One thread: the memory of the pool written where the device reads it, and the arrival
-__global__ void platform_device_storage_kernel(uint8_t *storage, unsigned long long bytes,
+__global__ void platform_device_storage_kernel(uint8_t *storage, unsigned long long bytes, PlatformDeviceNote *note,
                                                PlatformDeviceArrival arrival)
 {
     s_device_storage = storage;
     s_device_storage_bytes = bytes;
+    s_device_note = note;
     platform_device_arrived(&arrival);
 }
 
@@ -568,20 +584,56 @@ static void platform_device_refused(unsigned long long bytes, unsigned int place
     platform_terminal_write(1, text, (unsigned long long)length);
 }
 
+// The note of the device written out where a thread of the device wrote one (Crossing/Note.lean). The count of the
+// notes after it that found the record taken goes out with it. The words of the record then go back to 0, the claim
+// last
+static void platform_device_note_drained(void)
+{
+    if (s_stage == NULL)
+    {
+        return;
+    }
+    PlatformDeviceNote *const note =
+        (PlatformDeviceNote *)(void *)(s_stage + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES);
+    if (EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &note->ready) == (embed_word)0u)
+    {
+        return;
+    }
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = note->text, .cap = sizeof(note->text));
+    platform_terminal_write(1, note->text, (unsigned long long)length);
+    const embed_word dropped = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &note->dropped);
+    if (dropped != (embed_word)0u)
+    {
+        platform_device_noted("the device found the record of its note taken for ", (unsigned long long)dropped,
+                              " notes after it\n");
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = note->text, .bytes = sizeof(note->text), .val = 0);
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &note->dropped, (embed_word)0u);
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &note->ready, (embed_word)0u);
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &note->claim, (embed_word)0u);
+}
+
+// the error that the context of the device holds, read with no wait: 0, or the status of the driver for it
+static int platform_device_context_error(void);
+
+// the steps of a wait between two reads of the error of the context
+#define PLATFORM_DEVICE_WAIT_CHECK_STEPS 64u
+
 // The wait for the crossing of `epoch`: the done word read until it holds the epoch (crossing_read of
 // Crossing/Protocol.lean). A pause of the backoff comes between two reads. 1, or 0 where the wait passes its bound
-// first, which the call notes
+// first or the context holds an error, which the call notes
 static int platform_device_epoch_waited(unsigned long long epoch)
 {
     const unsigned long long bound_ns = (g_device_wait_ns != 0ULL) ? g_device_wait_ns : PLATFORM_DEVICE_WAIT_NS;
     embed_atomic_word *const done = platform_device_done_host();
     EmbedTurnstileBackoff backoff;
     EMBED_CALL(embed_turnstile_backoff_begin, EmbedTurnstileBackoffBeginCfg, &backoff);
-    for (;;)
+    for (unsigned int step = 1u;; step += 1u)
     {
         const embed_word found = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, done);
         if (found == (embed_word)epoch)
         {
+            platform_device_note_drained();
             return 1;
         }
         // Explicit cast takes the difference modulo the word, which is correct across a roll of the clock
@@ -592,9 +644,25 @@ static int platform_device_epoch_waited(unsigned long long epoch)
                                   "g_device_wait_ns\n");
             return 0;
         }
+        // a launch that faulted leaves its error in the context, and the done word then never comes
+        if (((step % PLATFORM_DEVICE_WAIT_CHECK_STEPS) == 0u) && (platform_device_context_error() != 0))
+        {
+            platform_device_noted("the context of the device holds the error ",
+                                  (unsigned long long)platform_device_context_error(),
+                                  " of a launch before the crossing\n");
+            return 0;
+        }
         EMBED_CALL(embed_turnstile_backoff_step, EmbedTurnstileBackoffStepCfg, done, found, 0u, &backoff, EMBED_FALSE);
     }
 }
+
+// The driver opened, and four calls through it. They read and set the stack of each thread, take the memory of the
+// pool, and map the staging region. The table of the driver below defines them
+static int platform_device_driver_opened(void);
+static int platform_device_stack_read(unsigned long long *bytes);
+static int platform_device_stack_set(unsigned long long bytes);
+static int platform_device_memory_taken(unsigned long long bytes, void **memory);
+static int platform_device_host_mapped(void *host, unsigned long long bytes, void **device);
 
 extern "C" int platform_device_storage_taken(void)
 {
@@ -612,13 +680,15 @@ extern "C" int platform_device_storage_taken(void)
     // The acquisition of the program from the system, one time for its life, as the host pool comes. The stack of each
     // device thread comes up to PLATFORM_DEVICE_STACK_BYTES first, as the CUDA guide of MMgr asks. Every kernel that
     // takes a cell then runs on it, the kernels of one thread among them
-    size_t stack = 0u;
-    const int stacked = (cudaDeviceGetLimit(&stack, cudaLimitStackSize) == cudaSuccess) &&
-                        ((stack >= PLATFORM_DEVICE_STACK_BYTES) ||
-                         (cudaDeviceSetLimit(cudaLimitStackSize, PLATFORM_DEVICE_STACK_BYTES) == cudaSuccess));
-    // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES. Explicit cast
-    // takes the count of bytes in memory, which a size_t counts
-    int taken = stacked && (cudaMalloc(&storage, (size_t)bytes) == cudaSuccess);
+    if (!platform_device_driver_opened())
+    {
+        return 0;
+    }
+    unsigned long long stack = 0ULL;
+    const int stacked = platform_device_stack_read(&stack) && ((stack >= PLATFORM_DEVICE_STACK_BYTES) ||
+                                                               platform_device_stack_set(PLATFORM_DEVICE_STACK_BYTES));
+    // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES
+    int taken = stacked && platform_device_memory_taken(bytes, &storage);
     if (!taken)
     {
         platform_device_noted("the device cannot meet a pool of ", bytes,
@@ -629,15 +699,15 @@ extern "C" int platform_device_storage_taken(void)
     s_device_pool_bytes = bytes;
     // The staging region: a cell of the host pool that the system maps for the device, whole pages from a page
     {
-        const unsigned long long stage_bytes = PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES;
+        // the record of the note of the device comes past the rounds
+        const unsigned long long stage_bytes =
+            PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES + (unsigned long long)sizeof(PlatformDeviceNote);
         s_stage_cell = platform_cell_taken(stage_bytes + PLATFORM_DEVICE_PAGE_BYTES, platform_place_g_program_owner, 0);
         // Explicit casts take the address of the cell as a word, and the word of the first page in it as an address
         const embed_word page = ((embed_word)s_stage_cell + (embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u)) &
                                 ~(embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u);
         s_stage = (unsigned char *)page;
-        taken = (s_stage_cell != NULL) &&
-                (cudaHostRegister(s_stage, (size_t)stage_bytes, cudaHostRegisterMapped) == cudaSuccess) &&
-                (cudaHostGetDevicePointer(&stage_device, s_stage, 0u) == cudaSuccess);
+        taken = (s_stage_cell != NULL) && platform_device_host_mapped(s_stage, stage_bytes, &stage_device);
     }
     if (!taken)
     {
@@ -651,7 +721,9 @@ extern "C" int platform_device_storage_taken(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stage, .bytes = PLATFORM_DEVICE_STAGE_HEAD, .val = 0);
     // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Protocol.lean delivers
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
-    platform_device_storage_kernel<<<1, 1>>>((uint8_t *)storage, bytes, arrival);
+    PlatformDeviceNote *const note_device =
+        (PlatformDeviceNote *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES);
+    platform_device_storage_kernel<<<1, 1>>>((uint8_t *)storage, bytes, note_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
     {
         return 0;
@@ -830,14 +902,13 @@ extern "C" int platform_device_grid_begun(unsigned int wanted, unsigned int thre
 
 extern "C" int platform_device_stack_given(void)
 {
-    size_t stack = 0u;
-    if (cudaDeviceGetLimit(&stack, cudaLimitStackSize) != cudaSuccess)
+    unsigned long long stack = 0ULL;
+    if (!platform_device_storage_taken() || !platform_device_driver_opened() || !platform_device_stack_read(&stack))
     {
         return 0;
     }
     return (stack <= PLATFORM_DEVICE_STACK_BYTES) ||
-           (platform_device_waited() &&
-            (cudaDeviceSetLimit(cudaLimitStackSize, PLATFORM_DEVICE_STACK_BYTES) == cudaSuccess));
+           (platform_device_waited() && platform_device_stack_set(PLATFORM_DEVICE_STACK_BYTES));
 }
 
 // The prefix sum of `count` words of the device at `in` into `out` (Crossing/Scan.lean). It takes at most
@@ -1070,6 +1141,11 @@ typedef struct
     int (*context_synchronize)(void);
     int (*stream_query)(void *);
     int (*error_name)(int, const char **);
+    int (*limit_get)(size_t *, int);
+    int (*limit_set)(int, size_t);
+    int (*memory_allocated)(unsigned long long *, size_t);
+    int (*host_registered)(void *, size_t, unsigned int);
+    int (*host_device_pointer)(unsigned long long *, void *, unsigned int);
 } PlatformDeviceDriver;
 
 // the attributes of the driver that the platform reads and sets, by their values in the interface of the driver
@@ -1081,6 +1157,8 @@ typedef struct
 #define PLATFORM_DEVICE_FUNCTION_CARVEOUT 9
 #define PLATFORM_DEVICE_CARVEOUT_SHARED_MOST 100
 #define PLATFORM_DEVICE_ATTRIBUTE_SHARED_OPTIN 97
+#define PLATFORM_DEVICE_LIMIT_STACK 0
+#define PLATFORM_DEVICE_HOST_MAPPED 2u
 
 // the driver, its device and 1 once both are open, and the primary context, which the runtime of the pool shares
 static PlatformDeviceDriver s_driver;
@@ -1096,16 +1174,12 @@ static void *platform_device_entry(void *library, const char *name)
     return platform_library_symbol(library, name);
 }
 
-// The driver opened by name, its entry points taken and the primary context of the device made current for the thread
-// that calls. 1, or 0 where the driver or an entry point is not there
-static int platform_device_driver(void)
+// The driver opened by name once, with its entry points taken. The call retains the primary context of the device
+// once, and makes it current for the thread that calls. 1, or 0 where the driver or an entry point is not there
+static int platform_device_driver_opened(void)
 {
     if (s_driver_open == 0)
     {
-        if (!platform_device_storage_taken())
-        {
-            return 0;
-        }
 #if defined(_WIN32)
         void *const library = platform_library_opened("nvcuda.dll");
 #else
@@ -1135,6 +1209,11 @@ static int platform_device_driver(void)
         *(void **)&s_driver.context_synchronize = platform_device_entry(library, "cuCtxSynchronize");
         *(void **)&s_driver.error_name = platform_device_entry(library, "cuGetErrorName");
         *(void **)&s_driver.stream_query = platform_device_entry(library, "cuStreamQuery");
+        *(void **)&s_driver.limit_get = platform_device_entry(library, "cuCtxGetLimit");
+        *(void **)&s_driver.limit_set = platform_device_entry(library, "cuCtxSetLimit");
+        *(void **)&s_driver.memory_allocated = platform_device_entry(library, "cuMemAlloc_v2");
+        *(void **)&s_driver.host_registered = platform_device_entry(library, "cuMemHostRegister_v2");
+        *(void **)&s_driver.host_device_pointer = platform_device_entry(library, "cuMemHostGetDevicePointer_v2");
         const int taken =
             (s_driver.init != NULL) && (s_driver.device_get != NULL) && (s_driver.context_retain != NULL) &&
             (s_driver.context_set != NULL) && (s_driver.module_load != NULL) && (s_driver.function_get != NULL) &&
@@ -1142,7 +1221,9 @@ static int platform_device_driver(void)
             (s_driver.function_attribute_set != NULL) && (s_driver.function_attribute_get != NULL) &&
             (s_driver.blocks_each != NULL) && (s_driver.device_attribute != NULL) && (s_driver.uuid != NULL) &&
             (s_driver.luid != NULL) && (s_driver.memory_total != NULL) && (s_driver.context_synchronize != NULL) &&
-            (s_driver.error_name != NULL) && (s_driver.stream_query != NULL);
+            (s_driver.error_name != NULL) && (s_driver.stream_query != NULL) && (s_driver.limit_get != NULL) &&
+            (s_driver.limit_set != NULL) && (s_driver.memory_allocated != NULL) && (s_driver.host_registered != NULL) &&
+            (s_driver.host_device_pointer != NULL);
         if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
             (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
         {
@@ -1152,6 +1233,53 @@ static int platform_device_driver(void)
         s_driver_open = 1;
     }
     return s_driver.context_set(s_driver_context) == 0;
+}
+
+// The pool of the device taken, then the primary context made current for the thread that calls. 1, or 0 where the
+// driver or the pool is not there
+static int platform_device_driver(void)
+{
+    return platform_device_storage_taken() && platform_device_driver_opened();
+}
+
+// The bytes of the stack of each thread of the device into `*bytes`. 1, or 0 where the driver refuses
+static int platform_device_stack_read(unsigned long long *bytes)
+{
+    size_t stack = 0u;
+    const int read = s_driver.limit_get(&stack, PLATFORM_DEVICE_LIMIT_STACK) == 0;
+    *bytes = read ? (unsigned long long)stack : 0ULL;
+    return read;
+}
+
+// The stack of each thread of the device set to `bytes`. 1, or 0 where the driver refuses
+static int platform_device_stack_set(unsigned long long bytes)
+{
+    // Explicit cast takes the bytes of a stack, which a size_t counts
+    return s_driver.limit_set(PLATFORM_DEVICE_LIMIT_STACK, (size_t)bytes) == 0;
+}
+
+// `bytes` of the memory of the device at `*memory`. 1, or 0 where the driver refuses
+static int platform_device_memory_taken(unsigned long long bytes, void **memory)
+{
+    unsigned long long address = 0ULL;
+    // Explicit casts take the count of bytes in memory, which a size_t counts. They take the address of the device as
+    // an address of the program, which the unified address space shares
+    const int taken = s_driver.memory_allocated(&address, (size_t)bytes) == 0;
+    *memory = taken ? (void *)address : NULL;
+    return taken;
+}
+
+// `bytes` of the host at `host` mapped for the device, and their address on the device at `*device`. 1, or 0 where
+// the driver refuses
+static int platform_device_host_mapped(void *host, unsigned long long bytes, void **device)
+{
+    unsigned long long address = 0ULL;
+    // Explicit casts take the count of bytes, which a size_t counts. They take the address of the device as an address
+    // of the program, which the unified address space shares
+    const int mapped = (s_driver.host_registered(host, (size_t)bytes, PLATFORM_DEVICE_HOST_MAPPED) == 0) &&
+                       (s_driver.host_device_pointer(&address, host, 0u) == 0);
+    *device = mapped ? (void *)address : NULL;
+    return mapped;
 }
 
 // The versions of the toolkit of the build, which name the libraries of its compiler and its linker
@@ -1341,16 +1469,33 @@ extern "C" unsigned long long platform_device_bounded_nanoseconds(void)
     return (stamps[1] >= stamps[0]) ? (stamps[1] - stamps[0]) : 0ULL;
 }
 
-extern "C" int platform_device_failure_named(const char **name)
+static int platform_device_context_error(void)
 {
-    *name = NULL;
     if (s_driver_open == 0)
     {
         return 0;
     }
-    // the context holds the error of a launch that faulted, which the wait for its end gives
-    const int status = (s_driver_status != 0) ? s_driver_status : s_driver.context_synchronize();
-    return (status != 0) && (s_driver.error_name(status, name) == 0);
+    const int status = s_driver.stream_query(NULL);
+    return (status != PLATFORM_DEVICE_STATUS_NOT_READY) ? status : 0;
+}
+
+extern "C" int platform_device_failure_read(int *status, const char **name)
+{
+    *name = NULL;
+    *status = 0;
+    if (s_driver_open == 0)
+    {
+        return 0;
+    }
+    // the context holds the error of a launch that faulted, which the stream gives with no wait
+    *status = (s_driver_status != 0) ? s_driver_status : platform_device_context_error();
+    return (*status != 0) && (s_driver.error_name(*status, name) == 0);
+}
+
+extern "C" int platform_device_failure_named(const char **name)
+{
+    int status = 0;
+    return platform_device_failure_read(&status, name);
 }
 
 extern "C" int platform_device_library_loaded(const void *image, void **library)
@@ -1631,8 +1776,19 @@ EMBED_HOST_DEVICE uint64_t mmgr_carcer_hw_clock_ns(void)
 // the device. It names both owners, and a reader then finds the give in the wrong place
 EMBED_HOST_DEVICE void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
-    EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[192];
-    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    PlatformDeviceNote *const note = s_device_note;
+    if (note == NULL)
+    {
+        return;
+    }
+    // the claim of the record (one_writer): the thread whose atomicOr answers 0 alone writes the note
+    if (EMBED_CALL(embed_atomic_word_fetch_or, EmbedAtomicWordFetchOrCfg, &note->claim, (embed_word)1u) !=
+        (embed_word)0u)
+    {
+        (void)EMBED_CALL(embed_atomic_word_fetch_add, EmbedAtomicWordFetchAddCfg, &note->dropped, (embed_word)1u);
+        return;
+    }
+    VerbaLinea line = mmgr_line_over(note->text, sizeof(note->text));
     mmgr_line_put(&line, "  platform: a cell of ");
     mmgr_line_decimal(&line, bytes, 1u);
     mmgr_line_put(&line, " bytes went back on the device as a cell of ");
@@ -1641,7 +1797,9 @@ EMBED_HOST_DEVICE void mmgr_carcer_hw_misnamed(const CellOwner *named, const Cel
     mmgr_line_put(&line, (cell_owner != NULL) ? cell_owner->name : "no owner");
     mmgr_line_ch(&line, '\n');
     (void)mmgr_line_finish(&line);
-    printf("%s", text);
+    // the text reaches the host before the word that marks it ready (H2 of Crossing/Protocol.lean)
+    __threadfence_system();
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &note->ready, (embed_word)1u);
 }
 
 #endif

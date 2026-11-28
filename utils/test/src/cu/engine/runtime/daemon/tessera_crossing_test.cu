@@ -11,8 +11,6 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/platform/platform_device.h"
 
-#include <cuda_runtime.h>
-
 // the values of the lattice, and the threads of each block of the job
 #define JOB_TEST_VALUES 100000u
 #define JOB_TEST_THREADS 256u

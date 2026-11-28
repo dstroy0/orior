@@ -9,8 +9,6 @@
 
 #include "../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define COMPRESSION_STATUS_CHECK(call_, evacaddr_, error_)                                                             \
     engine_status_check((int)(call_), ENGINE_MODULE_COMPRESSION, (unsigned int)__LINE__, (const void *)(evacaddr_),    \

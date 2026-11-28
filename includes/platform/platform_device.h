@@ -190,6 +190,10 @@ extern "C"
     // where the driver holds no error
     PLATFORM_DEVICE_EXPORT int platform_device_failure_named(const char **name);
 
+    // The status of the error of the driver into `*status` and its name into `*name`, as
+    // platform_device_failure_named gives it, with no wait. 1 with the name, or 0 where the driver holds no error
+    PLATFORM_DEVICE_EXPORT int platform_device_failure_read(int *status, const char **name);
+
     // The last status other than 0 that the driver gave a call of a library, or 0
     PLATFORM_DEVICE_EXPORT int platform_device_status_last(void);
 

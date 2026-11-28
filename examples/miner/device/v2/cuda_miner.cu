@@ -17,7 +17,6 @@
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/platform/platform_device.h"
 #include "cuda_miner.h"
-#include <device_launch_parameters.h>
 #include <stdio.h>
 
 /** @brief Rounds of the first block that no nonce can reach, hoisted onto the host. */

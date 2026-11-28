@@ -12,8 +12,8 @@ extern "C"
 
 #define DEVICE_POOL_ERROR (-1L)
 
-// every slice starts on 256 bytes, the alignment cudaMalloc gives its own allocations. Any kernel or cub workspace
-// reads a slice as it would read an allocation of its own
+// every slice starts on 256 bytes, the alignment that the driver gives the pool of the device. Any kernel reads a
+// slice as it would read a cell of its own
 #define DEVICE_POOL_SLICE_ALIGN 256ULL
 
 // the allocation page of the device. The driver maps allocations in whole pages, and small ones share a page. A pool

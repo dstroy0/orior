@@ -12,8 +12,6 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "sim.h"
 
-#include <cuda_runtime.h>
-
 #include "memoria_operor/memoria_operor.h"
 #include <stdio.h>
 

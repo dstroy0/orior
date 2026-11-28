@@ -10,8 +10,6 @@
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
 
-#include <cuda_runtime.h>
-
 #include <stdint.h>
 #include <stdlib.h>
 

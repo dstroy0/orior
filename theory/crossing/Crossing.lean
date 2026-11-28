@@ -13,6 +13,7 @@ import Crossing.Select
 import Crossing.Sort
 import Crossing.Reduce
 import Crossing.Fence
+import Crossing.Note
 
 /-!
 # The crossing of the host and the device
@@ -46,4 +47,6 @@ MMgr, which the cellblock theory of MMgr proves.
 - `Reduce`: the maximum in tiles, which equals the maximum of the words for any tile.
 - `Fence`: the bounded launch between two fences on one stream. The done word of the second fence gives the end of
   the launch, and the stamps of the fences bound its run.
+- `Note`: the record of the note of the device. Of the claims of the record from 0, exactly one answers 0, and that
+  thread alone writes the note.
 -/

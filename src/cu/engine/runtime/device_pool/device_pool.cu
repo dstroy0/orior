@@ -13,7 +13,7 @@ static_assert((DEVICE_POOL_PAGE_BYTES & (DEVICE_POOL_PAGE_BYTES - 1ULL)) == 0ULL
               "the page is a power of two, so rounding to it is a mask");
 
 static_assert(sizeof(size_t) >= sizeof(unsigned long long),
-              "cudaMalloc's size_t represents a pool's 64-bit byte count");
+              "the size_t of the driver represents the 64-bit count of bytes of a pool");
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define DEVICE_POOL_STATUS_CHECK(call_, evacaddr_, error_)                                                             \

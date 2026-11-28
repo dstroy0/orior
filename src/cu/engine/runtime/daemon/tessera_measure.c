@@ -15,7 +15,6 @@
 #include <pdhmsg.h>
 #include <windows.h>
 #else
-#include <dlfcn.h>
 #include <poll.h>
 #include <signal.h>
 #include <sys/syscall.h>
@@ -84,12 +83,7 @@ struct TesseraProcess
 
 static void *tessera_symbol(void *library, const char *name)
 {
-#if defined(_WIN32)
-    // the code converts a procedure address to a data pointer only to convert it back to its own type
-    return (void *)GetProcAddress((HMODULE)library, name);
-#else
-    return dlsym(library, name);
-#endif
+    return platform_library_symbol(library, name);
 }
 
 static void tessera_uuid_text(const unsigned char device[TESSERA_DEVICE_BYTES], char text[TESSERA_UUID_TEXT])
@@ -142,10 +136,9 @@ static int tessera_uuid_bytes(const char *text, unsigned char device[TESSERA_DEV
 unsigned int tessera_measure_devices(unsigned char (*devices)[TESSERA_DEVICE_BYTES], unsigned int capacity)
 {
 #if defined(_WIN32)
-    // the code stores the module handle as an opaque pointer, and converts it back where it uses it
-    void *const library = (void *)LoadLibraryA("nvml.dll");
+    void *const library = platform_library_opened("nvml.dll");
 #else
-    void *const library = dlopen("libnvidia-ml.so.1", RTLD_NOW);
+    void *const library = platform_library_opened("libnvidia-ml.so.1");
 #endif
     if (library == NULL)
     {
@@ -183,12 +176,7 @@ unsigned int tessera_measure_devices(unsigned char (*devices)[TESSERA_DEVICE_BYT
     {
         shutdown();
     }
-#if defined(_WIN32)
-    // the code converts the stored module handle back to the type that the load gave it
-    FreeLibrary((HMODULE)library);
-#else
-    dlclose(library);
-#endif
+    platform_library_closed(library);
     return found;
 }
 
@@ -234,10 +222,9 @@ TesseraMeasure *tessera_measure_open(const unsigned char device[TESSERA_DEVICE_B
     // under WSL NVML still reads the device whole, but each job's process reports its own bytes
     measure->reported = tessera_self_paravirtual();
 #if defined(_WIN32)
-    // the code stores the module handle as an opaque pointer, and converts it back where it uses it
-    measure->library = (void *)LoadLibraryA("nvml.dll");
+    measure->library = platform_library_opened("nvml.dll");
 #else
-    measure->library = dlopen("libnvidia-ml.so.1", RTLD_NOW);
+    measure->library = platform_library_opened("libnvidia-ml.so.1");
 #endif
     // the code converts each symbol back to the type that the library exports it with
     const TesseraNvmlInit init = (TesseraNvmlInit)tessera_symbol(measure->library, "nvmlInit_v2");
@@ -286,12 +273,7 @@ void tessera_measure_close(TesseraMeasure *measure)
     }
     if (measure->library != NULL)
     {
-#if defined(_WIN32)
-        // the code converts the stored module handle back to the type that the load gave it
-        FreeLibrary((HMODULE)measure->library);
-#else
-        dlclose(measure->library);
-#endif
+        platform_library_closed(measure->library);
     }
     platform_cell_released(measure, platform_place_g_program_owner);
 }

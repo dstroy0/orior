@@ -26,8 +26,6 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
 #include <stdlib.h>
 
 #define COHERENCE_TEST_LINE 8192ull

@@ -8,8 +8,6 @@
 #include "../../runtime/device_pool/device_pool.h"
 #include "max_tree.h"
 
-#include <cuda_runtime.h>
-
 #include <stdio.h>
 #include <stdlib.h>
 

@@ -8,12 +8,6 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-// a part with no CUDA toolchain builds the test as C++ and poses the host's questions alone: the vectors, the level
-// keys and the seal, and that a request for device memory errors
-#if defined(__CUDACC__)
-#include <cuda_runtime.h>
-#endif
-
 #include <stdio.h>
 #include <stdlib.h>
 

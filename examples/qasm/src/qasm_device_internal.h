@@ -13,8 +13,6 @@
 #include "../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../src/cu/engine/runtime/daemon/tessera.h"
 
-#include <cuda_runtime.h>
-
 #include <stdio.h>
 #include <stdlib.h>
 

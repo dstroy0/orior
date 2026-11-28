@@ -9,8 +9,6 @@
 #include "climb_machine.h"
 #include "spiral_table.h"
 
-#include <cuda_runtime.h>
-
 #include <stdlib.h>
 
 #define CLIMB_MACHINE_BLOCK 256u

@@ -167,7 +167,7 @@ examples/Salishan/4_measure/lexical_suffix_origins.py	9
 examples/Salishan/4_measure/record_stages.h	14
 examples/Salishan/4_measure/reduplication_glottalization.cu	8
 examples/Salishan/4_measure/reduplication_glottalization.py	4
-examples/Salishan/4_measure/subgrouping.cu	25
+examples/Salishan/4_measure/subgrouping.cu	24
 examples/Salishan/4_measure/subgrouping.py	14
 examples/any_corpus/1_represent/one_symbol_one_byte.py	19
 examples/any_corpus/2_partition/carrying_dimensions_through_one.py	7
@@ -1413,7 +1413,7 @@ utils/test/examples/c/cell_tracking/check_test.sh	3
 utils/test/examples/cu/cell_tracking/faces_test.cu	25
 utils/test/examples/cu/cell_tracking/hessian_test.cu	9
 utils/test/examples/cu/cell_tracking/peaks_test.cu	7
-utils/test/examples/cu/cell_tracking/sort_test.cu	41
+utils/test/examples/cu/cell_tracking/sort_test.cu	40
 utils/test/examples/python/cell_tracking/score_metric_test.py	4
 utils/test/harness.py	2
 utils/test/harness_build.py	20
@@ -1533,12 +1533,11 @@ utils/test/src/cu/engine/runtime/daemon/tessera_ledger_test_heap.c	4
 utils/test/src/cu/engine/runtime/daemon/tessera_measure_test.cu	2
 utils/test/src/cu/engine/runtime/daemon/tessera_run_test.sh	2
 utils/test/src/cu/engine/runtime/daemon/tessera_socket_probe.c	2
-utils/test/src/cu/engine/runtime/daemon/tessera_test.cu	6
+utils/test/src/cu/engine/runtime/daemon/tessera_test.cu	5
 utils/test/src/cu/engine/runtime/daemon/tessera_test.sh	1
 utils/test/src/cu/engine/runtime/device_pool/device_pool_test.cu	11
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.cu	3
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh	2
-utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_internal.h	1
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_properties.cu	2
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_streams.cu	2
 utils/test/src/cu/transpiler/lstar/interface/interface_probe.c	4

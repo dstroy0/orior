@@ -11,8 +11,6 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "../max_tree/max_tree.h"
 
-#include <cuda_runtime.h>
-
 #include <stdio.h>
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal

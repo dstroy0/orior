@@ -10,8 +10,6 @@
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../runtime/daemon/tessera_job.h"
 
-#include <cuda_runtime.h>
-
 #include <stdio.h>
 #include <stdlib.h>
 

@@ -40,8 +40,6 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -8,8 +8,6 @@
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
-#else
-#include <dlfcn.h>
 #endif
 
 #define TESSERA_SELF_ADAPTERS 16u
@@ -84,16 +82,17 @@ int tessera_self_measure(unsigned long long luid, unsigned long long *used)
 #else
     // the dedicated bytes of this process on the adapter: the adapter whose LUID the caller gives, or the only adapter
     // there is
-    void *library = dlopen("libdxcore.so", RTLD_NOW);
-    library = (library != NULL) ? library : dlopen("/usr/lib/wsl/lib/libdxcore.so", RTLD_NOW);
+    void *library = platform_library_opened("libdxcore.so");
+    library = (library != NULL) ? library : platform_library_opened("/usr/lib/wsl/lib/libdxcore.so");
     if (library == NULL)
     {
         return 0;
     }
-    // the call converts each symbol back to the type that it had when the library exported it
-    const TesseraKmtEnumerate enumerate = (TesseraKmtEnumerate)dlsym(library, "D3DKMTEnumAdapters2");
-    // the call converts each symbol back to the type that it had when the library exported it
-    const TesseraKmtQuery query = (TesseraKmtQuery)dlsym(library, "D3DKMTQueryVideoMemoryInfo");
+    // the address of each symbol is the function that the library exports under that name
+    TesseraKmtEnumerate enumerate = NULL;
+    TesseraKmtQuery query = NULL;
+    *(void **)&enumerate = platform_library_symbol(library, "D3DKMTEnumAdapters2");
+    *(void **)&query = platform_library_symbol(library, "D3DKMTQueryVideoMemoryInfo");
     TesseraKmtAdapter adapters[TESSERA_SELF_ADAPTERS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = adapters, .bytes = sizeof(adapters), .val = 0);
     TesseraKmtAdapters listed = {TESSERA_SELF_ADAPTERS, adapters};
@@ -119,7 +118,7 @@ int tessera_self_measure(unsigned long long luid, unsigned long long *used)
         ok = query(&memory) == 0;
         *used = ok ? memory.usage : 0ULL;
     }
-    dlclose(library);
+    platform_library_closed(library);
     return ok;
 #endif
 }

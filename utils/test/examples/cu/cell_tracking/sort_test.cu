@@ -30,8 +30,6 @@
 #include "sim.h"
 #include "sort.h"
 
-#include <cuda_runtime.h>
-
 #include "memoria_operor/memoria_operor.h"
 #include <stdio.h>
 #include <stdlib.h>
