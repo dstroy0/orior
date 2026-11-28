@@ -701,7 +701,7 @@ ui/cli/src/builds/compile_db_gather.c	13
 ui/cli/src/builds/compile_db_internal.h	22
 ui/cli/src/builds/compile_db_look.c	6
 ui/cli/src/builds/compile_db_program.c	4
-ui/cli/src/builds/gradle.c	10
+ui/cli/src/builds/gradle.c	3
 ui/cli/src/builds/gradle_build.c	3
 ui/cli/src/builds/gradle_check.c	5
 ui/cli/src/builds/gradle_complete.c	4
@@ -715,7 +715,6 @@ ui/cli/src/builds/maven_internal.h	24
 ui/cli/src/builds/maven_model.c	12
 ui/cli/src/builds/maven_model_text.c	1
 ui/cli/src/builds/maven_schema.c	2
-ui/cli/src/builds/maven_set.c	6
 ui/cli/src/builds/maven_settings.c	3
 ui/cli/src/builds/maven_xml.c	10
 ui/cli/src/builds/scons.c	3
@@ -723,12 +722,11 @@ ui/cli/src/builds/scons_check.c	3
 ui/cli/src/builds/scons_internal.h	6
 ui/cli/src/builds/scons_names.c	7
 ui/cli/src/builds/version_catalog_aliases.c	4
-ui/cli/src/builds/version_catalog_cells.c	10
+ui/cli/src/builds/version_catalog_cells.c	2
 ui/cli/src/builds/version_catalog_check.c	6
 ui/cli/src/builds/version_catalog_complete.c	2
 ui/cli/src/builds/version_catalog_entries.c	6
 ui/cli/src/builds/version_catalog_internal.h	19
-ui/cli/src/builds/version_catalog_read.c	10
 ui/cli/src/bundle/plugins_bundle.c	16
 ui/cli/src/code/crumbs.c	2
 ui/cli/src/code/diff_view.c	3
@@ -834,7 +832,6 @@ ui/cli/src/command_line/command_line_run.c	11
 ui/cli/src/command_line/command_line_search.c	1
 ui/cli/src/command_line/command_line_toolchains.c	4
 ui/cli/src/command_line/command_line_tools.c	1
-ui/cli/src/command_line/command_line_window.c	5
 ui/cli/src/command_line/commands.c	30
 ui/cli/src/command_line/commands.h	34
 ui/cli/src/command_line/file_writing.c	6
@@ -1264,7 +1261,6 @@ ui/cli/src/text/json_tree.c	3
 ui/cli/src/text/json_tree.h	39
 ui/cli/src/text/json_tree_write.c	8
 ui/cli/src/text/keyed.c	6
-ui/cli/src/text/measured.c	7
 ui/cli/src/text/measured.h	3
 ui/cli/src/text/patterns.c	10
 ui/cli/src/text/patterns.h	16
@@ -1272,7 +1268,6 @@ ui/cli/src/text/regexp_cells.c	1
 ui/cli/src/text/reply.c	1
 ui/cli/src/text/reply.h	9
 ui/cli/src/text/sift.c	6
-ui/cli/src/text/sift.h	8
 ui/cli/src/text/sort.c	8
 ui/cli/src/text/sort.h	1
 ui/cli/src/text/text.c	22
@@ -1289,7 +1284,6 @@ ui/cli/src/toolchains/envs.h	10
 ui/cli/src/toolchains/envs_found.c	9
 ui/cli/src/toolchains/envs_internal.h	2
 ui/cli/src/toolchains/envs_resolve.c	3
-ui/cli/src/toolchains/format.h	9
 ui/cli/src/toolchains/format_internal.h	8
 ui/cli/src/toolchains/toolchains.c	9
 ui/cli/src/toolchains/toolchains.h	50
@@ -1307,11 +1301,9 @@ ui/gui/src/comms.h	3
 ui/gui/src/crumbs.c	3
 ui/gui/src/crumbs.h	6
 ui/gui/src/debug.c	7
-ui/gui/src/debug.h	5
 ui/gui/src/diffview.c	12
 ui/gui/src/diffview.h	7
 ui/gui/src/dots.c	1
-ui/gui/src/dots.h	4
 ui/gui/src/editor.c	33
 ui/gui/src/editor.h	1
 ui/gui/src/explorer.c	1
@@ -1319,7 +1311,6 @@ ui/gui/src/explorer.h	8
 ui/gui/src/faces.c	6
 ui/gui/src/faces.h	1
 ui/gui/src/git.c	6
-ui/gui/src/git.h	6
 ui/gui/src/gutter.c	1
 ui/gui/src/gutter.h	5
 ui/gui/src/hover.h	4

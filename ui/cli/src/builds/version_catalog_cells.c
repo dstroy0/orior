@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// version_catalog_cells.c: the cells a catalog read is allocated in, each counted from its text before it is read. A
-// section starts at a `[`, a field at its `=` and a string of a list between two quotes, so each part is a cell of as
-// many as those bytes make, up to its max. What prevented a catalog from reading is at max four a line and one more a
-// `{` and a
-// `,`. Each text the reader stores is bytes of the catalog's own, none stored twice, or a message of its own naming a
-// key, so its texts take the catalog's bytes, a message's for each error and a terminator each. A key or a string is
-// closed on its line, so the longest line contains it
+// version_catalog_cells.c: the cells that a catalog read takes, each counted from its text before the read. A section
+// starts at a `[`, a field at its `=`, and a string of a list between two quotes. Thus each part is a cell of as many
+// as those bytes make, up to its max. The errors of a catalog's read are at max four a line, and one more for each `{`
+// and each `,`.
+//
+// Each text that the reader stores is bytes of the catalog's own, none stored twice, or a message of its own that names
+// a key. Thus its texts take the catalog's bytes, a message's for each error, and a terminator each. A key or a string
+// closes on its line. Thus the longest line contains it.
 #include "version_catalog_internal.h"
 
 typedef struct

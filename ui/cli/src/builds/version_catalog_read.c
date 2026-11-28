@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// version_catalog_read.c: a version catalog read: each `[section]` and the entries under it, a key, bare or quoted,
-// its parts joined by dots, `=` and a value, one entry a line, comments and blank lines passed; and what prevented it
-// from reading, each with its span. A line whose entry could not be read is passed whole, and the line after it read as
-// its own. Parts of the catalog past what its storage contains are not stored, and it is marked full
+// version_catalog_read.c: a version catalog read. It holds each `[section]` and the entries under it: a key, bare or
+// quoted, its parts joined by dots, `=` and a value, one entry a line. It passes over comments and blank lines. It also
+// holds the errors of the read, each with its span.
+//
+// The call passes over a line whose entry it could not read, and reads the line after it as its own. It does not store
+// parts of the catalog past what its storage holds, and marks the catalog full.
 #include "../text/text.h"
 #include "version_catalog_internal.h"
 
@@ -163,8 +165,8 @@ EMBED_INLINE void read_remainder_of_line(const VersionCatalogReadCtx *args)
     read_skip_line(args);
 }
 
-// a string in `quote`s, its text written into `out` and the span inside its quotes into `from` and `to`: 1, or 0 where
-// it is not closed on its line
+// a string in `quote`s, with its text written into `out`, and the span inside its quotes into `from` and `to`. 1, or 0
+// where it does not close on its line
 EMBED_INLINE int read_string(const VersionCatalogReadCtx *args)
 {
     unsigned long long *from = args->from_pointer;
@@ -285,7 +287,7 @@ EMBED_INLINE void read_link(const VersionCatalogReadCtx *args)
     *count += 1u;
 }
 
-// a table of fields read into the field at `field`: 1, or 0 where a field of it could not be read
+// a table of fields read into the field at `field`. 1, or 0 where the call could not read a field of it
 static int read_table(const VersionCatalogReadCtx *args)
 {
     args->read->at += 1u;
@@ -321,7 +323,7 @@ static int read_table(const VersionCatalogReadCtx *args)
     }
 }
 
-// a list of strings read into the field at `field`: 1, or 0 where a string of it is not closed
+// a list of strings read into the field at `field`. 1, or 0 where a string of it does not close
 EMBED_INLINE int read_list(const VersionCatalogReadCtx *args)
 {
     CliVersionsParsed *const parsed = &g_cli_versions;
@@ -378,7 +380,7 @@ EMBED_INLINE int read_list(const VersionCatalogReadCtx *args)
     }
 }
 
-// a value read into the field at `field`: 1, or 0 where none could be read
+// a value read into the field at `field`. 1, or 0 where the call could read none
 static int read_value(const VersionCatalogReadCtx *args)
 {
     if (args->read->at >= args->read->size)
@@ -423,7 +425,7 @@ static int read_value(const VersionCatalogReadCtx *args)
     return 1;
 }
 
-// a key, `=`, and a value: the field's place, CLI_VERSIONS_NONE where it could not be read
+// a key, `=`, and a value: the field's place, CLI_VERSIONS_NONE where the call could not read it
 static unsigned int read_field(const VersionCatalogReadCtx *args)
 {
     CliVersionsParsed *const parsed = &g_cli_versions;

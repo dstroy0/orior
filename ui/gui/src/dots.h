@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // dots.h: the state dots that the overseer's records give, drawn on the head of the panel at the work's foot. A record
-// that starts or is up has the green of statusDot.up, one that stops or has link errors the yellow of
-// statusDot.stopping, and one in error or failed the red of statusDot.failed. Starting, stopping and error blink: the
-// dot shows for half of each blink (dots.c)
+// that starts or is up has the green of `statusDot.up`. One that stops or has link errors has the yellow of
+// `statusDot.stopping`. One in error or failed has the red of `statusDot.failed`. The start, stop and error states
+// blink, and the dot shows for half of each blink (dots.c).
 #ifndef GUI_WINDOW_DOTS_H
 #define GUI_WINDOW_DOTS_H
 #include "../../../includes/raster/raster.h"

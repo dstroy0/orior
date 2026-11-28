@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_window.c: the command line of the window's program and the tree the window opens on: the command line
-// run first and the window it leaves to open recorded, the machine's own programs reached from inside a sandbox, every
-// process the window starts contained under it, the tree found, the interface opened and the tree watched, and the
-// servers, sessions and processes ended as the window ends. A batch the watch takes is noted among the tree's runs,
-// walked into the tree's branches and passed to the servers on the watch's own thread, which takes the next batch once
-// they are done. A file git leaves out, as a build's output is, is displayed in the tree and not checked
+// command_line_window.c: the command line of the window's program, and the tree that the window opens on. The command
+// line runs first, and the call records the window that it leaves to open. The machine's own programs are in reach from
+// inside a sandbox. Every process that the window starts stays under it. The call finds the tree, opens the interface,
+// and watches the tree. It ends the servers, sessions and processes as the window ends.
+//
+// The call notes a batch that the watch takes among the tree's runs, and walks it into the tree's branches. It passes
+// it to the servers on the watch's own thread, which takes the next batch once they finish. A file that git leaves out,
+// as it does a build's output, shows in the tree, and the check passes over it.
 #include "../text/sort.h"
 #include "command_line.h"
 
