@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pg_internal.h: what the PostgreSQL sources share: a connection's place, its socket, what is read off it, and what
-// the server reported of itself and noted
+// pg_internal.h: what the PostgreSQL sources share. That is a connection's place, its socket, and what the call reads
+// off it. Also what the server reported of itself, and what it noted
 #ifndef PG_INTERNAL_H
 #define PG_INTERNAL_H
 #include "embed_dispatch_layout.h"
@@ -14,9 +14,9 @@ typedef struct CliPgCtx CliPgCtx;
 typedef struct CliPgTypeCtx CliPgTypeCtx;
 typedef struct CliPgBodyCtx CliPgBodyCtx;
 
-// the max connections at once; the bytes read off the socket at a time; the max bytes of one message's body; the
-// parameters the server reports of itself recorded, and the bytes of each; and the notices of one statement recorded,
-// and the bytes of each
+// the max connections at once, and the bytes that the call reads off the socket at a time. Also the max bytes of one
+// message's body. Then the parameters that the server reports of itself, and the bytes of each. Last, the notices of
+// one statement, and the bytes of each
 #define CLI_PG_LINKS 8u
 #define CLI_PG_READ (1u << 16u)
 #define CLI_PG_MESSAGE (1u << 22u)
@@ -49,21 +49,23 @@ struct CliPg
     CliDbValue row[CLI_DB_COLUMNS];
 };
 
-// a message read off the connection, its type into `type` and its body into the connection's capacity: 1, or 0 with the
-// failure given; a message of `type` sent, `count` parts of its body, each `sizes` bytes of `parts`: 1, or 0 with the
-// failure given; what a server reported went wrong read from a message's body; a parameter the server reported
-// recorded; and a notice it gave recorded as the reader reads a failure (pg.c)
+// a message read off the connection, its type into `type` and its body into the connection's capacity. 1, or 0 with the
+// failure given (pg.c)
 int cli_pg_message(const CliPgTypeCtx *args);
+// a message of `type` sent, `count` parts of its body, each `sizes` bytes of `parts`. 1, or 0 with the failure given
 int cli_pg_send(const CliPgFailureTypeCtx *args);
+// what a server reported that went wrong, read from a message's body
 void cli_pg_failure_get(const CliPgCtx *args);
+// a parameter that the server reported, recorded
 void cli_pg_parameter_store(const CliPgBodyCtx *args);
+// a notice that the server gave, recorded as the reader reads a failure
 void cli_pg_notice_store(const CliPgFailurePasswordCtx *args);
 
-// the capacity one sign-in's texts are made in
+// the capacity that the call makes one sign-in's texts in
 #define CLI_PG_SIGN_TEXT 1024u
 
-// the client's final message of SCRAM-SHA-256, and the server's signature it must answer with, base64, each into what
-// sized for CLI_PG_SIGN_TEXT: 1, or 0 with the failure given (pg_sign.c)
+// the client's final message of SCRAM-SHA-256, and the server's signature that it must answer with, in base64. Each
+// goes into a capacity sized for CLI_PG_SIGN_TEXT. 1, or 0 with the failure given (pg_sign.c)
 int cli_pg_scram_final(const CliPgFailureCtx *args);
 
 // the startup and sign-in, as the server requires: 1, or 0 with the failure given (pg_sign.c)

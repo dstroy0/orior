@@ -1,11 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// containers.h: the machine's containers, as docker and kubectl report: Docker's containers, each with the Compose
-// project and service it belongs to where it belongs to one, started, stopped and restarted, its logs read and a
-// command run in it; and a Kubernetes cluster's pods, each with its containers, their logs read. A list that cannot be
-// read reports why in place of its items, as docker's engine not running or kubectl naming no cluster.
-//
-// ORIOR_DOCKER and ORIOR_KUBECTL name other programs, with words of their own before docker's and kubectl's
+// containers.h: the machine's Docker containers, through docker: a container started, stopped or restarted, its logs
+// read, and a command run in it. ORIOR_DOCKER names another program, with words of its own before docker's
 // (containers.c)
 #ifndef CONTAINERS_H
 #define CONTAINERS_H
@@ -16,16 +12,16 @@ typedef struct CliContainersOutCfg CliContainersOutCfg;
 typedef struct CliContainersOutLineCfg CliContainersOutLineCfg;
 typedef struct CliContainersCfg CliContainersCfg;
 
-// how many lines of a container's or a pod's log are read, its last
+// how many lines of a container's log the call reads, its last
 #define CLI_LOG_LINES 500u
 
-// every container docker knows, running or not, written as `{"items": [{"id", "name", "image", "state", "status",
-// "project", "service", "ports"}], "problem"}`, by project, service and name; the container `name` started, stopped or
-// restarted, as `act` specifies; the last CLI_LOG_LINES lines the container `name` wrote, its output and its errors as
-// they came, written as a JSON string; and `line` run in the container `name` by its shell, what it wrote, its errors
-// after and its exit code where it is not 0, written as a JSON string. Each of the last three 1, or 0 with why given
+// the container `name` started, stopped or restarted, as `act` specifies. 1, or 0 with why given
 int cli_containers_act(const CliContainersCfg *args);
+// the last CLI_LOG_LINES lines that the container `name` wrote, its output and its errors as they came, written as a
+// JSON string. 1, or 0 with why given
 int cli_containers_logs(const CliContainersOutLineCfg *args);
+// `line` run in the container `name` by its shell. What it wrote goes as a JSON string, with its errors after, and its
+// exit code where it is not 0. 1, or 0 with why given
 int cli_containers_run_in(const CliContainersOutLineCfg *args);
 
 struct CliContainersOutCfg

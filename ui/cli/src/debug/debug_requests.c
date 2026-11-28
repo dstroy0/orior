@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_requests.c: what a session is queried about its stopped program: the exceptions it stops on and the one it
-// stopped on, its threads and their stacks, the scopes and variables of a frame, what an expression comes to, a
-// recorded run's history of a name and a step gone to, and the memory and the instructions at an address
+// debug_requests.c: what a session asks about its stopped program. That is the exceptions that it stops on, and the one
+// that it stopped on. Also its threads and their stacks, the scopes and variables of a frame, and what an expression
+// comes to. Then a recorded run's history of a name, and a step gone to. Last, the memory and the instructions at an
+// address
 #include "../command_line/callback_cfg.h"
 #include "debug_internal.h"
 
@@ -116,7 +117,7 @@ EMBED_INLINE void requests_line(const DebugRequestsCtx *args)
     mmgr_line_decimal(args->out, ((line > 0ULL) ? line - 1ULL : 0ULL) & 0xffffffffULL, 1u);
 }
 
-// a path written by `named`, or as it came where none is given
+// a path written by `named`, or as it came where the caller gives none
 EMBED_INLINE void requests_path(const DebugRequestsCtx *args)
 {
     VerbaLinea *out = args->out;
@@ -130,7 +131,7 @@ EMBED_INLINE void requests_path(const DebugRequestsCtx *args)
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}));
 }
 
-// a variable an adapter wrote, its name `name` where that is given
+// a variable that an adapter wrote, its name `name` where the caller gives that
 EMBED_INLINE void requests_variable(const DebugRequestsCtx *args)
 {
     const CliJson *json = args->json;
@@ -441,7 +442,7 @@ int cli_debug_evaluate(const CliDebugOutErrMsgCfg *args)
     {
         return 0;
     }
-    // with no frame chosen the frame is left out, which an adapter takes as its global scope
+    // with no frame chosen, the call leaves out the frame, which an adapter takes as its global scope
     mmgr_line_put(&answer->args.line, "{\"expression\":");
     EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &answer->args.line,
                .text_bytes = (const unsigned char *)args->expression,

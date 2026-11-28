@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_start.h: a session's start as it is planned and then carried out: what it debugs and by which adapter, and the
-// request it is started with (debug_start.c, debug_launch.c)
+// debug_start.h: a session's start, as the call plans it and then carries it out. That is what it debugs and by which
+// adapter, and the request that it starts with (debug_start.c, debug_launch.c)
 #ifndef DEBUG_START_H
 #define DEBUG_START_H
 #include "debug_internal.h"
@@ -9,11 +9,13 @@
 
 typedef struct CliDebugStartCfg CliDebugStartCfg;
 
-// A session's plan: the type of its start, the test it runs, its language, whether it is a recorded run, the program a
-// CMake or Meson build makes from its file, the adapter's spec in the session's start capacity, the toolchain's name
-// and id, and the adapter's program; the request, launch or attach, its arguments in the start capacity, the session's
-// name, the session that started it; and the address of a debugger already listening, and whether ending the session
-// ends the program there
+// A session's plan: the type of its start, the test that it runs, its language, and whether it is a recorded run. Also
+// the program that a CMake or Meson build makes from its file, and the adapter's spec in the session's start capacity.
+// Then the toolchain's name and id, and the adapter's program.
+//
+// The request, launch or attach, and its arguments in the start capacity. The session's name, and the session that
+// started it. Also the address of a debugger that listens already, and whether the end of the session ends the program
+// there
 typedef struct
 {
     char type[16];

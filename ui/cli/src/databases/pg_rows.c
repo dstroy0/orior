@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pg_rows.c: a PostgreSQL statement started by the simple query protocol and its rows read a page at a time, the
-// rest left to wait in the server; what the server reported and noted read back; and a statement stopped by a cancel
+// pg_rows.c: a PostgreSQL statement started by the simple query protocol, and its rows read a page at a time. The rest
+// waits in the server. Also what the server reported and noted, read back. Last, a statement stopped by a cancel
 // request on a connection of its own
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -97,7 +97,7 @@ EMBED_INLINE void rows_columns(const PgRowsCtx *args)
     }
 }
 
-// a DataRow's values, each pointing into the message, into the connection's row: their count
+// a DataRow's values, each one a pointer into the message, into the connection's row. Their count
 EMBED_INLINE unsigned int rows_row(const PgRowsCtx *args)
 {
     const unsigned char *const body = args->pg->message;
@@ -248,7 +248,7 @@ int cli_pg_rows(const CliPgFailureCfg *args)
         *done = 1;
         return 1;
     }
-    // once the tag has come the rows are read on to the ReadyForQuery that follows it
+    // once the tag came, the call reads the rows on to the ReadyForQuery that follows it
     while ((read < args->count) || has_tag)
     {
         unsigned char type = 0u;
@@ -321,7 +321,7 @@ int cli_pg_rows(const CliPgFailureCfg *args)
     return 1;
 }
 
-// a row passed over, as finishing reads it
+// a row passed over, as `cli_pg_finish` reads it
 static int rows_pass(const CliDbRowCfg *args)
 {
     (void)args;

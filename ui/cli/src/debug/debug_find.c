@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_find.c: the adapter a language is debugged by, the first toolchain found of those that have one for it, and a
-// program built for debugging: by the CMake or Meson build that makes it, or by the `builds` of the toolchain that
-// builds its language, into build/debug/
+// debug_find.c: the adapter that debugs a language, from the first toolchain found of those that have one for it. Also
+// a program built for debugging, into build/debug/. The CMake or Meson build that makes it builds it, or the `builds`
+// of the toolchain of its language
 #include "../command_line/pool.h"
 #include "../programs/executables.h"
 #include "../toolchains/toolchains.h"
@@ -14,7 +14,7 @@
 #define CLI_DEBUG_NAMED 64u
 #define CLI_DEBUG_TAIL 12u
 
-// The PATH's folders, a cell of a search's, a tool found, and the lock they and a search's toolchains are guarded by
+// The PATH's folders, a cell of a search's, and a tool found. Also the lock that guards them and a search's toolchains
 static char (*s_folders)[CLI_PATH_MAX_LEN];
 static CliFound s_found;
 
@@ -333,8 +333,8 @@ int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
     return 1;
 }
 
-// the extension of the file `path` names, lowercase, into `out`, sized for CLI_NAME_MAX_LEN, empty where it has
-// none; and its name without its extension into `stem`, sized for CLI_PATH_MAX_LEN
+// the extension that the file `path` names, lowercase, into `out`, sized for CLI_NAME_MAX_LEN. It is empty where the
+// file has none. Also its name without its extension into `stem`, sized for CLI_PATH_MAX_LEN
 EMBED_INLINE void find_name_parts(const DebugFindCtx *args)
 {
     char *out = args->out_capacity;
@@ -357,9 +357,9 @@ EMBED_INLINE void find_name_parts(const DebugFindCtx *args)
     mmgr_line_finish(&stem_line);
 }
 
-// the words of the build of the toolchain `named` found, at `program`, filled in: the file's path, the program it
-// makes and the toolchain's program, and each other "{name}" the toolchain's program of that name in its folder, put
-// into `words`: 1, or 0 with why given
+// the words of the build of the found toolchain `named`, at `program`, filled in, put into `words`. That is the file's
+// path, the program that it makes, and the toolchain's program. Each other "{name}" is the toolchain's program of that
+// name in its folder. 1, or 0 with why given
 EMBED_INLINE int find_build_words(const DebugFindCtx *args)
 {
     const CliJson *json = args->json;

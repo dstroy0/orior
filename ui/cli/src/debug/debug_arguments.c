@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_arguments.c: what the requests to an adapter are made of and read by: numbers, truths and texts read from a
-// tree, the files a session takes, bytes from base64, a launch's arguments with their names filled in, the arguments
-// that set stepping, and breakpoints as the protocol writes them
+// debug_arguments.c: what the requests to an adapter consist of, and what reads them. That is numbers, truths and texts
+// read from a tree, and the files that a session takes. Also bytes from base64, and a launch's arguments with their
+// names filled in. Last, the arguments that set how the program steps, and breakpoints as the protocol writes them
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
 
-// the longest pattern a breakpoint's path is matched by
+// the longest pattern that a breakpoint's path matches
 #define CLI_DEBUG_FILLED (1u << 16u)
 
-// the spaces a text is trimmed of
+// the spaces that the call trims off a text
 static const char s_spaces[] = " \t\n\r\f\v";
 
 int cli_debug_sign(const CliDebugJsonNodeCtx *args)
@@ -205,9 +205,9 @@ EMBED_INLINE unsigned long long arguments_marks_counted(const DebugArgumentsCtx 
     return count;
 }
 
-// a string filled in: each "{name}" of `names` replaced by its `withs`, one name after another, each pass into a cell
-// of the temporary tier sized to its text: the filled text, `size` bytes, in a cell the caller gives back; or NULL
-// where the cells cannot hold a pass
+// a string filled in: each "{name}" of `names` replaced by its `withs`, one name after another. Each pass goes into a
+// cell of the temporary tier, with the size of its text. The filled text, `size` bytes, in a cell that the caller gives
+// back. Or NULL where the cells cannot hold a pass
 EMBED_INLINE char *arguments_string_fill(const DebugArgumentsCtx *args)
 {
     unsigned long long *size = args->size;
