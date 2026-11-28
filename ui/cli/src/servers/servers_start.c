@@ -1,12 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_start.c: a server found and started: the toolchain whose `server` serves a language; the server of a tree
-// started where it is not running, at the tree's top, every server stopped where another tree is served; clangd started
-// again, given back its files, where the build's database changed; one that ended started again and given back its
-// files, unless it ended RESTARTS times of late, when it is left stopped and why is reported; and one that cannot be
-// found or does not start not tried again until the tree changes. A server that checks its projects as a whole is given
-// each project the tree contains; the options of a tree whose own code is disabled, or whose code runs, are added to
-// its own
+// servers_start.c: a server found and started. The toolchain whose `server` serves a language gives it. The call starts
+// the server of a tree where it does not run, at the tree's top. It stops every server where the servers serve another
+// tree.
+//
+// The call starts clangd again where the build's database changed, and gives it back its files. It starts again a
+// server that ended, and gives it back its files. Where it ended RESTARTS times of late, the call leaves it stopped,
+// and reports why. It does not try again a server that it cannot find or that does not start, until the tree changes.
+//
+// The call gives a server that checks its projects as a whole each project that the tree contains. It adds to its own
+// options the options of a tree whose own code is off, or whose code runs.
 #include "../builds/compile_db.h"
 #include "../command_line/callback_cfg.h"
 #include "../machine/overseer.h"
@@ -17,7 +20,7 @@
 
 CliServersState g_cli_servers = {0};
 
-// the files a server that ended or is started again had open, to be given back to the one started after it
+// the files that a server had open when it ended or started again, for the one started after it
 static CliKeyed s_reopen;
 
 // the manifest read, under its own lock
@@ -263,7 +266,7 @@ int cli_servers_slicing(const CliServersCtx *args)
     return slicing;
 }
 
-// a file a server had open retained to be given back to the one started after it
+// a file that a server had open, kept for the one started after it
 static void start_reopen_store(const CliEachPathTextLengthCfg *args)
 {
     const char *text = args->text;
@@ -323,7 +326,7 @@ EMBED_INLINE void start_failure(const ServersStartCtx *args)
     (void)mmgr_line_finish(&why);
 }
 
-// whether the toolchain `tool`'s server, which ended, may be started again, its end counted
+// whether the call may start again the server of the toolchain `tool`, which ended. The call counts its end
 EMBED_INLINE int start_again(const ServersStartCtx *args)
 {
     unsigned int at = 0u;
