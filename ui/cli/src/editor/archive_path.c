@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// archive_path.c: where a path of the tree runs into an archive, and on into one inside it; what a folder within an
-// archive contains; and a file within one read
+// archive_path.c: where a path of the tree runs into an archive, and on into one inside it. Also what a folder within
+// an archive contains, and a file within one, read
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "archive_internal.h"
@@ -302,8 +302,8 @@ EMBED_INLINE unsigned int cli_text_store(const ArchivePathCtx *args)
     return at;
 }
 
-// the children of the folder the path's parts from `left` lead to within the archive at `descent`, its members read,
-// each path prefixed with `prefix`, folders first, then by name, case aside
+// the children of the folder that the path's parts from `left` lead to, within the archive at `descent`, with its
+// members read. Each path has `prefix` before it, with folders first, then by name, case aside
 EMBED_INLINE void cli_children(const ArchivePathCtx *args)
 {
     const CliParts *parts = args->parts;

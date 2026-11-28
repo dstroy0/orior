@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// fill.c: Fill Paragraph: the text's lines walked from the cursor's, the paragraph's words gathered by the texts they
-// are in, and filled into lines no wider than the margin. A paragraph of a comment a line takes the lines that start
-// with the cursor line's indent and mark and contain text after it, a line of a longer mark not among them; a
-// docstring's the lines of its quotes that are not blank; plain text's the lines that are not blank. One fill runs at a
-// time
+// fill.c: Fill Paragraph. The call walks the text's lines from the cursor's, and gathers the paragraph's words by the
+// texts they are in. It fills them into lines no wider than the margin. One fill runs at a time.
+//
+// A line comment's paragraph takes the lines that start with the cursor line's indent and mark and contain text after
+// it. A line of a longer mark is not among them. A docstring's paragraph takes the lines of its quotes that are not
+// blank. Plain text's paragraph takes the lines that are not blank
 #include "../text/text.h"
 #include "fill_internal.h"
 

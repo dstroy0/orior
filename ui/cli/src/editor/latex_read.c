@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_read.c: what a make leaves read: the names the engine writes read as the tree's files, the errors its log
-// names, and the pages pdftocairo draws, every id in them made the preview's own
+// latex_read.c: what a make leaves, read. The call reads the names that the engine writes as the tree's files, and the
+// errors that its log names. Also the pages that pdftocairo draws, with every id in them made the preview's own
 #include "latex_internal.h"
 
 #include "../text/text.h"
@@ -25,8 +25,8 @@ typedef struct
 } LatexReadCtx;
 
 // `length` bytes of a path, trimmed, written with forward slashes and `/./` as `/` into `out`, sized for
-// CLI_PATH_MAX_LEN; and, where `plain`, with no `./` before it and in lower case on Windows, where case does not
-// distinguish two files apart
+// CLI_PATH_MAX_LEN. Where `plain`, it has no `./` before it, and it is in lower case on Windows, where case does not
+// tell two files apart
 static void latex_slash(const LatexReadCtx *args)
 {
     const char *text = args->text;

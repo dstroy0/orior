@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_sync.c: the boxes of text a SyncTeX file reports each page contains, each with the lines of a file of the tree
+// latex_sync.c: the boxes of text that a SyncTeX file reports on each page. Each has the lines of a file of the tree
 // that set it, in the page's own points from its top left
 #include "latex_internal.h"
 
-// One record of a SyncTeX file: its file's tag, its line, its point and, for a box, its width, height and depth, all
-// in the file's own units
+// One record of a SyncTeX file: its file's tag, its line and its point. For a box, also its width, height and depth.
+// All are in the file's own units
 typedef struct
 {
     unsigned int tag;

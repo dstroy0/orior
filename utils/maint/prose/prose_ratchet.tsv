@@ -914,7 +914,6 @@ ui/cli/src/deploy/devcontainer_up.c	7
 ui/cli/src/editor/archive.h	16
 ui/cli/src/editor/archive_internal.h	14
 ui/cli/src/editor/archive_pack.c	6
-ui/cli/src/editor/archive_path.c	2
 ui/cli/src/editor/archive_tar.c	3
 ui/cli/src/editor/archive_write.c	3
 ui/cli/src/editor/archive_zip.c	4
@@ -924,7 +923,6 @@ ui/cli/src/editor/defs.h	4
 ui/cli/src/editor/document.c	14
 ui/cli/src/editor/document.h	1
 ui/cli/src/editor/document_changes.c	3
-ui/cli/src/editor/document_changes.h	2
 ui/cli/src/editor/document_store.c	38
 ui/cli/src/editor/editorconfig.c	11
 ui/cli/src/editor/editorconfig.h	3
@@ -942,10 +940,8 @@ ui/cli/src/editor/files_search_hits.h	14
 ui/cli/src/editor/files_search_pane.c	1
 ui/cli/src/editor/files_tracked.c	13
 ui/cli/src/editor/files_write.c	5
-ui/cli/src/editor/fill.c	2
 ui/cli/src/editor/fill.h	6
 ui/cli/src/editor/fill_comment.c	7
-ui/cli/src/editor/fill_docstring.c	2
 ui/cli/src/editor/fill_internal.h	9
 ui/cli/src/editor/highlight.c	12
 ui/cli/src/editor/highlight.h	31
@@ -956,9 +952,6 @@ ui/cli/src/editor/history.c	4
 ui/cli/src/editor/history.h	8
 ui/cli/src/editor/latex.h	15
 ui/cli/src/editor/latex_internal.h	10
-ui/cli/src/editor/latex_read.c	2
-ui/cli/src/editor/latex_sync.c	2
-ui/cli/src/editor/latex_text.c	4
 ui/cli/src/editor/pages.c	45
 ui/cli/src/editor/pages.h	36
 ui/cli/src/editor/pages_edit.c	18
@@ -968,8 +961,6 @@ ui/cli/src/editor/view_tidy.h	5
 ui/cli/src/editor/vim_commands.c	6
 ui/cli/src/editor/vim_internal.h	29
 ui/cli/src/editor/vim_motions.c	1
-ui/cli/src/editor/vim_objects.c	2
-ui/cli/src/editor/vim_parse.c	2
 ui/cli/src/editor/vim_visual.c	3
 ui/cli/src/editor/watch_internal.h	10
 ui/cli/src/editor/watch_read.c	4

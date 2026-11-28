@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// vim_parse.c: the keys typed of a command read as one: "x and its register, a count, the operator or the command, a
-// second count after an operator, the motion with the character f F t T take, the text object after i or a, an operator
-// doubled for whole lines, r and its character, and gg. A command not whole yet waits; keys that are none go
+// vim_parse.c: the typed keys of a command, read as one. That is "x and its register, a count, the operator or the
+// command, and a second count after an operator. Also the motion with the character that f F t T take, and the text
+// object after i or a. Then an operator doubled for whole lines, r and its character, and gg. A command that is not
+// whole yet waits, and keys that make no command go
 #include "vim_internal.h"
 
 #include "../text/text.h"
@@ -53,7 +54,7 @@ EMBED_INLINE int parse_operator(const VimParseCtx *args)
            (args->character == '>') || (args->character == '<');
 }
 
-// a count read where the tokens are, its digits taken, a 0 first being no count: the count, 0 where none is
+// a count read where the tokens are, with its digits taken. A 0 first is no count. The count, 0 where none is
 EMBED_INLINE unsigned long long parse_count(const VimParseCtx *args)
 {
     VimTokens *const tokens = args->tokens;

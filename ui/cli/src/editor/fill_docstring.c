@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// fill_docstring.c: the paragraph of a Python docstring: the triple-quoted strings found from the text's first line,
-// the first that contains the cursor's line taken, and its paragraph the lines around the cursor's that are neither
-// blank nor its quotes alone. The closing quotes stay inside the margin: the last word goes down a line where they
-// would not
+// fill_docstring.c: the paragraph of a Python docstring. The call finds the triple-quoted strings from the text's first
+// line, and takes the first that contains the cursor's line. Its paragraph is the lines around the cursor's that are
+// neither blank nor its quotes alone. The closing quotes stay inside the margin: the last word goes down a line where
+// they would not
 #include "fill_internal.h"
 
 // A triple-quoted string: its quote and its first and last lines
@@ -110,8 +110,8 @@ EMBED_INLINE int docstring_blank(const FillDocstringCtx *args)
             (memor.cmp(&(MemoriaCfg){.src = text + args->line->start + from, .other = args->quote, .bytes = 3u}) == 0));
 }
 
-// the last line written with its last word sent down a line under `lead` where the closing quotes would pass the
-// margin, its words starting at `start_of_words`
+// the last line written, with its last word sent down a line under `lead` where the closing quotes would pass the
+// margin. Its words start at `start_of_words`
 EMBED_INLINE void docstring_close(const FillDocstringCtx *args)
 {
     CliFilled *filled = args->filled;

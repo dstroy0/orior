@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_text.c: LaTeX text and what a make leaves read as Rust reads them: lines, whitespace and numbers, and the
-// engine a text is made with
+// latex_text.c: LaTeX text, and what a make leaves, read as Rust reads them: lines, whitespace and numbers. Also the
+// engine that a text needs
 #include "../text/text.h"
 #include "latex_internal.h"
 
@@ -156,7 +156,7 @@ int cli_tex_sign(const CliLatexTextLengthValueI64sCtx *args)
     {
         return 0;
     }
-    // the size is in range of the sign, so negating it in 64 bits as unsigned and reading it as signed is exact
+    // the size is in range of the sign. Thus its negation in 64 bits as unsigned, read as signed, is exact
     *value = negative ? (long long)(0ULL - size) : (long long)size;
     return 1;
 }
