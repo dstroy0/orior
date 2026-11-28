@@ -2,7 +2,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds one zeta example of this directory on includes/exact_types into build/exact_zeta, then runs it with the
-# arguments that follow its name. The compiler is CC where it is set, else cc.
+# arguments that follow its name. The compiler is CC where the environment names one, else cc.
 #
 # Run examples/0_experimental/exact_zeta/build_exact_zeta.sh zeros [height] [bits] for the zeros.
 #
