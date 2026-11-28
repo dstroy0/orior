@@ -235,7 +235,7 @@ def three_line_parts(block):
     transcription of the same words differ only by the morpheme boundaries written into one.
 
     A slipped count is caught, not repaired, on the test every reader here uses: a run of capitals
-    is a gloss label and cannot are in a spoken sentence or its segmentation.
+    is a gloss label and cannot be in a spoken sentence or its segmentation.
 
     Returns the parts, the free translation, any line left over, and whether the cycle slipped.
     """

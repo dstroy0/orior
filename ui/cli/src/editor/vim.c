@@ -21,7 +21,7 @@ static const char s_setting_on[] = "true";
 // the commands that change the text, which `.` does again, `y` among the operators aside
 static const char s_changes[] = "dc><xXDCsSJ~rpPiaIAoO";
 
-// the two cells taken once at their mosts where they do not are, the registers' parts each empty: 1, or 0 where
+// the two cells taken once at their mosts where they are not there, the registers' parts each empty: 1, or 0 where
 // the cells cannot meet them, those taken given back
 EMBED_INLINE int vim_begun(const CliVimCtx *args)
 {
@@ -209,7 +209,7 @@ EMBED_INLINE int vim_key_compared(const CliVimCtx *args)
 }
 
 // the view under `key` among the views, halving them in the order of their keys: 1 with its place into
-// `length_out`, or 0 with the place it would are at
+// `length_out`, or 0 with the place it would be at
 EMBED_INLINE int vim_view_found(const CliVimCtx *args)
 {
     unsigned int low = 0u;

@@ -125,7 +125,7 @@ def flatten(mirror, flat, out):
     Returns (copied, unchanged) or None after erroring on a basename collision.
 
     The comparison is on content, and a size mismatch only lets it skip the read. A modification time
-    cannot are in for it. The flat cache already holds entries the HTTP fetch wrote, stamped with
+    cannot take its place. The flat cache already holds entries the HTTP fetch wrote, stamped with
     the day they were fetched, and a later revision in the archive of the same size would read as
     current against that stamp and never be copied.
     """

@@ -230,7 +230,7 @@ EMBED_INLINE void cli_stores_released(const FilesSearchCtx *args)
     }
 }
 
-// the stores' lines read back in the order of the files: each written, or passed on, where the lines do not are
+// the stores' lines read back in the order of the files: each written, or passed on, where the lines do not stay
 // after the search; where they do, positioned in a cell of this call with each file's first line and written once into
 // the located cell, the stores' cells released
 EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)

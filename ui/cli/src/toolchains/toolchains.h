@@ -21,7 +21,7 @@
 //
 // The reader adds toolchains and groups of their own, stored in user_toolchains.json in orior's own folder as
 // { "groups": [...], "tools": [...] }, each tool written as toolchains.json writes one. They come after orior's own in
-// every list, each group after the groups orior's tools are in, and a group may are empty until a tool is added to
+// every list, each group after the groups orior's tools are in, and a group may be empty until a tool is added to
 // it. Only what the reader added can be taken out.
 //
 // The manifest is read into a JSON tree its caller passes, each tool an object of toolchains.json's own keys, which the

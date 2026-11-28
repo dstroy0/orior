@@ -376,7 +376,7 @@ examples/proofing/precision_floor.py	36
 examples/proofing/precision_plot.py	25
 examples/proofing/proth_reach.py	12
 examples/proofing/relation_search.py	31
-examples/proofing/state_deflection.py	31
+examples/proofing/state_deflection.py	29
 examples/proofing/twiddle_placement.py	37
 examples/proteins/1_represent/protein_bonds.py	17
 examples/proteins/1_represent/protein_chain.py	18
@@ -1195,7 +1195,7 @@ ui/cli/src/runs/qry.c	12
 ui/cli/src/runs/qry.h	53
 ui/cli/src/runs/qry_listed.c	4
 ui/cli/src/runs/query_jobs.c	4
-ui/cli/src/runs/ran.c	14
+ui/cli/src/runs/ran.c	13
 ui/cli/src/runs/run_file.c	6
 ui/cli/src/runs/run_file.h	3
 ui/cli/src/runs/runner.c	5
@@ -1310,7 +1310,7 @@ ui/cli/src/toolchains/envs_resolve.c	3
 ui/cli/src/toolchains/format.h	9
 ui/cli/src/toolchains/format_internal.h	8
 ui/cli/src/toolchains/toolchains.c	9
-ui/cli/src/toolchains/toolchains.h	51
+ui/cli/src/toolchains/toolchains.h	50
 ui/cli/src/toolchains/toolchains_added.c	11
 ui/cli/src/toolchains/toolchains_chosen.c	25
 ui/cli/src/toolchains/toolchains_find.c	15
@@ -1508,7 +1508,7 @@ utils/maint/data/fetch/fetch_austronesian.py	7
 utils/maint/data/fetch/fetch_authors.py	7
 utils/maint/data/fetch/fetch_by_language.py	3
 utils/maint/data/fetch/fetch_chinese_pairs.py	7
-utils/maint/data/fetch/fetch_cod_bulk.py	26
+utils/maint/data/fetch/fetch_cod_bulk.py	25
 utils/maint/data/fetch/fetch_cod_doped.py	52
 utils/maint/data/fetch/fetch_ctc.py	18
 utils/maint/data/fetch/fetch_dravidian.py	13

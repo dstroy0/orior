@@ -10,7 +10,7 @@
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/text/text.h"
 
-// how much of a window's top edge must are on a monitor for its place there to be, in pixels: enough to take it
+// how much of a window's top edge must be on a monitor for its place there to be, in pixels: enough to take it
 // by its title and move it
 #define CLI_PLACE_STRIP 64LL
 

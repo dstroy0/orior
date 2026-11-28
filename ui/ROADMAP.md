@@ -289,7 +289,7 @@ What the window does not do yet, by area. Each item says what it gives the reade
 2. **A run mark on every test, or a word why.** Every test gets its mark in the gutter, and a framework orior cannot run is named.
    - Marks are missing with no reason, and some tests get them and others not ([IntelliJ][357], [IntelliJ][358], [flutter-intellij][359]).
 3. **Coverage true to the line.** Comments and blank lines take no mark, coverage shows in the editor, and the reader chooses gutter or whole line, in colors that are out.
-   - Comments are marked missed and blank lines covered, coverage shows only in the tree, marks do not are out, and every line comes gray ([IntelliJ][360], [IntelliJ][361], [IntelliJ][362], [Cursor forum][363]).
+   - Comments are marked missed and blank lines covered, coverage shows only in the tree, marks are not clear, and every line comes gray ([IntelliJ][360], [IntelliJ][361], [IntelliJ][362], [Cursor forum][363]).
 4. **Each test's output its own.** Tests run at once each retain their output apart, and the reader marks tests that must run alone.
    - Output of tests run at once is mixed, logs interleave, and some tests must stay in a row ([openstack-dev][364], [Gradle forum][365], [IntelliJ][366], [MATLAB][367]).
 5. **The tests a change touches.** orior finds the tests an edit reaches and runs them on one key, their results beside the edit.

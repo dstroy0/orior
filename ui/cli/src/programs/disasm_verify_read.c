@@ -259,7 +259,7 @@ EMBED_INLINE CliDisasmInstruction *read_append(const DisasmVerifyReadCtx *args)
 }
 
 // two hex digits at `text` from `at` read as one byte put at the unit's end: 1 with `at` moved past them, or 0 where
-// two digits do not are there or the unit contains CLI_DISASM_BYTES already
+// two digits are not there or the unit contains CLI_DISASM_BYTES already
 EMBED_INLINE int read_pair(const DisasmVerifyReadCtx *args)
 {
     unsigned long long *at = args->at;

@@ -90,7 +90,7 @@ void cli_run_result_free(const CliWordsCtx *args)
     }
 }
 
-// what is left in `pipe` read into a piece of the stack's and dropped, so that the program does not are blocked on a
+// what is left in `pipe` read into a piece of the stack's and dropped, so that the program does not stay blocked on a
 // full pipe
 EMBED_INLINE void cli_pipe_drain(const RanCtx *args)
 {

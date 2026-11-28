@@ -92,7 +92,7 @@ WIDTH = 8
 FRAMES = 48
 SWING = 20            # the moving scene's amplitude at a pixel
 PATTERN = 40         # the fixed pattern's amplitude, zero-mean across the frame
-DRAWS = 8            # shuffles drawn to set the null band a real frame period must are above
+DRAWS = 8            # shuffles drawn to set the null band a real frame period must be above
 SEED = 0xF17A
 
 # The Cell Tracking Challenge arm. The zip is already local; nothing is fetched here.

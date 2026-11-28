@@ -179,7 +179,7 @@ static int edits_order(const void *one, const void *other)
 }
 
 // the capacity the edits of `edits` for the file of `uri`, `length` bytes, take counted with that before: one file, and
-// in a file given its server as a slice a file more for each edit, as each may are on a line of another file
+// in a file given its server as a slice a file more for each edit, as each may be on a line of another file
 EMBED_INLINE void edits_capacity_count(const ServersEditsCtx *args)
 {
     const char *uri = args->uri;

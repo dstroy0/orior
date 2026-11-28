@@ -8,7 +8,7 @@
 #   Usage:  python examples/particle_physics/4_measure/shell_closures_from_the_difference_set.py
 #
 # The group signatures in atomic number order are a sequence, and the match rate at a lag is how often
-# a signature equals the one that many elements ahead. A single period would are up at one lag and
+# a signature equals the one that many elements ahead. A single period would show at one lag and
 # its multiples. The periodic table does not: its rows run 2, 8, 8, 18, 18, 32, 32. No one lag
 # carries the recurrence, and a reader that reported one period would be wrong for the majority of the table.
 # periodicity.py's header records the same trap from the other side, a period scored against its own

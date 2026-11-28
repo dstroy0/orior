@@ -17,7 +17,7 @@
 #
 # The treatment matches the one given to pictures: quantize the values, read the sequence, and let the
 # measure see a domain and not a recording. Audio is decoded to 8 kHz mono at one byte a sample,
-# consecutive samples are far enough apart in time that the waveform's own smoothness does not are for
+# consecutive samples are far enough apart in time that the waveform's own smoothness does not explain
 # all of the structure.
 
 import os

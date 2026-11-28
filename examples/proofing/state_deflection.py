@@ -339,7 +339,7 @@ def _runs(messages, draws):
                      % ("the real rounds, with carryover", runs, middle, score))
     sys.stdout.flush()
 
-    # The control, repeated. One lucky draw cannot are for the whole answer.
+    # The control, repeated. One lucky draw cannot be the whole answer.
     scores = []
     for _ in range(draws):
         made = []

@@ -259,7 +259,7 @@ int cli_validate_check(const CliValidateErrMsgCtx *args);
 
 // the last check's messages: each axiom answer recorded in `axioms`, which the caller sizes to the messages, each
 // barrier's error passed over, and the rest the mathematics, each a finding: the count of axiom answers; and each
-// axiom a theorem rests on past those trusted reported, as a finding where the proof does not are on a gap the prover
+// axiom a theorem rests on past those trusted reported, as a finding where the proof does not depend on a gap the prover
 // put there, the theorem's name into `untrusted` (validate_axioms.c)
 unsigned int cli_validate_mathematics(const CliValidateAnswersCtx *args);
 void cli_validate_axioms_report(const CliValidateAnswersCtx *args);

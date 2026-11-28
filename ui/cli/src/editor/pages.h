@@ -68,7 +68,7 @@ typedef struct
 // the view `view` of the paged text under `key` placed into `positioned`, the view saved as the last reported. A view
 // reported where it was reported last, or more than CLI_PAGE_STILL milliseconds after the last report, rests: its rows
 // whole where the page does not hold them whole, then the lines it saves whole, CLI_PAGE_ADJACENT about its rows and
-// the minimap's, a step of CLI_PAGE_REMAINDER_BYTES at a time. Any other moves: its rows where it will are a report
+// the minimap's, a step of CLI_PAGE_REMAINDER_BYTES at a time. Any other moves: its rows where it will be a report
 // later at the step it moved since the last, and where it is where that step is no more than its rows,
 // CLI_PAGE_EDGE about them, cut at its reach. Nothing where the page holds those already. A step of lines toward the
 // ends of the page's is no more than CLI_PAGE_REMAINDER_BYTES of their bytes reach, one at the least; and a view that

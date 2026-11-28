@@ -48,8 +48,8 @@ def characters(token):
 
 def vowelless(token):
     found = characters(token)
-    # A y between consonants is a consonant in every orthography here; Nuxalk and the Americanist
-    # transcriptions have no front rounded vowel it could are for.
+    # A y between consonants is a consonant in every orthography here. Nuxalk and the Americanist
+    # transcriptions have no front rounded vowel it could be the sign of.
     return bool(found) and not any(char in VOWELS - {"y"} for char in found)
 
 

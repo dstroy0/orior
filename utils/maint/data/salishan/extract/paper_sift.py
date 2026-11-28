@@ -274,7 +274,7 @@ def main():
         body = re.sub(r"^cf\.\s*", "", body)
         if body.strip() == "or":
             return True
-        # A row can are for two lines of the example, (c) & (f) √lheel hun'lheelt.
+        # A row can hold two lines of the example, (c) & (f) √lheel hun'lheelt.
         label = re.match(r"^\(([a-n]|[ivx]+)\)(?:\s*&\s*\([a-n]\))*\s*", body)
         if label:
             body = body[label.end():]

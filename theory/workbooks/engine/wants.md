@@ -126,7 +126,7 @@ In order.
 
 The full checks are in orior docs/ENGINE_PROOF.md. It speaks to halting at Theorem 4 and under "What is not claimed": "The halting problem is untouched."
 
-The words "the question does not arise" come from [steering.md](../orior/steering.md), section "Why halting is the wrong question", sentence at :89. That claim is withdrawn in [findings-for-verification.md](../orior/findings-for-verification.md):107. The analysis there covered one invocation and concluded about the system, and the system's outer loop, self-examination, has no bound. It does not are. The same lines are in orior docs/.
+The words "the question does not arise" come from [steering.md](../orior/steering.md), section "Why halting is the wrong question", sentence at :89. That claim is withdrawn in [findings-for-verification.md](../orior/findings-for-verification.md):107. The analysis there covered one invocation and concluded about the system, and the system's outer loop, self-examination, has no bound. It does not hold. The same lines are in orior docs/.
 
 - **Truth 1, checked.** The answer path is total: the sweep is a bounded loop, the descent terminates (Theorem 5), and the count is exact at every instant (Theorem 3).
 - **Truth 2, checked.** `steer_descend` refuses malformed input before any work (`orior.c`), and the survivors-length refusal is marked FAILS CLOSED (`orior.c`).

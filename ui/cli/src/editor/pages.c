@@ -874,11 +874,11 @@ EMBED_INLINE void pages_step_trim(const PagesCtx *args)
 }
 
 // a moving view of `one`, reported at `last` before, placed in a text of `total` lines, cut at its reach. Where the
-// page's lines meet the rows it needs, its rows where it is and where it will are a report later as far on the
+// page's lines meet the rows it needs, its rows where it is and where it will be a report later as far on the
 // way it went as it went since `last` where the report follows it, EDGE and a SPREADth of that step about them, no more
 // than the lines a step reads on either side: a step of lines past the page's on the side it goes once those rows come
 // within ADJACENT lines of their end, or past their end; else nothing. Where they do not meet, as a view that jumped
-// away, those rows alone, only those of where it will are where it went farther than its rows. It saves half of SAVED
+// away, those rows alone, only those of where it will be where it went farther than its rows. It saves half of SAVED
 // lines on either side of its rows and every line it is answered. A view that wraps is answered the lines its rows take
 // of those about them, and a step as many lines as fill its rows and CLI_PAGE_REMAINDER_BYTES of their bytes reach
 EMBED_INLINE CliPagesPositioned pages_move_position(const PagesCtx *args)

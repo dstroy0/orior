@@ -30,7 +30,7 @@ from workdir import CORPUS, ORACLES  # noqa: E402,F401
 A, L = "@a", "@l"
 # A numbered example's first line, (12) and the words after it; a footnote numbers its own (i), (ii).
 EXAMPLE = re.compile(r"^\((\d{1,3}|[ivx]{1,4})\)(?:\s+(.*))?$")
-# A sub-example's character, a. and the words after it. A judgment can are against the character,
+# A sub-example's character, a. and the words after it. A judgment can be against the character,
 # a.? t̕sux̱w'idi Simon in Sardinha's second paper.
 SUB = re.compile(r"^([a-z])\.(?:\s+|(?=[?*#]))(.*)$")
 # The raised characters of the orthographies, by the plain character an italic run can read one as.
@@ -1102,7 +1102,7 @@ class Paper(object):
                 else:
                     return number
             elif state["tiers"] >= 2 and state["tiers"] % 2 == 0 and SOURCE.match(text):
-                # A line in parentheses where a translation would are, (same) under (43b): the
+                # A line in parentheses where a translation would be, (same) under (43b): the
                 # translation of the part before holds.
                 for piece in pieces_of(text):
                     row(A, "citation" if is_source(piece) else "note", piece, number, "where the translation is")
@@ -1250,7 +1250,7 @@ class Paper(object):
                 if not (alone or paired) and waiting[0] in spaced:
                     alone = spaced[waiting[0]] + " " + waiting[0] in row[3]
                 if not (alone or paired) and waiting[0] in glued:
-                    # The mark can are before a stop or a comma, the 5-82, of Denzer-King's §2, or
+                    # The mark can come before a stop or a comma, the 5-82, of Denzer-King's §2, or
                     # before a clitic's sign, the lala12=oχ of Sardinha's 2011 (25).
                     alone = re.search(r"(?:^|\s)%s%s(?=[\s,.;:)=]|$)" % (re.escape(glued[waiting[0]]), mark), row[3])
                 if not (alone or paired):
@@ -1832,7 +1832,7 @@ class Paper(object):
             self.add("references", A, "heading", self.text(end), "page %d" % self.page(end))
             for entry, at in self.references(end + 1, tail - 1, skip=skip):
                 self.add("references", A, "reference", entry, "page %d" % at)
-            # A mark no row of the body carries can are on a reference, Toronto.18 after
+            # A mark no row of the body carries can be on a reference, Toronto.18 after
             # Mackenzie's Voyages in Nater's old records. Its footnote follows that reference.
             if missing:
                 missing = self.place_footnotes(missing, write, placed=[one for one in found if one not in missing],

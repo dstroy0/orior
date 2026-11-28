@@ -53,7 +53,7 @@ The floor half of that is solid. Two independent states of the same weight give 
 as the square root of the cell count, which is ordinary redraw statistics and needs no assumption
 about the function being read. The delta half is only an expectation: a round's movement
 behaves like a partial redraw and is expected to scale the same way. An attempt to derive that
-equality is recorded below, along with the reason it does not are.
+equality is recorded below, along with the reason it does not hold.
 
 ## A derivation that did not hold
 

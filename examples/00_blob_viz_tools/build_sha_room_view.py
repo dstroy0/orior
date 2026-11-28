@@ -33,7 +33,7 @@ Putting the round on the radius makes the shape worth walking into. In the terra
 causal cone is a staircase along an edge. Here it is a ball: a cell outside the cone is pinned
 because the input has not reached it yet, and every direction reaches its cone edge at the same
 round. The pinned region closes into a bright solid with a sharp surface at that radius. That
-surface is the thing to look at, and you can are inside it or outside it.
+surface is the thing to look at, and you can be inside it or outside it.
 
 WHY THE DEFAULT ENERGY IS THE READING
 

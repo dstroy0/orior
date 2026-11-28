@@ -396,7 +396,7 @@ EMBED_INLINE void xterm_rendition(const XtermCtx *args)
         }
         if (type == 2u)
         {
-            // an empty color space may are before the three parts, as 38:2::r:g:b
+            // an empty color space may come before the three parts, as 38:2::r:g:b
             const unsigned int from = (((at + 2u) < count) && (numbers[at + 2u] == XTERM_ABSENT)) ? at + 3u : at + 2u;
             color = EMBED_CALL(xterm_direct, XtermCtx, .numbers = numbers, .number_count = count, .from = from);
             at = from + 2u;

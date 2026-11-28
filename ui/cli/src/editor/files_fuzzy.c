@@ -89,7 +89,7 @@ int cli_fuzzy_starts_word(const CliFilesTextU32sCtx *args)
             EMBED_CALL(cli_upper, FilesFuzzyCtx, .character = args->text_u32s[args->at], .bytes = args->bytes_i32));
 }
 
-// the latest place in the text each requested character can are with the characters after it still fitting, into
+// the latest place in the text each requested character can be with the characters after it still fitting, into
 // `latest`: 1, or 0 where they do not all fit
 EMBED_INLINE int fuzzy_latest_found(const CliFilesBytesRequestedCtx *args)
 {

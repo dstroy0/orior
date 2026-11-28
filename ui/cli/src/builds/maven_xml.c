@@ -53,7 +53,7 @@ EMBED_INLINE int xml_reserve(const MavenXmlCtx *args)
     const unsigned int elements = EMBED_CALL(xml_capacity, MavenXmlCtx, .tags = tags, .max = CLI_XML_ELEMENTS);
     const unsigned int comments = EMBED_CALL(xml_capacity, MavenXmlCtx, .tags = tags, .max = CLI_XML_COMMENTS);
     const unsigned int errors = EMBED_CALL(xml_capacity, MavenXmlCtx, .tags = tags + 1ULL, .max = CLI_XML_ERRORS);
-    // the lists positioned one after another, the widest first, so that each starts where its type may are
+    // the lists positioned one after another, the widest first, so that each starts where its type may be
     const unsigned long long element_bytes = (unsigned long long)elements * sizeof(CliXmlElement);
     const unsigned long long comment_bytes = (unsigned long long)comments * sizeof(unsigned long long);
     const unsigned long long error_bytes = (unsigned long long)errors * sizeof(CliXmlError);

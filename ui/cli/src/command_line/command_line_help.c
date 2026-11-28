@@ -25,7 +25,7 @@ typedef struct
 // the longest row of the help, its usage or what it describes
 #define CLI_HELP_ROW 4096u
 
-// A row's lines as wrapped makes them: the row's usage, written to the left of its first, where it does not are
+// A row's lines as wrapped makes them: the row's usage, written to the left of its first, where it is not
 // alone; and the help made
 typedef struct
 {
@@ -100,7 +100,7 @@ static void help_alone(const CliEachLineSizeCfg *args)
     mmgr_line_ch(out, '\n');
 }
 
-// a line of what a row describes, the row's usage to its left on its first where it does not are alone
+// a line of what a row describes, the row's usage to its left on its first where it is not alone
 static void help_adjacent(const CliEachLineSizeCfg *args)
 {
     unsigned long long size = args->size;

@@ -83,7 +83,7 @@ static void scrollbar_checked(GuiRaster *raster, const GuiPalette *palette, GuiS
     cli_check(first == 300ull, "and past its end the last lines");
     EMBED_CALL(gui_scrollbar.first_at, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull,
                .x = across ? thumb_start : middle_x, .y = across ? middle_y : thumb_start, .first_out = &first);
-    // a pixel of the thumb's way is for the lines that can are first over the room the thumb moves in
+    // a pixel of the thumb's way is for the lines that can be first over the room the thumb moves in
     const unsigned long long pixel_lines = (300ull + (unsigned long long)(track_length - thumb_length) - 1ull) /
                                            (unsigned long long)(track_length - thumb_length);
     cli_check((first + pixel_lines >= 150ull) && (first <= 150ull + pixel_lines), "and where it is, the line it is for within a pixel's lines");
