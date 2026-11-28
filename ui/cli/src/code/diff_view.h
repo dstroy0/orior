@@ -1,16 +1,26 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// diff_view.h: two texts of a file side by side, as the window draws them over the editor: the older on the left and
-// the newer on the right, each line with its number, the lines the two share level with each other, a line changed
-// located on both sides, a line put in on the right across from a gap on the left and a line taken out the other way.
-// The two texts come from one of the sources: the displayed view's text against the file as the last commit has it, a
-// commit's text against the file as it is, two commits' texts the older first, a commit's first parent's text
-// against the commit's, a text from the clipboard against the file, two files of the tree, and a Local History
-// snapshot against the file. The option set from the settings `diff-space` sets white space aside, each run of it one
-// space and none at a line's ends, as the lines are compared; the option `diff-structure` is not answered enabled.
-// The rows are in one cell, each the two lines' numbers into the two texts' lines, which are in one cell of units
-// with their starts; the changes' first rows are sorted, and a step is a binary search over them. Every sentence
-// the bar and the body show is written here (diff_view.c, diff_view_open.c)
+// diff_view.h: two texts of a file side by side, as the window draws them over the editor. The older is on the left and
+// the newer on the right, with each line and its number. The lines that the two share are level with each other, and a
+// changed line sits on both sides. A line put in is on the right, across from a gap on the left, and a line taken out
+// is the other way round.
+//
+// The two texts come from one of these sources:
+//
+// - the displayed view's text against the file as the last commit has it.
+// - a commit's text against the file as it is.
+// - two commits' texts, the older first.
+// - a commit's first parent's text against the commit's.
+// - a text from the clipboard against the file.
+// - two files of the tree.
+// - a Local History snapshot against the file.
+//
+// The option from the setting `diff-space` sets white space aside for the compare. Each run of it is one space, and
+// there is none at a line's ends. The option `diff-structure` is never on in this view.
+//
+// The rows are in one cell. Each holds the two lines' numbers into the two texts' lines, which are in one cell of units
+// with their starts. The changes' first rows are in order, and a step is a binary search over them. This file writes
+// every sentence that the bar and the body show (diff_view.c, diff_view_open.c).
 #ifndef DIFF_VIEW_H
 #define DIFF_VIEW_H
 #include "../command_line/callback_cfg.h"
@@ -43,17 +53,17 @@ typedef struct CliDiffViewAtRowLengthCfg CliDiffViewAtRowLengthCfg;
 #define CLI_DIFF_VIEW_BAR_SPACE 2u
 #define CLI_DIFF_VIEW_BAR_STRUCTURE 3u
 
-// what a row is: the same on both sides and changed, from structure.h's list, and a line put in on the right alone
-// and one taken out of the left alone, the two after the last of that list
+// what a row is: the same on both sides, or changed, from the list in structure.h. Also a line put in on the right
+// alone, and one taken out of the left alone, the two after the last of that list
 #define CLI_DIFF_VIEW_ADDED ((unsigned int)CLI_RENAMED + 1u)
 #define CLI_DIFF_VIEW_REMOVED ((unsigned int)CLI_RENAMED + 2u)
 
 // the max units of a row's line on one side
 #define CLI_DIFF_VIEW_ROW_UNITS 2048u
 
-// A row: what it is; on each side whether a line is there, the line's number from 0, its units copied into the
-// row's own units and how many, cut to CLI_DIFF_VIEW_ROW_UNITS; the first of its token marks and how many, and how many
-// review comments are under it, each none in this view
+// A row: what it is. On each side, whether a line is there, and the line's number from 0. Also its units, copied into
+// the row's own units, with how many, cut to CLI_DIFF_VIEW_ROW_UNITS. Last, the first of its token marks and how many,
+// and how many review comments are under it, each none in this view
 typedef struct
 {
     unsigned int type;
@@ -81,11 +91,12 @@ typedef struct
     unsigned int type;
 } CliDiffViewMark;
 
-// the view opened from `source` for the tree at `root`: the file at `path`, or the displayed view's file where `path`
-// is NULL, its text the open view's where one is open on it, else the file's own; `other_path` the second file; `id` a
-// commit and `other_id` a second; `size` bytes of `text` the clipboard's; and `at_ms` the snapshot's milliseconds: 1,
-// or 0 with why in `err_msg`, the view open before closed either way; and the view closed, its cells released
+// the view opened from `source` for the tree at `root`. It shows the file at `path`, or the displayed view's file where
+// `path` is NULL. Its text is the open view's where one is open on it, else the file's own. `other_path` is the second
+// file, `id` a commit and `other_id` a second. `size` bytes of `text` are the clipboard's, and `at_ms` is the
+// snapshot's milliseconds. 1, or 0 with why in `err_msg`, with the old view closed either way
 int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args);
+// the view closed, with its cells released
 void cli_diff_view_close(const CliDiffViewSourceErrMsgCfg *args);
 struct CliDiffViewSourceErrMsgCfg
 {
@@ -112,12 +123,13 @@ EMBED_TABLE_STORAGE CliDiffViewSourceErrMsgNs cli_diff_view_source_err_msg EMBED
     .close = cli_diff_view_close,
 };
 
-// the options read from the settings `entries`, white space set aside where `diff-space` reads `aside`; whether
-// `option` is on into `on_out` and whether its box can be pressed into `enabled_out`, white space's while structure is
-// off and structure's never in this view; and `option` turned, where its box can be pressed, its setting saved in
-// orior's folder and the open view positioned again from the same sources: the row that is where the row `at` was
+// the options read from the settings `entries`. White space goes aside where `diff-space` reads `aside`
 void cli_diff_view_option_begin(const CliDiffViewOptionOnCfg *args);
+// whether `option` is on, into `on_out`, and whether its box takes a press, into `enabled_out`. White space's box takes
+// a press while structure is off. Structure's never does in this view
 void cli_diff_view_option_get(const CliDiffViewOptionOnCfg *args);
+// `option` turned, where its box takes a press. The call saves its setting in orior's folder, and opens the view again
+// from the same sources. It returns the row that is where the row `at` was
 unsigned int cli_diff_view_option_toggle(const CliDiffViewOptionOnCfg *args);
 struct CliDiffViewOptionOnCfg
 {
@@ -141,20 +153,25 @@ EMBED_TABLE_STORAGE CliDiffViewOptionOnNs cli_diff_view_option_on EMBED_UNUSED =
     .option_toggle = cli_diff_view_option_toggle,
 };
 
-// how many rows the open view has, none while it has no change; the row `at` into `row`: 1, or 0 past the last; the
-// token marks of the row `at` into `mark`, `marks_max` at max: how many, none in this view; the change stepped to in
-// `direction`, 1 the next and -1 the one before, each wrapping at the ends, or for 0 the change the row `at` is in
-// or after, found by a binary search over the changes' first rows: the change's first row, the where sentence
-// following; and the sentences, each with its bytes into `length_out`: where the view is among the changes,
-// `change N of M`, empty while none differ; the bar's text `part`; the summary of a comparison by structure, empty in
-// this view; and the sentence the body shows in place of rows, empty while rows differ
+// how many rows the open view has, none while it has no change
 unsigned int cli_diff_view_rows(const CliDiffViewAtRowLengthCfg *args);
+// the row `at` into `row`. 1, or 0 past the last
 int cli_diff_view_row(const CliDiffViewAtRowLengthCfg *args);
+// the token marks of the row `at` into `mark`, `marks_max` at max. The call returns how many, none in this view
 unsigned int cli_diff_view_marks(const CliDiffViewAtRowLengthCfg *args);
+// the change that the step goes to in `direction`: 1 the next and -1 the one before, each wraps at the ends. For 0, it
+// is the change that the row `at` is in or after, by a binary search over the changes' first rows. The call returns the
+// change's first row, and the where sentence follows
 unsigned int cli_diff_view_step(const CliDiffViewAtRowLengthCfg *args);
+// the sentences, each with its bytes into `length_out`.
+//
+// where the view is among the changes, `change N of M`, empty while none differ
 const char *cli_diff_view_where(const CliDiffViewAtRowLengthCfg *args);
+// the bar's text `part`
 const char *cli_diff_view_bar(const CliDiffViewAtRowLengthCfg *args);
+// the summary of a compare by structure, empty in this view
 const char *cli_diff_view_summary(const CliDiffViewAtRowLengthCfg *args);
+// the sentence that the body shows in place of rows, empty while rows differ
 const char *cli_diff_view_empty(const CliDiffViewAtRowLengthCfg *args);
 struct CliDiffViewAtRowLengthCfg
 {

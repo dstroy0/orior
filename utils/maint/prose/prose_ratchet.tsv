@@ -733,7 +733,6 @@ ui/cli/src/bundle/plugins_bundle.c	16
 ui/cli/src/code/crumbs.c	2
 ui/cli/src/code/crumbs.h	12
 ui/cli/src/code/diff_view.c	3
-ui/cli/src/code/diff_view.h	16
 ui/cli/src/code/diff_view_internal.h	6
 ui/cli/src/code/diff_view_open.c	28
 ui/cli/src/code/git.c	2
