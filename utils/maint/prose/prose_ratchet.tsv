@@ -1123,7 +1123,7 @@ ui/cli/src/plugins/validate_run.c	1
 ui/cli/src/plugins/validate_tool.c	2
 ui/cli/src/preview/preview.c	16
 ui/cli/src/preview/preview.h	29
-ui/cli/src/preview/preview_markdown.c	61
+ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/font_families.c	1
 ui/cli/src/print/font_families.h	4
 ui/cli/src/print/ipp.c	2

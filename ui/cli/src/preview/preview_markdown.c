@@ -1,22 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview_markdown.c: a Markdown text as the preview's items. The text is split into lines once, into a cell for the
-// layout alone, and its blocks are read as markdown.js reads them, a quote's or a list item's lines read again as a
-// container of their own with their marks taken off. The layout runs twice: once counting the items, the blocks and the
-// text's bytes, then again writing them into this call's cells taken at those counts, written once into movable cells
-// the size of what they carry.
-// A block's inline text flows a word at a time: a word's characters wait with their marks until a space or the line's
-// end, the word moves to the next line where it passes the width, and a run of characters of one mark on one line is
-// one item
+// preview_markdown.c: a Markdown text as the preview's items. The call splits the text into lines once, into a cell for
+// the layout alone. It reads its blocks as GitHub reads them. It reads a quote's or a list item's lines again as a
+// container of their own, with their marks taken off.
+//
+// The layout runs twice. First it counts the items, the blocks and the text's bytes. Then it writes them into this
+// call's cells, taken at those counts, and once into movable cells with the size of what they carry.
+//
+// A block's inline text flows a word at a time. A word's characters wait with their marks until a space or the line's
+// end. The word moves to the next line where it passes the width. A run of characters of one mark on one line is one
+// item.
 #include "preview_markdown.h"
 
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// the sizes in the page's pixels: the body's text and its line, the code's text and its line, the code block's
-// padding and its corners, the gap after a block and inside a list, the gap above a heading, a list item's indent,
-// the quote's bar and its indent, a table cell's padding and its least width, a rule's thickness and the gap about it,
-// a task's box, a bullet's disc, and the max columns of a table
+// the sizes in unscaled pixels: the body's text and its line, the code's text and its line, and the code block's
+// padding and its corners. Also the gap after a block and inside a list, the gap above a heading, and a list item's
+// indent. Then the quote's bar and its indent, a table cell's padding and its least width, and a rule's thickness and
+// the gap about it. Last, a task's box, a bullet's disc, and the max columns of a table
 #define MARKDOWN_BODY 14u
 #define MARKDOWN_BODY_LINE 22
 #define MARKDOWN_CODE 13u
@@ -36,8 +38,8 @@
 #define MARKDOWN_TASK 13
 #define MARKDOWN_DISC 6
 #define MARKDOWN_COLUMNS 64u
-// the max bytes of a word positioned at once, the max containers one inside another, a tab's stop in cells, the code
-// face's advance in thousandths of an em, the mark a run of code carries among its flags, and no place
+// the max bytes of a word set out at once, the max containers one inside another, and a tab's stop in cells. Also the
+// code face's advance in thousandths of an em, the mark that a run of code carries among its flags, and no place
 #define MARKDOWN_WORD 512u
 #define MARKDOWN_DEPTH 16u
 #define MARKDOWN_TAB 4u
@@ -74,11 +76,11 @@ typedef struct
     unsigned int link_length;
 } MarkdownStyle;
 
-// The flow of one block's inline text: the left and the width it flows in, the pen in thousandths of a pixel, the top
-// of the line it is on, the line's height, the text's size, its color role, the flags every run of it carries and
-// the source line; the marks the characters now take; the run positioned, whether one is open, where it starts, its
-// text and its marks; the word waiting, its characters each with its marks; whether a space waits before the next word;
-// and how many lines the flow has positioned
+// The flow of one block's inline text: the left and the width it flows in, and the pen in thousandths of a pixel. Also
+// the top of the line it is on, the line's height, the text's size, and its color role. Then the flags that every run
+// of it carries, the source line, and the marks that the characters now take. Then the run in the layout, whether one
+// is open, where it starts, its text and its marks. Then the word that waits, its characters each with its marks, and
+// whether a space waits before the next word. Last, how many lines the flow set out
 typedef struct
 {
     int x0;
@@ -113,8 +115,8 @@ typedef struct
     unsigned int end;
 } MarkdownLink;
 
-// A list item's mark read from its line: its indent in columns, the columns its mark and the spaces after take, where
-// its content starts, whether it is ordered, and its number
+// A list item's mark read from its line: its indent in columns, and the columns that its mark and the spaces after it
+// take. Also where its content starts, whether it has numbers, and its number
 typedef struct
 {
     unsigned int indent;
@@ -124,8 +126,9 @@ typedef struct
     unsigned long long number;
 } MarkdownItem;
 
-// The items as a pass positions them, in this call's cells: the items and how many, the blocks and how many, the text
-// and its bytes, and the height every item fills; the count pass carries the counts alone, its pointers NULL
+// The items as a pass sets them out, in this call's cells: the items and how many, and the blocks and how many. Also
+// the text and its bytes, and the height that every item fills. The count pass carries the counts alone, with its
+// pointers NULL
 typedef struct
 {
     CliPreviewItem *item;
@@ -184,8 +187,8 @@ EMBED_INLINE void cell_released(const MarkdownCtx *args)
     }
 }
 
-// the first place from `from` before `to` whose byte the set `bytes` holds, `to` where none is, found a word at a
-// time: a text the preview positions is far shorter than four gigabytes, so the place is a word
+// the first place from `from` before `to` whose byte the set `bytes` holds, `to` where none is. The call finds it a
+// word at a time. A text that the preview sets out is far shorter than four gigabytes. Thus the place is a word
 EMBED_INLINE unsigned int scan_to(const MarkdownCtx *args)
 {
     return (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text,
@@ -193,7 +196,7 @@ EMBED_INLINE unsigned int scan_to(const MarkdownCtx *args)
 }
 
 // the first place from `from` before `to` whose byte the set `bytes` does not hold, `to` where every byte is of the
-// set, found a word at a time: the place is a word, as scan_to's is
+// set. The call finds it a word at a time, and the place is a word, as scan_to's is
 EMBED_INLINE unsigned int scan_end(const MarkdownCtx *args)
 {
     return (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = args->text,
@@ -215,7 +218,7 @@ EMBED_INLINE unsigned int item_put(const MarkdownCtx *args)
     return at;
 }
 
-// the item at the row `at` stretched to `height`, its foot growing the height every item fills
+// the item at the row `at` stretched to `height`, with its foot as the new height that every item fills
 EMBED_INLINE void item_height_put(const MarkdownCtx *args)
 {
     MarkdownLaid *const items = args->items;
@@ -240,9 +243,9 @@ EMBED_INLINE unsigned int text_put(const MarkdownCtx *args)
     return at;
 }
 
-// a block starting on the source line `line` at the top `*y`, `depth` deep, a heading where `heading`, `width` wide
-// from `x`: the block put after the blocks positioned and its rectangle's item after the items, its height put once the
-// block is positioned: the item's row
+// a block that starts on the source line `line` at the top `*y`, `depth` deep, a heading where `heading`, `width` wide
+// from `x`. The call puts the block after the blocks in the layout, and its rectangle's item after the items. It puts
+// its height once the block has its place. It returns the item's row
 EMBED_INLINE unsigned int block_put(const MarkdownCtx *args)
 {
     MarkdownLaid *const items = args->items;
@@ -261,9 +264,9 @@ EMBED_INLINE unsigned int block_put(const MarkdownCtx *args)
                                                 .line = args->line});
 }
 
-// the advance of the byte `character` with the flags `flags`, in thousandths of an em: a code character the code
-// face's, a UTF-8 character's first byte a wide character's and its other bytes none, a bold character wider and an
-// italic one narrower
+// the advance of the byte `character` with the flags `flags`, in thousandths of an em. A code character takes the code
+// face's. A UTF-8 character's first byte takes a wide character's, and its other bytes none. A bold character is wider,
+// and an italic one narrower
 EMBED_INLINE unsigned int advance_of(const MarkdownCtx *args)
 {
     const unsigned char character = args->character;
@@ -345,8 +348,8 @@ EMBED_INLINE void run_commit(const MarkdownCtx *args)
                                                .link_length = flow->run_style.link_length});
 }
 
-// the character `character` with the marks `style` put at the end of the flow's run, a run opened at the pen where none
-// is open or the open one's marks differ, the pen moved past it
+// the character `character` with the marks `style`, put at the end of the flow's run. The call opens a run at the pen
+// where none is open, or where the open one's marks differ. The pen moves past it
 EMBED_INLINE void run_character(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -372,8 +375,8 @@ EMBED_INLINE void run_character(const MarkdownCtx *args)
         (long long)flow->size;
 }
 
-// the word waiting positioned: on the next line where it would pass the width and the line has a word already, after
-// the space waiting where the line has a word, each character in the run of its marks
+// the word that waits, set out. It goes on the next line where it would pass the width and the line has a word already.
+// It goes after the space that waits where the line has a word. Each character goes in the run of its marks
 EMBED_INLINE void word_flush(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -429,8 +432,8 @@ EMBED_INLINE void word_flush(const MarkdownCtx *args)
     flow->space = 0;
 }
 
-// the character `character` fed to the flow with the marks it now takes: a space positions the word waiting and leaves
-// a space waiting, any other character waits in the word, a word at its max positioned first
+// the character `character` fed to the flow with the marks it now takes. A space sets out the word that waits, and
+// leaves a space that waits. Any other character waits in the word, and a word at its max goes out first
 EMBED_INLINE void flow_character(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -470,7 +473,7 @@ EMBED_INLINE void flow_begin(const MarkdownCtx *args)
     flow->lines = 0;
 }
 
-// the flow's line ended here, the next starting under it
+// the flow's line ended here, with the next under it
 EMBED_INLINE void flow_break(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -556,8 +559,8 @@ EMBED_INLINE int address_safe(const MarkdownCtx *args)
                        .length = 14u);
 }
 
-// the link whose `[` is at `from`, before `to`, read into `link_out`: its label to the matching `]`, then `(`, its
-// address up to a blank or the `)`, `<` and `>` about it taken off, and any title after: 1, or 0 where none is
+// the link whose `[` is at `from`, before `to`, read into `link_out`. Its label runs to the matching `]`, then `(`. Its
+// address runs up to a blank or the `)`, without the `<` and `>` about it, and any title follows. 1, or 0 where none is
 // there
 EMBED_INLINE int link_read(const MarkdownCtx *args)
 {
@@ -644,8 +647,8 @@ EMBED_INLINE unsigned int bare_end(const MarkdownCtx *args)
     return (end > args->from + 4u) ? end : MARKDOWN_NONE_AT;
 }
 
-// the bytes from `from` to before `to` fed to the flow as they are, with the marks `flags` added to the marks the
-// characters take, a blank a space
+// the bytes from `from` to before `to` fed to the flow as they are. The marks `flags` add to the marks that the
+// characters take, and a blank is a space
 EMBED_INLINE void characters_fed(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -659,8 +662,8 @@ EMBED_INLINE void characters_fed(const MarkdownCtx *args)
     flow->style.flags = was;
 }
 
-// a link's address, from `from` to before `to`, put into the text cell after the word waiting and the run are
-// positioned, `www.` taking `http://` before it, and the characters marked as its link from here on
+// a link's address, from `from` to before `to`, put into the text cell after the word that waits and the run have their
+// places. `www.` takes `http://` before it, and the call marks the characters as its link from here on
 EMBED_INLINE void link_opened(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -677,9 +680,10 @@ EMBED_INLINE void link_opened(const MarkdownCtx *args)
     flow->style.link_length = (args->to - args->from) + (www ? 7u : 0u);
 }
 
-// the emphasis the `length` characters `character` at `from` open or close, before `to`: bold for two, italic for one,
-// struck through for two tildes, an opener before a character that is no blank with its closer after it and a closer
-// after a character that is no blank, an underscore's only at a word's edge: 1 where they did
+// the emphasis that the `length` characters `character` at `from` open or close, before `to`. It is bold for two,
+// italic for one, and struck through for two tildes. An opener comes before a character that is no blank, with its
+// closer after it. A closer comes after a character that is no blank, and an underscore's only at a word's edge. 1
+// where they did
 EMBED_INLINE int emphasis_turned(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -706,10 +710,16 @@ EMBED_INLINE int emphasis_turned(const MarkdownCtx *args)
     return opens;
 }
 
-// the inline text from `from` to before `to` fed to the flow: a backslash's punctuation as it is, code between
-// backticks in the code face, an image's text, a link's label marked with its address, an address between `<` and `>`
-// or written bare as a link, emphasis and strike turned on and off by their marks, and every other character as it is;
-// a link's label is read in the same pass, its end ending the link and the pass going on after it
+// the inline text from `from` to before `to`, fed to the flow:
+//
+// - a backslash's punctuation as it is.
+// - code between backticks in the code face.
+// - an image's text, and a link's label marked with its address.
+// - an address between `<` and `>`, or written bare, as a link.
+// - emphasis and strike, which their marks turn on and off.
+// - every other character as it is.
+//
+// The same pass reads a link's label. Its end ends the link, and the pass goes on after it
 EMBED_INLINE void inline_positioned(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -849,8 +859,8 @@ EMBED_INLINE void inline_positioned(const MarkdownCtx *args)
     }
 }
 
-// the columns the line `slice` is indented by, a tab to its stop, and where its first byte that is no blank is
-// into `at`: how many columns
+// the columns that the line `slice` has as indent, with a tab to its stop. Where its first byte that is no blank is
+// goes into `at`. The call returns how many columns
 EMBED_INLINE unsigned int slice_indent(const MarkdownCtx *args)
 {
     unsigned int columns = 0u;
@@ -918,8 +928,8 @@ EMBED_INLINE unsigned int slice_fence(const MarkdownCtx *args)
     return (tildes >= 3u) ? tildes : 0u;
 }
 
-// the level of the heading the line `slice` is, one to six `#` after no more than three spaces and a blank or the
-// line's end after them, its text's bytes into `range_out`, closing `#`s and blanks left off: 0 for none
+// the level of the heading that the line `slice` is: one to six `#` after no more than three spaces. A blank or the
+// line's end follows them. Its text's bytes go into `range_out`, without the closing `#`s and blanks. 0 for none
 EMBED_INLINE unsigned int slice_heading(const MarkdownCtx *args)
 {
     unsigned int after[1][2] = {{0u, 0u}};
@@ -990,8 +1000,9 @@ EMBED_INLINE int slice_quote(const MarkdownCtx *args)
                       .character = (unsigned char)'>') != 0u;
 }
 
-// the list item the line `slice` opens, `-`, `*`, `+` or one to nine digits and `.` or `)` after no more than three
-// spaces and a blank or the line's end after the mark, read into `item_out`: 1, or 0 where it opens none
+// the list item that the line `slice` opens: `-`, `*`, `+`, or one to nine digits and `.` or `)`, after no more than
+// three spaces. A blank or the line's end follows the mark. The call reads it into `item_out`. 1, or 0 where it opens
+// none
 EMBED_INLINE int slice_item(const MarkdownCtx *args)
 {
     unsigned int first[1][2] = {{0u, 0u}};
@@ -1081,8 +1092,8 @@ EMBED_INLINE int slice_aligns(const MarkdownCtx *args)
     return dashed;
 }
 
-// the cells of the table row `slice` into `range_out`, each from and to with its blanks left off, the pipes at the
-// row's ends left off and an escaped pipe located in its cell: how many, MARKDOWN_COLUMNS at max
+// the cells of the table row `slice` into `range_out`, each from and to without its blanks. The pipes at the row's ends
+// stay out, and an escaped pipe stays in its cell. The call returns how many, MARKDOWN_COLUMNS at max
 EMBED_INLINE unsigned int slice_cells(const MarkdownCtx *args)
 {
     const char *const text = args->text;
@@ -1234,10 +1245,10 @@ EMBED_INLINE void code_positioned(const MarkdownCtx *args)
     *y += height;
 }
 
-// the inline text from `from` to before `to` of the line `slice` and the lines after it in `lines`, `count` in all,
-// positioned as one flow at `x`, `*y`, `width` wide, at `size` on lines `line_height` apart in the role `role` with the
-// flags `flags`: each line's leading blanks left off, a line ending in two spaces or a backslash breaking the flow and
-// any other joining the next with a space; `*y` moved past it
+// the inline text from `from` to before `to` of the line `slice` and the lines after it in `lines`, `count` in all. The
+// call sets it out as one flow at `x`, `*y`, `width` wide, at `size`, on lines `line_height` apart. It uses the role
+// `role` with the flags `flags`. Each line's leading blanks stay out. A line that ends in two spaces or a backslash
+// breaks the flow, and any other joins the next with a space. `*y` moves past it
 EMBED_INLINE void flow_positioned(const MarkdownCtx *args)
 {
     MarkdownFlow *const flow = args->flow;
@@ -1291,10 +1302,9 @@ EMBED_INLINE void rule_positioned(const MarkdownCtx *args)
     *args->y += (2 * args->height) + MARKDOWN_RULE;
 }
 
-// the table row of the cells `range_out`, `count` of them, positioned in the `at` columns of the widths `widths` at
-// `x`,
-// `*y`: each cell on a border in the hairline, a heading row's on the code's ground and bold where `heading`, its text
-// flowing inside its padding, the row as tall as its tallest cell; `*y` moved past it
+// the table row of the cells `range_out`, `count` of them, set out in the `at` columns of the widths `widths` at `x`,
+// `*y`. Each cell is on a border in the hairline. A heading row's cells are on the code's ground, and bold where
+// `heading`. Its text flows inside its padding, and the row is as tall as its tallest cell. `*y` moves past it
 EMBED_INLINE void row_positioned(const MarkdownCtx *args)
 {
     int *const y = args->y;
@@ -1363,9 +1373,9 @@ EMBED_INLINE void row_positioned(const MarkdownCtx *args)
     *y = top + row_height;
 }
 
-// the table of `count` lines from `lines`, its head, its alignment row and its body, positioned at `x`, `*y`, no wider
-// than `width`: each column as wide as its widest cell's text and padding and no narrower than the least, every column
-// narrowed by one share where the table passes the width; `*y` moved past it
+// the table of `count` lines from `lines`, its head, its alignment row and its body, set out at `x`, `*y`, no wider
+// than `width`. Each column is as wide as its widest cell's text and padding, and no narrower than the least. Where the
+// table passes the width, every column narrows by one share. `*y` moves past it
 EMBED_INLINE void table_positioned(const MarkdownCtx *args)
 {
     unsigned int cells[MARKDOWN_COLUMNS][2];
@@ -1422,10 +1432,10 @@ EMBED_INLINE void table_positioned(const MarkdownCtx *args)
 
 static void blocks_positioned(const MarkdownCtx *args);
 
-// the lines of `lines` from `at`, `count` in all, a container's, positioned as blocks at `x`, `*y`, `width` wide,
-// `depth` deep, `tight` where they are a list item's, their marks taken off: a quote's first `>` and the space after it
-// where `quoted`, else `from` columns of indent, the first line starting at `to`; a cell for the lines alone carries
-// them as the container reads them
+// the lines of `lines` from `at`, `count` in all, a container's, set out as blocks at `x`, `*y`, `width` wide, `depth`
+// deep. They are `tight` where they are a list item's. Their marks come off: a quote's first `>` and the space after it
+// where `quoted`, else `from` columns of indent, with the first line from `to`. A cell for the lines alone carries them
+// as the container reads them
 static void container_positioned(const MarkdownCtx *args)
 {
     if (args->count == 0u)
@@ -1468,10 +1478,10 @@ static void container_positioned(const MarkdownCtx *args)
     g_platform_guard->persistent_buf_release(inner, g_cli_preview_owner);
 }
 
-// the list whose first item is at `at` of `lines`, `count` in all, positioned at `x`, `*y`, `width` wide, `depth` deep:
-// each item a block, its mark at the left, a disc, its number or a task's box with the tick where it is checked, and
-// its lines as a container of their own past the indent; the list ends at a line that opens no item of its type and
-// belongs to none: the line after it
+// the list whose first item is at `at` of `lines`, `count` in all, set out at `x`, `*y`, `width` wide, `depth` deep.
+// Each item is a block. Its mark is at the left: a disc, its number, or a task's box with the tick for a checked task.
+// Its lines are a container of their own past the indent. The list ends at a line that opens no item of its type and is
+// part of none. The call returns the line after it
 static unsigned int list_positioned(const MarkdownCtx *args)
 {
     const char *const text = args->text;
@@ -1629,9 +1639,9 @@ static unsigned int list_positioned(const MarkdownCtx *args)
     return at;
 }
 
-// the quote whose first line is at `at` of `lines`, `count` in all, positioned at `x`, `*y`, `width` wide, `depth`
-// deep: a bar in the hairline down its left and its lines, `>` taken off, as a container of their own in the quieter
-// role, a line that opens no quote going with it while it goes on a paragraph: the line after it
+// the quote whose first line is at `at` of `lines`, `count` in all, set out at `x`, `*y`, `width` wide, `depth` deep. A
+// bar in the hairline goes down its left. Its lines, without `>`, are a container of their own in the quieter role. A
+// line that opens no quote goes with it while it continues a paragraph. The call returns the line after it
 static unsigned int quote_positioned(const MarkdownCtx *args)
 {
     const char *const text = args->text;
@@ -1670,12 +1680,14 @@ static unsigned int quote_positioned(const MarkdownCtx *args)
     return end;
 }
 
-// the lines of `lines`, `count` in all, positioned as blocks at `x`, `*y`, `width` wide, `depth` deep, in the role
-// `role`, a gap before every block but the first, a list item's narrower where `tight`: each block put with its
-// rectangle and read in markdown.js's order, a fence, a heading, a rule, indented code, a quote, a list, a table, and a
-// paragraph that runs to a blank line or a line that opens another block, a line of `=` or `-` under it making it a
-// heading. Containers position their own lines through blocks_positioned again, so the walk is a function that calls
-// itself and is not inlined
+// the lines of `lines`, `count` in all, set out as blocks at `x`, `*y`, `width` wide, `depth` deep, in the role `role`.
+// A gap comes before every block but the first, and a list item's gap is narrower where `tight`. The call puts each
+// block with its rectangle. It reads them in this order: a fence, a heading, a rule, indented code, a quote, a list,
+// and a table. Last comes a paragraph that runs to a blank line, or to a line that opens another block. A line of `=`
+// or `-` under it makes it a heading.
+//
+// Containers set out their own lines through blocks_positioned again. Thus the walk is a function that calls itself,
+// and the compiler does not inline it
 static void blocks_positioned(const MarkdownCtx *args)
 {
     const char *const text = args->text;
