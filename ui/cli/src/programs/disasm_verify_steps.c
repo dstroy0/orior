@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// disasm_verify_steps.c: the verification's steps, each a program run with the toolchains' PATH within its patience:
-// the tree's command line built with link-time optimization, the module's object lifted to IR and its functions listed,
-// their symbols listed from the program, the symbols' instructions read by the disassembler and by Ghidra's analyzer
-// running the plugin's script, and the program executed. A program that ends with a code other than 0 is reported with
-// its errors' first bytes
+// disasm_verify_steps.c: the verification's steps, each a program run with the toolchains' PATH within its patience.
+// First the tree's command line, built with link-time optimization, and the module's object lifted to IR with its
+// functions listed. Then their symbols listed from the program. Then the symbols' instructions read by the
+// disassembler, and by Ghidra's analyzer as it runs the plugin's script. Last, the program executed. The call reports a
+// program that ends with a code other than 0, with its errors' first bytes
 #include "../command_line/command_line_internal.h"
 #include "../command_line/pool.h"
 #include "../runs/runner.h"
@@ -55,8 +55,8 @@ typedef struct
     char (*names)[CLI_NAME_MAX_LEN];
     unsigned int capacity;
 } DisasmVerifyStepsCtx;
-// a program run in `folder` with the toolchains' PATH and `settings` besides, within `patience` ms: what it gave, or
-// NULL with why given; a program that ends with a code other than 0 is reported with its errors' first bytes
+// a program run in `folder` with the toolchains' PATH and `settings` besides, within `patience` ms. What it gave, or
+// NULL with why. The call reports a program that ends with a code other than 0, with its errors' first bytes
 EMBED_INLINE CliRunResult *verify_run(const DisasmVerifyStepsCtx *args)
 {
     const char *folder = args->folder;

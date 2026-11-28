@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_running.c: the servers running, each its toolchain's id, its program's name, its process and the files it
-// has open; the toolchains whose servers serve a language; servers stopped without waiting, each instructed to end on a
-// thread of the servers', or every one stopped and waited on as the app closes; every server and what was stored of the
-// tree let go as another tree opens; and each server notified its settings changed, for it to request them again. A
-// server taken out of the running ones takes the toolchains that failed with it, so one requested after this starts
-// afresh
+// servers_running.c: the running servers, each with its toolchain's id, its program's name, its process and the files
+// that it has open. Also the toolchains whose servers serve a language. Then servers stopped with no wait, each told to
+// end on a thread of the servers'. Or every one stopped and waited on as the app closes.
+//
+// As another tree opens, the call lets go of every server and of what it stored of the tree. It tells each server that
+// its settings changed, for it to request them again. A server taken out of the running ones takes the toolchains that
+// failed with it. Thus one requested after this starts afresh
 #include "../command_line/callback_cfg.h"
 #include "servers_internal.h"
 
@@ -39,8 +40,8 @@ void cli_servers_stop_later(const CliServersPathLspCtx *args)
     }
 }
 
-// every server taken out of the running ones into the taken, and the toolchains that failed and ended forgotten:
-// their count; with the taken's lock acquired
+// every server taken out of the running ones into the taken, and the toolchains that failed and ended, forgotten. Their
+// count. The call holds the taken's lock
 static unsigned int running_alloc_all(void)
 {
     unsigned int count = 0u;

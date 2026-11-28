@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_answer.c: an answer written as serde writes it, with what was sent: its body as text, read as Rust's
-// from_utf8_lossy reads it, or as base64 where it is not text, cut where it is longer than the writer is given
+// requests_answer.c: an answer written as serde writes it, with the sent request. Its body goes as text, read as Rust's
+// from_utf8_lossy reads it, or as base64 where it is not text. The call cuts it where it is longer than the room that
+// the writer has
 #include "../text/base64.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
@@ -34,7 +35,7 @@ EMBED_INLINE unsigned long long answer_character_size(const RequestsAnswerCtx *a
     return 4u;
 }
 
-// the body written as a JSON string, its text cut to `max` bytes at a character's start: 1 where it was cut
+// the body written as a JSON string, with its text cut to `max` bytes at a character's start. 1 where the call cut it
 EMBED_INLINE int answer_body(const RequestsAnswerCtx *args)
 {
     VerbaLinea *out = args->out;

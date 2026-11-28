@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lsp.c: a running language server: what it writes read on a thread of its own, each answer passed to the request
-// waiting on it and what it sends unprompted to its receiver, what it writes to its errors retained, requests and
-// notifications sent, and the server ended
+// lsp.c: a running language server. The call reads what it writes on a thread of its own, and passes each answer to the
+// request that waits on it. What it sends unprompted goes to its receiver, and the call keeps what it writes to its
+// errors. Also requests and notifications sent, and the server ended
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
@@ -181,7 +181,7 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
     unsigned long long id_size = 0ULL;
     const int has_id = EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = body, .size_value = size, .name = "id",
                                   .start = &id, .length_pointer = &id_size);
-    // a request's answer on a line grown to it; what the server sends unprompted is answered with nothing
+    // a request's answer, on a line grown to it. The call answers nothing to what the server sends unprompted
     PlatformText answer;
     platform_text_begun(&answer, CLI_LSP_ANSWERED, platform_place_g_cli_servers_owner, PLATFORM_TIER_TEMPORARY);
     t_request_id = has_id ? (body + id) : NULL;
@@ -328,8 +328,8 @@ static void lsp_read(void *context)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &lsp->wake);
 }
 
-// a line the server wrote to its errors retained, trimmed with "\n" after it, the retained text cut to its last
-// CLI_LSP_COMPLAINT bytes at a character's start
+// a line that the server wrote to its errors, kept, trimmed, with "\n" after it. The call cuts the kept text to its
+// last CLI_LSP_COMPLAINT bytes at a character's start
 static void lsp_complaint_line(const LspCtx *args)
 {
     unsigned long long size = args->size;

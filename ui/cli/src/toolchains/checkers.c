@@ -8,8 +8,8 @@
 #include "checkers_internal.h"
 #include "toolchains.h"
 
-// The work state a check reads into: the manifest, in a cell of its own, the toolchain found, the checker's words, the
-// PATH it runs with, and its findings
+// The work state that a check reads into: the manifest, in a cell of its own, and the toolchain found. Also the
+// checker's words, the PATH that it runs with, and its findings
 typedef struct
 {
     CliJson json;
@@ -21,7 +21,7 @@ typedef struct
 
 static CliCheckWorkState *s_work_state;
 
-// the lock taken and the work state a cell under it: 1, or 0 with the lock given back where no cell is left
+// the lock taken, and the work state a cell under it. 1, or 0 with the lock given back where no cell is free
 static int checkers_lock(void)
 {
     s_work_state = g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state), g_cli_toolchains_owner);
@@ -270,9 +270,9 @@ EMBED_INLINE void cli_last_line(const CheckersCtx *args)
                .text_bytes = (const unsigned char *)text + start, .length = end - start);
 }
 
-// the checker `tool` run with the words of its spec's `args_key`, `{file}` written as `file`, from the tree `root`,
-// `length` bytes of `input` on its input where it is given, and its findings read into the work state: 1, or 0 with why
-// given
+// the checker `tool` run with the words of its spec's `args_key`, with `{file}` written as `file`, from the tree
+// `root`. Where the caller gives `input`, its `length` bytes go on the checker's input. The call reads its findings
+// into the work state. 1, or 0 with why
 static int cli_on_check(const CheckersCtx *args)
 {
     const char *root = args->root;

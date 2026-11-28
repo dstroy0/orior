@@ -960,10 +960,8 @@ ui/cli/src/plugins/validate.h	16
 ui/cli/src/plugins/validate_axioms.c	5
 ui/cli/src/plugins/validate_internal.h	19
 ui/cli/src/plugins/validate_messages.c	6
-ui/cli/src/plugins/validate_report.c	4
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/ipp_exchange.c	9
-ui/cli/src/print/ipp_jobs.c	4
 ui/cli/src/print/page.c	25
 ui/cli/src/print/pdf.c	5
 ui/cli/src/print/print.h	16
@@ -971,7 +969,6 @@ ui/cli/src/print/raster.c	21
 ui/cli/src/programs/binary.c	6
 ui/cli/src/programs/binary_elf.c	14
 ui/cli/src/programs/disasm_verify_read.c	25
-ui/cli/src/programs/disasm_verify_steps.c	4
 ui/cli/src/programs/executables_advice.c	6
 ui/cli/src/programs/executables_cargo.c	9
 ui/cli/src/programs/executables_cmake.c	1
@@ -982,7 +979,6 @@ ui/cli/src/programs/executables_read.c	5
 ui/cli/src/programs/executables_steps.c	1
 ui/cli/src/programs/sea.c	5
 ui/cli/src/requests/requests.h	38
-ui/cli/src/requests/requests_answer.c	4
 ui/cli/src/requests/requests_curl.c	13
 ui/cli/src/requests/requests_history.c	13
 ui/cli/src/requests/requests_internal.h	44
@@ -995,7 +991,6 @@ ui/cli/src/runs/job_runs_internal.h	2
 ui/cli/src/runs/protocol.h	9
 ui/cli/src/runs/qry.c	12
 ui/cli/src/runs/qry.h	53
-ui/cli/src/runs/query_jobs.c	4
 ui/cli/src/runs/ran.c	13
 ui/cli/src/runs/run_file.c	6
 ui/cli/src/runs/runner.c	2
@@ -1004,7 +999,6 @@ ui/cli/src/runs/runner_internal.h	11
 ui/cli/src/runs/runner_lines.c	10
 ui/cli/src/runs/runner_run.c	21
 ui/cli/src/scripts/scripts.c	2
-ui/cli/src/servers/lsp.c	4
 ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/lsp_internal.h	16
 ui/cli/src/servers/lsp_start.c	6
@@ -1021,15 +1015,12 @@ ui/cli/src/servers/servers_jobs.c	5
 ui/cli/src/servers/servers_launch.c	9
 ui/cli/src/servers/servers_offers.c	6
 ui/cli/src/servers/servers_panels.c	6
-ui/cli/src/servers/servers_plugins_program.c	4
 ui/cli/src/servers/servers_problems.c	1
 ui/cli/src/servers/servers_recv.c	10
-ui/cli/src/servers/servers_running.c	5
 ui/cli/src/servers/servers_shapes.c	10
 ui/cli/src/terminal/shells.c	10
 ui/cli/src/terminal/terminal_tabs.h	15
 ui/cli/src/terminal/xterm.c	53
-ui/cli/src/tests/cargo_report.c	4
 ui/cli/src/tests/cargo_report.h	9
 ui/cli/src/tests/cargo_run.c	18
 ui/cli/src/tests/cargo_scan.c	6
@@ -1056,7 +1047,6 @@ ui/cli/src/text/sort.c	8
 ui/cli/src/text/text.c	22
 ui/cli/src/text/text.h	21
 ui/cli/src/text/typed.h	6
-ui/cli/src/toolchains/checkers.c	4
 ui/cli/src/toolchains/checkers.h	10
 ui/cli/src/toolchains/checkers_internal.h	8
 ui/cli/src/toolchains/checkers_lines.c	5
