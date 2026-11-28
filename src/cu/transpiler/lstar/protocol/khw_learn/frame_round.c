@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// frame_round.c: the frame round: each place of the kernel put at the probe place in its variants over cases that reach
-// a second block, and the places that answered retained as forms
+// frame_round.c: the frame round. It puts each place of the kernel at the probe place, in its variants, over cases that
+// reach a second block. It keeps the places that answered as forms.
 #include "../../../../../../includes/platform/platform.h"
 #include "khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"

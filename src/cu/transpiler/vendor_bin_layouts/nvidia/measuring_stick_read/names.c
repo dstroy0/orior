@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// names.c: the names: a refusal, the order of two texts and a sort, a file read and its lines, the space, a guard and a
-// form's guard, the operation of a line, a text put in its record, the cells of a line, and the table of names made
+// names.c: the names. They are a refusal, the order of two texts and a sort, a file read and its lines, and the space.
+// Also a guard and a form's guard, the operation of a line, and a text put in its record. Last, the cells of a line,
+// and the table of names made.
 #include "stick_internal.h"
 
 StickName *s_name = NULL;

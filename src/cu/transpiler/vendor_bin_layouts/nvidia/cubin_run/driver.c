@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// driver.c: the driver opened by name with every entry point taken, and the part's fault telemetry: the management
-// library and the system's event log opened, drained before a launch and read after it for a fault
+// driver.c: the driver opened by name with every entry point taken, and the part's fault telemetry. The file opens the
+// management library and the system's event log. It drains them before a launch, and reads them after it for a fault.
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"

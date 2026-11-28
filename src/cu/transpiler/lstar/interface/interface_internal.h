@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_internal.h: what interface.c and the probe files of each system share: the bounds of the clock, the polls,
-// the reads and the drain of a probe, the check that every failure goes through, and the calls of each system
+// interface_internal.h: what interface.c and the probe files of each system share. They are the bounds of the clock,
+// the polls, the reads and the drain of a probe. Also the check that every failure goes through, and the calls of each
+// system.
 #ifndef INTERFACE_INTERNAL_H
 #define INTERFACE_INTERNAL_H
 

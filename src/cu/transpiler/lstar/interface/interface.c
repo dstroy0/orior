@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface.c: a probe run through the interface. The probe starts through the platform's programs, its output comes
-// back through a pipe or a file, and it runs to its end or its limit. The rule of its end is the system's
-// (platform/windows/windows_probe.c, platform/posix/posix_probe.c)
+// interface.c: a probe run through the interface. The probe starts through the platform's programs, and its output
+// comes back through a pipe or a file. It runs to its end or its limit. The rule of its end is the system's
+// (platform/windows/windows_probe.c, platform/posix/posix_probe.c).
 #include "memoria_operor/memoria_operor.h"
 #include "interface_internal.h"
 

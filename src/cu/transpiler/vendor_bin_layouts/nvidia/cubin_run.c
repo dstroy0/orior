@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cubin_run.c: a question carried to the part. The carrier puts its code in the container that the system accepted,
-// checks it against cubin_safe on the host, and runs it over its cases, a thread a case. This is the carrier of the run
-// channel for a part behind NVIDIA's driver (run_channel.h).
+// cubin_run.c: a question carried to the part. The carrier puts its code in the container that the system accepted, and
+// checks it against cubin_safe on the host. Then it runs it over its cases, a thread a case. This is the carrier of the
+// run channel for a part behind NVIDIA's driver (run_channel.h).
 //
 // The carrier carries a question in a process of its own, and a part that refuses one takes only this process with it.
 // With --list, it carries many untimed questions in one process, and opens the driver once. It answers each to its own

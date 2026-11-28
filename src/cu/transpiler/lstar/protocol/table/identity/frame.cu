@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// frame.cu: the frame queried of the part: the container the vendor's writer makes loaded and returned from, and the
-// least opening a kernel runs with (Open 6.3)
+// frame.cu: the frame queried of the part. It is the container that the vendor's writer makes, loaded and returned
+// from. Also the least opening a kernel runs with (Open 6.3).
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "frame_walk.h"

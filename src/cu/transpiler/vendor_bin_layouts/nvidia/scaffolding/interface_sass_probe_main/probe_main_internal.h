@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// probe_main_internal.h: what the modules of the sass probe's entry share: its includes, the bounds of a category and
-// an example, the probe, machine, listings and texts stored, and the functions one module reads from another
-// (interface_sass_probe.h)
+// probe_main_internal.h: what the modules of the sass probe's entry share. They are its includes, and the bounds of a
+// category and an example. Also the probe, machine, listings and texts stored, and the functions one module reads from
+// another (interface_sass_probe.h).
 #ifndef PROBE_MAIN_INTERNAL_H
 #define PROBE_MAIN_INTERNAL_H
 

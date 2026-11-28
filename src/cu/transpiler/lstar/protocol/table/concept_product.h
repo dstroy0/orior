@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// concept_product.h: a pair's product, what its two forms make of what they read, recorded put by put and named once it
-// is whole (P13, the concepts)
+// concept_product.h: a pair's product, what its two forms make of what they read. It goes in put by put, and gets its
+// name once it is whole (P13, the concepts).
 //
 // A put reads its product at the form. The values the form reads, each as the part stores it just before the form.
 // Then the value each of the two forms writes, each as the part stores it just after. A case is alike where the two

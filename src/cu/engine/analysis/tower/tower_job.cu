@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tower_job.cu: the lift and the lower of the tower as stages of a job of the device (tower_job.h), and each as a job
+// tower_job.cu: the lift and the lower of the tower as stages of a job of the device (tower_job.h). Also each as a job
 // of its own (tower_lift_job, tower_lower_job). The host crosses the lattice or the crystal and the tables of the edges
 // in. Each stage takes its scratch on the device, syncs the grid between its steps, and leaves its flags in its answer.
 // The host crosses the answer out, and agrees with the flags as tower_lift and tower_lower do.

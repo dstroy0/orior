@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// alike.cu: a question put and read alike or apart with the host, the host's questions written and its answers read,
-// and a chain's code read from the engine
+// alike.cu: a question put and read alike or apart with the host. Also the host's questions written and its answers
+// read, and a chain's code read from the engine.
 #include "../../../../../../../includes/parsers/who.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "identity_internal.h"

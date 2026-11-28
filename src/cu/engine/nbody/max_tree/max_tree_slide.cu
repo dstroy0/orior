@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// max_tree_slide.cu: the sliding search
+// max_tree_slide.cu: the slide search
 #include "../../../../../includes/platform/platform.h"
 #include "max_tree_device_internal.h"
 #include "memoria_operor/memoria_operor.h"

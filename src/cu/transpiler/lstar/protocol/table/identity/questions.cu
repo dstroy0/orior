@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// questions.cu: the values a case is made of, a run's blobs read as text, and the links and questions the stick's
+// questions.cu: the values that make up a case, a run's blobs read as text, and the links and questions the stick's
 // manifest lists
 #include "../../../../../../../includes/platform/platform.h"
 #include "identity_internal.h"

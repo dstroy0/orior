@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// queries.cu: the queries: the trace and the log of the thread that carries them, each question's identity, and a round
-// answered from the record or carried
+// queries.cu: the queries. They are the trace and the log of the thread that carries them, and each question's
+// identity. Also a round answered from the record or carried.
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "identity_internal.h"

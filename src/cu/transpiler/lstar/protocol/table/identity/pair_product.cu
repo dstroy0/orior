@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pair_product.cu: the put beneath its query in the log, and the product queried over the cases at its link: what
-// the form reads there, and what it and its stand-in write
+// pair_product.cu: the put beneath its query in the log, and the product queried over the cases at its link. The
+// product is what the form reads there, and what it and its stand-in write.
 #include "pair.h"
 
 // the piece written onto `line` with each line's end a space

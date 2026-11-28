@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// fields_internal.h: what the modules of the fields probe share: its includes, the bounds of a container, its code and
-// text, the operation bits and the registers, the machine, pattern, container, code, kernel and keys stored, and the
-// functions one module reads from another
+// fields_internal.h: what the modules of the fields probe share. They are its includes, the bounds of a container, its
+// code and text, and the operation bits and the registers. Also the machine, pattern, container, code, kernel and keys
+// stored. Last, the functions one module reads from another.
 #ifndef FIELDS_INTERNAL_H
 #define FIELDS_INTERNAL_H
 

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // The interface's PTX test (engine_table.md item 11(f) 4). The interface runs interface_ptx_probe, one question a
-// process: the membership queries, every arithmetic, test and conversion form of ptx.krs checked against the host's
-// integers; then the illegal operations, each queried from a fresh process, since a fault on the device leaves its
-// context unusable; and after each, a fresh process whose device answers. The first argument is interface_ptx_probe's
-// path, the second a folder for the probes' output
+// process. First come the membership queries: every arithmetic, test and conversion form of ptx.krs checked against the
+// host's integers. Then come the illegal operations, each queried from a fresh process, since a fault on the device
+// leaves its context unusable. After each, a fresh process whose device answers. The first argument is
+// interface_ptx_probe's path, the second a folder for the probes' output.
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/engine_note.h"
 #include "../../../lstar/interface/interface.h"

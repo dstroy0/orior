@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sass_machine_internal.h: what the modules of the machine file's reader and writer share: its includes, the line
-// ending, the names of the operand types and marks, and the functions one module reads from another (sass_machine.h)
+// sass_machine_internal.h: what the modules of the machine file's reader and writer share. They are its includes, the
+// line ending, and the names of the operand types and marks. Also the functions one module reads from another
+// (sass_machine.h).
 #ifndef SASS_MACHINE_INTERNAL_H
 #define SASS_MACHINE_INTERNAL_H
 

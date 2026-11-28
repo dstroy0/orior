@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// question.c: the question: the safety word positioned on the code, a refusal's cause received and reported, the fault
-// recorded, the account given, one question carried, and the verdict loaded
+// question.c: the question. It holds the safety word positioned on the code, and a refusal's cause received and
+// reported. Also the fault recorded, the account given, one question carried, and the verdict loaded.
 #include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"

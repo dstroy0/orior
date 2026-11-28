@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_run_child.c: the job's folders and records, the daemon channel, the wait and the child
+//
 // the internal header comes first, since it sets the macros of the system before any header
 #include "tessera_run_internal.h"
 
@@ -390,9 +391,9 @@ static unsigned long long run_child_cpu(const PlatformProgram *child, unsigned l
 // the child's side. It reports it lives and reads that its parent launched it. It checks its own pid against the one
 // the parent recorded, and only then runs the command, its processor time in its record each sweep.
 //
-// The child looks for a parent whose keepalive stops. That parent may end, or still lock its record and give no answer for the
-// unresponsive time. The child then ends the command, logs it and exits. Whoever runs the parent may relaunch or
-// resume it
+// The child looks for a parent whose keepalive stops. That parent may end, or still lock its record and give no answer
+// for the unresponsive time. The child then ends the command, logs it and exits. Whoever runs the parent may relaunch
+// or resume it
 int run_child(const RunRequest *request, char **arguments, int count, unsigned long long mask, const char *label)
 {
     const char *const records = request->parent;

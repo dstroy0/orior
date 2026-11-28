@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compression_job.cu: the encode and the decode of compression as stages of a job of the device (compression_job.h),
-// and each as a job of its own (compression_encode_job, compression_decode_job). The encode scans the bits of the
+// compression_job.cu: the encode and the decode of compression as stages of a job of the device (compression_job.h).
+// Also each as a job of its own (compression_encode_job, compression_decode_job). The encode scans the bits of the
 // chunks across the grid. It then takes the stream on the device at the size that the scan gives. The host crosses the
 // answer out, and then the offsets and the stream at the size in the answer.
 #include "compression_job.h"

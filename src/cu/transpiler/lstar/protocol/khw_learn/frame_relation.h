@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// frame_relation.h: the frame relations, what the host computes for a case from the launch and the case alone, for the
-// teacher's frame round and the check that checks them (Open 6.4)
+// frame_relation.h: the frame relations: what the host computes for a case from the launch and the case alone. They are
+// for the teacher's frame round and the check that checks them (Open 6.4).
 #ifndef FRAME_RELATION_H
 #define FRAME_RELATION_H
 

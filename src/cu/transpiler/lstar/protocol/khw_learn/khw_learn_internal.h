@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// khw_learn_internal.h: what the modules of the pass share: its includes, the bounds of a question and a pass,
-// the state of the question, the pool, the forms named and the paths given, and the functions one module reads
-// from another
+// khw_learn_internal.h: what the modules of the pass share. They are its includes, the bounds of a question and a pass,
+// and the state of the question. Also the pool, the forms named and the paths given, and the functions one module reads
+// from another.
 #ifndef KHW_LEARN_INTERNAL_H
 #define KHW_LEARN_INTERNAL_H
 

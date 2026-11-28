@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// airlock.c: the airlock: the cross run over the list and passed or gated, the questions named and relisted, the check
-// traced, and a register refusal put again with the count raised
+// airlock.c: the airlock. It holds the cross run over the list and passed or gated, and the questions named and
+// relisted. Also the check traced, and a register refusal put again with the count raised.
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

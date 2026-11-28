@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cubin_listing.c: the vendor's listing of many kernels' codes, read at one start of its disassembler: every code put
-// into one cubin, the kernels' own a toolchain made, and the listing cut into each kernel's
+// cubin_listing.c: the vendor's listing of many kernels' codes, read at one start of its disassembler. The program puts
+// every code into one cubin, with the kernels' own that a toolchain made. Then it cuts the listing into each kernel's.
 //
 //     orior_cubin_listing <pattern> <kernel prefix> <architecture> <nvdisasm> <codes>
 //
