@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// bridge.cu: each pair's concept folded, each pair closed with what it is read into written beneath it, the bridge
-// passed back to the run's writer, and the decoding printed
+// bridge.cu: each pair's concept folded, and each pair closed with the set that the call reads it into written beneath
+// it. Also the bridge passed back to the run's writer, and the decoding printed.
 #include "../../../../../../../includes/platform/platform.h"
 #include "decoder_internal.h"
 

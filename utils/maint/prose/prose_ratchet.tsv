@@ -632,7 +632,6 @@ src/cu/engine/analysis/tower/tower_job.cu	1
 src/cu/engine/engine_config_requests.h	1
 src/cu/engine/nbody/climb_machine/climb_machine_core.cu	1
 src/cu/engine/nbody/climb_machine/climb_machine_run.cu	1
-src/cu/engine/nbody/climb_machine/climb_machine_score.cu	2
 src/cu/engine/nbody/max_tree/max_tree_grade.cu	1
 src/cu/engine/nbody/max_tree/max_tree_slide.cu	1
 src/cu/engine/nbody/orior/orior_field.c	2
@@ -654,8 +653,6 @@ src/cu/transpiler/lstar/interface/interface.c	1
 src/cu/transpiler/lstar/interface/interface_internal.h	1
 src/cu/transpiler/lstar/protocol/kdecode/kdecode.sh	1
 src/cu/transpiler/lstar/protocol/kdecode/kdecode/kdecode_internal.h	1
-src/cu/transpiler/lstar/protocol/kdecode/kdecode/printed.c	2
-src/cu/transpiler/lstar/protocol/kdecode/kdecode/read.c	2
 src/cu/transpiler/lstar/protocol/khw_learn/costs.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/discover.c	2
 src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h	1
@@ -666,12 +663,9 @@ src/cu/transpiler/lstar/protocol/khw_learn/queries.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/standing.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/turning.c	1
 src/cu/transpiler/lstar/protocol/overseer/accounts.c	1
-src/cu/transpiler/lstar/protocol/overseer/overseer_internal.h	2
 src/cu/transpiler/lstar/protocol/qry_run.sh	4
 src/cu/transpiler/lstar/protocol/table/carrier_flow.h	1
 src/cu/transpiler/lstar/protocol/table/concept_product.h	1
-src/cu/transpiler/lstar/protocol/table/decoder/bridge.cu	2
-src/cu/transpiler/lstar/protocol/table/decoder/decoder_internal.h	2
 src/cu/transpiler/lstar/protocol/table/decoder/log.cu	1
 src/cu/transpiler/lstar/protocol/table/identity/alike.cu	1
 src/cu/transpiler/lstar/protocol/table/identity/assembled.cu	1
@@ -781,8 +775,6 @@ src/sims/cu/sim_camera_scene.h	1
 src/sims/cu/types/integers/chaitin_omega/chaitin_omega_terms.cu	1
 src/sims/cu/types/integers/goodstein/goodstein_main.cu	1
 src/sims/cu/types/integers/omega_computer/omega_computer_machine.cu	1
-src/sims/cu/types/integers/omega_computer/omega_computer_terms.cu	1
-src/sims/cu/types/integers/pi_plane/pi_plane_ring_report.cu	1
 theory/lng/Lng/any.lean	3
 theory/lng/Lng/g_lng.lean	2
 theory/lng/Lng/legend.lean	3
