@@ -1,22 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_keep.c: a server given the tree's slices verifies what is written and does nothing else: it is given slices
-// and publishes their problems, and no request reaches it. It runs only while it is asked: each slice it is given is an
-// ask, and a file the tree's check slices waits on it until the check lets the file go. A watcher lets it go once
-// nothing waits on it, no slice owes its diagnostics, the tree's check is not running and it has been quiet for as long
-// as its asks of the last minute earn it: CLI_SERVERS_QUIET_MIN, and CLI_SERVERS_QUIET_EACH more for each ask,
-// CLI_SERVERS_QUIET_MAX at max. It is ended with no file closed, so what it published is. The next slice of a
-// file it was given starts it again, the file opened with its stored slice and the editor's text, the language each
-// sliced file opened as stored by its key
+// servers_keep.c: a server that gets the tree's slices verifies the text, and does nothing else. It gets slices and
+// publishes their problems, and no request reaches it. It runs only while something asks it. Each slice that it gets is
+// an ask. A file that the tree's check slices waits on it until the check lets the file go.
+//
+// A watcher lets it go once nothing waits on it, no slice owes its diagnostics, and the tree's check does not run. It
+// must also be quiet for as long as its asks of the last minute earn it. That is CLI_SERVERS_QUIET_MIN, and
+// CLI_SERVERS_QUIET_EACH more for each ask, CLI_SERVERS_QUIET_MAX at max. The watcher ends it with no file closed. Thus
+// what it published stays.
+//
+// The next slice of a file that it got starts it again. The file opens with its stored slice and the editor's text. The
+// store keeps the language that each sliced file opened as by its key.
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 
-// how often the watcher looks, in milliseconds, and the max sliced files whose language is stored
+// how often the watcher looks, in milliseconds, and the max sliced files whose language the store keeps
 #define CLI_SERVERS_SAVE_LOOK 500ULL
 #define CLI_SERVERS_SAVE_FILES 256u
 
-// the languages the sliced files opened as, by their keys, under their lock; the lock a server is started again and a
-// file opened in it under; and the watcher, whether it was started, and the lock it is started under
+// the languages that the sliced files opened as, by their keys. Also the watcher, and whether it started
 static CliKeyed s_languages = {"sliced languages", {NULL}, 0u, CLI_SERVERS_SAVE_FILES};
 static CliThread s_watcher;
 static int s_watching;
@@ -58,7 +60,7 @@ EMBED_INLINE unsigned int save_requests_recent(const ServersSaveCtx *args)
     return recent;
 }
 
-// the quiet the running place `one` is let go after, `now` the time
+// the quiet after which the watcher lets the running place `one` go, `now` the time
 EMBED_INLINE unsigned long long save_quiet(const ServersSaveCtx *args)
 {
     const unsigned long long earned =
@@ -66,8 +68,8 @@ EMBED_INLINE unsigned long long save_quiet(const ServersSaveCtx *args)
     return (earned < CLI_SERVERS_QUIET_MAX) ? earned : CLI_SERVERS_QUIET_MAX;
 }
 
-// the servers given the tree's slices that may be let go looked at every CLI_SERVERS_SAVE_LOOK, each let go once
-// nothing waits on it and it has been quiet long enough
+// the watcher: every CLI_SERVERS_SAVE_LOOK, it looks at the servers that get the tree's slices. It lets each go once
+// nothing waits on it and it was quiet for long enough
 static void save_watch(void *context)
 {
     (void)context;
@@ -75,7 +77,7 @@ static void save_watch(void *context)
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx,
                    .milliseconds = (unsigned int)CLI_SERVERS_SAVE_LOOK);
-        // a slice owing its diagnostics, or the tree's check running, saves every one
+// a slice that owes its diagnostics, or a check of the tree that runs, keeps every one
         if (cli_servers_slices_pending() || cli_servers_checking())
         {
             continue;
@@ -175,8 +177,8 @@ void cli_servers_language_forgotten(const CliServersPathLspCtx *args)
     EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_languages, .key = key);
 }
 
-// the language the sliced file at `path` opened as into `language`, sized for CLI_NAME_MAX_LEN: 1, or 0 where none is
-// stored
+// the language that the sliced file at `path` opened as, into `language`, sized for CLI_NAME_MAX_LEN. 1, or 0 where the
+// store has none
 EMBED_INLINE int save_language_get(const ServersSaveCtx *args)
 {
     const char *path = args->path;
@@ -246,7 +248,7 @@ CliLsp *cli_servers_owner_start(const CliServersPathLspCtx *args)
             EMBED_CALL(cli_servers_path_language_internal.id_get, CliServersPathLanguageCtx, .spec_read = spec,
                        .path = path, .language = language, .id_out = id);
         }
-        // a server that could not be given the file gives no answer about it
+// a server that could not get the file gives no answer about it
         if ((server != NULL) &&
             ((text == NULL) ||
              !EMBED_CALL(cli_servers_path_size_root_internal.slice_send, CliServersPathSizeRootCtx, .server = server,

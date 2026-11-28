@@ -1250,7 +1250,6 @@ ui/cli/src/servers/servers_findings.c	6
 ui/cli/src/servers/servers_hints.c	9
 ui/cli/src/servers/servers_internal.h	9
 ui/cli/src/servers/servers_jobs.c	8
-ui/cli/src/servers/servers_keep.c	24
 ui/cli/src/servers/servers_launch.c	9
 ui/cli/src/servers/servers_named.c	2
 ui/cli/src/servers/servers_offers.c	6
