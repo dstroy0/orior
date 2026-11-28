@@ -1,18 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// runs.h: the Runs tool's side pane table, the tree's query runs as the runs listing lists them (runs/qry.h): a row
-// each folder of runs, under it a row each run with `live` in signal or `panicked` in the error's color while its
-// writer runs and its bytes where none does, under an opened run its detail, each panic's head and the lines of its
-// text behind a bar in the error's color, each conference's question and its accounts behind a quiet bar with the
-// overseer's ruling in signal, the count of its records and the latest of them each with its sequence, name and bytes,
-// and under the folder's runs its lessons. A run's row pressed opens or closes it; a tree with no run shows one row
-// that reads so (runs.c)
+// runs.h: the Runs tool's side pane table, the tree's query runs as the runs listing lists them (runs/qry.h). It has a
+// row for each folder of runs. Under it is a row for each run. A run shows `live` in signal or `panicked` in the
+// error's color while its writer runs, and its bytes where none does.
+//
+// Under an open run is its detail. That is each panic's head, and the lines of its text behind a bar in the error's
+// color. Also each conference's question, and its accounts behind a quiet bar, with the overseer's verdict in signal.
+// Then the count of its records, and the latest of them, each with its sequence, name and bytes. Under the folder's
+// runs are its lessons. A press on a run's row opens or closes it, and a tree with no run shows one row that says so
+// (runs.c)
 #ifndef GUI_WINDOW_RUNS_H
 #define GUI_WINDOW_RUNS_H
 #include "pane.h"
 
-// the sizes in the page's pixels: the detail's indent past a row's left padding, a panic's or a conference's bar and
-// the padding after it, the gap between a row's texts, and the small and the plain text sizes
+// the sizes in unscaled pixels: the detail's indent past a row's left padding, and a panic's or a conference's bar with
+// the padding after it. Also the gap between a row's texts, and the small and the plain text sizes
 #define GUI_RUNS_DETAIL_PAD 24
 #define GUI_RUNS_BAR 2
 #define GUI_RUNS_BAR_PAD 8

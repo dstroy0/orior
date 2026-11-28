@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pairs_judged.c: the modes over the stick's questions and the host's answers, `stall`, `register`, `end`, `queue`,
-// `pair`, `cost`, `curve`, `frame` and `fixed`, each put to the part through the airlock and a pair run's log read back
-// by the decoder; and the stick's questions sliced into identities, the integer questions computed on the host over
-// every case, each identity's verdict written to `Lstar.klq` beside the forms of the rulesets given, and the engine's
-// writing of the stick sifted through what nvcc writes
+// pairs_judged.c: the modes over the stick's questions and the host's answers: `stall`, `register`, `end`, `queue`,
+// `pair`, `cost`, `curve`, `frame` and `fixed`. Each goes to the part through the airlock, and the decoder reads a pair
+// run's log back. Also the stick's questions sliced into identities, with the integer questions computed on the host
+// over every case. Each identity's verdict goes to `Lstar.klq`, beside the forms of the given rulesets. Last, the
+// engine's writing of the stick, sifted through what nvcc writes
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../../../cli/src/text/text.h"
 #include "pairs_internal.h"
 
-// the words a mode's program is given after its folder, added to `words`: the mode's own targets, or the words given
+// the words that a mode's program gets after its folder, added to `words`: the mode's own targets, or the given words
 void query_targets(const QueryPairsWordsCtx *args)
 {
     const QueryContext *context = args->context_read;
@@ -364,7 +364,7 @@ int query_stick_slice(const QueryPairsContextErrMsgCtx *args)
                    .word_text = "--");
         for (unsigned int at = 0u; at < s_read.count; at += 1u)
         {
-            // the rulesets the read was given, every word after its folder and the bridge
+            // the rulesets that the read got: every word after its folder and the bridge
             if (at >= 3u)
             {
                 EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_broken,

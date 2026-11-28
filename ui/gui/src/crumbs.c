@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// crumbs.c: the crumbs positioned along the status bar's left, each crumb's text from the CLI's rows, the mark between
-// them, as far as the right edge leaves whole crumbs; the rectangles positioned are for the press that follows
+// crumbs.c: the crumbs laid out along the status bar's left, each crumb's text from the CLI's rows, with the mark
+// between them. They go as far as the right edge leaves whole crumbs. The laid-out rectangles are for the press that
+// follows
 #include "crumbs.h"
 
 #include "../../../includes/window/frame.h"
@@ -66,7 +67,7 @@ float gui_crumbs_draw(const GuiCrumbsCfg *args)
         const float width =
             EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
                        .face = GUI_FACE_HEAD, .size = args->size, .text = row.text, .length = row.length);
-        // a crumb that does not fit whole is left out, with every one after it
+        // a crumb that does not fit whole goes out, with every one after it
         if (x + before + width > right)
         {
             break;
@@ -102,7 +103,7 @@ GuiRect gui_crumbs_place(const GuiCrumbsCfg *args)
 
 int gui_crumbs_hit(const GuiCrumbsCfg *args)
 {
-    // the last crumb whose left is at max x, by halving over the lefts, which are in order
+    // the last crumb whose left is at max x, by a binary search over the lefts, which are in order
     unsigned int low = 0u;
     unsigned int high = s_places.count;
     while (low < high)

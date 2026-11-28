@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pairs.c: the bridge's pairs put to the part, and the other modes of `orior_klq_identity` (klq_identity.cu): `stall`,
-// `register`, `end`, `queue`, `cost` and `curve` over the stick's questions and the host's answers to them,
-// `text_identity` over every identity between texts in `Lstar.klq`, each side a kernel of a stick of its own, and
-// `stick`, the no-argument run, which slices the stick's questions into identities, computes the integer questions on
-// the host over every case, and sifts the engine's writing through what nvcc writes. Every mode that puts questions
-// runs them through the airlock, and the decoder reads a pair run's log back into the bridge. This file reads the words
-// and gives the settings; pairs_modes.c runs the modes
+// pairs.c: the bridge's pairs put to the part, and the other modes of `orior_klq_identity` (klq_identity.cu). The modes
+// `stall`, `register`, `end`, `queue`, `cost` and `curve` go over the stick's questions and the host's answers to them.
+// The mode `text_identity` goes over every identity between texts in `Lstar.klq`, each side a kernel of a stick of its
+// own. The mode `stick` is the no-argument run. It slices the stick's questions into identities, and computes the
+// integer questions on the host over every case. Then it sifts the engine's writing through what nvcc writes.
+//
+// Every mode that puts questions runs them through the airlock, and the decoder reads a pair run's log back into the
+// bridge. This file reads the words and gives the settings, and pairs_modes.c runs the modes
 #include "../../../cli/src/text/text.h"
 #include "pairs_internal.h"
 
@@ -147,8 +148,8 @@ void query_pairs_words_add(const QueryPairsPartDryCtx *args)
     char reader[64];
     EMBED_CALL(query_pairs_part_name_internal.part_read, QueryPairsPartNameCtx, .part = args->part, .name = reader,
                .capacity = sizeof(reader));
-    // the carrier, its dry flags first where `dry` as it reads them, its gated list and its lessons, the machine file
-    // and the layout; the pop, dry and full; and the cross with the vendor's reader
+    // the carrier's words: its dry flags first where `dry`, as it reads them, then its gated list and its lessons. Then
+    // the machine file and the layout, the pop, dry and full, and the cross with the vendor's reader
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                .word_text = args->transport);
     if (args->dry)
@@ -308,7 +309,7 @@ int query_host_answer(const QueryPairsContextCtx *args)
 }
 
 // the vendor's writer as the identity reads it (identity_settings.h): its program, its part, and the part's layout and
-// mnemonics, each in its capacity and ended by a NUL
+// mnemonics. Each is in its capacity, ended by a NUL
 static unsigned char s_writer_setting[1024u + 64u + 1024u + 1024u];
 static unsigned char s_seed_setting[8];
 static char s_ruleset_setting[64];

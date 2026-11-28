@@ -82,9 +82,10 @@ EMBED_INLINE float runs_text_draw_right(const RunsCtx *args)
     return x;
 }
 
-// a row drawn: the empty row's text; a folder's path; a run's name with `live`, `panicked` or its bytes at the right;
-// a panic's head and lines behind a bar in the error's color; a conference's question and accounts behind a quiet bar;
-// the count; a record's sequence, name and bytes; and the lessons' head and each lesson's cause, carrier and stand-in
+// a row drawn. That is the empty row's text, a folder's path, or a run's name with `live`, `panicked` or its bytes at
+// the right. Also a panic's head and lines behind a bar in the error's color, and a conference's question and accounts
+// behind a quiet bar. Last, the count, a record's sequence, name and bytes, and the lessons' head with each lesson's
+// cause, carrier and stand-in
 static void runs_row_draw(const GuiPaneCfg *args)
 {
     const GuiPalette *const palette = args->palette;
@@ -96,8 +97,8 @@ static void runs_row_draw(const GuiPaneCfg *args)
     }
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_RUNS_GAP);
-    // a folder's, a run's and the empty row's left; the detail's left, where its bars, counts, records and lessons
-    // start; and a text's left past a bar
+    // a folder's, a run's and the empty row's left, and the detail's left, where its bars, counts, records and lessons
+    // start. Also a text's left past a bar
     const int left = rect.x + pad;
     const int detail = left + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_RUNS_DETAIL_PAD);
     const int past_bar = detail + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_RUNS_BAR) +
@@ -251,7 +252,7 @@ static void runs_row_draw(const GuiPaneCfg *args)
     }
 }
 
-// a run's row pressed opens the run, read whole, or closes it where it is opened; no row opens a file
+// a press on a run's row opens the run, read whole, or closes it where it is open. No row opens a file
 static int runs_press(const GuiPaneCfg *args)
 {
     EMBED_CALL(cli_runs_pane.toggle, CliRunsPaneCfg, .at = args->row, .root = args->root);
