@@ -9,6 +9,8 @@
 #include "embed_compiler_directives.h"
 #include "embed_types.h"
 
+EMBED_BEGIN_DECLS
+
 // the largest float, the largest double, and pi
 #define ARITH_F32_MAX 3.402823466e+38F
 #define ARITH_F64_MAX 1.7976931348623157e308
@@ -82,5 +84,7 @@ float arith_pow_f32(float base, float power);
 float arith_hypot_f32(float across, float down);
 float arith_acos_f32(float cosine);
 long long arith_round_whole_f32(float value);
+
+EMBED_END_DECLS
 
 #endif

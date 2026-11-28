@@ -15,10 +15,11 @@
 #ifndef BENCH_CHAIN_RECORDS_H
 #define BENCH_CHAIN_RECORDS_H
 
+#include "../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_linea.h"
 
 #include <stdint.h>
-#include <stdio.h>
 
 /** @brief The bytes of one record of the file. */
 #define BENCH_CHAIN_RECORD_BYTES 116u
@@ -58,17 +59,25 @@ static inline size_t bench_chain_read(const char *path, BenchChainBlock *blocks)
 {
     // the bytes of the file, one more than the records at max, so that a longer file shows
     static uint8_t bytes[(BENCH_CHAIN_BLOCKS_MAX * BENCH_CHAIN_RECORD_BYTES) + 1u];
-    FILE *const handle = fopen(path, "rb");
-    if (handle == NULL)
+    unsigned long long read = 0ull;
+    if (platform_file_read(path, bytes, sizeof(bytes), &read) == 0)
     {
         return 0u;
     }
-    const size_t read = fread(bytes, 1u, sizeof(bytes), handle);
-    fclose(handle);
     if ((read == sizeof(bytes)) || ((read % BENCH_CHAIN_RECORD_BYTES) != 0u))
     {
-        fprintf(stderr, "bench_chain_records: %s holds %zu bytes, not a whole run of at most %u records of %u\n", path,
-                read, BENCH_CHAIN_BLOCKS_MAX, BENCH_CHAIN_RECORD_BYTES);
+        char error_text[256];
+        VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
+        mmgr_line_put(&error_line, "bench_chain_records: ");
+        mmgr_line_put(&error_line, path);
+        mmgr_line_put(&error_line, " holds ");
+        mmgr_line_decimal(&error_line, read, 1u);
+        mmgr_line_put(&error_line, " bytes, not a whole run of at most ");
+        mmgr_line_decimal(&error_line, BENCH_CHAIN_BLOCKS_MAX, 1u);
+        mmgr_line_put(&error_line, " records of ");
+        mmgr_line_decimal(&error_line, BENCH_CHAIN_RECORD_BYTES, 1u);
+        mmgr_line_put(&error_line, "\n");
+        platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         return 0u;
     }
     const size_t count = read / BENCH_CHAIN_RECORD_BYTES;

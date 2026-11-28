@@ -16,14 +16,15 @@
  *       would have a preferred region, and mining would start there.
  */
 
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
 #include "bench_chain_records.h"
 #include "bench_tally.h"
 #include "sha256_core.h"
+#include "verba_scribo/verba_linea.h"
 
 #include "embed_turnstile.h"
-#include <math.h>
 #include <stdint.h>
-#include <stdio.h>
 
 namespace
 {
@@ -43,15 +44,21 @@ void check(const char *name, bool passed, const char *detail = "")
     g_checks_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [PASS] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
     }
     else
     {
         g_checks_failed += 1;
-        printf("  [FAIL] %s\n", name);
+        mmgr_line_put(platform_line_out(), "  [FAIL] ");
+        mmgr_line_put(platform_line_out(), name);
+        mmgr_line_put(platform_line_out(), "\n");
         if (detail[0] != '\0')
         {
-            printf("         %s\n", detail);
+            mmgr_line_put(platform_line_out(), "         ");
+            mmgr_line_put(platform_line_out(), detail);
+            mmgr_line_put(platform_line_out(), "\n");
         }
     }
 }
@@ -65,7 +72,7 @@ void print_hash(const uint8_t *hash)
 {
     for (size_t at = 0u; at < 32u; at += 1u)
     {
-        printf("%02x", hash[31u - at]);
+        mmgr_line_hex(platform_line_out(), (uint64_t)(unsigned)(hash[31u - at]), 2u);
     }
 }
 
@@ -78,9 +85,11 @@ size_t g_block_count = 0u;
  */
 void test_every_block_hashes()
 {
-    printf("\n================================================================\n");
-    printf("  1. Hashing %zu real solves\n", g_block_count);
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  1. Hashing ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_put(platform_line_out(), " real solves\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     size_t hash_matches = 0u;
     size_t target_matches = 0u;
@@ -114,18 +123,32 @@ void test_every_block_hashes()
     }
 
     char detail[64];
-    snprintf(detail, sizeof(detail), "%zu of %zu", hash_matches, g_block_count);
+    {
+        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        mmgr_line_decimal(&text_line, (uint64_t)(hash_matches), 1u);
+        mmgr_line_put(&text_line, " of ");
+        mmgr_line_decimal(&text_line, (uint64_t)(g_block_count), 1u);
+        (void)mmgr_line_finish(&text_line);
+    }
     check("every header hashes to the hash the chain recorded", hash_matches == g_block_count,
           (first_failure == nullptr) ? detail : "the first block that differs follows");
     if (first_failure != nullptr)
     {
-        printf("         height %u: got ", first_failure->height);
+        mmgr_line_put(platform_line_out(), "         height ");
+        mmgr_line_decimal(platform_line_out(), (uint64_t)(unsigned)(first_failure->height), 1u);
+        mmgr_line_put(platform_line_out(), ": got ");
         print_hash(failed_digest);
-        printf(", chain says ");
+        mmgr_line_put(platform_line_out(), ", chain says ");
         print_hash(first_failure->id);
-        printf("\n");
+        mmgr_line_put(platform_line_out(), "\n");
     }
-    snprintf(detail, sizeof(detail), "%zu of %zu", target_matches, g_block_count);
+    {
+        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        mmgr_line_decimal(&text_line, (uint64_t)(target_matches), 1u);
+        mmgr_line_put(&text_line, " of ");
+        mmgr_line_decimal(&text_line, (uint64_t)(g_block_count), 1u);
+        (void)mmgr_line_finish(&text_line);
+    }
     check("every solve satisfies its own nbits target", target_matches == g_block_count, detail);
 }
 
@@ -135,9 +158,9 @@ void test_every_block_hashes()
 void test_chain_links()
 {
     const BenchChainBlock *const blocks = g_blocks;
-    printf("\n================================================================\n");
-    printf("  2. Is the corpus actually a chain?\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  2. Is the corpus actually a chain?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     size_t links = 0u;
     size_t checked = 0u;
@@ -159,10 +182,16 @@ void test_chain_links()
     }
 
     char detail[64];
-    snprintf(detail, sizeof(detail), "%zu of %zu", links, checked);
+    {
+        VerbaLinea text_line = mmgr_line_over(detail, sizeof(detail));
+        mmgr_line_decimal(&text_line, (uint64_t)(links), 1u);
+        mmgr_line_put(&text_line, " of ");
+        mmgr_line_decimal(&text_line, (uint64_t)(checked), 1u);
+        (void)mmgr_line_finish(&text_line);
+    }
     check("every block names its predecessor's hash as its parent", links == checked, detail);
-    printf("\n  Linkage is checked a corpus altered in transit fails here instead of\n");
-    printf("  passing section 1 against its own altered hashes.\n");
+    mmgr_line_put(platform_line_out(), "\n  Linkage is checked a corpus altered in transit fails here instead of\n");
+    mmgr_line_put(platform_line_out(), "  passing section 1 against its own altered hashes.\n");
 }
 
 /**
@@ -173,9 +202,9 @@ void test_chain_links()
  */
 void analyse_winning_nonces()
 {
-    printf("\n================================================================\n");
-    printf("  3. Where do real winning nonces land?\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  3. Where do real winning nonces land?\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     // Sixteen buckets across the 32-bit nonce space.
     const unsigned buckets = 16u;
@@ -193,19 +222,28 @@ void analyse_winning_nonces()
         chi_square += (residual * residual) / expected;
     }
 
-    printf("\n  Nonce space split into %u buckets, %zu solves, %.1f expected each:\n", buckets, g_block_count,
-           expected);
-    printf("\n  ");
+    mmgr_line_put(platform_line_out(), "\n  Nonce space split into ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(unsigned)(buckets), 1u);
+    mmgr_line_put(platform_line_out(), " buckets, ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_put(platform_line_out(), " solves, ");
+    mmgr_line_fixed(platform_line_out(), (double)(expected), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " expected each:\n");
+    mmgr_line_put(platform_line_out(), "\n  ");
     for (size_t bucket = 0u; bucket < buckets; bucket += 1u)
     {
-        printf("%4zu", counts[bucket]);
+        mmgr_line_decimal_columns(platform_line_out(), (uint64_t)(counts[bucket]), 4u);
     }
-    printf("\n");
+    mmgr_line_put(platform_line_out(), "\n");
 
     // Chi-square on 15 degrees of freedom has mean 15 and standard deviation sqrt(30).
-    const double score = (chi_square - 15.0) / sqrt(30.0);
-    printf("\n  chi-square %.1f on 15 df (expected 15), z = %+.2f\n", chi_square, score);
-    check("winning nonces are spread uniformly across the space", fabs(score) < 4.0,
+    const double score = (chi_square - 15.0) / arith_root(30.0);
+    mmgr_line_put(platform_line_out(), "\n  chi-square ");
+    mmgr_line_fixed(platform_line_out(), (double)(chi_square), 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " on 15 df (expected 15), z = ");
+    mmgr_line_fixed(platform_line_out(), (double)(score), 2u, 0u, EMBED_TRUE);
+    mmgr_line_put(platform_line_out(), "\n");
+    check("winning nonces are spread uniformly across the space", arith_abs(score) < 4.0,
           "a preferred region would mean every miner should start there");
 
     // A version roll shows up as many distinct versions across a short span of blocks.
@@ -223,9 +261,14 @@ void analyse_winning_nonces()
         distinct += 1u;
     }
 
-    printf("\n  distinct version values across %zu blocks: %zu\n", g_block_count, distinct);
-    printf("  That is BIP320 version rolling in use. It is a real search dimension and it\n");
-    printf("  is being spent, which is why bounding the input to the nonce was wrong.\n");
+    mmgr_line_put(platform_line_out(), "\n  distinct version values across ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_put(platform_line_out(), " blocks: ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(distinct), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(),
+                  "  That is BIP320 version rolling in use. It is a real search dimension and it\n");
+    mmgr_line_put(platform_line_out(), "  is being spent, which is why bounding the input to the nonce was wrong.\n");
 }
 
 /**
@@ -233,9 +276,9 @@ void analyse_winning_nonces()
  */
 void report_work()
 {
-    printf("\n================================================================\n");
-    printf("  4. What these solves cost\n");
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  4. What these solves cost\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     if (g_block_count == 0u)
     {
@@ -253,38 +296,65 @@ void report_work()
     {
         difficulty_scale = (difficulty_scale * 4294967296.0) + (double)target[rank];
     }
-    const double expected_hashes = pow(2.0, 256.0) / (difficulty_scale + 1.0);
+    const double expected_hashes = arith_pow(2.0, 256.0) / (difficulty_scale + 1.0);
 
-    printf("\n  nbits on the newest block : %08x\n", newest_bits);
-    printf("  expected hashes per solve : %.3e\n", expected_hashes);
-    printf("  this machine, CPU         : %.3e per second\n", 81.17e6);
-    printf("  this machine, RTX 3070    : %.3e per second\n", 1885.79e6);
-    printf("\n  So one solve at this difficulty is about %.2e seconds of the GPU,\n", expected_hashes / 1885.79e6);
-    printf("  which is %.2e years.\n", expected_hashes / 1885.79e6 / 31557600.0);
-    printf("\n  These %zu blocks were found in roughly %u seconds of wall clock by the\n", g_block_count,
-           bench_chain_word(g_blocks[0].header, 68u) - bench_chain_word(g_blocks[g_block_count - 1u].header, 68u));
-    printf("  whole network, which is the number this machine is being compared against.\n");
+    mmgr_line_put(platform_line_out(), "\n  nbits on the newest block : ");
+    mmgr_line_hex(platform_line_out(), (uint64_t)(unsigned)(newest_bits), 8u);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  expected hashes per solve : ");
+    mmgr_line_exponent(platform_line_out(), (double)(expected_hashes), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "  this machine, CPU         : ");
+    mmgr_line_exponent(platform_line_out(), (double)(81.17e6), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " per second\n");
+    mmgr_line_put(platform_line_out(), "  this machine, RTX 3070    : ");
+    mmgr_line_exponent(platform_line_out(), (double)(1885.79e6), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " per second\n");
+    mmgr_line_put(platform_line_out(), "\n  So one solve at this difficulty is about ");
+    mmgr_line_exponent(platform_line_out(), (double)(expected_hashes / 1885.79e6), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " seconds of the GPU,\n");
+    mmgr_line_put(platform_line_out(), "  which is ");
+    mmgr_line_exponent(platform_line_out(), (double)(expected_hashes / 1885.79e6 / 31557600.0), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " years.\n");
+    mmgr_line_put(platform_line_out(), "\n  These ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_put(platform_line_out(), " blocks were found in roughly ");
+    mmgr_line_decimal(platform_line_out(),
+                      (uint64_t)(unsigned)(bench_chain_word(g_blocks[0].header, 68u) -
+                                           bench_chain_word(g_blocks[g_block_count - 1u].header, 68u)),
+                      1u);
+    mmgr_line_put(platform_line_out(), " seconds of wall clock by the\n");
+    mmgr_line_put(platform_line_out(),
+                  "  whole network, which is the number this machine is being compared against.\n");
 }
 
 } // namespace
 
-int main(int argument_count, char **arguments)
+int program_main(int argument_count, char **arguments)
 {
     const char *const path = (argument_count > 1) ? arguments[1] : "utils/maint/chain/blocks.bin";
 
-    printf("================================================================\n");
-    printf("  A thousand real solves as a known answer test\n");
-    printf("  corpus: %s\n", path);
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
+    mmgr_line_put(platform_line_out(), "  A thousand real solves as a known answer test\n");
+    mmgr_line_put(platform_line_out(), "  corpus: ");
+    mmgr_line_put(platform_line_out(), path);
+    mmgr_line_put(platform_line_out(), "\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
 
     g_block_count = bench_chain_read(path, g_blocks);
     if (g_block_count == 0u)
     {
-        printf("\nCould not read the corpus. Run utils/maint/chain/fetch_blocks.py first.\n");
+        mmgr_line_put(platform_line_out(),
+                      "\nCould not read the corpus. Run utils/maint/chain/fetch_blocks.py first.\n");
         return 1;
     }
-    printf("\nloaded %zu blocks, heights %u to %u\n", g_block_count, g_blocks[g_block_count - 1u].height,
-           g_blocks[0].height);
+    mmgr_line_put(platform_line_out(), "\nloaded ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(g_block_count), 1u);
+    mmgr_line_put(platform_line_out(), " blocks, heights ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(unsigned)(g_blocks[g_block_count - 1u].height), 1u);
+    mmgr_line_put(platform_line_out(), " to ");
+    mmgr_line_decimal(platform_line_out(), (uint64_t)(unsigned)(g_blocks[0].height), 1u);
+    mmgr_line_put(platform_line_out(), "\n");
 
     const auto started = embed_clock_ns();
 
@@ -294,9 +364,15 @@ int main(int argument_count, char **arguments)
     report_work();
 
     const auto finished = embed_clock_ns();
-    printf("\n================================================================\n");
-    printf("  %d checks run, %d failed\n", g_checks_run, g_checks_failed);
-    printf("  elapsed %.2f s\n", ((double)(finished - started) / 1.0e9));
-    printf("================================================================\n");
+    mmgr_line_put(platform_line_out(), "\n================================================================\n");
+    mmgr_line_put(platform_line_out(), "  ");
+    mmgr_line_decimal_signed(platform_line_out(), (int64_t)(int)(g_checks_run));
+    mmgr_line_put(platform_line_out(), " checks run, ");
+    mmgr_line_decimal_signed(platform_line_out(), (int64_t)(int)(g_checks_failed));
+    mmgr_line_put(platform_line_out(), " failed\n");
+    mmgr_line_put(platform_line_out(), "  elapsed ");
+    mmgr_line_fixed(platform_line_out(), (double)(((double)(finished - started) / 1.0e9)), 2u, 0u, EMBED_FALSE);
+    mmgr_line_put(platform_line_out(), " s\n");
+    mmgr_line_put(platform_line_out(), "================================================================\n");
     return (g_checks_failed == 0) ? 0 : 1;
 }
