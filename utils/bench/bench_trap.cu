@@ -29,7 +29,6 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <vector>
 
 namespace
 {
@@ -411,14 +410,15 @@ int main(int argc, char **argv)
     cudaMalloc((void **)&device_kept_winners, sizeof(unsigned));
     cudaMalloc((void **)&device_kept_control, sizeof(unsigned));
 
-    std::vector<uint32_t> winner_photos((size_t)KEEP_LIMIT * 8u);
-    std::vector<uint32_t> control_photos((size_t)KEEP_LIMIT * 8u);
+    // the photographs that come back, static for their size: KEEP_LIMIT a kind, eight words each
+    static uint32_t winner_photos[(size_t)KEEP_LIMIT * 8u];
+    static uint32_t control_photos[(size_t)KEEP_LIMIT * 8u];
     cudaMemcpy(device_midstate, midstate, sizeof(midstate), cudaMemcpyHostToDevice);
     cudaMemcpy(device_tail, tail, sizeof(tail), cudaMemcpyHostToDevice);
 
     printf("\n  %8s %12s %14s %14s %12s\n", "round", "winners", "strongest bit", "expected max", "verdict");
     printf("  %8s %12s %14s %14s %12s\n", "--------", "------------", "--------------", "--------------",
-                "------------");
+           "------------");
 
     const unsigned WATCHED = 5u;
     const unsigned watch_at[WATCHED] = {8u, 16u, 32u, 48u, 56u};
@@ -477,7 +477,7 @@ int main(int argc, char **argv)
         const double expected_max = 2.89;
         const char *verdict = (strongest > (expected_max + 1.5)) ? "SIGNAL" : "nothing";
         printf("  %8u %12llu %8.2f (b%3u) %14.2f %12s\n", watch_at[which], winners, strongest, strongest_bit,
-                    expected_max, verdict);
+               expected_max, verdict);
 
         // Pairs. Contamination would show there if it crossed a boundary, and did not sit on one
         // bit. Two positions that separately look ordinary can carry the outcome jointly. A per-bit
@@ -491,9 +491,9 @@ int main(int argc, char **argv)
 
         if ((kept_win > 200u) && (kept_con > 200u))
         {
-            cudaMemcpy(winner_photos.data(), device_winner_photos, (size_t)kept_win * 8u * sizeof(uint32_t),
+            cudaMemcpy(winner_photos, device_winner_photos, (size_t)kept_win * 8u * sizeof(uint32_t),
                        cudaMemcpyDeviceToHost);
-            cudaMemcpy(control_photos.data(), device_control_photos, (size_t)kept_con * 8u * sizeof(uint32_t),
+            cudaMemcpy(control_photos, device_control_photos, (size_t)kept_con * 8u * sizeof(uint32_t),
                        cudaMemcpyDeviceToHost);
 
             double loudest_pair = 0.0;
@@ -544,7 +544,7 @@ int main(int argc, char **argv)
             const double pair_null = sqrt(2.0 * log(32640.0));
             const char *pair_verdict = (loudest_pair > (pair_null + 1.5)) ? "SIGNAL" : "nothing";
             printf("  %8s %5u/%-6u %8.2f (%3u^%3u) %10.2f %12s\n", "  pairs", kept_win, kept_con, loudest_pair,
-                        loud_left, loud_right, pair_null, pair_verdict);
+                   loud_left, loud_right, pair_null, pair_verdict);
         }
     }
 
@@ -643,11 +643,11 @@ int main(int argc, char **argv)
         const double weight_null = sqrt(2.0 * log(33.0));
         printf("\n  %-34s %10s %10s %12s\n", "what", "loudest", "null peak", "verdict");
         printf("  %-34s %10s %10s %12s\n", "----------------------------------", "----------", "----------",
-                    "------------");
-        printf("  %-34s %8.2f (b%2u) %10.2f %12s\n", "winners carrying each nonce bit", loudest_bit, loud_bit,
-                    bit_null, (loudest_bit > (bit_null + 1.5)) ? "SIGNAL" : "nothing");
+               "------------");
+        printf("  %-34s %8.2f (b%2u) %10.2f %12s\n", "winners carrying each nonce bit", loudest_bit, loud_bit, bit_null,
+               (loudest_bit > (bit_null + 1.5)) ? "SIGNAL" : "nothing");
         printf("  %-34s %8.2f (w%2u) %10.2f %12s\n", "winners at each nonce weight", loudest_weight, loud_weight,
-                    weight_null, (loudest_weight > (weight_null + 1.5)) ? "SIGNAL" : "nothing");
+               weight_null, (loudest_weight > (weight_null + 1.5)) ? "SIGNAL" : "nothing");
 
         cudaFree(device_by_bit);
         cudaFree(device_by_weight);

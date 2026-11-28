@@ -23,12 +23,12 @@
 
 #include "../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 #include <cuda_runtime.h>
 
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <vector>
 
 namespace
 {
@@ -1116,11 +1116,10 @@ __global__ void carry_free_agreement(uint64_t trials, uint64_t seed, unsigned ro
  * @note Under the null, each z is standard normal, and the field is white noise. Everything below asks whether it is,
  *       and a hash has no business with anything else.
  */
-static void fill_deviation_field(const std::vector<unsigned long long> &matrix, uint64_t trials,
-                                 std::vector<double> &field)
+static void fill_deviation_field(const unsigned long long *matrix, uint64_t trials, double *field)
 {
     const double per_cell = 0.5 / sqrt((double)trials);
-    for (size_t at = 0u; at < matrix.size(); at += 1u)
+    for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
     {
         const double rate = (double)matrix[at] / (double)trials;
         field[at] = (rate - 0.5) / per_cell;
@@ -1136,7 +1135,7 @@ static void fill_deviation_field(const std::vector<unsigned long long> &matrix, 
  * @note A wrap instead of a truncation keeps every lag on the same 131072 pairs. The lags then compare to each other,
  *       and to the analytic error of one over the square root of that.
  */
-static double correlate_along_output(const std::vector<double> &field, unsigned lag)
+static double correlate_along_output(const double *field, unsigned lag)
 {
     double product = 0.0;
     double power = 0.0;
@@ -1159,7 +1158,7 @@ static double correlate_along_output(const std::vector<double> &field, unsigned 
  * @param[in] lag   How many input bits to shift, wrapping within the column.
  * @return Correlation coefficient, zero under a white null.
  */
-static double correlate_along_input(const std::vector<double> &field, unsigned lag)
+static double correlate_along_input(const double *field, unsigned lag)
 {
     double product = 0.0;
     double power = 0.0;
@@ -1183,7 +1182,7 @@ static double correlate_along_input(const std::vector<double> &field, unsigned l
  * @param[out] folded Thirty-two sums, each divided by the square root of its count. A class then reads
  *                    in standard errors, as a cell does [BORROWS].
  */
-static void fold_onto_residue(const std::vector<double> &field, double *folded)
+static void fold_onto_residue(const double *field, double *folded)
 {
     double counted[32];
     for (unsigned at = 0u; at < 32u; at += 1u)
@@ -1328,13 +1327,15 @@ int main(int argc, char **argv)
 
     const double deviation = 0.5 / sqrt((double)trials);
     printf("\n  Trials per cell: 2^%u = %llu. One standard deviation is %.8f, against their\n", trial_bits,
-                (unsigned long long)trials, deviation);
+           (unsigned long long)trials, deviation);
     printf("  0.00050000. Their reported dip of 0.00272 below one half would read %.1f\n", 0.00272 / deviation);
     printf("  standard deviations here if it is real.\n");
 
     unsigned long long *device_matrix = nullptr;
     cudaMalloc((void **)&device_matrix, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-    std::vector<unsigned long long> matrix((size_t)INPUT_BITS * OUTPUT_BITS);
+    // static for its size, and cleared here as a vector clears each element
+    static unsigned long long matrix[(size_t)INPUT_BITS * OUTPUT_BITS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = matrix, .bytes = sizeof(matrix), .val = 0);
 
     if (conditional_only)
     {
@@ -1369,15 +1370,16 @@ int main(int argc, char **argv)
         const size_t plane = (size_t)INPUT_BITS * OUTPUT_BITS;
         unsigned long long *device_pair = nullptr;
         cudaMalloc((void **)&device_pair, 2u * plane * sizeof(unsigned long long));
-        std::vector<unsigned long long> both(2u * plane);
+        // static for its size, and cleared here as a vector clears each element
+        static unsigned long long both[2u * plane];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = both, .bytes = sizeof(both), .val = 0);
 
         unsigned long long *device_counts = nullptr;
         cudaMalloc((void **)&device_counts, sizeof(unsigned long long));
 
-        printf("\n  %6s %12s %12s %12s %12s %10s\n", "round", "fold |0", "fold |1", "difference", "error",
-                    "sigmas");
+        printf("\n  %6s %12s %12s %12s %12s %10s\n", "round", "fold |0", "fold |1", "difference", "error", "sigmas");
         printf("  %6s %12s %12s %12s %12s %10s\n", "------", "------------", "------------", "------------",
-                    "------------", "----------");
+               "------------", "----------");
 
         for (unsigned at_round = 10u; at_round <= 30u; at_round += 2u)
         {
@@ -1394,7 +1396,7 @@ int main(int argc, char **argv)
             cudaMemset(device_pair, 0, 2u * plane * sizeof(unsigned long long));
             fill_conditional_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, GATE_AT, GATE_BIT, device_pair);
             cudaDeviceSynchronize();
-            cudaMemcpy(both.data(), device_pair, 2u * plane * sizeof(unsigned long long), cudaMemcpyDeviceToHost);
+            cudaMemcpy(both, device_pair, 2u * plane * sizeof(unsigned long long), cudaMemcpyDeviceToHost);
 
             // Each half folded onto the residues, then the halves subtracted. Anything that the two regimes share
             // cancels, and that is the intent: the common mode goes with it.
@@ -1451,10 +1453,8 @@ int main(int argc, char **argv)
         cudaFree(device_counts);
         cudaFree(device_matrix);
 
-        printf("\n  The largest of 32 residue classes peaks near %.2f sigmas under a null,\n",
-                    sqrt(2.0 * log(32.0)));
-        printf("  and 11 depths were read, so the union peaks near %.2f.\n",
-                    sqrt(2.0 * log(32.0 * 11.0)));
+        printf("\n  The largest of 32 residue classes peaks near %.2f sigmas under a null,\n", sqrt(2.0 * log(32.0)));
+        printf("  and 11 depths were read, so the union peaks near %.2f.\n", sqrt(2.0 * log(32.0 * 11.0)));
         printf("\n  A difference standing above that says the unconditional matrix has been\n");
         printf("  reporting the mean of two different objects, and every reading built on it\n");
         printf("  is an average across a regime boundary. A difference at zero says the\n");
@@ -1496,8 +1496,8 @@ int main(int argc, char **argv)
         cudaMalloc((void **)&device_best, sizeof(unsigned long long));
 
         printf("\n  %6s %10s %10s %12s %10s %12s\n", "round", "best 1", "at bit", "best 2", "at pair", "random 1");
-        printf("  %6s %10s %10s %12s %10s %12s\n", "------", "----------", "----------", "------------",
-                    "----------", "------------");
+        printf("  %6s %10s %10s %12s %10s %12s\n", "------", "----------", "----------", "------------", "----------",
+               "------------");
 
         const unsigned long long SINGLES = INPUT_BITS;
         const unsigned long long PAIRS = ((unsigned long long)INPUT_BITS * (INPUT_BITS - 1u)) / 2u;
@@ -1526,7 +1526,7 @@ int main(int argc, char **argv)
             // A random 256-bit difference has weight 128. A characteristic must beat that to be worth anything, and the
             // column puts the comparison on the page.
             printf("  %6u %10u %10llu %12u %10llu %12u\n", at_round, one_weight, one_where, two_weight, two_where,
-                        128u);
+                   128u);
         }
 
         cudaFree(device_best);
@@ -1579,18 +1579,18 @@ int main(int argc, char **argv)
         printf("  which is exact because a linear map sends a difference to a difference\n");
         printf("  whatever the message is. Input difference is bit %u.\n", WHERE);
         printf("\n  Lock is the rotation of the reference that agrees best with the true\n");
-        printf("  difference. The largest of 32 agreements peaks near %.2f sigmas under a\n",
-                    sqrt(2.0 * log(32.0)));
+        printf("  difference. The largest of 32 agreements peaks near %.2f sigmas under a\n", sqrt(2.0 * log(32.0)));
         printf("  null whatever the data does, so a lock is only a lock above that.\n");
 
-        printf("\n  %6s %8s %10s %12s %10s %12s\n", "round", "lock", "agreement", "sigmas", "ref weight",
-                    "walked");
+        printf("\n  %6s %8s %10s %12s %10s %12s\n", "round", "lock", "agreement", "sigmas", "ref weight", "walked");
         printf("  %6s %8s %10s %12s %10s %12s\n", "------", "--------", "----------", "------------", "----------",
-                    "------------");
+               "------------");
 
         unsigned long long *device_tally = nullptr;
         cudaMalloc((void **)&device_tally, 32u * sizeof(unsigned long long));
-        std::vector<unsigned long long> tally(32u);
+        // static for its size, and cleared here as a vector clears each element
+        static unsigned long long tally[32u];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = sizeof(tally), .val = 0);
 
         int last_lock = -1;
         for (unsigned at_round = 2u; at_round <= DEEPEST; at_round += 1u)
@@ -1620,7 +1620,7 @@ int main(int argc, char **argv)
             lock_against_reference<<<256, 256>>>(trials, 242424001ull + (at_round * 1000003ull), at_round, WHERE,
                                                  device_reference, device_tally);
             cudaDeviceSynchronize();
-            cudaMemcpy(tally.data(), device_tally, 32u * sizeof(unsigned long long), cudaMemcpyDeviceToHost);
+            cudaMemcpy(tally, device_tally, 32u * sizeof(unsigned long long), cudaMemcpyDeviceToHost);
             cudaFree(device_reference);
 
             // The tally counts agreement over the set bits of the reference only. A bit that the reference does not
@@ -1651,8 +1651,7 @@ int main(int argc, char **argv)
             }
             last_lock = (int)best;
 
-            printf("  %6u %8u %10.5f %12.1f %10u %12s\n", at_round, best, best_rate, sigmas, reference_weight,
-                        walked);
+            printf("  %6u %8u %10.5f %12.1f %10u %12s\n", at_round, best, best_rate, sigmas, reference_weight, walked);
         }
 
         cudaFree(device_tally);
@@ -1693,7 +1692,9 @@ int main(int argc, char **argv)
         printf("  Compositional assay: the spectrum of known variants\n");
         printf("================================================================\n");
 
-        std::vector<double> field((size_t)INPUT_BITS * OUTPUT_BITS);
+        // static for its size, and cleared here as a vector clears each element
+        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
 
         const unsigned FROM = 4u;
@@ -1716,7 +1717,7 @@ int main(int argc, char **argv)
         };
         const unsigned HOW_MANY = (unsigned)(sizeof(variants) / sizeof(variants[0]));
 
-        std::FILE *const handle = fopen("assay.csv", "w");
+        FILE *const handle = fopen("assay.csv", "w");
         if (handle == nullptr)
         {
             printf("\n  could not open assay.csv\n");
@@ -1735,7 +1736,7 @@ int main(int argc, char **argv)
                 fill_sac_row<<<INPUT_BITS, 256>>>(trials, 616161001ull + ((uint64_t)at_round * 1000003ull), at_round,
                                                   device_matrix, variants[which].keep);
                 cudaDeviceSynchronize();
-                cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                            cudaMemcpyDeviceToHost);
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
@@ -1797,7 +1798,7 @@ int main(int argc, char **argv)
 
         printf("\n  %-26s %8s %8s %10s %s\n", "Sigma1", "certain", "aligned", "skewed", "skewed residues");
         printf("  %-26s %8s %8s %10s %s\n", "--------------------------", "--------", "--------", "----------",
-                    "----------------");
+               "----------------");
 
         for (unsigned which = 0u; which < HOW_MANY; which += 1u)
         {
@@ -1805,7 +1806,7 @@ int main(int argc, char **argv)
             fill_rotated_row<<<INPUT_BITS, 256>>>(trials, 979797001ull, AT_ROUND, tried[which].a, tried[which].b,
                                                   tried[which].c, device_matrix);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             unsigned by_residue[32];
@@ -1850,7 +1851,7 @@ int main(int argc, char **argv)
 
             char label[40];
             snprintf(label, sizeof(label), "%u,%u,%u  %s", tried[which].a, tried[which].b, tried[which].c,
-                          tried[which].note);
+                     tried[which].note);
             printf("  %-26s %8u %8u %10u %s\n", label, total, aligned, total - aligned, where);
         }
 
@@ -2023,15 +2024,14 @@ int main(int argc, char **argv)
         printf("  The nonce is W[3] of the second block.\n");
 
         printf("\n  %-34s %10s %10s %8s\n", "quantity", "measured", "in miner", "verdict");
-        printf("  %-34s %10s %10s %8s\n", "----------------------------------", "----------", "----------",
-                    "--------");
+        printf("  %-34s %10s %10s %8s\n", "----------------------------------", "----------", "----------", "--------");
         printf("  %-34s %10u %10u %8s\n", "first schedule word that moves", first_schedule_move, 18u,
-                    (first_schedule_move == 18u) ? "match" : "MISMATCH");
+               (first_schedule_move == 18u) ? "match" : "MISMATCH");
         printf("  %-34s %10u %10u %8s\n", "first round that moves", first_round_move, 3u,
-                    (first_round_move == 3u) ? "match" : "MISMATCH");
+               (first_round_move == 3u) ? "match" : "MISMATCH");
 
-        printf("\n  Words 0 to %u and rounds 0 to %u cannot see the nonce, so a miner may\n",
-                    first_schedule_move - 1u, first_round_move - 1u);
+        printf("\n  Words 0 to %u and rounds 0 to %u cannot see the nonce, so a miner may\n", first_schedule_move - 1u,
+               first_round_move - 1u);
         printf("  compute them once per header. A miner that shares 18 schedule words and 3 rounds\n");
         printf("  claims exactly that. A mismatch above is a miner\n");
         printf("  reusing work the nonce does change, which submits wrong shares instead of\n");
@@ -2073,7 +2073,7 @@ int main(int argc, char **argv)
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 686868001ull + ((uint64_t)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             // Which state words receive them, and whether the input and output bit positions match within their words.
@@ -2225,7 +2225,7 @@ int main(int argc, char **argv)
 
         const unsigned DEEPEST = 40u;
 
-        std::FILE *const handle = fopen("signed.csv", "w");
+        FILE *const handle = fopen("signed.csv", "w");
         if (handle == nullptr)
         {
             printf("\n  could not open signed.csv\n");
@@ -2245,7 +2245,7 @@ int main(int argc, char **argv)
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 575757001ull + ((uint64_t)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             unsigned long long never_all = 0ull;
@@ -2303,12 +2303,10 @@ int main(int argc, char **argv)
                 }
                 fprintf(handle, "never,outbit,%u,%u,%u\n", column, at_round, never_here);
                 fprintf(handle, "always,outbit,%u,%u,%u\n", column, at_round, always_here);
-                fprintf(handle, "mixed,outbit,%u,%u,%u\n", column, at_round,
-                             INPUT_BITS - never_here - always_here);
+                fprintf(handle, "mixed,outbit,%u,%u,%u\n", column, at_round, INPUT_BITS - never_here - always_here);
             }
 
-            printf("  %6u %10llu %10llu %10llu %10u\n", at_round, never_all, always_all, mixed_all,
-                        deterministic_rows);
+            printf("  %6u %10llu %10llu %10llu %10u\n", at_round, never_all, always_all, mixed_all, deterministic_rows);
         }
 
         fclose(handle);
@@ -2339,7 +2337,9 @@ int main(int argc, char **argv)
         printf("  The same field from several sources\n");
         printf("================================================================\n");
 
-        std::vector<double> field((size_t)INPUT_BITS * OUTPUT_BITS);
+        // static for its size, and cleared here as a vector clears each element
+        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
 
         const unsigned DEEPEST = 48u;
@@ -2358,7 +2358,7 @@ int main(int argc, char **argv)
         };
         const unsigned HOW_MANY = (unsigned)(sizeof(sources) / sizeof(sources[0]));
 
-        std::FILE *const handle = fopen("sources.csv", "w");
+        FILE *const handle = fopen("sources.csv", "w");
         if (handle == nullptr)
         {
             printf("\n  could not open sources.csv\n");
@@ -2384,7 +2384,7 @@ int main(int argc, char **argv)
                     fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, sources[which].keep);
                 }
                 cudaDeviceSynchronize();
-                cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                            cudaMemcpyDeviceToHost);
                 fill_deviation_field(matrix, trials, field);
 
@@ -2403,7 +2403,7 @@ int main(int argc, char **argv)
                         along += here * here;
                     }
                     fprintf(handle, "%s,inbit,%u,0,%u,%.2f\n", sources[which].name, row, at_round,
-                                 along - (double)OUTPUT_BITS);
+                            along - (double)OUTPUT_BITS);
                 }
 
                 for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
@@ -2415,7 +2415,7 @@ int main(int argc, char **argv)
                         along += here * here;
                     }
                     fprintf(handle, "%s,outbit,%u,0,%u,%.2f\n", sources[which].name, column, at_round,
-                                 along - (double)INPUT_BITS);
+                            along - (double)INPUT_BITS);
                 }
             }
             printf("  %-14s done\n", sources[which].name);
@@ -2453,14 +2453,24 @@ int main(int argc, char **argv)
         printf("  The object, dumped as its shadows\n");
         printf("================================================================\n");
 
-        std::vector<double> field((size_t)INPUT_BITS * OUTPUT_BITS);
+        // static for its size, and cleared here as a vector clears each element
+        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
 
         const unsigned DEEPEST = 64u;
-        std::vector<double> residue_by_round((size_t)32u * DEEPEST, 0.0);
-        std::vector<double> inbit_by_round((size_t)INPUT_BITS * DEEPEST, 0.0);
-        std::vector<double> outbit_by_round((size_t)OUTPUT_BITS * DEEPEST, 0.0);
-        std::vector<double> word_by_word((size_t)16u * 8u * DEEPEST, 0.0);
+        // static for its size, and cleared here as a vector clears each element
+        static double residue_by_round[(size_t)32u * DEEPEST];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = residue_by_round, .bytes = sizeof(residue_by_round), .val = 0);
+        // static for its size, and cleared here as a vector clears each element
+        static double inbit_by_round[(size_t)INPUT_BITS * DEEPEST];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = inbit_by_round, .bytes = sizeof(inbit_by_round), .val = 0);
+        // static for its size, and cleared here as a vector clears each element
+        static double outbit_by_round[(size_t)OUTPUT_BITS * DEEPEST];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = outbit_by_round, .bytes = sizeof(outbit_by_round), .val = 0);
+        // static for its size, and cleared here as a vector clears each element
+        static double word_by_word[(size_t)16u * 8u * DEEPEST];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = word_by_word, .bytes = sizeof(word_by_word), .val = 0);
 
         printf("\n  Filling %u rounds. Each is its own seed, so the noise between rounds is\n", DEEPEST);
         printf("  independent and any shape that crosses rounds is the object instead of a\n");
@@ -2473,7 +2483,7 @@ int main(int argc, char **argv)
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 929292001ull + ((uint64_t)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
             fill_deviation_field(matrix, trials, field);
 
@@ -2529,7 +2539,7 @@ int main(int argc, char **argv)
 
         cudaFree(device_matrix);
 
-        std::FILE *const handle = fopen("shadows.csv", "w");
+        FILE *const handle = fopen("shadows.csv", "w");
         if (handle == nullptr)
         {
             printf("\n  could not open shadows.csv\n");
@@ -2541,15 +2551,14 @@ int main(int argc, char **argv)
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
                 fprintf(handle, "residue,%u,0,%u,%.4f\n", at, slot + 1u,
-                             residue_by_round[((size_t)at * DEEPEST) + slot]);
+                        residue_by_round[((size_t)at * DEEPEST) + slot]);
             }
         }
         for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
         {
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
-                fprintf(handle, "inbit,%u,0,%u,%.2f\n", row, slot + 1u,
-                             inbit_by_round[((size_t)row * DEEPEST) + slot]);
+                fprintf(handle, "inbit,%u,0,%u,%.2f\n", row, slot + 1u, inbit_by_round[((size_t)row * DEEPEST) + slot]);
             }
         }
         for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
@@ -2557,7 +2566,7 @@ int main(int argc, char **argv)
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
                 fprintf(handle, "outbit,%u,0,%u,%.2f\n", column, slot + 1u,
-                             outbit_by_round[((size_t)column * DEEPEST) + slot]);
+                        outbit_by_round[((size_t)column * DEEPEST) + slot]);
             }
         }
         for (unsigned in_word = 0u; in_word < 16u; in_word += 1u)
@@ -2574,7 +2583,7 @@ int main(int argc, char **argv)
         fclose(handle);
 
         printf("\n  Written to shadows.csv: %u residue rows, %u input bits, %u output bits\n", 32u, INPUT_BITS,
-                    OUTPUT_BITS);
+               OUTPUT_BITS);
         printf("  and %u word pairs, each across %u rounds.\n", 16u * 8u, DEEPEST);
         return 0;
     }
@@ -2605,7 +2614,9 @@ int main(int argc, char **argv)
         printf("  The dispersion relation, rounds 10 to 23\n");
         printf("================================================================\n");
 
-        std::vector<double> field((size_t)INPUT_BITS * OUTPUT_BITS);
+        // static for its size, and cleared here as a vector clears each element
+        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
 
         const unsigned FROM = 10u;
@@ -2623,8 +2634,12 @@ int main(int argc, char **argv)
 
         for (unsigned source = 0u; source < 2u; source += 1u)
         {
-            std::vector<double> line_real((size_t)TONES * WALK, 0.0);
-            std::vector<double> line_imaginary((size_t)TONES * WALK, 0.0);
+            // static for its size, and cleared here as a vector clears each element
+            static double line_real[(size_t)TONES * WALK];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_real, .bytes = sizeof(line_real), .val = 0);
+            // static for its size, and cleared here as a vector clears each element
+            static double line_imaginary[(size_t)TONES * WALK];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_imaginary, .bytes = sizeof(line_imaginary), .val = 0);
             const char *label = (source == 0u) ? "walking wave, control" : "SHA-256";
 
             for (unsigned step = 0u; step < WALK; step += 1u)
@@ -2644,7 +2659,7 @@ int main(int argc, char **argv)
                     fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, KEEP_EVERYTHING);
                 }
                 cudaDeviceSynchronize();
-                cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                            cudaMemcpyDeviceToHost);
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
@@ -2661,9 +2676,9 @@ int main(int argc, char **argv)
 
             printf("\n  %s\n", label);
             printf("  %6s %12s %12s %12s %12s %8s %8s\n", "freq", "amplitude", "position", "drift", "decay/round",
-                        "fitted", "holds");
+                   "fitted", "holds");
             printf("  %6s %12s %12s %12s %12s %8s %8s\n", "------", "------------", "------------", "------------",
-                        "------------", "--------", "--------");
+                   "------------", "--------", "--------");
 
             for (unsigned tone = 1u; tone < TONES; tone += 1u)
             {
@@ -2744,7 +2759,7 @@ int main(int argc, char **argv)
                 // says nothing.
                 const char *holds = ((first_size > 20.0) && (counted >= 4.0)) ? "yes" : "-";
                 printf("  %6u %12.1f %12.3f %12.3f %12.4f %8.0f %8s\n", tone, first_size, position, drift, decay,
-                            counted, holds);
+                       counted, holds);
             }
         }
 
@@ -2781,13 +2796,15 @@ int main(int argc, char **argv)
         printf("  Waves in, and whether the field is smooth\n");
         printf("================================================================\n");
 
-        std::vector<double> field((size_t)INPUT_BITS * OUTPUT_BITS);
+        // static for its size, and cleared here as a vector clears each element
+        static double field[(size_t)INPUT_BITS * OUTPUT_BITS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .bytes = sizeof(field), .val = 0);
         double folded[32];
         const double white_error = 1.0 / sqrt((double)(INPUT_BITS * OUTPUT_BITS));
 
         printf("\n  A white field correlates with itself at zero for every nonzero lag, with a\n");
         printf("  standard error of %.6f on %u pairs. Anything standing clear of that is a\n", white_error,
-                    INPUT_BITS * OUTPUT_BITS);
+               INPUT_BITS * OUTPUT_BITS);
         printf("  field with a length scale, which is what smooth means when it is measured.\n");
 
         // -- The calibration ladder ------------------------------------------------------------
@@ -2800,10 +2817,10 @@ int main(int argc, char **argv)
 
         printf("\n  Calibration: a plane wave at frequency %u across the residues, faded until\n", WAVE_FREQUENCY);
         printf("  the readout loses it. Amplitude is the bias driven into each cell's rate.\n");
-        printf("\n  %10s %14s %16s %12s %10s %10s\n", "amplitude", "excess chi2", "chi2 sigmas", "loudest",
-                    "at freq", "found");
-        printf("  %10s %14s %16s %12s %10s %10s\n", "----------", "--------------", "----------------",
-                    "------------", "----------", "----------");
+        printf("\n  %10s %14s %16s %12s %10s %10s\n", "amplitude", "excess chi2", "chi2 sigmas", "loudest", "at freq",
+               "found");
+        printf("  %10s %14s %16s %12s %10s %10s\n", "----------", "--------------", "----------------", "------------",
+               "----------", "----------");
 
         for (unsigned strength = 8u; strength <= FAINTEST; strength += 1u)
         {
@@ -2811,12 +2828,12 @@ int main(int argc, char **argv)
             fill_wave_row<<<INPUT_BITS, 256>>>(trials, 606060001ull + (strength * 7919ull), device_matrix,
                                                WAVE_FREQUENCY, strength, 0u);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
             fill_deviation_field(matrix, trials, field);
 
             double total = 0.0;
-            for (size_t at = 0u; at < field.size(); at += 1u)
+            for (size_t at = 0u; at < (sizeof(field) / sizeof(field[0])); at += 1u)
             {
                 total += field[at] * field[at];
             }
@@ -2829,8 +2846,7 @@ int main(int argc, char **argv)
 
             const double amplitude = pow(0.5, (double)(strength + 1u));
             const char *found = ((tone_at == WAVE_FREQUENCY) && (tone > 5.0)) ? "yes" : "-";
-            printf("  %10.2e %14.1f %16.2f %12.2f %10u %10s\n", amplitude, excess, chi_sigmas, tone, tone_at,
-                        found);
+            printf("  %10.2e %14.1f %16.2f %12.2f %10u %10s\n", amplitude, excess, chi_sigmas, tone, tone_at, found);
         }
 
         // -- The three fields, side by side ------------------------------------------------------
@@ -2874,7 +2890,7 @@ int main(int argc, char **argv)
                 fill_sac_row<<<INPUT_BITS, 256>>>(trials, 424242001ull, 64u, device_matrix, KEEP_EVERYTHING);
             }
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
             fill_deviation_field(matrix, trials, field);
 
@@ -2932,17 +2948,21 @@ int main(int argc, char **argv)
         const double FASTEST = 8.0;
 
         printf("\n  Rounds %u to %u, each on its own seed. A structure standing still holds its\n", FIRST_ROUND,
-                    (FIRST_ROUND + SPAN) - 1u);
+               (FIRST_ROUND + SPAN) - 1u);
         printf("  phase, one drifting advances it, noise does neither. Summing coherently over\n");
         printf("  %u rounds gains sqrt(%u) = %.2f on whatever moves at the tried velocity.\n", SPAN, SPAN,
-                    sqrt((double)SPAN));
+               sqrt((double)SPAN));
 
         // Three sources through the same scan. The harness alone is the null, a wave that walks one residue per round
         // is the positive control, and the third is SHA-256.
         for (unsigned source = 0u; source < 3u; source += 1u)
         {
-            std::vector<double> line_real((size_t)TONES * SPAN, 0.0);
-            std::vector<double> line_imaginary((size_t)TONES * SPAN, 0.0);
+            // static for its size, and cleared here as a vector clears each element
+            static double line_real[(size_t)TONES * SPAN];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_real, .bytes = sizeof(line_real), .val = 0);
+            // static for its size, and cleared here as a vector clears each element
+            static double line_imaginary[(size_t)TONES * SPAN];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = line_imaginary, .bytes = sizeof(line_imaginary), .val = 0);
             const char *label = "";
 
             for (unsigned step = 0u; step < SPAN; step += 1u)
@@ -2970,7 +2990,7 @@ int main(int argc, char **argv)
                     fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, KEEP_EVERYTHING);
                 }
                 cudaDeviceSynchronize();
-                cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                            cudaMemcpyDeviceToHost);
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
@@ -3029,8 +3049,7 @@ int main(int argc, char **argv)
                         const double here_real = line_real[((size_t)tone * SPAN) + at];
                         const double here_imaginary = line_imaginary[((size_t)tone * SPAN) + at];
                         const double rotated_real = (here_real * cos(turn)) + (here_imaginary * sin(turn));
-                        const double rotated_imaginary =
-                            (here_imaginary * cos(turn)) - (here_real * sin(turn));
+                        const double rotated_imaginary = (here_imaginary * cos(turn)) - (here_real * sin(turn));
                         summed_real += rotated_real;
                         summed_imaginary += rotated_imaginary;
 
@@ -3186,20 +3205,18 @@ int main(int argc, char **argv)
             }
 
             printf("\n  %s\n", label);
-            printf("    loudest         %8.2f at frequency %u, velocity %+.3f residues/round\n", loudest,
-                        loud_tone, loud_speed);
+            printf("    loudest         %8.2f at frequency %u, velocity %+.3f residues/round\n", loudest, loud_tone,
+                   loud_speed);
             printf("    phase only      %8.2f at frequency %u, velocity %+.3f  (amplitude\n", tightest, tight_tone,
-                        tight_speed);
-            printf("                             thrown away; ceiling is %.2f at %u rounds)\n", phase_ceiling,
-                        SPAN);
+                   tight_speed);
+            printf("                             thrown away; ceiling is %.2f at %u rounds)\n", phase_ceiling, SPAN);
             printf("    pooled radius   %8.2f at velocity %+.3f  (%.2f sigmas of chi2(30))\n", loudest_radius,
-                        radius_speed, pooled_sigmas);
+                   radius_speed, pooled_sigmas);
             printf("    best window     %8.2f over rounds %u to %u\n", windowed_best, windowed_start,
-                        (windowed_start + windowed_span) - 1u);
+                   (windowed_start + windowed_span) - 1u);
             printf("    standing still  %8.2f  (velocity zero, the best any single-round\n", standing_best);
             printf("                             reading could ever pool to)\n");
-            printf("    null peak       %8.2f  (maximum over %.0f cells, all four channels)\n", peaks_at,
-                        every_cell);
+            printf("    null peak       %8.2f  (maximum over %.0f cells, all four channels)\n", peaks_at, every_cell);
 
             double largest = loudest;
             if (tightest > largest)
@@ -3211,7 +3228,7 @@ int main(int argc, char **argv)
                 largest = windowed_best;
             }
             printf("    %s\n", (largest > peaks_at) ? "ABOVE the null peak: something is moving."
-                                                         : "under the null peak: nothing is moving that this can see.");
+                                                    : "under the null peak: nothing is moving that this can see.");
         }
 
         printf("\n  The walking wave is the positive control and is set below the standing\n");
@@ -3224,8 +3241,7 @@ int main(int argc, char **argv)
     }
 
     printf("\n  %8s %14s %14s %12s %10s\n", "round", "SAC value", "from half", "sigmas", "verdict");
-    printf("  %8s %14s %14s %12s %10s\n", "--------", "--------------", "--------------", "------------",
-                "----------");
+    printf("  %8s %14s %14s %12s %10s\n", "--------", "--------------", "--------------", "------------", "----------");
 
     for (unsigned rounds = first_round; rounds <= last_round; rounds += 1u)
     {
@@ -3233,13 +3249,14 @@ int main(int argc, char **argv)
         fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull + (rounds * 7919ull), rounds, device_matrix,
                                           KEEP_EVERYTHING);
         cudaDeviceSynchronize();
-        cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long), cudaMemcpyDeviceToHost);
+        cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
+                   cudaMemcpyDeviceToHost);
 
         // Their SAC value: whichever entry of the matrix sits furthest from one half, the strictest single number that
         // the matrix supports.
         double furthest = 0.5;
         double widest = 0.0;
-        for (size_t at = 0u; at < matrix.size(); at += 1u)
+        for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
         {
             const double rate = (double)matrix[at] / (double)trials;
             const double apart = (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
@@ -3255,7 +3272,7 @@ int main(int argc, char **argv)
         // The matrix holds 131072 entries. The largest deviation among them therefore peaks near sqrt(2 ln 131072) =
         // 4.85 standard deviations, with or without anything there. Anything at or under that is the null, however
         // small the probability of one entry alone.
-        const double null_peak = sqrt(2.0 * log((double)matrix.size()));
+        const double null_peak = sqrt(2.0 * log((double)(sizeof(matrix) / sizeof(matrix[0]))));
         const char *verdict = (sigmas > (null_peak + 2.0)) ? "OFF" : "flat";
         printf("  %8u %14.8f %14.8f %12.1f %10s\n", rounds, furthest, widest, sigmas, verdict);
     }
@@ -3301,15 +3318,15 @@ int main(int argc, char **argv)
             cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, at_round, device_matrix, masks[which]);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             double total = 0.0;
-            for (size_t at = 0u; at < matrix.size(); at += 1u)
+            for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 total += (double)matrix[at] / (double)trials;
             }
-            means[which] = total / (double)matrix.size();
+            means[which] = total / (double)(sizeof(matrix) / sizeof(matrix[0]));
             printf("  %-18s %16.8f\n", named[which], means[which]);
         }
 
@@ -3376,11 +3393,11 @@ int main(int argc, char **argv)
                 cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, masks[arm]);
                 cudaDeviceSynchronize();
-                cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                            cudaMemcpyDeviceToHost);
 
                 double widest = 0.0;
-                for (size_t at = 0u; at < matrix.size(); at += 1u)
+                for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
                 {
                     const double rate = (double)matrix[at] / (double)trials;
                     const double apart = (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
@@ -3478,16 +3495,16 @@ int main(int argc, char **argv)
                 cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, device_matrix, arm_mask[arm]);
                 cudaDeviceSynchronize();
-                cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                            cudaMemcpyDeviceToHost);
 
                 double total = 0.0;
-                for (size_t at = 0u; at < matrix.size(); at += 1u)
+                for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
                 {
                     const double rate = (double)matrix[at] / (double)trials;
                     total += (rate < 0.5) ? (0.5 - rate) : (rate - 0.5);
                 }
-                held[arm][rounds - FIRST_SPEED] = total / (double)matrix.size();
+                held[arm][rounds - FIRST_SPEED] = total / (double)(sizeof(matrix) / sizeof(matrix[0]));
                 printf(" %13.8f", held[arm][rounds - FIRST_SPEED]);
             }
             printf("\n");
@@ -3705,7 +3722,9 @@ int main(int argc, char **argv)
 
         unsigned long long *device_agree = nullptr;
         cudaMalloc((void **)&device_agree, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-        std::vector<unsigned long long> agree((size_t)INPUT_BITS * OUTPUT_BITS);
+        // static for its size, and cleared here as a vector clears each element
+        static unsigned long long agree[(size_t)INPUT_BITS * OUTPUT_BITS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = agree, .bytes = sizeof(agree), .val = 0);
 
         printf("\n  Largest linear correlation, |2p-1| over the 512 by 256 masks\n");
         printf("\n  %8s", "rounds");
@@ -3728,11 +3747,11 @@ int main(int argc, char **argv)
                 cudaMemset(device_agree, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 fill_linear_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, arm_mask[arm], device_agree);
                 cudaDeviceSynchronize();
-                cudaMemcpy(agree.data(), device_agree, agree.size() * sizeof(unsigned long long),
+                cudaMemcpy(agree, device_agree, (sizeof(agree) / sizeof(agree[0])) * sizeof(unsigned long long),
                            cudaMemcpyDeviceToHost);
 
                 double loudest = 0.0;
-                for (size_t at = 0u; at < agree.size(); at += 1u)
+                for (size_t at = 0u; at < (sizeof(agree) / sizeof(agree[0])); at += 1u)
                 {
                     const double rate = (double)agree[at] / (double)trials;
                     const double correlation = (rate * 2.0) - 1.0;
@@ -3795,14 +3814,13 @@ int main(int argc, char **argv)
         const double per_class = per_cell / sqrt(4096.0);
         const double class_null = sqrt(2.0 * log((double)RESIDUES));
 
-        printf("\n  Per-cell standard error %.8f, per-class %.8f, %u cells per class.\n", per_cell, per_class,
-                    4096u);
+        printf("\n  Per-cell standard error %.8f, per-class %.8f, %u cells per class.\n", per_cell, per_class, 4096u);
         printf("  The largest of %u residues peaks near %.2f sigmas under the null.\n", RESIDUES, class_null);
 
-        printf("\n  %8s %16s %14s %10s %12s %8s\n", "rounds", "loudest residue", "its sigmas", "null peak",
-                    "verdict", "walked");
+        printf("\n  %8s %16s %14s %10s %12s %8s\n", "rounds", "loudest residue", "its sigmas", "null peak", "verdict",
+               "walked");
         printf("  %8s %16s %14s %10s %12s %8s\n", "--------", "----------------", "--------------", "----------",
-                    "------------", "--------");
+               "------------", "--------");
 
         unsigned last_residue = 0u;
 
@@ -3811,7 +3829,7 @@ int main(int argc, char **argv)
             cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             double folded[RESIDUES];
@@ -3871,8 +3889,8 @@ int main(int argc, char **argv)
             }
             last_residue = loud_residue;
 
-            printf("  %8u %16u %14.2f %10.2f %12s %8s\n", rounds_at[which], loud_residue, loudest, class_null,
-                        verdict, walked);
+            printf("  %8u %16u %14.2f %10.2f %12s %8s\n", rounds_at[which], loud_residue, loudest, class_null, verdict,
+                   walked);
 
             // The loudest residue alone is the same error in miniature: one number from thirty-two. The table prints
             // the whole profile, so that peaks and valleys are both visible. It also takes the discrete transform, so
@@ -3924,9 +3942,9 @@ int main(int argc, char **argv)
                 // peaks near sqrt(2 ln 16) = 2.35 by itself.
                 const double tone_null = sqrt(2.0 * log((double)(RESIDUES / 2u)));
                 printf("\n  loudest tone f%02u at %.2f, null peak %.2f, period %.1f residues\n", loud_tone,
-                            loudest_tone, tone_null, (loud_tone > 0u) ? ((double)RESIDUES / (double)loud_tone) : 0.0);
+                       loudest_tone, tone_null, (loud_tone > 0u) ? ((double)RESIDUES / (double)loud_tone) : 0.0);
                 printf("  %s\n", (loudest_tone > (tone_null + 2.0)) ? "a repeating trend stands clear of the null"
-                                                                         : "no repeating trend above the null");
+                                                                    : "no repeating trend above the null");
             }
         }
 
@@ -3973,7 +3991,7 @@ int main(int argc, char **argv)
 
         printf("\n  %8s %14s %12s %12s %14s\n", "rounds", "center", "drift", "R", "mass");
         printf("  %8s %14s %12s %12s %14s\n", "--------", "--------------", "------------", "------------",
-                    "--------------");
+               "--------------");
 
         double last_centre = 0.0;
         int have_last = 0;
@@ -3983,7 +4001,7 @@ int main(int argc, char **argv)
             cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             // Magnitude instead of the signed value, because a mass distribution has no sign. The signed fold is the
@@ -4094,7 +4112,7 @@ int main(int argc, char **argv)
             cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             // Correlation of row i against row i+s rotated back by s, over every pair of input bits inside one word and
@@ -4252,7 +4270,7 @@ int main(int argc, char **argv)
 
         printf("\n  %8s %14s %12s %14s %12s %10s\n", "rounds", "forward", "step", "inverse", "step", "apart");
         printf("  %8s %14s %12s %14s %12s %10s\n", "--------", "--------------", "------------", "--------------",
-                    "------------", "----------");
+               "------------", "----------");
 
         double last_seen[2] = {0.0, 0.0};
         for (unsigned rounds = 1u; rounds <= 24u; rounds += 1u)
@@ -4288,8 +4306,8 @@ int main(int argc, char **argv)
             last_seen[0] = above[0];
             last_seen[1] = above[1];
 
-            printf("  %8u %14.8f %12s %14.8f %12s %10.4f\n", rounds, above[0], forward_step, above[1],
-                        inverse_step, above[1] - above[0]);
+            printf("  %8u %14.8f %12s %14.8f %12s %10.4f\n", rounds, above[0], forward_step, above[1], inverse_step,
+                   above[1] - above[0]);
         }
 
         // Is the wrap what makes the two directions differ? A carry runs upward from bit zero to bit thirty-one. Bit
@@ -4329,7 +4347,7 @@ int main(int argc, char **argv)
         for (unsigned bit = 0u; bit < 32u; bit += 1u)
         {
             printf("  %6u %14.6f %14.6f %12.6f\n", bit, profile[0][bit], profile[1][bit],
-                        profile[1][bit] - profile[0][bit]);
+                   profile[1][bit] - profile[0][bit]);
         }
 
         printf("\n  Bit zero has no carry-in and should be described exactly in both\n");
@@ -4391,12 +4409,12 @@ int main(int argc, char **argv)
             cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_null_row<<<INPUT_BITS, 256>>>(trials, 777000001ull + (draw * 2654435761ull), device_matrix, 0u);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             const double per_cell = 0.5 / sqrt((double)trials);
             double total = 0.0;
-            for (size_t at = 0u; at < matrix.size(); at += 1u)
+            for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 const double rate = (double)matrix[at] / (double)trials;
                 const double score = (rate - 0.5) / per_cell;
@@ -4416,7 +4434,7 @@ int main(int argc, char **argv)
         printf("    mean excess     %12.1f  (analytic null says 0)\n", control_mean);
         printf("    spread of one   %12.1f  (analytic null says %.1f)\n", control_sd, spread_null);
         printf("    that mean is    %12.2f sigmas off zero, on the measured spread\n",
-                    control_mean / (control_sd / sqrt((double)CONTROLS)));
+               control_mean / (control_sd / sqrt((double)CONTROLS)));
 
         // The synthetic control says whether the arithmetic and the analytic 512 are right when the cells really are
         // independent. In the real arm they are not independent: all 131072 come from one message set. Its spread per
@@ -4432,12 +4450,12 @@ int main(int argc, char **argv)
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 313000007ull + (draw * 2654435761ull), SPREAD_AT, device_matrix,
                                               KEEP_EVERYTHING);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             const double per_cell = 0.5 / sqrt((double)trials);
             double total = 0.0;
-            for (size_t at = 0u; at < matrix.size(); at += 1u)
+            for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 const double rate = (double)matrix[at] / (double)trials;
                 const double score = (rate - 0.5) / per_cell;
@@ -4452,12 +4470,11 @@ int main(int argc, char **argv)
         const double real_var = (real_square / (double)CONTROLS) - (real_mean * real_mean);
         const double real_sd = sqrt(real_var * (double)CONTROLS / (double)(CONTROLS - 1u));
 
-        printf("\n  SHA-256 at round %u, %u seeds, to measure this statistic's own spread when\n", SPREAD_AT,
-                    CONTROLS);
+        printf("\n  SHA-256 at round %u, %u seeds, to measure this statistic's own spread when\n", SPREAD_AT, CONTROLS);
         printf("  the cells share one message set as they really do.\n");
         printf("    mean excess     %12.1f\n", real_mean);
         printf("    spread of one   %12.1f  (analytic null says %.1f, ratio %.2f)\n", real_sd, spread_null,
-                    real_sd / spread_null);
+               real_sd / spread_null);
 
         // Every round from twenty-three to sixty-four, and not a handful. Six depths give a standard error of 209,
         // where a mean of -323 is only -1.55 sigmas, and settles nothing. Forty-two depths put the error on the mean at
@@ -4476,7 +4493,7 @@ int main(int argc, char **argv)
 
         printf("\n  %8s %18s %14s %12s %12s\n", "rounds", "sum of z^2", "excess", "sigmas", "verdict");
         printf("  %8s %18s %14s %12s %12s\n", "--------", "------------------", "--------------", "------------",
-                    "------------");
+               "------------");
 
         double pooled_excess = 0.0;
         double pooled_count = 0.0;
@@ -4490,12 +4507,12 @@ int main(int argc, char **argv)
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull + (rounds_at[which] * 1000003ull), rounds_at[which],
                                               device_matrix, KEEP_EVERYTHING);
             cudaDeviceSynchronize();
-            cudaMemcpy(matrix.data(), device_matrix, matrix.size() * sizeof(unsigned long long),
+            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
                        cudaMemcpyDeviceToHost);
 
             const double per_cell = 0.5 / sqrt((double)trials);
             double total = 0.0;
-            for (size_t at = 0u; at < matrix.size(); at += 1u)
+            for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
             {
                 const double rate = (double)matrix[at] / (double)trials;
                 const double score = (rate - 0.5) / per_cell;
@@ -4527,15 +4544,12 @@ int main(int argc, char **argv)
             const double honest_error = real_sd / sqrt(pooled_count);
             const double against_control = mean_excess / honest_error;
 
-            printf("\n  Pooled over %.0f depths past the collapse: mean excess %.1f.\n", pooled_count,
-                        mean_excess);
-            printf("    against the analytic null   %8.1f  ->  %6.2f sigmas\n", mean_error,
-                        mean_excess / mean_error);
+            printf("\n  Pooled over %.0f depths past the collapse: mean excess %.1f.\n", pooled_count, mean_excess);
+            printf("    against the analytic null   %8.1f  ->  %6.2f sigmas\n", mean_error, mean_excess / mean_error);
             printf("    against the measured null   %8.1f  ->  %6.2f sigmas\n", honest_error, against_control);
-            printf("  %s\n",
-                        (fabs(against_control) > 3.0)
-                            ? "  Off zero against its own control: the matrix is not carrying binomial variance."
-                            : "  On zero against its own control: the tendency is the instrument, not SHA-256.");
+            printf("  %s\n", (fabs(against_control) > 3.0)
+                                 ? "  Off zero against its own control: the matrix is not carrying binomial variance."
+                                 : "  On zero against its own control: the tendency is the instrument, not SHA-256.");
         }
 
         printf("\n  An excess standing clear of the null is structure spread across every cell,\n");
@@ -4548,7 +4562,7 @@ int main(int argc, char **argv)
     cudaFree(device_matrix);
 
     printf("\n  The matrix holds %u entries, so its largest deviation peaks near %.2f sigmas\n",
-                INPUT_BITS * OUTPUT_BITS, sqrt(2.0 * log(131072.0)));
+           INPUT_BITS * OUTPUT_BITS, sqrt(2.0 * log(131072.0)));
     printf("  whatever SHA-256 does - the strictest entry of a large matrix is a maximum and\n");
     printf("  behaves like one. A round reading near that is flat. A dip at 54 to 57 that is\n");
     printf("  real would stand far above it at this sample, and one that is a fluctuation of\n");

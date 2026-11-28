@@ -43,7 +43,6 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <vector>
 
 namespace
 {
@@ -488,7 +487,7 @@ int main(int argc, char **argv)
 
     printf("\n  %8s %8s %18s %18s %12s\n", "width", "state", "low amounts", "high amounts", "distinct");
     printf("  %8s %8s %18s %18s %12s\n", "--------", "--------", "------------------", "------------------",
-                "------------");
+           "------------");
     for (unsigned width = 3u; width <= 8u; width += 1u)
     {
         unsigned la = 0u;
@@ -503,7 +502,7 @@ int main(int argc, char **argv)
         const int sets_differ = ((la != ha) || (lb != hb) || (lc != hc)) ? 1 : 0;
         char summary[24];
         snprintf(summary, sizeof(summary), "%s%s", ((low_distinct != 0) && (high_distinct != 0)) ? "yes" : "no",
-                      (sets_differ != 0) ? ", differ" : ", same");
+                 (sets_differ != 0) ? ", differ" : ", same");
         printf("  %8u %8u %6u %5u %5u %6u %5u %5u %12s\n", width, width * WORDS, la, lb, lc, ha, hb, hc, summary);
     }
 
@@ -517,7 +516,7 @@ int main(int argc, char **argv)
 
         printf("\n================================================================\n");
         printf("  %u-bit words, %u-bit state, %s over %llu states\n", width, bits,
-                    (exhaustive != 0) ? "EXHAUSTIVE" : "sampled", (unsigned long long)span);
+               (exhaustive != 0) ? "EXHAUSTIVE" : "sampled", (unsigned long long)span);
         printf("================================================================\n");
 
         for (unsigned rounds_setting = 0u; rounds_setting < 2u; rounds_setting += 1u)
@@ -602,18 +601,18 @@ int main(int argc, char **argv)
             printf("\n  %u-bit words\n", width);
             printf("\n  %10s %10s %20s %20s\n", "dimension", "inputs", "forward zero to", "inverse zero to");
             printf("  %10s %10s %20s %20s\n", "----------", "----------", "--------------------",
-                        "--------------------");
+                   "--------------------");
 
             for (unsigned dimension = 2u; dimension <= 12u; dimension += 2u)
             {
                 // The swept bits come from the word that a round reads first. Where the dimension
                 // exceeds the width, they spill into the next word.
-                std::vector<unsigned> positions(dimension);
+                unsigned positions[12];
                 for (unsigned bit = 0u; bit < dimension; bit += 1u)
                 {
                     positions[bit] = ((7u * width) + bit) % (width * WORDS);
                 }
-                cudaMemcpy(device_positions, positions.data(), dimension * sizeof(unsigned), cudaMemcpyHostToDevice);
+                cudaMemcpy(device_positions, positions, dimension * sizeof(unsigned), cudaMemcpyHostToDevice);
 
                 unsigned reach[2] = {0u, 0u};
                 for (int backward = 0; backward < 2; backward += 1)
@@ -647,8 +646,7 @@ int main(int argc, char **argv)
                     }
                 }
 
-                printf("  %10u %10llu %20u %20u\n", dimension, (unsigned long long)1u << dimension, reach[0],
-                            reach[1]);
+                printf("  %10u %10llu %20u %20u\n", dimension, (unsigned long long)1u << dimension, reach[0], reach[1]);
             }
         }
 
@@ -687,12 +685,12 @@ int main(int argc, char **argv)
 
         for (unsigned rounds = 1u; rounds <= 6u; rounds += 1u)
         {
-            std::vector<unsigned> ten(10u);
+            unsigned ten[10];
             for (unsigned bit = 0u; bit < 10u; bit += 1u)
             {
                 ten[bit] = ((7u * width) + bit) % (width * WORDS);
             }
-            cudaMemcpy(device_positions, ten.data(), 10u * sizeof(unsigned), cudaMemcpyHostToDevice);
+            cudaMemcpy(device_positions, ten, 10u * sizeof(unsigned), cudaMemcpyHostToDevice);
             cudaMemset(device_total, 0, sizeof(unsigned long long));
             integral_sum<<<256, 256>>>(10u, device_positions, 0x0123456789abcdefull, width, rounds, 1, device_words,
                                        device_total);
@@ -702,12 +700,12 @@ int main(int argc, char **argv)
 
             // The same span, taken as four cosets of the dimension-eight subspace. The two extra
             // coordinates of the ten-dimensional space are what selects the coset.
-            std::vector<unsigned> eight(8u);
+            unsigned eight[8];
             for (unsigned bit = 0u; bit < 8u; bit += 1u)
             {
                 eight[bit] = ten[bit];
             }
-            cudaMemcpy(device_positions, eight.data(), 8u * sizeof(unsigned), cudaMemcpyHostToDevice);
+            cudaMemcpy(device_positions, eight, 8u * sizeof(unsigned), cudaMemcpyHostToDevice);
 
             unsigned long long assembled = 0u;
             for (unsigned coset = 0u; coset < 4u; coset += 1u)
@@ -789,9 +787,9 @@ int main(int argc, char **argv)
         // construction, and not one construction at several sizes. The worst gcd in a row is the
         // honest label for how much of the design survives the narrowing.
         printf("\n  %6s %11s %11s %6s %11s %10s %8s %8s\n", "width", "low rot", "high rot", "worst", "peak x/rd",
-                    "peak bits", "w bits", "dies at");
+               "peak bits", "w bits", "dies at");
         printf("  %6s %11s %11s %6s %11s %10s %8s %8s\n", "------", "-----------", "-----------", "------",
-                    "-----------", "----------", "--------", "--------");
+               "-----------", "----------", "--------", "--------");
 
         for (unsigned which = 0u; which < WIDTHS; which += 1u)
         {
@@ -869,8 +867,8 @@ int main(int argc, char **argv)
             snprintf(low_text, sizeof(low_text), "%u,%u,%u", low_a, low_b, low_c);
             snprintf(high_text, sizeof(high_text), "%u,%u,%u", high_a, high_b, high_c);
 
-            printf("  %6u %11s %11s %6u %11.2f %10.2f %8.2f %8u\n", width, low_text, high_text, worst, peak,
-                        peak_bits, width_bits, dies);
+            printf("  %6u %11s %11s %6u %11.2f %10.2f %8.2f %8u\n", width, low_text, high_text, worst, peak, peak_bits,
+                   width_bits, dies);
         }
 
         cudaFree(device_sums);

@@ -17,13 +17,12 @@
  */
 
 #include "bench_nature_score.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include <cuda_runtime.h>
 
 #include <stdio.h>
-#include <string>
-#include <vector>
 
 namespace
 {
@@ -114,8 +113,9 @@ Reading sweep(const unsigned char *seats, size_t length)
     histogram_lags<<<LAG_LIMIT, 256>>>(device_seats, length, device_counts);
     cudaDeviceSynchronize();
 
-    std::vector<unsigned> counts((size_t)LAG_LIMIT * 512u);
-    cudaMemcpy(counts.data(), device_counts, counts.size() * sizeof(unsigned), cudaMemcpyDeviceToHost);
+    // the counts of every lag, static for their size; one sweep reads them at a time
+    static unsigned counts[(size_t)LAG_LIMIT * 512u];
+    cudaMemcpy(counts, device_counts, sizeof(counts), cudaMemcpyDeviceToHost);
     cudaFree(device_seats);
     cudaFree(device_counts);
 
@@ -153,10 +153,9 @@ Reading sweep(const unsigned char *seats, size_t length)
 }
 
 /** @brief Builds a sequence one language reads exactly and the other cannot. */
-std::vector<unsigned char> built_control(int additive, size_t length, unsigned period)
+size_t built_control(unsigned char *out, int additive, size_t length, unsigned period)
 {
-    std::vector<unsigned char> out;
-    out.reserve(length);
+    size_t made = 0u;
 
     unsigned char block[64];
     uint32_t state = 20260908u;
@@ -167,22 +166,25 @@ std::vector<unsigned char> built_control(int additive, size_t length, unsigned p
     }
 
     const unsigned char offset = 0x5au;
-    while (out.size() < length)
+    while (made < length)
     {
-        for (unsigned at = 0u; at < period; at += 1u)
+        for (unsigned at = 0u; (at < period) && (made < length); at += 1u)
         {
-            out.push_back(block[at]);
+            out[made] = block[at];
+            made += 1u;
         }
         for (unsigned at = 0u; at < period; at += 1u)
         {
             block[at] = (additive != 0) ? (unsigned char)(block[at] + offset) : (unsigned char)(block[at] ^ offset);
         }
     }
-    out.resize(length);
-    return out;
+    return made;
 }
 
 } // namespace
+
+/** @brief The stream under read, SAMPLE_CAP bytes. */
+static unsigned char g_stream[SAMPLE_CAP];
 
 int main(int argc, char **argv)
 {
@@ -198,18 +200,19 @@ int main(int argc, char **argv)
 
     printf("\n  %-34s %10s %10s %8s %8s %8s\n", "corpus", "xor", "add", "xor lag", "add lag", "which");
     printf("  %-34s %10s %10s %8s %8s %8s\n", "----------------------------------", "----------", "----------",
-                "--------", "--------", "--------");
+           "--------", "--------", "--------");
 
     // The built controls first, read at their own period. Every row below them is readable only if
     // they behave, and they must fail in opposite directions.
     for (int additive = 0; additive < 2; additive += 1)
     {
         const unsigned designed = 8u;
-        const std::vector<unsigned char> made = built_control(additive, SAMPLE_CAP, designed);
+        unsigned char *const made = g_stream;
+        const size_t made_size = built_control(made, additive, SAMPLE_CAP, designed);
 
         uint64_t marginal[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = marginal, .bytes = sizeof(marginal), .val = 0);
-        for (size_t at = 0u; at < made.size(); at += 1u)
+        for (size_t at = 0u; at < made_size; at += 1u)
         {
             marginal[made[at]] += 1u;
         }
@@ -218,7 +221,7 @@ int main(int argc, char **argv)
         uint64_t by_add[256];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = by_xor, .bytes = sizeof(by_xor), .val = 0);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = by_add, .bytes = sizeof(by_add), .val = 0);
-        const size_t pairs = made.size() - designed;
+        const size_t pairs = made_size - designed;
         for (size_t at = 0u; at < pairs; at += 1u)
         {
             by_xor[made[at] ^ made[at + designed]] += 1u;
@@ -226,50 +229,50 @@ int main(int argc, char **argv)
         }
 
         const double at_xor =
-            bench_nature_shortfall(by_xor, (uint64_t)pairs) - bench_nature_baseline(marginal, (uint64_t)made.size(), 0);
+            bench_nature_shortfall(by_xor, (uint64_t)pairs) - bench_nature_baseline(marginal, (uint64_t)made_size, 0);
         const double at_add =
-            bench_nature_shortfall(by_add, (uint64_t)pairs) - bench_nature_baseline(marginal, (uint64_t)made.size(), 1);
+            bench_nature_shortfall(by_add, (uint64_t)pairs) - bench_nature_baseline(marginal, (uint64_t)made_size, 1);
 
         printf("  %-34s %10.4f %10.4f %8u %8u %8s\n",
-                    (additive != 0) ? "[built] add at its own lag" : "[built] xor at its own lag", at_xor, at_add,
-                    designed, designed,
-                    (at_xor > (at_add + 0.02)) ? "xor" : ((at_add > (at_xor + 0.02)) ? "add" : "level"));
+               (additive != 0) ? "[built] add at its own lag" : "[built] xor at its own lag", at_xor, at_add, designed,
+               designed, (at_xor > (at_add + 0.02)) ? "xor" : ((at_add > (at_xor + 0.02)) ? "add" : "level"));
     }
 
     for (int at = 1; at < argc; at += 1)
     {
-        std::FILE *const handle = fopen(argv[at], "rb");
+        FILE *const handle = fopen(argv[at], "rb");
         if (handle == nullptr)
         {
             continue;
         }
-        std::vector<unsigned char> body(SAMPLE_CAP, 0u);
-        const size_t read = fread(body.data(), 1u, SAMPLE_CAP, handle);
+        unsigned char *const body = g_stream;
+        const size_t read = fread(body, 1u, SAMPLE_CAP, handle);
         fclose(handle);
         if (read < 100000u)
         {
             continue;
         }
-        body.resize(read);
 
-        std::string label(argv[at]);
-        const size_t slash = label.find_last_of("/\\");
-        if (slash != std::string::npos)
-        {
-            label = label.substr(slash + 1u);
-        }
-        const size_t dot = label.find_last_of('.');
-        if (dot != std::string::npos)
-        {
-            label = label.substr(0u, dot);
-        }
+        // the name of the file past its last folder, and before its last dot, 34 characters at most
+        const char *label = argv[at];
+        const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = label, .cap = ~(size_t)0);
+        const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = named, .byte = '/');
+        const char *const backslash =
+            EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = named, .byte = '\\');
+        const char *const folder =
+            ((slash != nullptr) && ((backslash == nullptr) || (slash > backslash))) ? slash : backslash;
+        label = (folder != nullptr) ? folder + 1u : label;
+        const size_t rest = named - (size_t)(label - argv[at]);
+        const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = rest, .byte = '.');
+        const size_t kept = (dot != nullptr) ? (size_t)(dot - label) : rest;
+        const int shown = (int)((kept < 34u) ? kept : 34u);
 
-        const Reading found = sweep(body.data(), body.size());
-        printf("  %-34s %10.4f %10.4f %8u %8u %8s\n", label.substr(0u, 34u).c_str(), found.best_xor,
-                    found.best_add, found.xor_lag, found.add_lag,
-                    (found.best_xor > (found.best_add + 0.02))
-                        ? "xor"
-                        : ((found.best_add > (found.best_xor + 0.02)) ? "add" : "level"));
+        const Reading found = sweep(body, read);
+        printf("  %-34.*s %10.4f %10.4f %8u %8u %8s\n", shown, label, found.best_xor, found.best_add, found.xor_lag,
+               found.add_lag,
+               (found.best_xor > (found.best_add + 0.02))
+                   ? "xor"
+                   : ((found.best_add > (found.best_xor + 0.02)) ? "add" : "level"));
     }
 
     printf("\n  The two built rows must come out lopsided in opposite directions, and they are\n");

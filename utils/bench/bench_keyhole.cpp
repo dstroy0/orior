@@ -16,17 +16,15 @@
  *       fair coin. If the construction gives anything away, it gives it away here.
  */
 
+#include "bench_hex.h"
 #include "cuda_miner.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
 
-#include <algorithm>
 #include "embed_turnstile.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <string>
-#include <vector>
 
 namespace
 {
@@ -35,24 +33,6 @@ namespace
 const char *const HEADER_HEX =
     "0100000081cd02ab7e569e8bcd9317e2fe99f2de44d49ab2b8851ba4a308000000000000e320b6c2fffc8d750423"
     "db8b1eb942ae710e951ed797f7affc8892b0f1fc122bc7f5d74df2b9441a42a14695";
-
-/**
- * @brief Converts a hex string to bytes.
- *
- * @param[in] hex Characters to convert.
- * @return        The bytes that they encode.
- */
-std::vector<uint8_t> bytes_from_hex(const std::string &hex)
-{
-    std::vector<uint8_t> bytes;
-
-    bytes.reserve(hex.size() / 2u);
-    for (size_t at = 0u; (at + 1u) < hex.size(); at += 2u)
-    {
-        bytes.push_back((uint8_t)std::stoul(hex.substr(at, 2u), nullptr, 16));
-    }
-    return bytes;
-}
 
 /**
  * @brief Reads four header bytes as the big-endian word SHA-256 schedules.
@@ -109,7 +89,7 @@ int main(int argument_count, char **arguments)
     unsigned long long wanted = 4294967296ull;
     if (argument_count > 1)
     {
-        wanted = std::stoull(arguments[1]);
+        wanted = strtoull(arguments[1], nullptr, 10);
     }
 
     char device_text[256];
@@ -125,17 +105,17 @@ int main(int argument_count, char **arguments)
         return 1;
     }
 
-    const std::vector<uint8_t> header = bytes_from_hex(HEADER_HEX);
+    const BenchHexBytes header = bench_hex_bytes(HEADER_HEX);
     CudaScanParameters parameters;
     Sha256State midstate;
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &parameters, .bytes = sizeof(parameters), .val = 0);
-    sha256_header_midstate(&midstate, header.data());
+    sha256_header_midstate(&midstate, header.at);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = parameters.midstate, .src = midstate.word,
                .bytes = sizeof(parameters.midstate));
-    parameters.merkle_root_tail = schedule_word_from_header(header.data() + 64u);
-    parameters.ntime = schedule_word_from_header(header.data() + 68u);
-    parameters.nbits = schedule_word_from_header(header.data() + 72u);
+    parameters.merkle_root_tail = schedule_word_from_header(header.at + 64u);
+    parameters.ntime = schedule_word_from_header(header.at + 68u);
+    parameters.nbits = schedule_word_from_header(header.at + 72u);
     parameters.anchor_is_sound = 0u;
 
     CudaMinerContext *const context = cuda_miner_create(16u);
@@ -180,24 +160,25 @@ int main(int argument_count, char **arguments)
     const WorstBit worst = worst_departure(survey.bit_one_count, samples);
 
     printf("\r  %llu digests in %.1f s (%.2f GH/s)          \n", (unsigned long long)survey.nonces_evaluated,
-                survey_seconds, (survey_seconds > 0.0) ? (samples / survey_seconds / 1.0e9) : 0.0);
+           survey_seconds, (survey_seconds > 0.0) ? (samples / survey_seconds / 1.0e9) : 0.0);
     printf("\n  worst bit position   : %u\n", worst.position);
     printf("  its bias             : %+.3e\n", worst.bias);
     printf("  in standard errors   : %+.2f\n", worst.score);
     printf("  expected worst of 256: about 3.0\n");
     printf("  detection floor now  : %.3e at four sigma\n", 4.0 / (2.0 * sqrt(samples)));
     printf("\n  verdict: %s\n", (fabs(worst.score) < 5.0) ? "no digest bit departs from a fair coin"
-                                                                    : "A BIT DEPARTS. Investigate this position.");
+                                                          : "A BIT DEPARTS. Investigate this position.");
 
     // The leading-zero counts are the anchor rate, and they price the filter directly.
     printf("\n  Anchor survivors against the section 2.5 prediction:\n");
     printf("  %8s %18s %18s %10s\n", "k bits", "predicted", "measured", "ratio");
-    for (unsigned width : {8u, 16u, 24u, 32u})
+    const unsigned listed_width[] = {8u, 16u, 24u, 32u};
+    for (unsigned width : listed_width)
     {
         const double predicted = samples / pow(2.0, (double)width);
         const double measured = (double)survey.leading_zero_count[width];
         printf("  %8u %18.1f %18.0f %10.5f\n", width, predicted, measured,
-                    (predicted > 0.0) ? (measured / predicted) : 0.0);
+               (predicted > 0.0) ? (measured / predicted) : 0.0);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -212,14 +193,14 @@ int main(int argument_count, char **arguments)
     // multiple comparisons regresses. No noise floor stops this convergence.
     if (argument_count > 3)
     {
-        const uint32_t confirm_salt = (uint32_t)std::stoul(arguments[2], nullptr, 16);
-        const unsigned long long confirm_total = std::stoull(arguments[3]);
+        const uint32_t confirm_salt = (uint32_t)strtoul(arguments[2], nullptr, 16);
+        const unsigned long long confirm_total = strtoull(arguments[3], nullptr, 10);
 
         printf("\n================================================================\n");
         printf("  Confirmation run: salt 0x%08x over %llu pairs\n", confirm_salt, confirm_total);
         printf("================================================================\n");
 
-        std::vector<unsigned long long> counts(256u, 0u);
+        unsigned long long counts[256] = {0u};
         unsigned long long seen = 0u;
 
         while (seen < confirm_total)
@@ -227,7 +208,7 @@ int main(int argument_count, char **arguments)
             const unsigned long long remaining = confirm_total - seen;
             const uint32_t take = (remaining < (unsigned long long)chunk) ? (uint32_t)remaining : chunk;
 
-            if (cuda_miner_keyhole(context, &parameters, (uint32_t)seen, take, confirm_salt, counts.data()) == 0)
+            if (cuda_miner_keyhole(context, &parameters, (uint32_t)seen, take, confirm_salt, counts) == 0)
             {
                 printf("  launch failed\n");
                 cuda_miner_destroy(context);
@@ -238,7 +219,7 @@ int main(int argument_count, char **arguments)
             fflush(stdout);
         }
 
-        const WorstBit confirmed = worst_departure(counts.data(), (double)seen);
+        const WorstBit confirmed = worst_departure(counts, (double)seen);
         printf("\r  %llu pairs                              \n", seen);
         printf("\n  worst bit position : %u\n", confirmed.position);
         printf("  its bias           : %+.4e\n", confirmed.bias);
@@ -284,8 +265,8 @@ int main(int argument_count, char **arguments)
     };
 
     printf("\n  %12s %10s %14s %10s %-9s %s\n", "salt", "worst bit", "bias", "sigma", "verdict", "why this salt");
-    printf("  %12s %10s %14s %10s %-9s %s\n", "------------", "----------", "--------------", "----------",
-                "---------", "-------------");
+    printf("  %12s %10s %14s %10s %-9s %s\n", "------------", "----------", "--------------", "----------", "---------",
+           "-------------");
 
     double overall_worst = 0.0;
     uint32_t overall_salt = 0u;
@@ -293,33 +274,32 @@ int main(int argument_count, char **arguments)
     for (const Salt &entry : salts)
     {
         const uint32_t salt = entry.value;
-        std::vector<unsigned long long> difference_counts(256u, 0u);
+        unsigned long long difference_counts[256] = {0u};
 
-        if (cuda_miner_keyhole(context, &parameters, 0u, keyhole_sample, salt, difference_counts.data()) == 0)
+        if (cuda_miner_keyhole(context, &parameters, 0u, keyhole_sample, salt, difference_counts) == 0)
         {
             printf("  keyhole launch failed for salt %08x\n", salt);
             continue;
         }
 
-        const WorstBit found = worst_departure(difference_counts.data(), (double)keyhole_sample);
+        const WorstBit found = worst_departure(difference_counts, (double)keyhole_sample);
         if (fabs(found.score) > fabs(overall_worst))
         {
             overall_worst = found.score;
             overall_salt = salt;
         }
         printf("    0x%08x %10u %+14.3e %+10.2f %-9s %s\n", salt, found.position, found.bias, found.score,
-                    (fabs(found.score) < 5.0) ? "closed" : "KEYHOLE", entry.reason);
+               (fabs(found.score) < 5.0) ? "closed" : "KEYHOLE", entry.reason);
     }
 
     const unsigned salt_count = (unsigned)(sizeof(salts) / sizeof(salts[0]));
     const unsigned tests = salt_count * 256u;
     printf("\n  Each row is %u pairs, a four sigma bias is %.3e.\n", keyhole_sample,
-                4.0 / (2.0 * sqrt((double)keyhole_sample)));
+           4.0 / (2.0 * sqrt((double)keyhole_sample)));
     printf("  Largest departure anywhere: salt 0x%08x at %+.2f sigma.\n", overall_salt, overall_worst);
-    printf("\n  That is %u salts times 256 positions, %u tests. The expected worst by chance\n", salt_count,
-                tests);
+    printf("\n  That is %u salts times 256 positions, %u tests. The expected worst by chance\n", salt_count, tests);
     printf("  alone over that many is near %.1f sigma, so the table is read against that\n",
-                sqrt(2.0 * log((double)tests)));
+           sqrt(2.0 * log((double)tests)));
     printf("  and not against zero. Calling a 3 sigma result a keyhole here would be\n");
     printf("  finding structure in the multiple comparisons instead of in the function.\n");
 

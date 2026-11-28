@@ -9,16 +9,15 @@
  *       first, and a failure here stops the benchmark, and does not only annotate it.
  */
 
+#include "bench_hex.h"
+#include "bench_tally.h"
 #include "cuda_miner.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
 
-#include <algorithm>
 #include "embed_turnstile.h"
 #include <stdint.h>
 #include <stdio.h>
-#include <string>
-#include <vector>
 
 namespace
 {
@@ -77,24 +76,6 @@ const size_t BENCH_ARM_COUNT = sizeof(BENCH_ARMS) / sizeof(BENCH_ARMS[0]);
 const int BENCH_ROUNDS = 5;
 
 /**
- * @brief Converts a hex string to bytes.
- *
- * @param[in] hex Characters to convert.
- * @return        The bytes that they encode.
- */
-std::vector<uint8_t> bytes_from_hex(const std::string &hex)
-{
-    std::vector<uint8_t> bytes;
-
-    bytes.reserve(hex.size() / 2u);
-    for (size_t at = 0u; (at + 1u) < hex.size(); at += 2u)
-    {
-        bytes.push_back((uint8_t)std::stoul(hex.substr(at, 2u), nullptr, 16));
-    }
-    return bytes;
-}
-
-/**
  * @brief Reads a header field as the number it encodes, little-endian on the wire.
  *
  * @param[in] header Header bytes [BORROWS].
@@ -125,23 +106,26 @@ uint32_t schedule_word_from_header(const uint8_t *bytes)
  * @param[in] passed Nonzero where the test passed.
  * @param[in] detail The observed result, printed on failure.
  */
-void report(const std::string &name, bool passed, const std::string &detail = "")
+void report(const char *name, bool passed, const char *detail = "")
 {
     g_tests_run += 1;
     if (passed)
     {
-        printf("  [PASS] %s\n", name.c_str());
+        printf("  [PASS] %s\n", name);
     }
     else
     {
         g_tests_failed += 1;
-        printf("  [FAIL] %s\n", name.c_str());
-        if (!detail.empty())
+        printf("  [FAIL] %s\n", name);
+        if (detail[0] != '\0')
         {
-            printf("         %s\n", detail.c_str());
+            printf("         %s\n", detail);
         }
     }
 }
+
+/** @brief The bytes of the name of a test at max, its end with it. */
+const size_t REPORT_NAME_BYTES = 192u;
 
 /**
  * @brief Builds device parameters from a published header.
@@ -176,9 +160,9 @@ void parameters_from_header(CudaScanParameters *parameters, const uint8_t *heade
 void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, const char *header_hex, uint32_t expected,
                              const char *description)
 {
-    const std::vector<uint8_t> header = bytes_from_hex(header_hex);
+    const BenchHexBytes header = bench_hex_bytes(header_hex);
     CudaScanParameters parameters;
-    parameters_from_header(&parameters, header.data());
+    parameters_from_header(&parameters, header.at);
     if (arm.anchor == 0)
     {
         parameters.anchor_is_sound = 0u;
@@ -192,7 +176,9 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
 
     if (arm.scan(context, &parameters, base, window, found_nonces, &found_count) == 0)
     {
-        report(std::string(arm.name) + ": device scan of " + description, false, "launch failed");
+        char name[REPORT_NAME_BYTES];
+        snprintf(name, sizeof(name), "%s: device scan of %s", arm.name, description);
+        report(name, false, "launch failed");
         return;
     }
 
@@ -204,9 +190,18 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
             matched = true;
         }
     }
-    report(std::string(arm.name) + ": finds nonce of " + description, matched,
-           found_count ? ("found " + std::to_string(found_count) + " winner(s), none matching")
-                       : "FALSE NEGATIVE: no nonce found in a window containing one");
+    char name[REPORT_NAME_BYTES];
+    char detail[REPORT_NAME_BYTES];
+    snprintf(name, sizeof(name), "%s: finds nonce of %s", arm.name, description);
+    if (found_count != 0u)
+    {
+        snprintf(detail, sizeof(detail), "found %u winner(s), none matching", (unsigned)found_count);
+    }
+    else
+    {
+        snprintf(detail, sizeof(detail), "FALSE NEGATIVE: no nonce found in a window containing one");
+    }
+    report(name, matched, detail);
 }
 
 /**
@@ -216,9 +211,9 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
  */
 void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
 {
-    const std::vector<uint8_t> header = bytes_from_hex(BENCH_HEADER_HEX);
+    const BenchHexBytes header = bench_hex_bytes(BENCH_HEADER_HEX);
     CudaScanParameters parameters;
-    parameters_from_header(&parameters, header.data());
+    parameters_from_header(&parameters, header.at);
 
     // A target loose enough that both arms find many winners, agreement is a real claim. Sixteen
     // leading zero bits puts the top word above zero, which also exercises the unsound-anchor path
@@ -234,14 +229,16 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
 
     if (arm.scan(context, &parameters, 0u, window, found_nonces, &found_count) == 0)
     {
-        report(std::string(arm.name) + ": device and CPU agree at an easy target", false, "launch failed");
+        char name[REPORT_NAME_BYTES];
+        snprintf(name, sizeof(name), "%s: device and CPU agree at an easy target", arm.name);
+        report(name, false, "launch failed");
         return;
     }
 
     Sha256ScanRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
     Sha256State midstate;
-    sha256_header_midstate(&midstate, header.data());
+    sha256_header_midstate(&midstate, header.at);
     request.midstate = midstate;
     request.merkle_root_tail = parameters.merkle_root_tail;
     request.ntime = parameters.ntime;
@@ -250,9 +247,11 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
                .bytes = sizeof(request.share_target));
 
     // Walk the CPU arm across the same window. Collect every winner, and not only the first.
-    std::vector<uint32_t> cpu_winners;
+    // the winners of the CPU arm, as many at max as the device arm reports
+    uint32_t cpu_winners[4096];
+    size_t cpu_count = 0u;
     uint32_t cursor = 0u;
-    while (cursor < window)
+    while ((cursor < window) && (cpu_count < 4096u))
     {
         request.nonce_start = cursor;
         request.nonce_count = window - cursor;
@@ -263,20 +262,29 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
         {
             break;
         }
-        cpu_winners.push_back(result.winning_nonce);
+        cpu_winners[cpu_count] = result.winning_nonce;
+        cpu_count += 1u;
         cursor = result.winning_nonce + 1u;
     }
 
-    std::vector<uint32_t> device_winners(found_nonces, found_nonces + found_count);
-    std::sort(device_winners.begin(), device_winners.end());
-    std::sort(cpu_winners.begin(), cpu_winners.end());
+    uint32_t device_winners[4096];
+    uint32_t sort_room[4096];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device_winners, .src = found_nonces,
+               .bytes = found_count * sizeof(uint32_t));
+    bench_tally_sorted(device_winners, sort_room, found_count);
+    bench_tally_sorted(cpu_winners, sort_room, cpu_count);
+    const bool same_winners =
+        (found_count == cpu_count) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_winners, .other = cpu_winners,
+                                                  .bytes = cpu_count * sizeof(uint32_t)) == 0);
+    char name[REPORT_NAME_BYTES];
+    char detail[REPORT_NAME_BYTES];
 
-    report(std::string(arm.name) + ": device and CPU find the same winner count",
-           device_winners.size() == cpu_winners.size(),
-           "device " + std::to_string(device_winners.size()) + ", cpu " + std::to_string(cpu_winners.size()));
-    report(std::string(arm.name) + ": device and CPU find the same winners", device_winners == cpu_winners,
-           "the two arms disagree on which nonces win");
-    printf("         (%zu winners over %u nonces at a 2^-16 target)\n", cpu_winners.size(), window);
+    snprintf(name, sizeof(name), "%s: device and CPU find the same winner count", arm.name);
+    snprintf(detail, sizeof(detail), "device %u, cpu %zu", (unsigned)found_count, cpu_count);
+    report(name, found_count == cpu_count, detail);
+    snprintf(name, sizeof(name), "%s: device and CPU find the same winners", arm.name);
+    report(name, same_winners, "the two arms disagree on which nonces win");
+    printf("         (%zu winners over %u nonces at a 2^-16 target)\n", cpu_count, window);
 }
 
 /**
@@ -291,9 +299,9 @@ void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
  */
 double time_arm_round(CudaMinerContext *context, const BenchArm &arm, double *hashes)
 {
-    const std::vector<uint8_t> header = bytes_from_hex(BENCH_HEADER_HEX);
+    const BenchHexBytes header = bench_hex_bytes(BENCH_HEADER_HEX);
     CudaScanParameters parameters;
-    parameters_from_header(&parameters, header.data());
+    parameters_from_header(&parameters, header.at);
     if (arm.anchor == 0)
     {
         parameters.anchor_is_sound = 0u;
@@ -319,6 +327,20 @@ double time_arm_round(CudaMinerContext *context, const BenchArm &arm, double *ha
 }
 
 /**
+ * @brief Returns the order of two rates, lowest first, for memor.sort.
+ *
+ * @param[in] left  One rate [BORROWS].
+ * @param[in] right The other rate [BORROWS].
+ * @return          -1, 0 or 1 as the first is below, equal to or above the second.
+ */
+int rate_order(const void *left, const void *right)
+{
+    const double one = *(const double *)left;
+    const double other = *(const double *)right;
+    return (one < other) ? -1 : ((other < one) ? 1 : 0);
+}
+
+/**
  * @brief Times every arm, interleaved, and prints every round with its parts and each median.
  *
  * @param[in]  context Device buffers [BORROWS].
@@ -327,7 +349,8 @@ double time_arm_round(CudaMinerContext *context, const BenchArm &arm, double *ha
  */
 int measure_arm_rates(CudaMinerContext *context, double *medians)
 {
-    std::vector<std::vector<double>> rates(BENCH_ARM_COUNT);
+    // the rate of each round of each arm
+    double rates[BENCH_ARM_COUNT][BENCH_ROUNDS];
     double warm_hashes = 0.0;
 
     // One untimed round per arm. Thus the first timed round measures the kernel, and not the setup.
@@ -349,17 +372,20 @@ int measure_arm_rates(CudaMinerContext *context, double *medians)
             {
                 return 0;
             }
-            rates[which].push_back(hashes / seconds);
-            printf("  round %d  %-22s %.0f hashes in %.4f s = %.2f MH/s\n", round + 1, BENCH_ARMS[which].name,
-                        hashes, seconds, hashes / seconds / 1.0e6);
+            rates[which][round] = hashes / seconds;
+            printf("  round %d  %-22s %.0f hashes in %.4f s = %.2f MH/s\n", round + 1, BENCH_ARMS[which].name, hashes,
+                   seconds, hashes / seconds / 1.0e6);
         }
     }
 
     for (size_t which = 0u; which < BENCH_ARM_COUNT; which += 1u)
     {
-        std::vector<double> sorted = rates[which];
-        std::sort(sorted.begin(), sorted.end());
-        medians[which] = sorted[sorted.size() / 2u];
+        double sorted[BENCH_ROUNDS];
+        double sorted_room[BENCH_ROUNDS];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sorted, .src = rates[which], .bytes = sizeof(sorted));
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .bytes = sizeof(double), .scratch = sorted_room,
+                         .count = BENCH_ROUNDS, .order = rate_order);
+        medians[which] = sorted[BENCH_ROUNDS / 2];
     }
     return 1;
 }
@@ -406,7 +432,7 @@ int main()
     if (g_tests_failed != 0)
     {
         printf("\n%d of %d checks failed. Not reporting a rate for an arm that is wrong.\n", g_tests_failed,
-                    g_tests_run);
+               g_tests_run);
         cuda_miner_destroy(context);
         return 1;
     }
@@ -428,11 +454,10 @@ int main()
     for (size_t which = 1u; which < BENCH_ARM_COUNT; which += 1u)
     {
         printf("  %-22s over %-22s %.2f / %.2f MH/s = %.4f\n", BENCH_ARMS[which].name, BENCH_ARMS[which - 1u].name,
-                    medians[which] / 1.0e6, medians[which - 1u] / 1.0e6, medians[which] / medians[which - 1u]);
+               medians[which] / 1.0e6, medians[which - 1u] / 1.0e6, medians[which] / medians[which - 1u]);
     }
-    printf("  %-22s over %-22s %.2f / %.2f MH/s = %.4f\n", BENCH_ARMS[BENCH_ARM_COUNT - 1u].name,
-                BENCH_ARMS[0].name, medians[BENCH_ARM_COUNT - 1u] / 1.0e6, medians[0] / 1.0e6,
-                medians[BENCH_ARM_COUNT - 1u] / medians[0]);
+    printf("  %-22s over %-22s %.2f / %.2f MH/s = %.4f\n", BENCH_ARMS[BENCH_ARM_COUNT - 1u].name, BENCH_ARMS[0].name,
+           medians[BENCH_ARM_COUNT - 1u] / 1.0e6, medians[0] / 1.0e6, medians[BENCH_ARM_COUNT - 1u] / medians[0]);
 
     printf("\n================================================================\n");
     printf("  %d run, %d failed\n", g_tests_run, g_tests_failed);
