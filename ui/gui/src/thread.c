@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// thread.c: the view's thread and what joins it to the window's. The system's thread writes the events' two rings and
-// reads the orders' ring; the view's thread reads the first and writes the second. A raster ordered displayed is
-// untouched until its event comes back, one at a time on each surface, which paces the frames by the system's own
-// showing. A thread that finds nothing to do tests its rings again after reading the wake's generation and sleeps on
-// that generation, so a write after the test ends the sleep.
+// thread.c: the view's thread, and what joins it to the window's. The system's thread writes the events' two rings and
+// reads the orders' ring. The view's thread reads the first and writes the second.
+//
+// A raster ordered to show stays untouched until its event comes back, one at a time on each surface. That paces the
+// frames by the system's own pace of display. A thread that finds nothing to do tests its rings again after it reads
+// the wake's generation, and sleeps on that generation. Thus a write after the test ends the sleep.
 #include "thread.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
@@ -18,10 +19,11 @@ EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= CLI_VIEW_EVENT_SEGMENT,
 EMBED_STATIC_ASSERT(sizeof(CliViewOrder) <= CLI_VIEW_ORDER_SEGMENT,
                     "a CliViewOrder fits one segment of the order ring");
 
-// A surface's maps on their way over: the ticket ring the view's thread pushes a map on each frame and the system's
-// thread pops them off in order, its slots a run of the view's part of the rings block, the stamp of the map granted
-// and not yet pushed, the next ticket the view's thread takes and the next the system's thread pops, the buffers a
-// ticket's map is positioned in, one a slot, and the map the system's thread retains, the last it popped
+// A surface's maps on their way over. The view's thread pushes a map on the ticket ring each frame, and the system's
+// thread pops them off in order. Its slots are a run of the view's part of the rings block. Then the stamp of the
+// granted map that the view did not push yet. Also the next ticket that the view's thread takes, and the next that the
+// system's thread pops. Last, the buffers that a ticket's map goes in, one a slot, and the map that the system's thread
+// keeps, the last it popped
 typedef struct
 {
     EmbedTicketRing ring;
@@ -32,9 +34,9 @@ typedef struct
     CliViewHits *retained;
 } CliViewHitsTransfer;
 
-// A hand as last ordered onto its surface: whether a picture was ever baked for it, the shape, the scale and the fill
-// the picture is baked in, the place and the picture's size, whether it shows, and whether a picture is on its way to
-// the system's thread
+// A hand as last ordered onto its surface: whether its picture had a bake at any time. Also the shape, the scale and
+// the fill of the bake, the place and the picture's size, and whether it shows. Last, whether a picture is on its way
+// to the system's thread
 typedef struct
 {
     int baked;
@@ -46,10 +48,11 @@ typedef struct
     int taking;
 } ViewHandSent;
 
-// The view: its window; the rings and the maps, in one cell; what wakes each thread; whether the thread is to end and
-// whether it runs; a raster's showing awaited on each surface, the framebuffer a whole frame ordered is in, when
-// the last was displayed and the monitor's refresh; when the tick the window wants is due; whether Preferences' window
-// was ordered open; whether the main window's frame has been positioned, and the icons
+// The view: its window, and the rings and the maps, in one cell. Also what wakes each thread, whether the thread must
+// end, and whether it runs. Then the awaited show of a raster on each surface, and the framebuffer that holds a whole
+// ordered frame. Also when the last showed, and the monitor's refresh. Then when the tick that the window wants is due,
+// and whether the order to open Preferences' window went out. Last, whether the main window's frame has its place, and
+// the icons
 typedef struct
 {
     GuiWindow window;
@@ -80,7 +83,7 @@ typedef struct
     int presenting_dialog;
     int dialog_opened;
     int frame_ordered;
-    // a frame of the changes alone ordered displayed on the raster displayed, which flips nothing as it is displayed
+// a frame of the changes alone, ordered to show on the raster on the screen, which flips nothing as it shows
     int damage_ordered;
     unsigned long long presented_ms;
     unsigned int frame_ms;
@@ -90,10 +93,10 @@ typedef struct
     int icons_ordered;
     GuiRaster icon_small;
     GuiRaster icon_large;
-    // The hand's pointer as last ordered onto its surface: the record its picture came from, the surface its place is
-    // in, the place and the picture's size, its shape, the bake of the picture, whether it shows, and whether a
-    // picture is on its way to the system's thread. A picture on its way is not baked again until the system has
-    // copied it
+// The hand's pointer as last ordered onto its surface: the record its picture came from, and the surface its place is
+// in. Also the place and the picture's size, its shape, and the bake of the picture. Then whether it shows, and whether
+// a picture is on its way to the system's thread. The call does not bake a picture on its way again until the system
+// copied it
     const GuiPointer *pointer_record;
     unsigned int pointer_surface;
     GuiRect pointer_part;
@@ -101,8 +104,8 @@ typedef struct
     unsigned int pointer_bakes;
     int pointer_shown;
     int pointer_taking;
-    // Each hand as last ordered onto its surface, the window's hands counted from 1: its shape, the scale and the
-    // fill its picture is baked at, the place, whether it shows, and whether a picture is on its way
+// Each hand as last ordered onto its surface, with the window's hands counted from 1. It holds its shape, and the scale
+// and the fill of its picture's bake. Also the place, whether it shows, and whether a picture is on its way
     ViewHandSent hand_sent[1u + GUI_WINDOW_HANDS];
     // the mouse's raw input and the pointer's lock as last ordered of the system
     int raw_ordered;
@@ -111,13 +114,15 @@ typedef struct
 
 static CliView s_view;
 
-// The frames' telemetry since its last line, on the view's thread alone: the whole frames drawn, the microseconds each
-// draw took and the max of them, the microseconds from a frame's order to its showing and the max of them, and
-// the passes of the view's loop that a moving part paced. Then the microseconds the events took and the max of one
-// pass's events, and the max microseconds between two frames displayed, a gap of VIEW_GAP_IDLE_US or more left out as a
-// rest. Then the passes of the view's loop, and the passes that waited for the refresh because a move of the pointer
-// woke them. Then the microseconds of all passes from the tick to the frame, and of the deadlines' scan. Then the timed
-// waits each of the window's deadlines set
+// The frames' telemetry since its last line, on the view's thread alone. It holds the whole frames drawn, the
+// microseconds that each draw took and the max of them. Also the microseconds from a frame's order to its show, and the
+// max of them. Last, the passes of the view's loop that a moving part paced.
+//
+// Then the microseconds that the events took, and the max of one pass's events. Also the max microseconds between two
+// frames on the screen, with a gap of VIEW_GAP_IDLE_US or more left out as a rest. Then the passes of the view's loop,
+// and the passes that waited for the refresh because a move of the pointer woke them. Then the microseconds of all
+// passes from the tick to the frame, and of the deadlines' scan. Last, the timed waits that each of the window's
+// deadlines set
 typedef struct
 {
     unsigned long long woken_by[GUI_WINDOW_WAKES];
@@ -299,8 +304,9 @@ unsigned int cli_view_hit_of(const CliViewThreadCfg *args)
                : GUI_HIT_CLIENT;
 }
 
-// On the system's thread: every map pushed popped in the order of its ticket, each copied whole into the retained map,
-// its rectangles after it, before its slot goes back to the view's thread; then the point read against the retained map
+// On the system's thread: every pushed map popped in the order of its ticket. The call copies each whole into the kept
+// map, with its rectangles after it, before its slot goes back to the view's thread. Then it reads the point against
+// the kept map
 unsigned int cli_view_hit(const CliViewThreadCfg *args)
 {
     CliViewHitsTransfer *const transfer = &s_view.hits[args->surface];
@@ -328,8 +334,8 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
     return cli_view_hit_of(&(CliViewThreadCfg){.hits = transfer->retained, .x = args->x, .y = args->y});
 }
 
-// On the view's thread: the buffer of `surface`'s next map, its ticket's slot granted: NULL where every slot is in
-// flight, and the frame goes with no new map
+// On the view's thread: the buffer of the next map of `surface`, with its ticket's slot granted. NULL where every slot
+// is in flight, and the frame goes with no new map
 static CliViewHits *view_hits_next(const ViewThreadCtx *args)
 {
     CliViewHitsTransfer *const transfer = &s_view.hits[args->surface];
@@ -388,7 +394,7 @@ void cli_view_event(const CliViewThreadCfg *args)
         length = 0ULL;
     }
     embed_word at = 0u;
-    // the bytes a name or a typing takes are far inside what a embed_word counts
+// the bytes that a name or a typed text takes are far inside what an embed_word counts
     if ((length < CLI_VIEW_EVENT_TEXT) &&
         (anularis.vacant(&(AnularisCfg){.ring = &s_view.event_bytes_ring}) >= (embed_word)length) &&
         anularis.seg_next(&(AnularisCfg){.ring = &s_view.event_ring, .out_index = &at}))
@@ -465,7 +471,7 @@ static void view_icons_order(void)
     }
 }
 
-// an input of the main window: a window control pressed acts as the button is let go over it
+// an input of the main window: a pressed window control acts as the button lets go over it
 static void view_input(const ViewThreadCtx *args)
 {
     GuiWindow *const window = &s_view.window;
@@ -486,7 +492,7 @@ static void view_input(const ViewThreadCtx *args)
     }
 }
 
-// a raster's showing come back: the framebuffer a whole frame was in displayed, the two flipped
+// a raster's show came back: the framebuffer that held a whole frame showed, and the two flip
 static void view_presented(const ViewThreadCtx *args)
 {
     if (args->surface == CLI_VIEW_PREFERENCES)
@@ -501,7 +507,8 @@ static void view_presented(const ViewThreadCtx *args)
     }
     s_view.presenting_main = 0;
     s_view.presented_ms = cli_clock_milliseconds();
-    // a frame of changes alone was drawn on the raster displayed, so it counts as a frame displayed and flips nothing
+// the call drew a frame of changes alone on the raster on the screen. Thus it counts as a frame on show, and flips
+// nothing
     if (s_view.damage_ordered)
     {
         const unsigned long long presented_us = cli_clock_microseconds();
@@ -557,7 +564,7 @@ static void view_event(const ViewThreadCtx *args)
         }
         break;
     case CLI_VIEW_EVENT_INPUT:
-        // While the dialog shows, it is modal: the window that owns it takes no input but the focus coming and going
+// While the dialog shows, it is modal. The window that owns it takes no input but the focus that comes and goes
         if (window->dialog.displayed && (args->event->surface == window->dialog_owner) &&
             (args->event->input.type != GUI_INPUT_FOCUS) && (args->event->input.type != GUI_INPUT_BLUR))
         {
@@ -622,14 +629,14 @@ static void view_event(const ViewThreadCtx *args)
     }
 }
 
-// every event waiting answered, a name or a text read out of its ring as its event is
+// every event that waits answered, with a name or a text read out of its ring as its event is
 static void view_events_take(void)
 {
     char bytes[CLI_VIEW_EVENT_TEXT];
     embed_word at = 0u;
-    // A pass takes only the events in the ring as it starts. The events that come during the pass wait for the next
-    // pass, so a frame is drawn between the two passes. A mouse that sends moves faster than the view takes them
-    // cannot stop the frames
+// A pass takes only the events in the ring as it starts. The events that come during the pass wait for the next pass.
+// Thus the view draws a frame between the two passes. A mouse that sends moves faster than the view takes them cannot
+// stop the frames
     embed_word left = (embed_word)anularis.seg_inflight(&(AnularisCfg){.ring = &s_view.event_ring});
     // the relative motion of a run of relative inputs, added up and passed on with the run's last input
     int carried_x = 0;
@@ -646,10 +653,10 @@ static void view_events_take(void)
         bytes[(length < (CLI_VIEW_EVENT_TEXT - 1u)) ? length : (CLI_VIEW_EVENT_TEXT - 1u)] = '\0';
         event.input.name = bytes;
         event.input.text = bytes;
-        // A move with a move on the same surface after it in the pass goes to the later move. The view takes the last
-        // place of a run of moves only. A press or a release ends the run
-        // A relative input with a relative input on the same surface after it gives its motion to the later one. The
-        // view takes one relative input for the run, its motion the run's whole motion
+// A move with a move on the same surface after it in the pass goes to the later move. The view takes the last place of
+// a run of moves only. A press or a release ends the run. A relative input with a relative input on the same surface
+// after it gives its motion to the later one. The view takes one relative input for the run, its motion the run's whole
+// motion
         const unsigned int type = (event.type == CLI_VIEW_EVENT_INPUT) ? event.input.type : GUI_INPUT_TYPES;
         if (((type == GUI_INPUT_MOVED) || (type == GUI_INPUT_RELATIVE)) && (left != 0u) &&
             anularis.seg_front(&(AnularisCfg){.ring = &s_view.event_ring, .out_index = &at}))
@@ -674,8 +681,8 @@ static void view_events_take(void)
     }
 }
 
-// Preferences' window opened or closed as the command last left it, and its frame drawn and ordered displayed where one
-// is owed and none is on its way
+// Preferences' window opened or closed as the command last left it. The call draws its frame, and orders it to show,
+// where one is due and none is on its way
 static void view_preferences_follow(void)
 {
     GuiWindow *const window = &s_view.window;
@@ -727,8 +734,8 @@ static void view_preferences_follow(void)
     }
 }
 
-// The dialog's window opened or closed as the dialog last was, modal over the window that owns it. Its frame is
-// drawn and ordered displayed where one is owed and none is on its way
+// The dialog's window opened or closed as the dialog last was, modal over the window that owns it. The call draws its
+// frame, and orders it to show, where one is due and none is on its way
 static void view_dialog_follow(void)
 {
     GuiWindow *const window = &s_view.window;
@@ -793,8 +800,8 @@ static void view_part_order(const ViewThreadCtx *args)
     s_view.presenting_main = EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order);
 }
 
-// what is owed of the main window drawn and ordered displayed, one at a time: a frame whole where one is owed, else the
-// caret's ink or the circle's stage alone over the frame displayed
+// what is due of the main window, drawn and ordered to show, one at a time. That is a whole frame where one is due,
+// else the caret's ink or the circle's stage alone over the frame on the screen
 static void view_frame(void)
 {
     GuiWindow *const window = &s_view.window;
@@ -867,8 +874,8 @@ static void view_frame(void)
 }
 
 // The hand's pointer ordered onto its own surface where it changed. The pointer is the dialog's while the dialog shows
-// it, else Preferences' while Preferences' window shows it, else the main window's, each at its own surface's scale.
-// A new shape or a new bake sends the picture, a move sends the place alone, and a picture still on its way to the
+// it, else Preferences' while Preferences' window shows it, else the main window's. Each is at its own surface's scale.
+// A new shape or a new bake sends the picture, and a move sends the place alone. A picture still on its way to the
 // system's thread lets only the place go. A full ring leaves the order to the next pass
 static void view_pointer_follow(void)
 {
@@ -911,7 +918,7 @@ static void view_pointer_follow(void)
     }
     else if (placed)
     {
-        // the picture waits on the one on its way, and the place is where it was ordered
+// the picture waits on the one on its way, and the place is where the last order put it
         return;
     }
     if (!EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
@@ -931,9 +938,9 @@ static void view_pointer_follow(void)
 }
 
 // Each hand ordered onto its own surface where it changed, the main window's at the main window's scale. A hand's
-// picture is its shape's sprite baked in the hand's mark, the palette's mark color at the hand's place; a new shape,
-// scale or mark sends the picture, a move the place alone, and a picture still on its way lets only the place go. A
-// hand not in use is off its surface. A full ring leaves the order to the next pass
+// picture is its shape's sprite baked in the hand's mark, the palette's mark color at the hand's place. A new shape,
+// scale or mark sends the picture, and a move the place alone. A picture still on its way lets only the place go. A
+// hand that is not in use is off its surface. A full ring leaves the order to the next pass
 static void view_hands_follow(void)
 {
     GuiWindow *const window = &s_view.window;
@@ -1009,9 +1016,9 @@ static void view_raw_follow(void)
     }
 }
 
-// what the view's thread runs: every event in turn, the window's modules stepped, the tick where its time came and what
-// is owed drawn, until the view ends; the window's own moving things come to it by the clock, each no sooner than the
-// monitor's next refresh after the last frame displayed
+// what the view's thread runs until the view ends: every event in turn, the window's modules stepped, and the tick
+// where its time came. Also what is due, drawn. The window's own moving things come to it by the clock. Each comes no
+// sooner than the monitor's next refresh after the last frame on show
 static void view_run(void *context)
 {
     (void)context;
@@ -1058,7 +1065,7 @@ static void view_run(void *context)
             s_view.tick_at_ms = 0ULL;
             EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = window);
         }
-        // the pointer's surface moved before the frame is drawn, so a move waits on no frame
+// the call moves the pointer's surface before it draws the frame. Thus a move waits on no frame
         view_pointer_follow();
         view_hands_follow();
         view_raw_follow();
@@ -1140,7 +1147,7 @@ static void view_woken(void)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
 }
 
-// the rings and the maps positioned in one cell, whichever bytes each takes: 1, or 0 where the cell cannot be taken
+// the rings and the maps set out in one cell, whichever bytes each takes. 1, or 0 where the call cannot take the cell
 static int view_cell_init(void)
 {
     const embed_word event_bytes = (embed_word)CLI_VIEW_EVENTS * CLI_VIEW_EVENT_SEGMENT;
