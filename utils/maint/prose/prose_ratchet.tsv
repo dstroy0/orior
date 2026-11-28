@@ -1054,7 +1054,6 @@ ui/cli/src/machine/settings_internal.h	5
 ui/cli/src/machine/settings_layers.c	8
 ui/cli/src/machine/settings_parts.c	3
 ui/cli/src/machine/settings_sync.c	6
-ui/cli/src/machine/settings_sync.h	15
 ui/cli/src/machine/settings_sync_export.c	3
 ui/cli/src/machine/settings_sync_import.c	9
 ui/cli/src/machine/settings_sync_internal.h	11
@@ -1111,7 +1110,6 @@ ui/cli/src/plugins/validate_messages.c	6
 ui/cli/src/plugins/validate_report.c	4
 ui/cli/src/plugins/validate_run.c	1
 ui/cli/src/plugins/validate_tool.c	2
-ui/cli/src/preview/preview.c	16
 ui/cli/src/preview/preview.h	29
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/font_families.c	1

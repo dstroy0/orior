@@ -1,17 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// settings_sync.h: the reader's settings synced to another machine: settings.json, without its part for this machine
-// alone and the settings that name this machine's own; the themes; the reader's plugins, and each plugin's own
-// settings; the menus and toolbar, menus.json; the stylesheet, user.css; and the reader's language files. They go as
-// one file, a JSON object of each file's text by its place in orior's own folder, or into a folder of the reader's
-// positioned out as orior's own folder positions them, which, where it is a repository, is committed and pushed, and
-// pulled before it is read.
+// settings_sync.h: the reader's settings synced to another machine. They are settings.json, without its part for this
+// machine alone and the settings that name this machine's own. Also the themes, the reader's plugins and each plugin's
+// own settings, and the menus and toolbar, menus.json. Last, the stylesheet, user.css, and the reader's language files.
 //
-// Taking them in writes nothing until the reader has seen the differences and chosen what to take: each file chosen,
-// and in settings.json each setting chosen, the settings of this machine alone retained as they are. Each file an
-// import writes over is saved as it was in `synced/`, a folder for each import, and undoing the import writes them back
-// and takes out the files it made (settings_sync.c, settings_sync_export.c, settings_sync_import.c,
-// settings_sync_undo.c)
+// They go as one file: a JSON object of each file's text by its place in orior's own folder. Or they go into a folder
+// of the reader's, set out as orior's own folder sets them out. Where that folder is a repository, the call commits and
+// pushes it, and pulls it before the read.
+//
+// An import writes nothing until the reader saw the differences and chose what to take. The reader chooses each file,
+// and in settings.json each setting, and the settings of this machine alone stay as they are. The call saves each file
+// that an import writes over, as it was, in `synced/`, a folder for each import. An undo of the import writes them
+// back, and takes out the files it made (settings_sync.c, settings_sync_export.c, settings_sync_import.c,
+// settings_sync_undo.c).
 #ifndef CARRY_H
 #define CARRY_H
 #include "../command_line/cli_internal.h"
@@ -27,8 +28,8 @@ typedef struct CliSettingsSyncFromCfg CliSettingsSyncFromCfg;
 #define CLI_TRANSFERRED_MAX 4096u
 #define CLI_TRANSFERRED_TEXT (1u << 25u)
 
-// Files synced, by place in order: each place and its text, or its path, each a cell of its own ended by a 0, given
-// back as it is put again and as the files are cleared
+// Files synced, by place in order: each place and its text, or its path, each a cell of its own with a 0 at its end.
+// The call gives a cell back as a put of its place comes again, and as the call clears the files
 typedef struct
 {
     char *place[CLI_TRANSFERRED_MAX];
@@ -37,28 +38,32 @@ typedef struct
     unsigned int count;
 } CliTransferred;
 
-// what travels from orior's own folder `home` into `packed`: each file's text by its place, settings.json without the
-// settings of this machine alone: 1, or 0 with why given; and what travels from `home` written to `to`, as one file
-// where `to` is not a folder, or arranged in the folder `to`, the files it no longer syncs taken out of it,
-// committed and pushed where it is a repository: 1 with what it did reported into `out`, or 0 with why given
+// what travels from orior's own folder `home` into `packed`: each file's text by its place, with settings.json without
+// the settings of this machine alone. 1, or 0 with why
 int cli_settings_sync_pack(const CliSettingsSyncCfg *args);
+// what travels from `home`, written to `to`: as one file where `to` is not a folder, or set out in the folder `to`. The
+// call takes out of it the files that it no longer syncs. Where it is a repository, the call commits and pushes it. 1
+// with what it did reported into `out`, or 0 with why
 int cli_settings_sync_send(const CliSettingsSyncHomeToCfg *args);
 
 // what the file or the folder `from` syncs into `there`, by place, a repository with a remote pulled first: 1, or 0
 // with why given (settings_sync.c)
 int cli_settings_sync_read(const CliSettingsSyncFromCfg *args);
 
-// how what `there` syncs differs from orior's own folder `home`, the files alike left out, written as
-// `[{"place", "how", "settings": [{"key", "here", "there"}]}]`; what `there`, read from `from`, syncs taken in:
-// each of `positions`, `count` of them, and of settings.json the settings of `keys`, `key_count` of them, alone, as
-// there, a setting there does not set taken out here, and the settings of this machine alone retained, each file it
-// writes over saved first in `synced/`, the import written as `{"id", "at", "from", "files": [[place, was]]}`: 1, or
-// 0 with why given; every import saved, the last first, written as a JSON array of them; and the import `id` undone,
-// each file it wrote over written back as it was, each it made taken out, and the import forgotten, the import written:
-// 1, or 0 with why given (settings_sync_import.c)
+// how what `there` syncs differs from orior's own folder `home`, with the files alike left out. The call writes it as
+// `[{"place", "how", "settings": [{"key", "here", "there"}]}]`
 void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args);
+// what `there`, read from `from`, syncs, taken in: each of `positions`, `count` of them, and of settings.json only the
+// settings of `keys`, `key_count` of them, as there.
+//
+// A setting that there does not set goes out here, and the settings of this machine alone stay. The call first saves in
+// `synced/` each file that it writes over. It writes the import as `{"id", "at", "from", "files": [[place, was]]}`. 1,
+// or 0 with why
 int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args);
+// every saved import, the last first, written as a JSON array of them
 void cli_settings_sync_allocations(const CliSettingsSyncHomeToCfg *args);
+// the import `id` undone: each file that it wrote over goes back as it was, and each that it made goes out. The call
+// forgets the import, and writes it. 1, or 0 with why (settings_sync_import.c)
 int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args);
 
 struct CliSettingsSyncHomeCfg

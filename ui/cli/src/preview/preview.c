@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview.c: the preview's state, one for the window: the mode, the view it is bound to with its path in a cell sized
-// to the two, the text last arranged in a cell of its own, the items positioned from it, the width they were positioned
-// for and the rectangle's height, the scroll top, when the text was last looked at, the view's top and cursor's line
-// last seen, and the block marked. A look reads the view's text through the document store and positions it out again
-// only where it differs from the text last positioned; blocks are found by a binary search over their starts, sorted by
-// top and by line as the layout positions them in the source's order
+// preview.c: the preview's state, one for the window. It holds the mode, and the view that it is bound to with its
+// path, in a cell with the size of the two. Also the text last arranged, in a cell of its own, the items set out from
+// it, the width they had, and the rectangle's height. Then the scroll top, and when the call last looked at the text.
+// Last, the view's top and the cursor's line last seen, and the marked block.
+//
+// A look reads the view's text through the document store, and sets it out again only where it differs from the last
+// text set out. A binary search over the blocks' starts finds a block. They are in order by top and by line, as the
+// layout sets them out in the source's order.
 #include "preview.h"
 
 #include "../editor/document.h"
@@ -40,11 +42,11 @@ static const PreviewEnding s_endings[] = {
 // the modes' words, as the setting saves them and the command reads them, in the modes' order
 static const char *const s_mode_words[3] = {"off", "beside", "alone"};
 
-// The preview: its mode; the type of the view bound; whether a view is bound, with its key and its path; the text last
-// positioned with its bytes, in a movable cell of its own, NULL where it has no bytes; the items positioned from it;
-// whether they are for it; the width they were positioned for and the rectangle's height, in the page's pixels; the
-// scroll top; the millisecond the text was last looked at; the view's top last seen; whether the cursor's line was seen
-// and which it was; and the block marked, PREVIEW_NONE_AT for none
+// The preview: its mode, the type of the bound view, and whether it has a view, with its key and its path. Also the
+// text last set out with its bytes, in a movable cell of its own, NULL where it has no bytes. Then the items set out
+// from it, and whether they are for it. Then the width they had and the rectangle's height, in unscaled pixels, and the
+// scroll top. Then the millisecond of the last look at the text, and the view's top last seen. Last, whether the
+// cursor's line showed and which it was, and the marked block, PREVIEW_NONE_AT for none
 typedef struct
 {
     unsigned int mode;
@@ -93,7 +95,7 @@ EMBED_INLINE void cell_released(const PreviewCtx *args)
     }
 }
 
-// the items let go with the text they were positioned from, none positioned and none marked
+// the items let go with the text they came from, with none set out and none marked
 EMBED_INLINE void items_released(const PreviewCtx *args)
 {
     (void)args;
@@ -191,8 +193,8 @@ EMBED_INLINE unsigned int block_by_line(const PreviewCtx *args)
     return low;
 }
 
-// the top put at `top_px`, bounded, and in the beside mode the source line at it passed to the bound view as its
-// scroll, the view's top read back so the follow leads nothing
+// the top put at `top_px`, bounded. In the beside mode, the call passes the source line at it to the bound view as its
+// scroll. It reads the view's top back. Thus the follow leads nothing
 EMBED_INLINE void top_led(const PreviewCtx *args)
 {
     s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = args->top_px);
@@ -210,8 +212,8 @@ EMBED_INLINE void top_led(const PreviewCtx *args)
     s_preview.editor_top = cli_view_top(&(CliViewAtCfg){.key = s_preview.key});
 }
 
-// the slug of the character `at` of a heading's text as GitHub writes an anchor, a character or digit lowered, a space
-// a dash, a dash or an underscore itself: the slug's character, 0 where it has none
+// the slug of the character `at` of a heading's text, as GitHub writes an anchor. A character or digit goes to lower
+// case, a space to a dash, and a dash or an underscore stays as it is. The slug's character, 0 where it has none
 EMBED_INLINE unsigned char slug_character(const PreviewCtx *args)
 {
     const unsigned char one = (unsigned char)args->text[args->at];
@@ -231,8 +233,8 @@ EMBED_INLINE unsigned char slug_character(const PreviewCtx *args)
     return (one == ' ') ? (unsigned char)'-' : 0u;
 }
 
-// the heading block whose text's slug is the `length` bytes of `text`: the block, PREVIEW_NONE_AT where none is; the
-// items' text is read into a cell of this call once
+// the heading block whose text's slug is the `length` bytes of `text`: the block, PREVIEW_NONE_AT where none is. The
+// call reads the items' text into a cell of this call once
 EMBED_INLINE unsigned int heading_of(const PreviewCtx *args)
 {
     const CliPreviewItems *const items = &s_preview.items;
@@ -319,16 +321,16 @@ EMBED_INLINE int address_out(const PreviewCtx *args)
     return 0;
 }
 
-// the address `text`, `length` bytes, of a file of the tree read against the bound file's folder, its `#` part left
-// off, its `.` and `..` parts walked, into `open_out`'s path: 1, or 0 where it does not fit
+// the address `text`, `length` bytes, of a file of the tree, read against the bound file's folder. Its `#` part stays
+// off, and the call walks its `.` and `..` parts. It goes into `open_out`'s path. 1, or 0 where it does not fit
 EMBED_INLINE int path_resolved(const PreviewCtx *args)
 {
     char *const path = args->open_out->path;
     unsigned int used = 0u;
     const char *const bound = s_preview.bound ? s_preview.path : "";
     const unsigned long long bound_length = cellul.len(&(CatenaFinitaCfg){.src = bound, .cap = CLI_PATH_MAX_LEN});
-    // the bound's last slash, 0 where it has none: the place past it, less one where there is one; a path is far
-    // shorter than an unsigned int counts
+// the bound's last slash, 0 where it has none. That is the place past it, less one where there is one. A path is far
+// shorter than an unsigned int counts
     const unsigned long long past_slash = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
                                                      .text = bound, .at = bound_length, .set = "/");
     const unsigned int folder = (past_slash != 0ULL) ? (unsigned int)(past_slash - 1ULL) : 0u;
@@ -386,8 +388,9 @@ EMBED_INLINE int path_resolved(const PreviewCtx *args)
     return used != 0u;
 }
 
-// the address `text`, `length` bytes, of a link pressed resolved into `open_out`: a place of the preview scrolled to,
-// an address out of the tree opened in the reader's browser, or a file of the tree: the target
+// the address `text`, `length` bytes, of a pressed link, resolved into `open_out`. It is a place of the preview to
+// scroll to, or an address out of the tree to open in the reader's browser. Or it is a file of the tree. The call
+// returns the target
 EMBED_INLINE unsigned int address_followed(const PreviewCtx *args)
 {
     CliPreviewOpen *const open = args->open_out;
@@ -498,7 +501,7 @@ void cli_preview_mode_set(const CliPreviewCfg *args)
                                                                                                                 : mode;
     }
     s_preview.mode = (mode < 3u) ? mode : CLI_PREVIEW_OFF;
-    // the folder it is saved in and the error line, for the save alone
+// the folder that the save goes in and the error line, for the save alone
     char *const folder =
         g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN, g_cli_preview_owner);
     if (folder == NULL)
