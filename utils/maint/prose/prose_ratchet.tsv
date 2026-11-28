@@ -1181,7 +1181,6 @@ ui/cli/src/requests/requests_head.c	3
 ui/cli/src/requests/requests_history.c	13
 ui/cli/src/requests/requests_http.c	2
 ui/cli/src/requests/requests_internal.h	44
-ui/cli/src/requests/requests_pane.c	48
 ui/cli/src/requests/requests_parse.c	10
 ui/cli/src/requests/requests_ready.c	7
 ui/cli/src/requests/requests_send.c	9

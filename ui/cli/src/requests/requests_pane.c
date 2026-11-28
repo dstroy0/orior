@@ -1,15 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_pane.c: the Requests view of the Comms pane as the window reads it. The answers stored for the request the
-// displayed view's cursor is in are as one tree in a cell sized to them, read again only where the cursor moves into
-// another request; the file's environments as another. Two answers compared have their lines and their texts in one
-// movable cell. The rows are in one movable cell with every text they show: they are counted with their texts in a
-// line that only counts, then positioned once into a cell of this call of that size and written into the movable cell,
-// each text an offset into the rows' text and a length, read by copy into a row's own bytes; the answer displayed has
-// its body arranged in a cell of the positioning alone where it is JSON. The rows are positioned again only as the
-// answers, the groups opened, the answer displayed, the boxes checked or the comparison change. A send runs on a worker
-// of its own, which passes the answers it read to the view's thread through one word and a wake, the step taking them
-// in
+// requests_pane.c: the Requests view of the Comms pane as the window reads it.
+//
+// The answers stored for the request that the displayed view's cursor is in are one tree, in a cell with their size.
+// The call reads them again only where the cursor moves into another request. The file's environments are another tree.
+// Two compared answers have their lines and their texts in one movable cell.
+//
+// The rows are in one movable cell, with every text they show. The call counts them with their texts in a line that
+// only counts. Then it sets them out once into a cell of this call of that size, and writes them into the movable cell.
+// Each text is an offset into the rows' text and a length, read by copy into a row's own bytes. Where the displayed
+// answer's body is JSON, the call lays it out in a cell of the layout alone.
+//
+// The call sets out the rows again only as the answers, the open groups, the displayed answer, the checked boxes or the
+// compare change. A send runs on a worker of its own. The worker passes the answers that it read to the view's thread
+// through one word and a wake, and the step takes them in.
 #include "../command_line/command_line.h"
 #include "../editor/document.h"
 #include "../editor/view.h"
@@ -19,15 +23,16 @@
 #include "embed_atomic.h"
 #include "requests_internal.h"
 
-// the bytes a counting line takes its texts in at once; the bytes of a request's key; the max of a body arranged;
-// the max bytes of a text an answer is compared by; and the ms of a day, for an answer's time
+// the bytes that a counting line takes its texts in at once, and the bytes of a request's key. Also the max of a
+// laid-out body, and the max bytes of the text that a compare of answers reads. Last, the ms of a day, for an answer's
+// time
 #define REQUESTS_COUNTING 64u
 #define REQUESTS_KEY (CLI_REQUESTS_ADDRESS + CLI_REQUESTS_NAME)
 #define REQUESTS_BODY_MAX (1ULL << 20u)
 #define REQUESTS_DAY_SECONDS 86400ULL
 
-// A row positioned: its type, tone, group and answer, its text as its offset into the rows' text and its bytes; its
-// sign, and whether it is open, checked, inert and the answer displayed
+// A row in the layout: its type, tone, group and answer, and its text as its offset into the rows' text, with its
+// bytes. Also its sign, and whether it is open, checked, inert, and the displayed answer
 typedef struct
 {
     unsigned int type;
@@ -54,13 +59,16 @@ typedef struct
     unsigned long long length;
 } RequestsCompared;
 
-// The view: the file of requests followed with its path, the view's key and the line followed, and the key of the
-// request displayed with its bytes; the answers' tree and its array, how many answers; the environments' tree and its
-// names, how many, the one chosen, 0 for none; the answer displayed, a bit an answer checked, a byte a group open; the
-// body displayed as it is arranged, its bytes and whether it was cut, which are while the rows are positioned; the
-// comparison's movable cell with its bytes, its lines then its texts from `compared_text_at`, how many lines, and the
-// two read into a cell of the positioning while the rows are positioned; the rows' movable cell, the rows then their
-// text from `text_at`, how many rows; and the last send's refusal with its bytes
+// The view: the followed file of requests with its path, the view's key and the followed line. Also the key of the
+// displayed request with its bytes. Then the answers' tree and its array, and how many answers. Then the environments'
+// tree and its names, how many, and the chosen one, 0 for none. Then the displayed answer, a bit for each checked
+// answer, and a byte for each open group.
+//
+// Then the displayed body as the call laid it out, its bytes, and whether the call cut it. These hold while the rows
+// are in the layout. Then the compare's movable cell with its bytes: its lines, then its texts from `compared_text_at`.
+// With it go how many lines, and the two answers read into a cell of the layout while the layout goes on. Then the
+// rows' movable cell, the rows then their text from `text_at`, and how many rows. Last, the last send's refusal with
+// its bytes
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];
@@ -164,7 +172,7 @@ EMBED_INLINE unsigned long long requests_place(const RequestsPaneCtx *args)
     return args->line->flushed + args->line->at;
 }
 
-// the row `positioned` put after the rows so far where the rows are positioned, counted either way
+// the row `positioned` put after the rows so far, where the call sets the rows out. The call counts it either way
 EMBED_INLINE void requests_positioned_put(const RequestsPaneCtx *args)
 {
     if (args->row != NULL)
@@ -407,8 +415,8 @@ EMBED_INLINE void requests_group_positioned(const RequestsPaneCtx *args)
                .positioned = positioned);
 }
 
-// the answer displayed positioned: its status or why it failed, its times, its headers and what was sent, each a group,
-// and its body or the row that reads why it is not drawn
+// the displayed answer set out: its status or why it failed, and its times. Also its headers and the sent text, each a
+// group. Last, its body, or the row that tells why the window does not draw it
 EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
 {
     const CliJson *const json = &s_requests.answers;
@@ -494,7 +502,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
                        .positioned = (RequestsLaid){.type = CLI_REQUESTS_ROW_HEADER});
         }
     }
-    // what was sent: its request line, its headers, and its body after a blank row
+// the sent text: its request line, its headers, and its body after a blank row
     const unsigned int sent =
         EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "sent");
     EMBED_CALL(requests_group_positioned, RequestsPaneCtx, .line = args->line, .row = args->row, .count = args->count,
@@ -539,8 +547,8 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
     {
         return;
     }
-    // the body: a row a line of it as it is arranged, or the row that reads it is not text, and the row that reads it
-    // was cut
+// the body: a row for each line of it as laid out, or the row that tells that it is not text. Also the row that tells
+// that the call cut it
     const int binary =
         EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                    .node = EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "binary"),
@@ -590,7 +598,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
     }
 }
 
-// how many answers are checked
+// how many answers have their box checked
 EMBED_INLINE unsigned int requests_checked_count(const RequestsPaneCtx *args)
 {
     (void)args;
@@ -700,9 +708,9 @@ EMBED_INLINE void requests_rows_written(const RequestsPaneCtx *args)
     }
 }
 
-// the body of the answer displayed arranged: JSON as the page positions it, two spaces a level, into a cell of this
-// call, which is returned, NULL for none; any other text read in place in the answers' tree; the first
-// REQUESTS_BODY_MAX bytes of it displayed, cut past them
+// the body of the displayed answer laid out. JSON goes into a cell of this call, two spaces a level, and the call
+// returns that cell, NULL for none. The call reads any other text in place in the answers' tree. The first
+// REQUESTS_BODY_MAX bytes of it show, and the call cuts it past them
 EMBED_INLINE char *requests_body_positioned(const RequestsPaneCtx *args)
 {
     (void)args;
@@ -778,9 +786,9 @@ EMBED_INLINE char *requests_body_positioned(const RequestsPaneCtx *args)
     return cell;
 }
 
-// the rows positioned again: the body arranged and the comparison read into cells of this call, the rows counted with
-// their texts, positioned once into a cell of this call of that size and written into a movable cell sized to them, the
-// cell they had released; the rows as they were where the cells cannot meet them
+// the rows set out again. The call reads the laid-out body and the compare into cells of this call, and counts the rows
+// with their texts. It sets them out once into a cell of this call of that size, and writes them into a movable cell
+// with their size. It releases the old cell. Where the cells cannot meet them, the rows stay as they were
 EMBED_INLINE void requests_rows_positioned(const RequestsPaneCtx *args)
 {
     (void)args;
@@ -809,7 +817,7 @@ EMBED_INLINE void requests_rows_positioned(const RequestsPaneCtx *args)
         char *const text = (char *)(cell + row_bytes);
         VerbaLinea text_line = {text, text_bytes + 1ULL, 0ULL};
         unsigned int positioned = 0u;
-        // the rows are positioned again from what they were counted from, so no more of them come than were counted
+// the call sets out the rows again from what it counted them from. Thus no more of them come than it counted
         EMBED_CALL(requests_rows_written, RequestsPaneCtx, .line = &text_line, .row = row, .count = &positioned);
         (void)mmgr_line_finish(&text_line);
         const CarcerMovableEntry *const rows_cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_requests_owner);
@@ -848,7 +856,7 @@ EMBED_INLINE void requests_compared_released(const RequestsPaneCtx *args)
     s_requests.compared_count = 0u;
 }
 
-// `size` bytes of JSON read into the tree `json` in a cell of its own, the cell it had released: its root, or
+// `size` bytes of JSON read into the tree `json`, in a cell of its own, with the old cell released. Its root, or
 // CLI_JSON_NONE with the tree as it was
 EMBED_INLINE unsigned int requests_tree_read(const RequestsPaneCtx *args)
 {
@@ -868,8 +876,8 @@ EMBED_INLINE unsigned int requests_tree_read(const RequestsPaneCtx *args)
     return root;
 }
 
-// the answers' JSON of `length` bytes at `text` taken in as the answers displayed: their tree read, the first
-// displayed, none checked, no comparison, the body arranged and the rows positioned
+// the answers' JSON of `length` bytes at `text`, taken in as the displayed answers. The call reads their tree, shows
+// the first, and checks none, with no compare. It lays out the body and sets out the rows
 EMBED_INLINE void requests_answers_taken(const RequestsPaneCtx *args)
 {
     if (args->length == 0ULL)
@@ -907,8 +915,8 @@ EMBED_INLINE void requests_answers_taken(const RequestsPaneCtx *args)
     EMBED_CALL(requests_rows_positioned, RequestsPaneCtx, .at = 0u);
 }
 
-// what a call writes into a line read whole: the call run once into a line that only counts, a cell taken of that
-// size, and the call run again into it: its bytes into `out`'s place, the cell, or NULL where the call failed or the
+// what a call writes into a line read whole. The call runs it once into a line that only counts, takes a cell of that
+// size, and runs it again into it. Its bytes go into `out`'s place. The cell, or NULL where the call failed or the
 // cells cannot meet it. `at` names the call: the answers, 0, or the environments, 1. The cell is of this call
 EMBED_INLINE char *requests_written(const RequestsPaneCtx *args)
 {
@@ -1027,8 +1035,9 @@ static void requests_send_run(void *context)
     }
 }
 
-// where `asked` names no view, the displayed view's key, its path and its cursor's line put in it, and the tree's root
-// where it has none, as the head's Send and Copy as curl ask for the request the cursor is in
+// where `asked` names no view, the call puts in it the displayed view's key, its path and its cursor's line. It also
+// puts the tree's root where it has none. The head's Send and Copy as curl ask for the request that the cursor is in
+// this way
 EMBED_INLINE void requests_view_taken(const RequestsPaneCtx *args)
 {
     CliRequestsPaneCfg *const asked = args->asked;
@@ -1038,8 +1047,8 @@ EMBED_INLINE void requests_view_taken(const RequestsPaneCtx *args)
     {
         return;
     }
-    // the view displayed is among the views; its key and path are copied into the pane's own buffers, which the ask
-    // reads
+// the displayed view is among the views. The call copies its key and path into the pane's own buffers, which the ask
+// reads
     static char s_asked_key[CLI_NAME_MAX_LEN];
     static char s_asked_path[CLI_PATH_MAX_LEN];
     if (!cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = s_asked_key}) ||
@@ -1111,7 +1120,7 @@ int cli_requests_pane_step(const CliRequestsPaneCfg *args)
     int changed = 0;
     if (EMBED_ATOMIC_EXCHANGE_32(&s_arrived, 0u) != 0u)
     {
-        // the worker has let go of the send: its answers and its refusal are the view's now
+// the worker let go of the send: its answers and its refusal are the view's now
         s_requests.refusal[0] = '\0';
         s_requests.refusal_length = 0ULL;
         if ((s_send.answer == NULL) && (s_send.why_length != 0ULL))
@@ -1149,7 +1158,7 @@ int cli_requests_pane_step(const CliRequestsPaneCfg *args)
     {
         return changed;
     }
-    // the view displayed is among the views; its key and path are copied out of the views table
+// the displayed view is among the views. The call copies its key and path out of the views table
     char key[CLI_NAME_MAX_LEN];
     char path[CLI_PATH_MAX_LEN];
     CliPosition cursor = {0ULL, 0ULL};
@@ -1346,8 +1355,8 @@ void cli_requests_pane_check(const CliRequestsPaneCfg *args)
     }
 }
 
-// the text an answer is compared by written into `line`: why it failed, or its status line, its headers, a blank
-// line and its body, or its size where it is not text, every carriage return left out
+// the text that a compare of an answer reads, written into `line`. It is why it failed, or its status line, its
+// headers, a blank line and its body. Where the body is not text, it is its size. Every carriage return stays out
 EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
 {
     const CliJson *const json = &s_requests.answers;
@@ -1418,7 +1427,7 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
     }
     const char *const body = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = args->node,
                                         .name = "body", .length_out = &length_of);
-    // the body's bytes written in runs between its carriage returns, which are left out
+// the body's bytes written in runs between its carriage returns, which stay out
     unsigned long long run = 0ULL;
     while ((body != NULL) && (run < length_of))
     {
@@ -1429,8 +1438,8 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
     }
 }
 
-// the starts of the lines of `length` bytes at `text` into `out`'s cell of starts, each line ended by a newline or the
-// text's end: how many lines
+// the starts of the lines of `length` bytes at `text`, into `out`'s cell of starts. A newline or the text's end ends
+// each line. The call returns how many lines
 EMBED_INLINE unsigned int requests_line_starts(const RequestsPaneCtx *args)
 {
     unsigned long long *const starts = args->starts;
@@ -1501,8 +1510,8 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     EMBED_CALL(requests_answer_text, RequestsPaneCtx, .line = &newer_line, .node = sides[1]);
     const char *const side_text[2] = {texts, texts + bytes[0] + 1ULL};
     const unsigned long long side_bytes[2] = {older_line.at, newer_line.at};
-    // the lines of each positioned as the diff reads them, with the starts of the texts' own lines, and the changes
-    // found, at max a change a line of either, in one cell for this comparison
+// the lines of each set out as the diff reads them, with the starts of the texts' own lines. Also the changes found, at
+// max a change for each line of either, in one cell for this compare
     const unsigned long long units_bytes = (bytes[0] + bytes[1] + 2ULL) * sizeof(unsigned short);
     const unsigned long long lines_bytes = (newlines_max + 2ULL) * sizeof(unsigned long long);
     const unsigned long long hunks_bytes = (newlines_max + 2ULL) * sizeof(CliEachHunkCfg);
@@ -1547,8 +1556,8 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     RequestsHunks found = {hunks, 0ULL};
     const int diffed = EMBED_CALL(cli_document_out_then.line_changes, CliDocumentOutThenCfg, .then = &positioned[0],
                                   .now = &positioned[1], .each = requests_hunk_put, .context = &found);
-    // the lines listed: those both have once, those only the older has with a minus, those only the newer has with a
-    // plus, each change's taken out before it puts in
+// the lines listed: those that both have, once, and those that only the older has, with a minus. Also those that only
+// the newer has, with a plus. Each change's taken-out lines come before its put-in lines
     unsigned int listed = line_count[0];
     for (unsigned long long hunk = 0ULL; diffed && (hunk < found.count); hunk += 1ULL)
     {
@@ -1616,8 +1625,8 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     return s_requests.compared_cell != NULL;
 }
 
-// The curl line of a request. It holds the ask, the line for an error, the cell for its JSON string and the line over
-// that cell, and whether the curl line came
+// The curl line of a request. It holds the ask, the line for an error, the cell for its JSON string, and the line over
+// that cell. Also whether the curl line came
 typedef struct
 {
     const CliRequestsPaneCfg *ask;
