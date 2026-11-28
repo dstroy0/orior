@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// job_runs_rows.c: the Run pane's rows (job_runs.h). The rows are in sections positioned in order, each its first row,
-// its rows, their type, the item they read and the flags of its one row, each a cell of the store's, positioned anew as
-// the store changes, the cells past those positioned given back: a group's, a job's, the chosen job's file and about, a
-// param's, the choices of the param focused, a run's, the lines of the run displayed and its end. A row is read by a
-// binary search over the sections' starts; its texts point into the catalog or into the rows' own buffers, which hold
-// what was copied out of the store's cells for the row last read
+// job_runs_rows.c: the Run pane's rows (job_runs.h). The rows are in sections, set out in order. Each section holds its
+// first row, its rows, their type, the item they read, and the flags of its one row. Each is a cell of the store's, set
+// out anew as the store changes, with the cells past those set out given back.
+//
+// The sections are a group's, a job's, the chosen job's file and about, and a param's. Also the choices of the focused
+// param, a run's, and the lines of the displayed run and its end. A binary search over the sections' starts finds a
+// row. Its texts point into the catalog, or into the rows' own buffers. Those hold what the call copied out of the
+// store's cells for the row last read.
 #include "job_runs_internal.h"
 
 #include "../text/text.h"
@@ -27,8 +29,8 @@ typedef struct
     unsigned long long other_length;
 } RowsCtx;
 
-// the group, the run, the line's text and its spans, and the param's value of the row or line last read, each copied
-// out of the store's cells: a reader reads them before the next row
+// the group, the run, the line's text and its spans, and the param's value of the row or line last read. The call
+// copies each out of the store's cells, and a reader reads them before the next row
 static CliJobRunsGroup s_row_group;
 static CliJobRunsRun s_row_run;
 static char s_row_text[CLI_JOB_RUNS_LINE_MAX];
@@ -36,8 +38,8 @@ static char s_row_value[CLI_JOB_RUNS_FIELD_MAX];
 static char s_line_text[CLI_JOB_RUNS_LINE_MAX];
 static CliTerminalXtermSpan s_line_spans[CLI_JOB_RUNS_LINE_SPANS];
 
-// the section `at` written where the sections are written, from the row `start`, `count` rows of `type` reading
-// `item`
+// the section `at` written where the call writes the sections, from the row `start`, with `count` rows of `type` that
+// read `item`
 EMBED_INLINE void section_put(const RowsCtx *args)
 {
     if (args->write && (args->at < CLI_JOB_RUNS_SECTIONS_MAX))
@@ -64,7 +66,7 @@ EMBED_INLINE int job_live(const RowsCtx *args)
     return 0;
 }
 
-// the flags of the run `item`: going, ended with 0, ended otherwise or stopped, and displayed
+// the flags of the run `item`: live, ended with 0, ended otherwise or stopped, and displayed
 EMBED_INLINE unsigned int run_flags(const RowsCtx *args)
 {
     const CliJobRunsStore *const store = &g_cli_job_runs_store;
@@ -197,8 +199,8 @@ EMBED_INLINE unsigned int sections_positioned(const RowsCtx *args)
             }
             const unsigned int positioned =
                 EMBED_CALL(chosen_positioned, RowsCtx, .write = args->write, .at = at, .start = row, .job = job);
-            // the rows the chosen job's sections take read off them as they are positioned; a count of sections alone
-            // reads no rows
+// the call reads the rows that the chosen job's sections take as it sets them out. A count of sections alone reads no
+// rows
             for (unsigned int each = 0u; args->write && (each < positioned) && (at + each < CLI_JOB_RUNS_SECTIONS_MAX);
                  each += 1u)
             {
@@ -406,8 +408,8 @@ int cli_job_runs_row_read(const CliJobRunsRowCfg *args)
                                     .ring = &rings->line, .index = MMGR_RING_WRAP(front + offset, CLI_LINES_MAX)}),
                                 .bytes = sizeof(line)});
         row->text = s_row_text;
-        // the line's plain bytes out of the text ring, ahead of its tail by the bytes put before them less the bytes
-        // consumed since, a difference that wraps right in the unsigned int
+// the line's plain bytes out of the text ring. They are ahead of its tail by the bytes put before them, less the bytes
+// consumed since. That difference wraps right in the unsigned int
         const unsigned long long text_length =
             (line.length < CLI_JOB_RUNS_LINE_MAX) ? line.length : CLI_JOB_RUNS_LINE_MAX - 1ULL;
         anularis.peek(&(AnularisCfg){.ring = &rings->text,
@@ -464,8 +466,8 @@ int cli_job_runs_line_read(const CliJobRunsRowCfg *args)
         .src = anularis.seg_at(&(AnularisCfg){
             .ring = &rings->line, .index = MMGR_RING_WRAP(front + (args->row_at - section.start), CLI_LINES_MAX)}),
         .bytes = sizeof(line)});
-    // the line's plain bytes out of the text ring, ahead of its tail by the bytes put before them less the bytes
-    // consumed since, a difference that wraps right in the unsigned int; and its spans, one segment each from its first
+// the line's plain bytes out of the text ring. They are ahead of its tail by the bytes put before them, less the bytes
+// consumed since. That difference wraps right in the unsigned int. Also its spans, one segment each from its first
     const unsigned long long length =
         (line.length < CLI_JOB_RUNS_LINE_MAX) ? line.length : CLI_JOB_RUNS_LINE_MAX - 1ULL;
     anularis.peek(&(AnularisCfg){.ring = &rings->text,

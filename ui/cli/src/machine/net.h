@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// net.h: each address impero reaches over the network, requested here first (net.c). impero reaches one only for
-// what the reader requested of it: a request sent, a database connected, a repository pulled or pushed, a machine
-// linked or deployed to, settings carried, and an error report the reader let file on its own. The setting `network`,
-// `off`, blocks orior from the network entirely: each reach is refused, stating what it was for. Each address reached
-// is logged in `network.jsonl` in orior's own folder with when and what for, the last 1000 of them, and Network lists
-// them. This machine's own addresses are no part of the network and are neither blocked nor logged
+// net.h: each address that impero reaches over the network, asked for here first (net.c). The program reaches one only
+// for what the reader asked of it. That is a request sent, a database connected, or a repository pulled or pushed. It
+// is also a machine linked or deployed to, settings carried, and an error report that the reader let file on its own.
+//
+// The setting `network`, `off`, blocks orior from the network entirely. Then the call refuses each reach, and tells
+// what it was for. The call logs each reached address in `network.jsonl` in orior's own folder, with when and what for,
+// the last 1000 of them, and Network lists them. This machine's own addresses are no part of the network, and the call
+// neither blocks nor logs them.
 #ifndef NET_H
 #define NET_H
 #include "../command_line/cli_internal.h"
@@ -17,9 +19,9 @@ typedef struct CliNetMaxCfg CliNetMaxCfg;
 typedef struct CliNetCfg CliNetCfg;
 typedef struct CliNetHostCfg CliNetHostCfg;
 
-// impero blocked from the network, or let on, as the window's setting specifies; and whether it is blocked: as the
-// window set it, or as settings.json specifies where it has not
+// impero blocked from the network, or let on, as the window's setting says
 void cli_net_disable(const CliNetCfg *args);
+// whether impero is off the network: as the window set it, or as settings.json says where the window did not set it
 int cli_net_is_disable(void);
 // the host of `address` into `host`, sized for CLI_PATH_MAX_LEN: a URL's, an ssh address's after its user, or the
 // address itself, without a port
@@ -28,8 +30,8 @@ void cli_net_host_get(const CliNetAddressHostCfg *args);
 int cli_net_local(const CliNetHostCfg *args);
 // whether `address` is a folder or a file of this machine's, as a repository's remote may be
 int cli_net_path(const CliNetAddressCfg *args);
-// `address` requested to be reached for `purpose`: 1 where it may be, logged where impero is let on; 0 with why
-// given where impero is blocked. This machine's own addresses and paths are let on and not logged
+// `address`, asked for a reach for `purpose`. 1 where the reach may go, with a log entry where impero is on the
+// network. 0 with why where impero is off it. This machine's own addresses and paths may go, with no log entry
 int cli_net_reach(const CliNetAddressCfg *args);
 struct CliNetAddressCfg
 {

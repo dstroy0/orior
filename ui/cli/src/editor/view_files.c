@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// view_files.c: the files open as views, which are the window's tabs. A file is read where it is opened, its text
-// stored whole or paged under a key of its path's own and its grammar applied, and its view opened on the text at the
-// editor's size. The session is the views' paths in order, a line each, the displayed one's first, saved in orior's
-// folder under a key of the tree's own
+// view_files.c: the files open as views, which are the window's tabs. The call reads a file where it opens. It stores
+// its text whole or paged under a key of its path's own, and applies its grammar. Then it opens the file's view on the
+// text at the editor's size.
+//
+// The session is the views' paths in order, a line each, with the displayed one's first. The call saves it in orior's
+// folder under a key of the tree's own.
 #include "view.h"
 
 #include "../command_line/pool.h"
@@ -11,7 +13,7 @@
 #include "../text/text.h"
 #include "files.h"
 
-// the head of the key a file's text is stored under, and the key of orior's folder the session is under, the
+// the head of the key that a file's text goes under. Also the key in orior's folder that holds the session, with the
 // tree's folder after it
 #define CLI_VIEW_KEY_HEAD "window:"
 #define CLI_VIEW_SESSION_KEY "window.session."
@@ -29,9 +31,9 @@ typedef struct
     const VerbaLinea *why;
 } ViewFilesCtx;
 
-// the line and the column the `length` bytes at `path` end in, each a colon and digits counted from 1, as a place
-// counted from 0 into `place`, a line alone located at the line's start: how many bytes are before them, `length`
-// where the bytes end in no colon and digits
+// the line and the column that the `length` bytes at `path` end in, each a colon and digits counted from 1. They go as
+// a place counted from 0 into `place`, and a line alone goes to the line's start. The call returns how many bytes are
+// before them, `length` where the bytes end in no colon and digits
 EMBED_INLINE unsigned long long view_files_place(const ViewFilesCtx *args)
 {
     unsigned long long length = args->length;
@@ -53,7 +55,7 @@ EMBED_INLINE unsigned long long view_files_place(const ViewFilesCtx *args)
             length = after - 1ULL;
         }
     }
-    // the last number read is the column where two were read, and the line where one was
+// the last number that the call read is the column where it read two, and the line where it read one
     const unsigned long long line = (found == 2u) ? numbers[1] : numbers[0];
     const unsigned long long col = (found == 2u) ? numbers[0] : 1ULL;
     *args->place = (CliPosition){(line != 0ULL) ? (line - 1ULL) : 0ULL, (col != 0ULL) ? (col - 1ULL) : 0ULL};
@@ -61,7 +63,7 @@ EMBED_INLINE unsigned long long view_files_place(const ViewFilesCtx *args)
 }
 
 // the bytes of `path` from the tree's top where it is a whole path inside the tree, into `relative`, sized for
-// CLI_PATH_MAX_LEN: how many, a path that is not whole being from the tree's top already
+// CLI_PATH_MAX_LEN. The call returns how many. A path that is not whole is from the tree's top already
 EMBED_INLINE unsigned long long view_files_relative(const ViewFilesCtx *args)
 {
     const char *const path = args->path;
@@ -101,8 +103,8 @@ EMBED_INLINE int view_files_by_path(const ViewFilesCtx *args)
     return -1;
 }
 
-// The grammar of the language `id` did not store for the file at `path`. The error stream gets one line that
-// names the file, the language and the reason, so the window's log shows why the file has no colors
+// The grammar of the language `id` did not store for the file at `path`. The error stream gets one line that names the
+// file, the language and the reason. Thus the window's log shows why the file has no colors
 EMBED_INLINE void view_files_uncolored(const ViewFilesCtx *args)
 {
     char text[CLI_ERR_MSG_MAX_LEN];
@@ -141,7 +143,7 @@ EMBED_INLINE void view_files_colored(const ViewFilesCtx *args)
 int cli_view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns,
                        const CliPosition *place, VerbaLinea *err_msg)
 {
-    // the path less the line and the column it ends in, which put the cursor where no place is passed
+// the path less the line and the column that it ends in, which put the cursor where the call gets no place
     char path_read[CLI_PATH_MAX_LEN];
     VerbaLinea copied = {path_read, sizeof(path_read), 0ULL};
     mmgr_line_put(&copied, path);
