@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_schema.c: what a POM's elements may contain, and the words its values take: the children each element may
-// contain, an element inside a `configuration` or a `properties` being its plugin's or its reader's and not checked;
-// the scopes a dependency takes; the phases of Maven's lifecycles; the packagings and types; the properties a POM's
-// `<properties>` usually sets; the first words of the properties Maven, Java and the system give a POM; and those it
-// can name of its project
+// maven_schema.c: what a POM's elements may contain, and the words that its values take. That is the children that each
+// element may contain. An element inside a `configuration` or a `properties` is its plugin's or its reader's, and the
+// call does not check it. Also the scopes that a dependency takes, the phases of Maven's lifecycles, and the packagings
+// and types. Then the properties that a POM's `<properties>` usually sets. Last, the first words of the properties that
+// Maven, Java and the system give a POM, and those it can name of its project
 #include "maven_internal.h"
 
 const char *const g_cli_maven_scopes[6] = {"compile", "provided", "runtime", "test", "system", "import"};

@@ -223,8 +223,8 @@ const char *cli_git_owner(const CliGitCountCtx *args)
     return owner;
 }
 
-// the files under the repository at `folder`, whose path in the tree is `repo`, that differ from its last commit, put
-// after the changes found where the repository of `repos` that contains each is `repo`
+// the files under the repository at `folder`, whose path in the tree is `repo`, that differ from its last commit. The
+// call puts them after the changes found where the repository of `repos` that contains each is `repo`
 EMBED_INLINE void cli_changed_at(const GitCtx *args)
 {
     const char *const *repos = args->repos;
@@ -272,7 +272,7 @@ EMBED_INLINE void cli_changed_at(const GitCtx *args)
         }
         const char index = record[0];
         const char tree = record[1];
-        // a rename or a copy is followed by the path it came from
+        // the path that a rename or a copy came from follows it
         skip = (index == 'R') || (index == 'C');
         if (EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = record + 3, .other_pointer = prefix,
                        .size = prefix_length) &&

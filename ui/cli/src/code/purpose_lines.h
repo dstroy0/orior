@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// purpose_lines.h: what the reading of a file's first comment shares: a span of its text, trimmed and matched, a
-// license's comment known, and a comment's lines with their marks taken off
+// purpose_lines.h: what the reading of a file's first comment shares. That is a span of its text, trimmed and
+// matched, and a license's comment known. Also a comment's lines with their marks taken off
 #ifndef PURPOSE_LINES_H
 #define PURPOSE_LINES_H
 #include "embed_dispatch_layout.h"
@@ -18,13 +18,16 @@ typedef struct
     unsigned long long length;
 } CliSpan;
 
-// the span with the whitespace at its start left off, and at either end; whether a span starts with `text`; whether
-// `length` bytes of a text state a copyright or a license; and the lines of `lines`, `count` of them, each with
-// `mark` and the marks after it taken off, joined by newlines into `out` (purpose_lines.c)
+// the span with the whitespace at its start left off
 CliSpan cli_purpose_trimmed_start(const CliPurposeLinesSpanCfg *args);
+// the span with the whitespace at either end left off
 CliSpan cli_purpose_trim(const CliPurposeLinesSpanCfg *args);
+// whether a span starts with `text`
 int cli_purpose_starts(const CliPurposeLinesSpanCfg *args);
+// whether `length` bytes of a text state a copyright or a license
 int cli_purpose_license(const CliPurposeLinesCfg *args);
+// the lines of `lines`, `count` of them, each with `mark` and the marks after it taken off, joined by newlines into
+// `out` (purpose_lines.c)
 void cli_purpose_uncommented(const CliPurposeLinesCountCfg *args);
 
 struct CliPurposeLinesCountCfg

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_bundled.c: the meta-schemas impero bundles, each by its URL with no scheme and no `#`, the text of
-// `schemas/draft-07.json`, `schemas/draft-04.json` and `schemas/2020-12.json` as they are; draft 6 is read as
+// schema_bundled.c: the meta-schemas that impero bundles, each by its URL with no scheme and no `#`. They are the text
+// of `schemas/draft-07.json`, `schemas/draft-04.json` and `schemas/2020-12.json` as they are. The call reads draft 6 as
 // draft 7, and 2019-09 as 2020-12
 #include "schema_internal.h"
 

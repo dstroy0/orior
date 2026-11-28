@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_array.c: an array checked: how many items it contains against `minItems` and `maxItems`; each item once where
-// `uniqueItems` requires; each item against its place in `prefixItems`, or in draft 7's array `items`, and those past
-// them against `items` or `additionalItems`, `false` allowing none; and how many fit `contains`, against `minContains`,
-// one where it gives none, and `maxContains`
+// schema_array.c: an array checked. That is how many items it contains, against `minItems` and `maxItems`, and each
+// item once where `uniqueItems` requires. Each item goes against its place in `prefixItems`, or in draft 7's array
+// `items`. Those past them go against `items` or `additionalItems`, where `false` allows none. Last, how many fit
+// `contains`, against `minContains`, one where it gives none, and `maxContains`
 #include "schema_internal.h"
 
 typedef struct

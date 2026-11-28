@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_check.c: a POM checked: what prevented its XML from reading and each element it leaves open; its model version;
-// each element where its parent may not contain it, with the elements near its name, outside a `configuration` and a
-// `properties`; each property it names outside its comments that neither it, its parents nor Maven set, where every
-// parent was read; its dependencies; a parent that is a snapshot; and each execution's phase no lifecycle has
+// maven_check.c: a POM checked. That is what prevented its XML from reading, each element that it leaves open, and its
+// model version. Also each element where its parent may not contain it, with the elements near its name, outside a
+// `configuration` and a `properties`. Then each property that it names outside its comments that neither it, its
+// parents nor Maven set, where the call read every parent. Last, its dependencies, a parent that is a snapshot, and
+// each execution's phase that no lifecycle has
 #include "../text/text.h"
 #include "maven_internal.h"
 

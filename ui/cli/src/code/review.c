@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// review.c: a change read file by file, its texts before and now, its pieces grouped by the calls between them, and
-// the review written as the window reads it
+// review.c: a change read file by file, with its texts before and now. Its pieces go in groups by the calls between
+// them. Also the review written as the window reads it
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "git.h"
@@ -9,7 +9,7 @@
 
 CliReview g_cli_review;
 
-// The lists git gives a review, and the work state the pieces are grouped in
+// The lists that git gives a review, and the work state that holds the groups of pieces
 typedef struct
 {
     CliRepositories repositories;

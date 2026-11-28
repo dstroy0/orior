@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// crumbs.c: the crumbs of the file displayed. A read splits the path at its separators and finds the declarations the
-// line is inside in the outline, the last whose line is at max the cursor's by halving and the ones it is in by their
-// depths before it, then positions every crumb and its text in one cell sized to them. The lines the crumbs answer for
-// are beside the cell, and a read inside them on the same file reads nothing. A menu's texts are in a cell of their own
-// sized to them
+// crumbs.c: the crumbs of the displayed file. A read splits the path at its separators, and finds the declarations in
+// the outline that the line is inside. A binary search finds the last whose line is at max the cursor's, and their
+// depths give the ones it is in before it. Then the read sets out every crumb and its text in one cell with their size.
+// The lines that the crumbs answer for are beside the cell, and a read inside them on the same file reads nothing. A
+// menu's texts are in a cell of their own, with their size
 #include "crumbs.h"
 
 #include "../command_line/commands.h"

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gradle_references.c: each name a catalog's accessor leads in a Gradle script read, checked against the catalog's
-// aliases: the chain of words after the accessor, less the call it ends in, names an alias of the section its first
-// word names, and a chain that names none is a finding with the aliases near it as its fixes
+// gradle_references.c: each name that a catalog's accessor leads in a Gradle script, read and checked against the
+// catalog's aliases. The chain of words after the accessor, less the call it ends in, names an alias of the section
+// that its first word names. A chain that names none is a finding, with the aliases near it as its fixes
 #include "../command_line/callback_cfg.h"
 #include "gradle_internal.h"
 #include "version_catalog_internal.h"
@@ -184,7 +184,8 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     const unsigned int finding = EMBED_CALL(
         cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg, .lines = lines,
         .from = from[path_from], .to = to[args->count - 1u], .severity = CLI_BUILD_ERROR, .code = "gradle-catalog");
-    // each accessor is as long as its alias, so a cell of the aliases' texts contains those the nearest are chosen from
+    // each accessor is as long as its alias. Thus a cell of the aliases' texts contains those that the call takes the
+    // nearest from
     const unsigned long long capacity = args->aliases->used + 1ULL;
     char *const accessors = g_platform_guard->temporary_buf_alloc(capacity, g_cli_gradle_owner);
     unsigned long long used = 0ULL;
