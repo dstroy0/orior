@@ -1,25 +1,31 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_slice.c: the files the editor has open whose server is given the tree's slice for the lines in view in place
-// of the file's text (symbols_slice.c). Each is stored by its key: the view the page last passed, its first and last
-// lines and the lines opening the regions its first is inside, and the slice's map, the file and line each line of
-// the slice came from. A place in the file goes to the server as the slice's line that came from it, and a place the
-// server answers about the slice comes back as the file and line its line came from, none for a bracket the slice
-// closes. The slice is cut again and given as the file's next version as its text changes and as the page passes its
-// view, and the check gives a file it slices a window at a time the same way. Each slice is given under the sending
-// lock, its map stored with the version it is given as before it is given; the slices' lock is taken only to store and
-// read them and never while a server is written to, as the thread that reads a server takes it to move the
-// diagnostics published of a version to the file's lines by the map of that version, or leave them out
+// servers_slice.c: the files that the editor has open whose server gets the tree's slice for the lines in view. The
+// slice takes the place of the file's text (symbols_slice.c). The store keeps each by its key. It keeps the view that
+// the panels last passed, and its first and last lines. It also keeps the lines that open the regions that its first
+// line is inside. Last, it keeps the slice's map: the file and line that each line of the slice came from.
+//
+// A place in the file goes to the server as the slice's line that came from it. A place that the server answers about
+// the slice comes back as the file and line that its line came from. It comes back as none for a bracket that the slice
+// closes.
+//
+// The call cuts the slice again, and gives it as the file's next version, as its text changes and as the panels pass
+// its view. The check slices a file a window at a time, and gives each window the same way.
+//
+// Each slice goes to its server under the send lock. Its map goes into the store before the server gets it, with the
+// version that the server gets it as. The slices' lock is only for the store and the read of the slices, and never
+// while a write to a server goes on. The thread that reads a server takes it. With it, that thread moves the
+// diagnostics published of a version to the file's lines by the map of that version, or leaves them out.
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "servers_internal.h"
 
-// A sliced file's head as it is stored: its view's first and last lines and how many lines open regions, how many lines
-// its slice has, the bytes of the tree's root and of the paths after it, the number of the cut it is, a cut whose text
-// is the last's saving its number, its text's hash, and the version of the file it was given its server as. The
-// openers, the lines, the root and the paths follow it in that order, the file's own path in the tree the first path,
-// at place 0
+// A sliced file's head as the store keeps it. It holds its view's first and last lines, how many lines open regions,
+// and how many lines its slice has. It also holds the bytes of the tree's root and of the paths after it, and the
+// number of the cut it is. A cut whose text is the same as the last keeps the last's number. Last, it holds its text's
+// hash, and the version of the file that its server got it as. The openers, the lines, the root and the paths follow it
+// in that order, with the file's own path in the tree first, at place 0
 typedef struct
 {
     unsigned int first;
@@ -32,8 +38,8 @@ typedef struct
     unsigned long long hash;
     unsigned long long version;
 } CliServersSliceHead;
-// A slice being cut: its text, its lines' map and the paths they came from, each a line; the path the walk gave the
-// last line as and its place among the paths; and how many lines are written
+// A slice in its cut: its text, its lines' map and the paths they came from, each a line. Also the path that the walk
+// gave the last line as, and its place among the paths. Last, how many lines the cut wrote
 typedef struct
 {
     PlatformText text;
@@ -43,9 +49,9 @@ typedef struct
     unsigned int last_position;
     unsigned int lines;
 } CliServersSlicing;
-// the last line in view of a file the page has not passed its view of, and the lines of each window the check slices a
-// file into, a view's height; the max lines a view's openers name, the max files sliced at once, and the max bytes a
-// slice's text, map and paths each grow to
+// the last line in view of a file whose view the panels did not pass yet. Also the lines of each window that the check
+// slices a file into, a view's height. Then the max lines that a view's openers name, and the max files sliced at once.
+// Last, the max bytes that a slice's text, map and paths each grow to
 #define CLI_SERVERS_SLICE_LAST 63u
 #define CLI_SERVERS_SLICE_HEIGHT (CLI_SERVERS_SLICE_LAST + 1u)
 #define CLI_SERVERS_SLICE_OPENERS 64u
@@ -61,9 +67,9 @@ typedef struct
     unsigned int line;
 } CliServersSliceLine;
 
-// the sliced files, by their keys with their paths, the last version each was published diagnostics of, and how many
-// slices were cut, each cut's number, under the slices' lock; and the lock a slice is cut, stored and given its server
-// under
+// the sliced files, by their keys with their paths, and the last version of each that its server published diagnostics
+// of. Also how many slices the calls cut, each cut's number, under the slices' lock. Last, the send lock: the call cuts
+// a slice, stores it and gives it to its server under it
 static CliKeyed s_slices = {"slices", {NULL}, 0u, CLI_SERVERS_SLICES};
 static CliKeyed s_published = {"slices published", {NULL}, 0u, CLI_SERVERS_SLICES};
 static unsigned long long s_cuts;
@@ -98,8 +104,8 @@ typedef struct
     unsigned long long length;
     unsigned long long otherwise;
 } ServersSliceCtx;
-// the place among the paths of the slice being cut of `path`, put after them where it is not among them, CLI_JSON_NONE
-// for none
+// the place of `path` among the paths of the slice in its cut. Where it is not among them, the call puts it after them.
+// CLI_JSON_NONE for none
 EMBED_INLINE unsigned int slice_path_position(const ServersSliceCtx *args)
 {
     if (args->path == NULL)
@@ -164,10 +170,10 @@ EMBED_INLINE int slice_lines_init(const ServersSliceCtx *args)
     return (slicing->text.cell != NULL) && (slicing->map.cell != NULL) && (slicing->paths.cell != NULL);
 }
 
-// the slice `slicing` holds stored by `key` with the view of `head`, its openers `opener`, and its map, the file at
-// `path` in the tree at `root`, under the slices' lock: its number and version `head`'s where its text is the text
-// `head` was cut as and it is not given `always`, else the next number and `version`, the version it is to be given as,
-// with `*fresh` 1: 1, or 0 where the cells cannot meet it
+// the slice that `slicing` holds, stored by `key` with the view of `head`, its openers `opener`, and its map. The file
+// is at `path` in the tree at `root`, and the call runs under the slices' lock. The slice keeps the number and version
+// of `head` where its text is the text of the cut of `head`, and the call gets no `always`. Else it takes the next
+// number and `version`, the version that its server gets it as, with `*fresh` 1. 1, or 0 where the cells cannot meet it
 static int slice_save(const ServersSliceCtx *args)
 {
     const char *key = args->key;
@@ -181,7 +187,7 @@ static int slice_save(const ServersSliceCtx *args)
         EMBED_CALL(cli_servers_read_state_internal.hash_get, CliServersReadStateCtx,
                    .text = args->slicing_read->text.cell, .size = platform_text_size(&args->slicing_read->text));
     *fresh = args->always || (args->head->cut == 0ULL) || (args->head->hash != hash);
-    // a file opened afresh has had nothing published of it by the server it is opened in
+// a file that its server opens afresh has no diagnostics published of it yet
     if (*fresh && (version == 1ULL))
     {
         EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_published, .key = key);
@@ -199,7 +205,7 @@ static int slice_save(const ServersSliceCtx *args)
         unsigned long long at = 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = stored, .src = args->head, .bytes = sizeof(*args->head)});
         at += sizeof(*args->head);
-        // the openers are at max CLI_SERVERS_SLICE_OPENERS, and each part below was written into a cell of its size
+// the openers are at max CLI_SERVERS_SLICE_OPENERS, and the call wrote each part below into a cell of its size
         memor.cpy(&(MemoriaCfg){.dst = stored + at, .src = args->opener, .bytes = (embed_word)openers_size});
         at += openers_size;
         memor.cpy(&(MemoriaCfg){.dst = stored + at, .src = args->slicing_read->map.cell, .bytes = map_size});
@@ -216,10 +222,10 @@ static int slice_save(const ServersSliceCtx *args)
     return saved;
 }
 
-// the slice of the file at `path` in the tree at `root` cut from `size` bytes of `text` for the view of `head`, its
-// openers `opener`, and stored by `key` with the view and its map as slice_save stores it, to be given as `version`
-// where `*fresh` is 1: its text, in a cell the caller gives back with g_platform_guard->persistent_buf_release, its
-// size into `slice_size`, or NULL with why given
+// the slice of the file at `path` in the tree at `root`, cut from `size` bytes of `text` for the view of `head` and its
+// openers `opener`. The call stores it by `key` with the view and its map, as slice_save stores it. Its server gets it
+// as `version` where `*fresh` is 1. The call returns its text, in a cell that the caller gives back with
+// g_platform_guard->persistent_buf_release, and its size into `slice_size`. Or NULL, with why
 static char *slice_cut(const ServersSliceCtx *args)
 {
     const char *path = args->path;
@@ -261,13 +267,13 @@ static char *slice_cut(const ServersSliceCtx *args)
         platform_text_ended(&slicing.text);
         return NULL;
     }
-    // the text's cell is passed to the caller, who gives it back
+// the caller gets the text's cell, and gives it back
     *slice_size = platform_text_size(&slicing.text);
     return slicing.text.cell;
 }
 
-// the slice stored by `key`, under the slices' lock: its entry, the cell its bytes are in, its head read into
-// `head`; an entry that contains none where no slice is stored
+// the slice stored by `key`, under the slices' lock. The call gives its entry and the cell its bytes are in, and reads
+// its head into `head`. The entry contains none where no slice is in the store
 EMBED_INLINE CliKeyedEntry slice_store(const ServersSliceCtx *args)
 {
     const char *key = args->key;
@@ -384,8 +390,8 @@ int cli_servers_slice_send(const CliServersPathSizeRootCtx *args)
         }
         (void)EMBED_CALL(slice_root, ServersSliceCtx, .entry = stored, .head_read = &head, .root_out = stored_root);
     }
-    // a file is first sliced as it opens, with the tree it opens in, and given whole as it opens; a change outside the
-    // slice leaves the server's text as it was, and it is told nothing
+// the call slices a file first as it opens, with the tree it opens in, and gives it whole as it opens. A change outside
+// the slice leaves the server's text as it was, and the server gets nothing
     const unsigned long long version =
         (args->id != NULL)
             ? 1ULL
@@ -419,9 +425,9 @@ int cli_servers_slice_send(const CliServersPathSizeRootCtx *args)
     return sent;
 }
 
-// A window's slice of a file the check gives its server in slices: the tree's root, the file's path, its path in the
-// tree and its key; the window's head and openers, and its slice's lines; where each window goes; and whether the
-// cells refused a window
+// A window's slice of a file that the check gives its server in slices. It holds the tree's root, the file's path, its
+// path in the tree and its key. Also the window's head and openers, and its slice's lines. Last, where each window
+// goes, and whether the cells refused a window
 struct CliServersCut
 {
     const char *root;
@@ -473,7 +479,8 @@ int cli_servers_slices_cut(const CliServersPathSizeRootErrMsgCtx *args)
     const char *path = args->path;
     CliServersWindow window = args->window;
     void *context = args->context;
-    // a window's slice is cut and passed on where the walk reaches it, the walk's cells saved while it is
+// the call cuts each window's slice and passes it on as the walk reaches it. The cut keeps the walk's cells in a cell
+// of its own while it goes on
     CliServersCut *const cut = g_platform_guard->temporary_buf_alloc(sizeof(CliServersCut), g_cli_servers_owner);
     if (cut == NULL)
     {
@@ -568,7 +575,8 @@ typedef struct
     int pending;
 } CliServersOwing;
 
-// a sliced file stored as `text`, `size` bytes, owing its diagnostics where its version is above the last published
+// a sliced file stored as `text`, `size` bytes. It owes its diagnostics where its version is above the last version
+// published
 static void slice_owing(const CliEachKeyedEntryCfg *args)
 {
     CliServersOwing *const owing = (CliServersOwing *)args->context;
@@ -613,10 +621,11 @@ int cli_servers_slices_pending(void)
     return owing.pending;
 }
 
-// the slice of the viewer's lines alone, cut from `size` bytes of `text` of the file at `path` in the tree at `root`:
-// the lines `opener` names, `head->openers` of them, then the lines `head->first` to `head->last`, each with its line,
-// and stored by `key` as slice_save stores it, to be given as `version` where `*fresh` is 1: its text, in a cell the
-// caller gives back with g_platform_guard->persistent_buf_release, its size into `slice_size`, or NULL with why given
+// the slice of the viewer's lines alone, cut from `size` bytes of `text` of the file at `path` in the tree at `root`.
+// It holds the lines that `opener` names, `head->openers` of them, then the lines `head->first` to `head->last`, each
+// with its line. The call stores it by `key` as slice_save stores it. Where `*fresh` is 1, its server gets it as
+// `version`. The call returns its text, in a cell that the caller gives back with
+// g_platform_guard->persistent_buf_release, and its size into `slice_size`. Or NULL, with why
 static char *slice_view_cut(const ServersSliceCtx *args)
 {
     char own[CLI_PATH_MAX_LEN];
@@ -630,7 +639,7 @@ static char *slice_view_cut(const ServersSliceCtx *args)
     {
         (void)EMBED_CALL(slice_path_position, ServersSliceCtx, .slicing = &slicing, .path = own);
     }
-    // each line of the text read once, the openers' lines and the view's lines passed on as they are reached
+// the call reads each line of the text once, and passes on the openers' lines and the view's lines as it reaches them
     unsigned int opener_at = 0u;
     unsigned int line = 0u;
     unsigned long long at = 0ULL;
@@ -641,7 +650,7 @@ static char *slice_view_cut(const ServersSliceCtx *args)
                 ? memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = (embed_word)(args->size - at)})
                 : NULL;
         const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->text) : args->size;
-        // a carriage return before the newline is left off the line
+// a line drops a carriage return before its newline
         const unsigned long long stop = ((end > at) && (args->text[end - 1ULL] == '\r')) ? (end - 1ULL) : end;
         while ((opener_at < args->head->openers) && (args->opener[opener_at] < line))
         {
@@ -675,13 +684,13 @@ static char *slice_view_cut(const ServersSliceCtx *args)
         platform_text_ended(&slicing.text);
         return NULL;
     }
-    // the text's cell is passed to the caller, who gives it back
+// the caller gets the text's cell, and gives it back
     *args->slice_size = platform_text_size(&slicing.text);
     return slicing.text.cell;
 }
 
-// A gather lined up after a view's lines went to the server: the file's whole path and the tree's root, and the view's
-// head and openers the gather is for
+// A gather put in the queue after a view's lines went to the server. It holds the file's whole path and the tree's
+// root, and the view's head and openers that the gather is for
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];
@@ -690,8 +699,9 @@ typedef struct
     unsigned int opener[CLI_SERVERS_SLICE_OPENERS];
 } CliServersGather;
 
-// the gather on a thread of the servers: what the view's lines need cut into the slice and given the server as the
-// file's next version, where the view stored is still the view the gather is for
+// the gather on a thread of the servers. The call cuts into the slice what the view's lines need, and gives it to the
+// server as the file's next version. It does this only where the view in the store is still the view that the gather is
+// for
 static void slice_gather_job(const CliServersJobCfg *args)
 {
     if (args->size < sizeof(CliServersGather))
@@ -775,7 +785,7 @@ int cli_servers_view(const CliServersPathOutErrMsgCfg *args)
     CliServersSliceHead head;
     const CliKeyedEntry stored = EMBED_CALL(slice_store, ServersSliceCtx, .key = key, .head = &head);
     const int known = stored.used;
-    // a view the server was last given its slice of is cut again only as the text changes
+// the call cuts the slice of a view again only as the text changes, where the server last got that view's slice
     int same = known && (head.first == args->first) && (head.last == args->last) && (head.openers == named);
     unsigned int at = 0u;
     while (same && (at < named))
@@ -804,7 +814,7 @@ int cli_servers_view(const CliServersPathOutErrMsgCfg *args)
                                      0ULL,        0ULL,
                                      head.cut,    head.hash,
                                      head.version};
-        // the viewer's lines go to the server first, as they are; the gather for what they need is lined up after
+// the viewer's lines go to the server first, as they are. The gather for what they need goes into the queue after them
         unsigned long long slice_size = 0ULL;
         char *const slice = EMBED_CALL(
             slice_view_cut, ServersSliceCtx, .root = root, .path = path, .key = key, .head = &head,
@@ -1004,8 +1014,8 @@ char *cli_servers_slice_diagnostics(const CliServersPathSizeCtx *args)
 {
     unsigned long long size = args->size;
     unsigned long long *mapped_size = args->mapped_size;
-    // diagnostics of a version given before the slice stored was are of a slice the map no longer gives; a later
-    // version given with no slice stored for it is the same text given again
+// diagnostics of a version older than the slice in the store are of a slice that the map no longer gives. A later
+// version with no slice in the store for it is the same text given again
     unsigned long long version_at = 0ULL;
     unsigned long long version_length = 0ULL;
     const int versioned =

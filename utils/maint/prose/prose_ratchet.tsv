@@ -1264,7 +1264,6 @@ ui/cli/src/servers/servers_recv.c	10
 ui/cli/src/servers/servers_request.c	7
 ui/cli/src/servers/servers_running.c	5
 ui/cli/src/servers/servers_shapes.c	10
-ui/cli/src/servers/servers_slice.c	56
 ui/cli/src/servers/servers_start.c	13
 ui/cli/src/terminal/keys.c	3
 ui/cli/src/terminal/keys.h	3
