@@ -1,20 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_own.c: the files impero reads itself, its build files and JSON by its schema, checked by its own reading:
-// a file as its text is, on a thread of the servers', a later check of the same file located in for an earlier one
-// still going, the file receiving its findings, changed or the same, as a file the editor opens does; and each such
-// file of the tree as the disk stores it, a file with no findings passed on only where it had some before, for those to
-// clear. The names a build tool gives a file are recorded as its text is checked, for its server's reports of them as
-// undefined to be passed over. Each job is made in a cell of its size and passed over whole, and what it finds is
-// written through pieces into a cell of the size it writes to
+// servers_own.c: the files that impero reads itself: its build files, and JSON by its schema. Its own reading checks
+// them. It checks a file as its text is, on a thread of the servers'. A later check of the same file takes the place of
+// an earlier one that still goes on. The file gets its findings, changed or the same, as a file that the editor opens
+// does.
+//
+// The reading also checks each such file of the tree as the disk stores it. It passes on a file with no findings only
+// where the file had some before, for those to clear.
+//
+// The call records the names that a build tool gives a file as it checks its text. Thus the reading passes over its
+// server's reports of them as undefined. The call makes each job in a cell of its size, and passes it over whole. The
+// job writes what it finds through pieces into a cell of the size that it writes to.
 #include "../builds/builds.h"
 #include "../code/schema.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 
-// A check of one file: its tree, its path, its key, its run, where what is reported goes, and its text's size, the text
-// after it
+// A check of one file: its tree, its path, its key, and its run. Also where its reports go, and its text's size, with
+// the text after it
 typedef struct
 {
     char root[CLI_PATH_MAX_LEN];
@@ -25,7 +29,7 @@ typedef struct
     unsigned long long size;
 } CliServersOwnJob;
 
-// A check of the tree: its tree, where what is reported goes, and how many paths follow it, each ended by a 0
+// A check of the tree: its tree, where its reports go, and how many paths follow it, each with a 0 at its end
 typedef struct
 {
     char root[CLI_PATH_MAX_LEN];
@@ -198,9 +202,10 @@ EMBED_INLINE int own_had(const ServersOwnCtx *args)
     return had;
 }
 
-// the findings of the file at `path` of the tree `root`, read where it lies on the disk and written on `items`, the
-// one line every file of the tree's job uses, put after those `found` contains, `*written` stating whether any are:
-// none where it is not read whole, or where it has none and had none before
+// the findings of the file at `path` of the tree `root`, read where it lies on the disk. The call writes them on
+// `items`, the one line that every file of the tree's job uses. It puts them after those that `found` contains, and
+// `*written` tells whether any are there. None where the call could not read it whole, or where it has none and had
+// none before
 EMBED_INLINE void own_tree_file(const ServersOwnCtx *args)
 {
     const char *path = args->path;

@@ -1252,7 +1252,6 @@ ui/cli/src/servers/servers_jobs.c	8
 ui/cli/src/servers/servers_launch.c	9
 ui/cli/src/servers/servers_named.c	2
 ui/cli/src/servers/servers_offers.c	6
-ui/cli/src/servers/servers_own.c	16
 ui/cli/src/servers/servers_panels.c	6
 ui/cli/src/servers/servers_parse.c	7
 ui/cli/src/servers/servers_plugins.c	11
