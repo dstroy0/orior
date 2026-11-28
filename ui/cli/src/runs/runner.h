@@ -1,16 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// runner.h: starting a job, carrying its output line by line, and stopping it (runner.c makes each step's command,
-// runner_run.c runs a job's steps on a thread of their own, runner_lines.c carries the lines and finds the pages).
+// runner.h: a job started, its output carried line by line, and the job stopped. The file runner.c makes each step's
+// command, and runner_run.c runs a job's steps on a thread of their own. The file runner_lines.c carries the lines and
+// finds the pages.
 //
 // A job's steps run one after another in the tree's top folder, and the first that exits other than 0 ends the job.
-// Every line either stream writes goes to the run's sink as it comes, and then the end, carrying the exit code and the
-// pages the job wrote. Each line and the end carry the milliseconds since the run started, to the microsecond, which
-// the window's time ruler reads. The window's sink sends them to the page; the command line's prints them.
+// Every line that either stream writes goes to the run's sink as it comes. Then the end goes, with the exit code and
+// the pages that the job wrote. Each line and the end carry the milliseconds since the run started, to the microsecond,
+// which the window's time ruler reads. The window's sink takes them into the Run pane, and the command line's prints
+// them.
 //
-// The window's runs are detached: their steps get no console of their own on Windows and a process group of their own
-// elsewhere, and only Stop ends them. The command line's are attached: they share its console, and the key that stops
-// it stops them
+// The window detaches its runs. Their steps get no console of their own on Windows, and a process group of their own
+// elsewhere, and only Stop ends them. The command line attaches its runs. They share its console, and the key that
+// stops it stops them.
 #ifndef RUNNER_H
 #define RUNNER_H
 #include "../command_line/callback_cfg.h"
@@ -35,8 +37,8 @@ typedef struct CliRunnerEventCfg CliRunnerEventCfg;
 typedef struct CliRunnerVariableCfg CliRunnerVariableCfg;
 typedef struct CliRunnerErrMsgRunNumberCfg CliRunnerErrMsgRunNumberCfg;
 
-// the variable a job's step finds the run's number in: set on every step a run starts, and read by a command that
-// would otherwise reach a window open on the tree
+// the variable that a job's step finds the run's number in. Every step that a run starts has it set, and a command that
+// would otherwise reach a window open on the tree reads it
 #define CLI_RUN_VARIABLE "ORIOR_RUN"
 
 // the max settings, and the bytes of their texts, a command contains
@@ -44,8 +46,8 @@ typedef struct CliRunnerErrMsgRunNumberCfg CliRunnerErrMsgRunNumberCfg;
 
 #define CLI_COMMAND_TEXT (1u << 16u)
 
-// A command a step runs: its words, the folder it runs in where it names one, and the settings of its environment,
-// their texts stored in its own
+// A command that a step runs: its words, the folder it runs in where it names one, and the settings of its environment.
+// Their texts are in its own store
 typedef struct
 {
     CliWords words;
@@ -57,9 +59,9 @@ typedef struct
     unsigned int used;
 } CliCommand;
 
-// the max runs open at once; the max lines and bytes of them a run retains of what its steps wrote; the bytes one
-// run's rings take in the rings block, its text then its line records each on the block's boundary; and the bytes
-// every run's take, the runner's part of the block
+// the max runs open at once, and the max lines and bytes of what its steps wrote that a run keeps. Also the bytes that
+// one run's rings take in the rings block, its text then its line records, each on the block's boundary. Last, the
+// bytes that every run's rings take, the runner's part of the block
 #define CLI_RUNS_MAX 16u
 #define CLI_LINES_MAX 16384u
 
@@ -72,10 +74,10 @@ typedef struct
     unsigned int length;
 } CliRunnerLine;
 
-// The lines a run's steps wrote, in MMgr's rings over the run's span of the rings block: the text, a byte ring; the
-// line records, a segment ring with a record a segment; the text bytes ever put and ever consumed, whose difference
-// places a line's bytes ahead of the text ring's tail; whether the rings are positioned; and the bytes each ring
-// streams. The oldest lines are let go as a new one needs the room
+// The lines that a run's steps wrote, in MMgr's rings over the run's span of the rings block. The text is a byte ring,
+// and the line records are a segment ring with a record a segment. Also the text bytes ever put and ever consumed,
+// whose difference places a line's bytes ahead of the text ring's tail. Then whether the rings have their places, and
+// the bytes that each ring streams. The oldest lines go as a new one needs the room
 typedef struct
 {
     mmgr_ring text;
@@ -107,10 +109,10 @@ enum
 // the max pages a run's end names
 #define CLI_VIEWS_MAX 256u
 
-// What a run reports: its type and number; for its start, its job; for a line, its stream, "stdout", "stderr" or
-// "command", and its text; for its end, its exit code where it has one, whether it was stopped, the pages it wrote by
-// their paths in the tree, and the program it made, by its path in the tree where it is in the tree; and the
-// milliseconds since the run started
+// What a run reports: its type and number, and for its start, its job. For a line, its stream, "stdout", "stderr" or
+// "command", and its text. For its end, its exit code where it has one, and whether it got the stop. Also the pages it
+// wrote, by their paths in the tree. Also the program it made, by its path in the tree where it is in the tree. Last,
+// the milliseconds since the run started
 typedef struct
 {
     unsigned int type;
@@ -148,53 +150,58 @@ void cli_command_set(const CliRunnerCommandNameCfg *args);
 int cli_command_sets(const CliRunnerNameCommandCfg *args);
 void cli_command_folder(const CliRunnerCommandFolderCfg *args);
 
-// a line put after the lines, the rings positioned where they are not yet and the oldest lines let go for the room; the
-// lines emptied; how many lines are; the bytes of the longest; and the line at `index` copied into `out`, cut to
-// `capacity` with its 0, where `out` is set: its bytes
+// a line put after the lines, with the rings set in place where they are not yet. The oldest lines go for the room
 void cli_lines_append(const CliRunnerLinesCfg *args);
 typedef struct
 {
     CliRunLines *lines;
 } CliRunLinesCfg;
+// the lines emptied
 void cli_lines_clear(const CliRunLinesCfg *args);
+// how many lines there are
 unsigned int cli_lines_count(const CliRunnerLinesIndexCfg *args);
+// the bytes of the longest line
 unsigned long long cli_lines_longest(const CliRunnerLinesIndexCfg *args);
+// the line at `index` copied into `out`, cut to `capacity` with its 0, where the caller gives `out`. The call returns
+// its bytes
 unsigned long long cli_lines_read(const CliRunnerLinesIndexCfg *args);
 
-// the bash that runs the tree's scripts into `path`, sized for CLI_PATH_MAX_LEN: ORIOR_BASH, else the one Toolchains
-// names, else bash off Windows and Git's on it: 1, or 0 with why given; and the Python that runs them: ORIOR_PYTHON,
-// else the one Toolchains names, else python on Windows and python3 elsewhere
+// the bash that runs the tree's scripts, into `path`, sized for CLI_PATH_MAX_LEN. It is ORIOR_BASH, else the one that
+// Toolchains names, else bash off Windows and Git's on it. 1, or 0 with why
 int cli_runner_bash(const CliRunnerNameCfg *args);
+// the Python that runs them: ORIOR_PYTHON, else the one that Toolchains names, else python on Windows and python3
+// elsewhere
 void cli_runner_python(const CliRunnerNameCfg *args);
 // the bash this system offers, where neither ORIOR_BASH nor Toolchains names one: 1, or 0 with why given
 // (platform/windows_runner.c, platform/posix_runner.c)
 int cli_runner_system_bash(const CliRunnerNameCfg *args);
 // a built program under build/ into `path`: 1, or 0 with why given
 int cli_runner_build(const CliRunnerNameCfg *args);
-// the program and its words an environment variable names into `words`: its text as one word where it is a file, as a
-// Windows path with its backslashes is, and else its words as a shell splits them; 1, or 0 where it is not set or
-// names nothing
+// the program and its words that an environment variable names, into `words`. Where its text is a file, as a Windows
+// path with its backslashes is, it is one word. Else its words split as a shell splits them. 1, or 0 where it has no
+// value or names nothing
 int cli_runner_program_words(const CliRunnerVariableCfg *args);
 // `text` split into words the way a shell does for plain words, single quotes and double quotes: 1, or 0 with why given
 int cli_runner_shell_words(const CliRunnerTextCfg *args);
-// why `values` do not do for the job: a value it needs not given, or one given that is not among a choice's values;
-// 1 where they do. And the line each step the job runs with these values shows, passed to `each`: 1, or 0 with why
-// given
+// why `values` do not suit the job: a value that it needs is not there, or a given value is not among a choice's
+// values. 1 where they suit it
 int cli_runner_check(const CliRunnerErrMsgCfg *args);
+// the line that each step the job runs with these values shows, passed to `each`. 1, or 0 with why
 int cli_runner_show(const CliRunnerErrMsgRootCfg *args);
 // the command a step runs into `command`, with the line the window shows for it into `displayed`: 1, or 0 with why
 // given
 int cli_runner_command(const CliRunnerCommandCfg *args);
-// whether a step runs with these values: every param an Only names has the value it names, and every param a Given
-// names has a value
+// whether a step runs with these values. Every param that an Only names must have the value it names. Every param that
+// a Given names must have a value
 int cli_runner_runs(const CliRunnerCommandCfg *args);
 
-// the runs made attached, sharing this process's console, as the command line's are; a job started, its steps on a
-// thread of their own, its number into `run`: 1, or 0 with why given; a run waited on until its end is reported; and a
-// run and everything it started stopped (runner_run.c)
+// the runs made attached: they share this process's console, as the command line's do (runner_run.c)
 void cli_runs_attach(void);
+// a job started, with its steps on a thread of their own, and its number into `run`. 1, or 0 with why
 int cli_runs_start(const CliRunnerErrMsgCfg *args);
+// a run waited on until it reports its end
 void cli_runs_wait(const CliRunnerErrMsgRunNumberCfg *args);
+// a run, and everything that it started, stopped
 int cli_runs_stop(const CliRunnerErrMsgRunNumberCfg *args);
 
 struct CliRunnerErrMsgCfg

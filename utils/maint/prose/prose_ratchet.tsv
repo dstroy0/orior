@@ -1169,7 +1169,6 @@ ui/cli/src/runs/ran.c	13
 ui/cli/src/runs/run_file.c	6
 ui/cli/src/runs/run_file.h	3
 ui/cli/src/runs/runner.c	5
-ui/cli/src/runs/runner.h	27
 ui/cli/src/runs/runner_command.c	7
 ui/cli/src/runs/runner_internal.h	11
 ui/cli/src/runs/runner_lines.c	10
