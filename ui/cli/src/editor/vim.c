@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// vim.c: Vim's state and its entries. The views with Vim's keys are as records of one movable cell in the order of
-// their keys, found by halving; every text, the registers' and each view's, is a part, its bytes a movable cell of
-// its own sized to them, taken as the part is written and given back as it is written again or emptied. The views'
-// and the parts' cells are each taken once at their max as Vim begins. A key or a character typed becomes a token, a
-// code point, the keys no character carries their chords' control bytes; the tokens typed of a command are as a part
-// and are read as a command each time one comes, and a whole command runs, its keys taken for `.` where it changes the
-// text
+// vim.c: Vim's state and its entries. The views with Vim's keys are records of one movable cell, in the order of their
+// keys, and a binary search finds them. Every text, the registers' and each view's, is a part. Its bytes are a movable
+// cell of its own with their size. The call takes it as the part gets a write, and gives it back at the next write or
+// as it empties. The call takes the views' and the parts' cells once each, at their max, as Vim begins.
+//
+// A typed key or character becomes a token, a code point. The keys that no character carries become their chords'
+// control bytes. The typed tokens of a command are a part, and the call reads them as a command each time one comes. A
+// whole command runs, and the call keeps its keys for `.` where it changes the text.
 #include "vim_internal.h"
 
 #include "../text/text.h"
@@ -21,8 +22,8 @@ static const char s_setting_on[] = "true";
 // the commands that change the text, which `.` does again, `y` among the operators aside
 static const char s_changes[] = "dc><xXDCsSJ~rpPiaIAoO";
 
-// the two cells taken once at their mosts where they are not there, the registers' parts each empty: 1, or 0 where
-// the cells cannot meet them, those taken given back
+// the two cells taken once at their max, where they are not there, with the registers' parts each empty. 1, or 0 where
+// the cells cannot meet them, with those taken given back
 EMBED_INLINE int vim_begun(const CliVimCtx *args)
 {
     (void)args;
@@ -63,7 +64,7 @@ int cli_vim_part_put(const CliVimCtx *args)
                             .offset = (unsigned long long)(args->part) * sizeof(CliVimPart),
                             .dst = &was,
                             .bytes = sizeof(CliVimPart)});
-    // the text's new cell is taken before the old is given back, so a refusal leaves the part as it was
+// the call takes the text's new cell before it gives the old one back. Thus a refusal leaves the part as it was
     const CarcerMovableEntry *const cell =
         (args->length != 0ULL) ? g_platform_guard->movable_buf_alloc(args->length, g_cli_vim_owner) : NULL;
     if ((args->length != 0ULL) && (cell == NULL))
@@ -208,7 +209,7 @@ EMBED_INLINE int vim_key_compared(const CliVimCtx *args)
     return (key_length < length) ? -1 : 1;
 }
 
-// the view under `key` among the views, halving them in the order of their keys: 1 with its place into
+// the view under `key` among the views, by a binary search in the order of their keys. 1 with its place into
 // `length_out`, or 0 with the place it would be at
 EMBED_INLINE int vim_view_found(const CliVimCtx *args)
 {
@@ -230,9 +231,9 @@ EMBED_INLINE int vim_view_found(const CliVimCtx *args)
     return (low < g_cli_vim_state.views) && (EMBED_CALL(vim_key_compared, CliVimCtx, .key = args->key, .at = low) == 0);
 }
 
-// a view under `key` put among the views at `at`, the views after it moved down a record, its parts empty and put
-// among the parts the same way, its key written, Vim's keys `on`, normal mode: 1, or 0 where the views are at their
-// max, the views as they were
+// a view under `key` put among the views at `at`, with the views after it one record down. Its parts are empty, and go
+// among the parts the same way. The call writes its key, sets Vim's keys `on`, and sets normal mode. 1, or 0 where the
+// views are at their max, with the views as they were
 EMBED_INLINE int vim_view_added(const CliVimCtx *args)
 {
     CliVimState *const state = &g_cli_vim_state;
@@ -337,8 +338,8 @@ EMBED_INLINE void vim_view_removed(const CliVimCtx *args)
     state->parts -= CLI_VIM_VIEW_PARTS;
 }
 
-// the view `at` set back to normal mode with Vim's keys `on`, the keys typed, the prompt and the change being taken
-// let go
+// the view `at` set back to normal mode with Vim's keys `on`. The call lets go of the typed keys, the prompt, and the
+// change in progress
 EMBED_INLINE void vim_view_reset(const CliVimCtx *args)
 {
     CliVimView view;
@@ -367,8 +368,8 @@ EMBED_INLINE void vim_view_reset(const CliVimCtx *args)
     EMBED_CALL(cli_vim_internal.mode_set, CliVimCtx, .at = args->at, .mode = CLI_VIM_NORMAL);
 }
 
-// the view under `key` with Vim's keys on: 1 with its place into `length_out`, a view the setting turns on put among
-// the views as it first comes; or 0 where its keys are off
+// the view under `key` with Vim's keys on. 1 with its place into `length_out`, and a view that the setting turns on
+// goes among the views as it first comes. Or 0 where its keys are off
 EMBED_INLINE int vim_view_on(const CliVimCtx *args)
 {
     unsigned long long place = 0ULL;
@@ -376,7 +377,7 @@ EMBED_INLINE int vim_view_on(const CliVimCtx *args)
     {
         return 0;
     }
-    // the place is among the views or where one is put, fewer than an unsigned int counts
+// the place is among the views, or where the call puts one, fewer than an unsigned int counts
     if (!EMBED_CALL(vim_view_found, CliVimCtx, .key = args->key, .length_out = &place) &&
         (!g_cli_vim_state.on ||
          !EMBED_CALL(vim_view_added, CliVimCtx, .key = args->key, .at = (unsigned int)place, .on = 1)))
@@ -456,8 +457,9 @@ EMBED_INLINE int vim_operator(const CliVimCtx *args)
            (args->name == '<');
 }
 
-// the command parsed run on the view `at`, its keys located as the keys typed: taken for `.` where it changes the
-// text and `.` is not replaying, the change ending where the command leaves a mode other than insert
+// the parsed command run on the view `at`, with its keys kept as the typed keys. The call keeps them for `.` where the
+// command changes the text, and `.` is not the one that runs it again. The change ends where the command leaves a mode
+// other than insert
 EMBED_INLINE void vim_run(const CliVimCtx *args)
 {
     CliVimView view;
@@ -504,7 +506,7 @@ EMBED_INLINE void vim_run(const CliVimCtx *args)
         EMBED_CALL(cli_vim_commands_internal.command_run, CliVimCtx, .at = args->at, .key = args->key,
                    .command = command, .err_msg = args->err_msg);
     }
-    // the view read again after the command, which may have changed its mode or ended the change
+// the call reads the view again after the command, which can change its mode or end the change
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = g_cli_vim_state.view,
                             .offset = (unsigned long long)(args->at) * sizeof(CliVimView),
@@ -524,8 +526,8 @@ EMBED_INLINE void vim_run(const CliVimCtx *args)
     }
 }
 
-// the input `length` bytes of `text` taken in insert mode played into the view as it was typed, a key between
-// CLI_VIM_KEY_OPEN and CLI_VIM_KEY_CLOSE as a key and the rest as text
+// the input, `length` bytes of `text` taken in insert mode, played into the view as the reader typed it. A key between
+// CLI_VIM_KEY_OPEN and CLI_VIM_KEY_CLOSE goes as a key, and the rest as text
 EMBED_INLINE void vim_played(const CliVimCtx *args)
 {
     const char *const text = args->text;
@@ -551,8 +553,8 @@ EMBED_INLINE void vim_played(const CliVimCtx *args)
     }
 }
 
-// `.`: the last change's keys read again and run, `.` replaying so nothing is taken, and where they leave insert
-// mode the input typed after them played and insert mode left
+// `.`: the last change's keys read again and run. While `.` runs them again, the call keeps nothing. Where they leave
+// insert mode, the call plays the input typed after them and leaves insert mode
 EMBED_INLINE void vim_repeated(const CliVimCtx *args)
 {
     const unsigned int keys_part =
@@ -649,8 +651,8 @@ unsigned long long cli_vim_character_written(const CliVimCtx *args)
     return 4ULL;
 }
 
-// the token `character` taken by the view `at`: Escape lets the keys typed go and ends visual mode; another is put
-// after the keys typed, which run as a command once they are whole and go where they are none
+// the token `character` taken by the view `at`. Escape lets the typed keys go and ends visual mode. Another token goes
+// after the typed keys, which run as a command once they are whole, and go where they are none
 EMBED_INLINE void vim_taken(const CliVimCtx *args)
 {
     CliVimView view;
@@ -711,8 +713,8 @@ EMBED_INLINE void vim_taken(const CliVimCtx *args)
     EMBED_CALL(cli_vim_internal.label_settled, CliVimCtx, .at = args->at);
 }
 
-// the token a key's own name `text` reads as, a chord with Ctrl where `on`: 0 for a key the text typed carries or
-// that does nothing, CLI_VIM_LINE_END for a key that is the view's
+// the token that a key's own name `text` reads as, a chord with Ctrl where `on`. 0 for a key that the typed text
+// carries or that does nothing, and CLI_VIM_LINE_END for a key that is the view's
 EMBED_INLINE unsigned int vim_token(const CliVimCtx *args)
 {
     static const struct
@@ -754,11 +756,11 @@ EMBED_INLINE unsigned int vim_token(const CliVimCtx *args)
             return s_keys[at].token;
         }
     }
-    // a key of one character types it, the text carrying it
+// a key of one character types it, and the text carries it
     return (cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_NAME_MAX_LEN}) == 1ULL) ? 0u : CLI_VIM_LINE_END;
 }
 
-// a key while the prompt is open on the view `at`: Escape closes it, Enter closes it and searches for its text,
+// a key while the prompt is open on the view `at`. Escape closes it, and Enter closes it and searches for its text.
 // Backspace takes its last character out, and every other key does nothing
 EMBED_INLINE void vim_prompt_key(const CliVimCtx *args)
 {
@@ -834,7 +836,7 @@ void cli_vim_set(const CliVimCfg *args)
         return;
     }
     unsigned long long place = 0ULL;
-    // the place is among the views or where one is put, fewer than an unsigned int counts
+// the place is among the views, or where the call puts one, fewer than an unsigned int counts
     if (!EMBED_CALL(vim_view_found, CliVimCtx, .key = args->key, .length_out = &place) &&
         !EMBED_CALL(vim_view_added, CliVimCtx, .key = args->key, .at = (unsigned int)place, .on = args->on))
     {
@@ -975,8 +977,8 @@ int cli_vim_text(const CliVimCfg *args)
     }
     const unsigned int prompt_part =
         EMBED_CALL(cli_vim_internal.part_of, CliVimCtx, .at = at, .part = CLI_VIM_PART_PROMPT);
-    // each character a token; what follows a character that opens insert mode or the prompt goes into the view or the
-    // prompt, the view read again after each token
+// each character a token. What follows a character that opens insert mode or the prompt goes into the view or the
+// prompt. The call reads the view again after each token
     for (unsigned long long read = 0ULL; read < args->length;)
     {
         (void)g_platform_guard->movable_buf_read(
