@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// dap_within.c: a debug adapter that runs in impero on a thread of its own, connected to through two queues framed
-// as a program's input and output are. Each queue is a ticket ring of embedded_types': a message waits in a movable
-// cell of its size, its token pushed under a ticket of its own, and the queue's one reader pops the tokens in ticket
-// order. A request the client writes is written into its cell as its head gives its length, and a message the adapter
-// sends is framed as the client reads it
+// dap_within.c: a debug adapter that runs in impero on a thread of its own. The client connects to it through two
+// queues, framed as a program's input and output are.
+//
+// Each queue is a ticket ring of embedded_types'. A message waits in a movable cell of its size, with its token pushed
+// under a ticket of its own. The queue's one reader pops the tokens in ticket order. A request that the client writes
+// goes into its cell as its head gives its length. A message that the adapter sends gets the frame that the client
+// reads.
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../command_line/rings.h"
@@ -15,9 +17,9 @@
 // a message's place in its movable cell: its size in the first word, its bytes after it
 #define CLI_DAP_BYTES_AT sizeof(unsigned long long)
 
-// The messages waiting one way: the ring, its turnstiles, its slots a run of the adapter's part of the rings block, the
-// next ticket a writer takes, the next ticket
-// the reader pops, which the reader alone touches, and whether no more come
+// The messages that wait one way: the ring, its turnstiles, and its slots, a run of the adapter's part of the rings
+// block. Also the next ticket that a writer takes, and the next ticket that the reader pops, which only the reader
+// touches. Last, whether no more come
 typedef struct
 {
     EmbedTurnstiles turnstiles;
@@ -27,11 +29,13 @@ typedef struct
     int closed;
 } CliDapQueue;
 
-// The adapter in orior, one at a time: the adapter, the requests it is passed and the messages it sends the client,
-// woken by their wake; what the client wrote and not yet framed whole, the head as it comes and the request its
-// length is taken for, its size and as much of it as came; what the client reads, the head that frames a message, the
-// message's token and size, and how much of the two is read; and the function that serves a request, its context,
-// its thread and whether it serves
+// The adapter in orior, one at a time: the adapter, the requests it gets, and the messages it sends the client, woken
+// by their wake.
+//
+// Then what the client wrote that lacks its whole frame yet: the head as it comes, and the request that its length goes
+// to. Also its size, and as much of it as came. Then what the client reads: the head that frames a message, the
+// message's token and size, and how much of the two the client read. Last, the function that serves a request, its
+// context, its thread, and whether it serves
 static CliDap *s_within;
 static CliDapQueue s_incoming;
 static CliDapQueue s_outgoing;
@@ -60,8 +64,8 @@ typedef struct
     unsigned long long head;
     unsigned long long *length;
 } DapWithinCtx;
-// a message of `size` bytes in a movable cell of its size, the size written before the bytes to be written in: its
-// token, or NULL where the cells cannot meet it
+// a message of `size` bytes in a movable cell of its size, with the size written before the bytes to come. Its token,
+// or NULL where the cells cannot meet it
 EMBED_INLINE const CarcerMovableEntry *within_message_alloc(const DapWithinCtx *args)
 {
     const CarcerMovableEntry *const message =
@@ -74,8 +78,8 @@ EMBED_INLINE const CarcerMovableEntry *within_message_alloc(const DapWithinCtx *
     return message;
 }
 
-// a message's token pushed on a queue under a ticket of its own, this thread asleep while every slot is in flight: 1,
-// or 0 where no more come, the message given back
+// a message's token pushed on a queue under a ticket of its own. This thread sleeps while every slot is in flight. 1,
+// or 0 where no more come, with the message given back
 EMBED_INLINE int within_queue(const DapWithinCtx *args)
 {
     CliDapQueue *const queue = args->queue;
@@ -120,8 +124,8 @@ EMBED_INLINE int within_push(const DapWithinCtx *args)
     return EMBED_CALL(within_queue, DapWithinCtx, .queue = args->queue, .message = message);
 }
 
-// the next message's token of a queue, its slot released for the writers, waiting while the queue is empty, for the
-// caller to give back: the token, or NULL where no more come; the queue's one reader calls it
+// the next message's token of a queue, with its slot released for the writers. The call waits while the queue is empty.
+// The token, for the caller to give back, or NULL where no more come. The queue's one reader calls it
 EMBED_INLINE const CarcerMovableEntry *within_pop(const DapWithinCtx *args)
 {
     CliDapQueue *const queue = args->queue;
@@ -173,7 +177,8 @@ EMBED_INLINE void within_clear(const DapWithinCtx *args)
         }
     }
     memor.set(&(MemoriaCfg){.dst = &queue->turnstiles, .val = 0, .bytes = sizeof(queue->turnstiles)});
-    // the incoming queue's slots first in the adapter's part of the rings block, the outgoing queue's after them
+// the slots of the queue from the client first in the adapter's part of the rings block, then those of the queue to the
+// client
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)(EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_DAP) +
                                         ((queue == &s_incoming)
@@ -238,8 +243,8 @@ EMBED_INLINE int within_length(const DapWithinCtx *args)
     return has_length;
 }
 
-// the request coming whole passed to the adapter as a request, its bytes read into a cell of this call for the JSON
-// check: 1, or 0 where it is no JSON or no more come
+// the whole request, passed to the adapter as a request. The call reads its bytes into a cell of this call for the JSON
+// check. 1, or 0 where it is no JSON or no more come
 static int within_request_complete(void)
 {
     char tiny[1];
@@ -264,8 +269,9 @@ static int within_request_complete(void)
     return EMBED_CALL(within_queue, DapWithinCtx, .queue = &s_incoming, .message = request);
 }
 
-// bytes the client writes to its adapter in orior: the head of each message read to the empty line that ends it, the
-// request's cell taken for the length it gives and written as its bytes come, and passed to the adapter whole
+// bytes that the client writes to its adapter in orior. The call reads the head of each message to the empty line that
+// ends it. It takes the request's cell for the length that the head gives, and writes the bytes as they come. It passes
+// the request to the adapter whole
 static int within_frame(const CliSinkBytesSizeCfg *args)
 {
     const void *bytes = args->bytes;
@@ -322,8 +328,8 @@ static int within_frame(const CliSinkBytesSizeCfg *args)
     return 1;
 }
 
-// what the client reads of its adapter in orior: each message it sends framed as one from a program, the head before
-// its bytes, the bytes read out of the message's cell where they lie
+// what the client reads of its adapter in orior. Each message that the adapter sends gets the frame of one from a
+// program, with the head before its bytes. The call reads the bytes out of the message's cell where they lie
 static unsigned long long within_unframed(const CliSourcePieceCapacityCfg *args)
 {
     if ((s_pending == NULL) || (s_pending_at >= s_pending_head_size + s_pending_size))
@@ -368,8 +374,8 @@ static unsigned long long within_unframed(const CliSourcePieceCapacityCfg *args)
     return count;
 }
 
-// each request passed to the adapter in impero, read into a cell of this call, until it reports it goes no further
-// or no more come; then the client notified no more comes from it
+// each request passed to the adapter in impero, read into a cell of this call. This goes on until the adapter reports
+// that it goes no further, or until no more come. Then the call tells the client that no more comes from it
 static void within_serve(void *context)
 {
     CliDap *const dap = (CliDap *)context;

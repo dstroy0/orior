@@ -911,7 +911,7 @@ ui/cli/src/debug/dap.c	9
 ui/cli/src/debug/dap_internal.h	18
 ui/cli/src/debug/dap_start.c	4
 ui/cli/src/debug/dap_waiters.c	3
-ui/cli/src/debug/dap_within.c	29
+ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	34
 ui/cli/src/debug/debug_arguments.c	5
 ui/cli/src/debug/debug_bytecode.c	3
