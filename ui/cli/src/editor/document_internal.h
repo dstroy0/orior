@@ -11,11 +11,12 @@
 typedef struct CliDocumentCtx CliDocumentCtx;
 typedef struct CliDocumentKeyCtx CliDocumentKeyCtx;
 
-// A stored text's lines in MMgr's movable cells, each sized to what it holds, reached through its entry alone: the
-// units, how many; each line's start among the units and its length, two cells of one word a line; and each line's
-// four words in one cell, the four arrays one after another, each `lines` words: the state it is colored from, the
-// state it ends in, its regions and the place of its runs; how many lines; and whether a line ended in a carriage
-// return and a newline as the text was read
+// The lines of a stored text, in movable cells of MMgr, each sized to what it holds, and its entry alone reaches them.
+// The first cell holds the units, and `used` counts them. Two cells hold the start of each line among the units and its
+// length, one word a line. One cell holds the four words of each line, as four arrays one after another, each of
+// `lines` words. The words are the start state of the line, its end state, its regions and the place of its runs. Then
+// `lines` counts the lines, and `crlf` tells whether a line ended in a carriage return and a newline in the text as the
+// store read it
 #define CLI_DOC_WORD_BEGUN 0u
 #define CLI_DOC_WORD_ENDED 1u
 #define CLI_DOC_WORD_REGIONS 2u
@@ -36,11 +37,11 @@ typedef struct
     unsigned long long lines_room;
 } CliStoredLines;
 
-// the line past the last of a text read whole whose runs are passed on: every line's
+// for a text read whole, the end of the lines whose runs the walk passes on: all of them
 #define CLI_DOC_CACHED_ALL 0xffffffffu
 
-// the max colorings of one text whose lines are claimed at once; a coloring past them claims none, its lines colored
-// again by any that comes to them
+// the most colorings of one text that claim lines at once. A coloring past them claims none, and any coloring that
+// comes to its lines colors them again
 #define CLI_DOC_CLAIMS 16u
 
 // the max texts stored at once
@@ -49,11 +50,14 @@ typedef struct
 // the words a saved change takes: the newer lines' from and to, the older lines' from and to
 #define CLI_DOC_HUNK_WORDS 4u
 
-// a line's regions as the walk records them, read off its leaves by the roles its grammar's names give them: the
-// regions it opens and leaves open, in the low bits; above them those opened above it that it closes; above those how
-// many of them it closes before any leaf is on it, each count no more than CLI_DOC_REGION_COUNT; whether it holds
-// a leaf, a run its grammar names of one character or more; whether every leaf on it closes a pair, ends a statement or
-// parts one; and whether a mark of no characters closes the first region it closes
+// the regions of a line as the walk records them. The walk reads them off the leaves of the line by the roles that the
+// names of its grammar give them. The low bits hold the regions that the line opens and leaves open. Above them are the
+// regions opened above it that it closes. Above those is how many of them it closes before any leaf is on it, each
+// count no more than CLI_DOC_REGION_COUNT. Then whether it holds a leaf, a run of one character or more that its
+// grammar names.
+//
+// Then whether every leaf on it closes a pair, ends a statement or parts one. Last is whether a mark of no characters
+// closes the first region that it closes
 #define CLI_DOC_REGION_COUNT 0x1ffu
 #define CLI_DOC_REGION_CLOSES_AT 9u
 #define CLI_DOC_REGION_UNLED_AT 18u
@@ -61,118 +65,138 @@ typedef struct
 #define CLI_DOC_REGION_CLOSERS 0x10000000u
 #define CLI_DOC_REGION_MARK 0x20000000u
 
-// A text stored, a cell of its own taken as it is first stored and given back as it is let go, as many stored as the
-// cells meet: the next stored, its key, its lines in movable cells sized to them, whether the last commit's file is
-// known and whether the commit stores one, and that file's lines the same way; the changes between that file and its
-// lines as the diff last found them, CLI_DOC_HUNK_WORDS words a change in a movable cell sized to them, how many, and
-// the serial they were found at, read back while the serial is and found anew as it moves; and as it is colored,
-// the key of the
-// grammar it is colored by, empty for none, and how many names that grammar's tokens take; the states its lines are
-// colored from and end in, each written once and ended by a NUL in a movable cell of its own sized to its text, the
-// cells' identities in a movable cell of CLI_DOC_STATES_MAX places, a line's state the number of states before it, each
-// state found again by its hash in an index in a movable cell, its places sorted by the hash, `state_ordered` of them,
-// and past them a run of the newest places, `state_run` of them, with how many states there are, whether the index is
-// taken, and the number found last; the line the walk works out
-// from, whether the cells refused its colors, the changes written to it since it was
-// stored, which its colors are passed on with, and whether the names its grammar's tokens take were passed on since it
-// was colored by the grammar; and the lines from `cached_from` to before `cached_to`, those the page holds about its
-// view, the only lines whose runs are passed on, every line until the page names them; and the characters of each line
-// whose runs are passed on, as far as the view draws, 0 for every character, each line colored whole and the next
-// entered in the state it ends in; the roles of the names its grammar's tokens take, each by its name's place,
-// CLI_DOC_ROLES_KNOWN with the roles once read and 0 before, and above them from CLI_DOC_RANK_AT one more than how many
-// names before it count the depth of a pair, 0 before it is read, in a movable cell of one word a name; whether its
-// lines' regions moved since its folds were passed on; and the runs the walk found on its lines, saved as it colors
-// them, each line's how many, then their columns, then their names as the walk names them, a line's place among them in
-// its runs word, in a movable cell sized to the words saved, retaken at the words a batch adds, and how many words are
-// written. A paged text saves the runs of the lines the page holds alone. Its lines are colored with the lock given
-// back: a coloring claims lines under the lock, colors them with no lock taken and puts what it found in under the lock
-// again. For that the text saves the serial its lines and states are at, a number no text took before, taken anew
-// each time they are stored again, edited or colored by another grammar, so a coloring that finds it moved puts nothing
-// in; how many colorings and walks pin it across the lock let go, and whether it was let go while one did, its cells
-// released as the last ends; whether a walker walks it, one at a time, and whether the walk found nothing to color on
-// it since it last moved; whether every name of its grammar has its roles read; and the lines each coloring under way
-// claims, from `claim_from` to before `claim_to`, a place free where the two are the same, which the walk leaves to
-// it. A paged text is a branch the walk reads through the pages, the text stored there under the same key: its words
-// cell holds each line's two states, its regions and its runs' place and it holds no units, and its lines are as many
-// as the pages' index has read and whole once it is
+// A text stored. It takes a cell of its own as the store first stores it, and gives the cell back as its holder lets it
+// go. The store holds as many texts as the cells meet.
+//
+// The walk colors the lines of a text with the lock given back. A coloring claims lines under the lock, and colors them
+// with no lock taken. It then puts what it found in under the lock again. For that the text saves the serial that its
+// lines and states are at. A paged text is a branch that the walk reads through the pages, and the pages hold the text
+// under the same key
 typedef struct CliStoredText
 {
     int reserved;
+    // the next text stored
     struct CliStoredText *next;
+    // its key
     char key[CLI_NAME_MAX_LEN];
+    // its lines, in movable cells sized to them. A paged text holds no units here. Its words cell holds the two states
+    // of each line, its regions and the place of its runs
     CliStoredLines lines;
+    // whether the store knows the file of the last commit, and whether the commit stores one. Then the lines of that
+    // file, in movable cells the same way
     int head_known;
     int head_has;
     CliStoredLines head;
+    // the changes between that file and the lines of the text, as the diff last found them. A movable cell sized to
+    // them holds CLI_DOC_HUNK_WORDS words for each change. Then how many changes there are, and the serial that the
+    // diff found them at. A read gives them back while the serial stays, and the diff finds them again as the serial
+    // moves
     const CarcerMovableEntry *hunks_cell;
     unsigned int hunks;
     unsigned long long hunks_serial;
     int hunks_known;
+    // the key of the grammar that colors the text, empty for none, and how many names the tokens of that grammar take
     char grammar[CLI_NAME_MAX_LEN];
     unsigned int names;
+    // the states that its lines start from and end in. The walk writes each state once, with a NUL at its end, in a
+    // movable cell of its own sized to its text. A movable cell of CLI_DOC_STATES_MAX places holds the identities of
+    // those cells. The state of a line is the number of states before it
     const CarcerMovableEntry *state_cells;
+    // an index in a movable cell that finds each state again by its hash. Its places are in the order of the hash,
+    // `state_ordered` of them. Past them is a run of the newest places, `state_run` of them. Then how many states there
+    // are, whether the index has its cell, and the number found last
     const CarcerMovableEntry *state_index;
     unsigned int state_indexed;
     unsigned int state_ordered;
     unsigned int state_run;
     unsigned int state_count;
     unsigned int state_last;
+    // the line that the walk works out from, and whether the cells refused its colors
     unsigned int origin;
     int refused;
+    // whether the text is a paged text, and whether it is whole. A paged text has as many lines as the index of the
+    // pages read so far. It is whole once the index read all of it
     int paged;
     int whole;
+    // the lines from `cached_from` to before `cached_to`: the lines that the view mirrors, those about the view. The
+    // walk passes on the runs of these lines alone, and of every line until the view names them
     unsigned int cached_from;
     unsigned int cached_to;
+    // the characters of each line whose runs the walk passes on, as far as the view draws, 0 for every character. The
+    // walk colors each line whole and enters the next in the state that it ends in
     unsigned long long columns;
+    // the roles of the names that the tokens of its grammar take, each at the place of its name. A movable cell holds
+    // them, one word a name. A word holds CLI_DOC_ROLES_KNOWN with the roles once the call reads them, and 0 before.
+    // From CLI_DOC_RANK_AT up, it holds one more than how many names before it count the depth of a pair, and 0 before
+    // the read
     const CarcerMovableEntry *roles;
     unsigned int roles_capacity;
+    // whether the regions of its lines moved since the walk passed on its folds
     int regions_moved;
+    // the runs that the walk found on its lines, saved as it colors them. For each line, how many runs, then their
+    // columns, then their names as the walk names them. The runs word of a line holds its place among them. The movable
+    // cell has the size of the words saved, and the walk takes it again at the words that a batch adds. Then how many
+    // words it holds. A paged text saves the runs of the lines that the view mirrors alone
     const CarcerMovableEntry *run;
     unsigned int run_used;
     unsigned int run_capacity;
+    // the serial that its lines and states are at, a number that no text took before. The text takes a new one each
+    // time the store stores its lines again, an edit changes them, or another grammar colors them. A coloring that
+    // finds it moved puts nothing in
     unsigned long long serial;
-    // A count that moves each time the colorer puts colors into the text, and each time the last commit's file is
-    // stored beside it. A reader that saw the same count sees the same colors and the same marks against the last
-    // commit. The view's thread reads it with no lock taken, so it is atomic. It wraps, and a reader tests it for a
-    // change alone
+    // A count that moves each time the colorer puts colors into the text, or the store puts the file of the last commit
+    // beside it. A reader that saw the same count sees the same colors and the same marks against the last commit. The
+    // thread of the view reads it with no lock taken. Thus it is atomic. It wraps, and a reader tests it for a change
+    // alone
     embed_atomic_u32 colors_serial;
+    // how many colorings and walks hold it across the lock that they give back, and whether its holder let it go while
+    // one did. Its cells go back as the last ends
     unsigned int readers;
     int let_go;
+    // whether a walker walks it, one at a time, and whether the walk found nothing to color on it since it last moved
     int walked;
     int resting;
+    // whether the call read the roles of every name of its grammar
     int roles_complete;
+    // the lines that each coloring under way claims, from `claim_from` to before `claim_to`. A place is free where the
+    // two are the same. The walk leaves those lines to the coloring
     unsigned int claim_from[CLI_DOC_CLAIMS];
     unsigned int claim_to[CLI_DOC_CLAIMS];
 } CliStoredText;
 
-// a name's roles read and saved among a text's roles; where its rank among the names that count the depth of a pair is
-// saved above them, and the max ranks saved
+// the roles of a name, read and saved among the roles of a text. Above them, where the rank of the name goes among the
+// names that count the depth of a pair. Then the most ranks saved
 #define CLI_DOC_ROLES_KNOWN 0x8000u
 #define CLI_DOC_RANK_AT 16u
 #define CLI_DOC_RANKS 0xfffeu
 
-// the lock the texts are read and written under taken, a thread yielding while another has it, and given back: every
-// entry of document.h takes it for its whole call and the walk for each step, given back while a bundle's lines are
-// colored; the first of the texts stored; the text stored under `key`, or NULL; and the lines of a paged text counted
-// again as far as the pages' index has read, each line it had not counted not colored: 1, or 0 where the cells cannot
-// meet their states. Each but the lock's own under the lock (document_store.c)
+// the lock that guards the reads and writes of the texts, taken. A thread yields while another has it. Each entry of
+// document.h takes it for its whole call, and the walk takes it for each step. The walk gives it back while it colors
+// the lines of a bundle (document_store.c)
 void cli_document_lock_take(void);
+// the lock given back (document_store.c)
 void cli_document_lock_give(void);
+// the first of the texts stored, under the lock (document_store.c)
 CliStoredText *cli_document_texts(void);
+// the text stored under `key`, or NULL, under the lock (document_store.c)
 CliStoredText *cli_document_on_store(const CliDocumentKeyCtx *args);
+// the lines of a paged text, counted again as far as the index of the pages reads. Each line that the call did not
+// count before has no colors. The return is 1, or 0 where the cells cannot meet their states. The call runs under the
+// lock (document_store.c)
 int cli_document_paged_count(const CliDocumentCtx *args);
-// the serial of `one` taken anew, a number no text took before; `one` saved across the lock given back, and let go of,
-// its cells given back where it was let go while saved and this was the last to save it. Each under the lock
-// (document_store.c)
+// the serial of `one` taken anew, a number that no text took before. The call runs under the lock (document_store.c)
 void cli_document_serial_move(const CliDocumentCtx *args);
+// `one` saved across the lock given back, under the lock (document_store.c)
 void cli_document_holder_add(const CliDocumentCtx *args);
+// `one` let go of, under the lock. Its cells go back where its holder let it go while a hold saved it, and this hold
+// was the last (document_store.c)
 void cli_document_holder_end(const CliDocumentCtx *args);
 // the states' cells of `one` given back and their count cleared, their identities' cell and the index as they are
 // (document_branch.c)
 void cli_document_states_released(const CliDocumentCtx *args);
-// the walk of the texts' colors woken for `one`, which moved: a walker started on a thread of its own where the walk
-// runs on threads, another text than those walked has lines to color, and fewer walk than the machine has processors
-// to spare; under the lock (document_branch.c)
+// the walk of the colors of the texts woken for `one`, which moved. The call starts a walker on a thread of its own
+// where the walk runs on threads. It does this only where a text that no walker walks has lines to color. Fewer walkers
+// must walk than the machine has spare processors. The call runs under the lock (document_branch.c)
 void cli_document_wake(const CliDocumentCtx *args);
 // The function colors_to names, called from any thread. The frame and the map follow a text's lines again, as when
 // the walk colors lines. A worker that brings a view an answer calls it (document_branch.c)
