@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // defs.h: the definitions the editor reads its languages from, as the tree stores them (defs.c).
 //
-// Each file type's oracle table under includes/file_defs, the head every k-file opens with, and the language
-// tables under src/lng. The editor builds its highlighting, its hover and its completion from these and contains no
-// word of its own. A form added to an oracle table is a form the editor knows the next time it opens
+// Each file type's oracle table under includes/file_defs, the head that every k-file opens with, and the language
+// tables under src/lng. The editor builds its token colors, its hover and its completion from these, and contains no
+// word of its own. A form added to an oracle table is a form that the editor knows the next time it opens
 #ifndef DEFS_H
 #define DEFS_H
 #include "../command_line/cli_internal.h"
@@ -31,12 +31,12 @@ typedef struct
     int named;
 } CliDefsLineEachCfg;
 
-// what each line of a table is passed to, `named` 1 for the line that names its columns
+// what gets each line of a table, with `named` 1 for the line that names its columns
 typedef void (*CliDefsLineEach)(const CliDefsLineEachCfg *args);
 
-// the tab separated table at `path` read: its first line that is not a comment, naming its columns, passed to `each`
-// with `named` 1, then each line after it that is not a comment with `named` 0: 1, or 0 where it could not be read or
-// names no columns
+// the tab separated table at `path`, read. Its first line that is not a comment names its columns, and goes to `each`
+// with `named` 1. Then each line after it that is not a comment goes with `named` 0. 1, or 0 where the call could not
+// read it or it names no columns
 int cli_defs_lines(const CliDefsPathCfg *args);
 
 struct CliDefsPathCfg

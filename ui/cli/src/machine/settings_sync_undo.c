@@ -46,7 +46,7 @@ void cli_settings_sync_allocating_write(const CliSettingsSyncOutCtx *args)
     }
 }
 
-// The imports saved: each one's folder name and when it was taken, and the work state one is read into
+// The saved imports: each one's folder name and when the call took it, and the work state that the call reads one into
 typedef struct
 {
     char (*name)[64];
@@ -191,7 +191,8 @@ static void cli_allocating_each(const CliEachNameIsFolderCfg *args)
     {
         return;
     }
-    // the imports saved by when they were taken, the last first, those taken at once in the order they were read
+    // the saved imports by when the call took them, the last first. Those taken at once go in the order that the call
+    // read them
     unsigned int place = s_allocations.count;
     while ((place > 0u) && (s_allocations.at[place - 1u] < s_allocations.allocating.at))
     {

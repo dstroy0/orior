@@ -876,7 +876,6 @@ ui/cli/src/editor/archive.h	16
 ui/cli/src/editor/archive_internal.h	14
 ui/cli/src/editor/archive_pack.c	6
 ui/cli/src/editor/bridge.h	7
-ui/cli/src/editor/defs.h	4
 ui/cli/src/editor/document.c	14
 ui/cli/src/editor/document.h	1
 ui/cli/src/editor/document_store.c	38
@@ -887,7 +886,6 @@ ui/cli/src/editor/files_bring.c	8
 ui/cli/src/editor/files_fuzzy.c	10
 ui/cli/src/editor/files_hits.c	10
 ui/cli/src/editor/files_paste.c	9
-ui/cli/src/editor/files_ranked.c	4
 ui/cli/src/editor/files_read.c	7
 ui/cli/src/editor/files_search.c	20
 ui/cli/src/editor/files_search_hits.c	8
@@ -902,7 +900,6 @@ ui/cli/src/editor/highlight.h	31
 ui/cli/src/editor/highlight_internal.h	16
 ui/cli/src/editor/highlight_line.c	37
 ui/cli/src/editor/highlight_store.c	1
-ui/cli/src/editor/history.c	4
 ui/cli/src/editor/history.h	8
 ui/cli/src/editor/latex.h	15
 ui/cli/src/editor/latex_internal.h	10
@@ -915,14 +912,10 @@ ui/cli/src/editor/vim_commands.c	6
 ui/cli/src/editor/vim_internal.h	29
 ui/cli/src/editor/vim_motions.c	1
 ui/cli/src/editor/watch_internal.h	10
-ui/cli/src/editor/watch_read.c	4
-ui/cli/src/machine/cores.c	4
-ui/cli/src/machine/file_cell.c	5
 ui/cli/src/machine/host.c	7
 ui/cli/src/machine/install.c	10
 ui/cli/src/machine/install.h	8
 ui/cli/src/machine/net.c	7
-ui/cli/src/machine/raised.h	5
 ui/cli/src/machine/reach.c	42
 ui/cli/src/machine/reach.h	5
 ui/cli/src/machine/report.c	13
@@ -936,7 +929,6 @@ ui/cli/src/machine/settings_layers.c	8
 ui/cli/src/machine/settings_sync.c	6
 ui/cli/src/machine/settings_sync_import.c	9
 ui/cli/src/machine/settings_sync_internal.h	11
-ui/cli/src/machine/settings_sync_undo.c	4
 ui/cli/src/machine/state.c	7
 ui/cli/src/machine/state.h	16
 ui/cli/src/machine/state_internal.h	8
@@ -945,7 +937,6 @@ ui/cli/src/machine/trust.c	6
 ui/cli/src/machine/trust.h	22
 ui/cli/src/notebooks/jupyter.c	16
 ui/cli/src/notebooks/jupyter.h	23
-ui/cli/src/notebooks/jupyter_folders.c	4
 ui/cli/src/notebooks/jupyter_internal.h	28
 ui/cli/src/notebooks/jupyter_readers.c	6
 ui/cli/src/notebooks/jupyter_requests.c	5
@@ -967,7 +958,6 @@ ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate.c	6
 ui/cli/src/plugins/validate.h	16
 ui/cli/src/plugins/validate_axioms.c	5
-ui/cli/src/plugins/validate_code.c	5
 ui/cli/src/plugins/validate_internal.h	19
 ui/cli/src/plugins/validate_messages.c	6
 ui/cli/src/plugins/validate_report.c	4

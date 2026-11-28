@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// watch_read.c: the tree read every two seconds where the system does not report its changes: listed again, each file
-// that came or went reported, each file's stamp and git's index and HEAD set against the last reading
+// watch_read.c: the tree read every two seconds where the system does not report its changes. The call lists it again,
+// and reports each file that came or went. It sets each file's stamp, and git's index and HEAD, against the last
+// reading
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -9,7 +10,7 @@
 #include "files_internal.h"
 #include "watch_internal.h"
 
-// how often the tree is read, and the slices the wait between readings is taken in, in milliseconds
+// how often the call reads the tree, and the slices that the wait between readings goes in, in milliseconds
 #define CLI_WATCH_POLL_EVERY 2000u
 #define CLI_WATCH_SLICE 50u
 
@@ -23,7 +24,7 @@ typedef struct
     CliWatchChangeFn emit;
     void *context;
 } WatchReadCtx;
-// git's index and HEAD read, each that moved passed to `emit` where it is given
+// git's index and HEAD read, with each one that moved passed to `emit` where the caller gives it
 EMBED_INLINE void cli_git_stamp(const WatchReadCtx *args)
 {
     const char *root = args->root;

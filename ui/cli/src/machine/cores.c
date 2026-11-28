@@ -7,11 +7,11 @@
 #include "settings.h"
 #include "state.h"
 
-// the cores reserved, 0 before anything has given them, under the lock
+// the reserved cores, 0 before anything gave them, under the lock
 static unsigned int s_reserved;
 
-// What the cores reserved are read from, a cell taken as they are first read and given back as they are reserved: the
-// reader's chain, an empty chain for a tree, and the layers of the two
+// What the reserved cores come from, in a cell taken as the call first reads them and given back as it reserves them.
+// That is the reader's chain, an empty chain for a tree, and the layers of the two
 typedef struct
 {
     CliChain reader;

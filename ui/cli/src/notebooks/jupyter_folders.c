@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// jupyter_folders.c: where Jupyter's kernels are looked for: the Pythons a notebook can run on, whether each contains
-// ipykernel, and the folders Jupyter stores its data in, in the order it reads them
+// jupyter_folders.c: where the call looks for Jupyter's kernels. That is the Pythons that a notebook can run on, and
+// whether each contains ipykernel. Also the folders that Jupyter stores its data in, in the order that it reads them
 #include "../command_line/callback_cfg.h"
 #include "../programs/executables.h"
 #include "../text/text.h"
@@ -18,7 +18,7 @@ typedef struct
     const char *end;
 } JupyterFoldersCtx;
 
-// `name` joined under `folder` into the listing's next folder, where one is left: the count after
+// `name` joined under `folder` into the listing's next folder, where one is free. The count after
 EMBED_INLINE unsigned int jupyter_folder_append(const JupyterFoldersCtx *args)
 {
     if (args->count >= CLI_KERNEL_FOLDERS)
@@ -36,7 +36,7 @@ unsigned int cli_kernel_folder_append(const CliJupyterSystemCtx *args)
                       .folder = args->folder, .name = args->name);
 }
 
-// the path list's entry from `name` up to `end` into the listing's next folder, where one is left: the count after
+// the path list's entry from `name` up to `end`, into the listing's next folder, where one is free. The count after
 EMBED_INLINE unsigned int jupyter_entry_append(const JupyterFoldersCtx *args)
 {
     if (args->count >= CLI_KERNEL_FOLDERS)
