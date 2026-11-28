@@ -1117,10 +1117,9 @@ ui/cli/src/editor/bridge.h	7
 ui/cli/src/editor/defs.c	3
 ui/cli/src/editor/defs.h	4
 ui/cli/src/editor/document.c	14
-ui/cli/src/editor/document.h	41
+ui/cli/src/editor/document.h	1
 ui/cli/src/editor/document_changes.c	3
 ui/cli/src/editor/document_changes.h	2
-ui/cli/src/editor/document_internal.h	45
 ui/cli/src/editor/document_store.c	38
 ui/cli/src/editor/editorconfig.c	11
 ui/cli/src/editor/editorconfig.h	3

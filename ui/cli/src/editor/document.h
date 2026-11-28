@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // document.h: the texts open in the editors of the window, each a list of lines of UTF-16 units. A text splits at each
-// "\n", with a "\r" before it taken off. A view writes each change that it makes to a text into the store as it makes
-// it, as the edits of its document (view.c). A text stored here goes once its holder lets it go.
+// "\n", with a "\r" before it taken off. A view writes each change to a text into the store as it makes it, as the
+// edits of its document (view.c). A text stored here goes once its holder lets it go.
 //
 // Find runs here, for every search of the find bar of a view. For text sought as it is, with case, or without case
 // where it is ASCII, the sift reads the lines of the text joined. It reads in one pass, a block of units at a time, and
@@ -184,16 +184,18 @@ int cli_diff_line_changes(const CliDocumentOutThenCfg *args);
 // the matches that find gives for the text under `key` (document_store.c)
 int cli_document_find(const CliDocumentOutNeedleCfg *args);
 
-// the max lines above a run of lines not colored that are colored with it from root, where the line above it ends in
-// no state known
+// the most lines above a run of lines with no colors that the walk colors with the run, from root. It does so where the
+// line above the run ends in no known state
 #define CLI_DOC_PREFIX 300u
 
-// what is called, on the walk's thread, as a branch's colors or folds are worked out: nothing is passed over, the
-// lines' runs are in the branch for whoever reads them
+// what the walk calls on its thread after a step that passes on the colors or folds of lines that a view reads. The
+// call takes no argument: the runs of the lines are in the branch for the reader. cli_document_colored_wake calls it
+// too
 typedef void (*CliDocColored)(void);
-// A read of the names the tokens of the text under `key` take: the names table of its grammar, which the grammar
-// store owns (highlight.h). The empty name is first, and a run's name is a place among them. `name` is a place,
-// `text` a name looked up, `out` the line a name is put after, and `serial` the serial the table was built at
+// A read of the names that the tokens of the text under `key` take. That is the names table of its grammar, which the
+// grammar store owns (highlight.h). The empty name is first, and the name of a run is a place among them. `name` is a
+// place, `text` a name to find, and `out` the line that a name goes after. `serial` takes the serial of the table at
+// its build
 typedef struct
 {
     const char *key;
@@ -202,26 +204,28 @@ typedef struct
     VerbaLinea *out;
     unsigned int *serial;
 } CliDocumentNamesCfg;
-// how many names the text's tokens take, the table's serial written into `serial` where that is not NULL: 0 where no
-// text is stored under `key` (document_branch.c)
+// how many names the tokens of the text take. The call writes the serial of the table into `serial` where that is not
+// NULL. The return is 0 where the store holds no text under `key` (document_branch.c)
 unsigned int cli_document_names_count(const CliDocumentNamesCfg *args);
-// the name at `name` put after `out`: 1, or 0 where no text is stored under `key` or no name is at `name`
+// the name at `name`, put after `out`: 1, or 0 where the store holds no text under `key` or no name is at `name`
 // (document_branch.c)
 int cli_document_name_read(const CliDocumentNamesCfg *args);
-// the place of the name `text`: the count of names where none is, and 0 where no text is stored under `key`
-// (document_branch.c)
+// the place of the name `text`: the count of names where no name is `text`, and 0 where the store holds no text under
+// `key` (document_branch.c)
 unsigned int cli_document_name_place(const CliDocumentNamesCfg *args);
-// the colors worked out from here on passed to `colored`, NULL for nowhere, and walked out by a thread of their own
-// where `threaded` is 1; the text stored under `key` colored by the grammar stored under `grammar`, empty for none,
-// every line of it not colored yet and the walk woken, the names its grammar's tokens take passed on by the caller
-// where `named` is 1, else with the colors passed on first: 1, or 0 where no text is stored under `key`; and every
-// text's walk taken to its end on the calling thread (document_branch.c)
+// the colors that the walk works out from now on, passed to `colored`, or to nowhere where it is NULL. Where `threaded`
+// is 1, walkers on threads of their own walk them out (document_branch.c)
 void cli_document_colors_to(const CliDocumentColoredCfg *args);
+// the grammar under `grammar` set to color the text under `key`, or no grammar where `grammar` is empty. The call takes
+// the colors off every line of the text and wakes the walk. The return is 1, or 0 where the store holds no text under
+// `key` (document_branch.c)
 int cli_document_colored_by(const CliDocumentKeyGrammarCfg *args);
+// the walk of every text, taken to its end on the thread of the caller (document_branch.c)
 void cli_document_walk(void);
-// the walk's telemetry turned on: a line to the error stream a step, the text's key, the lines colored and the origin;
-// and turned off (document_branch.c)
+// the telemetry of the walk turned on. Each step writes to the error stream a line with the key of the text, the lines
+// that it colored and the origin (document_branch.c)
 void cli_document_telemetry_on(void);
+// the telemetry of the walk turned off (document_branch.c)
 void cli_document_telemetry_off(void);
 // how many walkers walk the texts' colors out on threads of their own now (document_branch.c)
 unsigned int cli_document_walkers(void);
@@ -230,29 +234,32 @@ unsigned int cli_document_walkers(void);
 // where the walk has not colored the line, and empty where it does not fit. Returns 1, or 0 where `key` holds no text
 // or `out` cannot hold the lines (document_branch.c)
 int cli_document_lines_read(const CliDocumentKeyCfg *args);
-// the same lines read into a cell of the document module for this call alone and given to `each` with `context`, and
-// the state written as above. The cell goes back before the call returns: 1, or 0 where no text is stored under `key`
-// or the cells cannot meet the lines (document_branch.c)
+// the same lines, read into a cell of the document module for this call alone and given to `each` with `context`. The
+// call writes the state as above. The cell goes back before the call returns. The return is 1, or 0 where the store
+// holds no text under `key` or the cells cannot meet the lines (document_branch.c)
 int cli_document_lines_each(const CliDocumentKeyCfg *args);
-// the lines of the text under `key` read for it, from `*low` to before `*high`: a paged text's those the page holds,
-// and every line of any other: 1, or 0 where no text is stored under `key` (document_branch.c)
+// the lines of the text under `key` that the walk colors, from `*low` to before `*high`. For a paged text, those are
+// the lines that the view mirrors, and for any other text every line. The return is 1, or 0 where the store holds no
+// text under `key` (document_branch.c)
 int cli_document_bounds(const CliDocumentKeyLowCfg *args);
 // The text read whole under `key` goes to `each` with `context` as UTF-8, its lines joined by "\n" and a NUL after the
 // last. The text sits in a cell of the document module for this call alone, and the cell goes back before the call
 // returns. Returns 1, or 0 where `key` holds no text read whole or the cells cannot meet it (document_branch.c)
 int cli_document_text_each(const CliDocumentKeyCfg *args);
-// the text read whole stored under `key` put into `out` as its file had it, a line at a time, its characters as the
-// file was read and each line but the last ended as the text's lines were read, by a newline or a carriage return and a
-// newline; `out` passes its bytes on as it fills, as the file writer's line does: 1, or 0 with the reason written where
-// no text read whole is stored under `key` or `out` refused its bytes (document_branch.c)
+// the text read whole under `key`, put into `out` a line at a time, with its characters as the file had them. Each line
+// but the last ends as in the file: with a newline, or with a carriage return and a newline. `out` passes its bytes on
+// as it fills, as the line of the file writer does. The return is 1. It is 0 with the reason in `err_msg` where the
+// store holds no text read whole under `key`, or where `out` refuses its bytes (document_branch.c)
 int cli_document_file_put(const CliDocumentOutCfg *args);
-// the lines from `from` to before `to` of the branch under `key` the page's mirror, those about its view: those it did
-// not mirror before passed on with the runs the walk saved for them, and colored again where they save none, and lines
-// outside them colored with no runs passed on: 1, or 0 where no text is stored under `key`. A text stored passes every
-// line's runs on until the page names the lines it mirrors (document_branch.c)
+// the lines from `from` to before `to` of the branch under `key`, now the lines that the view mirrors: those about the
+// view. The call passes on a line that the view did not mirror before with the runs that the walk saved for it. The
+// walk colors it again where it saves none. The walk colors the lines outside them and passes on no runs for them. The
+// return is 1, or 0 where the store holds no text under `key`. A text passes on the runs of every line until the view
+// names the lines that it mirrors (document_branch.c)
 int cli_document_cache(const CliDocumentKeyFromCfg *args);
-// the `count` lines at `number`, in order, of the text under `key` walked where they save no runs yet, and the lines a
-// mirrored view shows recorded where `mirrored` is 1: 1, or 0 where no text is stored under the key (document_branch.c)
+// the `count` lines at `number`, in order, of the text under `key`, walked where they save no runs yet. Where
+// `mirrored` is 1, the call records the lines that a mirrored view shows. The return is 1, or 0 where the store holds
+// no text under the key (document_branch.c)
 typedef struct
 {
     const char *key;
@@ -273,7 +280,7 @@ typedef struct
     unsigned int *column;
     unsigned int *name;
 } CliDocumentLineRunCfg;
-// how many runs the line saves: 0 where it saves none or no text is stored under `key` (document_branch.c)
+// how many runs the line saves: 0 where it saves none or the store holds no text under `key` (document_branch.c)
 unsigned int cli_document_line_runs(const CliDocumentLineRunCfg *args);
 // the run `run`'s column and name written where each is not NULL: 1, or 0 where the line saves no run `run`
 // (document_branch.c)
@@ -324,10 +331,10 @@ const CarcerMovableEntry *cli_document_map_alloc(const CliDocumentMapCfg *args);
 // `map` goes back, and a new cell of `owner` takes its place with half the bytes again as room. The new bytes go into
 // `capacity`. Returns the cell, or NULL where the cells cannot meet it
 const CarcerMovableEntry *cli_document_map_cell(const CliDocumentMapCfg *args);
-// the runs the walk has saved on the lines from `first` to `last` of the text under `key` read for the names among
-// them, each of two units or more once, the one `cursor` is in or at the end of left out. Each name goes to `each`
-// with `context` as UTF-8 before the call returns. The list lives in the document module for this call alone. A paged
-// text holds no units here and gives none
+// the runs that the walk saved on the lines from `first` to `last` of the text under `key`, read for the names among
+// them. The call takes each name of two units or more once, and leaves out the name that `cursor` is in or at the end
+// of. Each name goes to `each` with `context` as UTF-8 before the call returns. The list lives in the document module
+// for this call alone. A paged text holds no units here and gives none
 typedef struct
 {
     const char *key;
@@ -338,27 +345,32 @@ typedef struct
     void *context;
 } CliDocumentWordsCfg;
 void cli_document_words_each(const CliDocumentWordsCfg *args);
-// the lines that open the regions the line `line` of the text under `key` is inside, read off its lines' regions
-// as they were colored, outermost first, into `opener`, `max` at max, the innermost saved where more are open:
-// how many, 0 where no text is stored under `key`; and the folds of the text under `key`, as the walk passes them on,
-// each passed to `each` with its first line, the last line it hides and whether it shows the line it closes on after
-// what it hides, in the order of their first lines, a paged text's those of the lines the page mirrors alone and none
-// where the cells cannot meet the capacity they are found in: 1, or 0 where no text is stored under `key`
+// the lines that open the regions that the line `line` of the text under `key` is in. The call reads them off the
+// regions of its lines as the walk colored them. They go into `opener`, outermost first, `max` at max, and the call
+// keeps the innermost where more are open. The return is how many, or 0 where the store holds no text under `key`
 // (document_branch.c)
 unsigned int cli_document_openers(const CliDocumentKeyLineCfg *args);
-// the roles the run that holds the unit `col` of the line `line` of the text under `key` carries, as the grammar's
-// name gives them (symbols.h): 0 where no text is stored under the key, the line saves no runs, the col is before
-// its first run or the names' roles are not read yet (document_branch.c)
+// the roles of the run that holds the unit `col` of the line `line` of the text under `key`. The name of the run in the
+// grammar gives them (symbols.h). The return is 0 where the store holds no text under the key, or the line saves no
+// runs, or `col` is before its first run. Roles of the names that wait for a read give the same return
+// (document_branch.c)
 unsigned int cli_document_run_roles(const CliDocumentKeyLineCfg *args);
 typedef void (*CliFoldEach)(const CliFoldEachCfg *args);
+// the folds of the text under `key`, as the walk passes them on. Each goes to `each` with its first line and the last
+// line it hides. It also tells whether the fold shows the line it closes on after what it hides. They go in the order
+// of their first lines, and for a paged text they are those of the lines that the view mirrors alone. There are none
+// where the cells cannot meet the capacity that the call finds them in. The return is 1, or 0 where the store holds no
+// text under `key` (document_branch.c)
 int cli_document_folds_each(const CliDocumentContextCfg *args);
 
-// the paged text stored in the pages under `key` a branch here to color under the same key, its lines read through the
-// pages, none colored, the lines from `from` to before `to` the page's mirror: 1, or 0 where no paged text
-// is stored under `key` or the cells cannot meet its lines' states; and the page's changes written to the paged text
-// under `key` as cli_pages_edit writes them, its shape written, the states of the lines each edit leaves carried with
-// them and the lines it writes not colored, the walk woken: 1, or 0 with why given (document_store.c)
+// a branch here under `key` to color the paged text that the pages hold under the same key. The branch reads its lines
+// through the pages, and none of them has colors yet. The lines from `from` to before `to` are the lines that the view
+// mirrors. The return is 1, or 0 where the pages hold no paged text under `key` or the cells cannot meet the states of
+// its lines (document_store.c)
 int cli_document_page(const CliDocumentKeyFromCfg *args);
+// the changes of the view, written to the paged text under `key` as cli_pages_edit writes them, and its shape written.
+// The edits carry the states of the lines they leave, and the lines they write have no colors. The call wakes the walk.
+// The return is 1, or 0 with the reason in `err_msg` (document_store.c)
 int cli_document_paged_edit(const CliDocumentOutCfg *args);
 
 struct CliDocumentKeyCfg
