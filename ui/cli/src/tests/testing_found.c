@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// testing_found.c: a tree's tests found. A file's tests are read off the declarations its grammar plugin's walk names:
-// a class's body is the lines after its own indented deeper than it, blank lines among them, and a function in a
-// class's body is a method of it where no function of the class contains it; a function outside every class is a
-// test where no function contains it. The tree's Python files are its files named as the rules name a test file,
-// outside the folders not searched and inside the rules' folders where they name any, in the order of their paths;
-// its Rust tests follow them
+// testing_found.c: a tree's tests found. The call reads a file's tests off the declarations that its grammar plugin's
+// walk names. A class's body is the lines after its own that have a deeper indent than it, with blank lines among them.
+// A function in a class's body is a method of it where no function of the class contains it. A function outside every
+// class is a test where no function contains it.
+//
+// The tree's Python files are its files with names as the rules name a test file. They are outside the folders that the
+// call does not search, and inside the rules' folders where they name any. They go in the order of their paths. Its
+// Rust tests follow them
 #include "../code/symbols_internal.h"
 #include "../command_line/pool.h"
 #include "../editor/files.h"

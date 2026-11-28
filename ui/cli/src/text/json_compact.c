@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// json_compact.c: JSON read and written again as serde_json writes a Value it read, with no tree: on one line, each
-// string as serde_json escapes it, each number as the integer or the float serde_json reads it as
+// json_compact.c: JSON read and written again as serde_json writes a Value that it read, with no tree. It goes on one
+// line, each string as serde_json escapes it. Each number is the integer or the float that serde_json reads it as
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "json_tree.h"
 #include "text.h"
@@ -175,7 +175,7 @@ static int cli_compact_string(const JsonCompactCtx *args)
         }
         if ((code >= 0xD800u) && (code <= 0xDBFFu))
         {
-            // a leading surrogate is whole only with a trailing one escaped after it
+            // a high surrogate is whole only with a low one escaped after it
             const unsigned int trail =
                 ((args->read->at + 1ULL < args->read->size) && (args->read->text[args->read->at] == '\\') &&
                  (args->read->text[args->read->at + 1ULL] == 'u'))
@@ -209,8 +209,8 @@ EMBED_INLINE unsigned long long cli_compact_digits(const JsonCompactCtx *args)
     return count;
 }
 
-// a number written again as serde_json reads it: an integer that fits 64 bits as that integer, -0 and any other as
-// a float: 1, or 0 where it is not a JSON number or its float is out of range
+// a number written again as serde_json reads it. An integer that fits 64 bits goes as that integer, and -0 and any
+// other as a float. 1, or 0 where it is not a JSON number or its float is out of range
 EMBED_INLINE int cli_compact_number(const JsonCompactCtx *args)
 {
     VerbaLinea *out = args->out;

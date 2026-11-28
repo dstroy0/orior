@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// change_peek.c: the change peek positioned under the change's line as the editor draws it, its head with the sentence
-// over the change and the controls from the right, its rows the change's lines as the store answers them; the box and
-// the controls positioned are for the press that follows. The peek retains the key and the place of the change
-// displayed and when it was displayed; every read of the change itself is one pass of the store's diff
+// change_peek.c: the change peek, laid out under the change's line as the editor draws it. Its head has the sentence
+// over the change, and the controls from the right. Its rows are the change's lines as the store answers them. The box
+// and the controls are for the press that follows.
+//
+// The peek keeps the key and the place of the displayed change, and when the call displayed it. Every read of the
+// change itself is one pass of the store's diff
 #include "change_peek.h"
 
 #include "../../../includes/window/frame.h"

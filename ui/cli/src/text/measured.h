@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// measured.h: a line that measures what is written into it, storing none of it (measured.c)
+// measured.h: a line that measures the text that goes into it, and stores none of it (measured.c)
 #ifndef MEASURED_H
 #define MEASURED_H
 #include "../command_line/cli_internal.h"
@@ -9,9 +9,9 @@
 typedef struct CliMeasuredPieceCfg CliMeasuredPieceCfg;
 typedef struct CliMeasuredCfg CliMeasuredCfg;
 
-// `line` made over `piece`, sized for `piece_size`, a line whose pieces are let go as it fills; and the bytes
-// written into it so far
+// `line` made over `piece`, sized for `piece_size`, a line that lets its pieces go as it fills
 void cli_measure_begin(const CliMeasuredPieceCfg *args);
+// the bytes written into it so far
 unsigned long long cli_measure(const CliMeasuredCfg *args);
 
 struct CliMeasuredPieceCfg

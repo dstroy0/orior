@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// comms.c: the Comms pane in the panel at the work's foot: its head's four choices, the Channels view's count and
-// Read Again, and its rows as the CLI lists them, each drawn from the CLI's texts and numbers; the Requests view's
-// head, rows and presses passed to its table
+// comms.c: the Comms pane in the panel at the work's foot. That is its head's four choices, and the Channels view's
+// count and Read Again. Also its rows as the CLI lists them, each drawn from the CLI's texts and numbers. Last, the
+// Requests view's head and rows, with the presses passed to its table
 #include "comms.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
@@ -172,9 +172,9 @@ static void comms_action(const GuiPaneCfg *args)
     }
 }
 
-// a part's or a channel's row: its dot, in the error's color where it refused a message and in signal where it did
-// not, its name, its status quieter and its detail quieter still; a group's, its name and its count quieter; and a
-// message's, one guide in, its sender quieter and its body
+// a part's or a channel's row: its dot, in the error's color where it refused a message and in signal where it did not.
+// Also its name, its status in a quieter color, and its detail quieter still. A group's row has its name and its count,
+// quieter. A message's row is one guide in, with its sender quieter, and its body
 static void comms_row_draw(const GuiPaneCfg *args)
 {
     if (EMBED_CALL(comms_view, CommsPartCtx, .pane = args) == CLI_COMMS_VIEW_REQUESTS)
@@ -238,8 +238,8 @@ static int comms_current(const GuiPaneCfg *args)
                : GUI_PANE_NONE;
 }
 
-// a channel's row pressed opens its stored messages under it or closes them; a part's does nothing; the Requests
-// view's rows are its own; nothing opens a file
+// a press on a channel's row opens its stored messages under it, or closes them. A press on a part's row does nothing.
+// The Requests view's rows are its own. Nothing opens a file
 static int comms_press(const GuiPaneCfg *args)
 {
     if (EMBED_CALL(comms_view, CommsPartCtx, .pane = args) == CLI_COMMS_VIEW_REQUESTS)

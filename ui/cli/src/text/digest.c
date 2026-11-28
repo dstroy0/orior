@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// digest.c: SHA-256 as FIPS 180-4 sets it out, taken over pieces as they come; its HMAC as RFC 2104 and PBKDF2 as
-// RFC 8018 set them out; SHA-1 as FIPS 180-4 and MD5 as RFC 1321 set them out, each over the bytes whole with their
-// padding written block by block and no copy of the bytes made
+// digest.c: SHA-256 as FIPS 180-4 sets it out, taken over pieces as they come. Also its HMAC as RFC 2104 sets it out,
+// and PBKDF2 as RFC 8018 does. Then SHA-1 as FIPS 180-4 and MD5 as RFC 1321 set them out, each over the bytes whole.
+// Their padding goes block by block, with no copy of the bytes
 #include "digest.h"
 
 static const unsigned int s_round[64] = {
@@ -110,7 +110,7 @@ void cli_sha256_alloc(const CliDigestShaCfg *args)
 {
     const unsigned char *const from = (const unsigned char *)args->bytes;
     args->sha->total += args->size;
-    // the bytes copied into the block as far as its end at each step, and a block filled is taken into the state
+    // the bytes copied into the block as far as its end at each step, and a filled block taken into the state
     unsigned long long at = 0ULL;
     while (at < args->size)
     {
@@ -250,8 +250,8 @@ void cli_pbkdf2_sha256(const CliDigestPasswordCfg *args)
     }
 }
 
-// the padded message's block `index` of the `size` bytes at `bytes`: the bytes, the 0x80, zeros, and the length in
-// bits, big-endian for SHA-1 and little for MD5, written into `block`
+// the padded message's block `index` of the `size` bytes at `bytes`, written into `block`. That is the bytes, the 0x80,
+// zeros, and the length in bits, big-endian for SHA-1 and little for MD5
 EMBED_INLINE void cli_padded_block(const DigestCtx *args)
 {
     const unsigned long long bits = args->size_u64 * 8ULL;

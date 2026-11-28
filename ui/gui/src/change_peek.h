@@ -1,12 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// change_peek.h: the change peek over the editor, under the lines of the change it shows, above them where the editor's
-// foot cannot fit it: a head with the sentence `Change i of n` and its controls, revert, the change before, the change
-// after and close, from the right; and under it a row a line of the change, the lines the last commit had with a minus
-// sign in the first mark's color, then the lines now with a plus sign in the second's, in the code face. The peek
-// retains the place of the change it shows and the key it shows it on; the change itself is asked of the store's diff
-// (editor/document_changes.h) each time. The box and the controls are where they were last drawn, which a press reads
-// (change_peek.c)
+// change_peek.h: the change peek over the editor, under the lines of the change that it shows. It goes above them where
+// the editor's foot cannot fit it. It has a head with the sentence `Change i of n` and its controls from the right:
+// revert, the change before, the change after, and close. Under the head is a row for each line of the change, in the
+// code face. The last commit's lines come first, with a minus sign in the first mark's color. Then come the
+// lines now, with a plus sign in the second's.
+//
+// The peek keeps the place of the change that it shows, and the key that it shows it on. The call asks the store's diff
+// (editor/document_changes.h) for the change itself each time. The box and the controls are where the part last drew
+// them, which a press reads (change_peek.c)
 #ifndef GUI_WINDOW_CHANGE_PEEK_H
 #define GUI_WINDOW_CHANGE_PEEK_H
 #include "../../../includes/window/glyphs.h"

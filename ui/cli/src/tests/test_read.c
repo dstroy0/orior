@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_read.c: what a process of a run writes: its output read line by line as it comes, each line stored in its output
-// file, and its errors read whole into its errors file on a thread of their own
+// test_read.c: what a process of a run writes. The call reads its output line by line as it comes, and stores each line
+// in its output file. It reads its errors whole into its errors file, on a thread of their own
 #include "../command_line/pool.h"
 #include "test_runs_internal.h"
 
@@ -13,7 +13,7 @@ typedef struct
     int *fresh_pointer;
 } TestReadCtx;
 
-// the output read and not yet written added to the process's output file, which is made anew with the first
+// the output read and not yet written, added to the process's output file. The first write makes the file anew
 EMBED_INLINE void read_batch_write(const TestReadCtx *args)
 {
     int fresh = args->fresh;
@@ -65,7 +65,7 @@ void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
         unsigned long long at = 0ULL;
         while ((at < count) && !stopped)
         {
-            // a line longer than the capacity is passed on in pieces of the capacity's length
+            // the call passes on a line longer than the capacity in pieces of the capacity's length
             const int ends = (piece[at] == '\n') || (worker->line_size == sizeof(worker->line));
             stopped = ends ? cli_test_stop() : stopped;
             if (ends && !stopped)

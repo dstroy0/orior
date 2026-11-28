@@ -1,14 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_jobs.c: the servers' work done off the thread that requests it: a server stopped, a file checked by a
-// checker or by orior's own reading, the tree checked whole, and the tree read. The jobs wait on one ticket ring of
-// embedded_types': a dispatcher writes the job's bytes into a movable cell of their size, takes a ticket, waits for
-// its slot's room, grants the slot and pushes the cell's token under the ticket; the workers take tickets in turn, and
-// each waits for its ticket's push, pops the token, reads the job into a cell of its own call, runs it, gives both
-// cells back and releases the slot. So the jobs
-// run in the order the dispatchers took their tickets, the ring's proofs hold each slot to one pop, and no take
-// contends with another dispatcher's claim. The workers start as the first jobs come; a dispatcher whose slot still
-// holds the ticket a lap back waits for its release
+// servers_jobs.c: the servers' work done off the thread that requests it. That is a server stopped, a file checked by a
+// checker or by orior's own reading, the tree checked whole, and the tree read.
+//
+// The jobs wait on one ticket ring of embedded_types'. A dispatcher writes the job's bytes into a movable cell of their
+// size, and takes a ticket. It waits for its slot's room, grants the slot, and pushes the cell's token under the
+// ticket. The workers take tickets in turn. Each waits for its ticket's push, pops the token, and reads the job into a
+// cell of its own call. Then it runs the job, gives both cells back, and releases the slot.
+//
+// Thus the jobs run in the order that the dispatchers took their tickets. The ring's proofs hold each slot to one pop,
+// and no take contends with another dispatcher's claim. The workers start as the first jobs come. A dispatcher whose
+// slot still holds the ticket a lap back waits for its release
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "servers_internal.h"
