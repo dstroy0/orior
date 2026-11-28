@@ -23,12 +23,11 @@
 
 #include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
-#include <cuda_runtime.h>
-
-#include "embed_types.h"
 
 namespace
 {
@@ -1347,7 +1346,8 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), "  standard deviations here if it is real.\n");
 
     unsigned long long *device_matrix = nullptr;
-    cudaMalloc((void **)&device_matrix, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+    (void)platform_device_room_taken((size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long),
+                                     platform_place_g_program_owner, 1, (void **)&device_matrix);
     // static for its size, and cleared here as a vector clears each element
     static unsigned long long matrix[(size_t)INPUT_BITS * OUTPUT_BITS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = matrix, .bytes = sizeof(matrix), .val = 0);
@@ -1389,13 +1389,15 @@ int program_main(int argc, char **argv)
 
         const size_t plane = (size_t)INPUT_BITS * OUTPUT_BITS;
         unsigned long long *device_pair = nullptr;
-        cudaMalloc((void **)&device_pair, 2u * plane * sizeof(unsigned long long));
+        (void)platform_device_room_taken(2u * plane * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_pair);
         // static for its size, and cleared here as a vector clears each element
         static unsigned long long both[2u * plane];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = both, .bytes = sizeof(both), .val = 0);
 
         unsigned long long *device_counts = nullptr;
-        cudaMalloc((void **)&device_counts, sizeof(unsigned long long));
+        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_counts);
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_put_right(platform_line_out(), "round", 6u);
@@ -1429,17 +1431,17 @@ int program_main(int argc, char **argv)
             const embed_u64 seed = 353535001ull + ((embed_u64)at_round * 1000003ull);
 
             unsigned long long ones = 0ull;
-            cudaMemset(device_counts, 0, sizeof(unsigned long long));
+            (void)platform_device_filled(device_counts, (unsigned char)(0), sizeof(unsigned long long));
             count_gate<<<256, 256>>>(trials, seed, GATE_AT, GATE_BIT, device_counts);
-            cudaDeviceSynchronize();
-            cudaMemcpy(&ones, device_counts, sizeof(unsigned long long), cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(&ones, device_counts, sizeof(unsigned long long));
             const double high = (double)ones;
             const double low = (double)trials - high;
 
-            cudaMemset(device_pair, 0, 2u * plane * sizeof(unsigned long long));
+            (void)platform_device_filled(device_pair, (unsigned char)(0), 2u * plane * sizeof(unsigned long long));
             fill_conditional_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, GATE_AT, GATE_BIT, device_pair);
-            cudaDeviceSynchronize();
-            cudaMemcpy(both, device_pair, 2u * plane * sizeof(unsigned long long), cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(both, device_pair, 2u * plane * sizeof(unsigned long long));
 
             // Each half folded onto the residues, then the halves subtracted. Anything that the two regimes share
             // cancels, and that is the intent: the common mode goes with it.
@@ -1504,9 +1506,9 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        cudaFree(device_pair);
-        cudaFree(device_counts);
-        cudaFree(device_matrix);
+        platform_device_given(device_pair, platform_place_g_program_owner);
+        platform_device_given(device_counts, platform_place_g_program_owner);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(), "\n  The largest of 32 residue classes peaks near ");
         mmgr_line_fixed(platform_line_out(), (double)(arith_root(2.0 * arith_log(32.0))), 2u, 0u, EMBED_FALSE);
@@ -1560,7 +1562,8 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), " pairs.\n");
 
         unsigned long long *device_best = nullptr;
-        cudaMalloc((void **)&device_best, sizeof(unsigned long long));
+        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_best);
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_put_right(platform_line_out(), "round", 6u);
@@ -1596,17 +1599,17 @@ int program_main(int argc, char **argv)
         {
             const unsigned long long empty = ~0ull;
 
-            cudaMemcpy(device_best, &empty, sizeof(unsigned long long), cudaMemcpyHostToDevice);
+            (void)platform_device_crossed_into(device_best, &empty, sizeof(unsigned long long));
             sweep_linear_weight<<<256, 256>>>(at_round, 0u, SINGLES, device_best);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
             unsigned long long one_best = 0ull;
-            cudaMemcpy(&one_best, device_best, sizeof(unsigned long long), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(&one_best, device_best, sizeof(unsigned long long));
 
-            cudaMemcpy(device_best, &empty, sizeof(unsigned long long), cudaMemcpyHostToDevice);
+            (void)platform_device_crossed_into(device_best, &empty, sizeof(unsigned long long));
             sweep_linear_weight<<<1024, 256>>>(at_round, 1u, PAIRS, device_best);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
             unsigned long long two_best = 0ull;
-            cudaMemcpy(&two_best, device_best, sizeof(unsigned long long), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(&two_best, device_best, sizeof(unsigned long long));
 
             const unsigned one_weight = (unsigned)(one_best >> 40);
             const unsigned long long one_where = one_best & 0xffffffffffull;
@@ -1630,8 +1633,8 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        cudaFree(device_best);
-        cudaFree(device_matrix);
+        platform_device_given(device_best, platform_place_g_program_owner);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  A weight far below 128 is a characteristic worth having: the difference\n");
@@ -1724,7 +1727,8 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "\n");
 
         unsigned long long *device_tally = nullptr;
-        cudaMalloc((void **)&device_tally, 32u * sizeof(unsigned long long));
+        (void)platform_device_room_taken(32u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_tally);
         // static for its size, and cleared here as a vector clears each element
         static unsigned long long tally[32u];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = sizeof(tally), .val = 0);
@@ -1735,12 +1739,13 @@ int program_main(int argc, char **argv)
             // The reference, computed on the device once per depth. It is linear, and the base message is therefore
             // irrelevant: it carries no sampling error at all.
             embed_u32 *device_reference = nullptr;
-            cudaMalloc((void **)&device_reference, 8u * sizeof(embed_u32));
+            (void)platform_device_room_taken(8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+                                             (void **)&device_reference);
             make_reference<<<1, 1>>>(at_round, WHERE, device_reference);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
 
             embed_u32 reference[8];
-            cudaMemcpy(reference, device_reference, 8u * sizeof(embed_u32), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(reference, device_reference, 8u * sizeof(embed_u32));
 
             unsigned reference_weight = 0u;
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
@@ -1753,12 +1758,12 @@ int program_main(int argc, char **argv)
                 }
             }
 
-            cudaMemset(device_tally, 0, 32u * sizeof(unsigned long long));
+            (void)platform_device_filled(device_tally, (unsigned char)(0), 32u * sizeof(unsigned long long));
             lock_against_reference<<<256, 256>>>(trials, 242424001ull + (at_round * 1000003ull), at_round, WHERE,
                                                  device_reference, device_tally);
-            cudaDeviceSynchronize();
-            cudaMemcpy(tally, device_tally, 32u * sizeof(unsigned long long), cudaMemcpyDeviceToHost);
-            cudaFree(device_reference);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(tally, device_tally, 32u * sizeof(unsigned long long));
+            platform_device_given(device_reference, platform_place_g_program_owner);
 
             // The tally counts agreement over the set bits of the reference only. A bit that the reference does not
             // reach carries no phase information, and would dilute the lock toward one half whatever the true rate.
@@ -1803,8 +1808,8 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        cudaFree(device_tally);
-        cudaFree(device_matrix);
+        platform_device_given(device_tally, platform_place_g_program_owner);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  A lock that stays at one rotation is a difference that keeps its linear\n");
@@ -1876,7 +1881,7 @@ int program_main(int argc, char **argv)
         if (handle == nullptr)
         {
             mmgr_line_put(platform_line_out(), "\n  could not open assay.csv\n");
-            cudaFree(device_matrix);
+            platform_device_given(device_matrix, platform_place_g_program_owner);
             return 1;
         }
         mmgr_line_put(platform_file_line(handle), "variant,residue,round,value\n");
@@ -1893,12 +1898,13 @@ int program_main(int argc, char **argv)
         {
             for (unsigned at_round = FROM; at_round <= UNTIL; at_round += 1u)
             {
-                cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 fill_sac_row<<<INPUT_BITS, 256>>>(trials, 616161001ull + ((embed_u64)at_round * 1000003ull), at_round,
                                                   device_matrix, variants[which].keep);
-                cudaDeviceSynchronize();
-                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                           cudaMemcpyDeviceToHost);
+                (void)platform_device_waited();
+                (void)platform_device_crossed_out(matrix, device_matrix,
+                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
 
@@ -1919,7 +1925,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), " done\n");
         }
         platform_file_close(handle);
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(), "\n  Written to assay.csv. Process with utils/maint/radar/radar_assay.py\n");
         return 0;
@@ -1993,12 +1999,13 @@ int program_main(int argc, char **argv)
 
         for (unsigned which = 0u; which < HOW_MANY; which += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_rotated_row<<<INPUT_BITS, 256>>>(trials, 979797001ull, AT_ROUND, tried[which].a, tried[which].b,
                                                   tried[which].c, device_matrix);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             unsigned by_residue[32];
             for (unsigned at = 0u; at < 32u; at += 1u)
@@ -2073,7 +2080,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  If the skewed residue follows the largest amount in every row, the reading\n");
@@ -2295,7 +2302,7 @@ int program_main(int argc, char **argv)
                       "  reusing work the nonce does change, which submits wrong shares instead of\n");
         mmgr_line_put(platform_line_out(), "  slow ones.\n");
 
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
         return 0;
     }
 
@@ -2327,12 +2334,13 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < HOW_MANY; which += 1u)
         {
             const unsigned at_round = LOOKS[which];
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 686868001ull + ((embed_u64)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             // Which state words receive them, and whether the input and output bit positions match within their words.
             // The model says they must, because bit k drives bit k.
@@ -2476,7 +2484,7 @@ int program_main(int argc, char **argv)
             }
         }
 
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
         mmgr_line_put(platform_line_out(),
                       "\n  The model predicts every certain cell is aligned and lands in a or e and\n");
         mmgr_line_put(platform_line_out(),
@@ -2516,7 +2524,7 @@ int program_main(int argc, char **argv)
         if (handle == nullptr)
         {
             mmgr_line_put(platform_line_out(), "\n  could not open signed.csv\n");
-            cudaFree(device_matrix);
+            platform_device_given(device_matrix, platform_place_g_program_owner);
             return 1;
         }
         mmgr_line_put(platform_file_line(handle), "type,axis,index,round,value\n");
@@ -2550,12 +2558,13 @@ int program_main(int argc, char **argv)
 
         for (unsigned at_round = 1u; at_round <= DEEPEST; at_round += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 575757001ull + ((embed_u64)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             unsigned long long never_all = 0ull;
             unsigned long long always_all = 0ull;
@@ -2666,7 +2675,7 @@ int program_main(int argc, char **argv)
         }
 
         platform_file_close(handle);
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  'det. bits' counts input bits whose every output cell is still at an\n");
@@ -2720,7 +2729,7 @@ int program_main(int argc, char **argv)
         if (handle == nullptr)
         {
             mmgr_line_put(platform_line_out(), "\n  could not open sources.csv\n");
-            cudaFree(device_matrix);
+            platform_device_given(device_matrix, platform_place_g_program_owner);
             return 1;
         }
         mmgr_line_put(platform_file_line(handle), "source,type,a,b,round,value\n");
@@ -2736,7 +2745,8 @@ int program_main(int argc, char **argv)
             for (unsigned at_round = 1u; at_round <= DEEPEST; at_round += 1u)
             {
                 const embed_u64 seed = 464646001ull + ((embed_u64)at_round * 1000003ull);
-                cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (sources[which].random)
                 {
                     fill_null_row<<<INPUT_BITS, 256>>>(trials, seed, device_matrix, 0u);
@@ -2745,9 +2755,9 @@ int program_main(int argc, char **argv)
                 {
                     fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, sources[which].keep);
                 }
-                cudaDeviceSynchronize();
-                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                           cudaMemcpyDeviceToHost);
+                (void)platform_device_waited();
+                (void)platform_device_crossed_out(matrix, device_matrix,
+                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
                 fill_deviation_field(matrix, trials, field);
 
                 fold_onto_residue(field, folded);
@@ -2806,7 +2816,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), " done\n");
         }
         platform_file_close(handle);
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  Written to sources.csv. Render with examples/00_blob_viz_tools/build_sources_view.py\n");
@@ -2868,12 +2878,13 @@ int program_main(int argc, char **argv)
         for (unsigned at_round = 1u; at_round <= DEEPEST; at_round += 1u)
         {
             const unsigned slot = at_round - 1u;
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 929292001ull + ((embed_u64)at_round * 1000003ull), at_round,
                                               device_matrix, KEEP_EVERYTHING);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
             fill_deviation_field(matrix, trials, field);
 
             fold_onto_residue(field, folded);
@@ -2926,7 +2937,7 @@ int program_main(int argc, char **argv)
             }
         }
 
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
 
         PlatformFile *const handle = platform_file_open("shadows.csv", "w");
         if (handle == nullptr)
@@ -3076,7 +3087,8 @@ int program_main(int argc, char **argv)
                 const unsigned at_round = FROM + step;
                 const embed_u64 seed = 818181001ull + ((embed_u64)at_round * 1000003ull);
 
-                cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (source == 0u)
                 {
                     // A wave of fixed amplitude that walks one residue per round. The fit must return drift 1 and decay
@@ -3087,9 +3099,9 @@ int program_main(int argc, char **argv)
                 {
                     fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, KEEP_EVERYTHING);
                 }
-                cudaDeviceSynchronize();
-                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                           cudaMemcpyDeviceToHost);
+                (void)platform_device_waited();
+                (void)platform_device_crossed_out(matrix, device_matrix,
+                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
 
@@ -3241,7 +3253,7 @@ int program_main(int argc, char **argv)
                       "  marked '-' the component was too faint to carry a phase and its drift is the\n");
         mmgr_line_put(platform_line_out(), "  argument of noise, which is uniform.\n");
 
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
         return 0;
     }
 
@@ -3327,12 +3339,13 @@ int program_main(int argc, char **argv)
 
         for (unsigned strength = 8u; strength <= FAINTEST; strength += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_wave_row<<<INPUT_BITS, 256>>>(trials, 606060001ull + (strength * 7919ull), device_matrix,
                                                WAVE_FREQUENCY, strength, 0u);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
             fill_deviation_field(matrix, trials, field);
 
             double total = 0.0;
@@ -3391,7 +3404,8 @@ int program_main(int argc, char **argv)
         for (unsigned which = 0u; which < 4u; which += 1u)
         {
             const char *label = "";
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             if (which == 0u)
             {
                 label = "harness alone";
@@ -3412,9 +3426,9 @@ int program_main(int argc, char **argv)
                 label = "SHA-256 round 64";
                 fill_sac_row<<<INPUT_BITS, 256>>>(trials, 424242001ull, 64u, device_matrix, KEEP_EVERYTHING);
             }
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
             fill_deviation_field(matrix, trials, field);
 
             mmgr_line_put(platform_line_out(), "  ");
@@ -3516,7 +3530,8 @@ int program_main(int argc, char **argv)
                 const unsigned at_round = FIRST_ROUND + step;
                 const embed_u64 seed = 515151001ull + ((embed_u64)at_round * 1000003ull);
 
-                cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (source == 0u)
                 {
                     label = "harness alone";
@@ -3535,9 +3550,9 @@ int program_main(int argc, char **argv)
                     label = "SHA-256";
                     fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, KEEP_EVERYTHING);
                 }
-                cudaDeviceSynchronize();
-                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                           cudaMemcpyDeviceToHost);
+                (void)platform_device_waited();
+                (void)platform_device_crossed_out(matrix, device_matrix,
+                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
                 fill_deviation_field(matrix, trials, field);
                 fold_onto_residue(field, folded);
 
@@ -3821,7 +3836,7 @@ int program_main(int argc, char **argv)
                       "  recovers it, the gain is real and came from the motion. If it does not, this\n");
         mmgr_line_put(platform_line_out(), "  instrument is blind and the SHA-256 line below it means nothing.\n");
 
-        cudaFree(device_matrix);
+        platform_device_given(device_matrix, platform_place_g_program_owner);
         return 0;
     }
 
@@ -3850,12 +3865,13 @@ int program_main(int argc, char **argv)
 
     for (unsigned rounds = first_round; rounds <= last_round; rounds += 1u)
     {
-        cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+        (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                     (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
         fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull + (rounds * 7919ull), rounds, device_matrix,
                                           KEEP_EVERYTHING);
-        cudaDeviceSynchronize();
-        cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                   cudaMemcpyDeviceToHost);
+        (void)platform_device_waited();
+        (void)platform_device_crossed_out(matrix, device_matrix,
+                                          (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
         // Their SAC value: whichever entry of the matrix sits furthest from one half, the strictest single number that
         // the matrix supports.
@@ -3942,11 +3958,12 @@ int program_main(int argc, char **argv)
 
         for (unsigned which = 0u; which < VARIANTS; which += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, at_round, device_matrix, masks[which]);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             double total = 0.0;
             for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
@@ -4062,11 +4079,12 @@ int program_main(int argc, char **argv)
 
             for (unsigned arm = 0u; arm < 2u; arm += 1u)
             {
-                cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, masks[arm]);
-                cudaDeviceSynchronize();
-                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                           cudaMemcpyDeviceToHost);
+                (void)platform_device_waited();
+                (void)platform_device_crossed_out(matrix, device_matrix,
+                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
                 double widest = 0.0;
                 for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
@@ -4189,11 +4207,12 @@ int program_main(int argc, char **argv)
             mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
-                cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, device_matrix, arm_mask[arm]);
-                cudaDeviceSynchronize();
-                cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                           cudaMemcpyDeviceToHost);
+                (void)platform_device_waited();
+                (void)platform_device_crossed_out(matrix, device_matrix,
+                                                  (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
                 double total = 0.0;
                 for (size_t at = 0u; at < (size_t)INPUT_BITS * OUTPUT_BITS; at += 1u)
@@ -4302,9 +4321,12 @@ int program_main(int argc, char **argv)
         embed_u32 *device_base = nullptr;
         unsigned *device_positions = nullptr;
         embed_u32 *device_folded = nullptr;
-        cudaMalloc((void **)&device_base, 16u * sizeof(embed_u32));
-        cudaMalloc((void **)&device_positions, MOST_DIMENSION * sizeof(unsigned));
-        cudaMalloc((void **)&device_folded, 8u * sizeof(embed_u32));
+        (void)platform_device_room_taken(16u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+                                         (void **)&device_base);
+        (void)platform_device_room_taken(MOST_DIMENSION * sizeof(unsigned), platform_place_g_program_owner, 1,
+                                         (void **)&device_positions);
+        (void)platform_device_room_taken(8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+                                         (void **)&device_folded);
 
         mmgr_line_put(platform_line_out(), "\n  Degree lower bound, the smallest dimension whose fold is nonzero\n");
         mmgr_line_put(platform_line_out(), "\n  ");
@@ -4356,17 +4378,17 @@ int program_main(int argc, char **argv)
                             positions[bit] = ((base_at * 37u) + (bit * 13u)) % 128u;
                         }
 
-                        cudaMemcpy(device_base, base, sizeof(base), cudaMemcpyHostToDevice);
-                        cudaMemcpy(device_positions, positions, dimension * sizeof(unsigned), cudaMemcpyHostToDevice);
-                        cudaMemset(device_folded, 0, 8u * sizeof(embed_u32));
+                        (void)platform_device_crossed_into(device_base, base, sizeof(base));
+                        (void)platform_device_crossed_into(device_positions, positions, dimension * sizeof(unsigned));
+                        (void)platform_device_filled(device_folded, (unsigned char)(0), 8u * sizeof(embed_u32));
 
                         const unsigned blocks = (unsigned)(((1ull << dimension) + 255ull) / 256ull);
                         fold_cube<<<(blocks > 0u) ? blocks : 1u, 256>>>(device_base, device_positions, dimension,
                                                                         rounds, arm_mask[arm], device_folded);
-                        cudaDeviceSynchronize();
+                        (void)platform_device_waited();
 
                         embed_u32 folded[8];
-                        cudaMemcpy(folded, device_folded, sizeof(folded), cudaMemcpyDeviceToHost);
+                        (void)platform_device_crossed_out(folded, device_folded, sizeof(folded));
                         for (unsigned slot = 0u; slot < 8u; slot += 1u)
                         {
                             any_nonzero |= (folded[slot] != 0u) ? 1 : 0;
@@ -4402,9 +4424,9 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        cudaFree(device_base);
-        cudaFree(device_positions);
-        cudaFree(device_folded);
+        platform_device_given(device_base, platform_place_g_program_owner);
+        platform_device_given(device_positions, platform_place_g_program_owner);
+        platform_device_given(device_folded, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  A no-Majority column matching the full one says Majority adds no degree\n");
@@ -4451,7 +4473,8 @@ int program_main(int argc, char **argv)
         const char *arm_name[ARMS] = {"full", "Maj only", "Choose only", "carry only", "linear"};
 
         unsigned long long *device_agree = nullptr;
-        cudaMalloc((void **)&device_agree, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+        (void)platform_device_room_taken((size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long),
+                                         platform_place_g_program_owner, 1, (void **)&device_agree);
         // static for its size, and cleared here as a vector clears each element
         static unsigned long long agree[(size_t)INPUT_BITS * OUTPUT_BITS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = agree, .bytes = sizeof(agree), .val = 0);
@@ -4479,11 +4502,12 @@ int program_main(int argc, char **argv)
             mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
             for (unsigned arm = 0u; arm < ARMS; arm += 1u)
             {
-                cudaMemset(device_agree, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_agree, (unsigned char)(0),
+                                             (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 fill_linear_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, arm_mask[arm], device_agree);
-                cudaDeviceSynchronize();
-                cudaMemcpy(agree, device_agree, (sizeof(agree) / sizeof(agree[0])) * sizeof(unsigned long long),
-                           cudaMemcpyDeviceToHost);
+                (void)platform_device_waited();
+                (void)platform_device_crossed_out(agree, device_agree,
+                                                  (sizeof(agree) / sizeof(agree[0])) * sizeof(unsigned long long));
 
                 double loudest = 0.0;
                 for (size_t at = 0u; at < (sizeof(agree) / sizeof(agree[0])); at += 1u)
@@ -4499,7 +4523,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        cudaFree(device_agree);
+        platform_device_given(device_agree, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  The linear arm should sit near 1.0, since a GF(2)-linear function's output\n");
@@ -4604,11 +4628,12 @@ int program_main(int argc, char **argv)
 
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, KEEP_EVERYTHING);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             double folded[RESIDUES];
             double counted_in[RESIDUES];
@@ -4850,11 +4875,12 @@ int program_main(int argc, char **argv)
 
         for (unsigned rounds = FIRST_SEEN; rounds <= LAST_SEEN; rounds += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, device_matrix, KEEP_EVERYTHING);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             // Magnitude instead of the signed value, because a mass distribution has no sign. The signed fold is the
             // right reading to find a ridge, and the wrong one to weigh it.
@@ -5003,11 +5029,12 @@ int program_main(int argc, char **argv)
 
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, KEEP_EVERYTHING);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             // Correlation of row i against row i+s rotated back by s, over every pair of input bits inside one word and
             // every shift. The rotation stays within the word, and does not cross the whole row, because a word
@@ -5131,15 +5158,19 @@ int program_main(int argc, char **argv)
         unsigned long long *device_agreed = nullptr;
         unsigned long long *device_compared = nullptr;
         unsigned long long *device_position = nullptr;
-        cudaMalloc((void **)&device_agreed, sizeof(unsigned long long));
-        cudaMalloc((void **)&device_compared, sizeof(unsigned long long));
-        cudaMalloc((void **)&device_position, 32u * sizeof(unsigned long long));
+        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_agreed);
+        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_compared);
+        (void)platform_device_room_taken(32u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_position);
 
         // The arm checks the inverse before it reads anything from it. Every direction figure below depends on
         // decompress_to as the inverse of compress_to. This check measures that, and assumes nothing.
         {
             unsigned long long *device_failed = nullptr;
-            cudaMalloc((void **)&device_failed, sizeof(unsigned long long));
+            (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                             (void **)&device_failed);
             mmgr_line_put(platform_line_out(),
                           "\n  Round trip, both variants, before anything is read from the inverse\n");
             mmgr_line_put(platform_line_out(), "\n  ");
@@ -5156,11 +5187,11 @@ int program_main(int argc, char **argv)
             unsigned long long any_failed = 0u;
             for (unsigned rounds = 1u; rounds <= 24u; rounds += 7u)
             {
-                cudaMemset(device_failed, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_failed, (unsigned char)(0), sizeof(unsigned long long));
                 round_trip_check<<<256, 128>>>(4096ull, 20260909ull, rounds, device_failed);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
                 unsigned long long failed = 0u;
-                cudaMemcpy(&failed, device_failed, sizeof(failed), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(&failed, device_failed, sizeof(failed));
                 any_failed += failed;
                 mmgr_line_put(platform_line_out(), "  ");
                 mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(rounds), 8u);
@@ -5168,7 +5199,7 @@ int program_main(int argc, char **argv)
                 mmgr_line_decimal_columns(platform_line_out(), (embed_u64)((unsigned long long)failed), 16u);
                 mmgr_line_put(platform_line_out(), "\n");
             }
-            cudaFree(device_failed);
+            platform_device_given(device_failed, platform_place_g_program_owner);
 
             if (any_failed != 0u)
             {
@@ -5228,16 +5259,16 @@ int program_main(int argc, char **argv)
             double above[2];
             for (int backward = 0; backward < 2; backward += 1)
             {
-                cudaMemset(device_agreed, 0, sizeof(unsigned long long));
-                cudaMemset(device_compared, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned long long));
+                (void)platform_device_filled(device_compared, (unsigned char)(0), sizeof(unsigned long long));
                 carry_free_agreement<<<2048, 128>>>(trials, 20260909ull, rounds, device_agreed, device_compared,
                                                     backward, device_position);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
 
                 unsigned long long agreed = 0u;
                 unsigned long long compared = 0u;
-                cudaMemcpy(&agreed, device_agreed, sizeof(agreed), cudaMemcpyDeviceToHost);
-                cudaMemcpy(&compared, device_compared, sizeof(compared), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(&agreed, device_agreed, sizeof(agreed));
+                (void)platform_device_crossed_out(&compared, device_compared, sizeof(compared));
                 above[backward] = (compared > 0u) ? ((((double)agreed / (double)compared) - 0.5) * 2.0) : 0.0;
             }
 
@@ -5316,17 +5347,17 @@ int program_main(int argc, char **argv)
         const unsigned halfway[2] = {11u, 6u};
         for (int backward = 0; backward < 2; backward += 1)
         {
-            cudaMemset(device_agreed, 0, sizeof(unsigned long long));
-            cudaMemset(device_compared, 0, sizeof(unsigned long long));
-            cudaMemset(device_position, 0, 32u * sizeof(unsigned long long));
+            (void)platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned long long));
+            (void)platform_device_filled(device_compared, (unsigned char)(0), sizeof(unsigned long long));
+            (void)platform_device_filled(device_position, (unsigned char)(0), 32u * sizeof(unsigned long long));
             carry_free_agreement<<<2048, 128>>>(trials, 20260909ull, halfway[backward], device_agreed, device_compared,
                                                 backward, device_position);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
 
             unsigned long long counts[32];
             unsigned long long compared = 0u;
-            cudaMemcpy(counts, device_position, sizeof(counts), cudaMemcpyDeviceToHost);
-            cudaMemcpy(&compared, device_compared, sizeof(compared), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(counts, device_position, sizeof(counts));
+            (void)platform_device_crossed_out(&compared, device_compared, sizeof(compared));
 
             // The arm compares each position once per word per trial. The denominator is therefore the total compared
             // bits divided by the thirty-two positions.
@@ -5360,9 +5391,9 @@ int program_main(int argc, char **argv)
                       "  being responsible for the asymmetry. The same climb in both is the wrap\n");
         mmgr_line_put(platform_line_out(), "  being symmetric and the asymmetry living somewhere else.\n");
 
-        cudaFree(device_agreed);
-        cudaFree(device_compared);
-        cudaFree(device_position);
+        platform_device_given(device_agreed, platform_place_g_program_owner);
+        platform_device_given(device_compared, platform_place_g_program_owner);
+        platform_device_given(device_position, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  Agreement falling to one half is the description failing, and the round it\n");
@@ -5418,11 +5449,12 @@ int program_main(int argc, char **argv)
 
         for (unsigned draw = 0u; draw < CONTROLS; draw += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_null_row<<<INPUT_BITS, 256>>>(trials, 777000001ull + (draw * 2654435761ull), device_matrix, 0u);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
@@ -5468,12 +5500,13 @@ int program_main(int argc, char **argv)
 
         for (unsigned draw = 0u; draw < CONTROLS; draw += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 313000007ull + (draw * 2654435761ull), SPREAD_AT, device_matrix,
                                               KEEP_EVERYTHING);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
@@ -5552,15 +5585,16 @@ int program_main(int argc, char **argv)
 
         for (unsigned which = 0u; which < CHECKED; which += 1u)
         {
-            cudaMemset(device_matrix, 0, (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_matrix, (unsigned char)(0),
+                                         (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
             // A different stream per depth. One shared seed across depths means the same messages at different round
             // counts, and their excesses correlate. A pool of them, divided by the square root of the count, would
             // inflate the significance of whatever they share.
             fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull + (rounds_at[which] * 1000003ull), rounds_at[which],
                                               device_matrix, KEEP_EVERYTHING);
-            cudaDeviceSynchronize();
-            cudaMemcpy(matrix, device_matrix, (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_waited();
+            (void)platform_device_crossed_out(matrix, device_matrix,
+                                              (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
 
             const double per_cell = 0.5 / arith_root((double)trials);
             double total = 0.0;
@@ -5640,7 +5674,7 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "  data allows instead of the most convenient.\n");
     }
 
-    cudaFree(device_matrix);
+    platform_device_given(device_matrix, platform_place_g_program_owner);
 
     mmgr_line_put(platform_line_out(), "\n  The matrix holds ");
     mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(INPUT_BITS * OUTPUT_BITS), 1u);

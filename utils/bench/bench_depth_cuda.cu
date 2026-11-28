@@ -24,7 +24,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <cuda_runtime.h>
+#include "../../includes/platform/platform_device.h"
 #ifdef _MSC_VER
 #include <intrin.h>
 #endif
@@ -565,15 +565,18 @@ int program_main(int argc, char **argv)
     unsigned long long *device_wrong = nullptr;
     unsigned long long *device_sums = nullptr;
     unsigned long long *device_counted = nullptr;
-    cudaMalloc((void **)&device_wrong, sizeof(unsigned long long));
-    cudaMalloc((void **)&device_sums, WORDS * sizeof(unsigned long long));
-    cudaMalloc((void **)&device_counted, sizeof(unsigned long long));
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_wrong);
+    (void)platform_device_room_taken(WORDS * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_sums);
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_counted);
 
-    cudaMemset(device_wrong, 0, sizeof(unsigned long long));
+    (void)platform_device_filled(device_wrong, (unsigned char)(0), sizeof(unsigned long long));
     round_trip<<<1024, 256>>>(1000000ull, 20260908ull, device_wrong);
-    cudaDeviceSynchronize();
+    (void)platform_device_waited();
     unsigned long long wrong = 0u;
-    cudaMemcpy(&wrong, device_wrong, sizeof(wrong), cudaMemcpyDeviceToHost);
+    (void)platform_device_crossed_out(&wrong, device_wrong, sizeof(wrong));
     mmgr_line_put(platform_line_out(), "\n  round trips forward then back : 1000000, of those that did not return: ");
     mmgr_line_decimal(platform_line_out(), (embed_u64)(wrong), 1u);
     mmgr_line_put(platform_line_out(), "\n");
@@ -611,16 +614,16 @@ int program_main(int argc, char **argv)
         {
             for (unsigned rounds = 1u; rounds <= deepest; rounds += 1u)
             {
-                cudaMemset(device_sums, 0, WORDS * sizeof(unsigned long long));
-                cudaMemset(device_counted, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                 walk<<<2048, 128>>>(trials, 20260908ull + (rounds * 7919ull) + band, low[band], high[band], rounds,
                                     backward, device_sums, device_counted);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
                 unsigned long long counted = 0u;
-                cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-                cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+                (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
 
                 // Every word, and the strongest taken. The word that survives is the least overwritten
                 // end of the shift chain: the opposite of a choice of the most mixed word.
@@ -741,16 +744,16 @@ int program_main(int argc, char **argv)
             for (unsigned shift = 0u; shift < 3u; shift += 1u)
             {
                 const embed_u64 many = (embed_u64)1u << (22u + (shift * 2u));
-                cudaMemset(device_sums, 0, WORDS * sizeof(unsigned long long));
-                cudaMemset(device_counted, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                 walk<<<2048, 128>>>(many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds, backward, device_sums,
                                     device_counted);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
                 unsigned long long counted = 0u;
-                cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-                cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+                (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
 
                 double strongest = 0.0;
                 for (unsigned slot = 0u; slot < WORDS; slot += 1u)
@@ -825,7 +828,8 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), "  own type, so they are compared by where each leaves its own floor.\n");
 
     unsigned long long *device_bits = nullptr;
-    cudaMalloc((void **)&device_bits, 256u * sizeof(unsigned long long));
+    (void)platform_device_room_taken(256u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_bits);
 
     for (int backward = 0; backward < 2; backward += 1)
     {
@@ -856,15 +860,15 @@ int program_main(int argc, char **argv)
             const embed_u64 many = (embed_u64)1u << 24u;
             const embed_u64 stream = 20260908ull + (rounds * 7919ull);
 
-            cudaMemset(device_sums, 0, WORDS * sizeof(unsigned long long));
-            cudaMemset(device_counted, 0, sizeof(unsigned long long));
+            (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
             walk<<<2048, 128>>>(many, stream, 1u, 1u, rounds, backward, device_sums, device_counted);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
 
             unsigned long long sums[WORDS];
             unsigned long long counted = 0u;
-            cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-            cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+            (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
 
             double by_word = 0.0;
             for (unsigned slot = 0u; slot < WORDS; slot += 1u)
@@ -876,15 +880,15 @@ int program_main(int argc, char **argv)
 
             // The same seed and the same depth. Thus the two columns read one experiment, and not
             // two. A different stream here would leave a disagreement with no clear cause.
-            cudaMemset(device_bits, 0, 256u * sizeof(unsigned long long));
-            cudaMemset(device_counted, 0, sizeof(unsigned long long));
+            (void)platform_device_filled(device_bits, (unsigned char)(0), 256u * sizeof(unsigned long long));
+            (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
             walk_bits<<<2048, 128>>>(many, stream, 1u, 1u, rounds, backward, device_bits, device_counted);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
 
             unsigned long long tally[256];
             unsigned long long bit_counted = 0u;
-            cudaMemcpy(tally, device_bits, sizeof(tally), cudaMemcpyDeviceToHost);
-            cudaMemcpy(&bit_counted, device_counted, sizeof(bit_counted), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(tally, device_bits, sizeof(tally));
+            (void)platform_device_crossed_out(&bit_counted, device_counted, sizeof(bit_counted));
 
             double by_bit = 0.0;
             for (unsigned at = 0u; at < 256u; at += 1u)
@@ -919,7 +923,7 @@ int program_main(int argc, char **argv)
         }
     }
 
-    cudaFree(device_bits);
+    platform_device_given(device_bits, platform_place_g_program_owner);
 
     mmgr_line_put(platform_line_out(), "\n  A row reading bit only is the word statistic going blind instead of the\n");
     mmgr_line_put(platform_line_out(),
@@ -985,16 +989,16 @@ int program_main(int argc, char **argv)
             for (unsigned power = 26u; power <= 30u; power += 2u)
             {
                 const embed_u64 many = (embed_u64)1u << power;
-                cudaMemset(device_sums, 0, WORDS * sizeof(unsigned long long));
-                cudaMemset(device_counted, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                 walk<<<4096, 128>>>(many, 20260908ull + (10ull * 7919ull), 1u, 1u, 10u, backward, device_sums,
                                     device_counted);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
                 unsigned long long counted = 0u;
-                cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-                cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+                (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
 
                 double strongest = 0.0;
                 for (unsigned slot = 0u; slot < WORDS; slot += 1u)
@@ -1078,16 +1082,16 @@ int program_main(int argc, char **argv)
         {
             for (unsigned rounds = 1u; rounds <= FLOOR_TO; rounds += 1u)
             {
-                cudaMemset(device_sums, 0, WORDS * sizeof(unsigned long long));
-                cudaMemset(device_counted, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                 walk<<<4096, 128>>>(many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds, backward, device_sums,
                                     device_counted);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
                 unsigned long long counted = 0u;
-                cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-                cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+                (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
 
                 double strongest = 0.0;
                 for (unsigned slot = 0u; slot < WORDS; slot += 1u)
@@ -1605,8 +1609,8 @@ int program_main(int argc, char **argv)
             double reading[2];
             for (int is_nonce = 0; is_nonce < 2; is_nonce += 1)
             {
-                cudaMemset(device_sums, 0, WORDS * sizeof(unsigned long long));
-                cudaMemset(device_counted, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                 if (is_nonce != 0)
                 {
                     walk_nonce<<<4096, 128>>>(many, 20260908ull + (rounds * 7919ull), rounds, 7u, device_sums,
@@ -1617,12 +1621,12 @@ int program_main(int argc, char **argv)
                     walk<<<4096, 128>>>(many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds, 0, device_sums,
                                         device_counted);
                 }
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
                 unsigned long long counted = 0u;
-                cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-                cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+                (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
 
                 double strongest = 0.0;
                 for (unsigned slot = 0u; slot < WORDS; slot += 1u)
@@ -1679,8 +1683,8 @@ int program_main(int argc, char **argv)
                   "  with a number in it is where four standard errors was no longer cleared, at\n");
     mmgr_line_put(platform_line_out(), "  this many pairs, reading whichever word held the difference longest.\n");
 
-    cudaFree(device_wrong);
-    cudaFree(device_sums);
-    cudaFree(device_counted);
+    platform_device_given(device_wrong, platform_place_g_program_owner);
+    platform_device_given(device_sums, platform_place_g_program_owner);
+    platform_device_given(device_counted, platform_place_g_program_owner);
     return 0;
 }

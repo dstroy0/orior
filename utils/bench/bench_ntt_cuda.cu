@@ -35,6 +35,7 @@
  */
 
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 #ifdef _WIN32
@@ -46,18 +47,15 @@
  *
  * @param[in] file   The file of the call [BORROWS].
  * @param[in] line   The line of the call.
- * @param[in] status What the device answered.
  */
-static void ntt_cuda_failed(const char *file, int line, cudaError_t status)
+static void ntt_cuda_failed(const char *file, int line)
 {
     char error_text[512];
     VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
     mmgr_line_put(&error_line, file);
     mmgr_line_put(&error_line, ":");
     mmgr_line_decimal_signed(&error_line, (embed_i64)line);
-    mmgr_line_put(&error_line, " ");
-    mmgr_line_put(&error_line, cudaGetErrorString(status));
-    mmgr_line_put(&error_line, "\n");
+    mmgr_line_put(&error_line, " the device refused the call\n");
     platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
     platform_process_ended(1);
 }
@@ -65,10 +63,9 @@ static void ntt_cuda_failed(const char *file, int line, cudaError_t status)
 #define CHECK(call)                                                                                                    \
     do                                                                                                                 \
     {                                                                                                                  \
-        const cudaError_t status_ = (call);                                                                            \
-        if (status_ != cudaSuccess)                                                                                    \
+        if (!(call))                                                                                                   \
         {                                                                                                              \
-            ntt_cuda_failed(__FILE__, __LINE__, status_);                                                              \
+            ntt_cuda_failed(__FILE__, __LINE__);                                                                       \
         }                                                                                                              \
     } while (0)
 
@@ -304,9 +301,9 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     embed_u32 threads = 256u;
     embed_u32 blocks = (length + threads - 1u) / threads;
 
-    CHECK(cudaMemcpy(scratch, values, (size_t)length * sizeof(embed_u32), cudaMemcpyDeviceToDevice));
+    CHECK(platform_device_copied(scratch, values, (size_t)length * sizeof(embed_u32)));
     scatter<<<blocks, threads>>>(scratch, values, length, bits);
-    CHECK(cudaGetLastError());
+    CHECK(platform_device_waited());
 
     /* The root of unity of order `length`, from a generator whose order is the whole group. */
     embed_u32 root = pow_mod(modulus.generator, (modulus.prime - 1u) / length, modulus.prime);
@@ -321,7 +318,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
      */
     embed_u32 fill_blocks = (length + threads - 1u) / threads;
     fill_twiddles<<<fill_blocks, threads>>>(table, root, length, bits, modulus.prime);
-    CHECK(cudaGetLastError());
+    CHECK(platform_device_waited());
 
     embed_u32 half_count = length >> 1;
     embed_u32 pair_blocks = (half_count + threads - 1u) / threads;
@@ -340,7 +337,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     {
         size_t shared = (size_t)(threads << 1) * sizeof(embed_u32);
         fused_low<<<low_blocks, threads, shared>>>(values, table, here, modulus.prime);
-        CHECK(cudaGetLastError());
+        CHECK(platform_device_waited());
     }
     else
     {
@@ -351,16 +348,16 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     {
         embed_u32 half = 1u << stage;
         butterfly<<<pair_blocks, threads>>>(values, table, length, half, (1u << stage) - 1u, modulus.prime);
-        CHECK(cudaGetLastError());
+        CHECK(platform_device_waited());
     }
 
     if (inverse)
     {
         embed_u32 factor = pow_mod(length, (embed_u64)modulus.prime - 2u, modulus.prime);
         rescale<<<blocks, threads>>>(values, length, factor, modulus.prime);
-        CHECK(cudaGetLastError());
+        CHECK(platform_device_waited());
     }
-    CHECK(cudaDeviceSynchronize());
+    CHECK(platform_device_waited());
 }
 
 /** @brief Reduce a limb array modulo a prime, since a limb runs to 2^32 and a residue does not. */
@@ -702,39 +699,35 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     embed_u32 *table = nullptr;
     for (embed_u32 at = 0u; at < 3u; ++at)
     {
-        CHECK(cudaMalloc(&residues[at], bytes));
+        CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&residues[at]));
     }
-    CHECK(cudaMalloc(&other, bytes));
-    CHECK(cudaMalloc(&scratch, bytes));
-    CHECK(cudaMalloc(&raw, bytes));
+    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&other));
+    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&scratch));
+    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&raw));
     // The per stage table holds length - 1 entries, one run for each of the stages.
-    CHECK(cudaMalloc(&table, bytes));
+    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&table));
 
     embed_u32 threads = 256u;
     embed_u32 blocks = (length + threads - 1u) / threads;
 
-    cudaEvent_t started;
-    cudaEvent_t stopped;
-    CHECK(cudaEventCreate(&started));
-    CHECK(cudaEventCreate(&stopped));
-    CHECK(cudaEventRecord(started));
+    const unsigned long long started_ns = platform_clock_ns();
 
     for (embed_u32 at = 0u; at < 3u; ++at)
     {
         const Modulus modulus = MODULI[at];
 
-        CHECK(cudaMemcpy(raw, left.at, left.count * sizeof(embed_u32), cudaMemcpyHostToDevice));
+        CHECK(platform_device_crossed_into(raw, left.at, left.count * sizeof(embed_u32)));
         reduce_into<<<blocks, threads>>>(raw, residues[at], length, (embed_u32)left.count, modulus.prime);
-        CHECK(cudaGetLastError());
+        CHECK(platform_device_waited());
 
-        CHECK(cudaMemcpy(raw, right.at, right.count * sizeof(embed_u32), cudaMemcpyHostToDevice));
+        CHECK(platform_device_crossed_into(raw, right.at, right.count * sizeof(embed_u32)));
         reduce_into<<<blocks, threads>>>(raw, other, length, (embed_u32)right.count, modulus.prime);
-        CHECK(cudaGetLastError());
+        CHECK(platform_device_waited());
 
         transform(residues[at], scratch, table, length, modulus, false);
         transform(other, scratch, table, length, modulus, false);
         pointwise<<<blocks, threads>>>(residues[at], other, length, modulus.prime);
-        CHECK(cudaGetLastError());
+        CHECK(platform_device_waited());
         transform(residues[at], scratch, table, length, modulus, true);
     }
 
@@ -750,12 +743,11 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     embed_u32 across = pow_mod(prime1, (embed_u64)prime2 - 2u, prime2);
     garner<<<blocks, threads>>>(residues[0], residues[1], residues[2], residues[0], residues[1], residues[2], length,
                                 prime0, prime1, prime2, into1, into2, across);
-    CHECK(cudaGetLastError());
+    CHECK(platform_device_waited());
 
-    CHECK(cudaEventRecord(stopped));
-    CHECK(cudaEventSynchronize(stopped));
-    float spent = 0.0f;
-    CHECK(cudaEventElapsedTime(&spent, started, stopped));
+    CHECK(platform_device_waited());
+    // the milliseconds from the start to the end of the last kernel
+    const float spent = (float)((double)(platform_clock_ns() - started_ns) / 1.0e6);
 
     /*
      * ONLY WHAT THE PRODUCT HAS. The transform runs at the next power of two, but the product carries only wide + tall
@@ -771,7 +763,7 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     NttLimbs back = ntt_limbs_taken(carried);
     for (embed_u32 at = 0u; at < 3u; ++at)
     {
-        CHECK(cudaMemcpy(back.at, residues[at], carried * sizeof(embed_u32), cudaMemcpyDeviceToHost));
+        CHECK(platform_device_crossed_out(back.at, residues[at], carried * sizeof(embed_u32)));
         if (piped)
         {
             limbs_to_stream(back.at, back.count);
@@ -793,12 +785,12 @@ static float run_multiply(const char *left_path, const char *right_path, const c
 
     for (embed_u32 at = 0u; at < 3u; ++at)
     {
-        CHECK(cudaFree(residues[at]));
+        platform_device_given(residues[at], platform_place_g_program_owner);
     }
-    CHECK(cudaFree(other));
-    CHECK(cudaFree(scratch));
-    CHECK(cudaFree(raw));
-    CHECK(cudaFree(table));
+    platform_device_given(other, platform_place_g_program_owner);
+    platform_device_given(scratch, platform_place_g_program_owner);
+    platform_device_given(raw, platform_place_g_program_owner);
+    platform_device_given(table, platform_place_g_program_owner);
     if (piped)
     {
         platform_line_flushed();
@@ -928,14 +920,15 @@ static void run_domain(void)
             {
                 for (embed_u32 at = 0u; at < 3u; ++at)
                 {
-                    CHECK(cudaMalloc(&slots[slot].residues[at], bytes));
+                    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1,
+                                                     (void **)&slots[slot].residues[at]));
                 }
                 slots[slot].live = false;
                 slots[slot].used = 0u;
             }
-            CHECK(cudaMalloc(&scratch, bytes));
-            CHECK(cudaMalloc(&table, bytes));
-            CHECK(cudaMalloc(&raw, bytes));
+            CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&scratch));
+            CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&table));
+            CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&raw));
             {
                 char error_text[512];
                 VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
@@ -956,12 +949,12 @@ static void run_domain(void)
             }
             size_t slot = (size_t)header[0];
             NttLimbs values = limbs_from_stream((size_t)header[1]);
-            CHECK(cudaMemcpy(raw, values.at, values.count * sizeof(embed_u32), cudaMemcpyHostToDevice));
+            CHECK(platform_device_crossed_into(raw, values.at, values.count * sizeof(embed_u32)));
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
                 reduce_into<<<blocks, threads>>>(raw, slots[slot].residues[at], length, (embed_u32)values.count,
                                                  MODULI[at].prime);
-                CHECK(cudaGetLastError());
+                CHECK(platform_device_waited());
                 transform(slots[slot].residues[at], scratch, table, length, MODULI[at], false);
             }
             slots[slot].live = true;
@@ -983,12 +976,12 @@ static void run_domain(void)
             }
             size_t slot = (size_t)header[0];
             NttLimbs values = limbs_from_stream((size_t)header[1]);
-            CHECK(cudaMemcpy(raw, values.at, values.count * sizeof(embed_u32), cudaMemcpyHostToDevice));
+            CHECK(platform_device_crossed_into(raw, values.at, values.count * sizeof(embed_u32)));
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
                 reduce_signed<<<blocks, threads>>>((const embed_i32 *)raw, slots[slot].residues[at], length,
                                                    (embed_u32)values.count, MODULI[at].prime);
-                CHECK(cudaGetLastError());
+                CHECK(platform_device_waited());
                 transform(slots[slot].residues[at], scratch, table, length, MODULI[at], false);
             }
             slots[slot].live = true;
@@ -1009,9 +1002,9 @@ static void run_domain(void)
             {
                 pointwise<<<blocks, threads>>>(slots[into].residues[at], slots[from].residues[at], length,
                                                MODULI[at].prime);
-                CHECK(cudaGetLastError());
+                CHECK(platform_device_waited());
             }
-            CHECK(cudaDeviceSynchronize());
+            CHECK(platform_device_waited());
             slots[into].used += slots[from].used;
             continue;
         }
@@ -1040,14 +1033,13 @@ static void run_domain(void)
                                         length, prime0, prime1, prime2, pow_mod(prime0, (embed_u64)prime1 - 2u, prime1),
                                         pow_mod(prime0, (embed_u64)prime2 - 2u, prime2),
                                         pow_mod(prime1, (embed_u64)prime2 - 2u, prime2));
-            CHECK(cudaGetLastError());
-            CHECK(cudaDeviceSynchronize());
+            CHECK(platform_device_waited());
+            CHECK(platform_device_waited());
 
             NttLimbs back = ntt_limbs_taken(carried);
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
-                CHECK(
-                    cudaMemcpy(back.at, slots[slot].residues[at], carried * sizeof(embed_u32), cudaMemcpyDeviceToHost));
+                CHECK(platform_device_crossed_out(back.at, slots[slot].residues[at], carried * sizeof(embed_u32)));
                 limbs_to_stream(back.at, back.count);
             }
             ntt_limbs_released(&back);
@@ -1080,7 +1072,7 @@ static void run_domain(void)
     {
         for (embed_u32 at = 0u; at < 3u; ++at)
         {
-            CHECK(cudaFree(slots[slot].residues[at]));
+            platform_device_given(slots[slot].residues[at], platform_place_g_program_owner);
         }
     }
     if (slots != nullptr)
@@ -1089,15 +1081,15 @@ static void run_domain(void)
     }
     if (scratch != nullptr)
     {
-        CHECK(cudaFree(scratch));
+        platform_device_given(scratch, platform_place_g_program_owner);
     }
     if (table != nullptr)
     {
-        CHECK(cudaFree(table));
+        platform_device_given(table, platform_place_g_program_owner);
     }
     if (raw != nullptr)
     {
-        CHECK(cudaFree(raw));
+        platform_device_given(raw, platform_place_g_program_owner);
     }
 }
 
@@ -1171,7 +1163,7 @@ int program_main(int argc, char **argv)
     {
         g_requests = platform_file_input(1);
         /* The same one context argument the multiply pipe makes, for the same measured reason. */
-        CHECK(cudaFree(nullptr));
+        CHECK(platform_device_storage_taken());
         run_domain();
         return 0;
     }
@@ -1184,7 +1176,7 @@ int program_main(int argc, char **argv)
          * places launches this process 56 times. Context setup is 10.76 s of the 19.55 s wall clock, against 0.25 s of
          * actual transform. A loop of service spends that once.
          */
-        CHECK(cudaFree(nullptr)); /* force the context up before the first read of a request */
+        CHECK(platform_device_storage_taken()); /* force the context up before the first read of a request */
         while (run_multiply(nullptr, nullptr, nullptr, true) >= 0.0f)
         {
         }
@@ -1251,34 +1243,29 @@ int program_main(int argc, char **argv)
     embed_u32 *scratch = nullptr;
     embed_u32 *table = nullptr;
     size_t bytes = (size_t)length * sizeof(embed_u32);
-    CHECK(cudaMalloc(&one, bytes));
-    CHECK(cudaMalloc(&two, bytes));
-    CHECK(cudaMalloc(&scratch, bytes));
-    CHECK(cudaMalloc(&table, bytes));
-    CHECK(cudaMemcpy(one, left.at, bytes, cudaMemcpyHostToDevice));
-    CHECK(cudaMemcpy(two, right.at, bytes, cudaMemcpyHostToDevice));
+    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&one));
+    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&two));
+    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&scratch));
+    CHECK(platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&table));
+    CHECK(platform_device_crossed_into(one, left.at, bytes));
+    CHECK(platform_device_crossed_into(two, right.at, bytes));
 
-    cudaEvent_t started;
-    cudaEvent_t stopped;
-    CHECK(cudaEventCreate(&started));
-    CHECK(cudaEventCreate(&stopped));
-    CHECK(cudaEventRecord(started));
+    const unsigned long long started_ns = platform_clock_ns();
 
     transform(one, scratch, table, length, modulus, false);
     transform(two, scratch, table, length, modulus, false);
     embed_u32 threads = 256u;
     embed_u32 blocks = (length + threads - 1u) / threads;
     pointwise<<<blocks, threads>>>(one, two, length, modulus.prime);
-    CHECK(cudaGetLastError());
+    CHECK(platform_device_waited());
     transform(one, scratch, table, length, modulus, true);
 
-    CHECK(cudaEventRecord(stopped));
-    CHECK(cudaEventSynchronize(stopped));
-    float spent = 0.0f;
-    CHECK(cudaEventElapsedTime(&spent, started, stopped));
+    CHECK(platform_device_waited());
+    // the milliseconds from the start to the end of the last kernel
+    const float spent = (float)((double)(platform_clock_ns() - started_ns) / 1.0e6);
 
     NttLimbs back = ntt_limbs_taken(length);
-    CHECK(cudaMemcpy(back.at, one, bytes, cudaMemcpyDeviceToHost));
+    CHECK(platform_device_crossed_out(back.at, one, bytes));
 
     const char *verdict = "not-graded";
     if (grading)
@@ -1334,9 +1321,9 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), verdict);
     mmgr_line_put(platform_line_out(), "\n");
 
-    CHECK(cudaFree(one));
-    CHECK(cudaFree(two));
-    CHECK(cudaFree(scratch));
-    CHECK(cudaFree(table));
+    platform_device_given(one, platform_place_g_program_owner);
+    platform_device_given(two, platform_place_g_program_owner);
+    platform_device_given(scratch, platform_place_g_program_owner);
+    platform_device_given(table, platform_place_g_program_owner);
     return 0;
 }

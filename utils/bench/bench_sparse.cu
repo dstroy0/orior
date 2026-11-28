@@ -18,9 +18,8 @@
  *       exclusive-or. Thus what a flip produces depends on the nonce of the flip.
  */
 
-#include <cuda_runtime.h>
-
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "verba_scribo/verba_linea.h"
@@ -372,12 +371,16 @@ int program_main(int argc, char **argv)
     unsigned long long *device_total = nullptr;
     unsigned long long *device_counted = nullptr;
     unsigned *device_at_word = nullptr;
-    cudaMalloc((void **)&device_base, BLOCK_WORDS * sizeof(embed_u32));
-    cudaMalloc((void **)&device_lightest, sizeof(unsigned));
-    cudaMalloc((void **)&device_deepest, sizeof(unsigned));
-    cudaMalloc((void **)&device_total, sizeof(unsigned long long));
-    cudaMalloc((void **)&device_counted, sizeof(unsigned long long));
-    cudaMalloc((void **)&device_at_word, 64u * sizeof(unsigned));
+    (void)platform_device_room_taken(BLOCK_WORDS * sizeof(embed_u32), platform_place_g_program_owner, 1,
+                                     (void **)&device_base);
+    (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1, (void **)&device_lightest);
+    (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1, (void **)&device_deepest);
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_total);
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_counted);
+    (void)platform_device_room_taken(64u * sizeof(unsigned), platform_place_g_program_owner, 1,
+                                     (void **)&device_at_word);
 
     mmgr_line_put(platform_line_out(), "\n  ");
     mmgr_line_put_columns(platform_line_out(), "block", 26u);
@@ -430,26 +433,26 @@ int program_main(int argc, char **argv)
             start = 0u;
         }
 
-        cudaMemcpy(device_base, block, sizeof(block), cudaMemcpyHostToDevice);
-        cudaMemset(device_lightest, 0xff, sizeof(unsigned));
-        cudaMemset(device_deepest, 0, sizeof(unsigned));
-        cudaMemset(device_total, 0, sizeof(unsigned long long));
-        cudaMemset(device_counted, 0, sizeof(unsigned long long));
-        cudaMemset(device_at_word, 0, 64u * sizeof(unsigned));
+        (void)platform_device_crossed_into(device_base, block, sizeof(block));
+        (void)platform_device_filled(device_lightest, (unsigned char)(0xff), sizeof(unsigned));
+        (void)platform_device_filled(device_deepest, (unsigned char)(0), sizeof(unsigned));
+        (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
+        (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
+        (void)platform_device_filled(device_at_word, (unsigned char)(0), 64u * sizeof(unsigned));
 
         walk_sparse<<<4096, 128>>>(device_base, nonces, start, device_lightest, device_deepest, device_total,
                                    device_counted, device_at_word, NONCE_WORD);
-        cudaDeviceSynchronize();
+        (void)platform_device_waited();
 
         unsigned lightest = 0u;
         unsigned deepest = 0u;
         unsigned long long total = 0u;
         unsigned long long counted = 0u;
-        cudaMemcpy(&lightest, device_lightest, sizeof(lightest), cudaMemcpyDeviceToHost);
-        cudaMemcpy(&deepest, device_deepest, sizeof(deepest), cudaMemcpyDeviceToHost);
-        cudaMemcpy(&total, device_total, sizeof(total), cudaMemcpyDeviceToHost);
-        cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
-        cudaMemcpy(per_word[which], device_at_word, 64u * sizeof(unsigned), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(&lightest, device_lightest, sizeof(lightest));
+        (void)platform_device_crossed_out(&deepest, device_deepest, sizeof(deepest));
+        (void)platform_device_crossed_out(&total, device_total, sizeof(total));
+        (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
+        (void)platform_device_crossed_out(per_word[which], device_at_word, 64u * sizeof(unsigned));
 
         char where[16];
         if (which < 2u)
@@ -498,7 +501,7 @@ int program_main(int argc, char **argv)
     {
         embed_u32 block[BLOCK_WORDS];
         fill_block(block, VECTORS[0].header_hex);
-        cudaMemcpy(device_base, block, sizeof(block), cudaMemcpyHostToDevice);
+        (void)platform_device_crossed_into(device_base, block, sizeof(block));
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_put_columns(platform_line_out(), "difference in", 14u);
@@ -526,18 +529,18 @@ int program_main(int argc, char **argv)
         const char *named[4] = {"W0 merkle", "W1 time", "W2 nbits", "W3 nonce"};
         for (unsigned from = 0u; from < 4u; from += 1u)
         {
-            cudaMemset(device_lightest, 0xff, sizeof(unsigned));
-            cudaMemset(device_deepest, 0, sizeof(unsigned));
-            cudaMemset(device_total, 0, sizeof(unsigned long long));
-            cudaMemset(device_counted, 0, sizeof(unsigned long long));
-            cudaMemset(device_at_word, 0, 64u * sizeof(unsigned));
+            (void)platform_device_filled(device_lightest, (unsigned char)(0xff), sizeof(unsigned));
+            (void)platform_device_filled(device_deepest, (unsigned char)(0), sizeof(unsigned));
+            (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
+            (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
+            (void)platform_device_filled(device_at_word, (unsigned char)(0), 64u * sizeof(unsigned));
 
             walk_sparse<<<4096, 128>>>(device_base, nonces, 0u, device_lightest, device_deepest, device_total,
                                        device_counted, device_at_word, from);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
 
             unsigned counts[64];
-            cudaMemcpy(counts, device_at_word, sizeof(counts), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(counts, device_at_word, sizeof(counts));
 
             for (unsigned at = 16u; at < 40u; at += 1u)
             {
@@ -617,12 +620,12 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "  are tried.\n");
     }
 
-    cudaFree(device_base);
-    cudaFree(device_lightest);
-    cudaFree(device_deepest);
-    cudaFree(device_total);
-    cudaFree(device_counted);
-    cudaFree(device_at_word);
+    platform_device_given(device_base, platform_place_g_program_owner);
+    platform_device_given(device_lightest, platform_place_g_program_owner);
+    platform_device_given(device_deepest, platform_place_g_program_owner);
+    platform_device_given(device_total, platform_place_g_program_owner);
+    platform_device_given(device_counted, platform_place_g_program_owner);
+    platform_device_given(device_at_word, platform_place_g_program_owner);
 
     // bench_space reads W27 from the per-word minimum. Thus the bench prints the same column here
     // for the real blocks. A real header that keeps sparsity deeper than random words would mean

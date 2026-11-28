@@ -27,8 +27,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 #include "embed_types.h"
 
 namespace
@@ -196,8 +195,10 @@ int program_main(int argc, char **argv)
 
     unsigned long long *device_sums = nullptr;
     unsigned long long *device_counted = nullptr;
-    cudaMalloc((void **)&device_sums, MOST_WORDS * sizeof(unsigned long long));
-    cudaMalloc((void **)&device_counted, sizeof(unsigned long long));
+    (void)platform_device_room_taken(MOST_WORDS * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_sums);
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_counted);
 
     mmgr_line_put(platform_line_out(), "\n  ");
     mmgr_line_put_right(platform_line_out(), "words", 8u);
@@ -232,16 +233,16 @@ int program_main(int argc, char **argv)
 
         for (unsigned rounds = 1u; rounds <= 30u; rounds += 1u)
         {
-            cudaMemset(device_sums, 0, MOST_WORDS * sizeof(unsigned long long));
-            cudaMemset(device_counted, 0, sizeof(unsigned long long));
+            (void)platform_device_filled(device_sums, (unsigned char)(0), MOST_WORDS * sizeof(unsigned long long));
+            (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
             wide_walk<<<4096, 128>>>(trials, 20260909ull + (rounds * 7919ull) + count, count, rounds, device_sums,
                                      device_counted);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
 
             unsigned long long sums[MOST_WORDS];
             unsigned long long counted = 0u;
-            cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-            cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+            (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
 
             double strongest = 0.0;
             for (unsigned slot = 0u; slot < count; slot += 1u)
@@ -358,16 +359,16 @@ int program_main(int argc, char **argv)
             unsigned dies = 0u;
             for (unsigned rounds = 1u; rounds <= 30u; rounds += 1u)
             {
-                cudaMemset(device_sums, 0, MOST_WORDS * sizeof(unsigned long long));
-                cudaMemset(device_counted, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_sums, (unsigned char)(0), MOST_WORDS * sizeof(unsigned long long));
+                (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                 wide_walk<<<4096, 128>>>(trials, 20260909ull + (rounds * 7919ull) + count, count, rounds, device_sums,
                                          device_counted);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
 
                 unsigned long long sums[MOST_WORDS];
                 unsigned long long counted = 0u;
-                cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-                cudaMemcpy(&counted, device_counted, sizeof(counted), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+                (void)platform_device_crossed_out(&counted, device_counted, sizeof(counted));
 
                 const double score = bench_depth_score((double)sums[slot], (double)counted);
                 const double size = (score < 0.0) ? -score : score;
@@ -455,8 +456,8 @@ int program_main(int argc, char **argv)
                   "  round function instead of of the chain, which is why it did not move when the\n");
     mmgr_line_put(platform_line_out(), "  word count did.\n");
 
-    cudaFree(device_sums);
-    cudaFree(device_counted);
+    platform_device_given(device_sums, platform_place_g_program_owner);
+    platform_device_given(device_counted, platform_place_g_program_owner);
 
     mmgr_line_put(platform_line_out(),
                   "\n  A chain column throughout is the wall belonging to the shift chain, and it\n");

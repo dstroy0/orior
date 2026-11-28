@@ -24,10 +24,9 @@
  *          at the real threshold, and not at this one.
  */
 
-#include <cuda_runtime.h>
-
 #include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "verba_scribo/verba_linea.h"
@@ -403,12 +402,17 @@ int program_main(int argc, char **argv)
     unsigned long long *device_win = nullptr;
     unsigned long long *device_winners = nullptr;
     unsigned long long *device_walked = nullptr;
-    cudaMalloc((void **)&device_midstate, 8u * sizeof(embed_u32));
-    cudaMalloc((void **)&device_tail, 3u * sizeof(embed_u32));
-    cudaMalloc((void **)&device_all, 256u * sizeof(unsigned long long));
-    cudaMalloc((void **)&device_win, 256u * sizeof(unsigned long long));
-    cudaMalloc((void **)&device_winners, sizeof(unsigned long long));
-    cudaMalloc((void **)&device_walked, sizeof(unsigned long long));
+    (void)platform_device_room_taken(8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+                                     (void **)&device_midstate);
+    (void)platform_device_room_taken(3u * sizeof(embed_u32), platform_place_g_program_owner, 1, (void **)&device_tail);
+    (void)platform_device_room_taken(256u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_all);
+    (void)platform_device_room_taken(256u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_win);
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_winners);
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_walked);
 
     // Room for the photographs themselves. Thus the host can score pairs. A counter update per pair
     // on the device would be thirty-two thousand atomics per winner. The states cost a few megabytes
@@ -418,16 +422,20 @@ int program_main(int argc, char **argv)
     embed_u32 *device_control_photos = nullptr;
     unsigned *device_kept_winners = nullptr;
     unsigned *device_kept_control = nullptr;
-    cudaMalloc((void **)&device_winner_photos, (size_t)KEEP_LIMIT * 8u * sizeof(embed_u32));
-    cudaMalloc((void **)&device_control_photos, (size_t)KEEP_LIMIT * 8u * sizeof(embed_u32));
-    cudaMalloc((void **)&device_kept_winners, sizeof(unsigned));
-    cudaMalloc((void **)&device_kept_control, sizeof(unsigned));
+    (void)platform_device_room_taken((size_t)KEEP_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+                                     (void **)&device_winner_photos);
+    (void)platform_device_room_taken((size_t)KEEP_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+                                     (void **)&device_control_photos);
+    (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1,
+                                     (void **)&device_kept_winners);
+    (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1,
+                                     (void **)&device_kept_control);
 
     // the photographs that come back, static for their size: KEEP_LIMIT a kind, eight words each
     static embed_u32 winner_photos[(size_t)KEEP_LIMIT * 8u];
     static embed_u32 control_photos[(size_t)KEEP_LIMIT * 8u];
-    cudaMemcpy(device_midstate, midstate, sizeof(midstate), cudaMemcpyHostToDevice);
-    cudaMemcpy(device_tail, tail, sizeof(tail), cudaMemcpyHostToDevice);
+    (void)platform_device_crossed_into(device_midstate, midstate, sizeof(midstate));
+    (void)platform_device_crossed_into(device_tail, tail, sizeof(tail));
 
     mmgr_line_put(platform_line_out(), "\n  ");
     mmgr_line_put_right(platform_line_out(), "round", 8u);
@@ -457,27 +465,27 @@ int program_main(int argc, char **argv)
 
     for (unsigned which = 0u; which < WATCHED; which += 1u)
     {
-        cudaMemset(device_all, 0, 256u * sizeof(unsigned long long));
-        cudaMemset(device_win, 0, 256u * sizeof(unsigned long long));
-        cudaMemset(device_winners, 0, sizeof(unsigned long long));
-        cudaMemset(device_walked, 0, sizeof(unsigned long long));
+        (void)platform_device_filled(device_all, (unsigned char)(0), 256u * sizeof(unsigned long long));
+        (void)platform_device_filled(device_win, (unsigned char)(0), 256u * sizeof(unsigned long long));
+        (void)platform_device_filled(device_winners, (unsigned char)(0), sizeof(unsigned long long));
+        (void)platform_device_filled(device_walked, (unsigned char)(0), sizeof(unsigned long long));
 
-        cudaMemset(device_kept_winners, 0, sizeof(unsigned));
-        cudaMemset(device_kept_control, 0, sizeof(unsigned));
+        (void)platform_device_filled(device_kept_winners, (unsigned char)(0), sizeof(unsigned));
+        (void)platform_device_filled(device_kept_control, (unsigned char)(0), sizeof(unsigned));
 
         look_for_the_trap<<<2048, 128>>>(device_midstate, device_tail, nonces, watch_at[which], device_all, device_win,
                                          device_winners, device_walked, device_winner_photos, device_control_photos,
                                          device_kept_winners, device_kept_control, KEEP_LIMIT);
-        cudaDeviceSynchronize();
+        (void)platform_device_waited();
 
         unsigned long long ones_all[256];
         unsigned long long ones_win[256];
         unsigned long long winners = 0u;
         unsigned long long walked = 0u;
-        cudaMemcpy(ones_all, device_all, sizeof(ones_all), cudaMemcpyDeviceToHost);
-        cudaMemcpy(ones_win, device_win, sizeof(ones_win), cudaMemcpyDeviceToHost);
-        cudaMemcpy(&winners, device_winners, sizeof(winners), cudaMemcpyDeviceToHost);
-        cudaMemcpy(&walked, device_walked, sizeof(walked), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(ones_all, device_all, sizeof(ones_all));
+        (void)platform_device_crossed_out(ones_win, device_win, sizeof(ones_win));
+        (void)platform_device_crossed_out(&winners, device_winners, sizeof(winners));
+        (void)platform_device_crossed_out(&walked, device_walked, sizeof(walked));
 
         // Each bit is a two-proportion test: how often it was one among winners, against how often
         // among everything. A rule that rejects early needs at least one bit where those differ.
@@ -527,17 +535,17 @@ int program_main(int argc, char **argv)
         // test is blind to exactly that.
         unsigned kept_win = 0u;
         unsigned kept_con = 0u;
-        cudaMemcpy(&kept_win, device_kept_winners, sizeof(kept_win), cudaMemcpyDeviceToHost);
-        cudaMemcpy(&kept_con, device_kept_control, sizeof(kept_con), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(&kept_win, device_kept_winners, sizeof(kept_win));
+        (void)platform_device_crossed_out(&kept_con, device_kept_control, sizeof(kept_con));
         kept_win = (kept_win < KEEP_LIMIT) ? kept_win : KEEP_LIMIT;
         kept_con = (kept_con < KEEP_LIMIT) ? kept_con : KEEP_LIMIT;
 
         if ((kept_win > 200u) && (kept_con > 200u))
         {
-            cudaMemcpy(winner_photos, device_winner_photos, (size_t)kept_win * 8u * sizeof(embed_u32),
-                       cudaMemcpyDeviceToHost);
-            cudaMemcpy(control_photos, device_control_photos, (size_t)kept_con * 8u * sizeof(embed_u32),
-                       cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(winner_photos, device_winner_photos,
+                                              (size_t)kept_win * 8u * sizeof(embed_u32));
+            (void)platform_device_crossed_out(control_photos, device_control_photos,
+                                              (size_t)kept_con * 8u * sizeof(embed_u32));
 
             double loudest_pair = 0.0;
             unsigned loud_left = 0u;
@@ -636,26 +644,29 @@ int program_main(int argc, char **argv)
         unsigned long long *device_by_bit = nullptr;
         unsigned long long *device_by_weight = nullptr;
         unsigned long long *device_won = nullptr;
-        cudaMalloc((void **)&device_by_bit, 32u * sizeof(unsigned long long));
-        cudaMalloc((void **)&device_by_weight, 33u * sizeof(unsigned long long));
-        cudaMalloc((void **)&device_won, sizeof(unsigned long long));
-        cudaMemset(device_by_bit, 0, 32u * sizeof(unsigned long long));
-        cudaMemset(device_by_weight, 0, 33u * sizeof(unsigned long long));
-        cudaMemset(device_won, 0, sizeof(unsigned long long));
+        (void)platform_device_room_taken(32u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_by_bit);
+        (void)platform_device_room_taken(33u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_by_weight);
+        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_won);
+        (void)platform_device_filled(device_by_bit, (unsigned char)(0), 32u * sizeof(unsigned long long));
+        (void)platform_device_filled(device_by_weight, (unsigned char)(0), 33u * sizeof(unsigned long long));
+        (void)platform_device_filled(device_won, (unsigned char)(0), sizeof(unsigned long long));
 
         // The whole space, always, whatever the sample size above. A partial sweep leaves the high
         // bits unrepresented, and every expectation here covers the full 2^32.
         const embed_u64 whole_space = (embed_u64)1u << 32;
         which_nonces_win<<<4096, 128>>>(device_midstate, device_tail, whole_space, device_by_bit, device_by_weight,
                                         device_won);
-        cudaDeviceSynchronize();
+        (void)platform_device_waited();
 
         unsigned long long by_bit[32];
         unsigned long long by_weight[33];
         unsigned long long won = 0u;
-        cudaMemcpy(by_bit, device_by_bit, sizeof(by_bit), cudaMemcpyDeviceToHost);
-        cudaMemcpy(by_weight, device_by_weight, sizeof(by_weight), cudaMemcpyDeviceToHost);
-        cudaMemcpy(&won, device_won, sizeof(won), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(by_bit, device_by_bit, sizeof(by_bit));
+        (void)platform_device_crossed_out(by_weight, device_by_weight, sizeof(by_weight));
+        (void)platform_device_crossed_out(&won, device_won, sizeof(won));
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)(won), 1u);
@@ -750,9 +761,9 @@ int program_main(int argc, char **argv)
         mmgr_line_put_right(platform_line_out(), (loudest_weight > (weight_null + 1.5)) ? "SIGNAL" : "nothing", 12u);
         mmgr_line_put(platform_line_out(), "\n");
 
-        cudaFree(device_by_bit);
-        cudaFree(device_by_weight);
-        cudaFree(device_won);
+        platform_device_given(device_by_bit, platform_place_g_program_owner);
+        platform_device_given(device_by_weight, platform_place_g_program_owner);
+        platform_device_given(device_won, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  A signal in either row would mean the nonce space is not flat and the\n");
@@ -761,12 +772,12 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "  win whatever it looks like, and enumeration order is free.\n");
     }
 
-    cudaFree(device_midstate);
-    cudaFree(device_tail);
-    cudaFree(device_all);
-    cudaFree(device_win);
-    cudaFree(device_winners);
-    cudaFree(device_walked);
+    platform_device_given(device_midstate, platform_place_g_program_owner);
+    platform_device_given(device_tail, platform_place_g_program_owner);
+    platform_device_given(device_all, platform_place_g_program_owner);
+    platform_device_given(device_win, platform_place_g_program_owner);
+    platform_device_given(device_winners, platform_place_g_program_owner);
+    platform_device_given(device_walked, platform_place_g_program_owner);
 
     mmgr_line_put(platform_line_out(),
                   "\n  The strongest of 256 bits is a maximum, and the largest of 256 standard normal\n");

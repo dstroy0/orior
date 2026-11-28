@@ -26,8 +26,7 @@
  *       twice.
  */
 
-#include <cuda_runtime.h>
-#include <cufft.h>
+#include "../../includes/platform/platform_device.h"
 
 #include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
@@ -151,7 +150,7 @@ __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
  *       cannot look like a line at DC. A spectrum analyzer that reads its own mean as a signal makes
  *       the oldest mistake of the instrument.
  */
-__global__ void fill_stream(cufftReal *samples, size_t length, int which, unsigned rounds, unsigned word,
+__global__ void fill_stream(float *samples, size_t length, int which, unsigned rounds, unsigned word,
                             const embed_u32 *midstate, const embed_u32 *tail)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
@@ -219,12 +218,125 @@ __global__ void fill_stream(cufftReal *samples, size_t length, int which, unsign
             value = (unsigned char)state[word & 7u];
         }
 
-        samples[nonce] = (cufftReal)((double)value - 127.5);
+        samples[nonce] = (float)((double)value - 127.5);
+    }
+}
+
+/** @brief One complex value of the spectrum: its real part and its imaginary part. */
+struct ScopeComplex
+{
+    float x;
+    float y;
+};
+
+/**
+ * @brief The real samples written into the spectrum in the order of their reversed index, each with no imaginary part.
+ *        This is the first step of the radix-2 transform, and the butterflies then run in place.
+ *
+ * @param[in]  samples  The centered stream [BORROWS].
+ * @param[out] spectrum The spectrum of `length` values [BORROWS].
+ * @param[in]  length   How many samples, 2^bits.
+ * @param[in]  bits     The bits of an index.
+ */
+__global__ void scope_scattered(const float *samples, ScopeComplex *spectrum, size_t length, unsigned bits)
+{
+    const size_t stride = (size_t)gridDim.x * blockDim.x;
+    for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
+    {
+        const size_t reversed = (size_t)(__brevll((unsigned long long)at) >> (64u - bits));
+        spectrum[reversed].x = samples[at];
+        spectrum[reversed].y = 0.0f;
+    }
+}
+
+/**
+ * @brief The spectrum put in the order of its reversed index, in place. Each thread swaps one pair, the pair where the
+ *        reversed index is the larger.
+ *
+ * @param[in,out] spectrum The spectrum of `length` values [BORROWS].
+ * @param[in]     length   How many values, 2^bits.
+ * @param[in]     bits     The bits of an index.
+ */
+__global__ void scope_reversed(ScopeComplex *spectrum, size_t length, unsigned bits)
+{
+    const size_t stride = (size_t)gridDim.x * blockDim.x;
+    for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
+    {
+        const size_t reversed = (size_t)(__brevll((unsigned long long)at) >> (64u - bits));
+        if (reversed > at)
+        {
+            const ScopeComplex kept = spectrum[at];
+            spectrum[at] = spectrum[reversed];
+            spectrum[reversed] = kept;
+        }
+    }
+}
+
+/**
+ * @brief One stage of the radix-2 butterflies, over pairs `half` apart. The twiddle is exp(sign 2 pi i k / (2 half)),
+ *        in double before it rounds to float.
+ *
+ * @param[in,out] spectrum The spectrum of `length` values [BORROWS].
+ * @param[in]     length   How many values.
+ * @param[in]     half     The distance of the two values of a pair.
+ * @param[in]     sign     -1 for the forward transform, and 1 for the inverse.
+ */
+__global__ void scope_butterflies(ScopeComplex *spectrum, size_t length, size_t half, double sign)
+{
+    const size_t stride = (size_t)gridDim.x * blockDim.x;
+    for (size_t pair = (size_t)blockIdx.x * blockDim.x + threadIdx.x; pair < (length / 2u); pair += stride)
+    {
+        const size_t step = pair % half;
+        const size_t low = ((pair / half) * 2u * half) + step;
+        const size_t high = low + half;
+        const double angle = sign * 3.14159265358979323846 * (double)step / (double)half;
+        const float turn_x = (float)cos(angle);
+        const float turn_y = (float)sin(angle);
+        const ScopeComplex upper = spectrum[high];
+        const float twisted_x = (turn_x * upper.x) - (turn_y * upper.y);
+        const float twisted_y = (turn_x * upper.y) + (turn_y * upper.x);
+        const ScopeComplex lower = spectrum[low];
+        spectrum[high].x = lower.x - twisted_x;
+        spectrum[high].y = lower.y - twisted_y;
+        spectrum[low].x = lower.x + twisted_x;
+        spectrum[low].y = lower.y + twisted_y;
+    }
+}
+
+/**
+ * @brief The real part of each value of the spectrum written into the samples, the output of the inverse transform.
+ *
+ * @param[in]  spectrum The spectrum of `length` values [BORROWS].
+ * @param[out] samples  The samples [BORROWS].
+ * @param[in]  length   How many values.
+ */
+__global__ void scope_real_parts(const ScopeComplex *spectrum, float *samples, size_t length)
+{
+    const size_t stride = (size_t)gridDim.x * blockDim.x;
+    for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
+    {
+        samples[at] = spectrum[at].x;
+    }
+}
+
+/**
+ * @brief The butterflies of a transform of 2^bits values on the spectrum, after its values are in the order of their
+ *        reversed index.
+ *
+ * @param[in,out] spectrum The spectrum [BORROWS].
+ * @param[in]     length   How many values, 2^bits.
+ * @param[in]     sign     -1 for the forward transform, and 1 for the inverse.
+ */
+static void scope_transformed(ScopeComplex *spectrum, size_t length, double sign)
+{
+    for (size_t half = 1u; half < length; half *= 2u)
+    {
+        scope_butterflies<<<1024, 256>>>(spectrum, length, half, sign);
     }
 }
 
 /** @brief Turns the complex spectrum into power in place, for the inverse that follows. */
-__global__ void to_power(cufftComplex *spectrum, size_t bins)
+__global__ void to_power(ScopeComplex *spectrum, size_t bins)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t bin = (size_t)blockIdx.x * blockDim.x + threadIdx.x; bin < bins; bin += stride)
@@ -251,7 +363,7 @@ __global__ void to_power(cufftComplex *spectrum, size_t bins)
  * @note Nothing cancels here. The function sums cycles in phase. A coherent component reinforces,
  *       and an incoherent one averages toward zero, and does not subtract from anything.
  */
-__global__ void fold_at(const cufftReal *samples, size_t length, unsigned period, double *profile)
+__global__ void fold_at(const float *samples, size_t length, unsigned period, double *profile)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
@@ -319,18 +431,11 @@ int program_main(int argc, char **argv)
     mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(word), 1u);
     mmgr_line_put(platform_line_out(), ".\n");
 
-    cudaDeviceProp properties;
-    if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
+    if (!platform_device_storage_taken())
     {
         mmgr_line_put(platform_line_out(), "\n  [!] no device.\n");
         return 1;
     }
-    mmgr_line_put(platform_line_out(), "  Device: ");
-    mmgr_line_put(platform_line_out(), properties.name);
-    mmgr_line_put(platform_line_out(), ", ");
-    mmgr_line_fixed(platform_line_out(), (double)((double)properties.totalGlobalMem / (1024.0 * 1024.0 * 1024.0)), 1u,
-                    0u, EMBED_FALSE);
-    mmgr_line_put(platform_line_out(), " GB.\n");
 
     // Block 125552, the header this tree validates against.
     const unsigned char header[80] = {
@@ -409,26 +514,22 @@ int program_main(int argc, char **argv)
 
     embed_u32 *device_midstate = nullptr;
     embed_u32 *device_tail = nullptr;
-    cudaMalloc((void **)&device_midstate, sizeof(midstate));
-    cudaMalloc((void **)&device_tail, sizeof(tail));
-    cudaMemcpy(device_midstate, midstate, sizeof(midstate), cudaMemcpyHostToDevice);
-    cudaMemcpy(device_tail, tail, sizeof(tail), cudaMemcpyHostToDevice);
+    (void)platform_device_room_taken(sizeof(midstate), platform_place_g_program_owner, 1, (void **)&device_midstate);
+    (void)platform_device_room_taken(sizeof(tail), platform_place_g_program_owner, 1, (void **)&device_tail);
+    (void)platform_device_crossed_into(device_midstate, midstate, sizeof(midstate));
+    (void)platform_device_crossed_into(device_tail, tail, sizeof(tail));
 
-    cufftReal *samples = nullptr;
-    cufftComplex *spectrum = nullptr;
-    if ((cudaMalloc((void **)&samples, length * sizeof(cufftReal)) != cudaSuccess) ||
-        (cudaMalloc((void **)&spectrum, bins * sizeof(cufftComplex)) != cudaSuccess))
+    float *samples = nullptr;
+    ScopeComplex *spectrum = nullptr;
+    if ((!platform_device_room_taken(length * sizeof(float), platform_place_g_program_owner, 1, (void **)&samples)) ||
+        (!platform_device_room_taken(length * sizeof(ScopeComplex), platform_place_g_program_owner, 1,
+                                     (void **)&spectrum)))
     {
         mmgr_line_put(platform_line_out(), "\n  [!] device memory refused ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)(length), 1u);
         mmgr_line_put(platform_line_out(), " samples.\n");
         return 1;
     }
-
-    cufftHandle forward;
-    cufftHandle backward;
-    cufftPlan1d(&forward, (int)length, CUFFT_R2C, 1);
-    cufftPlan1d(&backward, (int)length, CUFFT_C2R, 1);
 
     mmgr_line_put(platform_line_out(), "\n  ");
     mmgr_line_put_columns(platform_line_out(), "stream", 22u);
@@ -460,23 +561,25 @@ int program_main(int argc, char **argv)
     for (int which = 0; which < 3; which += 1)
     {
         fill_stream<<<1024, 256>>>(samples, length, which, rounds, word, device_midstate, device_tail);
-        cudaDeviceSynchronize();
+        (void)platform_device_waited();
 
-        cufftExecR2C(forward, samples, spectrum);
-        cudaDeviceSynchronize();
+        // the forward transform of the real samples, all `length` values of it. The first `bins` values are those of a
+        // transform of a real signal, and the rest mirror them
+        scope_scattered<<<1024, 256>>>(samples, spectrum, length, length_bits);
+        scope_transformed(spectrum, length, -1.0);
+        (void)platform_device_waited();
 
         // the spectrum and then the fold on the host, each in a cell of the temporary tier that the pass gives back
-        cufftComplex *const read_back =
-            (cufftComplex *)platform_cell_taken(bins * sizeof(cufftComplex), platform_place_g_program_owner, 1);
-        cufftReal *const fold =
-            (cufftReal *)platform_cell_taken(length * sizeof(cufftReal), platform_place_g_program_owner, 1);
+        ScopeComplex *const read_back =
+            (ScopeComplex *)platform_cell_taken(bins * sizeof(ScopeComplex), platform_place_g_program_owner, 1);
+        float *const fold = (float *)platform_cell_taken(length * sizeof(float), platform_place_g_program_owner, 1);
         if ((read_back == nullptr) || (fold == nullptr))
         {
             const char refused[] = "bench_scope: the pool cannot meet the spectrum of the stream\n";
             platform_terminal_write(1, refused, sizeof(refused) - 1u);
             platform_process_ended(1);
         }
-        cudaMemcpy(read_back, spectrum, bins * sizeof(cufftComplex), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(read_back, spectrum, bins * sizeof(ScopeComplex));
 
         // Bin zero is the mean, which the center step already removed. The code skips it, and does
         // not trust it. The floor is the mean power of every other bin.
@@ -503,12 +606,13 @@ int program_main(int argc, char **argv)
 
         // The fold. Power in place, inverse transform, and the result is the autocorrelation at
         // every lag at once.
-        to_power<<<1024, 256>>>(spectrum, bins);
-        cudaDeviceSynchronize();
-        cufftExecC2R(backward, spectrum, samples);
-        cudaDeviceSynchronize();
+        to_power<<<1024, 256>>>(spectrum, length);
+        scope_reversed<<<1024, 256>>>(spectrum, length, length_bits);
+        scope_transformed(spectrum, length, 1.0);
+        scope_real_parts<<<1024, 256>>>(spectrum, samples, length);
+        (void)platform_device_waited();
 
-        cudaMemcpy(fold, samples, length * sizeof(cufftReal), cudaMemcpyDeviceToHost);
+        (void)platform_device_crossed_out(fold, samples, length * sizeof(float));
 
         // Lag zero is the signal against itself, and is always the largest. Thus it is the scale, and
         // not a finding. Everything else reads against it.
@@ -597,12 +701,13 @@ int program_main(int argc, char **argv)
     {
         double *device_profile = nullptr;
         const unsigned longest = 8192u;
-        cudaMalloc((void **)&device_profile, longest * sizeof(double));
+        (void)platform_device_room_taken(longest * sizeof(double), platform_place_g_program_owner, 1,
+                                         (void **)&device_profile);
 
         for (int which = 0; which < 3; which += 1)
         {
             fill_stream<<<1024, 256>>>(samples, length, which, rounds, word, device_midstate, device_tail);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
 
             double best_score = 0.0;
             unsigned best_period = 0u;
@@ -622,12 +727,12 @@ int program_main(int argc, char **argv)
 
                 for (unsigned period = from; period < to;)
                 {
-                    cudaMemset(device_profile, 0, period * sizeof(double));
+                    (void)platform_device_filled(device_profile, (unsigned char)(0), period * sizeof(double));
                     fold_at<<<512, 256>>>(samples, length, period, device_profile);
-                    cudaDeviceSynchronize();
+                    (void)platform_device_waited();
 
                     double profile[8192];
-                    cudaMemcpy(profile, device_profile, period * sizeof(double), cudaMemcpyDeviceToHost);
+                    (void)platform_device_crossed_out(profile, device_profile, period * sizeof(double));
 
                     // Each bin normalized by its own count, and not by the average. The length is
                     // not a multiple of the period. Thus the last cycle is partial, and the first
@@ -693,7 +798,7 @@ int program_main(int argc, char **argv)
             mmgr_line_fixed(platform_line_out(), (double)(arith_root(cycles)), 1u, 14u, EMBED_FALSE);
             mmgr_line_put(platform_line_out(), "\n");
         }
-        cudaFree(device_profile);
+        platform_device_given(device_profile, platform_place_g_program_owner);
     }
 
     mmgr_line_put(platform_line_out(),
@@ -722,11 +827,9 @@ int program_main(int argc, char **argv)
     mmgr_line_fixed(platform_line_out(), (double)(1.0 / arith_root((double)length)), 6u, 0u, EMBED_FALSE);
     mmgr_line_put(platform_line_out(), ".\n");
 
-    cufftDestroy(forward);
-    cufftDestroy(backward);
-    cudaFree(samples);
-    cudaFree(spectrum);
-    cudaFree(device_midstate);
-    cudaFree(device_tail);
+    platform_device_given(samples, platform_place_g_program_owner);
+    platform_device_given(spectrum, platform_place_g_program_owner);
+    platform_device_given(device_midstate, platform_place_g_program_owner);
+    platform_device_given(device_tail, platform_place_g_program_owner);
     return 0;
 }

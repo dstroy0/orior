@@ -42,8 +42,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 #include "embed_types.h"
 
 namespace
@@ -487,13 +486,15 @@ int program_main(int argc, char **argv)
         words[at] = (state >> 16);
     }
     embed_u32 *device_words = nullptr;
-    cudaMalloc((void **)&device_words, sizeof(words));
-    cudaMemcpy(device_words, words, sizeof(words), cudaMemcpyHostToDevice);
+    (void)platform_device_room_taken(sizeof(words), platform_place_g_program_owner, 1, (void **)&device_words);
+    (void)platform_device_crossed_into(device_words, words, sizeof(words));
 
     unsigned long long *device_spread = nullptr;
     unsigned long long *device_counted = nullptr;
-    cudaMalloc((void **)&device_spread, sizeof(unsigned long long));
-    cudaMalloc((void **)&device_counted, sizeof(unsigned long long));
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_spread);
+    (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_counted);
 
     mmgr_line_put(platform_line_out(),
                   "\n  Width is swept instead of picked, because it is a coordinate and a coordinate\n");
@@ -618,18 +619,18 @@ int program_main(int argc, char **argv)
                 double reading[2];
                 for (int backward = 0; backward < 2; backward += 1)
                 {
-                    cudaMemset(device_spread, 0, sizeof(unsigned long long));
-                    cudaMemset(device_counted, 0, sizeof(unsigned long long));
+                    (void)platform_device_filled(device_spread, (unsigned char)(0), sizeof(unsigned long long));
+                    (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                     // A single-bit difference on the word that a round reads first: the scarcest
                     // stratum, and the deepest survivor.
                     spread_of<<<2048, 256>>>(span, width, rounds, backward, (embed_u64)1u << (7u * width), device_words,
                                              device_spread, device_counted);
-                    cudaDeviceSynchronize();
+                    (void)platform_device_waited();
 
                     unsigned long long total = 0u;
                     unsigned long long seen = 0u;
-                    cudaMemcpy(&total, device_spread, sizeof(total), cudaMemcpyDeviceToHost);
-                    cudaMemcpy(&seen, device_counted, sizeof(seen), cudaMemcpyDeviceToHost);
+                    (void)platform_device_crossed_out(&total, device_spread, sizeof(total));
+                    (void)platform_device_crossed_out(&seen, device_counted, sizeof(seen));
                     reading[backward] = (seen > 0u) ? ((double)total / (double)seen) : 0.0;
                 }
 
@@ -696,8 +697,10 @@ int program_main(int argc, char **argv)
     {
         unsigned *device_positions = nullptr;
         unsigned long long *device_total = nullptr;
-        cudaMalloc((void **)&device_positions, 32u * sizeof(unsigned));
-        cudaMalloc((void **)&device_total, sizeof(unsigned long long));
+        (void)platform_device_room_taken(32u * sizeof(unsigned), platform_place_g_program_owner, 1,
+                                         (void **)&device_positions);
+        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_total);
 
         for (unsigned width = 4u; width <= 8u; width += 4u)
         {
@@ -732,7 +735,7 @@ int program_main(int argc, char **argv)
                 {
                     positions[bit] = ((7u * width) + bit) % (width * WORDS);
                 }
-                cudaMemcpy(device_positions, positions, dimension * sizeof(unsigned), cudaMemcpyHostToDevice);
+                (void)platform_device_crossed_into(device_positions, positions, dimension * sizeof(unsigned));
 
                 unsigned reach[2] = {0u, 0u};
                 for (int backward = 0; backward < 2; backward += 1)
@@ -749,13 +752,13 @@ int program_main(int argc, char **argv)
                             embed_u64 base = 0x0123456789abcdefull;
                             base ^= (embed_u64)trial * 0x9e3779b97f4a7c15ull;
 
-                            cudaMemset(device_total, 0, sizeof(unsigned long long));
+                            (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
                             integral_sum<<<256, 256>>>(dimension, device_positions, base, width, rounds, backward,
                                                        device_words, device_total);
-                            cudaDeviceSynchronize();
+                            (void)platform_device_waited();
 
                             unsigned long long sum = 0u;
-                            cudaMemcpy(&sum, device_total, sizeof(sum), cudaMemcpyDeviceToHost);
+                            (void)platform_device_crossed_out(&sum, device_total, sizeof(sum));
                             all_zero = (sum == 0u) ? 1 : 0;
                         }
                         if (all_zero == 0)
@@ -778,8 +781,8 @@ int program_main(int argc, char **argv)
             }
         }
 
-        cudaFree(device_positions);
-        cudaFree(device_total);
+        platform_device_given(device_positions, platform_place_g_program_owner);
+        platform_device_given(device_total, platform_place_g_program_owner);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -826,8 +829,10 @@ int program_main(int argc, char **argv)
         const unsigned width = 4u;
         unsigned *device_positions = nullptr;
         unsigned long long *device_total = nullptr;
-        cudaMalloc((void **)&device_positions, 32u * sizeof(unsigned));
-        cudaMalloc((void **)&device_total, sizeof(unsigned long long));
+        (void)platform_device_room_taken(32u * sizeof(unsigned), platform_place_g_program_owner, 1,
+                                         (void **)&device_positions);
+        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_total);
 
         for (unsigned rounds = 1u; rounds <= 6u; rounds += 1u)
         {
@@ -836,13 +841,13 @@ int program_main(int argc, char **argv)
             {
                 ten[bit] = ((7u * width) + bit) % (width * WORDS);
             }
-            cudaMemcpy(device_positions, ten, 10u * sizeof(unsigned), cudaMemcpyHostToDevice);
-            cudaMemset(device_total, 0, sizeof(unsigned long long));
+            (void)platform_device_crossed_into(device_positions, ten, 10u * sizeof(unsigned));
+            (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
             integral_sum<<<256, 256>>>(10u, device_positions, 0x0123456789abcdefull, width, rounds, 1, device_words,
                                        device_total);
-            cudaDeviceSynchronize();
+            (void)platform_device_waited();
             unsigned long long whole = 0u;
-            cudaMemcpy(&whole, device_total, sizeof(whole), cudaMemcpyDeviceToHost);
+            (void)platform_device_crossed_out(&whole, device_total, sizeof(whole));
 
             // The same span, taken as four cosets of the dimension-eight subspace. The two extra
             // coordinates of the ten-dimensional space are what selects the coset.
@@ -851,7 +856,7 @@ int program_main(int argc, char **argv)
             {
                 eight[bit] = ten[bit];
             }
-            cudaMemcpy(device_positions, eight, 8u * sizeof(unsigned), cudaMemcpyHostToDevice);
+            (void)platform_device_crossed_into(device_positions, eight, 8u * sizeof(unsigned));
 
             unsigned long long assembled = 0u;
             for (unsigned coset = 0u; coset < 4u; coset += 1u)
@@ -865,11 +870,11 @@ int program_main(int argc, char **argv)
                 {
                     shifted ^= (embed_u64)1u << ten[9];
                 }
-                cudaMemset(device_total, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
                 integral_sum<<<256, 256>>>(8u, device_positions, shifted, width, rounds, 1, device_words, device_total);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
                 unsigned long long part = 0u;
-                cudaMemcpy(&part, device_total, sizeof(part), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(&part, device_total, sizeof(part));
                 assembled ^= part;
             }
 
@@ -896,8 +901,8 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        cudaFree(device_positions);
-        cudaFree(device_total);
+        platform_device_given(device_positions, platform_place_g_program_owner);
+        platform_device_given(device_total, platform_place_g_program_owner);
     }
 
     mmgr_line_put(platform_line_out(),
@@ -954,8 +959,10 @@ int program_main(int argc, char **argv)
 
         unsigned long long *device_sums = nullptr;
         unsigned long long *device_seen = nullptr;
-        cudaMalloc((void **)&device_sums, 8u * sizeof(unsigned long long));
-        cudaMalloc((void **)&device_seen, sizeof(unsigned long long));
+        (void)platform_device_room_taken(8u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_sums);
+        (void)platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                         (void **)&device_seen);
 
         // The amounts come from the amounts of the standard, scaled and rounded. Thus they change
         // with the width, and so does their arithmetic relation to it. A rotation by r on a w-bit
@@ -1010,16 +1017,16 @@ int program_main(int argc, char **argv)
 
             for (unsigned rounds = 1u; rounds <= 20u; rounds += 1u)
             {
-                cudaMemset(device_sums, 0, 8u * sizeof(unsigned long long));
-                cudaMemset(device_seen, 0, sizeof(unsigned long long));
+                (void)platform_device_filled(device_sums, (unsigned char)(0), 8u * sizeof(unsigned long long));
+                (void)platform_device_filled(device_seen, (unsigned char)(0), sizeof(unsigned long long));
                 narrow_walk<<<2048, 128>>>(many, 20260909ull + (rounds * 7919ull) + width, width, rounds, 0,
                                            device_sums, device_seen);
-                cudaDeviceSynchronize();
+                (void)platform_device_waited();
 
                 unsigned long long sums[8];
                 unsigned long long counted = 0u;
-                cudaMemcpy(sums, device_sums, sizeof(sums), cudaMemcpyDeviceToHost);
-                cudaMemcpy(&counted, device_seen, sizeof(counted), cudaMemcpyDeviceToHost);
+                (void)platform_device_crossed_out(sums, device_sums, sizeof(sums));
+                (void)platform_device_crossed_out(&counted, device_seen, sizeof(counted));
 
                 double strongest = 0.0;
                 for (unsigned slot = 0u; slot < 8u; slot += 1u)
@@ -1109,8 +1116,8 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        cudaFree(device_sums);
-        cudaFree(device_seen);
+        platform_device_given(device_sums, platform_place_g_program_owner);
+        platform_device_given(device_seen, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
                       "\n  The worst column is the largest gcd between the width and any of its six\n");
@@ -1158,8 +1165,8 @@ int program_main(int argc, char **argv)
         mmgr_line_put(platform_line_out(), "  the sharper form of this question.\n");
     }
 
-    cudaFree(device_words);
-    cudaFree(device_spread);
-    cudaFree(device_counted);
+    platform_device_given(device_words, platform_place_g_program_owner);
+    platform_device_given(device_spread, platform_place_g_program_owner);
+    platform_device_given(device_counted, platform_place_g_program_owner);
     return 0;
 }

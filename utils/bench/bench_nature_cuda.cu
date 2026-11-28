@@ -22,8 +22,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 namespace
 {
 
@@ -105,19 +104,20 @@ Reading sweep(const unsigned char *seats, size_t length)
 
     unsigned char *device_seats = nullptr;
     unsigned *device_counts = nullptr;
-    cudaMalloc((void **)&device_seats, length);
-    cudaMalloc((void **)&device_counts, (size_t)LAG_LIMIT * 512u * sizeof(unsigned));
-    cudaMemcpy(device_seats, seats, length, cudaMemcpyHostToDevice);
-    cudaMemset(device_counts, 0, (size_t)LAG_LIMIT * 512u * sizeof(unsigned));
+    (void)platform_device_room_taken(length, platform_place_g_program_owner, 1, (void **)&device_seats);
+    (void)platform_device_room_taken((size_t)LAG_LIMIT * 512u * sizeof(unsigned), platform_place_g_program_owner, 1,
+                                     (void **)&device_counts);
+    (void)platform_device_crossed_into(device_seats, seats, length);
+    (void)platform_device_filled(device_counts, (unsigned char)(0), (size_t)LAG_LIMIT * 512u * sizeof(unsigned));
 
     histogram_lags<<<LAG_LIMIT, 256>>>(device_seats, length, device_counts);
-    cudaDeviceSynchronize();
+    (void)platform_device_waited();
 
     // the counts of every lag, static for their size; one sweep reads them at a time
     static unsigned counts[(size_t)LAG_LIMIT * 512u];
-    cudaMemcpy(counts, device_counts, sizeof(counts), cudaMemcpyDeviceToHost);
-    cudaFree(device_seats);
-    cudaFree(device_counts);
+    (void)platform_device_crossed_out(counts, device_counts, sizeof(counts));
+    platform_device_given(device_seats, platform_place_g_program_owner);
+    platform_device_given(device_counts, platform_place_g_program_owner);
 
     Reading out = {0.0, 0.0, 0u, 0u};
     for (unsigned lag = 1u; lag <= LAG_LIMIT; lag += 1u)
