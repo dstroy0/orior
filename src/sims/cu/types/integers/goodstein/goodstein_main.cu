@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// goodstein_main.cu: bumps, printing, the lemma and main
+// goodstein_main.cu: bumps, the printed lines, the lemma and main
 #include "goodstein_internal.h"
 
 // the numeric step's bump: value in hereditary base b with every b made b + 1, 0 where it leaves 64 bits

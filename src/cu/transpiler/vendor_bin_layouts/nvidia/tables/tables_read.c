@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tables_read.c: the instruction set of the vendor, read for the command line. The program names each encoding given by
-// its class, with the bank, byte offset and bytes read of its constant operand, and the verdict of rule 13 against a
-// bank size. Or the program counts the spans of the constant address fields that every class of the set uses
+// its class. With it go the bank, byte offset and bytes read of its constant operand, and the verdict of rule 13
+// against a bank size. Or the program counts the spans of the constant address fields that every class of the set uses.
 //
 //     orior_tables_read <instructions.txt> class [--bank <size>] <low> <high>...
 //     orior_tables_read <instructions.txt> spans
