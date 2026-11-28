@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compile_db_look.c: a look for the tree's compilation database: the files it reads, the look cached for two seconds
-// and cached while the files it read are, and the words clangd starts with for the database found
+// compile_db_look.c: a look for the tree's compilation database, and the files that it reads. The call caches the look
+// for two seconds, and while the files that it read stay as they were. Also the words that clangd starts with for the
+// database found
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "compile_db_internal.h"
 
-// how long one look for the database is before the builds are looked at again, in milliseconds
+// how long one look for the database stands before the call looks at the builds again, in milliseconds
 #define CLI_COMPILE_LOOKED_FOR 2000ULL
 
 typedef struct
@@ -65,7 +66,8 @@ EMBED_INLINE int cli_clangd_names(const CompileDbLookCtx *args)
     return named;
 }
 
-// the file at `path` put among what a look reads where it is there: 1, or 0 where it is not or no capacity is given
+// the file at `path` put among what a look reads, where it is there. 1, or 0 where it is not, or the caller gives no
+// capacity
 EMBED_INLINE int cli_input_append(const CompileDbLookCtx *args)
 {
     const char *path = args->path;
@@ -154,8 +156,8 @@ void cli_compile_inputs(const CliCompileDbInputsCtx *args)
     }
 }
 
-// The last look: its tree, when, the files it read with their times in a movable cell, a CliStamped a file, how many,
-// and what it found
+// The last look: its tree, and when. Also the files that it read with their times in a movable cell, a CliStamped a
+// file, and how many. Last, what it found
 typedef struct
 {
     int is_cached;
@@ -168,8 +170,8 @@ typedef struct
 
 static CliLookCache s_cache;
 
-// the files a look read saved for the next look in a movable cell of their count, the ones saved before and the
-// reading given back
+// the files that a look read, saved for the next look in a movable cell of their count. Also the ones saved before, and
+// the reading, given back
 EMBED_INLINE void cli_inputs_save(const CompileDbLookCtx *args)
 {
     if (s_cache.files != NULL)
@@ -243,7 +245,7 @@ int cli_compile_db_refresh(const CliCompileDbRootDatabaseCfg *args)
                             .src = args->root,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES}) + 1u});
     s_cache.at = cli_clock_milliseconds();
-    // the files this look read are stored in place of the last look's
+    // the call stores the files that this look read in place of the last look's
     EMBED_CALL(cli_inputs_save, CompileDbLookCtx, .read_state = &read_state);
     *database = s_cache.database;
     return same;

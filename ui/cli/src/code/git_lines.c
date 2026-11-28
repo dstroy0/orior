@@ -51,7 +51,8 @@ EMBED_INLINE int cli_all_hex(const GitLinesCtx *args)
     return 1;
 }
 
-// a path git gives stored as the tree's: 1 with its place into `at`, or 0 where it does not start with what is stripped
+// a path that git gives, stored as the tree's. 1 with its place into `at`, or 0 where it does not start with the part
+// that the call strips
 EMBED_INLINE int cli_under(const GitLinesCtx *args)
 {
     unsigned long long length = args->length;
@@ -72,8 +73,8 @@ EMBED_INLINE int cli_under(const GitLinesCtx *args)
     return 1;
 }
 
-// the commit at `at` of `found` put as the one that last changed the file's next line: -1 where it is none, or where
-// its id is all zeros, the id git gives a line not committed yet
+// the commit at `at` of `found`, put as the commit that last changed the file's next line. The place is -1 where it is
+// none, or where its id is all zeros, the id that git gives a line not committed yet
 EMBED_INLINE void cli_line_blamed(const GitLinesCtx *args)
 {
     CliLineHistory *const found = args->found;
@@ -96,8 +97,9 @@ EMBED_INLINE void cli_line_blamed(const GitLinesCtx *args)
     }
 }
 
-// the place among `found`'s commits of the commit whose 40-digit id is `key`, put there the first time it comes where
-// one fits, found through `positions` by FNV-1a over the id; `found`'s count of commits where none fits
+// the place among `found`'s commits of the commit whose 40-digit id is `key`, found through `positions` by FNV-1a over
+// the id. The call puts it there the first time that it comes, where one fits. `found`'s count of commits where none
+// fits
 EMBED_INLINE unsigned int cli_commit_placed(const GitLinesCtx *args)
 {
     CliLineHistory *const found = args->found;
@@ -138,8 +140,9 @@ EMBED_INLINE int cli_key_is(const GitLinesCtx *args)
            (memor.cmp(&(MemoriaCfg){.src = args->key, .other = args->word_text, .bytes = size}) == 0);
 }
 
-// a line of a commit's own read into `commit`, `key` its first word and the `length` bytes of `text` after it: the
-// commit's author, its time, its summary, the file it names and the commit before it with the file's name there
+// a line of a commit's own read into `commit`, `key` its first word and the `length` bytes of `text` after it. That is
+// the commit's author, its time, its summary, the file that it names, and the commit before it with the file's name
+// there
 EMBED_INLINE void cli_commit_read(const GitLinesCtx *args)
 {
     CliLineCommit *const commit = args->commit;
@@ -186,8 +189,8 @@ EMBED_INLINE void cli_commit_read(const GitLinesCtx *args)
     }
 }
 
-// `git blame --porcelain` read: a line of a commit's id and the line's numbers before each line of the file, the
-// commit's own lines the first time it comes, and the line itself after a tab
+// `git blame --porcelain` read. A line of a commit's id and the line's numbers comes before each line of the file. The
+// commit's own lines come the first time that it comes, and the line itself after a tab
 EMBED_INLINE void cli_history_get(const GitLinesCtx *args)
 {
     unsigned long long size = args->size;
@@ -255,8 +258,8 @@ int cli_git_line_history(const CliGitLengthCfg *args)
     {
         return 0;
     }
-    // git names a file from its repository's folder, the tree names it from its own: the folder's path from each ends
-    // the same, and what goes before it in either path names the other's folder
+    // git names a file from its repository's folder, and the tree names it from its own. The folder's path from each
+    // ends the same, and what goes before it in either path names the other's folder
     char from_repo[CLI_PATH_MAX_LEN];
     CliGitResult *const result = cli_git_alloc();
     const int prefixed = EMBED_CALL(cli_git_result_internal.query, CliGitResultCtx, .root = folder, .request = s_prefix,

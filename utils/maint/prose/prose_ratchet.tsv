@@ -685,7 +685,6 @@ ui/cli/src/builds/compile_db_cmake.c	12
 ui/cli/src/builds/compile_db_flags.c	28
 ui/cli/src/builds/compile_db_gather.c	13
 ui/cli/src/builds/compile_db_internal.h	22
-ui/cli/src/builds/compile_db_look.c	6
 ui/cli/src/builds/gradle.c	3
 ui/cli/src/builds/gradle_internal.h	10
 ui/cli/src/builds/maven_check.c	1
@@ -693,7 +692,6 @@ ui/cli/src/builds/maven_dependencies.c	11
 ui/cli/src/builds/maven_internal.h	24
 ui/cli/src/builds/maven_model.c	12
 ui/cli/src/builds/maven_xml.c	10
-ui/cli/src/builds/scons_internal.h	6
 ui/cli/src/builds/scons_names.c	7
 ui/cli/src/builds/version_catalog_aliases.c	1
 ui/cli/src/builds/version_catalog_cells.c	2
@@ -701,14 +699,11 @@ ui/cli/src/builds/version_catalog_check.c	2
 ui/cli/src/builds/version_catalog_entries.c	1
 ui/cli/src/builds/version_catalog_internal.h	19
 ui/cli/src/bundle/plugins_bundle.c	16
-ui/cli/src/code/diff_view_internal.h	6
 ui/cli/src/code/diff_view_open.c	28
 ui/cli/src/code/git.h	1
 ui/cli/src/code/git_commit.c	23
 ui/cli/src/code/git_graph.c	10
 ui/cli/src/code/git_internal.h	21
-ui/cli/src/code/git_lines.c	6
-ui/cli/src/code/git_lists.c	6
 ui/cli/src/code/git_written.c	1
 ui/cli/src/code/purpose.h	9
 ui/cli/src/code/python_paths.c	9
@@ -717,16 +712,12 @@ ui/cli/src/code/python_paths_internal.h	25
 ui/cli/src/code/python_paths_parse.c	8
 ui/cli/src/code/references.c	17
 ui/cli/src/code/references.h	9
-ui/cli/src/code/review.h	6
-ui/cli/src/code/review_compare.c	6
 ui/cli/src/code/review_internal.h	12
 ui/cli/src/code/schema.c	1
 ui/cli/src/code/schema.h	13
 ui/cli/src/code/schema_complete.c	18
 ui/cli/src/code/schema_internal.h	31
-ui/cli/src/code/schema_read.c	7
 ui/cli/src/code/schema_store.c	7
-ui/cli/src/code/schema_values.c	6
 ui/cli/src/code/shape.c	10
 ui/cli/src/code/shape.h	10
 ui/cli/src/code/shape_internal.h	7
@@ -755,7 +746,6 @@ ui/cli/src/command_line/at_terminal_tests.c	12
 ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog.h	41
 ui/cli/src/command_line/catalog_internal.h	13
-ui/cli/src/command_line/catalog_scan.c	8
 ui/cli/src/command_line/cli_internal.h	5
 ui/cli/src/command_line/command_line.h	22
 ui/cli/src/command_line/command_line_console.c	10

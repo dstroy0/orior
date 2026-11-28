@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// catalog_scan.c: a path joined and a path's stem, and what a file declares of itself: its opening paragraph, the names
-// a case accepts, the parts a driver's usage names, and a README's first paragraph
+// catalog_scan.c: a path joined and a path's stem, and what a file declares of itself. That is its opening paragraph,
+// the names that a case accepts, and the parts that a driver's usage names. Also a README's first paragraph
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "catalog_internal.h"
@@ -125,8 +125,8 @@ EMBED_INLINE void cli_paragraph_append(const CatalogScanCtx *args)
     *count += 1;
 }
 
-// A Python module's docstring: from the line it opens on, each line trimmed of its quotes, up to its close or a blank
-// line after text
+// A Python module's docstring: from the line that it opens on, each line trimmed of its quotes. It goes up to its
+// close, or a blank line after text
 EMBED_INLINE void cli_docstring(const CatalogScanCtx *args)
 {
     int count = 0;
@@ -165,7 +165,8 @@ EMBED_INLINE void cli_docstring(const CatalogScanCtx *args)
     }
 }
 
-// the end of the first 120 lines of the `size` bytes at `text`, the lines what a file declares of itself is read from
+// the end of the first 120 lines of the `size` bytes at `text`, the lines that the call reads what a file declares of
+// itself from
 EMBED_INLINE const char *cli_about_end(const CatalogScanCtx *args)
 {
     const char *text = args->text;
@@ -280,8 +281,8 @@ void cli_catalog_about(const CliCatalogCfg *args)
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_catalog_owner);
 }
 
-// what a file declares of itself is the text of the lines it is read from, a space put for each line's end it passes,
-// so it is no longer than those lines
+// what a file declares of itself is the text of the lines that the call reads it from. A space stands for each line's
+// end that it passes. Thus it is no longer than those lines
 char *cli_catalog_about_alloc(const CliCatalogPathCtx *args)
 {
     unsigned long long size = 0ULL;
@@ -441,8 +442,8 @@ unsigned int cli_catalog_driver_parts(const CliCatalogCapacityCtx *args)
     return count;
 }
 
-// a README's first paragraph is the text of its lines, a space put for each line's end it passes, so it is no longer
-// than the README
+// a README's first paragraph is the text of its lines, with a space for each line's end that it passes. Thus it is no
+// longer than the README
 char *cli_catalog_markdown_alloc(const CliCatalogPathOutCtx *args)
 {
     unsigned long long size = 0ULL;

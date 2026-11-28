@@ -10,8 +10,9 @@
 #define CLI_DIFF_VIEW_NONE 0xffffffffu
 #define CLI_DIFF_VIEW_WHERE_MAX 48u
 
-// A row as the view positions it: the left line's number and the right's, CLI_DIFF_VIEW_NONE where the side has none,
-// what it is, and how many right lines are above it, which rises with the rows, for a binary search by the right side
+// A row as the view lays it out: the left line's number and the right's, CLI_DIFF_VIEW_NONE where the side has none.
+// Also what it is, and how many right lines are above it. That count rises with the rows, for a binary search by the
+// right side
 typedef struct
 {
     unsigned int left;
@@ -20,14 +21,14 @@ typedef struct
     unsigned int right_at;
 } CliDiffViewLaid;
 
-// the max bytes of the bar's label, of the sides sentence and of the sentence for two texts that do not differ, each
-// with its end
+// the max bytes of the bar's label, of the sides sentence, and of the sentence for two texts that do not differ. Each
+// counts its end
 #define CLI_DIFF_VIEW_LABEL_MAX ((2u * CLI_PATH_MAX_LEN) + 8u)
 #define CLI_DIFF_VIEW_SIDES_MAX ((2u * CLI_PATH_MAX_LEN) + (2u * CLI_NAME_MAX_LEN) + 64u)
 #define CLI_DIFF_VIEW_SAME_MAX 128u
 
-// One side's lines as the view retains them: the places of its starts, its lengths and its units in the lines cell, how
-// many lines and how many units
+// One side's lines as the view keeps them: the places of its starts, its lengths and its units in the lines cell. Also
+// how many lines and how many units
 typedef struct
 {
     unsigned long long start_at;
@@ -37,13 +38,14 @@ typedef struct
     unsigned long long used;
 } CliDiffViewSide;
 
-// The open view. The source, the tree, the paths and the commits in the view's own bytes, each with its end, with
-// whether the second path and the commits were given; the clipboard's text in a movable cell of its bytes; the bar's
-// label, the sides sentence and the sentence for two texts that do not differ in the view's own bytes. The two texts'
-// lines in one movable cell, each side's starts and lengths then its units, read by copy. The rows in one movable cell,
-// with the changes' first rows after them, sorted, read by copy. Beside the cells: how many rows and changes, the
-// change the view is at, whether a view is open, whether the two texts were too far apart, the two options, and
-// the where sentence with its bytes
+// The open view. The source, the tree, the paths and the commits in the view's own bytes, each with its end. Also
+// whether the caller gave the second path and the commits. Then the clipboard's text in a movable cell of its bytes.
+// The bar's label, the sides sentence and the sentence for two texts that do not differ go in the view's own bytes.
+//
+// The two texts' lines go in one movable cell, each side's starts and lengths then its units, read by copy. The rows go
+// in one movable cell, with the changes' first rows after them, sorted, read by copy. Beside the cells: how many rows
+// and changes, and the change that the view is at. Also whether a view is open, whether the two texts were too far
+// apart, and the two options. Last, the where sentence with its bytes
 typedef struct
 {
     unsigned int source;

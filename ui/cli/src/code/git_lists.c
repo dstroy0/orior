@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_lists.c: the commits of other branches not applied here, the commits that touched a file, a file's text as a
-// commit left it, who made a commit, and the files a commit changed
+// git_lists.c: the commits of other branches not applied here, and the commits that touched a file. Also a file's text
+// as a commit left it, who made a commit, and the files that a commit changed
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "git_internal.h"
 
-// the commits a list requests from git, as git is given the count
+// the commits that a list requests from git, as the call gives git the count
 #define CLI_GIT_LIMIT "-n200"
 
 typedef struct
@@ -60,8 +60,8 @@ EMBED_INLINE void cli_commits_get(const GitListsCtx *args)
     }
 }
 
-// What makes a commit the same as another under another id, its author, the time the author made it and its message,
-// for each commit found elsewhere, and whether one of the branch's own is the same, guarded by the lock
+// What makes a commit the same as another under another id: its author, the time that the author made it, and its
+// message. One for each commit found elsewhere, and whether one of the branch's own is the same, guarded by the lock
 typedef struct
 {
     CliGitText made;
@@ -73,8 +73,9 @@ typedef struct
 
 static CliElsewhere s_elsewhere;
 
-// the records `id\x1fwhen\x1fauthor\x1fat\x1fmessage\x1e` of what git wrote passed to `each` with the commit's id, its
-// time, and its author, the time the author made it and its message joined by `\x1f`, the message's end trimmed
+// the records `id\x1fwhen\x1fauthor\x1fat\x1fmessage\x1e` of what git wrote, passed to `each` with the commit's id and
+// its time. Also its author, the time that the author made it, and its message, joined by `\x1f`, with the message's
+// end trimmed
 EMBED_INLINE void cli_records(const GitListsCtx *args)
 {
     unsigned long long size = args->size;
@@ -199,7 +200,7 @@ void cli_git_elsewhere(const CliGitRootFileErrMsgCfg *args)
     mmgr_line_decimal(&line, (unsigned long long)((oldest < 0LL) ? -oldest : oldest), 1u);
     mmgr_line_finish(&line);
     const char *const ours[5] = {"log", "HEAD", "--no-merges", since, s_format};
-    // where the branch's own commits cannot be read, no commit is reported to be elsewhere: each would be
+    // where the call cannot read the branch's own commits, it reports no commit elsewhere. Else it would report each
     const int read = (s_elsewhere.found.count != 0u) &&
                      EMBED_CALL(cli_git_result_internal.query, CliGitResultCtx, .root = args->root, .request = ours,
                                 .count = 5u, .result = result);

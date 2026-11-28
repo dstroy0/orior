@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_read.c: a JSON file read with the place of each of its values: spaces, line comments and block comments,
-// passed over; a string's escapes read; each fault reported with its span and the reading carried on past it, so one
-// file gives all its faults at once; values nested deeper than 512 not read. Values, members and texts past what the
-// read fits are not stored, and it is marked full
+// schema_read.c: a JSON file read with the place of each of its values. The call passes over spaces, line comments and
+// block comments, and reads a string's escapes. It reports each fault with its span and reads on past it. Thus one file
+// gives all its faults at once. It does not read values nested deeper than 512. It does not store values, members and
+// texts past what the read fits, and marks the read full
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "schema_internal.h"
@@ -15,7 +15,7 @@ typedef struct
     unsigned long long at;
     unsigned int depth;
 } CliSchemaReader;
-// the deepest values are nested that are read
+// how deep the call reads nested values
 #define CLI_SCHEMA_NESTED 512u
 
 typedef struct
@@ -558,8 +558,9 @@ void cli_schema_read(const CliSchemaReadTextCtx *args)
     args->read_out->nodes_max = 0u;
     args->read_out->members_max = 0u;
     args->read_out->pool_max = 0u;
-    // a value takes two bytes of the text at the least with its comma, a member five, a text no more than its own bytes
-    // and its end; the values a check makes are past those the read makes, one for each value and member
+    // a value takes two bytes of the text at the least, with its comma. A member takes five, and a text no more than
+    // its own bytes and its end. The values that a check makes come after those that the read makes, one for each value
+    // and member
     const unsigned long long values = (size / 2ULL) + 2ULL;
     const unsigned long long keyed = (size / 5ULL) + 2ULL;
     const unsigned long long nodes = values + keyed + CLI_SCHEMA_CHECK_NODES;

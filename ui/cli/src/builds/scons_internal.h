@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scons_internal.h: SCons's SConstruct and SConscript files as their reader reads them: Python whose bytes are code, a
-// string's or a comment's; the calls of a name and their arguments, the strings and the keywords among them; the names
-// a file's `Import` calls take and those it exports; and the SConscripts its `SConscript` calls read (scons.c,
-// scons_check.c)
+// scons_internal.h: SCons's SConstruct and SConscript files as their reader reads them. That is Python whose bytes are
+// code, a string's or a comment's. Also the calls of a name and their arguments, with the strings and the keywords
+// among them. Then the names that a file's `Import` calls take, and those that it exports. Last, the SConscripts that
+// its `SConscript` calls read (scons.c, scons_check.c)
 #ifndef SCONS_INTERNAL_H
 #define SCONS_INTERNAL_H
 #include "../command_line/callback_cfg.h"
@@ -30,8 +30,8 @@ typedef struct CliSconsCtx CliSconsCtx;
 // the max bytes of a file read
 #define CLI_SCONS_TEXT (1u << 24u)
 
-// A file as read, under the reader's lock: its text and each byte's class, a cell of the scons cellblock's temporary
-// end the caller took for the read
+// A file as the call read it, under the reader's lock: its text and each byte's class. It is a cell of the scons
+// cellblock's temporary end, which the caller took for the read
 typedef struct
 {
     const char *text;
@@ -41,8 +41,9 @@ typedef struct
 
 extern CliSconsFile g_cli_scons;
 
-// the names SCons gives an SConstruct and an SConscript, an environment's methods, the construction variables an
-// environment contains usually, and the calls whose keyword arguments are construction variables (scons.c)
+// the names that SCons gives an SConstruct and an SConscript, and an environment's methods. Also the construction
+// variables that an environment usually contains, and the calls whose keyword arguments are construction variables
+// (scons.c)
 extern const char *const g_cli_scons_globals[76];
 extern const char *const g_cli_scons_methods[52];
 extern const char *const g_cli_scons_variables[44];
@@ -55,19 +56,21 @@ int cli_scons_read(const CliSconsTextSizeClassOfCtx *args);
 // A span of the file read: where it starts and ends
 typedef void (*CliSconsSpan)(const CliSconsSpanCfg *args);
 
-// each call of `name` in code, where its arguments start, after its `(`, and where they end, at its `)`; each string
-// from `from` to `to`, the span inside its quotes; and each argument of a call, split at its commas that are outside
-// brackets, passed to `each` (scons.c)
+// each call of `name` in code, passed to `each`: where its arguments start, after its `(`, and where they end, at its
+// `)` (scons.c)
 void cli_scons_calls(const CliSconsNameCtx *args);
+// each string from `from` to `to`, the span inside its quotes, passed to `each`
 void cli_scons_strings(const CliSconsEachCtx *args);
+// each argument of a call, split at its commas that are outside brackets, passed to `each`
 void cli_scons_arguments(const CliSconsEachCtx *args);
 // the keyword an argument from `from` to `to` gives, where it gives one: 1 with its name's span and where its value
 // starts, or 0
 int cli_scons_keyword(const CliSconsFromCtx *args);
 
-// each name the `Import` calls of the file read take, with its span, passed to `each`; and each name the file read
-// exports, by `Export`, its strings and its keywords, and by an `exports` given an SConscript call, passed to `named`
+// each name that the `Import` calls of the read file take, with its span, passed to `each`
 void cli_scons_import(const CliSconsNameCtx *args);
+// each name that the read file exports, passed to `named`. That is by `Export`, its strings and its keywords, and by an
+// `exports` given to an SConscript call
 void cli_scons_export(const CliSconsContextCtx *args);
 
 // each SConscript the `SConscript` calls of the file read read, as written, with the span of the string that names it,
@@ -75,12 +78,14 @@ void cli_scons_export(const CliSconsContextCtx *args);
 typedef void (*CliSconsScript)(const CliSconsScriptCfg *args);
 void cli_scons_read_scripts(const CliSconsContextEachScriptCtx *args);
 
-// the findings of the SConstruct or SConscript at `path` of the tree at `root`, `size` bytes of its text; the names
-// SCons gives it, its own and those it imports, each passed to `each`; and what completes the word before byte `at`:
-// an environment's methods after its name and a dot, its construction variables in its brackets and as the keywords of
-// the calls that set them, and SCons's names (scons_check.c)
+// the findings of the SConstruct or SConscript at `path` of the tree at `root`, `size` bytes of its text
+// (scons_check.c)
 void cli_scons_check(const CliSconsTextCtx *args);
+// the names that SCons gives the file, its own and those that it imports, each passed to `each`
 void cli_scons_free(const CliSconsTextSizeContextCtx *args);
+// what completes the word before byte `at`. That is an environment's methods after its name and a dot, and its
+// construction variables in its brackets. Also the construction variables as the keywords of the calls that set them,
+// and SCons's names
 void cli_scons_complete(const CliSconsTextSizeCtx *args);
 // the scons checks' own report, `<pool's bytes> <their mark> 0`, the max their capacities occupied of the cellblock at
 // once, written into `out` (scons_check.c)

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// review_compare.c: the files a change touched compared by their declarations: each declaration added, taken out,
-// changed or moved a piece, and each piece with the pieces it calls
+// review_compare.c: the files that a change touched, compared by their declarations. That is each declaration added,
+// taken out, changed or moved a piece, and each piece with the pieces that it calls
 #include "../command_line/callback_cfg.h"
 #include "../editor/files_internal.h"
 #include "../text/json_tree.h"
@@ -17,9 +17,9 @@ typedef struct
     unsigned int line;
     unsigned int text;
 } CliDecl;
-// One side of a file, before or after the change: its lines, each where it starts and its bytes, its declarations,
-// and its lines before the first of them; the lines and declarations are parts of a cell sized to the file's two
-// sides by their newlines, taken as the file is compared and given back after
+// One side of a file, before or after the change: its lines, each where it starts and its bytes, and its declarations.
+// Also its lines before the first of them. The lines and declarations are parts of a cell sized to the file's two sides
+// by their newlines. The call takes it as it compares the file, and gives it back after
 typedef struct
 {
     const char *text;
@@ -282,7 +282,7 @@ EMBED_INLINE unsigned int cli_occurrence(const ReviewCompareCtx *args)
     return count;
 }
 
-// whether two texts are the same once the whitespace at either end of each is left off
+// whether two texts are the same once the call leaves off the whitespace at either end of each
 EMBED_INLINE int cli_same_trim(const ReviewCompareCtx *args)
 {
     const char *one = args->one;
@@ -509,7 +509,7 @@ static void cli_moves(void)
             {
                 continue;
             }
-            // a share as large as the best yet takes its place, the later winning a tie
+            // a share as large as the best yet takes its place, and the later one wins a tie
             const int is_move = (same * 100ULL) >= (CLI_MOVE_MIN_SHARE * longest);
             if (is_move && ((best == s_compare->addeds) || ((same * best_longest) >= (best_same * longest))))
             {
@@ -545,7 +545,7 @@ static void cli_moves(void)
     }
 }
 
-// capacity made for one call more: 1, or 0 where the review contains the max or the cell is refused
+// capacity made for one call more. 1, or 0 where the review contains the max or the pool refuses the cell
 static int compare_call_capacity(void)
 {
     return g_cli_review.calls < CLI_REVIEW_CALLS;

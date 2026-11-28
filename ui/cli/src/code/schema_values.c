@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_values.c: a schema's values read: its members, strings, booleans and numbers; two values compared as JSON's
-// values are, a number by its value; values displayed in a message as serde_json writes them, an object's keys in
-// order, cut short past forty characters; a pattern matched as ECMAScript reads one; and a number and a string checked
-// against the keywords that bound them
+// schema_values.c: a schema's values read: its members, strings, booleans and numbers. Also two values compared as
+// JSON's values are, a number by its value. Then values shown in a message as serde_json writes them, an object's keys
+// in order, cut short past forty characters. Also a pattern matched as ECMAScript reads one. Last, a number and a
+// string checked against the keywords that bound them
 #include "../../../../includes/arith/arith.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "schema_internal.h"
@@ -11,8 +11,8 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// the max characters of a string a pattern is matched against, the max bytes of a pattern, and the bytes a value is
-// written in before it is cut short
+// the max characters of a string that the call matches a pattern against, and the max bytes of a pattern. Also the
+// bytes that the call writes a value in before it cuts it short
 #define CLI_SCHEMA_MATCHED (1u << 20u)
 #define CLI_SCHEMA_PATTERN (1u << 14u)
 #define CLI_SCHEMA_DISPLAYED_CAPACITY (1ULL << 20u)
@@ -344,8 +344,8 @@ void cli_schema_show(const CliSchemaJsonValueCtx *args)
     platform_text_ended(&written);
 }
 
-// the member of the object `node_u32`, `node` in `read`, whose key comes first after the key `text`, or first of all
-// where `text` is NULL, the last of a key counted: CLI_SCHEMA_NONE past the last
+// the member of the object `node_u32`, `node` in `read`, whose key comes first after the key `text`. Where `text` is
+// NULL, the first of all. The last of a key counts. CLI_SCHEMA_NONE past the last
 EMBED_INLINE unsigned int values_key_next(const SchemaValuesCtx *args)
 {
     const CliSchemaRead *const read = args->read;
