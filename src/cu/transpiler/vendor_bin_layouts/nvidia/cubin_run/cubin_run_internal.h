@@ -11,6 +11,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "../cubin_safe.h"
 #include "../cubin_write.h"
 #include "../sass_assemble.h"
@@ -53,7 +54,7 @@
 
 // the place among the launch's parameters the count is at, in bytes: past the cases' address and the records',
 // the kernel's (in, out, count)
-#define CUBIN_RUN_COUNT_PLACE (2u * (unsigned int)sizeof(CubinRunAddress))
+#define CUBIN_RUN_COUNT_PLACE (2u * (unsigned int)sizeof(void *))
 
 // the max threads one launch gives a case each, and the max cases a question gives: every case is a thread's
 #define CUBIN_RUN_THREADS_MAX (1u << 20u)
@@ -80,17 +81,17 @@
 
 #define CUBIN_RUN_TIMED_OUT 3u
 
-// the attribute that the driver reports the register count of a kernel under (cuFuncGetAttribute,
-// CU_FUNC_ATTRIBUTE_NUM_REGS). It is the count that, as the part reports, the kernel allots, read from a loaded
-// function and not probed. Then the register count before the call reads it
-#define CUBIN_RUN_ATTRIBUTE_NUM_REGS 4
-
+// the register count before the call reads it from the facts of the loaded kernel (platform_device_kernel_facts_read)
 #define CUBIN_RUN_REGISTERS_UNREAD 0xffffffffu
 
-// the driver's own types as its entry points take them: a status, handles, and a device address
-typedef int CubinRunStatus;
+// the statuses of the driver for memory that it could not allot, and for an error that it does not name. A cell of
+// the pool that the platform refuses answers the first, and a crossing that the platform refuses the second
+#define CUBIN_RUN_STATUS_OUT_OF_MEMORY 2
 
-typedef unsigned long long CubinRunAddress;
+#define CUBIN_RUN_STATUS_UNKNOWN 999
+
+// a status of the driver, as the platform gives it
+typedef int CubinRunStatus;
 
 // how the carrier launches a question: the threads of a block and the blocks of a launch
 typedef struct
@@ -98,34 +99,6 @@ typedef struct
     unsigned int threads;
     unsigned int blocks;
 } CubinRunShape;
-
-// the driver's entry points this reaches, each by the name the driver exports it under
-typedef struct
-{
-    CubinRunStatus (*init)(unsigned int);
-    CubinRunStatus (*device_get)(int *, int);
-    CubinRunStatus (*context_retain)(void **, int);
-    CubinRunStatus (*context_set)(void *);
-    CubinRunStatus (*module_load)(void **, const void *);
-    CubinRunStatus (*function_get)(void **, void *, const char *);
-    CubinRunStatus (*function_attribute)(int *, int, void *);
-    CubinRunStatus (*allocate)(CubinRunAddress *, size_t);
-    CubinRunStatus (*copy_in)(CubinRunAddress, const void *, size_t);
-    CubinRunStatus (*clear)(CubinRunAddress, unsigned char, size_t);
-    CubinRunStatus (*launch)(void *, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int,
-                             unsigned int, void *, void **, void **);
-    CubinRunStatus (*synchronize)(void);
-    CubinRunStatus (*copy_out)(void *, CubinRunAddress, size_t);
-    CubinRunStatus (*error_name)(CubinRunStatus, const char **);
-    CubinRunStatus (*event_create)(void **, unsigned int);
-    CubinRunStatus (*event_record)(void *, void *);
-    CubinRunStatus (*event_synchronize)(void *);
-    CubinRunStatus (*event_query)(void *);
-    CubinRunStatus (*event_elapsed)(float *, void *, void *);
-    CubinRunStatus (*event_destroy)(void *);
-    CubinRunStatus (*module_unload)(void *);
-    CubinRunStatus (*release)(CubinRunAddress);
-} CubinRunDriver;
 
 // the lines of a channel input: its blob in the run, read in place
 typedef struct
@@ -192,7 +165,6 @@ extern int s_launch_faulted;
 extern unsigned long long s_timed_least;
 extern unsigned long long s_timed_max;
 extern unsigned int s_part_registers;
-extern CubinRunDriver s_driver;
 extern int s_driver_opened;
 extern int s_dry;
 extern unsigned int s_facets;
@@ -243,12 +215,11 @@ int cubin_run_line(CubinRunLines *lines, char *line, size_t room);
 void cubin_run_lines_close(CubinRunLines *lines);
 int cubin_run_cases(const char *name);
 int cubin_run_member_written(VerbaLinea *line, const char *name, unsigned int priority, int carried);
-void *cubin_run_entry(void *library, const char *name);
-int cubin_run_driver(CubinRunDriver *driver);
 int cubin_run_telemetry_open(void);
 void cubin_run_telemetry_drain(void);
 int cubin_run_telemetry_faulted(CubinRunStatus status);
-CubinRunStatus cubin_run_launch(const CubinRunDriver *driver, const char *kernel, const CubinRunShape *shape, unsigned int launches, unsigned long long *nanoseconds);
+CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
+                                unsigned long long *nanoseconds);
 void cubin_run_container_out(const char *answers_path, const unsigned char *container, unsigned long long size);
 void cubin_run_dry_written(unsigned long long code_size, unsigned int registers, unsigned int launches, const CubinRunShape *shape, unsigned int verdict, unsigned long long at);
 void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const char *code_path,

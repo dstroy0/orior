@@ -8,25 +8,27 @@
 //
 //   periodic_energy_probe <requests file>
 //
-// The file contains records one after another, every field little endian:
-//   u32 magic 0x314E4550, u32 has_target, u64 length, u64 reach, u64 draws, u64 key, u64 period, u64 places,
-//   i64 values[length], and i64 target[length] when has_target is 1.
+// The file contains records one after another. Every field is little endian. A record holds these fields:
 //
-// For each record it prints, in this order: energy_recover over the reach, energy_ratio at every period the recover
-// scanned (from the recover's phase sums), energy_reduction at the period against the target, energy_welford at the
-// period, energy_shuffle keyed by the record's key, energy_band_top over the draws, and energy_above for the recover's
-// measurement against the band's top. Each measurement is also printed by energy_print, at `places` decimals where
-// the probe calls sim_ratio_print itself. The results' own lines, where a device call failed, start with "results",
-// and archive/utils/test/src/python/engine/analysis/periodic_energy_test.py leaves them out of the comparison.
+// - u32 magic 0x314E4550, u32 has_target.
+// - u64 length, u64 reach, u64 draws, u64 key, u64 period, u64 places.
+// - i64 values[length], and i64 target[length] where has_target is 1.
 //
-// The runtime's last error is cleared before each call that launches. At 1789287 the header checks a launch with
-// cudaGetLastError(), which also returns an error an earlier failed call left and sim_status_check already
-// reported. Without the clearing, one request's failed allocation is read as the next call's launch failure.
-// Each call is graded here on its own.
+// For each record it prints these, in this order:
+//
+// - energy_recover over the reach.
+// - energy_ratio at every period that the recover scanned, from the phase sums of the recover.
+// - energy_reduction at the period against the target, and energy_welford at the period.
+// - energy_shuffle with the key of the record, and energy_band_top over the draws.
+// - energy_above for the measurement of the recover against the top of the band.
+//
+// energy_print also prints each measurement, at `places` decimals where the probe calls sim_ratio_print itself. The
+// results' own lines, where a device call failed, start with "results", and
+// archive/utils/test/src/python/engine/analysis/periodic_energy_test.py leaves them out of the comparison.
 //
 // The probe is a job on the device's tessera daemon (sims/cu/sim_job.cu). It reads the file once to size its
-// declaration, submits the job, and then runs the records. Its exit status is the file's and the job's: a device call
-// that fails is a "results" line the test grades, as before the probe was a job.
+// declaration, submits the job, and then runs the records. Its exit status is that of the file and the job. A device
+// call that fails is a "results" line that the test grades.
 
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_device.h"
@@ -55,7 +57,7 @@ typedef struct
 // one byte past the results' capacity stores the end of its text
 static char s_results_text[SIM_LINE_CAPACITY + 1ull];
 
-// the record's fixed fields in the file's order; 0 at the end of the file, -1 when they are malformed
+// the fixed fields of the record in the order of the file. 0 at the end of the file, -1 where they break the format
 static int probe_header(FILE *file, ProbeRecord *record)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
@@ -74,9 +76,10 @@ static unsigned long long probe_pages(unsigned long long bytes)
     return (bytes + DEVICE_POOL_PAGE_BYTES - 1ull) / DEVICE_POOL_PAGE_BYTES;
 }
 
-// The bytes the job declares: the max any one call places on the device, each of its allocations rounded up to pages.
-// energy_phase_sums stores the values and the phase sums, energy_welford the values and two arrays of one entry per
-// phase, and each frees them before it returns. 0 when a record is malformed.
+// The bytes that the job declares. That is the max that any one call places on the device, with each of its cells
+// rounded up to pages. The call energy_phase_sums stores the values and the phase sums. The call energy_welford
+// stores the values and two arrays of one entry for each phase. Each gives them back before it returns. 0 where a
+// record breaks the format.
 static unsigned long long probe_declared(FILE *file)
 {
     unsigned long long pages_max = 1ull;

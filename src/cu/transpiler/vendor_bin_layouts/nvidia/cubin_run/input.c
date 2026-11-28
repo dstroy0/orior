@@ -176,13 +176,3 @@ int cubin_run_member_written(VerbaLinea *line, const char *name, unsigned int pr
     line->at = 0ULL;
     return given ? carried : 2;
 }
-
-// the address of the entry point `name` in `library`, or NULL where it exports none
-void *cubin_run_entry(void *library, const char *name)
-{
-#if defined(_WIN32)
-    return (void *)GetProcAddress((HMODULE)library, name);
-#else
-    return dlsym(library, name);
-#endif
-}

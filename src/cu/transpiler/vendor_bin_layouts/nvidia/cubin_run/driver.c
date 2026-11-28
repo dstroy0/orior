@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// driver.c: the driver opened by name with every entry point taken, and the part's fault telemetry. The file opens the
-// management library and the system's event log. It drains them before a launch, and reads them after it for a fault.
+// driver.c: the fault telemetry of the part. The file opens the management library and the event log of the system
+// by name through the platform. It drains them before a launch, and reads them after it for a fault.
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -52,52 +52,6 @@ typedef struct
     int(WINAPI *render)(void *, void *, unsigned long, unsigned long, void *, unsigned long *, unsigned long *);
     int(WINAPI *close)(void *);
 } CubinRunEvents;
-
-// the driver opened by name and every entry point taken: 1, or 0 where the driver or an entry point is not there
-int cubin_run_driver(CubinRunDriver *driver)
-{
-#if defined(_WIN32)
-    void *const library = (void *)LoadLibraryA("nvcuda.dll");
-#else
-    void *const library = dlopen("libcuda.so.1", RTLD_NOW);
-#endif
-    if (library == NULL)
-    {
-        return 0;
-    }
-    // the address of each entry point is the function that the driver exports under that name, which takes what its
-    // member allows. The program turns an object pointer into a function pointer here and nowhere else
-    *(void **)&driver->init = cubin_run_entry(library, "cuInit");
-    *(void **)&driver->device_get = cubin_run_entry(library, "cuDeviceGet");
-    *(void **)&driver->context_retain = cubin_run_entry(library, "cuDevicePrimaryCtxRetain");
-    *(void **)&driver->context_set = cubin_run_entry(library, "cuCtxSetCurrent");
-    *(void **)&driver->module_load = cubin_run_entry(library, "cuModuleLoadData");
-    *(void **)&driver->function_get = cubin_run_entry(library, "cuModuleGetFunction");
-    *(void **)&driver->function_attribute = cubin_run_entry(library, "cuFuncGetAttribute");
-    *(void **)&driver->allocate = cubin_run_entry(library, "cuMemAlloc_v2");
-    *(void **)&driver->copy_in = cubin_run_entry(library, "cuMemcpyHtoD_v2");
-    *(void **)&driver->clear = cubin_run_entry(library, "cuMemsetD8_v2");
-    *(void **)&driver->launch = cubin_run_entry(library, "cuLaunchKernel");
-    *(void **)&driver->synchronize = cubin_run_entry(library, "cuCtxSynchronize");
-    *(void **)&driver->copy_out = cubin_run_entry(library, "cuMemcpyDtoH_v2");
-    *(void **)&driver->error_name = cubin_run_entry(library, "cuGetErrorName");
-    *(void **)&driver->event_create = cubin_run_entry(library, "cuEventCreate");
-    *(void **)&driver->event_record = cubin_run_entry(library, "cuEventRecord");
-    *(void **)&driver->event_synchronize = cubin_run_entry(library, "cuEventSynchronize");
-    *(void **)&driver->event_query = cubin_run_entry(library, "cuEventQuery");
-    *(void **)&driver->event_elapsed = cubin_run_entry(library, "cuEventElapsedTime");
-    *(void **)&driver->event_destroy = cubin_run_entry(library, "cuEventDestroy_v2");
-    *(void **)&driver->module_unload = cubin_run_entry(library, "cuModuleUnload");
-    *(void **)&driver->release = cubin_run_entry(library, "cuMemFree_v2");
-    return (driver->module_unload != NULL) && (driver->release != NULL) && (driver->init != NULL) &&
-           (driver->device_get != NULL) && (driver->context_retain != NULL) && (driver->context_set != NULL) &&
-           (driver->module_load != NULL) && (driver->function_get != NULL) && (driver->function_attribute != NULL) &&
-           (driver->allocate != NULL) && (driver->copy_in != NULL) && (driver->clear != NULL) &&
-           (driver->launch != NULL) && (driver->synchronize != NULL) && (driver->copy_out != NULL) &&
-           (driver->error_name != NULL) && (driver->event_create != NULL) && (driver->event_record != NULL) &&
-           (driver->event_synchronize != NULL) && (driver->event_query != NULL) && (driver->event_elapsed != NULL) &&
-           (driver->event_destroy != NULL);
-}
 
 static CubinRunTelemetry s_telemetry;
 static void *s_telemetry_device = NULL;
@@ -218,15 +172,15 @@ static unsigned int cubin_run_events_read(int store)
 static int cubin_run_events_open(void)
 {
 #if defined(_WIN32)
-    void *const library = (void *)LoadLibraryA("wevtapi.dll");
+    void *const library = platform_library_opened("wevtapi.dll");
     if (library == NULL)
     {
         return 0;
     }
-    *(void **)&s_events.subscribe = cubin_run_entry(library, "EvtSubscribe");
-    *(void **)&s_events.next = cubin_run_entry(library, "EvtNext");
-    *(void **)&s_events.render = cubin_run_entry(library, "EvtRender");
-    *(void **)&s_events.close = cubin_run_entry(library, "EvtClose");
+    *(void **)&s_events.subscribe = platform_library_symbol(library, "EvtSubscribe");
+    *(void **)&s_events.next = platform_library_symbol(library, "EvtNext");
+    *(void **)&s_events.render = platform_library_symbol(library, "EvtRender");
+    *(void **)&s_events.close = platform_library_symbol(library, "EvtClose");
     if ((s_events.subscribe == NULL) || (s_events.next == NULL) || (s_events.render == NULL) ||
         (s_events.close == NULL))
     {
@@ -259,21 +213,21 @@ static int cubin_run_events_open(void)
 static int cubin_run_management_open(void)
 {
 #if defined(_WIN32)
-    void *const library = (void *)LoadLibraryA("nvml.dll");
+    void *const library = platform_library_opened("nvml.dll");
 #else
-    void *const library = dlopen("libnvidia-ml.so.1", RTLD_NOW);
+    void *const library = platform_library_opened("libnvidia-ml.so.1");
 #endif
     if (library == NULL)
     {
         return 0;
     }
-    *(void **)&s_telemetry.init = cubin_run_entry(library, "nvmlInit_v2");
-    *(void **)&s_telemetry.shutdown = cubin_run_entry(library, "nvmlShutdown");
-    *(void **)&s_telemetry.device_get = cubin_run_entry(library, "nvmlDeviceGetHandleByIndex_v2");
-    *(void **)&s_telemetry.set_create = cubin_run_entry(library, "nvmlEventSetCreate");
-    *(void **)&s_telemetry.register_events = cubin_run_entry(library, "nvmlDeviceRegisterEvents");
-    *(void **)&s_telemetry.set_wait = cubin_run_entry(library, "nvmlEventSetWait_v2");
-    *(void **)&s_telemetry.set_free = cubin_run_entry(library, "nvmlEventSetFree");
+    *(void **)&s_telemetry.init = platform_library_symbol(library, "nvmlInit_v2");
+    *(void **)&s_telemetry.shutdown = platform_library_symbol(library, "nvmlShutdown");
+    *(void **)&s_telemetry.device_get = platform_library_symbol(library, "nvmlDeviceGetHandleByIndex_v2");
+    *(void **)&s_telemetry.set_create = platform_library_symbol(library, "nvmlEventSetCreate");
+    *(void **)&s_telemetry.register_events = platform_library_symbol(library, "nvmlDeviceRegisterEvents");
+    *(void **)&s_telemetry.set_wait = platform_library_symbol(library, "nvmlEventSetWait_v2");
+    *(void **)&s_telemetry.set_free = platform_library_symbol(library, "nvmlEventSetFree");
     if ((s_telemetry.init == NULL) || (s_telemetry.device_get == NULL) || (s_telemetry.set_create == NULL) ||
         (s_telemetry.register_events == NULL) || (s_telemetry.set_wait == NULL))
     {

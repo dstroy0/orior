@@ -417,8 +417,8 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
     // where the gate has the verdict (cubin_safe_verdict_gated). The gate blocks the whole code, not the probe alone
     if (!s_driver_opened)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_driver, .bytes = sizeof(s_driver), .val = 0);
-        if (!cubin_run_driver(&s_driver))
+        PlatformDeviceFacts facts;
+        if (!platform_device_facts_read(&facts))
         {
             {
                 EngineNote engine_note;
@@ -429,17 +429,17 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
             }
             return 2;
         }
-        // the fault telemetry of the part, opened beside the driver, for rule 8 to read after each launch. Where it is
-        // not there, a run goes on under rule 7 alone, and prints the warning
+        // the fault telemetry of the part, opened beside the platform, for rule 8 to read after each launch. Where it
+        // is not there, a run goes on under rule 7 alone, and prints the warning
         cubin_run_telemetry_open();
         s_driver_opened = 1;
     }
     unsigned long long nanoseconds = 0ULL;
-    const CubinRunStatus status = cubin_run_launch(&s_driver, kernel, &shape, launches, &nanoseconds);
+    const CubinRunStatus status = cubin_run_launch(kernel, &shape, launches, &nanoseconds);
     if (status != 0)
     {
         const char *name = NULL;
-        s_driver.error_name(status, &name);
+        (void)platform_device_status_named(status, &name);
         char refused[160];
         {
             VerbaLinea buffer_line = mmgr_line_over(refused, sizeof(refused));

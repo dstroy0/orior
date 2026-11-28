@@ -3,6 +3,7 @@
 // launch.c: the launch. It holds the host's clock and its turn given up, and the launch bounded and timed. Also the
 // answers read, the container out, and a dry run written.
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -40,52 +41,45 @@ int s_launch_timed_out = 0;
 // launch as refused
 int s_launch_faulted = 0;
 
-// the events that a launch goes between, made once for the process and recorded again for each launch
-static void *s_start = NULL;
-
-static void *s_stop = NULL;
-
 // the memory of the part that a launch takes, allotted once and kept at the largest size that a question of the
 // process needs. It holds the cases, a word for each thread, and the room where each thread writes its answer
-static CubinRunAddress s_in = 0ULL;
+static void *s_in = NULL;
 
 static size_t s_in_room = 0u;
 
-static CubinRunAddress s_out = 0ULL;
+static void *s_out = NULL;
 
 static size_t s_out_room = 0u;
 
-// the part's memory at `*address`, `*room` bytes of it, grown to `needed`: given back and allotted again where it is
-// smaller, retained where it is not. 0, or the status the driver gave
-static CubinRunStatus cubin_run_room(const CubinRunDriver *driver, CubinRunAddress *address, size_t *room,
-                                     size_t needed)
+// The memory of the part at `*address`, `*room` bytes of it, grown to `needed`. The call gives it back and takes it
+// again where it is smaller, and keeps it where it is not. The cell outlasts each question and grows across them,
+// and the process alone holds its life: the persistent tier of the pool of the device. 0, or
+// CUBIN_RUN_STATUS_OUT_OF_MEMORY where the pool refuses it
+static CubinRunStatus cubin_run_room(void **address, size_t *room, size_t needed)
 {
     if (*room >= needed)
     {
         return 0;
     }
-    if (*address != 0ULL)
-    {
-        driver->release(*address);
-        *address = 0ULL;
-        *room = 0u;
-    }
-    const CubinRunStatus status = driver->allocate(address, needed);
-    *room = (status == 0) ? needed : 0u;
-    return status;
+    platform_device_given(*address, platform_place_g_program_owner);
+    *address = NULL;
+    *room = 0u;
+    const int taken = platform_device_room_taken(needed, platform_place_g_program_owner, 0, address);
+    *room = taken ? needed : 0u;
+    return taken ? 0 : CUBIN_RUN_STATUS_OUT_OF_MEMORY;
 }
 
-// One launch of `function` over `arguments` under rule 7 of cubin_safe. It runs alone between two events that the part
-// stamps from its own timer. The call reads its stop event with no wait on it. It reads until the part reaches it, the
-// driver gives an error, or CUBIN_SAFE_LAUNCH_BOUND passes on the host clock. Its block latency in nanoseconds goes
-// into `nanoseconds`.
+// One launch of `function` over `arguments` under rule 7 of cubin_safe. It runs alone between the two fences of a
+// bounded launch of the platform, which stamp the clock of the part (theory/crossing, Crossing/Fence.lean). The call
+// reads the done word of the second fence with no wait on it. It reads until the part reaches it, the driver gives
+// an error, or CUBIN_SAFE_LAUNCH_BOUND passes on the host clock. Its block latency in nanoseconds goes into
+// `nanoseconds`.
 //
 // The return is 0, or the status that the driver gave. It is CUDA_ERROR_LAUNCH_TIMEOUT where the launch broke the
 // rule, by the own timeout of the driver or by the bound
-static CubinRunStatus cubin_run_bounded(const CubinRunDriver *driver, void *function, void **arguments,
-                                        const CubinRunShape *shape, unsigned long long *nanoseconds)
+static CubinRunStatus cubin_run_bounded(void *function, void **arguments, const CubinRunShape *shape,
+                                        unsigned long long *nanoseconds)
 {
-    float milliseconds = 0.0f;
     *nanoseconds = 0ULL;
     if (s_launch_timed_out)
     {
@@ -96,26 +90,26 @@ static CubinRunStatus cubin_run_bounded(const CubinRunDriver *driver, void *func
     cubin_run_telemetry_drain();
     const unsigned long long launch_began = cubin_run_host_now();
     s_clocks.telemetry += launch_began - drain_began;
-    CubinRunStatus status = (s_start != NULL) ? 0 : driver->event_create(&s_start, 0u);
-    status = ((status == 0) && (s_stop == NULL)) ? driver->event_create(&s_stop, 0u) : status;
-    status = (status == 0) ? driver->event_record(s_start, NULL) : status;
-    status = (status == 0)
-                 ? driver->launch(function, shape->blocks, 1u, 1u, shape->threads, 1u, 1u, 0u, NULL, arguments, NULL)
-                 : status;
-    status = (status == 0) ? driver->event_record(s_stop, NULL) : status;
+    PlatformDeviceBounded bounded;
+    CubinRunStatus status =
+        platform_device_bounded_launched(function, shape->blocks, shape->threads, 0u, arguments, &bounded)
+            ? 0
+            : ((bounded.status != 0) ? bounded.status : CUBIN_SAFE_STATUS_LAUNCH_FAILED);
     const unsigned long long began = cubin_run_host_now();
     unsigned long long waited = 0ULL;
     while (status == 0)
     {
-        const CubinRunStatus reached = driver->event_query(s_stop);
+        const int reached = platform_device_bounded_reached(&bounded);
         waited = cubin_run_host_now() - began;
-        if (reached == 0)
+        if (reached)
         {
             break;
         }
-        if ((reached != CUBIN_SAFE_STATUS_NOT_READY) || (cubin_safe_launch(reached, waited) != CUBIN_SAFE))
+        // a stream with no work left answers 0 before the done word reaches the host, which the call reads again
+        const CubinRunStatus answered = (bounded.status == 0) ? CUBIN_SAFE_STATUS_NOT_READY : bounded.status;
+        if ((answered != CUBIN_SAFE_STATUS_NOT_READY) || (cubin_safe_launch(answered, waited) != CUBIN_SAFE))
         {
-            status = reached;
+            status = answered;
             break;
         }
         cubin_run_host_yield();
@@ -138,9 +132,8 @@ static CubinRunStatus cubin_run_bounded(const CubinRunDriver *driver, void *func
         s_launch_timed_out = 1;
         return CUBIN_SAFE_STATUS_LAUNCH_TIMEOUT;
     }
-    status = (status == 0) ? driver->event_elapsed(&milliseconds, s_start, s_stop) : status;
-    // the driver gives the time as milliseconds in a float; a nanosecond is a millionth of one
-    *nanoseconds = (unsigned long long)((double)milliseconds * 1000000.0);
+    // the time between the stamps of the two fences bounds the run of the launch (stamps_bound)
+    *nanoseconds = (status == 0) ? platform_device_bounded_nanoseconds() : 0ULL;
     return status;
 }
 
@@ -149,9 +142,9 @@ unsigned long long s_timed_least;
 
 unsigned long long s_timed_max;
 
-// the register count that the part reports for the last kernel that a launch loaded (cuFuncGetAttribute), or
-// CUBIN_RUN_REGISTERS_UNREAD before the call reads it. The program reads the count from the part, and no question walks
-// up to the boundary to find it
+// the register count that the part reports for the last kernel that a launch loaded
+// (platform_device_kernel_facts_read), or CUBIN_RUN_REGISTERS_UNREAD before the call reads it. The program reads the
+// count from the part, and no question walks up to the boundary to find it
 unsigned int s_part_registers = CUBIN_RUN_REGISTERS_UNREAD;
 
 // `launches` launches of `function` over `arguments`, one at a time, each under rule 7 of cubin_safe. The call sums
@@ -159,9 +152,8 @@ unsigned int s_part_registers = CUBIN_RUN_REGISTERS_UNREAD;
 // s_timed_max. The return is 0, or the status that the driver gave the first launch that did not return clean. The
 // call launches none after it. The timer belongs to the part and not to the host, and counts the same at any clock of
 // the multiprocessors of the part
-static CubinRunStatus cubin_run_timed(const CubinRunDriver *driver, void *function, void **arguments,
-                                      const CubinRunShape *shape, unsigned int launches,
-                                      unsigned long long *nanoseconds)
+static CubinRunStatus cubin_run_timed(void *function, void **arguments, const CubinRunShape *shape,
+                                      unsigned int launches, unsigned long long *nanoseconds)
 {
     CubinRunStatus status = 0;
     *nanoseconds = 0ULL;
@@ -171,11 +163,11 @@ static CubinRunStatus cubin_run_timed(const CubinRunDriver *driver, void *functi
     {
         unsigned long long latency = 0ULL;
         // the timer register read before and after the launch where one is open: the launch's cost is its
-        // advance, in the clock's own count. Otherwise the driver's event time
+        // advance, in the clock's own count. Otherwise the time between the stamps of the fences
         unsigned int before = 0u;
         unsigned int after = 0u;
         const int clocked = cubin_run_clock_read(&before);
-        status = cubin_run_bounded(driver, function, arguments, shape, &latency);
+        status = cubin_run_bounded(function, arguments, shape, &latency);
         if ((status == 0) && clocked && cubin_run_clock_read(&after))
         {
             latency = (unsigned long long)(after - before);
@@ -220,13 +212,9 @@ static void cubin_run_answers_read(const unsigned int *written, unsigned int cou
 // t takes case t of the cases, taken round. The answer of each case goes into s_answers as the kernel wrote it. Where
 // `launches` is not 0, the call times that many launches after it into `nanoseconds`. The return is 0, or the status
 // that the driver gave
-CubinRunStatus cubin_run_launch(const CubinRunDriver *driver, const char *kernel, const CubinRunShape *shape,
-                                unsigned int launches, unsigned long long *nanoseconds)
+CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
+                                unsigned long long *nanoseconds)
 {
-    // the driver and the part's primary context, reached once for the process
-    static int s_context_set = 0;
-    int device = 0;
-    void *context = NULL;
     void *module = NULL;
     void *function = NULL;
     unsigned int count = shape->threads * shape->blocks;
@@ -246,34 +234,34 @@ CubinRunStatus cubin_run_launch(const CubinRunDriver *driver, const char *kernel
                    .bytes = sizeof(s_cases[0]));
     }
     const unsigned long long load_began = cubin_run_host_now();
-    CubinRunStatus status = s_context_set ? 0 : driver->init(0u);
-    status = ((status == 0) && !s_context_set) ? driver->device_get(&device, 0) : status;
-    status = ((status == 0) && !s_context_set) ? driver->context_retain(&context, device) : status;
-    status = ((status == 0) && !s_context_set) ? driver->context_set(context) : status;
-    s_context_set = s_context_set || (status == 0);
-    status = (status == 0) ? driver->module_load(&module, s_container) : status;
-    status = (status == 0) ? driver->function_get(&function, module, kernel) : status;
+    // the platform reaches the driver and the primary context of the part once for the process
+    CubinRunStatus status = 0;
+    if (!platform_device_library_loaded(s_container, &module) ||
+        !platform_device_library_kernel(module, kernel, &function))
+    {
+        status = (platform_device_status_last() != 0) ? platform_device_status_last() : CUBIN_RUN_STATUS_UNKNOWN;
+    }
     if (status == 0)
     {
-        // the count of the registers that the kernel allots, as the part counts it, read from the loaded function
-        // before any launch. A count that the attribute holds in a signed int is never negative
-        int reported = 0;
+        // the count of the registers that the kernel allots, as the part counts it, read from the loaded kernel
+        // before any launch
+        PlatformDeviceKernelFacts facts;
         s_part_registers =
-            ((driver->function_attribute(&reported, CUBIN_RUN_ATTRIBUTE_NUM_REGS, function) == 0) && (reported >= 0))
-                ? (unsigned int)reported
-                : CUBIN_RUN_REGISTERS_UNREAD;
+            platform_device_kernel_facts_read(function, &facts) ? facts.registers : CUBIN_RUN_REGISTERS_UNREAD;
     }
     const unsigned long long memory_began = cubin_run_host_now();
     s_clocks.load += memory_began - load_began;
-    status = (status == 0) ? cubin_run_room(driver, &s_in, &s_in_room, in_bytes) : status;
-    status = (status == 0) ? cubin_run_room(driver, &s_out, &s_out_room, out_bytes) : status;
-    status = (status == 0) ? driver->copy_in(s_in, given, in_bytes) : status;
+    status = (status == 0) ? cubin_run_room(&s_in, &s_in_room, in_bytes) : status;
+    status = (status == 0) ? cubin_run_room(&s_out, &s_out_room, out_bytes) : status;
+    status =
+        ((status == 0) && !platform_device_crossed_into(s_in, given, in_bytes)) ? CUBIN_RUN_STATUS_UNKNOWN : status;
     platform_cell_released(given, platform_place_g_program_owner);
-    status = (status == 0) ? driver->clear(s_out, CUBIN_RUN_FILL, out_bytes) : status;
+    status = ((status == 0) && !platform_device_filled(s_out, CUBIN_RUN_FILL, out_bytes)) ? CUBIN_RUN_STATUS_UNKNOWN
+                                                                                          : status;
     s_clocks.memory += cubin_run_host_now() - memory_began;
     void *arguments[] = {&s_in, &s_out, &count};
     unsigned long long answered_latency = 0ULL;
-    status = (status == 0) ? cubin_run_bounded(driver, function, arguments, shape, &answered_latency) : status;
+    status = (status == 0) ? cubin_run_bounded(function, arguments, shape, &answered_latency) : status;
     if (s_launch_timed_out)
     {
         platform_cell_released(written, platform_place_g_program_owner);
@@ -281,7 +269,8 @@ CubinRunStatus cubin_run_launch(const CubinRunDriver *driver, const char *kernel
         return status;
     }
     const unsigned long long read_began = cubin_run_host_now();
-    status = (status == 0) ? driver->copy_out(written, s_out, out_bytes) : status;
+    status =
+        ((status == 0) && !platform_device_crossed_out(written, s_out, out_bytes)) ? CUBIN_RUN_STATUS_UNKNOWN : status;
     if (status == 0)
     {
         cubin_run_answers_read(written, count);
@@ -289,9 +278,8 @@ CubinRunStatus cubin_run_launch(const CubinRunDriver *driver, const char *kernel
     platform_cell_released(written, platform_place_g_program_owner);
     s_clocks.memory += cubin_run_host_now() - read_began;
     *nanoseconds = 0ULL;
-    status = ((status == 0) && (launches != 0u))
-                 ? cubin_run_timed(driver, function, arguments, shape, launches, nanoseconds)
-                 : status;
+    status = ((status == 0) && (launches != 0u)) ? cubin_run_timed(function, arguments, shape, launches, nanoseconds)
+                                                 : status;
     if (s_launch_timed_out)
     {
         return status;
@@ -299,17 +287,12 @@ CubinRunStatus cubin_run_launch(const CubinRunDriver *driver, const char *kernel
     // the module of the question, given back, so that a process that carries many loads the code of one question at
     // a time. The call keeps the memory that its launch took for the next question
     const unsigned long long freed_began = cubin_run_host_now();
-    if (module != NULL)
-    {
-        driver->module_unload(module);
-    }
+    platform_device_library_unloaded(module);
     s_clocks.memory += cubin_run_host_now() - freed_began;
     return status;
 }
 
-// the driver, opened once a question first passes the gate, and 1 once it is
-CubinRunDriver s_driver;
-
+// 1 once a question first passed the gate and the fault telemetry opened beside the platform
 int s_driver_opened = 0;
 
 // 1 where the run is dry. The program writes every question and checks it against the gate as always, and none

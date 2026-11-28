@@ -50,8 +50,9 @@
 // The answers get one line:
 //   - `answered <answer>...`: each case's two words as one value in hex, in the order of the cases.
 //   - `registers <declared> <part>`: the registers that the kernel of the question declares, and the count that the
-//     part reports for it through cuFuncGetAttribute. The carrier reads that off a loaded function, and does not probe
-//     it. It knows the register boundary with no query that walks up to it and faults the part.
+//     part reports for it through the facts of the kernel (platform_device_kernel_facts_read). The carrier reads that
+//     off a loaded kernel, and does not probe it. It knows the register boundary with no query that walks up to it and
+//     faults the part.
 //   - `skipped <verdict> <name>`: cubin_safe blocked it from the part, and the driver never saw it.
 //   - `skipped no vendor verdict`: a live run got no --gated file, and the vendor's reader never read this code for a
 //     fault. The carrier blocks it from the part, and the cross must read it first (the safety airlock).

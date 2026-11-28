@@ -12,6 +12,7 @@ import Crossing.Scan
 import Crossing.Select
 import Crossing.Sort
 import Crossing.Reduce
+import Crossing.Fence
 
 /-!
 # The crossing of the host and the device
@@ -43,4 +44,6 @@ MMgr, which the cellblock theory of MMgr proves.
 - `Sort`: the radix sort. Each pass is a stable permutation by one digit. The passes order the keys by their low
   digits, then by the order of the input.
 - `Reduce`: the maximum in tiles, which equals the maximum of the words for any tile.
+- `Fence`: the bounded launch between two fences on one stream. The done word of the second fence gives the end of
+  the launch, and the stamps of the fences bound its run.
 -/

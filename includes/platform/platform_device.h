@@ -190,6 +190,37 @@ extern "C"
     // where the driver holds no error
     PLATFORM_DEVICE_EXPORT int platform_device_failure_named(const char **name);
 
+    // The last status other than 0 that the driver gave a call of a library, or 0
+    PLATFORM_DEVICE_EXPORT int platform_device_status_last(void);
+
+    // The name of the status `status` of the driver into `*name`. 1 with the name, or 0 where `status` is 0 or the
+    // driver has no name for it
+    PLATFORM_DEVICE_EXPORT int platform_device_status_named(int status, const char **name);
+
+// The status of the driver while the part still runs the work of the stream
+#define PLATFORM_DEVICE_STATUS_NOT_READY 600
+
+    // A bounded launch (theory/crossing, Crossing/Fence.lean): the epoch of the done word of its second fence, and
+    // the last status of the driver for it
+    typedef struct PlatformDeviceBounded
+    {
+        unsigned long long epoch;
+        int status;
+    } PlatformDeviceBounded;
+
+    // The kernel launched between two fences that stamp the clock of the device, with no wait for its end. 1, or 0
+    // with the status of the driver in `bounded` where the driver refused the launch
+    PLATFORM_DEVICE_EXPORT int platform_device_bounded_launched(void *kernel, unsigned int blocks, unsigned int threads,
+                                                                unsigned int shared_bytes, void **args,
+                                                                PlatformDeviceBounded *bounded);
+
+    // The done word of the second fence read with no wait (`launch_ended`). 1 where the launch ended. Else 0, and the
+    // status in `bounded` is PLATFORM_DEVICE_STATUS_NOT_READY while the part runs, or the error of the context
+    PLATFORM_DEVICE_EXPORT int platform_device_bounded_reached(PlatformDeviceBounded *bounded);
+
+    // The nanoseconds between the two stamps of the last bounded launch that ended, at least its run (`stamps_bound`)
+    PLATFORM_DEVICE_EXPORT unsigned long long platform_device_bounded_nanoseconds(void);
+
     // the facts of the kernel written into `facts`
     PLATFORM_DEVICE_EXPORT int platform_device_kernel_facts_read(void *kernel, PlatformDeviceKernelFacts *facts);
 

@@ -447,6 +447,14 @@ __global__ void platform_device_span_kernel(unsigned char *into, const unsigned 
     platform_device_arrived(&arrival);
 }
 
+// One thread of a fence of a bounded launch (theory/crossing, Crossing/Fence.lean). The thread stamps the clock of
+// the device into `stamp`, then arrives. The first fence stamps before the launch on the stream, the second after it
+__global__ void platform_device_stamp_kernel(unsigned long long *stamp, PlatformDeviceArrival arrival)
+{
+    *stamp = (unsigned long long)embed_clock_ns();
+    platform_device_arrived(&arrival);
+}
+
 #if !defined(__CUDA_ARCH__)
 
 // the threads of a block of a crossing, and the threads of a crossing at max
@@ -461,6 +469,11 @@ __global__ void platform_device_span_kernel(unsigned char *into, const unsigned 
 #define PLATFORM_DEVICE_STAGE_HEAD 64u
 #define PLATFORM_DEVICE_STAGE_BYTES (16ULL << 20u)
 #define PLATFORM_DEVICE_PAGE_BYTES 4096ULL
+
+// The place in the head of the two stamps of a bounded launch, past the done word and the answer of a take
+#define PLATFORM_DEVICE_STAMP_PLACE 32u
+static_assert(PLATFORM_DEVICE_STAMP_PLACE + (2u * sizeof(unsigned long long)) <= PLATFORM_DEVICE_STAGE_HEAD,
+              "platform: the two stamps of a bounded launch fit in the head of the staging region");
 
 // the nanoseconds that a wait for the device lasts at max where the program declares none
 #define PLATFORM_DEVICE_WAIT_NS (3600ULL * 1000000000ULL)
@@ -1055,6 +1068,7 @@ typedef struct
     int (*luid)(unsigned char *, unsigned int *, int);
     int (*memory_total)(size_t *, int);
     int (*context_synchronize)(void);
+    int (*stream_query)(void *);
     int (*error_name)(int, const char **);
 } PlatformDeviceDriver;
 
@@ -1120,14 +1134,15 @@ static int platform_device_driver(void)
         *(void **)&s_driver.memory_total = platform_device_entry(library, "cuDeviceTotalMem_v2");
         *(void **)&s_driver.context_synchronize = platform_device_entry(library, "cuCtxSynchronize");
         *(void **)&s_driver.error_name = platform_device_entry(library, "cuGetErrorName");
-        const int taken = (s_driver.init != NULL) && (s_driver.device_get != NULL) &&
-                          (s_driver.context_retain != NULL) && (s_driver.context_set != NULL) &&
-                          (s_driver.module_load != NULL) && (s_driver.function_get != NULL) &&
-                          (s_driver.module_unload != NULL) && (s_driver.launch != NULL) &&
-                          (s_driver.function_attribute_set != NULL) && (s_driver.function_attribute_get != NULL) &&
-                          (s_driver.blocks_each != NULL) && (s_driver.device_attribute != NULL) &&
-                          (s_driver.uuid != NULL) && (s_driver.luid != NULL) && (s_driver.memory_total != NULL) &&
-                          (s_driver.context_synchronize != NULL) && (s_driver.error_name != NULL);
+        *(void **)&s_driver.stream_query = platform_device_entry(library, "cuStreamQuery");
+        const int taken =
+            (s_driver.init != NULL) && (s_driver.device_get != NULL) && (s_driver.context_retain != NULL) &&
+            (s_driver.context_set != NULL) && (s_driver.module_load != NULL) && (s_driver.function_get != NULL) &&
+            (s_driver.module_unload != NULL) && (s_driver.launch != NULL) &&
+            (s_driver.function_attribute_set != NULL) && (s_driver.function_attribute_get != NULL) &&
+            (s_driver.blocks_each != NULL) && (s_driver.device_attribute != NULL) && (s_driver.uuid != NULL) &&
+            (s_driver.luid != NULL) && (s_driver.memory_total != NULL) && (s_driver.context_synchronize != NULL) &&
+            (s_driver.error_name != NULL) && (s_driver.stream_query != NULL);
         if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
             (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
         {
@@ -1268,6 +1283,62 @@ static int platform_device_status_kept(int status)
 {
     s_driver_status = (status != 0) ? status : s_driver_status;
     return status == 0;
+}
+
+extern "C" int platform_device_status_last(void)
+{
+    return s_driver_status;
+}
+
+extern "C" int platform_device_status_named(int status, const char **name)
+{
+    *name = NULL;
+    return (status != 0) && platform_device_driver() && (s_driver.error_name(status, name) == 0);
+}
+
+extern "C" int platform_device_bounded_launched(void *kernel, unsigned int blocks, unsigned int threads,
+                                                unsigned int shared_bytes, void **args, PlatformDeviceBounded *bounded)
+{
+    bounded->epoch = 0ULL;
+    bounded->status = 0;
+    if (!platform_device_driver() || (kernel == NULL))
+    {
+        return 0;
+    }
+    unsigned long long *const stamps = (unsigned long long *)(void *)(s_stage_device + PLATFORM_DEVICE_STAMP_PLACE);
+    // the three on stream 0 in order, which H3 of Crossing/Protocol.lean orders (Crossing/Fence.lean)
+    const PlatformDeviceArrival first = platform_device_arrival_next(1u);
+    platform_device_stamp_kernel<<<1, 1>>>(&stamps[0], first);
+    bounded->status = s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL);
+    if (!platform_device_status_kept(bounded->status))
+    {
+        return 0;
+    }
+    const PlatformDeviceArrival second = platform_device_arrival_next(1u);
+    platform_device_stamp_kernel<<<1, 1>>>(&stamps[1], second);
+    bounded->epoch = second.epoch;
+    return 1;
+}
+
+extern "C" int platform_device_bounded_reached(PlatformDeviceBounded *bounded)
+{
+    const embed_word found = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, platform_device_done_host());
+    if ((bounded->epoch != 0ULL) && (found == (embed_word)bounded->epoch))
+    {
+        bounded->status = 0;
+        return 1;
+    }
+    // the stream answers PLATFORM_DEVICE_STATUS_NOT_READY while the part runs, else the error that the context holds
+    bounded->status = (bounded->epoch != 0ULL) ? s_driver.stream_query(NULL) : bounded->status;
+    return 0;
+}
+
+extern "C" unsigned long long platform_device_bounded_nanoseconds(void)
+{
+    const unsigned long long *const stamps =
+        (const unsigned long long *)(const void *)(s_stage + PLATFORM_DEVICE_STAMP_PLACE);
+    // the clock of the device never goes back (H5 of Crossing/Fence.lean)
+    return (stamps[1] >= stamps[0]) ? (stamps[1] - stamps[0]) : 0ULL;
 }
 
 extern "C" int platform_device_failure_named(const char **name)
