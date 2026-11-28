@@ -54,7 +54,7 @@ int cli_deploy_order(const CliDeployLeftCtx *args)
 {
     const embed_word left_length = cellul.len(&(CatenaFinitaCfg){.src = args->left, .cap = CLI_POOL_BYTES});
     const embed_word right_length = cellul.len(&(CatenaFinitaCfg){.src = args->right, .cap = CLI_POOL_BYTES});
-    // the shorter text's terminator is compared too: a text sorts before a longer one that begins with it
+    // the call compares the shorter text's terminator too: a text sorts before a longer one that begins with it
     const embed_word shorter = (left_length < right_length) ? left_length : right_length;
     const embed_iword order = memor.cmp(&(MemoriaCfg){.src = args->left, .other = args->right, .bytes = shorter + 1u});
     return (order > 0) - (order < 0);
@@ -77,7 +77,7 @@ EMBED_INLINE int read_invalid(const DeployReadCtx *args)
     return 0;
 }
 
-// that a field is missing reported, as serde reports it
+// the report that a field is not there, as serde reports it
 EMBED_INLINE int read_missing(const DeployReadCtx *args)
 {
     mmgr_line_put(args->err_msg, "deploy.json: missing field `");

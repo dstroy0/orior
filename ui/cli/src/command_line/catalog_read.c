@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// catalog_read.c: the catalog read from the tree: the build scripts, the sims, the driver's parts, the runners, the
-// page builders, the stage scripts and their pipelines, and the test suites
+// catalog_read.c: the catalog read from the tree. That is the build scripts, the sims, the driver's parts and the
+// runners. Also the page builders, the stage scripts and their pipelines, and the test suites
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "callback_cfg.h"
 #include "catalog_internal.h"
 
-// the deepest folders are looked through for a sim's source
+// the deepest folders that the call looks through for a sim's source
 #define CLI_FIND_DEPTH 8u
 
 static int cli_is_build(const CliNameCfg *args)
@@ -100,8 +100,8 @@ void cli_catalog_script_job(const CliCatalogPathCtx *args)
     g_platform_guard->persistent_buf_release(about, g_cli_catalog_owner);
 }
 
-// A bash script that takes free words as its job; a build traced: bash takes SHELLOPTS from its environment as its own
-// options, and gives it on, so every script the build runs prints each command as it runs it
+// A bash script that takes free words as its job, and a traced build. Bash takes SHELLOPTS from its environment as its
+// own options, and gives it on. Thus every script that the build runs prints each command as it runs it
 void cli_catalog_bash_alone(const CliCatalogPathCtx *args)
 {
     CliCatalog *catalog = args->catalog;

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// mysql.c: a MySQL connection's packets, read off the socket through a capacity of their own and sent in pieces of at
-// max 16 MiB; and the handshake and sign-in, by mysql_native_password, caching_sha2_password, or the password sealed
-// by the server's RSA key where caching_sha2_password requests it whole
+// mysql.c: a MySQL connection's packets, read off the socket through a capacity of their own, and sent in pieces of at
+// max 16 MiB. Also the handshake and sign-in, by mysql_native_password or caching_sha2_password. Or by the password
+// sealed by the server's RSA key, where caching_sha2_password requests it whole
 #include "../text/digest.h"
 #include "../text/json_tree.h"
 #include "mysql_internal.h"
@@ -107,7 +107,7 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
                           .bytes = args->payload + at, .size = last);
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
-    // a payload whose last piece fills a packet whole is ended by an empty one
+    // an empty packet ends a payload whose last piece fills a packet whole
     if (sent && (last == 0xffffffULL))
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
@@ -215,7 +215,8 @@ int cli_mysql_lenenc_bytes(const CliMysqlSizeBytesCtx *args)
 }
 
 // mysql_native_password's answer, SHA1(password) XOR SHA1(scramble, SHA1(SHA1(password))), or caching_sha2_password's,
-// SHA256(password) XOR SHA256(SHA256(SHA256(password)), scramble), into `answer`: its length, 0 for an empty password
+// into `answer`. The second is SHA256(password) XOR SHA256(SHA256(SHA256(password)), scramble). The call returns its
+// length, 0 for an empty password
 unsigned int cli_mysql_answer(const CliMysqlSizePasswordCtx *args)
 {
     if (args->password[0] == '\0')

@@ -778,7 +778,6 @@ ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog.h	41
 ui/cli/src/command_line/catalog_internal.h	13
 ui/cli/src/command_line/catalog_jobs.c	6
-ui/cli/src/command_line/catalog_read.c	5
 ui/cli/src/command_line/catalog_scan.c	8
 ui/cli/src/command_line/cli_internal.h	5
 ui/cli/src/command_line/command_line.h	22
@@ -795,7 +794,6 @@ ui/cli/src/command_line/command_line_toolchains.c	4
 ui/cli/src/command_line/commands.c	30
 ui/cli/src/command_line/commands.h	34
 ui/cli/src/command_line/file_writing.c	6
-ui/cli/src/command_line/notices_internal.h	3
 ui/cli/src/command_line/pool.c	9
 ui/cli/src/command_line/pool.h	5
 ui/cli/src/command_line/prompt.c	5
@@ -809,11 +807,9 @@ ui/cli/src/comms/comms_internal.h	18
 ui/cli/src/comms/comms_view.c	1
 ui/cli/src/comms/container.c	7
 ui/cli/src/comms/container.h	7
-ui/cli/src/comms/interface.c	3
 ui/cli/src/comms/interface.h	16
 ui/cli/src/comms/interface_client.c	24
 ui/cli/src/comms/interface_internal.h	27
-ui/cli/src/comms/interface_requests.c	3
 ui/cli/src/comms/interface_serve.c	37
 ui/cli/src/comms/interface_serve.h	18
 ui/cli/src/comms/link.h	6
@@ -830,9 +826,7 @@ ui/cli/src/databases/db_export.c	12
 ui/cli/src/databases/db_form.c	5
 ui/cli/src/databases/db_grid.c	21
 ui/cli/src/databases/db_grid.h	21
-ui/cli/src/databases/db_history.c	3
 ui/cli/src/databases/db_internal.h	18
-ui/cli/src/databases/db_link.c	3
 ui/cli/src/databases/db_lite.c	10
 ui/cli/src/databases/db_open.c	10
 ui/cli/src/databases/db_pane.c	15
@@ -842,8 +836,7 @@ ui/cli/src/databases/db_pane_internal.h	21
 ui/cli/src/databases/db_pane_tree.c	2
 ui/cli/src/databases/db_results.c	11
 ui/cli/src/databases/db_run.c	5
-ui/cli/src/databases/db_wire.h	3
-ui/cli/src/databases/mysql.c	3
+ui/cli/src/databases/db_wire.h	1
 ui/cli/src/databases/mysql.h	11
 ui/cli/src/databases/mysql_internal.h	9
 ui/cli/src/databases/mysql_rows.c	5
@@ -860,18 +853,15 @@ ui/cli/src/databases/sql_does.c	8
 ui/cli/src/debug/dap.c	9
 ui/cli/src/debug/dap_internal.h	18
 ui/cli/src/debug/dap_start.c	4
-ui/cli/src/debug/dap_waiters.c	3
 ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	34
 ui/cli/src/debug/debug_arguments.c	5
-ui/cli/src/debug/debug_bytecode.c	3
 ui/cli/src/debug/debug_events.c	6
 ui/cli/src/debug/debug_find.c	5
 ui/cli/src/debug/debug_internal.h	40
 ui/cli/src/debug/debug_launch.c	11
 ui/cli/src/debug/debug_pane.c	14
 ui/cli/src/debug/debug_pane_internal.h	14
-ui/cli/src/debug/debug_processes.c	3
 ui/cli/src/debug/debug_requests.c	5
 ui/cli/src/debug/debug_session.c	8
 ui/cli/src/debug/debug_start.c	11
@@ -892,7 +882,6 @@ ui/cli/src/deploy/containers_internal.h	5
 ui/cli/src/deploy/deploy.h	12
 ui/cli/src/deploy/deploy_gather.c	6
 ui/cli/src/deploy/deploy_internal.h	31
-ui/cli/src/deploy/deploy_read.c	3
 ui/cli/src/deploy/deploy_run.c	13
 ui/cli/src/deploy/deploy_send.c	6
 ui/cli/src/deploy/deploy_standing.c	8

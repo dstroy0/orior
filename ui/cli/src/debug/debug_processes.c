@@ -13,8 +13,8 @@ typedef struct
     unsigned long long name;
     unsigned long long command;
 } CliDebugProcess;
-// One listing: the processes in a cell of `capacity`, their names and lines in a text cell of `text_capacity`, this
-// process's number, and the capacity the processes are sorted through
+// One listing: the processes in a cell of `capacity`, and their names and lines in a text cell of `text_capacity`. Also
+// this process's number, and the capacity that the call sorts the processes through
 typedef struct
 {
     CliDebugProcess *process;
@@ -30,7 +30,7 @@ typedef struct
 #define CLI_DEBUG_PROCESSES 16384u
 #define CLI_DEBUG_PROCESS_TEXT (1ULL << 23u)
 
-// the processes a listing's capacity is taken with, and the bytes its text's is
+// the count of processes that a listing's capacity holds, and the bytes that its text's holds
 
 typedef struct
 {

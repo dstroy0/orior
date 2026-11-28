@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_link.c: one link to a database, PostgreSQL's, MySQL's or SQLite's, each implemented alike: opened, read-only where
-// the connection matters and is guarded so, a statement started and its rows read, its transaction's state, what stops
-// it, what the server noted, and the link ended
+// db_link.c: one link to a database, PostgreSQL's, MySQL's or SQLite's, each with the same calls. It opens, read-only
+// where the connection matters and has that guard. A statement starts, and the call reads its rows. Also its
+// transaction's state, what stops it, what the server noted, and the link ended
 #include "../command_line/callback_cfg.h"
 #include "db_internal.h"
 
@@ -90,7 +90,8 @@ int cli_db_link_open(const CliDbLinkCtx *args)
             EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->config->file,
                        .joined = file);
         }
-        // the schema's link reads alone, and the one that runs the reader's statements reads alone where it is set so
+        // the schema's link reads alone, and the one that runs the reader's statements reads alone where the setting
+        // says so
         args->link->lite = EMBED_CALL(cli_db_failure_file_internal.lite_open, CliDbFailureFileCtx, .file = file,
                                       .read_only = (args->runs && read_only) || !args->runs, .failure = args->failure);
         args->link->type = (args->link->lite != NULL) ? CLI_DB_LINK_LITE : CLI_DB_LINK_NONE;

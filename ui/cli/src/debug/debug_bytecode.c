@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_bytecode.c: the bytecode of the function of a Python file that contains a line, as the tree's Python compiles
-// it, read by a shim given to that Python as its input: the file, then the line, counted from 1, its words
+// it. A shim reads it. The call gives the shim to that Python as its input, with the file, then the line, counted from
+// 1, as its words
 #include "../command_line/pool.h"
 #include "../tests/test_runs.h"
 #include "../text/text.h"
@@ -36,8 +37,8 @@ typedef struct
     unsigned int one;
     VerbaLinea *out;
 } DebugBytecodeCtx;
-// the last line of what the shim wrote to its errors, the whole trimmed first, into `err_msg`; where it wrote none,
-// that the bytecode could not be read
+// the last line of what the shim wrote to its errors, with the whole trimmed first, into `err_msg`. Where it wrote
+// none, a note that the call could not read the bytecode
 EMBED_INLINE void bytecode_fail(const DebugBytecodeCtx *args)
 {
     unsigned long long start = 0ULL;

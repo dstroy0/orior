@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface.c: the frames that go through the interface, each its bytes' count in four bytes, least first, then its
-// bytes; and the regions a frame passes over: what its transfer describes of one, and one taken from what a transfer
-// describes
+// interface.c: the frames that go through the interface. Each is its bytes' count in four bytes, least first, then its
+// bytes. Also the regions that a frame passes over: what its transfer describes of one, and one taken from what a
+// transfer describes
 #include "interface_internal.h"
 
 int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
@@ -32,7 +32,7 @@ int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
                    ? CLI_IPC_FRAME_READ
                    : CLI_IPC_FRAME_BROKEN;
     }
-    // a frame past the capacity it is read into is read past, a piece at a time
+    // the call reads past a frame larger than the capacity that it reads into, a piece at a time
     for (unsigned long long passed = 0ULL; passed < length;)
     {
         const unsigned long long piece = ((length - passed) < args->capacity) ? (length - passed) : args->capacity;

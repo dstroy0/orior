@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_history.c: each statement run on a connection recorded in its history, a JSON line each in orior's own folder
-// under databases/, by the account's hash, the newest 1000 of them; the history read back, newest first; and the
-// statements of an editor's text found by their spans, counted in characters as the editor counts them
+// db_history.c: each statement run on a connection, recorded in its history, a JSON line each. The history is in
+// orior's own folder under databases/, by the account's hash, the newest 1000 of them. Also the history read back,
+// newest first. Last, the statements of an editor's text found by their spans, counted in characters as the editor
+// counts them
 #include "../command_line/pool.h"
 #include "../text/digest.h"
 #include "../text/text.h"
@@ -186,7 +187,7 @@ void cli_db_statement_at(const CliDbOutSizeCfg *args)
     mmgr_line_ch(args->out, ']');
 }
 
-// The spans of a text's statements being written: the text and where they go
+// The spans of a text's statements as the call writes them: the text and where they go
 typedef struct
 {
     const char *text;

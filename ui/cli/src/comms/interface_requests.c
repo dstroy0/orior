@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_requests.c: what a joined process requests of the interface, a frame at a time: to listen on a channel, or
-// to send a body on one, the body in the frame or, where it is long, in the region passed over with it
+// interface_requests.c: what a joined process requests of the interface, a frame at a time. It is to listen on a
+// channel, or to send a body on one. The body is in the frame or, where it is long, in the region passed over with it
 #include "interface_serve.h"
 
 typedef struct
@@ -15,8 +15,9 @@ typedef struct
     VerbaLinea *err_msg;
 } InterfaceRequestsCtx;
 
-// `size` bytes of `rest` read, a byte saying where the body is and then the body or its transfer: the body sent, how
-// many received into `delivered` and the bytes a region moved into `moved`: 1, or 0 with why given
+// `size` bytes of `rest` read: a byte that says where the body is, and then the body or its transfer. The call sends
+// the body, and puts how many received it into `delivered`. It puts the bytes that a region moved into `moved`. 1, or 0
+// with why
 EMBED_INLINE int request_send(const InterfaceRequestsCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;

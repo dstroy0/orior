@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// dap_waiters.c: a request's answer looked at without waiting on it, and a request whose answer no one waits for
-// let go of, its place among those waiting freed and its answer passed over when it comes
+// dap_waiters.c: a request's answer, looked at with no wait on it. Also a request whose answer no one waits for, let go
+// of. Its place among the requests that wait goes free, and the call passes over its answer when it comes
 #include "dap_internal.h"
 
 int cli_dap_answer(const CliDapErrMsgCommandSeqCfg *args)
