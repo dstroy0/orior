@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// menubar.c: the menu bar. What is open, what is marked and what can be chosen are the menus' own, read where they
-// are (commands.c); where each title and menu is, and which pixel is on what, are worked out here
+// menubar.c: the menu bar. What is open, the marks, and what the reader can choose are the menus' own, read where they
+// are (commands.c). This file works out where each title and menu is, and which pixel is on what.
 #include "menubar.h"
 #include "../../../includes/arith/arith.h"
 #include "../../cli/src/command_line/pool.h"
@@ -88,7 +88,7 @@ EMBED_INLINE int menubar_row_height(const MenubarCtx *args)
                       .pixels = args->row->line ? GUI_MENU_LINE_HEIGHT : GUI_ITEM_HEIGHT, .scale = scale);
 }
 
-// a row's label's start from its left at the scale: further in where any row of the open menu at `level` shows a
+// a row's label's start from its left at the scale. It is further in where any row of the open menu at `level` shows a
 // state on or off, which sets every label in
 EMBED_INLINE int menubar_label_x(const MenubarCtx *args)
 {
@@ -103,7 +103,7 @@ EMBED_INLINE int menubar_label_x(const MenubarCtx *args)
                       .pixels = checks ? GUI_ITEM_CHECKS_PAD_X : GUI_ITEM_PAD_X, .scale = args->scale);
 }
 
-// the rectangle of the row `index` of the open menu at `level`, as its rows are scrolled
+// the rectangle of the row `index` of the open menu at `level`, at its rows' scroll
 EMBED_INLINE GuiRect menubar_row_rect(const MenubarCtx *args)
 {
     const GuiMenubar *menubar = args->menubar;
@@ -121,9 +121,9 @@ EMBED_INLINE GuiRect menubar_row_rect(const MenubarCtx *args)
                      EMBED_CALL(menubar_row_height, MenubarCtx, .row = &row, .scale = scale)};
 }
 
-// the menu at `level` sized for its rows, no taller than the window less GUI_MENU_HEIGHT_SPARE, the height its rows
-// take saved, and placed with its top left at x, y, turned in from the window's edges; where it opens beside an item,
-// `adjacent` that item's rectangle, it goes to the item's other side where the right has no capacity
+// the menu at `level` sized for its rows, no taller than the window less GUI_MENU_HEIGHT_SPARE, with the height its
+// rows take kept. Its top left goes at x, y, turned in from the window's edges. Where it opens beside an item,
+// `adjacent` is that item's rectangle. It goes to the item's other side where the right has no room
 static void menubar_menu_position(const MenubarCtx *args)
 {
     GuiMenubar *menubar = args->menubar_out;
@@ -199,8 +199,8 @@ EMBED_INLINE void menubar_scroll_clamp(const MenubarCtx *args)
     menubar->scrolled[args->level] = (scrolled < 0) ? 0 : scrolled;
 }
 
-// the rows of the open menu at `level` scrolled as it is positioned: a menu opened anew is at its first row, and a row
-// marked anew is scrolled into view by the least that shows it whole, as a browser scrolls what takes the keys
+// the rows of the open menu at `level` scrolled as it takes its place. A menu opened anew is at its first row. A row
+// marked anew scrolls into view by the least that shows it whole, as a browser scrolls what takes the keys
 static void menubar_scroll_layout(const MenubarCtx *args)
 {
     GuiMenubar *const menubar = args->menubar_out;
@@ -249,8 +249,8 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
     }
     if (menus->open < 0)
     {
-        // a menu asked for is with its top left at its point, or at the terminal's key field, the panel's foot at
-        // its left, as the page's is at the one-pixel field it gives the keys
+// a menu that the reader asked for has its top left at its point, or at the terminal's key field. That is the panel's
+// foot at its left, the one-pixel field that it gives the keys
         const int keys = menus->place == CLI_MENU_PLACE_TERMINAL_KEYS;
         EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .glyphs = args->glyphs,
                    .frame = args->frame, .level = 0u, .x = keys ? args->frame->terminal.x : menus->x,
@@ -273,7 +273,7 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
     for (unsigned int level = 1u; (level < menus->levels) && (level < GUI_MENU_LEVELS); level += 1u)
     {
         const int opened = menus->level[level - 1u].opened;
-        // the row its items open from is among the rows; where none is told the menu follows the one before
+// the row that its items open from is among the rows. Where nothing names it, the menu follows the one before
         const GuiRect adjacent = (opened >= 0)
                                      ? EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = menubar, .level = level - 1u,
                                                   .index = (unsigned int)opened, .scale = args->frame->scale)
@@ -328,8 +328,8 @@ void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
             break;
         }
     }
-    // the capacity the titles have: from the bar's start to where the tree's name saves its capacity
-    // and the eye's capacity before it, given up as the claim runs
+// the room that the titles have: from the bar's start to where the tree's name keeps its room, with the eye's room
+// before it. The claim gives the eye's room up as it runs
     const long long logo_capacity =
         ((long long)(GUI_FIXED_ONE - args->frame->claim.claim) *
          (long long)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MENUBAR_LOGO_CAPACITY,
@@ -425,7 +425,7 @@ unsigned int gui_menubar_hit(const GuiMenubarXCfg *args)
             continue;
         }
         *args->level = level - 1u;
-        // a pixel in the menu on no row names a place past its rows, which nothing can be chosen at
+// a pixel in the menu on no row names a place past its rows, where the reader can choose nothing
         *args->index = menus->level[level - 1u].rows;
         for (unsigned int at = 0u; at < menus->level[level - 1u].rows; at += 1u)
         {
@@ -588,7 +588,7 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
             const int baseline =
                 EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = GUI_FACE_HEAD,
                            .size = size, .top = rect.y, .pixel_height = rect.height);
-            // a row of items is never one that cannot be chosen, and a state shows on only as the window answers it
+// the reader can always choose a row of items, and a state shows on only as the window answers it
             const int disabled = (row->list == 0u) && !cli_menus_selectable(&(CliMenusCfg){.level = level, .at = at});
             const int checked =
                 (row->checks[0] != '\0') && (g_cli_menus_open.checked != NULL) && g_cli_menus_open.checked(row);
@@ -612,7 +612,7 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
             if ((row->list != 0u) && ((middle - arm) >= displayed.y) &&
                 ((middle + arm) < (displayed.y + displayed.height)))
             {
-                // a chevron pointing to where the items open, drawn where all of it shows
+// a chevron that points to where the items open, drawn where all of it shows
                 const int tip_x = rect.x + rect.width - item_pad;
                 EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = raster, .x0 = tip_x - arm,
                            .y0 = middle - arm, .x1 = tip_x, .y1 = middle, .color = color);
