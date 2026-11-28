@@ -9,7 +9,7 @@
 typedef struct CliEnvsCtx CliEnvsCtx;
 typedef struct CliEnvsOutCtx CliEnvsOutCtx;
 
-// the max names one folder requires and the bytes of them, and the names and the bytes their capacities are taken with
+// the max names that one folder requires, and their bytes. The call takes the names' and the bytes' capacities at these
 #define CLI_ENVS_NAMES 1024u
 #define CLI_ENVS_TEXT (1u << 20u)
 
@@ -31,9 +31,10 @@ typedef struct
     unsigned int text_capacity;
 } CliRequired;
 
-// the names a folder's files require read into `required`, those it contained before let go; the names written as a
-// JSON array; and their cells given back, the names left empty
+// the cells of `required` taken on the temporary tier, for CLI_ENVS_NAMES names and CLI_ENVS_TEXT bytes. Empty where
+// the tier refuses them
 void cli_required_alloc(const CliEnvsCtx *args);
+// the names that a folder's files require, read into `required`. The names that it contained before go
 void cli_required_in(const CliEnvsCtx *args);
 
 struct CliEnvsCtx

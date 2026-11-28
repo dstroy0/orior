@@ -127,7 +127,7 @@ static int structure_press(const GuiPaneCfg *args)
     {
         return 0;
     }
-    // the view displayed is among the views; its path is copied into the pane's own buffer, which the open reads
+    // the displayed view is among the views. The call copies its path into the pane's own buffer, which the open reads
     static char s_displayed_path[CLI_PATH_MAX_LEN];
     if (!cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = s_displayed_path}))
     {
@@ -137,7 +137,7 @@ static int structure_press(const GuiPaneCfg *args)
     return 1;
 }
 
-// the outline read anew of the view displayed as the pane shows and as the view is displayed or edited
+// the outline read anew of the displayed view as the pane shows, and as the reader displays or edits the view
 static void structure_read(const GuiPaneCfg *args)
 {
     if ((args->event == GUI_PANE_DISPLAYED) || (args->event == GUI_PANE_VIEW))

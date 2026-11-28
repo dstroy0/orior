@@ -1140,11 +1140,8 @@ ui/cli/src/toolchains/checkers.h	10
 ui/cli/src/toolchains/checkers_internal.h	8
 ui/cli/src/toolchains/checkers_lines.c	5
 ui/cli/src/toolchains/checkers_read.c	5
-ui/cli/src/toolchains/envs.c	2
 ui/cli/src/toolchains/envs.h	10
 ui/cli/src/toolchains/envs_found.c	9
-ui/cli/src/toolchains/envs_internal.h	2
-ui/cli/src/toolchains/envs_resolve.c	3
 ui/cli/src/toolchains/format_internal.h	8
 ui/cli/src/toolchains/toolchains.c	9
 ui/cli/src/toolchains/toolchains.h	50
@@ -1180,10 +1177,8 @@ ui/gui/src/place.c	5
 ui/gui/src/preferences.c	53
 ui/gui/src/preview.c	5
 ui/gui/src/preview.h	3
-ui/gui/src/problems.c	2
 ui/gui/src/problems.h	4
 ui/gui/src/quick.h	8
-ui/gui/src/references.c	2
 ui/gui/src/references.h	3
 ui/gui/src/rename.h	10
 ui/gui/src/requests.c	6
@@ -1197,19 +1192,16 @@ ui/gui/src/signature.h	9
 ui/gui/src/stages.c	4
 ui/gui/src/statusbar.c	8
 ui/gui/src/statusbar.h	7
-ui/gui/src/structure.c	2
 ui/gui/src/suggest.h	7
 ui/gui/src/system.h	19
 ui/gui/src/tabs.c	14
 ui/gui/src/tabs.h	11
 ui/gui/src/terminal.c	22
-ui/gui/src/terminal.h	2
 ui/gui/src/tests.c	9
 ui/gui/src/tests.h	4
 ui/gui/src/themes.c	8
 ui/gui/src/thread.c	8
 ui/gui/src/thread.h	2
-ui/gui/src/window.c	2
 ui/gui/src/window_dialog.c	1
 ui/plugins/ghidra/FunctionsDisassembled.java	10
 ui/plugins/sonarqube/base.js	13
@@ -1225,7 +1217,6 @@ ui/plugins/sonarqube/status.js	8
 ui/query/src/commands.c	5
 ui/query/src/learn/course.c	12
 ui/query/src/learn/cross.c	9
-ui/query/src/learn/learn_files.c	2
 ui/query/src/learn/learn_internal.h	8
 ui/query/src/learn/learn_steps.c	13
 ui/query/src/learn/pairs.c	3
@@ -1233,7 +1224,6 @@ ui/query/src/learn/pairs_internal.h	9
 ui/query/src/learn/pairs_judged.c	3
 ui/query/src/learn/tables.c	4
 ui/query/src/learn/tables_internal.h	1
-ui/query/src/learn/tables_pull.c	2
 ui/query/src/query.h	16
 ui/query/src/query_internal.h	27
 ui/query/src/query_loops.h	11
@@ -1247,7 +1237,6 @@ ui/query/src/runs/writer_records.c	10
 ui/query/src/tools/programs.c	7
 ui/query/src/tools/tools.c	10
 ui/query/src/tools/tools_internal.h	6
-ui/query/src/tools/tools_table.c	2
 ui/test/cli_sweep.py	32
 ui/test/docker/Dockerfile	10
 ui/test/docker/watch.sh	3

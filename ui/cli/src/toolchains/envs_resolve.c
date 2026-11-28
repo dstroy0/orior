@@ -7,8 +7,8 @@
 #include "../text/text.h"
 #include "envs.h"
 
-// The work state a resolving works in: the toolchain found, the PATH it runs with, and what Pipenv or Nix answered, a
-// cell sized to the answer
+// The work state of a resolve: the toolchain found, the PATH it runs with, and what Pipenv or Nix answered. The answer
+// is in a cell with its size
 typedef struct
 {
     CliFound found;

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tables_pull.c: the tables of every architecture wanted that lacks them pulled through the harness's image, and the
-// two readings of a pulled table, `read <arch> [--bank <size>] <low> <high>...` and `fields <arch>`, each a run of the
-// `orior_tables_read` tool over the architecture's instruction set
+// tables_pull.c: the tables pulled through the harness's image for every wanted architecture that lacks them. Also the
+// two readings of a pulled table, `read <arch> [--bank <size>] <low> <high>...` and `fields <arch>`. Each is a run of
+// the `orior_tables_read` tool over the architecture's instruction set
 #include "tables_internal.h"
 
 typedef struct
@@ -14,8 +14,8 @@ typedef struct
     VerbaLinea *err_msg;
 } TablesPullCtx;
 
-// The tables of every architecture wanted that lacks them pulled: 0 where each now is, 1 where the funnel found
-// no tables in some capture, -1 with why given. Each program runs through the writer's tee, the capture as
+// The tables pulled for every wanted architecture that lacks them. 0 where each now is there, 1 where the funnel found
+// no tables in some capture, -1 with why. Each program runs through the writer's tee, the capture as
 // `tables_capture.console` and the funnel as `orior_tables_funnel.console`
 EMBED_INLINE int query_pull(const TablesPullCtx *args)
 {

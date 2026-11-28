@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// learn_files.c: what the part passes share with the cross, the pairs and the writers: a program's list of words, the
-// part's files in the tree and the vendor's tables, the carrier's words for a live pass, the base source through the
-// vendor's compiler, and nvdisasm beside nvcc
+// learn_files.c: what the part passes share with the cross, the pairs and the writers. That is a program's list of
+// words, the part's files in the tree, and the vendor's tables. Also the carrier's words for a live pass, the base
+// source through the vendor's compiler, and nvdisasm beside nvcc
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
 
@@ -46,7 +46,7 @@ typedef struct
     const char *extension;
     char *path;
 } LearnFilesCtx;
-// `root`/`folder`/`stem` and `.extension` where one is given, into `path`
+// `root`/`folder`/`stem`, and `.extension` where the caller gives one, into `path`
 EMBED_INLINE void query_join(const LearnFilesCtx *args)
 {
     VerbaLinea line = {args->path, QUERY_PATH_MAX_LEN, 0ULL};

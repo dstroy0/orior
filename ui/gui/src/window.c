@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// window.c: the window on the view's thread. It finds what a pixel is on and passes each input straight to the
-// module it is for: the menus and the notices of the command line, the views of the editor and their files, the
-// explorer's listing, the servers' panels and problems, and the terminal's tabs; each part draws what its module
-// stores, read where it is. What is the window's own is what moves on the screen, the side_menu's tool displayed,
-// whether the editor takes the keys, the settings it draws with and the rows' scroll offsets and the marks the pointer
-// leaves on them
+// window.c: the window on the view's thread. It finds what a pixel is on, and passes each input straight to the module
+// it is for. That is the menus and the notices of the command line, the views of the editor and their files, and the
+// explorer's listing. Also the servers' panels and problems, and the terminal's tabs. Each part draws what its module
+// stores, read where it is.
+//
+// The window's own state is what moves on the screen, and the side_menu's displayed tool. Also whether the editor takes
+// the keys, and the settings that it draws with. Last, the rows' scroll offsets, and the marks that the pointer leaves
+// on them
 #include "window.h"
 #include "../../../includes/arith/arith.h"
 #include "../../cli/src/code/crumbs.h"

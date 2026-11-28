@@ -41,8 +41,8 @@ static void references_head_draw(const GuiPaneCfg *args)
                      .length = reported, .color = args->palette->text_3, .clip = args->rect);
 }
 
-// a row drawn: a file's arrow, name, folder and its count in a pill at the right; a reference's guide, its place at
-// the right and its line's text from a little before the name, the name in signal
+// a row drawn. A file's row has its arrow, name and folder, and its count in a pill at the right. A reference's row has
+// its guide and its place at the right. Also its line's text from a little before the name, with the name in signal
 static void references_row_draw(const GuiPaneCfg *args)
 {
     GuiRaster *raster = args->raster;
@@ -111,8 +111,8 @@ static void references_row_draw(const GuiPaneCfg *args)
     const GuiRect text_clip =
         EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
                    .one = (GuiRect){rect.x, rect.y, (int)place_x - pad - rect.x, rect.height}, .other = args->clip);
-    // the line from a little before the name where the name is past the lead, its blanks before the lead passed
-    // over, the name in signal, and what follows the name
+    // the line from a little before the name, where the name is past the lead. The call passes over its blanks before
+    // the lead. The name is in signal, then what follows the name
     unsigned long long from = (row.match_at > GUI_REFERENCES_LEAD_PAST) ? row.match_at - GUI_REFERENCES_LEAD : 0ULL;
     from += (from < row.match_at)
                 ? cellul.span(&(CatenaFinitaCfg){.src = &row.text[from], .cap = row.match_at - from, .other = " \t"})

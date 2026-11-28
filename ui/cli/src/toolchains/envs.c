@@ -52,8 +52,8 @@ void cli_required_alloc(const CliEnvsCtx *args)
     }
 }
 
-// a name put among those required: the characters, numbers, `-`, `_` and `.` it starts with, where they are some and no
-// name the same but for ASCII's case is there
+// a name put among those required: the characters, numbers, `-`, `_` and `.` that it starts with. Only where there are
+// some, and no name the same but for ASCII's case is there
 static void cli_add(const EnvsCtx *args)
 {
     unsigned long long length = 0ULL;
@@ -124,7 +124,7 @@ EMBED_INLINE const unsigned char *cli_text_map(const EnvsCtx *args)
                       .owner = g_cli_envs_owner);
 }
 
-// the next line of `size` bytes from `*at`, `*at` moved past it: 1, or 0 where the text has ended
+// the next line of `size` bytes from `*at`, with `*at` moved past it. 1, or 0 where the text ended
 EMBED_INLINE int cli_next_line(const EnvsCtx *args)
 {
     unsigned long long size = args->size;

@@ -109,8 +109,8 @@ static void problems_action(const GuiPaneCfg *args)
     cli_servers_problems_check(&(CliServersProblemsCfg){.root = args->root});
 }
 
-// a file's row: the arrow, the name, the folder after it quieter, and the count at the right; a diagnostic's row: the
-// guide, the mark in its severity's color, the message and its place at the right
+// a file's row: the arrow, the name, the folder after it in a quieter color, and the count at the right. A diagnostic's
+// row: the guide, the mark in its severity's color, and the message with its place at the right
 static void problems_row_draw(const GuiPaneCfg *args)
 {
     GuiRaster *raster = args->raster;
@@ -311,7 +311,7 @@ void gui_problems_underlined(const GuiProblemsPathRasterCfg *args)
             {
                 continue;
             }
-            // a span the view has slid wholly past has both ends at one edge, and nothing of it is drawn
+            // a span that the view slid wholly past has both ends at one edge, and the part draws nothing of it
             const int text_left = place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                                        .editor_read = editor, .cell = cell, .scale = scale);
             if ((start.x == end.x) && ((start.x == text_left) || (start.x == place.x + place.width)) && (from != to))

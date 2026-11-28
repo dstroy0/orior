@@ -1,12 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// terminal.h: the terminal's panel at the work's foot under both views, as the terminal's tabs are: its top line;
-// its side_menu of tabs, each its number and folder and a × that ends it, the tab displayed on the ground with the
-// signal under it and an ended shell's quieter, then New Terminal and Split, Split in the signal while the panel is
-// split; and under the side_menu the panes displayed, one or two side by side with a line between, the one the keys go
-// to marked at its top while there are two, each its view's rows of its text with the selection under them and the
-// xterm's rows drawn over the text's from the line they start on, each cell in its colors and weight, the cursor solid
-// where the panel takes the keys and an outline where it does not (terminal.c)
+// terminal.h: the terminal's panel at the work's foot under both views, as the terminal's tabs are. It has its top
+// line, and its side_menu of tabs. Each tab has its number and folder, and a × that ends it. The displayed tab is on
+// the ground with the signal under it, and an ended shell's tab is quieter. Then New Terminal and Split, with Split in
+// the signal while the panel has a split.
+//
+// Under the side_menu are the displayed panes, one or two side by side with a line between. While there are two, the
+// one that the keys go to has a mark at its top. Each has its view's rows of its text, with the selection under them.
+// The xterm's rows go over the text's from the line they start on, each cell in its colors and weight. The cursor is
+// solid where the panel takes the keys, and an outline where it does not (terminal.c)
 #ifndef GUI_WINDOW_TERMINAL_H
 #define GUI_WINDOW_TERMINAL_H
 #include "../../../includes/window/frame.h"
