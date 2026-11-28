@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// signature.c: the parameter info panel, as the panels over the editor carry it. The label is drawn piece by piece,
-// each parameter's span its own run, which lets the active and differing parameters take their colors and lines without
-// a second layout
+// signature.c: the parameter info panel, as the panels over the editor carry it. The call draws the label piece by
+// piece, each parameter's span its own run. Thus the active parameters and those that differ take their colors and
+// lines without a second layout
 #include "signature.h"
 
 #include "../../../includes/window/frame.h"
@@ -63,8 +63,8 @@ EMBED_INLINE int signature_param_at(const SignatureCtx *args)
     return -1;
 }
 
-// the label positioned from x, y `pixel_width` pixels wide, wrapped by characters, each parameter's span in its color
-// with its line, drawn where `raster` is given: the height taken
+// the label laid out from x, y `pixel_width` pixels wide, wrapped by characters, each parameter's span in its color
+// with its line. The call draws it where the caller gives `raster`. The height taken
 static int signature_label_layout(const SignatureCtx *args)
 {
     GuiRaster *raster = args->raster;

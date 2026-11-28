@@ -1005,7 +1005,6 @@ ui/cli/src/text/text.h	21
 ui/cli/src/text/typed.h	6
 ui/cli/src/toolchains/checkers.h	10
 ui/cli/src/toolchains/checkers_internal.h	8
-ui/cli/src/toolchains/checkers_read.c	5
 ui/cli/src/toolchains/envs.h	10
 ui/cli/src/toolchains/envs_found.c	8
 ui/cli/src/toolchains/format_internal.h	8
@@ -1015,7 +1014,6 @@ ui/cli/src/toolchains/toolchains_added.c	11
 ui/cli/src/toolchains/toolchains_chosen.c	25
 ui/cli/src/toolchains/toolchains_find.c	15
 ui/cli/src/toolchains/toolchains_internal.h	14
-ui/cli/src/toolchains/toolchains_own.c	5
 ui/cli/src/toolchains/toolchains_path.c	13
 ui/gui/src/changes.c	22
 ui/gui/src/debug.c	7
@@ -1025,19 +1023,14 @@ ui/gui/src/editor.c	33
 ui/gui/src/explorer.h	8
 ui/gui/src/faces.c	6
 ui/gui/src/git.c	6
-ui/gui/src/input_event.h	6
 ui/gui/src/minimap.h	6
 ui/gui/src/orior.rc	2
-ui/gui/src/pane.c	6
 ui/gui/src/pane.h	18
-ui/gui/src/place.c	5
 ui/gui/src/preferences.c	53
 ui/gui/src/quick.h	8
 ui/gui/src/rename.h	10
 ui/gui/src/requests.c	6
-ui/gui/src/run.c	5
 ui/gui/src/search.c	8
-ui/gui/src/signature.c	5
 ui/gui/src/signature.h	9
 ui/gui/src/statusbar.c	8
 ui/gui/src/statusbar.h	7
@@ -1062,7 +1055,6 @@ ui/plugins/sonarqube/rules.js	7
 ui/plugins/sonarqube/server.js	6
 ui/plugins/sonarqube/settings.js	7
 ui/plugins/sonarqube/status.js	8
-ui/query/src/commands.c	5
 ui/query/src/learn/course.c	12
 ui/query/src/learn/cross.c	9
 ui/query/src/learn/learn_internal.h	8
@@ -1077,7 +1069,6 @@ ui/query/src/runs/retention_internal.h	13
 ui/query/src/runs/retention_part.c	8
 ui/query/src/runs/sweep.c	9
 ui/query/src/runs/write.c	13
-ui/query/src/runs/writer.c	6
 ui/query/src/runs/writer_records.c	10
 ui/query/src/tools/programs.c	7
 ui/query/src/tools/tools.c	10

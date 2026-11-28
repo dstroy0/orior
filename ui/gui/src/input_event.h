@@ -1,17 +1,18 @@
 #include "embed_dispatch_layout.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// input_event.h: one input: its type, the pointer's place, the button, the modifier keys, the wheel's rows, a key's
-// name or the text typed. The system fills it in and each window has one table saying which of its functions answers
+// input_event.h: one input: its type, the pointer's place, the button, the modifier keys, the wheel's rows, and a key's
+// name or the typed text. The system fills it in. Each window has one table that tells which of its functions answers
 // which type (input_event.c)
 #ifndef GUI_INPUT_EVENT_H
 #define GUI_INPUT_EVENT_H
 typedef struct GuiInputEventCfg GuiInputEventCfg;
 
-// the types of input: the pointer moved, a button pressed, a button let go, the pointer gone off the window, the wheel
-// turned, a key pressed, text typed, the system's gesture for a menu at the pointer, the right button let go on
-// Windows and pressed on X11 as a browser on each opens one, the keys gone to another window and come back, and the
-// mouse's own motion while the window reads raw input; and the modifier keys down, as bits
+// the types of input: the pointer moved, a button pressed, a button let go, and the pointer gone off the window. Also
+// the wheel turned, a key pressed, text typed, and the system's gesture for a menu at the pointer. That gesture is the
+// right button let go on Windows and pressed on X11, as a browser on each opens one. Then the keys gone to another
+// window and come back, and the mouse's own motion while the window reads raw input. Last, the modifier keys down, as
+// bits
 #define GUI_INPUT_MOVED 0u
 #define GUI_INPUT_DOWN 1u
 #define GUI_INPUT_UP 2u
@@ -32,12 +33,14 @@ typedef struct GuiInputEventCfg GuiInputEventCfg;
 #define GUI_BUTTON_MIDDLE 1u
 #define GUI_BUTTON_RIGHT 2u
 
-// An input: the type; the pointer at x, y of the client; the button, 0 for the left; the modifier keys down; the
-// wheel's rows, down where positive; the key's name as the editor names a key, `Mod+Shift+Left`, Mod the control key,
-// Alt and Shift before the key's own name; and `size` bytes of text typed as UTF-8. Last, the wheel's turn as the
-// system gave it, in GUI_WHEEL_UNITS a notch, down and to the right where positive. A touchpad and a free wheel turn by
-// parts of a notch, and `rows` counts only the whole notches the parts add up to. A relative input's x and y are the
-// mouse's own counts, with no speed curve of the system's, right and down where positive
+// An input: the type, the pointer at x, y of the client, and the button, 0 for the left. Also the modifier keys down,
+// and the wheel's rows, down where positive. Then the key's name as the editor names a key, `Mod+Shift+Left`, with Mod
+// the control key, and Alt and Shift before the key's own name. Also `size` bytes of text typed as UTF-8.
+//
+// Last, the wheel's turn as the system gave it, in GUI_WHEEL_UNITS a notch, down and to the right where positive. A
+// touchpad and a free wheel turn by parts of a notch, and `rows` counts only the whole notches that the parts come
+// to. A relative input's x and y are the mouse's own counts, with no speed curve of the system's, right and down where
+// positive
 typedef struct
 {
     unsigned int type;
@@ -84,13 +87,13 @@ typedef struct
 
 typedef void (*GuiInputHandler)(const GuiInputHandlerCfg *args);
 
-// the function answering each type, none where a type goes unanswered
+// the function that answers each type, none where a type goes unanswered
 typedef struct
 {
     GuiInputHandler by_type[GUI_INPUT_TYPES];
 } GuiInputHandlers;
 
-// `input` handle to the function `handlers` names for its type, a type unknown or unanswered going nowhere
+// `input` handed to the function that `handlers` names for its type. A type that is unknown or unanswered goes nowhere
 void gui_input_event_handle(const GuiInputEventCfg *args);
 struct GuiInputEventCfg
 {

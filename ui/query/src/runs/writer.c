@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// writer.c: the run's writer (qry_writer.c) from this process. The writer's process is started with the run's .qry
-// and the top of the tree, and stopped through the run: this process, a member of it, requests it to stop. Every record
-// appended or read goes through the run this process is a member of (qry_member.h): an append is one write into this
-// process's ring, a read is the record where the writer put it. A program's output goes to the run as it comes, each
-// piece a record of `<name>.console`, and to this process's own output
+// writer.c: the run's writer (qry_writer.c) from this process. The writer's process starts with the run's .qry and the
+// top of the tree. It stops through the run: this process, a member of it, requests it to stop. Every appended or read
+// record goes through the run that this process is a member of (qry_member.h). An append is one write into this
+// process's ring, and a read is the record where the writer put it. A program's output goes to the run as it comes,
+// each piece a record of `<name>.console`, and to this process's own output
 #include "../query_internal.h"
 
 typedef struct
@@ -86,8 +86,8 @@ EMBED_INLINE int query_writer_member_now(const WriterCtx *args)
 
 int query_writer_is_member(const QueryCountNameCtx *args)
 {
-    // a process is a member of one run at a time: a writer that joined its run, whose place another run took since,
-    // joins it again
+    // a process is a member of one run at a time. A writer that joined its run joins it again where another run took
+    // its place since
     return args->writer->member && (EMBED_CALL(query_writer_member_now, WriterCtx, .writer = args->writer) ||
                                     (qry_member_joined(args->writer->qry) != NULL));
 }
@@ -145,7 +145,7 @@ int query_writer_append(const QueryNameBytesCtx *args)
         mmgr_line_put(args->err_msg, " was not appended to the run");
         return 0;
     }
-    // taken by the writer before this returns, so that what is appended is there for the next read and the next
+    // taken by the writer before this returns. Thus what the call appends is there for the next read and the next
     // program
     qry_member_settled();
     return 1;

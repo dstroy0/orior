@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// place.c: the window's place for each tree: where it was, how large it was and whether it filled its monitor, saved
-// in the file `places` in orior's home as the window closes, one record for each tree, and put back as the tree opens,
-// fitted to the monitors there are now. A place on no monitor there is goes onto the first, in its middle, and a place
-// larger than its monitor is cut to it
+// place.c: the window's place for each tree: where it was, how large it was, and whether it filled its monitor. The
+// call saves it in the file `places` in orior's home as the window closes, one record for each tree. It puts it back as
+// the tree opens, fitted to the monitors there are now. A place on no monitor that is there goes onto the first, in its
+// middle. The call cuts a place larger than its monitor to it
 #include "thread.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/text/text.h"
 
-// how much of a window's top edge must be on a monitor for its place there to be, in pixels: enough to take it
-// by its title and move it
+// how much of a window's top edge must be on a monitor for its place there to count, in pixels. That is enough to take
+// it by its title and move it
 #define CLI_PLACE_STRIP 64LL
 
 // One record of the file: the place and the bytes of the tree's folder after it, its `\` each a `/`
@@ -70,9 +70,10 @@ EMBED_INLINE int place_inside(const CliPlaceCtx *args)
     return args->at;
 }
 
-// `place` fitted to the monitors `areas`, `count` of them, the first the system's main one: put on the monitor its top
-// edge is on max, the last of those located on as much, cut to that monitor's size and moved in to be wholly
-// on it; or, located on none enough, put in the middle of the first: 1, or 0 where there is no monitor
+// `place` fitted to the monitors `areas`, `count` of them, the first the system's main one. The call puts it on the
+// monitor that its top edge is on most, the last of those that it is on as much. It cuts it to that monitor's size, and
+// moves it in to be wholly on it. Where it is on none enough, it goes in the middle of the first. 1, or 0 where there
+// is no monitor
 EMBED_INLINE int place_fit(const CliPlaceCtx *args)
 {
     if (args->count == 0u)
@@ -115,8 +116,8 @@ EMBED_INLINE int place_fit(const CliPlaceCtx *args)
     return 1;
 }
 
-// the tree `root`, its folder as written with every `\` a `/`, into `key` with its bytes in `length`, and the file in
-// orior's home into `path`, each sized for CLI_PATH_MAX_LEN: 1, or 0 where no tree is open or orior has no home
+// the tree `root`, its folder as written with every `\` a `/`, into `key`, with its bytes in `length`. Also the file in
+// orior's home into `path`, each sized for CLI_PATH_MAX_LEN. 1, or 0 where no tree is open or orior has no home
 EMBED_INLINE int place_paths(const CliPlaceCtx *args)
 {
     char home[CLI_PATH_MAX_LEN];

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// checkers_read->c: the findings a checker wrote read as the protocol's diagnostics, by file: a finding a line, or the
-// JSON of ruff, ESLint and ShellCheck
+// checkers_read.c: the findings that a checker wrote, read as the protocol's diagnostics, by file. That is a finding a
+// line, or the JSON of ruff, ESLint and ShellCheck
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -11,8 +11,9 @@
 // the max bytes of a finding's fixes
 #define CLI_CHECK_FIXES (1u << 16u)
 
-// A check being read, under the reading's lock: the checker's name, the tree, the file `-` is for, the findings,
-// and the tree a checker's JSON is read into, in a cell sized to that JSON and given back as the reading ends
+// A check as the call reads it, under the reading's lock: the checker's name, the tree, the file that `-` is for, and
+// the findings. Also the tree that the call reads a checker's JSON into, in a cell sized to that JSON and given back as
+// the reading ends
 typedef struct
 {
     const char *name;

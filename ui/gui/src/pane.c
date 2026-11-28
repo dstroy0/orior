@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pane.c: the side pane's arithmetic, drawing and input, each in the frame's words at the frame's scale, the tables
-// supplying what differs between the tools
+// pane.c: the side pane's arithmetic, drawing and input, each in the frame's words at the frame's scale. The tables
+// supply what differs between the tools
 #include "pane.h"
 
 #include "../../../includes/glass/glass.h"
@@ -67,8 +67,8 @@ EMBED_INLINE GuiRect pane_region(const PaneCtx *args)
     return ((args->table != NULL) && args->table->foot) ? args->frame->terminal : args->frame->side;
 }
 
-// the share of its colors the part the table's pane is in has reached: the panel's for a foot table, else the
-// side's; a call with no table is a side pane's
+// the share of its colors that the part reached, where the table's pane is in that part. That is the panel's for a foot
+// table, else the side's. A call with no table is a side pane's
 EMBED_INLINE int pane_share(const PaneCtx *args)
 {
     return ((args->table != NULL) && args->table->foot) ? args->frame->terminal_share : args->frame->side_share;
@@ -357,8 +357,8 @@ void gui_pane_draw(const GuiPaneCfg *args)
     const int one = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 1);
     const GuiColor line_color =
         GUI_FRAME_FADED(args->palette->line, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame));
-    // the region no further than the work's inside, as it slides or arrives out of it: the side's edge at its right,
-    // the foot panel's at its top, and the group's title at its head
+    // the region no further than the work's inside, as it slides or arrives out of it. That is the side's edge at its
+    // right, the foot panel's at its top, and the group's title at its head
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
                .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
                                   .one = foot ? (GuiRect){side.x, side.y, side.width, one}
@@ -409,8 +409,8 @@ void gui_pane_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    // the pane's line, its head with the arrow open and the table's title where it has one, what the table is under
-    // the head, and the body on the editor's ground
+    // the pane's line, and its head with the arrow open and the table's title where it has one. Also what the table is
+    // under the head, and the body on the editor's ground
     const int line_y = side.y + side_head;
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
                .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,

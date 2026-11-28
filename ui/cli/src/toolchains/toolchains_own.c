@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains_own.c: orior's own folder and whether it is on the PATH; a folder added to the reader's own PATH and
-// taken off it again; and a line of the reader's shell profiles put in and taken out
+// toolchains_own.c: orior's own folder, and whether it is on the PATH. Also a folder added to the reader's own PATH and
+// taken off it again. Last, a line of the reader's shell profiles, put in and taken out
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
@@ -82,7 +82,7 @@ EMBED_INLINE int profile_line_same(const ToolchainsOwnCtx *args)
 }
 
 // The line `line`, `length` bytes, put at the end of each of the reader's shell profiles, or taken out of each where
-// `remove`. A line already there is left as it is; a profile without the line is left as it is on removal
+// `remove`. The call leaves a line already there as it is. On removal, it leaves a profile without the line as it is
 EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
 {
     static char s_file[1u << 20u];
@@ -184,8 +184,8 @@ EMBED_INLINE unsigned long long path_line_made(const ToolchainsOwnCtx *args)
     return mmgr_line_finish(args->out);
 }
 
-// `folder` taken out of the reader's Path in the registry, each entry compared by its key, and every open program
-// notified it changed; a Path without the folder is left as it is
+// `folder` taken out of the reader's Path in the registry, with each entry compared by its key. Every open program gets
+// notice that it changed. The call leaves a Path without the folder as it is
 EMBED_INLINE int registry_path_folder_cut(const ToolchainsOwnCtx *args)
 {
     static char s_now[CLI_PATH_TEXT];

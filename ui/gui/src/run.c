@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// run.c: the Run pane's rows as the CLI's job runs answer them, each drawn by its type from the row's texts and
-// flags, a line in its pieces as its spans cut it; its head, the filter's field, Start and Stop with the refusal under
-// them; and every press, key and text passed to the CLI, which decides what each does
+// run.c: the Run pane's rows as the CLI's job runs answer them. The call draws each by its type from the row's texts
+// and flags, and a line in the pieces that its spans cut it into. Also its head: the filter's field, and Start and Stop
+// with the refusal under them. Last, every press, key and text passed to the CLI, which decides what each does
 #include "run.h"
 
 #include "../../cli/src/runs/job_runs.h"
@@ -76,8 +76,8 @@ EMBED_INLINE GuiRect run_refusal_rect(const RunCtx *args)
                      EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_RUN_REFUSAL)};
 }
 
-// the head drawn: the filter's field with the filter typed, the caret while it takes the keys; Start; Stop, quieter
-// while no run displayed goes; and the refusal of the last start under them where it is
+// the head drawn: the filter's field with the typed filter, and the caret while it takes the keys. Then Start, and
+// Stop, quieter while no displayed run goes. Last, the refusal of the last start under them, where it is
 static void run_head_draw(const GuiPaneCfg *args)
 {
     const GuiPalette *const palette = args->palette;
@@ -192,9 +192,9 @@ EMBED_INLINE GuiColor run_state_color(const RunCtx *args)
                                                   : palette->text_2;
 }
 
-// a line of the run displayed drawn from `x_f32` in the code face: each piece its spans cut in the span's color of the
-// sixteen and bold where the span is, the rest in the stream's color, the errors' in the error color and the commands'
-// quieter
+// a line of the displayed run, drawn from `x_f32` in the code face. Each piece that its spans cut goes in the span's
+// color of the sixteen, and bold where the span is. The rest goes in the stream's color, the errors' in the error
+// color, and the commands' quieter
 EMBED_INLINE void run_line_draw(const RunCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -229,7 +229,7 @@ EMBED_INLINE void run_line_draw(const RunCtx *args)
     }
 }
 
-// a box `GUI_RUN_BOX` across at `x_f32`, lit in signal where the row's choice is taken
+// a box `GUI_RUN_BOX` across at `x_f32`, lit in signal where the reader took the row's choice
 EMBED_INLINE void run_box_draw(const RunCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -339,7 +339,7 @@ static void run_row_draw(const GuiPaneCfg *args)
     }
 }
 
-// the row pressed passed to the CLI, the pane taking the keys where the row does; a press opens no file
+// the pressed row passed to the CLI, and the pane takes the keys where the row does. A press opens no file
 static int run_press(const GuiPaneCfg *args)
 {
     const int keys = EMBED_CALL(cli_job_runs_row.press, CliJobRunsRowCfg, .row_at = args->row);

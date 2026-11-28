@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // commands.c: the dispatch: words in, lines out through a sink, the code back. Each loop runs under a context: the
-// tree, the programs, the sink and the leave, which starts its run, builds its tools and runs its programs
+// tree, the programs, the sink and the `--leave` choice. The context starts its run, builds its tools and runs its
+// programs
 #include "../../cli/src/command_line/callback_cfg.h"
 #include "../../cli/src/text/text.h"
 #include "query_internal.h"
@@ -18,7 +19,8 @@ void query_print(const QueryTextCtx *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
     EMBED_CALL(args->context->sink.print, CliEachLineSizeCfg, .context = args->context->sink.context,
                .line = args->text, .size = length);
-    // the line passed to the run this process is a member of, as it is given; nothing where it is a member of none
+    // the line passed to the run that this process is a member of, as the caller gives it. Nothing where it is a member
+    // of none
     if ((s_console[0] != '\0') && (qry_member_run() != NULL))
     {
         static char s_line[QUERY_LINE_MAX_LEN + 1u];
@@ -148,8 +150,8 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
         mmgr_line_put(err_msg, ": it could not be started");
         return 0;
     }
-    // the output read to its end into a cell of the max it holds; what it writes past that is read and let go, for the
-    // program to run to its end, and the output refused
+    // the output read to its end into a cell of the max that it holds. The call reads past that and lets it go, for the
+    // program to run to its end, and refuses the output
     char *const output = g_platform_guard->temporary_buf_alloc(QUERY_OUTPUT_MAX, g_query_owner);
     const unsigned long long capacity = (output != NULL) ? QUERY_OUTPUT_MAX - 1ULL : 0ULL;
     unsigned long long used = 0ULL;
@@ -254,7 +256,7 @@ int query_run(const QueryCfg *args)
     char err_buf[QUERY_LINE_MAX_LEN];
     VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
     memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
-    // a path as the compilers and the tools are given it: forward slashes throughout
+    // a path as the compilers and the tools take it: forward slashes throughout
     VerbaLinea root_line = {s_root, sizeof(s_root), 0ULL};
     (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &root_line, .text = root, .from = '\\',
                      .to = '/');
