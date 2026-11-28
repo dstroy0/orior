@@ -70,7 +70,7 @@ void engine_error_latch(const EngineError *error);
     engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
                        (error_))
 
-// cudaError_t enumerates non-negative codes below INT_MAX. The status converts to int exactly
+// the status of a call of the platform: 0 for success, and 1 for a refusal
 #define ENGINE_STATUS_CHECK(call_, evacaddr_, error_)                                                                  \
     engine_status_check((int)(call_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), (error_))
 

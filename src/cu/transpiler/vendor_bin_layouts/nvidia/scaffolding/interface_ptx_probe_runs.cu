@@ -220,13 +220,13 @@ static int probe_assemble(PlatformText *text, int major, int minor, char **cubin
 }
 
 // the kernel's text assembled and loaded: 1 and the kernel, or 0 with the log printed
-static int probe_build(PlatformText *text, int major, int minor, cudaLibrary_t *library, cudaKernel_t *kernel)
+static int probe_build(PlatformText *text, int major, int minor, void **library, void **kernel)
 {
     char *cubin = NULL;
     size_t size = 0u;
     const int built = probe_assemble(text, major, minor, &cubin, &size) &&
-                      (cudaLibraryLoadData(library, cubin, NULL, NULL, 0u, NULL, NULL, 0u) == 0) &&
-                      (cudaLibraryGetKernel(kernel, *library, "interface_probe") == 0);
+                      platform_device_library_loaded(cubin, library) &&
+                      platform_device_library_kernel(*library, "interface_probe", kernel);
     platform_cell_released(cubin, platform_place_g_program_owner);
     return built;
 }
@@ -364,8 +364,8 @@ int probe_cubins(ProbeWriter *writer, const char *header, int major, int minor, 
     return 0;
 }
 
-// the kernel run over `count` cases of `in`, its outputs into `out`; the CUDA error the run gave
-static int probe_run(cudaKernel_t kernel, const unsigned int *in, unsigned int *out, unsigned int count)
+// the kernel run over `count` cases of `in`, its outputs into `out`: 0, or 1 where the device refused a call
+static int probe_run(void *kernel, const unsigned int *in, unsigned int *out, unsigned int count)
 {
     unsigned int *device_in = NULL;
     unsigned int *device_out = NULL;
@@ -379,9 +379,8 @@ static int probe_run(cudaKernel_t kernel, const unsigned int *in, unsigned int *
     status = (status == 0) ? (platform_device_crossed_into(device_in, in, in_bytes) ? 0 : 1) : status;
     void *arguments[] = {(void *)&device_in, (void *)&device_out, (void *)&count};
     const unsigned int blocks = (count + PROBE_THREADS - 1u) / PROBE_THREADS;
-    status = (status == 0)
-                 ? cudaLaunchKernel((const void *)kernel, dim3(blocks), dim3(PROBE_THREADS), arguments, 0u, NULL)
-                 : status;
+    status = (status == 0) ? (platform_device_library_launched(kernel, blocks, PROBE_THREADS, 0u, arguments) ? 0 : 1)
+                           : status;
     status = (status == 0) ? (platform_device_waited() ? 0 : 1) : status;
     status = (status == 0) ? (platform_device_crossed_out(out, device_out, out_bytes) ? 0 : 1) : status;
     platform_device_given(device_in, platform_place_g_program_owner);
@@ -441,8 +440,8 @@ static int probe_question_checked(ProbeWriter *writer, const char *header, const
     PlatformText text;
     probe_text_begun(&text);
     probe_kernel(writer, header, question->body, &text);
-    cudaLibrary_t library = NULL;
-    cudaKernel_t kernel = NULL;
+    void *library = NULL;
+    void *kernel = NULL;
     const int built = !writer->broken && probe_build(&text, major, minor, &library, &kernel);
     platform_text_ended(&text);
     if (!built)
@@ -452,7 +451,7 @@ static int probe_question_checked(ProbeWriter *writer, const char *header, const
         return -1;
     }
     const int status = probe_run(kernel, s_probe_in, s_probe_out, PROBE_CASES);
-    cudaLibraryUnload(library);
+    platform_device_library_unloaded(library);
     if (status != 0)
     {
         {
@@ -594,8 +593,8 @@ int probe_single(ProbeWriter *writer, const char *header, const char *body, int 
     PlatformText text;
     probe_text_begun(&text);
     probe_kernel(writer, header, body, &text);
-    cudaLibrary_t library = NULL;
-    cudaKernel_t kernel = NULL;
+    void *library = NULL;
+    void *kernel = NULL;
     if (writer->broken)
     {
         platform_text_ended(&text);
@@ -615,7 +614,7 @@ int probe_single(ProbeWriter *writer, const char *header, const char *body, int 
         return probe_error(status);
     }
     probe_answered(out);
-    cudaLibraryUnload(library);
+    platform_device_library_unloaded(library);
     return 0;
 }
 
@@ -623,30 +622,31 @@ int probe_single(ProbeWriter *writer, const char *header, const char *body, int 
 // is transitions at some rate. What rates it has is a question that it can answer, and the answer is the unit that
 // every cost reads in. That needs no own clock register of the part, and the machine has none. The clock of the host
 // times a run from outside (probe_cubin_run), and these report what one tick is worth
-int probe_clocks(int device)
+int probe_clocks(void)
 {
     static const struct
     {
-        cudaDeviceAttr attribute;
+        unsigned int attribute;
         const char *name;
         const char *unit;
     } clocks_queried[] = {
-        {cudaDevAttrClockRate, "the part's clock", "kHz"},
-        {cudaDevAttrMemoryClockRate, "the memory's clock", "kHz"},
-        {cudaDevAttrGlobalMemoryBusWidth, "the memory's bus", "bits"},
-        {cudaDevAttrMultiProcessorCount, "the part's multiprocessors", ""},
-        {cudaDevAttrWarpSize, "a warp", "lanes"},
-        {cudaDevAttrMaxThreadsPerMultiProcessor, "a multiprocessor's threads", ""},
+        {13u, "the part's clock", "kHz"},
+        {36u, "the memory's clock", "kHz"},
+        {37u, "the memory's bus", "bits"},
+        {16u, "the part's multiprocessors", ""},
+        {10u, "a warp", "lanes"},
+        {39u, "a multiprocessor's threads", ""},
         // what the register file holds, against what a thread can take. Their ratio is how many registers a thread can
         // use and still fill the part, and a lane past it loses threads in step. That is where a knee is
-        {cudaDevAttrMaxRegistersPerMultiprocessor, "a multiprocessor's registers", ""},
-        {cudaDevAttrMaxRegistersPerBlock, "a block's registers", ""},
-        {cudaDevAttrL2CacheSize, "the second level cache", "bytes"},
+        {82u, "a multiprocessor's registers", ""},
+        {12u, "a block's registers", ""},
+        {38u, "the second level cache", "bytes"},
     };
     for (unsigned int at = 0u; at < (sizeof(clocks_queried) / sizeof(clocks_queried[0])); at += 1u)
     {
         int value = 0;
-        const int got = cudaDeviceGetAttribute(&value, clocks_queried[at].attribute, device);
+        // the attribute numbers of the driver are below 2^31, and each converts to int exactly
+        const int got = platform_device_attribute_read((int)clocks_queried[at].attribute, &value) ? 0 : 1;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  ");
@@ -692,19 +692,17 @@ int probe_cubin_run(const char *path, int count, char **arguments)
         }
         return 4;
     }
-    cudaLibrary_t library = NULL;
-    cudaKernel_t kernel = NULL;
-    const int loaded = cudaLibraryLoadData(&library, cubin, NULL, NULL, 0u, NULL, NULL, 0u);
+    void *library = NULL;
+    void *kernel = NULL;
+    const int loaded = platform_device_library_loaded(cubin, &library);
     platform_cell_released(cubin, platform_place_g_program_owner);
-    if ((loaded != 0) || (cudaLibraryGetKernel(&kernel, library, "interface_probe") != 0))
+    if (!loaded || !platform_device_library_kernel(library, "interface_probe", &kernel))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "the cubin at ");
             mmgr_line_put(output_line, path);
-            mmgr_line_put(output_line, " did not load (");
-            mmgr_line_put(output_line, cudaGetErrorName(loaded));
-            mmgr_line_put(output_line, ")");
+            mmgr_line_put(output_line, " did not load");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -752,6 +750,6 @@ int probe_cubin_run(const char *path, int count, char **arguments)
             platform_line_out_ended();
         }
     }
-    cudaLibraryUnload(library);
+    platform_device_library_unloaded(library);
     return 0;
 }

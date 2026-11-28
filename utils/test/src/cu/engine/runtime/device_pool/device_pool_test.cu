@@ -322,11 +322,10 @@ static void device_pool_test_measurement(SimResults *results, const char *what, 
 static void device_pool_test_cost(SimResults *results)
 {
     int device = 0;
-    cudaDeviceProp properties;
+    PlatformDeviceIdentity properties;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &properties, .bytes = sizeof(properties), .val = 0);
     const int known =
-        sim_status_check(results, cudaGetDevice(&device), "the device is named") &&
-        sim_status_check(results, cudaGetDeviceProperties(&properties, device), "the device's properties are read");
+        sim_status_check(results, !platform_device_identity_read(&properties), "the device's properties are read");
     unsigned long long luid = 0ull;
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &luid, .src = properties.luid, .bytes = sizeof(luid));
@@ -335,8 +334,7 @@ static void device_pool_test_cost(SimResults *results)
     // a process id is positive
     const unsigned long long pid = (unsigned long long)getpid();
 #endif
-    TesseraMeasure *const measure =
-        known ? tessera_measure_open((const unsigned char *)properties.uuid.bytes, luid) : NULL;
+    TesseraMeasure *const measure = known ? tessera_measure_open((const unsigned char *)properties.uuid, luid) : NULL;
     const DevicePoolTestCounter counter = {measure, pid};
     sim_check(results, counter.measure != NULL, "the device's counter opens for this process");
     if (counter.measure == NULL)

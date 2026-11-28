@@ -93,6 +93,64 @@ extern "C"
         unsigned long long available_bytes;
     } PlatformDeviceFacts;
 
+    // The driver of the device, reached by its name. It does what no kernel of the platform can do. It loads a library
+    // of device code that a program builds while it runs, with its kernels. The calls run in the primary context of
+    // the device, the context of every other call here. Each answers 1, or 0 where the driver is not there or
+    // refuses.
+
+    // The facts of a kernel of a library, as the driver gives them
+    typedef struct
+    {
+        unsigned int registers;
+        unsigned int threads_most;
+        unsigned long long local_bytes;
+        unsigned long long shared_bytes;
+    } PlatformDeviceKernelFacts;
+
+    // the library of device code at `image`, a cubin, a fatbin or PTX, loaded, its handle in `*library`
+    PLATFORM_DEVICE_EXPORT int platform_device_library_loaded(const void *image, void **library);
+
+    // the kernel `name` of the library, its handle in `*kernel`
+    PLATFORM_DEVICE_EXPORT int platform_device_library_kernel(void *library, const char *name, void **kernel);
+
+    // the library given back to the driver. Nothing goes back where it is NULL
+    PLATFORM_DEVICE_EXPORT void platform_device_library_unloaded(void *library);
+
+    // The kernel of a library launched on `blocks` blocks of `threads` threads, with `shared_bytes` shared bytes a
+    // block past its own and the addresses of its arguments in `args`. The launch goes on the stream of every launch,
+    // and the call does not wait for it
+    PLATFORM_DEVICE_EXPORT int platform_device_library_launched(void *kernel, unsigned int blocks, unsigned int threads,
+                                                                unsigned int shared_bytes, void **args);
+
+    // the shared bytes a block that the kernel may take, and the most of each processor's store for shared memory
+    PLATFORM_DEVICE_EXPORT int platform_device_kernel_shared_set(void *kernel, unsigned int shared_bytes);
+
+    // the facts of the kernel written into `facts`
+    PLATFORM_DEVICE_EXPORT int platform_device_kernel_facts_read(void *kernel, PlatformDeviceKernelFacts *facts);
+
+    // the blocks of `threads` threads and `shared_bytes` shared bytes of the kernel that a processor holds at once
+    PLATFORM_DEVICE_EXPORT int platform_device_kernel_blocks_each(void *kernel, unsigned int threads,
+                                                                  unsigned int shared_bytes, unsigned int *blocks);
+
+    // the attribute of the device at `attribute`, by its number in the interface of the driver, written into `*value`
+    PLATFORM_DEVICE_EXPORT int platform_device_attribute_read(int attribute, int *value);
+
+    // the shared bytes that a block of a kernel can take at most, once the kernel asks for them
+    PLATFORM_DEVICE_EXPORT int platform_device_shared_most(unsigned int *bytes);
+
+    // The identity of the device: its UUID, its LUID, the mask of the node of its LUID, and the bytes of its memory. A
+    // system with no LUID, as Linux, leaves the LUID and its mask at 0
+    typedef struct
+    {
+        unsigned char uuid[16];
+        unsigned char luid[8];
+        unsigned int node_mask;
+        unsigned long long memory_bytes;
+    } PlatformDeviceIdentity;
+
+    // the identity of the device written into `identity`
+    PLATFORM_DEVICE_EXPORT int platform_device_identity_read(PlatformDeviceIdentity *identity);
+
     // The devices that the program reaches written into `*count`: 1 where the pool of the device comes from the system,
     // else 0. The platform runs on one device. The call gives 1
     PLATFORM_DEVICE_EXPORT int platform_device_counted(int *count);

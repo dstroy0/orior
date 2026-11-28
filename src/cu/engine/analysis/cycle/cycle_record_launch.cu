@@ -85,9 +85,10 @@ static int cycle_record_resident(const CycleRecord *record, CycleCompiledLaunch 
                              tessera_job_cleared(&record->hot->launch_start, 2u * sizeof(unsigned long long)),
                          device_block, error, ENGINE_ERROR_RESOURCE);
         void *arguments[1] = {&program};
-        // a library's kernel handle is what the runtime launches in place of a kernel's address
-        ok = ok && CYCLE_STATUS_CHECK(cudaLaunchKernel((const void *)record->kernel, dim3(blocks), dim3(threads),
-                                                       arguments, (size_t)register_bytes, 0),
+        // the kernel of the library of the program, which the driver of the platform launches. Explicit cast takes
+        // the shared bytes of a block, at max the shared bytes of the device, which an unsigned int holds
+        ok = ok && CYCLE_STATUS_CHECK(!platform_device_library_launched(record->kernel, blocks, threads,
+                                                                        (unsigned int)register_bytes, arguments),
                                       program.out, error);
         ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), program.out, error);
         unsigned int error_count = 0u;

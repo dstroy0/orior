@@ -65,7 +65,7 @@ int program_main(int count, char **arguments)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "clocks",
                    .ci = EMBED_FALSE))
     {
-        return probe_clocks(0);
+        return probe_clocks();
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "alive",
                    .ci = EMBED_FALSE))

@@ -44,8 +44,6 @@
 // the max lanes one run takes: every count of numbers and limbs over them then stays within an unsigned long long
 #define QASM_SELF_LANES_MAX (1ull << 32u)
 
-static_assert(cudaSuccess == 0, "the engine reads a CUDA status of 0 as success");
-
 static_assert((QASM_SELF_PARTS << QASM_SELF_QUBITS_MAX) <= ENGINE_RECORD_LIMBS_MAX,
               "qasm: the self run's widest state must fit the record machine's register file");
 

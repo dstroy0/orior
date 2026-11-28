@@ -48,15 +48,13 @@ extern "C" const EngineProgramBlock *cycle_record_block(const CycleRecord *recor
 // on any of it. The program then stays on the interpreter
 static int cycle_record_share(CycleRecord *record, size_t kernel_bytes)
 {
-    int device = 0;
-    int max = 0;
-    int processors = 0;
-    if ((cudaGetDevice(&device) != 0) ||
-        (cudaDeviceGetAttribute(&max, cudaDevAttrMaxSharedMemoryPerBlockOptin, device) != 0) ||
-        (cudaDeviceGetAttribute(&processors, cudaDevAttrMultiProcessorCount, device) != 0))
+    unsigned int max = 0u;
+    PlatformDeviceFacts facts;
+    if (!platform_device_shared_most(&max) || !platform_device_facts_read(&facts))
     {
         return 0;
     }
+    const unsigned int processors = facts.processors;
     const unsigned long long thread_bytes =
         (record->places != 0u) ? ((4ULL * record->places) + record->file_limbs) : 0ULL;
     // a device's shared memory a thread block is never negative
@@ -77,15 +75,13 @@ static int cycle_record_share(CycleRecord *record, size_t kernel_bytes)
     record->processors = (unsigned long long)processors;
     record->register_bytes = threads * thread_bytes;
     record->shared_bytes = record->register_bytes + kernel_bytes;
-    int blocks = 0;
-    const int ok =
-        (cudaFuncSetAttribute((const void *)record->kernel, cudaFuncAttributeMaxDynamicSharedMemorySize,
-                              (int)record->register_bytes) == 0) &&
-        (cudaFuncSetAttribute((const void *)record->kernel, cudaFuncAttributePreferredSharedMemoryCarveout,
-                              (int)cudaSharedmemCarveoutMaxShared) == 0) &&
-        (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&blocks, (const void *)record->kernel, (int)record->threads,
-                                                       (size_t)record->register_bytes) == 0) &&
-        (blocks > 0);
+    unsigned int blocks = 0u;
+    // Explicit casts take the shared bytes of a block, at max the shared bytes of the device, which an unsigned int
+    // holds
+    const int ok = platform_device_kernel_shared_set(record->kernel, (unsigned int)record->register_bytes) &&
+                   platform_device_kernel_blocks_each(record->kernel, record->threads,
+                                                      (unsigned int)record->register_bytes, &blocks) &&
+                   (blocks > 0u);
     // a count of thread blocks and of processors are positive where the runtime gave them
     record->resident = (ok != 0) ? ((unsigned long long)blocks * (unsigned long long)processors) : 0ULL;
     return ok;
@@ -218,18 +214,18 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
     // a host program has no device grant: its thread blocks are the host's threads, of one thread each
     const int host = (record->compiled != 0u) && (record->host_program != NULL);
     record->threads = (host != 0) ? 1u : record->threads;
-    cudaFuncAttributes attributes;
-    const int attributed = (record->compiled != 0u) && (host == 0) &&
-                           (cudaFuncGetAttributes(&attributes, (const void *)record->kernel) == 0);
+    PlatformDeviceKernelFacts attributes;
+    const int attributed =
+        (record->compiled != 0u) && (host == 0) && platform_device_kernel_facts_read(record->kernel, &attributes);
     if (attributed != 0)
     {
         // a register count and a frame's bytes are never negative
-        record->registers = (unsigned long long)attributes.numRegs;
-        record->local_bytes = (unsigned long long)attributes.localSizeBytes;
+        record->registers = (unsigned long long)attributes.registers;
+        record->local_bytes = (unsigned long long)attributes.local_bytes;
     }
     // a compiled program whose registers shared memory cannot fit runs on the interpreter
     record->compiled =
-        ((host != 0) || ((attributed != 0) && cycle_record_share(record, attributes.sharedSizeBytes))) ? 1u : 0u;
+        ((host != 0) || ((attributed != 0) && cycle_record_share(record, attributes.shared_bytes))) ? 1u : 0u;
     if (cycle_environment_set("CYCLE_RECORD_REPORT") != 0)
     {
         EngineNote note;

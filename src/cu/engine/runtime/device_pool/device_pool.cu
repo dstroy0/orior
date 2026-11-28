@@ -15,7 +15,7 @@ static_assert((DEVICE_POOL_PAGE_BYTES & (DEVICE_POOL_PAGE_BYTES - 1ULL)) == 0ULL
 static_assert(sizeof(size_t) >= sizeof(unsigned long long),
               "cudaMalloc's size_t represents a pool's 64-bit byte count");
 
-// cudaError_t enumerates non-negative codes below INT_MAX: the status converts to int exactly
+// the status of a call of the platform: 0 for success, and 1 for a refusal
 #define DEVICE_POOL_STATUS_CHECK(call_, evacaddr_, error_)                                                             \
     engine_status_check((int)(call_), ENGINE_MODULE_DEVICE_POOL, (unsigned int)__LINE__, (const void *)(evacaddr_),    \
                         (error_))

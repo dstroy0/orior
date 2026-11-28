@@ -177,16 +177,15 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int device = 0;
-    cudaDeviceProp properties;
-    if ((cudaGetDevice(&device) != 0) || (cudaGetDeviceProperties(&properties, device) != 0))
+    PlatformDeviceIdentity properties;
+    if (!platform_device_identity_read(&properties))
     {
         fprintf(stderr, "  tessera: %s: the device did not answer who it is\n", type);
         return 0;
     }
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid.bytes,
-               .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif

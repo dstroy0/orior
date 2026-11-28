@@ -148,8 +148,8 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    cudaDeviceProp properties;
-    if (cudaGetDeviceProperties(&properties, 0) != 0)
+    PlatformDeviceIdentity properties;
+    if (!platform_device_identity_read(&properties))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -163,8 +163,7 @@ int program_main(int count, char **arguments)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid.bytes,
-               .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
     unsigned long long luid = 0ull;
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &luid, .src = properties.luid, .bytes = sizeof(luid));

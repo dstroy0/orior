@@ -642,6 +642,216 @@ extern "C" int platform_device_facts_read(PlatformDeviceFacts *facts)
     return 1;
 }
 
+// The entry points of the driver that the platform takes, each by the name that the driver exports it under. A status
+// of 0 is success
+typedef struct
+{
+    int (*init)(unsigned int);
+    int (*device_get)(int *, int);
+    int (*context_retain)(void **, int);
+    int (*context_set)(void *);
+    int (*module_load)(void **, const void *);
+    int (*function_get)(void **, void *, const char *);
+    int (*module_unload)(void *);
+    int (*launch)(void *, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int,
+                  unsigned int, void *, void **, void **);
+    int (*function_attribute_set)(void *, int, int);
+    int (*function_attribute_get)(int *, int, void *);
+    int (*blocks_each)(int *, void *, int, size_t);
+    int (*device_attribute)(int *, int, int);
+    int (*uuid)(unsigned char *, int);
+    int (*luid)(unsigned char *, unsigned int *, int);
+    int (*memory_total)(size_t *, int);
+} PlatformDeviceDriver;
+
+// the attributes of the driver that the platform reads and sets, by their values in the interface of the driver
+#define PLATFORM_DEVICE_FUNCTION_THREADS_MOST 0
+#define PLATFORM_DEVICE_FUNCTION_SHARED 1
+#define PLATFORM_DEVICE_FUNCTION_LOCAL 3
+#define PLATFORM_DEVICE_FUNCTION_REGISTERS 4
+#define PLATFORM_DEVICE_FUNCTION_SHARED_DYNAMIC 8
+#define PLATFORM_DEVICE_FUNCTION_CARVEOUT 9
+#define PLATFORM_DEVICE_CARVEOUT_SHARED_MOST 100
+#define PLATFORM_DEVICE_ATTRIBUTE_SHARED_OPTIN 97
+
+// the driver, its device and 1 once both are open, and the primary context, which the runtime of the pool shares
+static PlatformDeviceDriver s_driver;
+static int s_driver_device;
+static void *s_driver_context;
+static int s_driver_open;
+
+// the address of the entry point `name` of the driver, or NULL
+static void *platform_device_entry(void *library, const char *name)
+{
+    return platform_library_symbol(library, name);
+}
+
+// The driver opened by name, its entry points taken and the primary context of the device made current for the thread
+// that calls. 1, or 0 where the driver or an entry point is not there
+static int platform_device_driver(void)
+{
+    if (s_driver_open == 0)
+    {
+        if (!platform_device_storage_taken())
+        {
+            return 0;
+        }
+#if defined(_WIN32)
+        void *const library = platform_library_opened("nvcuda.dll");
+#else
+        void *const library = platform_library_opened("libcuda.so.1");
+#endif
+        if (library == NULL)
+        {
+            return 0;
+        }
+        // the address of each entry point is the function that the driver exports under that name, which takes what
+        // its member allows. The platform turns an object pointer into a function pointer here and nowhere else
+        *(void **)&s_driver.init = platform_device_entry(library, "cuInit");
+        *(void **)&s_driver.device_get = platform_device_entry(library, "cuDeviceGet");
+        *(void **)&s_driver.context_retain = platform_device_entry(library, "cuDevicePrimaryCtxRetain");
+        *(void **)&s_driver.context_set = platform_device_entry(library, "cuCtxSetCurrent");
+        *(void **)&s_driver.module_load = platform_device_entry(library, "cuModuleLoadData");
+        *(void **)&s_driver.function_get = platform_device_entry(library, "cuModuleGetFunction");
+        *(void **)&s_driver.module_unload = platform_device_entry(library, "cuModuleUnload");
+        *(void **)&s_driver.launch = platform_device_entry(library, "cuLaunchKernel");
+        *(void **)&s_driver.function_attribute_set = platform_device_entry(library, "cuFuncSetAttribute");
+        *(void **)&s_driver.function_attribute_get = platform_device_entry(library, "cuFuncGetAttribute");
+        *(void **)&s_driver.blocks_each = platform_device_entry(library, "cuOccupancyMaxActiveBlocksPerMultiprocessor");
+        *(void **)&s_driver.device_attribute = platform_device_entry(library, "cuDeviceGetAttribute");
+        *(void **)&s_driver.uuid = platform_device_entry(library, "cuDeviceGetUuid_v2");
+        *(void **)&s_driver.luid = platform_device_entry(library, "cuDeviceGetLuid");
+        *(void **)&s_driver.memory_total = platform_device_entry(library, "cuDeviceTotalMem_v2");
+        const int taken = (s_driver.init != NULL) && (s_driver.device_get != NULL) &&
+                          (s_driver.context_retain != NULL) && (s_driver.context_set != NULL) &&
+                          (s_driver.module_load != NULL) && (s_driver.function_get != NULL) &&
+                          (s_driver.module_unload != NULL) && (s_driver.launch != NULL) &&
+                          (s_driver.function_attribute_set != NULL) && (s_driver.function_attribute_get != NULL) &&
+                          (s_driver.blocks_each != NULL) && (s_driver.device_attribute != NULL) &&
+                          (s_driver.uuid != NULL) && (s_driver.luid != NULL) && (s_driver.memory_total != NULL);
+        if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
+            (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
+        {
+            platform_device_noted("the driver is not there, or it refused the primary context of device ", 0ULL, "\n");
+            return 0;
+        }
+        s_driver_open = 1;
+    }
+    return s_driver.context_set(s_driver_context) == 0;
+}
+
+extern "C" int platform_device_library_loaded(const void *image, void **library)
+{
+    *library = NULL;
+    return platform_device_driver() && (s_driver.module_load(library, image) == 0);
+}
+
+extern "C" int platform_device_library_kernel(void *library, const char *name, void **kernel)
+{
+    *kernel = NULL;
+    return platform_device_driver() && (library != NULL) && (s_driver.function_get(kernel, library, name) == 0);
+}
+
+extern "C" void platform_device_library_unloaded(void *library)
+{
+    if ((library != NULL) && platform_device_driver())
+    {
+        (void)s_driver.module_unload(library);
+    }
+}
+
+extern "C" int platform_device_library_launched(void *kernel, unsigned int blocks, unsigned int threads,
+                                                unsigned int shared_bytes, void **args)
+{
+    // the stream 0 of the driver is the stream of every launch of the runtime. H3 thus orders the two alike
+    return platform_device_driver() && (kernel != NULL) &&
+           (s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL) == 0);
+}
+
+extern "C" int platform_device_kernel_shared_set(void *kernel, unsigned int shared_bytes)
+{
+    // Explicit cast takes a count of shared bytes below 2^31, which an int holds
+    return platform_device_driver() && (kernel != NULL) &&
+           (s_driver.function_attribute_set(kernel, PLATFORM_DEVICE_FUNCTION_SHARED_DYNAMIC, (int)shared_bytes) == 0) &&
+           (s_driver.function_attribute_set(kernel, PLATFORM_DEVICE_FUNCTION_CARVEOUT,
+                                            PLATFORM_DEVICE_CARVEOUT_SHARED_MOST) == 0);
+}
+
+extern "C" int platform_device_kernel_facts_read(void *kernel, PlatformDeviceKernelFacts *facts)
+{
+    int registers = 0;
+    int threads_most = 0;
+    int local_bytes = 0;
+    int shared_bytes = 0;
+    if (!platform_device_driver() || (kernel == NULL) ||
+        (s_driver.function_attribute_get(&registers, PLATFORM_DEVICE_FUNCTION_REGISTERS, kernel) != 0) ||
+        (s_driver.function_attribute_get(&threads_most, PLATFORM_DEVICE_FUNCTION_THREADS_MOST, kernel) != 0) ||
+        (s_driver.function_attribute_get(&local_bytes, PLATFORM_DEVICE_FUNCTION_LOCAL, kernel) != 0) ||
+        (s_driver.function_attribute_get(&shared_bytes, PLATFORM_DEVICE_FUNCTION_SHARED, kernel) != 0))
+    {
+        return 0;
+    }
+    // Explicit casts take counts that the driver gives as non-negative ints
+    facts->registers = (unsigned int)registers;
+    facts->threads_most = (unsigned int)threads_most;
+    facts->local_bytes = (unsigned long long)local_bytes;
+    facts->shared_bytes = (unsigned long long)shared_bytes;
+    return 1;
+}
+
+extern "C" int platform_device_kernel_blocks_each(void *kernel, unsigned int threads, unsigned int shared_bytes,
+                                                  unsigned int *blocks)
+{
+    int each = 0;
+    *blocks = 0u;
+    // Explicit casts take a count of threads below 2^31, which an int holds, and the shared bytes as a size
+    if (!platform_device_driver() || (kernel == NULL) ||
+        (s_driver.blocks_each(&each, kernel, (int)threads, (size_t)shared_bytes) != 0))
+    {
+        return 0;
+    }
+    *blocks = (each > 0) ? (unsigned int)each : 0u;
+    return 1;
+}
+
+extern "C" int platform_device_attribute_read(int attribute, int *value)
+{
+    *value = 0;
+    return platform_device_driver() && (s_driver.device_attribute(value, attribute, s_driver_device) == 0);
+}
+
+extern "C" int platform_device_shared_most(unsigned int *bytes)
+{
+    int most = 0;
+    *bytes = 0u;
+    if (!platform_device_driver() ||
+        (s_driver.device_attribute(&most, PLATFORM_DEVICE_ATTRIBUTE_SHARED_OPTIN, s_driver_device) != 0))
+    {
+        return 0;
+    }
+    *bytes = (most > 0) ? (unsigned int)most : 0u;
+    return 1;
+}
+
+extern "C" int platform_device_identity_read(PlatformDeviceIdentity *identity)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = identity, .bytes = sizeof(*identity), .val = 0);
+    size_t memory_bytes = 0u;
+    if (!platform_device_driver() || (s_driver.uuid(identity->uuid, s_driver_device) != 0) ||
+        (s_driver.memory_total(&memory_bytes, s_driver_device) != 0))
+    {
+        return 0;
+    }
+    identity->memory_bytes = (unsigned long long)memory_bytes;
+    // a driver of a system with no LUID, as on Linux, answers no LUID, and the call keeps it at 0
+    if (s_driver.luid(identity->luid, &identity->node_mask, s_driver_device) != 0)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = identity->luid, .bytes = sizeof(identity->luid), .val = 0);
+        identity->node_mask = 0u;
+    }
+    return 1;
+}
+
 #endif
 
 // The cellblock of the device over that pool, and the storage of its movable option. Each pass of nvcc has its own copy

@@ -119,7 +119,7 @@ size_t probe_header(int major, int minor, char *header, size_t room);
 int probe_cubins(ProbeWriter *writer, const char *header, int major, int minor, const char *folder);
 int probe_membership(ProbeWriter *writer, const char *header, int major, int minor);
 int probe_single(ProbeWriter *writer, const char *header, const char *body, int major, int minor);
-int probe_clocks(int device);
+int probe_clocks(void);
 int probe_cubin_run(const char *path, int count, char **arguments);
 
 #endif

@@ -68,8 +68,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
 {
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    int device = 0;
-    cudaDeviceProp properties;
+    PlatformDeviceIdentity properties;
     char daemon[ENGINE_PATH_CAPACITY];
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
@@ -86,8 +85,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     // the call makes the context before the job requests. The daemon measures it with the process, and counts it beside
     // the declaration
     int ok = (request != NULL) && (declared != 0ULL) && sim_job_daemon(daemon, sizeof(daemon)) &&
-             (cudaGetDevice(&device) == 0) && (cudaGetDeviceProperties(&properties, device) == 0) &&
-             (platform_device_storage_taken());
+             platform_device_identity_read(&properties) && (platform_device_storage_taken());
     if (ok)
     {
         unsigned long long at_byte = 0ULL;
@@ -116,8 +114,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
                   "tessera: the sim's job is requested (its signum, declaration, device and the daemon's place)");
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid.bytes,
-               .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif

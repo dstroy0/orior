@@ -341,37 +341,22 @@ extern "C" long cycle_record_sort(const CycleRecordSortRequest *request)
     {
         width *= 2ULL;
     }
-    int device = 0;
-    int shared_max = 0;
-    int ok = CYCLE_STATUS_CHECK(cudaGetDevice(&device), &device, error) &&
-             CYCLE_STATUS_CHECK(cudaDeviceGetAttribute(&shared_max, cudaDevAttrMaxSharedMemoryPerBlockOptin, device),
-                                &shared_max, error);
-    if (ok == 0)
-    {
-        return CYCLE_ERROR;
-    }
+    int ok = 1;
     // the network's keys and places for a run padded to a power of two
     const unsigned long long shared_bytes = width * ((unsigned long long)limbs + 1ULL) * sizeof(unsigned int);
-    // the attribute is a positive byte count the runtime reports, and it re-signs to unsigned exactly
-    if (shared_bytes <= (unsigned long long)shared_max)
+    // The network runs where its shared bytes fit the shared bytes of any block, which need no attribute of the
+    // kernel. A wider run sorts by its radix
+    if (shared_bytes <= (unsigned long long)PLATFORM_DEVICE_SHARED_BLOCK_BYTES)
     {
         const unsigned int threads =
             (unsigned int)((width < CYCLE_SORT_NETWORK_THREADS) ? ((width < 32ULL) ? 32ULL : width)
                                                                 : CYCLE_SORT_NETWORK_THREADS);
         const unsigned int blocks = (unsigned int)((runs < CYCLE_RECORD_BLOCKS_MAX) ? runs : CYCLE_RECORD_BLOCKS_MAX);
-        // the shared bytes are at max the device's max, an int
-        ok = CYCLE_STATUS_CHECK(cudaFuncSetAttribute(cycle_sort_network_kernel,
-                                                     cudaFuncAttributeMaxDynamicSharedMemorySize, (int)shared_bytes),
-                                request, error);
-        if (ok != 0)
-        {
-            // the width is at max the shared memory's words, an unsigned int
-            cycle_sort_network_kernel<<<blocks, threads, (size_t)shared_bytes>>>(
-                request->records, runs, request->group, request->out_limbs, request->offset, request->bits, limbs,
-                (unsigned int)width, request->order);
-            ok = CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error) &&
-                 CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error);
-        }
+        // the width is at max the shared memory's words, an unsigned int
+        cycle_sort_network_kernel<<<blocks, threads, (size_t)shared_bytes>>>(
+            request->records, runs, request->group, request->out_limbs, request->offset, request->bits, limbs,
+            (unsigned int)width, request->order);
+        ok = CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error);
     }
     else
     {

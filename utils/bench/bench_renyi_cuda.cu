@@ -22,10 +22,15 @@
  */
 
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "bench_renyi_cuda.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <cuda_runtime.h>
+/**
+ * @brief The pool of the device. It holds the 32-bit window of four gigabytes, and the byte, word and leading zero
+ *        windows beside it.
+ */
+extern "C" const unsigned long long g_device_pool_bytes = (4ULL << 30u) + (64ULL << 20u);
 
 namespace
 {
@@ -368,15 +373,13 @@ __global__ void count_nonces(RenyiCudaJob job, int source, embed_u64 first, embe
 }
 
 /** @brief Reports a CUDA failure once, with the call that produced it. */
-int complain(const char *what, cudaError_t status)
+int complain(const char *what)
 {
     {
         char error_text[512];
         VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
         mmgr_line_put(&error_line, "  [!] ");
         mmgr_line_put(&error_line, what);
-        mmgr_line_put(&error_line, ": ");
-        mmgr_line_put(&error_line, cudaGetErrorString(status));
         mmgr_line_put(&error_line, "\n");
         platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
     }
@@ -387,33 +390,14 @@ int complain(const char *what, cudaError_t status)
 
 extern "C" int renyi_cuda_available(char *text, size_t text_size)
 {
-    int devices = 0;
-    if ((cudaGetDeviceCount(&devices) != cudaSuccess) || (devices < 1))
+    // the device answers where the pool of the device comes from the system
+    if (!platform_device_storage_taken())
     {
         return 0;
     }
-
-    cudaDeviceProp properties;
-    if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
+    if ((text != nullptr) && (text_size != 0u))
     {
-        return 0;
-    }
-
-    if (text != nullptr)
-    {
-        {
-            VerbaLinea text_line = mmgr_line_over(text, text_size);
-            mmgr_line_put(&text_line, properties.name);
-            mmgr_line_put(&text_line, ", compute ");
-            mmgr_line_decimal_signed(&text_line, (embed_i64)(int)(properties.major));
-            mmgr_line_put(&text_line, ".");
-            mmgr_line_decimal_signed(&text_line, (embed_i64)(int)(properties.minor));
-            mmgr_line_put(&text_line, ", ");
-            mmgr_line_fixed(&text_line, (double)((double)properties.totalGlobalMem / (1024.0 * 1024.0 * 1024.0)), 1u,
-                            0u, EMBED_FALSE);
-            mmgr_line_put(&text_line, " GB");
-            (void)mmgr_line_finish(&text_line);
-        }
+        text[0] = '\0';
     }
     return 1;
 }
@@ -431,44 +415,33 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
     unsigned long long *device_word = nullptr;
     unsigned long long *device_zero = nullptr;
     unsigned int *device_wide = nullptr;
-    cudaError_t status = cudaSuccess;
 
-    status = cudaMalloc((void **)&device_byte, byte_bytes);
-    if (status != cudaSuccess)
+    // each window a cell of the pool of the device, every byte 0 as the take gives it
+    if (!platform_device_room_taken(byte_bytes, platform_place_g_program_owner, 1, (void **)&device_byte))
     {
-        return complain("byte window allocation", status);
+        return complain("byte window allocation");
     }
-    status = cudaMalloc((void **)&device_word, word_bytes);
-    if (status != cudaSuccess)
+    if (!platform_device_room_taken(word_bytes, platform_place_g_program_owner, 1, (void **)&device_word))
     {
-        cudaFree(device_byte);
-        return complain("word window allocation", status);
+        platform_device_given(device_byte, platform_place_g_program_owner);
+        return complain("word window allocation");
     }
-    status = cudaMalloc((void **)&device_zero, zero_bytes);
-    if (status != cudaSuccess)
+    if (!platform_device_room_taken(zero_bytes, platform_place_g_program_owner, 1, (void **)&device_zero))
     {
-        cudaFree(device_byte);
-        cudaFree(device_word);
-        return complain("leading zero allocation", status);
+        platform_device_given(device_word, platform_place_g_program_owner);
+        platform_device_given(device_byte, platform_place_g_program_owner);
+        return complain("leading zero allocation");
     }
 
-    cudaMemset(device_byte, 0, byte_bytes);
-    cudaMemset(device_word, 0, word_bytes);
-    cudaMemset(device_zero, 0, zero_bytes);
-
-    if (wide_window != nullptr)
+    if ((wide_window != nullptr) &&
+        !platform_device_room_taken(wide_bytes, platform_place_g_program_owner, 1, (void **)&device_wide))
     {
-        status = cudaMalloc((void **)&device_wide, wide_bytes);
-        if (status != cudaSuccess)
-        {
-            cudaFree(device_byte);
-            cudaFree(device_word);
-            cudaFree(device_zero);
-            // Fail loudly, and do not carry on without the family. A family that is silently absent
-            // reads exactly like a family that measured nothing.
-            return complain("four gigabyte wide window allocation", status);
-        }
-        cudaMemset(device_wide, 0, wide_bytes);
+        platform_device_given(device_zero, platform_place_g_program_owner);
+        platform_device_given(device_word, platform_place_g_program_owner);
+        platform_device_given(device_byte, platform_place_g_program_owner);
+        // Fail loudly, and do not carry on without the family. A family that is silently absent
+        // reads exactly like a family that measured nothing.
+        return complain("four gigabyte wide window allocation");
     }
 
     const unsigned threads = 256u;
@@ -476,55 +449,52 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
     count_nonces<<<blocks, threads>>>(*job, source, 0ull, domain, phase, device_byte, device_word, device_zero,
                                       device_wide);
 
-    status = cudaDeviceSynchronize();
-    if (status != cudaSuccess)
+    if (!platform_device_waited())
     {
-        cudaFree(device_byte);
-        cudaFree(device_word);
-        cudaFree(device_zero);
-        cudaFree(device_wide);
-        return complain("kernel", status);
+        platform_device_given(device_wide, platform_place_g_program_owner);
+        platform_device_given(device_zero, platform_place_g_program_owner);
+        platform_device_given(device_word, platform_place_g_program_owner);
+        platform_device_given(device_byte, platform_place_g_program_owner);
+        return complain("kernel");
     }
 
-    // Read back into scratch and add, because the contract says these counters accumulate.
-    unsigned long long *scratch = new unsigned long long[(size_t)WORD_WINDOWS * WORD_BINS];
+    // Read back into scratch and add, because the contract says these counters accumulate. The scratch is a cell of
+    // the temporary tier of the host pool, which the call gives back before it returns
+    unsigned long long *const scratch = (unsigned long long *)platform_cell_taken(
+        (size_t)WORD_WINDOWS * WORD_BINS * sizeof(unsigned long long), platform_place_g_program_owner, 1);
+    if (scratch == nullptr)
+    {
+        platform_device_given(device_wide, platform_place_g_program_owner);
+        platform_device_given(device_zero, platform_place_g_program_owner);
+        platform_device_given(device_word, platform_place_g_program_owner);
+        platform_device_given(device_byte, platform_place_g_program_owner);
+        return complain("scratch of the read back");
+    }
 
-    cudaMemcpy(scratch, device_byte, byte_bytes, cudaMemcpyDeviceToHost);
+    (void)platform_device_crossed_out(scratch, device_byte, byte_bytes);
     for (size_t slot = 0u; slot < ((size_t)BYTE_WINDOWS * BYTE_BINS); slot += 1u)
     {
         byte_window[slot] += (embed_u64)scratch[slot];
     }
 
-    cudaMemcpy(scratch, device_word, word_bytes, cudaMemcpyDeviceToHost);
+    (void)platform_device_crossed_out(scratch, device_word, word_bytes);
     for (size_t slot = 0u; slot < ((size_t)WORD_WINDOWS * WORD_BINS); slot += 1u)
     {
         word_window[slot] += (embed_u64)scratch[slot];
     }
 
-    cudaMemcpy(scratch, device_zero, zero_bytes, cudaMemcpyDeviceToHost);
+    (void)platform_device_crossed_out(scratch, device_zero, zero_bytes);
     for (size_t slot = 0u; slot < 257u; slot += 1u)
     {
         leading_zero[slot] += (embed_u64)scratch[slot];
     }
 
-    delete[] scratch;
+    platform_cell_released(scratch, platform_place_g_program_owner);
 
-    if (wide_window != nullptr)
-    {
-        status = cudaMemcpy(wide_window, device_wide, wide_bytes, cudaMemcpyDeviceToHost);
-        if (status != cudaSuccess)
-        {
-            cudaFree(device_byte);
-            cudaFree(device_word);
-            cudaFree(device_zero);
-            cudaFree(device_wide);
-            return complain("wide window read back", status);
-        }
-    }
-
-    cudaFree(device_byte);
-    cudaFree(device_word);
-    cudaFree(device_zero);
-    cudaFree(device_wide);
-    return 1;
+    const int read_back = (wide_window == nullptr) || platform_device_crossed_out(wide_window, device_wide, wide_bytes);
+    platform_device_given(device_wide, platform_place_g_program_owner);
+    platform_device_given(device_zero, platform_place_g_program_owner);
+    platform_device_given(device_word, platform_place_g_program_owner);
+    platform_device_given(device_byte, platform_place_g_program_owner);
+    return read_back ? 1 : complain("wide window read back");
 }

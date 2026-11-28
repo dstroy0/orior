@@ -315,13 +315,11 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     }
     *job = NULL;
     static char daemon[ENGINE_PATH_CAPACITY];
-    int device = 0;
-    cudaDeviceProp properties;
+    PlatformDeviceIdentity properties;
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
     if (!QASM_CHECK(qasm_job_daemon(daemon, sizeof(daemon)), daemon, error, ENGINE_ERROR_RESOURCE) ||
-        !QASM_STATUS_CHECK(cudaGetDevice(&device), &device, error) ||
-        !QASM_STATUS_CHECK(cudaGetDeviceProperties(&properties, device), &properties, error))
+        !QASM_STATUS_CHECK(!platform_device_identity_read(&properties), &properties, error))
     {
         return QASM_ERROR;
     }
@@ -332,8 +330,7 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
         engine_error_frame(error);
         return QASM_ERROR;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid.bytes,
-               .bytes = TESSERA_DEVICE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif
