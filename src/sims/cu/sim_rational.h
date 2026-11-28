@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// Exact rationals on the exact integer, for the sims that carry values no word fits. Every value is stored in lowest
-// terms: by a word gcd while both parts fit below 2^62, and wider by the exact integer's gcd and exact division. An
-// operation that outgrows the exact integer's width marks the run, and the sim reports it as a failed check.
+// Exact rationals on the exact integer, for the sims that carry values no word fits. Each value stays in lowest terms.
+// A word gcd keeps it there while both parts fit below 2^62. Wider, the gcd of the exact integer and exact division
+// keep it there. An operation that outgrows the width of the exact integer marks the run, and the sim reports it as a
+// failed check.
 #ifndef SIM_RATIONAL_H
 #define SIM_RATIONAL_H
 

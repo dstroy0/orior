@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// puts.cu: the puts of the log: the lines beneath a put read, a link's operation stem, the operands deciding a put, and
-// the set a put is read into
+// puts.cu: the puts of the log. They are the lines beneath the read of a put, and the operation stem of a link. Then
+// the operands that decide a put, and the set that the call reads a put into
 #include "decoder_internal.h"
 
 // the values of the words of `words` from `first` on, each in hex, up to a word `refused`: how many there are

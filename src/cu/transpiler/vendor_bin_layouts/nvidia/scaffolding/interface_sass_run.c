@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_sass_run.c: a list of cubins run on the part in one process, one answer a cubin. Nothing is compiled here:
-// the driver is passed each cubin as it was written and queried for its kernel.
+// interface_sass_run.c: a list of cubins run on the part in one process, one answer a cubin. The program compiles
+// nothing here. It passes each cubin to the driver as its writer wrote it, and queries the driver for its kernel.
 //
 //     interface_sass_run [--gated <file>] <machine file> <list> <first> <answers> [<cases> [<max>]]
 //

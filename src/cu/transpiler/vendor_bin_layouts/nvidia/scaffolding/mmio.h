@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// mmio.h: the words the userspace reader and the kernel driver share to listen to the GPU's BAR0 register aperture
-// (mmio_read.h, bar0_driver.c): the device the driver creates and the reader opens, the control codes the driver
-// answers, and the shape of a read and of the mapped extent. The driver maps BAR0 read-only and answers reads alone;
-// it exposes no way to write the part, matching the whole run channel's rule that the part is listened to, never
-// written.
+// mmio.h: the words that the userspace reader and the kernel driver share (mmio_read.h, bar0_driver.c). They use them
+// to listen to the BAR0 register aperture of the GPU. They are the device that the driver makes and the reader opens,
+// and the control codes that the driver answers. Then the shape of a read and of the mapped extent.
+//
+// The driver maps BAR0 read-only and answers reads alone. It gives no way to write the part. That agrees with the rule
+// of the whole run channel: the channel listens to the part and never writes it.
 #ifndef MMIO_H
 #define MMIO_H
 
