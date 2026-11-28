@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// fixed_read.h: what a register contains at the probe place, read from its values over the cases, in C for the fixed
-// mode's queries and for the check that checks them (Open 6.2)
+// fixed_read.h: what a register contains at the probe place, read from its values over the cases. It is in C for the
+// fixed mode's queries and for the check that checks them (Open 6.2).
 #ifndef FIXED_READ_H
 #define FIXED_READ_H
 

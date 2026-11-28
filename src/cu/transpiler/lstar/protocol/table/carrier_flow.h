@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// carrier_flow.h: a carrier's links read as what each writes, reads and loads, and each register followed back to the
-// operands of a case it reads (P13, the pairs)
+// carrier_flow.h: a carrier's links read as what each writes, reads and loads. Also each register followed back to the
+// operands of a case it reads (P13, the pairs).
 //
 // A link writes the register its first operand names and reads every other register it names. A memory operand after
 // the first is a load through its register at its offset. The flow follows a register to the nearest link before that

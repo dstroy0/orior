@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pair.h: what the modules of the pair share: the work of one pair pass, and a link of a carrier a put logs its
-// product at
+// pair.h: what the modules of the pair share. They are the work of one pair pass, and a link of a carrier that a put
+// logs its product at.
 #ifndef IDENTITY_PAIR_H
 #define IDENTITY_PAIR_H
 
