@@ -499,7 +499,6 @@ includes/parsers/who.h	2
 includes/platform/folder_watch.h	1
 includes/platform/platform.sh	2
 includes/platform/platform_carcer.c	1
-includes/platform/platform_device.cu	1
 includes/platform/platform_places.h	2
 includes/platform/platform_pool.c	1
 includes/platform/platform_pool.h	1
@@ -2018,7 +2017,6 @@ utils/test/src/cu/unit/transpiler/vendor_bin_layouts/nvidia/scaffolding/interfac
 utils/test/src/cu/unit/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_ptx_probe_runs_wrap.cu	1
 utils/test/src/cu/unit/transpiler/vendor_bin_layouts/nvidia/scaffolding/ptx_target_wrap.cu	1
 utils/test/src/cu/unit/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_target_wrap.cu	1
-utils/test/src/platform/platform_device_test.cu	2
 utils/test/src/platform/platform_device_test.sh	1
 utils/test/src/ui/cli/bench/bench.h	3
 utils/test/src/ui/cli/bench/cli_bench.c	6

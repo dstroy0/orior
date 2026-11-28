@@ -1,0 +1,9 @@
+name = "Crossing"
+defaultTargets = ["Crossing"]
+
+[[require]]
+name = "EmbeddedTypes"
+path = "../../includes/embedded_types/theory/embedded_types"
+
+[[lean_lib]]
+name = "Crossing"

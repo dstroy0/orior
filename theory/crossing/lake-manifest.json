@@ -1,0 +1,14 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "EmbeddedTypes",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../../includes/embedded_types/theory/embedded_types",
+   "copy": false,
+   "configFile": "lakefile.toml"}],
+ "name": "Crossing",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

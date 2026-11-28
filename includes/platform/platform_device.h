@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// platform_device.h: the memory of a job on the device. One cellblock of MMgr lies over a pool in the memory of the
-// device, and each job kernel places it before its first cell. The calls take and give back the cells of the job, as
-// the calls of platform.h do on the host. A kernel calls them, and the host does not. The bytes of the job cross the
-// host and the device at tessera alone.
+// platform_device.h: the memory of a program on the device. One cellblock of MMgr lies over a pool in the memory of the
+// device, and each job kernel places it before its first cell. The device calls take and give back cells, as the calls
+// of platform.h do on the host. The host calls take and give back a cell for the host. The bytes of a program cross
+// the host and the device through the host calls alone.
 //
 // A cell that the job takes and gives back before it ends goes on the temporary tier. That tier gives an address that
 // the threads of a kernel index. A cell that grows, or that the job keeps past a stage, is a movable cell, read and
@@ -41,6 +41,39 @@ extern "C"
     // pool already holds its memory and the call changes nothing
     PLATFORM_DEVICE_EXPORT int platform_device_pool_declared(unsigned long long bytes);
 
+    // The host calls of the device. theory/crossing models each of them. A cell comes from the take and the give of
+    // MMgr on the device. The bytes of a program cross through the staging region, a cell of the host pool that the
+    // device sees, in rounds. A grid copies each round with memor.cpy, or fills it with memor.set. The host waits for
+    // each crossing on the done word, which the last block of the grid stores. A call that waits returns 0 where the
+    // wait passes g_device_wait_ns, an hour where the program declares none.
+
+    // A cell of `bytes` from the pool of the device, every byte 0, counted to the owner at `place`. An ephemeral cell
+    // is on the temporary tier, and any other cell is on the persistent tier. The address goes in `*cell`. 1, or 0
+    // where the pool cannot meet the bytes [RETURNS OWNERSHIP]
+    PLATFORM_DEVICE_EXPORT int platform_device_room_taken(unsigned long long bytes, unsigned int place, int ephemeral,
+                                                          void **cell);
+
+    // A cell given back to the pool of the device by the owner at `place`. The give runs after every launch before it.
+    // Nothing goes back where the cell is NULL [TAKES OWNERSHIP]
+    PLATFORM_DEVICE_EXPORT void platform_device_given(void *cell, unsigned int place);
+
+    // `count` bytes of `bytes` on the host copied to the device at `into`: 1, or 0 where a wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_crossed_into(void *into, const void *bytes, unsigned long long count);
+
+    // `count` bytes of the device at `from` copied into `bytes` on the host: 1, or 0 where a wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_crossed_out(void *bytes, const void *from, unsigned long long count);
+
+    // every one of `count` bytes of the device at `into` set to `value`: 1, or 0 where the wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_filled(void *into, unsigned char value, unsigned long long count);
+
+    // `count` bytes of the device at `from` copied to the device at `into`, the two spans apart. 1, or 0 where the
+    // wait passes its bound
+    PLATFORM_DEVICE_EXPORT int platform_device_copied(void *into, const void *from, unsigned long long count);
+
+    // The wait for every launch before the call: 1, or 0 where the wait passes its bound. A kernel that fails never
+    // lets the wait end, and the bound then ends it
+    PLATFORM_DEVICE_EXPORT int platform_device_waited(void);
+
 #ifdef __cplusplus
 }
 #endif
@@ -55,6 +88,10 @@ extern "C"
     // The bytes of the pool of the device that the program declares, or 0 for PLATFORM_DEVICE_POOL_BYTES. The platform
     // gives a default of 0, and a definition in the program replaces it
     extern const unsigned long long g_device_pool_bytes;
+
+    // The nanoseconds that a wait for the device lasts at max that the program declares, or 0 for an hour. The
+    // platform gives a default of 0, and a definition in the program replaces it
+    extern const unsigned long long g_device_wait_ns;
 
     // The memory of the pool of the device, which the platform takes from the system one time for the life of the
     // program. The pool of the host comes the same way. The host calls it before the first kernel that opens the pool,

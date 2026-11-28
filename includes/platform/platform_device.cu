@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_device.cu: the hooks of embedded_types and MMgr in the device pass of nvcc, and the device copy of the owner
-// table. A device has no weak default, and the device link of a program that links MMgr's device objects names each of
-// them. The host pass of this unit defines no hook. platform_windows.c, platform_posix.c and platform_pool.c define the
-// host copy of each hook and of the table, and so no hook has two definitions in the host link.
+// table. It also holds the crossings of the host and the device. A device has no weak default, and the device link of a
+// program that links MMgr's device objects names each of them. The host pass of this unit defines no hook. The platform
+// files of each system and platform_pool.c define the host copy of each hook and of the table. Thus no hook has two
+// definitions in the host link. theory/crossing models the crossings.
 //
 // The device pass defines each hook as the contract of its declaration says. The wait spins on the word for its time,
 // as a device has no address wait. The wake has nothing to do, as a spin sees the word move. The clock is the global
@@ -15,6 +16,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
+#include "platform.h"
 #include "platform_places.h"
 
 #include <stdio.h>
@@ -39,12 +41,123 @@ __device__ const size_t mmgr_owner_table_count_device = (size_t)platform_device_
 #define PLATFORM_DEVICE_TOUCH_ROWS 64u
 
 // The memory of the pool of the device and its bytes. Before the first kernel that opens the pool,
-// platform_device_storage_taken takes them from the system and writes them here. The regions of the temporary tier come
-// off its top beside the bytes that the program declares, as they do on the host
+// platform_device_storage_taken takes them from the system, and the storage kernel writes them here. The regions of the
+// temporary tier come off its top beside the bytes that the program declares, as they do on the host
 static __device__ uint8_t *s_device_storage;
 static __device__ unsigned long long s_device_storage_bytes;
 
+// The arrival word of the crossings. Each block of a crossing adds 1 to it after its spans (theory/crossing,
+// Crossing/Arrival.lean). The word only rises. Each crossing thus counts its blocks from the arrivals before it
+static __device__ embed_atomic_word s_device_arrived;
+
+// The arrival of a crossing: the arrivals before it, its blocks, its epoch, and the device address of the done word
+typedef struct
+{
+    unsigned long long base;
+    unsigned long long blocks;
+    unsigned long long epoch;
+    embed_atomic_word *done;
+} PlatformDeviceArrival;
+
+// The arrival of the block that calls. Every thread orders its writes out to the host with the system fence (H2 of
+// Crossing/Fence.lean), and the block waits for all of them. The first thread then adds 1 to the arrival word. The add
+// that answers base + blocks - 1 is the last add (last_is_final), and it alone stores the epoch into the done word
+static __device__ void platform_device_arrived(const PlatformDeviceArrival *arrival)
+{
+    __threadfence_system();
+    __syncthreads();
+    if (threadIdx.x == 0u)
+    {
+        const embed_word before =
+            EMBED_CALL(embed_atomic_word_fetch_add, EmbedAtomicWordFetchAddCfg, &s_device_arrived, (embed_word)1u);
+        if (before == (embed_word)(arrival->base + arrival->blocks - 1u))
+        {
+            __threadfence_system();
+            EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, arrival->done, (embed_word)arrival->epoch);
+        }
+    }
+}
+
+// One thread: the memory of the pool written where the device reads it, and the arrival
+__global__ void platform_device_storage_kernel(uint8_t *storage, unsigned long long bytes,
+                                               PlatformDeviceArrival arrival)
+{
+    s_device_storage = storage;
+    s_device_storage_bytes = bytes;
+    platform_device_arrived(&arrival);
+}
+
+// One thread: the pool placed, a cell of `bytes` taken by the take of MMgr, its address written to `answer` in the
+// staging region, and the arrival
+__global__ void platform_device_taken_kernel(unsigned long long bytes, unsigned int place, int ephemeral, void **answer,
+                                             PlatformDeviceArrival arrival)
+{
+    *answer = (platform_device_open() != 0) ? platform_device_cell_taken(bytes, place, ephemeral) : NULL;
+    platform_device_arrived(&arrival);
+}
+
+// One thread: the cell given back by the give of MMgr
+__global__ void platform_device_given_kernel(void *cell, unsigned int place)
+{
+    platform_device_cell_released(cell, place);
+}
+
+// The grid of a crossing (Crossing/Span.lean). Thread k takes the span from k * chunk, min(chunk, count - k * chunk)
+// bytes of it. It copies the span from `from` with memor.cpy, or it fills the span with `value` through memor.set where
+// `from` is NULL. Each block then arrives
+__global__ void platform_device_span_kernel(unsigned char *into, const unsigned char *from, unsigned char value,
+                                            unsigned long long count, unsigned long long chunk,
+                                            PlatformDeviceArrival arrival)
+{
+    const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
+    const unsigned long long start = thread * chunk;
+    if (start < count)
+    {
+        const unsigned long long left = count - start;
+        // Explicit cast takes the bytes of one span, at max `chunk`, which a size_t counts
+        const size_t bytes = (size_t)((left < chunk) ? left : chunk);
+        if (from != NULL)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + start, .src = from + start, .bytes = bytes);
+        }
+        else
+        {
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = into + start, .bytes = bytes, .val = value);
+        }
+    }
+    platform_device_arrived(&arrival);
+}
+
 #if !defined(__CUDA_ARCH__)
+
+// the threads of a block of a crossing, and the threads of a crossing at max
+#define PLATFORM_DEVICE_SPAN_THREADS 256u
+#define PLATFORM_DEVICE_SPAN_THREADS_MOST (4096ULL * PLATFORM_DEVICE_SPAN_THREADS)
+
+// the bytes of a span at least, so that a short crossing takes few threads
+#define PLATFORM_DEVICE_SPAN_LEAST 64ULL
+
+// The staging region: its head, and the bytes of a round of a crossing past the head. The head holds the done word and
+// the answer of a take. A page aligns its start, as the system maps it for the device by whole pages
+#define PLATFORM_DEVICE_STAGE_HEAD 64u
+#define PLATFORM_DEVICE_STAGE_BYTES (16ULL << 20u)
+#define PLATFORM_DEVICE_PAGE_BYTES 4096ULL
+
+// the nanoseconds that a wait for the device lasts at max where the program declares none
+#define PLATFORM_DEVICE_WAIT_NS (3600ULL * 1000000000ULL)
+
+// the nanoseconds of a wait for the device that the program declares: 0, which reads as PLATFORM_DEVICE_WAIT_NS
+EMBED_WEAK_ZERO(const unsigned long long, g_device_wait_ns)
+
+// The cell of the host pool that holds the staging region, the start of the region, and its address on the device.
+// The cell lives for the program, as the pool of the device does. Thus it is on the persistent tier
+static void *s_stage_cell;
+static unsigned char *s_stage;
+static unsigned char *s_stage_device;
+
+// the arrivals of the blocks of every crossing so far, and the epoch of the last crossing
+static unsigned long long s_arrivals;
+static unsigned long long s_epoch;
 
 // the bytes of the pool of the device where the program declares none: 0, which reads as PLATFORM_DEVICE_POOL_BYTES
 EMBED_WEAK_ZERO(const unsigned long long, g_device_pool_bytes)
@@ -65,6 +178,45 @@ extern "C" int platform_device_pool_declared(unsigned long long bytes)
     return 1;
 }
 
+// The done word in the staging region, as the host reads it
+static embed_atomic_word *platform_device_done_host(void)
+{
+    return (embed_atomic_word *)(void *)s_stage;
+}
+
+// The arrival of the next crossing of `blocks` blocks, its epoch the epoch after the last
+static PlatformDeviceArrival platform_device_arrival_next(unsigned long long blocks)
+{
+    s_epoch += 1u;
+    const PlatformDeviceArrival arrival = {s_arrivals, blocks, s_epoch, (embed_atomic_word *)(void *)s_stage_device};
+    s_arrivals += blocks;
+    return arrival;
+}
+
+// The wait for the crossing of `epoch`: the done word read until it holds the epoch (epoch_read of
+// Crossing/Fence.lean). A pause of the backoff comes between two reads. 1, or 0 where the wait passes its bound first
+static int platform_device_epoch_waited(unsigned long long epoch)
+{
+    const unsigned long long bound_ns = (g_device_wait_ns != 0ULL) ? g_device_wait_ns : PLATFORM_DEVICE_WAIT_NS;
+    embed_atomic_word *const done = platform_device_done_host();
+    EmbedTurnstileBackoff backoff;
+    EMBED_CALL(embed_turnstile_backoff_begin, EmbedTurnstileBackoffBeginCfg, &backoff);
+    for (;;)
+    {
+        const embed_word found = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, done);
+        if (found == (embed_word)epoch)
+        {
+            return 1;
+        }
+        // Explicit cast takes the difference modulo the word, which is correct across a roll of the clock
+        if ((unsigned long long)(embed_word)(embed_clock_ns() - backoff.start_ns) >= bound_ns)
+        {
+            return 0;
+        }
+        EMBED_CALL(embed_turnstile_backoff_step, EmbedTurnstileBackoffStepCfg, done, found, 0u, &backoff, EMBED_FALSE);
+    }
+}
+
 extern "C" int platform_device_storage_taken(void)
 {
     if (s_device_storage_taken != 0)
@@ -77,19 +229,153 @@ extern "C" int platform_device_storage_taken(void)
                                                                           : PLATFORM_DEVICE_POOL_BYTES;
     const unsigned long long bytes = declared + (unsigned long long)MMGR_CARCER_REGION_AREA;
     void *storage = NULL;
-    // The stack of each device thread comes up to PLATFORM_DEVICE_STACK_BYTES first, as the CUDA guide of MMgr asks.
-    // Every kernel that takes a cell then runs on it, the kernels of one thread among them
+    void *stage_device = NULL;
+    // The acquisition of the program from the system, one time for its life, as the host pool comes. The stack of each
+    // device thread comes up to PLATFORM_DEVICE_STACK_BYTES first, as the CUDA guide of MMgr asks. Every kernel that
+    // takes a cell then runs on it, the kernels of one thread among them
     size_t stack = 0u;
     const int stacked = (cudaDeviceGetLimit(&stack, cudaLimitStackSize) == cudaSuccess) &&
                         ((stack >= PLATFORM_DEVICE_STACK_BYTES) ||
                          (cudaDeviceSetLimit(cudaLimitStackSize, PLATFORM_DEVICE_STACK_BYTES) == cudaSuccess));
-    // The one take of device memory from the system, for the life of the program. The runtime aligns it to 256 bytes,
-    // past MMGR_ALIGN_BYTES. Explicit cast takes the count of bytes in memory, which a size_t counts
-    const int taken = stacked && (cudaMalloc(&storage, (size_t)bytes) == cudaSuccess) &&
-                      (cudaMemcpyToSymbol(s_device_storage, &storage, sizeof(storage)) == cudaSuccess) &&
-                      (cudaMemcpyToSymbol(s_device_storage_bytes, &bytes, sizeof(bytes)) == cudaSuccess);
-    s_device_storage_taken = taken;
-    return taken;
+    // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES. Explicit cast
+    // takes the count of bytes in memory, which a size_t counts
+    int taken = stacked && (cudaMalloc(&storage, (size_t)bytes) == cudaSuccess);
+    // The staging region: a cell of the host pool that the system maps for the device, whole pages from a page
+    if (taken)
+    {
+        const unsigned long long stage_bytes = PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES;
+        s_stage_cell = platform_cell_taken(stage_bytes + PLATFORM_DEVICE_PAGE_BYTES, platform_place_g_program_owner, 0);
+        // Explicit casts take the address of the cell as a word, and the word of the first page in it as an address
+        const embed_word page = ((embed_word)s_stage_cell + (embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u)) &
+                                ~(embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u);
+        s_stage = (unsigned char *)page;
+        taken = (s_stage_cell != NULL) &&
+                (cudaHostRegister(s_stage, (size_t)stage_bytes, cudaHostRegisterMapped) == cudaSuccess) &&
+                (cudaHostGetDevicePointer(&stage_device, s_stage, 0u) == cudaSuccess);
+    }
+    if (!taken)
+    {
+        return 0;
+    }
+    s_stage_device = (unsigned char *)stage_device;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stage, .bytes = PLATFORM_DEVICE_STAGE_HEAD, .val = 0);
+    // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Fence.lean delivers
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
+    platform_device_storage_kernel<<<1, 1>>>((uint8_t *)storage, bytes, arrival);
+    s_device_storage_taken = platform_device_epoch_waited(arrival.epoch);
+    return s_device_storage_taken;
+}
+
+// The grid of a crossing of `count` bytes into `into`, from `from` or filled with `value`, and the wait for it. The
+// threads reach `count` with spans of `chunk` bytes, as grid_exact of Crossing/Span.lean needs. 1, or 0 where the wait
+// passes its bound
+static int platform_device_spans_ran(unsigned char *into, const unsigned char *from, unsigned char value,
+                                     unsigned long long count)
+{
+    const unsigned long long wanted = (count + (PLATFORM_DEVICE_SPAN_LEAST - 1u)) / PLATFORM_DEVICE_SPAN_LEAST;
+    const unsigned long long threads_all = (wanted == 0ULL) ? 1ULL
+                                           : (wanted < PLATFORM_DEVICE_SPAN_THREADS_MOST)
+                                               ? wanted
+                                               : PLATFORM_DEVICE_SPAN_THREADS_MOST;
+    const unsigned long long chunk = (count == 0ULL) ? 1ULL : ((count + (threads_all - 1u)) / threads_all);
+    const unsigned long long blocks =
+        (threads_all + (PLATFORM_DEVICE_SPAN_THREADS - 1u)) / PLATFORM_DEVICE_SPAN_THREADS;
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(blocks);
+    // Explicit cast takes a count of blocks at max 4096, which an unsigned int holds
+    platform_device_span_kernel<<<(unsigned int)blocks, PLATFORM_DEVICE_SPAN_THREADS>>>(into, from, value, count, chunk,
+                                                                                        arrival);
+    return platform_device_epoch_waited(arrival.epoch);
+}
+
+extern "C" int platform_device_room_taken(unsigned long long bytes, unsigned int place, int ephemeral, void **cell)
+{
+    *cell = NULL;
+    if (!platform_device_storage_taken())
+    {
+        return 0;
+    }
+    void **const answer_host = (void **)(void *)(s_stage + sizeof(embed_atomic_word));
+    void **const answer_device = (void **)(void *)(s_stage_device + sizeof(embed_atomic_word));
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
+    platform_device_taken_kernel<<<1, 1>>>(bytes, place, ephemeral, answer_device, arrival);
+    if (!platform_device_epoch_waited(arrival.epoch))
+    {
+        return 0;
+    }
+    *cell = *answer_host;
+    return ((*cell != NULL) || (bytes == 0ULL)) &&
+           ((*cell == NULL) || platform_device_spans_ran((unsigned char *)*cell, NULL, 0u, bytes));
+}
+
+extern "C" void platform_device_given(void *cell, unsigned int place)
+{
+    if (cell != NULL)
+    {
+        platform_device_given_kernel<<<1, 1>>>(cell, place);
+    }
+}
+
+extern "C" int platform_device_crossed_into(void *into, const void *bytes, unsigned long long count)
+{
+    if (!platform_device_storage_taken())
+    {
+        return 0;
+    }
+    // the rounds of Crossing/Rounds.lean: each round through the staging region, the host copy then the grid
+    for (unsigned long long at = 0ULL; at < count; at += PLATFORM_DEVICE_STAGE_BYTES)
+    {
+        const unsigned long long left = count - at;
+        const unsigned long long round = (left < PLATFORM_DEVICE_STAGE_BYTES) ? left : PLATFORM_DEVICE_STAGE_BYTES;
+        // Explicit cast takes the bytes of one round, at max PLATFORM_DEVICE_STAGE_BYTES, which a size_t counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_stage + PLATFORM_DEVICE_STAGE_HEAD,
+                   .src = (const unsigned char *)bytes + at, .bytes = (size_t)round);
+        if (!platform_device_spans_ran((unsigned char *)into + at, s_stage_device + PLATFORM_DEVICE_STAGE_HEAD, 0u,
+                                       round))
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+extern "C" int platform_device_crossed_out(void *bytes, const void *from, unsigned long long count)
+{
+    if (!platform_device_storage_taken())
+    {
+        return 0;
+    }
+    // the rounds of Crossing/Rounds.lean: each round through the staging region, the grid then the host copy
+    for (unsigned long long at = 0ULL; at < count; at += PLATFORM_DEVICE_STAGE_BYTES)
+    {
+        const unsigned long long left = count - at;
+        const unsigned long long round = (left < PLATFORM_DEVICE_STAGE_BYTES) ? left : PLATFORM_DEVICE_STAGE_BYTES;
+        if (!platform_device_spans_ran(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD, (const unsigned char *)from + at,
+                                       0u, round))
+        {
+            return 0;
+        }
+        // Explicit cast takes the bytes of one round, at max PLATFORM_DEVICE_STAGE_BYTES, which a size_t counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (unsigned char *)bytes + at,
+                   .src = s_stage + PLATFORM_DEVICE_STAGE_HEAD, .bytes = (size_t)round);
+    }
+    return 1;
+}
+
+extern "C" int platform_device_filled(void *into, unsigned char value, unsigned long long count)
+{
+    return platform_device_storage_taken() && platform_device_spans_ran((unsigned char *)into, NULL, value, count);
+}
+
+extern "C" int platform_device_copied(void *into, const void *from, unsigned long long count)
+{
+    return platform_device_storage_taken() &&
+           platform_device_spans_ran((unsigned char *)into, (const unsigned char *)from, 0u, count);
+}
+
+extern "C" int platform_device_waited(void)
+{
+    // a fence: a crossing of no bytes after every launch before it, which H3 of Crossing/Fence.lean orders
+    return platform_device_storage_taken() && platform_device_spans_ran(NULL, NULL, 0u, 0ULL);
 }
 
 #endif
