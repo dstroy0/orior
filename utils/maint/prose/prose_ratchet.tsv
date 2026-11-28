@@ -1199,7 +1199,6 @@ ui/cli/src/runs/protocol.h	9
 ui/cli/src/runs/qry.c	12
 ui/cli/src/runs/qry.h	53
 ui/cli/src/runs/qry_listed.c	4
-ui/cli/src/runs/qry_queue.c	15
 ui/cli/src/runs/query_jobs.c	4
 ui/cli/src/runs/ran.c	14
 ui/cli/src/runs/run_file.c	6

@@ -1,16 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// qry_queue.c: the backend's channels to a run. Each party of the window stores what it gathers in its own buffer and
-// queues it here at once; each channel's thread appends each record to the run in the order queued. A record waits for
-// capacity in its channel's ring, never behind the records of another channel, and one larger than half a ring, a whole
-// file as a rule, is appended to the run as it is queued, the party waiting on it. A channel's ring is fixed
-// outside the pool, positioned as the channel is first queued to and retained while its thread runs, so a channel never
-// queued to contains nothing
+// qry_queue.c: the backend's channels to a run. Each party of the window stores what it gathers in its own buffer, and
+// puts it in the queue here at once. Each channel's thread appends each record to the run in the order of the queue.
+//
+// A record waits for capacity in its channel's ring, and never behind the records of another channel. The call appends
+// one larger than half a ring, a whole file as a rule, to the run as it enters the queue. The party waits on it. A
+// channel's ring stays fixed outside the pool. It takes its place as the channel gets its first record, and stays while
+// its thread runs. Thus a channel that never got a record contains nothing.
 #include "../text/json_tree.h"
 #include "qry.h"
 
-// One channel: its ring, where the next item goes and where the next is taken, the bytes taken, its thread, and
-// whether the thread runs
+// One channel: its ring, where the next item goes and where the thread takes the next, and the bytes taken. Also its
+// thread, and whether the thread runs
 typedef struct
 {
     unsigned long long *ring;
@@ -25,8 +26,9 @@ typedef struct
 
 #define CLI_QUEUE_HEAD 32u
 
-// An item's head in a ring: the bytes of the path and the name after it, each with a NUL, the record's priority, the
-// blob's bytes after the name, and every byte the item takes, a whole number of words; 0 there marks the ring's end
+// An item's head in a ring: the bytes of the path and the name after it, each with a NUL, and the record's priority.
+// Also the blob's bytes after the name, and every byte the item takes, a whole number of words. A 0 there marks the
+// ring's end
 typedef struct
 {
     unsigned int path_length;
@@ -41,8 +43,7 @@ _Static_assert(sizeof(CliQueued) == CLI_QUEUE_HEAD, "CliQueued must be the bytes
 
 static CliChannel s_channels[CLI_CHANNELS];
 static CliWake s_wake = CLI_WAKE_INIT;
-// what the queue has done: the records appended, those that found no run or no capacity, and what the last of those
-// reported
+// what the queue did: the records appended, those that found no run or no capacity, and what the last of those reported
 static unsigned long long s_transferred;
 static unsigned long long s_failed;
 static char s_last_err[CLI_ERR_MSG_MAX_LEN];
@@ -112,7 +113,7 @@ void cli_qry_queue(const CliQryPathNameCfg *args)
         (CLI_QUEUE_HEAD + path_length + 1ULL + name_length + 1ULL + args->size + 7ULL) & ~7ULL;
     if (need > (CLI_QUEUE_BYTES / 2u))
     {
-        // a record too large for the ring, a whole file as a rule, is appended as it is queued
+// the call appends a record too large for the ring, a whole file as a rule, as it enters the queue
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const int done = EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = args->path, .name = args->name,
@@ -128,7 +129,7 @@ void cli_qry_queue(const CliQryPathNameCfg *args)
         }
         return;
     }
-    // each channel's ring is fixed, outside the pool, where it punches no hole in the persistent tier
+// each channel's ring stays fixed, outside the pool, where it punches no hole in the persistent tier
     static unsigned long long s_rings[CLI_CHANNELS][CLI_QUEUE_BYTES / sizeof(unsigned long long)];
     channel->ring = s_rings[channel - s_channels];
     if (!channel->started)
