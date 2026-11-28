@@ -1552,10 +1552,10 @@ utils/test/src/cu/engine/analysis/cycle/record_tower_test_internal.h	11
 utils/test/src/cu/engine/analysis/cycle/record_tower_test_oracle.cu	8
 utils/test/src/cu/engine/analysis/cycle/record_tower_test_ruleset.cu	5
 utils/test/src/cu/engine/analysis/noise_detector/noise_detector_paths_test.cu	2
-utils/test/src/cu/engine/analysis/period/period_probe.cu	6
+utils/test/src/cu/engine/analysis/period/period_probe.cu	5
 utils/test/src/cu/engine/analysis/period/period_record_test.cu	9
 utils/test/src/cu/engine/analysis/period/period_test_main.cu	3
-utils/test/src/cu/engine/analysis/periodic_energy_probe.cu	14
+utils/test/src/cu/engine/analysis/periodic_energy_probe.cu	11
 utils/test/src/cu/engine/analysis/residual/residual_odd_test.cu	16
 utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_paths_test.cu	2
 utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_reserve_test.cu	1

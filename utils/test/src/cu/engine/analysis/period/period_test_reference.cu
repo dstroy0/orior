@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // period_test_reference.cu: the reference counts, peaks and margins
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "period_test_internal.h"
 
@@ -160,12 +161,12 @@ int test_read(const unsigned short *volume, unsigned int rank, const unsigned lo
         voxels *= extent[axis];
     }
     unsigned short *device_lanes = NULL;
-    if (cudaMalloc((void **)&device_lanes, (size_t)voxels * sizeof(unsigned short)) != cudaSuccess)
+    if (!platform_device_room_taken((size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                    (void **)&device_lanes))
     {
         return 0;
     }
-    int ok = cudaMemcpy(device_lanes, volume, (size_t)voxels * sizeof(unsigned short), cudaMemcpyHostToDevice) ==
-             cudaSuccess;
+    int ok = platform_device_crossed_into(device_lanes, volume, (size_t)voxels * sizeof(unsigned short));
     PeriodRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
     request.device_lanes = device_lanes;
@@ -180,7 +181,7 @@ int test_read(const unsigned short *volume, unsigned int rank, const unsigned lo
     request.measurement = measurement;
     request.error = error;
     ok = ok && (period_read(&request) == 0L);
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     return ok;
 }
 
@@ -223,12 +224,12 @@ int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, co
         voxels *= extent[axis];
     }
     unsigned short *device_lanes = NULL;
-    if (cudaMalloc((void **)&device_lanes, (size_t)voxels * sizeof(unsigned short)) != cudaSuccess)
+    if (!platform_device_room_taken((size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                    (void **)&device_lanes))
     {
         return 0;
     }
-    int ok = cudaMemcpy(device_lanes, volume, (size_t)voxels * sizeof(unsigned short), cudaMemcpyHostToDevice) ==
-             cudaSuccess;
+    int ok = platform_device_crossed_into(device_lanes, volume, (size_t)voxels * sizeof(unsigned short));
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     PeriodRequest request;
@@ -274,6 +275,6 @@ int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, co
         ok = (judged.axis[axis].period == measurement->axis[axis].period) &&
              (judged.axis[axis].candidate == measurement->axis[axis].candidate);
     }
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     return ok;
 }

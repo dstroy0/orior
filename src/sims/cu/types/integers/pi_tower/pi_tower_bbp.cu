@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pi_tower_bbp.cu: the BBP sum, certificate and lanes
+#include "../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pi_tower_internal.h"
@@ -24,13 +25,25 @@ int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, PiTowerBb
              (cycle_record_load(&bbp->pair.layout, &bbp->pair.record, &error) != CYCLE_ERROR);
     sim_check(results, ok, "engine: the term, tail and pair programs load");
     ok = ok &&
-         sim_status_check(results, cudaMalloc((void **)&inputs, bbp->lanes * bbp->in_limbs * sizeof(unsigned int)),
+         sim_status_check(results,
+                          !platform_device_room_taken(bbp->lanes * bbp->in_limbs * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&inputs),
                           "engine: the lanes' inputs") &&
-         sim_status_check(results, cudaMalloc((void **)&buffers[0], capacity_bytes), "engine: the sums") &&
-         sim_status_check(results, cudaMalloc((void **)&buffers[1], capacity_bytes), "engine: the sums") &&
-         sim_status_check(results, cudaMalloc((void **)&index, (bbp->lanes + 1ULL) * sizeof(unsigned int)),
+         sim_status_check(
+             results,
+             !platform_device_room_taken(capacity_bytes, platform_place_g_program_owner, 1, (void **)&buffers[0]),
+             "engine: the sums") &&
+         sim_status_check(
+             results,
+             !platform_device_room_taken(capacity_bytes, platform_place_g_program_owner, 1, (void **)&buffers[1]),
+             "engine: the sums") &&
+         sim_status_check(results,
+                          !platform_device_room_taken((bbp->lanes + 1ULL) * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&index),
                           "engine: the index") &&
-         sim_status_check(results, cudaMalloc((void **)&total, sum_bytes), "engine: the total") &&
+         sim_status_check(results,
+                          !platform_device_room_taken(sum_bytes, platform_place_g_program_owner, 1, (void **)&total),
+                          "engine: the total") &&
          pi_tower_bbp_counted(results, index, bbp->lanes + 1ULL, 1u, 0ULL) &&
          pi_tower_bbp_counted(results, inputs, bbp->tail_terms, 1u, 1ULL);
     if (ok != 0)
@@ -48,7 +61,7 @@ int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, PiTowerBb
     unsigned int *landed =
         (ok != 0) ? pi_tower_bbp_reduce(results, bbp, buffers, index, bbp->tail_terms, &error) : NULL;
     ok = (landed != NULL) &&
-         sim_status_check(results, cudaMemcpy(total, landed, sum_bytes, cudaMemcpyDeviceToDevice), "engine: the total");
+         sim_status_check(results, !platform_device_copied(total, landed, sum_bytes), "engine: the total");
     const unsigned long long start = platform_clock_ns();
     double next_report = 1.0;
     while ((ok != 0) && (g_pi_tower_stopped == 0) && (pi_tower_compare(pi_tower_unsigned(run->done), bbp->terms) < 0))
@@ -65,13 +78,11 @@ int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, PiTowerBb
             ok = 0;
         }
         ok = ok &&
-             sim_status_check(
-                 results, cudaMemcpy(&buffers[0][sweep * bbp->out_limbs], total, sum_bytes, cudaMemcpyDeviceToDevice),
-                 "engine: the total carried in");
+             sim_status_check(results, !platform_device_copied(&buffers[0][sweep * bbp->out_limbs], total, sum_bytes),
+                              "engine: the total carried in");
         landed = (ok != 0) ? pi_tower_bbp_reduce(results, bbp, buffers, index, sweep + 1ULL, &error) : NULL;
         ok = (landed != NULL) &&
-             sim_status_check(results, cudaMemcpy(total, landed, sum_bytes, cudaMemcpyDeviceToDevice),
-                              "engine: the total");
+             sim_status_check(results, !platform_device_copied(total, landed, sum_bytes), "engine: the total");
         run->done += (ok != 0) ? sweep : 0ULL;
         run->sweeps += (ok != 0) ? 1ULL : 0ULL;
         // the nanoseconds since the start, as seconds in a double
@@ -84,11 +95,11 @@ int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, PiTowerBb
     }
     run->finished = (ok != 0) && (pi_tower_compare(pi_tower_unsigned(run->done), bbp->terms) == 0);
     ok = ok && ((run->finished == 0) || pi_tower_bbp_read(results, bbp, total, &run->sum));
-    cudaFree(inputs);
-    cudaFree(buffers[0]);
-    cudaFree(buffers[1]);
-    cudaFree(index);
-    cudaFree(total);
+    platform_device_given(inputs, platform_place_g_program_owner);
+    platform_device_given(buffers[0], platform_place_g_program_owner);
+    platform_device_given(buffers[1], platform_place_g_program_owner);
+    platform_device_given(index, platform_place_g_program_owner);
+    platform_device_given(total, platform_place_g_program_owner);
     cycle_record_release(bbp->term.record);
     cycle_record_release(bbp->tail.record);
     cycle_record_release(bbp->pair.record);
@@ -174,15 +185,13 @@ void pi_tower_bbp_print(SimResults *results, const PiTowerBbp *bbp, const PiTowe
 // the lanes a sweep spans: every thread resident on the device at once
 unsigned long long pi_tower_bbp_lanes(void)
 {
-    int device = 0;
-    cudaDeviceProp properties;
-    if ((cudaGetDevice(&device) != cudaSuccess) || (cudaGetDeviceProperties(&properties, device) != cudaSuccess))
+    PlatformDeviceFacts facts;
+    if (!platform_device_facts_read(&facts))
     {
         return 0ULL;
     }
-    // both counts are positive device properties
-    return (unsigned long long)properties.multiProcessorCount *
-           (unsigned long long)properties.maxThreadsPerMultiProcessor;
+    // both counts are positive facts that the device measures
+    return (unsigned long long)facts.processors * (unsigned long long)facts.threads_each_processor;
 }
 
 // The hex position whose window contains the turn at depth n, and the bits of the window through it. The cell at 2^n

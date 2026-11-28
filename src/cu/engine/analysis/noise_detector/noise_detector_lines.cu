@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_detector_lines.cu: line and plane noise sampled
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
 
@@ -366,7 +367,7 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
             device_lanes, device_mask, frame_pairs, depth, height, width, along_x, device_sums, device_squares,
             device_levels, device_static_sums, device_static_squares, device_static_members, device_static_levels);
         const unsigned long long taken = lines * sizeof(unsigned long long);
-        ok = NOISE_DETECTOR_STATUS_CHECK(cudaGetLastError(), device_sums, error) &&
+        ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, taken) &&
                                       tessera_job_crossed_out(squares, device_squares, taken) &&
                                       tessera_job_crossed_out(levels, device_levels, taken) &&

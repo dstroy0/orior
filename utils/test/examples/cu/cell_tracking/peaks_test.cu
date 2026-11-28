@@ -13,8 +13,7 @@
 #include "peaks.h"
 #include "sim.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdlib.h>
 
@@ -189,10 +188,11 @@ static void peaks_test_prove(SimResults *results, PeaksTestField *field, const c
     field->expected_count = peaks_test_expected(field, field->expected);
     const size_t bytes = (size_t)field->voxels * limbs * sizeof(unsigned int);
     unsigned int *device = NULL;
-    int ok =
-        sim_status_check(results, cudaMalloc((void **)&device, bytes), "the residual is allocated on the device") &&
-        sim_status_check(results, cudaMemcpy(device, field->residual, bytes, cudaMemcpyHostToDevice),
-                         "the residual reaches the device");
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device),
+                              "the residual is allocated on the device") &&
+             sim_status_check(results, !platform_device_crossed_into(device, field->residual, bytes),
+                              "the residual reaches the device");
     unsigned int *const voxels = (unsigned int *)platform_cell_taken(
         ((size_t)field->expected_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const levels = (unsigned int *)platform_cell_taken(
@@ -238,7 +238,7 @@ static void peaks_test_prove(SimResults *results, PeaksTestField *field, const c
     sim_flush(results);
     platform_cell_released(voxels, platform_place_g_program_owner);
     platform_cell_released(levels, platform_place_g_program_owner);
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
 }
 
 static void peaks_test_hessians(SimResults *results, unsigned int width_at)
@@ -289,7 +289,9 @@ static void peaks_test_uniform(SimResults *results, unsigned int limbs, unsigned
 static void peaks_test_errors(SimResults *results)
 {
     unsigned int *device = NULL;
-    const int ok = sim_status_check(results, cudaMalloc((void **)&device, PEAKS_TEST_LIMBS_MAX * sizeof(unsigned int)),
+    const int ok = sim_status_check(results,
+                                    !platform_device_room_taken(PEAKS_TEST_LIMBS_MAX * sizeof(unsigned int),
+                                                                platform_place_g_program_owner, 1, (void **)&device),
                                     "one voxel is allocated on the device");
     const PeaksRequest none = {NULL, 1u, 1u, 1u, 1u, 0u, NULL, NULL};
     const PeaksRequest flat = {device, 0u, 1u, 1u, 1u, 0u, NULL, NULL};
@@ -300,7 +302,7 @@ static void peaks_test_errors(SimResults *results)
     sim_check(results, ok && (peaks_find(&flat) == PEAKS_ERROR), "an empty extent errors");
     sim_check(results, ok && (peaks_find(&narrow) == PEAKS_ERROR), "a width of no limbs errors");
     sim_check(results, ok && (peaks_find(&unplaced) == PEAKS_ERROR), "a capacity with nowhere to write errors");
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
 }
 
 int program_main(int count, char **arguments)

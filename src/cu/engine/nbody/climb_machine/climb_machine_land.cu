@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // climb_machine_land.cu: land, boxes, maps and rows
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "climb_machine_internal.h"
 
 __global__ void machine_land_mass_kernel(const unsigned int *climber_side, const unsigned int *side_residents,
@@ -326,7 +327,7 @@ __global__ void machine_gather_kernel(const unsigned int *order, unsigned int ru
 
 int machine_launched(void)
 {
-    return (cudaGetLastError() == cudaSuccess) ? 1 : 0;
+    return (platform_device_waited()) ? 1 : 0;
 }
 
 unsigned int machine_resident_of(const ClimbMachine *machine, unsigned int frame)

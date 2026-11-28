@@ -31,8 +31,7 @@
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
 #include "sim.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
@@ -398,9 +397,12 @@ static int stage_sweep(SimResults *job, Stage *stage, const unsigned int *record
     const unsigned int out_limbs = stage->layout.out_limbs;
     const unsigned long long out_words = lanes * out_limbs;
     unsigned int *device_in = NULL;
-    ok = ok && (cudaMalloc((void **)&device_in, record_words * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)device_out, out_words * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMemcpy(device_in, records, record_words * sizeof(unsigned int), cudaMemcpyHostToDevice) == cudaSuccess);
+    ok = ok &&
+         (platform_device_room_taken(record_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_in)) &&
+         (platform_device_room_taken(out_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)(device_out))) &&
+         (platform_device_crossed_into(device_in, records, record_words * sizeof(unsigned int)));
     const CycleRecordRunRequest run = {stage->record, {device_in, NULL, NULL}, {lanes, 0ull, 0ull}, NULL, lanes,
                                        *device_out, error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
@@ -408,7 +410,7 @@ static int stage_sweep(SimResults *job, Stage *stage, const unsigned int *record
     *out = (unsigned int *)stage_cell(out_words, sizeof(unsigned int));
     unsigned int *const host_out = (unsigned int *)stage_cell(out_words, sizeof(unsigned int));
     ok = ok && (*out != NULL) && (host_out != NULL) &&
-         (cudaMemcpy(*out, *device_out, out_words * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+         (platform_device_crossed_out(*out, *device_out, out_words * sizeof(unsigned int)));
     const CycleRecordHostRequest host = {
         &stage->layout, {records, NULL, NULL}, {lanes, 0ull, 0ull}, NULL, lanes, host_out, error};
     const int same = ok && (cycle_record_run_host(&host) == (long)lanes) &&
@@ -416,7 +418,7 @@ static int stage_sweep(SimResults *job, Stage *stage, const unsigned int *record
                                  .bytes = out_words * sizeof(unsigned int)) == 0);
     stage_check(job, same, "the host's ", name, " records equal the device's word for word");
     stage_cell_released(host_out);
-    cudaFree(device_in);
+    platform_device_given(device_in, platform_place_g_program_owner);
     return ok && same;
 }
 
@@ -487,7 +489,7 @@ static int stage_rows(SimResults *job, Stage *stage, const StageTable *rows, Sta
     ok = ok && stage_sweep(job, stage, records, rows->rows * limbs, rows->rows, &out, &device_out, error);
     if (device_out != NULL)
     {
-        cudaFree(device_out);
+        platform_device_given(device_out, platform_place_g_program_owner);
     }
     stage_cell_released(records);
     ok = ok && stage_table_taken(outputs, rows->rows, stage->program.output_count);
@@ -896,7 +898,7 @@ static int stage_summed(SimResults *job, Stage *stage, const unsigned int *recor
     }
     if (device_out != NULL)
     {
-        cudaFree(device_out);
+        platform_device_given(device_out, platform_place_g_program_owner);
     }
     stage_cell_released(out);
     return ok;

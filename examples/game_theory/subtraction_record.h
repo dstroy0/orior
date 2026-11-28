@@ -19,6 +19,7 @@
 #define SUBTRACTION_RECORD_H
 
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "game_record.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -169,7 +170,7 @@ static inline unsigned long long subtraction_bytes(unsigned long long games, uns
 /** @brief Sends the index of a sweep. */
 static inline int subtraction_send(SimResults *results, SubtractionGames *set, unsigned long long entries)
 {
-    return sim_status_check(results, cudaMemcpy(set->index, set->host_index, entries * 4ULL, cudaMemcpyHostToDevice),
+    return sim_status_check(results, !platform_device_crossed_into(set->index, set->host_index, entries * 4ULL),
                             "index sent");
 }
 
@@ -180,12 +181,12 @@ static inline void subtraction_close(SubtractionGames *set)
     game_release(&set->differ);
     game_release(&set->gather);
     game_release(&set->exclusive);
-    cudaFree(set->masks);
-    cudaFree(set->places);
-    cudaFree(set->zero);
-    cudaFree(set->history);
-    cudaFree(set->index);
-    cudaFree(set->out);
+    platform_device_given(set->masks, platform_place_g_program_owner);
+    platform_device_given(set->places, platform_place_g_program_owner);
+    platform_device_given(set->zero, platform_place_g_program_owner);
+    platform_device_given(set->history, platform_place_g_program_owner);
+    platform_device_given(set->index, platform_place_g_program_owner);
+    platform_device_given(set->out, platform_place_g_program_owner);
     platform_cell_released(set->host_index, platform_place_g_program_owner);
     platform_cell_released(set->sums, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
@@ -225,12 +226,31 @@ static inline int subtraction_open(SimResults *results, SubtractionGames *set, c
     sim_check(results, ok, "the four record programs of the subtraction games imprint, arrange and load");
     const unsigned long long records = ((unsigned long long)positions * games) + 1ULL;
     set->room = (room > ((unsigned long long)positions * games)) ? room : ((unsigned long long)positions * games);
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&set->masks, games * 4ULL), "games") &&
-         sim_status_check(results, cudaMalloc((void **)&set->places, positions * 4ULL), "places") &&
-         sim_status_check(results, cudaMalloc((void **)&set->zero, set->state_limbs * 4ULL), "zero state") &&
-         sim_status_check(results, cudaMalloc((void **)&set->history, records * set->state_limbs * 4ULL), "history") &&
-         sim_status_check(results, cudaMalloc((void **)&set->index, set->room * 3ULL * 4ULL), "index") &&
-         sim_status_check(results, cudaMalloc((void **)&set->out, set->room * 4ULL * 4ULL), "out");
+    ok =
+        ok &&
+        sim_status_check(
+            results, !platform_device_room_taken(games * 4ULL, platform_place_g_program_owner, 1, (void **)&set->masks),
+            "games") &&
+        sim_status_check(
+            results,
+            !platform_device_room_taken(positions * 4ULL, platform_place_g_program_owner, 1, (void **)&set->places),
+            "places") &&
+        sim_status_check(results,
+                         !platform_device_room_taken(set->state_limbs * 4ULL, platform_place_g_program_owner, 1,
+                                                     (void **)&set->zero),
+                         "zero state") &&
+        sim_status_check(results,
+                         !platform_device_room_taken(records * set->state_limbs * 4ULL, platform_place_g_program_owner,
+                                                     1, (void **)&set->history),
+                         "history") &&
+        sim_status_check(results,
+                         !platform_device_room_taken(set->room * 3ULL * 4ULL, platform_place_g_program_owner, 1,
+                                                     (void **)&set->index),
+                         "index") &&
+        sim_status_check(
+            results,
+            !platform_device_room_taken(set->room * 4ULL * 4ULL, platform_place_g_program_owner, 1, (void **)&set->out),
+            "out");
     set->host_index =
         (unsigned int *)platform_cell_taken((size_t)(set->room * 3ULL * 4ULL), platform_place_g_program_owner, 0);
     set->sums =
@@ -243,11 +263,14 @@ static inline int subtraction_open(SimResults *results, SubtractionGames *set, c
         places[place] = place;
     }
     ok = ok &&
-         sim_status_check(results, cudaMemcpy(set->masks, masks, games * 4ULL, cudaMemcpyHostToDevice), "games sent") &&
-         sim_status_check(results, cudaMemcpy(set->places, places, positions * 4ULL, cudaMemcpyHostToDevice),
+         sim_status_check(results, !platform_device_crossed_into(set->masks, masks, games * 4ULL), "games sent") &&
+         sim_status_check(results, !platform_device_crossed_into(set->places, places, positions * 4ULL),
                           "places sent") &&
-         sim_status_check(results, cudaMemset(set->zero, 0, set->state_limbs * 4ULL), "zero state set") &&
-         sim_status_check(results, cudaMemset(set->history, 0, records * set->state_limbs * 4ULL), "history cleared");
+         sim_status_check(results, !platform_device_filled(set->zero, (unsigned char)(0), set->state_limbs * 4ULL),
+                          "zero state set") &&
+         sim_status_check(results,
+                          !platform_device_filled(set->history, (unsigned char)(0), records * set->state_limbs * 4ULL),
+                          "history cleared");
     platform_cell_released(places, platform_place_g_program_owner);
     // one sweep a position: lane g reads its state, its game and the position. The first position reads one state of
     // zeros for every game.

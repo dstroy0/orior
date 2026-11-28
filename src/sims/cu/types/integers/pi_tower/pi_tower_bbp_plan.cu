@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pi_tower_bbp_plan.cu: the BBP program arranged and planned
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pi_tower_internal.h"
 
@@ -264,7 +265,7 @@ int pi_tower_bbp_counted(SimResults *results, unsigned int *out, unsigned long l
     const unsigned long long blocks = sim_launch_blocks(count, 256ULL);
     // at max 4096 blocks. The count fits an unsigned int
     pi_tower_bbp_count<<<(unsigned int)((blocks < 4096ULL) ? blocks : 4096ULL), 256u>>>(out, count, limbs, first);
-    return sim_status_check(results, cudaGetLastError(), "engine: the lanes' integers");
+    return sim_status_check(results, !platform_device_waited(), "engine: the lanes' integers");
 }
 
 // The sums of count lanes in buffers[0], reduced to one by rounds of the pair program, the buffers in turn. The answer
@@ -293,9 +294,9 @@ unsigned int *pi_tower_bbp_reduce(SimResults *results, const PiTowerBbp *bbp, un
         // the odd lane out rides into the next round unpaired
         if (((left & 1ULL) != 0ULL) &&
             !sim_status_check(results,
-                              cudaMemcpy(&buffers[1u - from][pairs * bbp->out_limbs],
-                                         &buffers[from][(left - 1ULL) * bbp->out_limbs],
-                                         bbp->out_limbs * sizeof(unsigned int), cudaMemcpyDeviceToDevice),
+                              !platform_device_copied(&buffers[1u - from][pairs * bbp->out_limbs],
+                                                      &buffers[from][(left - 1ULL) * bbp->out_limbs],
+                                                      bbp->out_limbs * sizeof(unsigned int)),
                               "engine: the odd lane"))
         {
             return NULL;
@@ -317,7 +318,7 @@ int pi_tower_bbp_read(SimResults *results, const PiTowerBbp *bbp, const unsigned
     PiWide read;
     orior_exact_zero(&read);
     if (!sim_status_check(results,
-                          cudaMemcpy(read.limb, total, bbp->out_limbs * sizeof(unsigned int), cudaMemcpyDeviceToHost),
+                          !platform_device_crossed_out(read.limb, total, bbp->out_limbs * sizeof(unsigned int)),
                           "engine: the sum read back"))
     {
         return 0;

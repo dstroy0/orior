@@ -21,6 +21,7 @@
  * root of 5 n^2. Each irrational value that it prints is an interval of exact integers.
  */
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "../game_record.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -302,12 +303,26 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
     unsigned int *device_cells = NULL;
     unsigned int *device_flags[2] = {NULL, NULL};
     unsigned int *device_index = NULL;
-    int ok = sim_status_check(results, cudaMalloc((void **)&device_cells, (cells + 1ULL) * 4ULL), "cells") &&
-             sim_status_check(results, cudaMalloc((void **)&device_flags[0], flags * 4ULL), "flags") &&
-             sim_status_check(results, cudaMalloc((void **)&device_flags[1], flags * 4ULL), "flags") &&
-             sim_status_check(results, cudaMalloc((void **)&device_index, flags * 3ULL * 4ULL), "index") &&
-             sim_status_check(results, cudaMemset(device_cells, 0, (cells + 1ULL) * 4ULL), "cells cleared") &&
-             sim_status_check(results, cudaMemset(device_flags[0], 0, flags * 4ULL), "flags cleared");
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken((cells + 1ULL) * 4ULL, platform_place_g_program_owner, 1,
+                                                          (void **)&device_cells),
+                              "cells") &&
+             sim_status_check(results,
+                              !platform_device_room_taken(flags * 4ULL, platform_place_g_program_owner, 1,
+                                                          (void **)&device_flags[0]),
+                              "flags") &&
+             sim_status_check(results,
+                              !platform_device_room_taken(flags * 4ULL, platform_place_g_program_owner, 1,
+                                                          (void **)&device_flags[1]),
+                              "flags") &&
+             sim_status_check(results,
+                              !platform_device_room_taken(flags * 3ULL * 4ULL, platform_place_g_program_owner, 1,
+                                                          (void **)&device_index),
+                              "index") &&
+             sim_status_check(results, !platform_device_filled(device_cells, (unsigned char)(0), (cells + 1ULL) * 4ULL),
+                              "cells cleared") &&
+             sim_status_check(results, !platform_device_filled(device_flags[0], (unsigned char)(0), flags * 4ULL),
+                              "flags cleared");
     unsigned int *const index =
         (unsigned int *)platform_cell_taken((size_t)(flags * 3ULL * 4ULL), platform_place_g_program_owner, 0);
     unsigned long long *const start = (unsigned long long *)platform_cell_taken(
@@ -337,7 +352,7 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
             index[(3u * lane) + 1u] = side + column;
             index[(3u * lane) + 2u] = (2u * side) + ((row + side) - 1u - column);
         }
-        ok = sim_status_check(results, cudaMemcpy(device_index, index, lanes * 3ULL * 4ULL, cudaMemcpyHostToDevice),
+        ok = sim_status_check(results, !platform_device_crossed_into(device_index, index, lanes * 3ULL * 4ULL),
                               "cell index sent");
         const CycleRecordRunRequest run_cells = {cell->record,
                                                  {device_flags[current], device_flags[current], device_flags[current]},
@@ -371,9 +386,8 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
             // the place of the cell on the antidiagonal is below the cells, a limb
             index[(2u * entry) + 1u] = inside ? (unsigned int)(start[diagonal] + (row - first)) : zero_record;
         }
-        ok = ok &&
-             sim_status_check(results, cudaMemcpy(device_index, index, flags * 2ULL * 4ULL, cudaMemcpyHostToDevice),
-                              "flag index sent");
+        ok = ok && sim_status_check(results, !platform_device_crossed_into(device_index, index, flags * 2ULL * 4ULL),
+                                    "flag index sent");
         const CycleRecordRunRequest run_flags = {flag->record,
                                                  {device_flags[current], device_cells, NULL},
                                                  {flags, cells + 1ULL, 0ULL},
@@ -387,7 +401,7 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
     unsigned int *const read =
         (unsigned int *)platform_cell_taken((size_t)(cells * 4ULL), platform_place_g_program_owner, 0);
     ok = ok && (read != NULL) &&
-         sim_status_check(results, cudaMemcpy(read, device_cells, cells * 4ULL, cudaMemcpyDeviceToHost), "cells read");
+         sim_status_check(results, !platform_device_crossed_out(read, device_cells, cells * 4ULL), "cells read");
     for (unsigned int diagonal = 0u; ok && (diagonal < ((2u * side) - 1u)); diagonal += 1u)
     {
         const unsigned int first = (diagonal < side) ? 0u : (diagonal - side + 1u);
@@ -399,10 +413,10 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
                 (unsigned char)(read[start[diagonal] + (row - first)] & 3u);
         }
     }
-    cudaFree(device_cells);
-    cudaFree(device_flags[0]);
-    cudaFree(device_flags[1]);
-    cudaFree(device_index);
+    platform_device_given(device_cells, platform_place_g_program_owner);
+    platform_device_given(device_flags[0], platform_place_g_program_owner);
+    platform_device_given(device_flags[1], platform_place_g_program_owner);
+    platform_device_given(device_index, platform_place_g_program_owner);
     platform_cell_released(index, platform_place_g_program_owner);
     platform_cell_released(start, platform_place_g_program_owner);
     platform_cell_released(read, platform_place_g_program_owner);
@@ -457,12 +471,22 @@ int program_main(int argc, char **argv)
         unsigned int *device_out = NULL;
         unsigned int *const sums = (unsigned int *)platform_cell_taken((size_t)((cells / side) + 1ULL) * 2ULL * 4ULL,
                                                                        platform_place_g_program_owner, 0);
-        ok = ok && (sums != NULL) && sim_status_check(&results, cudaMalloc((void **)&device_shared, 4ULL), "side") &&
-             sim_status_check(&results, cudaMalloc((void **)&device_index, cells * 4ULL), "index") &&
-             sim_status_check(&results, cudaMalloc((void **)&device_out, cells * program.layout.out_limbs * 4ULL),
-                              "grid") &&
-             sim_status_check(&results, cudaMemcpy(device_shared, &side, 4ULL, cudaMemcpyHostToDevice), "side sent") &&
-             sim_status_check(&results, cudaMemset(device_index, 0, cells * 4ULL), "index set");
+        ok =
+            ok && (sums != NULL) &&
+            sim_status_check(
+                &results, !platform_device_room_taken(4ULL, platform_place_g_program_owner, 1, (void **)&device_shared),
+                "side") &&
+            sim_status_check(
+                &results,
+                !platform_device_room_taken(cells * 4ULL, platform_place_g_program_owner, 1, (void **)&device_index),
+                "index") &&
+            sim_status_check(&results,
+                             !platform_device_room_taken(cells * program.layout.out_limbs * 4ULL,
+                                                         platform_place_g_program_owner, 1, (void **)&device_out),
+                             "grid") &&
+            sim_status_check(&results, !platform_device_crossed_into(device_shared, &side, 4ULL), "side sent") &&
+            sim_status_check(&results, !platform_device_filled(device_index, (unsigned char)(0), cells * 4ULL),
+                             "index set");
         const CycleRecordRunRequest run = {
             program.record, {device_shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, device_index, cells, device_out, &error};
         ok = ok && (cycle_record_run(&run) == (long)cells) &&
@@ -513,9 +537,9 @@ int program_main(int argc, char **argv)
             sim_check(&results, (seen_low == 2ULL) && (seen_high == 0ULL),
                       "every line of a grid of Nim holds exactly one loss");
         }
-        cudaFree(device_shared);
-        cudaFree(device_index);
-        cudaFree(device_out);
+        platform_device_given(device_shared, platform_place_g_program_owner);
+        platform_device_given(device_index, platform_place_g_program_owner);
+        platform_device_given(device_out, platform_place_g_program_owner);
         platform_cell_released(sums, platform_place_g_program_owner);
         game_release(&program);
     }

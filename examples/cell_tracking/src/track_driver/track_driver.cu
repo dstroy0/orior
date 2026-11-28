@@ -29,8 +29,7 @@
 #include "../../../../src/cu/engine/nbody/velocity/velocity.h"
 #include "../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../includes/platform/platform_device.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -219,7 +218,7 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int device = 0;
     cudaDeviceProp properties;
-    if ((cudaGetDevice(&device) != cudaSuccess) || (cudaGetDeviceProperties(&properties, device) != cudaSuccess))
+    if ((cudaGetDevice(&device) != 0) || (cudaGetDeviceProperties(&properties, device) != 0))
     {
         fprintf(stderr, "  tessera: %s: the device did not answer who it is\n", name);
         return 0;
@@ -2046,7 +2045,7 @@ int program_main(int argc, char **argv)
     }
     if ((s_ingest != 0u) || (device_parts != 0u))
     {
-        (void)cudaFree(NULL);
+        (void)platform_device_storage_taken();
     }
     else
     {

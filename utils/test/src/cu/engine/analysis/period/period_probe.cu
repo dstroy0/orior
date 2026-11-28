@@ -24,8 +24,7 @@
 #include "../../../../../../../src/cu/engine/analysis/period/period.h"
 #include "sim.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -242,7 +241,8 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
 {
     const unsigned long long device_lane_count = (record->lane_count != 0ull) ? record->lane_count : 1ull;
     unsigned short *device_lanes = NULL;
-    if (cudaMalloc((void **)&device_lanes, (size_t)device_lane_count * sizeof(unsigned short)) != cudaSuccess)
+    if (!platform_device_room_taken((size_t)device_lane_count * sizeof(unsigned short), platform_place_g_program_owner,
+                                    1, (void **)&device_lanes))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -254,11 +254,11 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
         }
         return 0;
     }
-    int ok = cudaMemset(device_lanes, 0, (size_t)device_lane_count * sizeof(unsigned short)) == cudaSuccess;
+    int ok =
+        platform_device_filled(device_lanes, (unsigned char)(0), (size_t)device_lane_count * sizeof(unsigned short));
     if (ok && (record->lane_count != 0ull))
     {
-        ok = cudaMemcpy(device_lanes, lanes, (size_t)record->lane_count * sizeof(unsigned short),
-                        cudaMemcpyHostToDevice) == cudaSuccess;
+        ok = platform_device_crossed_into(device_lanes, lanes, (size_t)record->lane_count * sizeof(unsigned short));
     }
     const unsigned int bounded_rank = (record->rank < ENGINE_ARRAY_RANK) ? record->rank : ENGINE_ARRAY_RANK;
     const unsigned long long entries = period_agreement_entries(bounded_rank, record->extent);
@@ -357,7 +357,7 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
     }
     platform_cell_released(agreement, platform_place_g_program_owner);
     platform_cell_released(band, platform_place_g_program_owner);
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     return 1;
 }
 

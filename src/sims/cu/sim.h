@@ -11,8 +11,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../../includes/platform/platform_device.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -363,17 +362,12 @@ static inline void sim_fraction_print(VerbaLinea *line, unsigned long long numer
     sim_ratio_print(line, &top, &bottom, places);
 }
 
-static inline int sim_status_check(SimResults *results, cudaError_t status, const char *what)
+static inline int sim_status_check(SimResults *results, int status, const char *what)
 {
-    if (status != cudaSuccess)
+    if (status != 0)
     {
-        // the check takes the last error of the runtime here, after the report. The next launch check does not read it
-        // again
-        (void)cudaGetLastError();
         sim_check(results, 0, what);
-        mmgr_line_put(&results->line, "    cuda: ");
-        mmgr_line_put(&results->line, cudaGetErrorString(status));
-        mmgr_line_ch(&results->line, '\n');
+        mmgr_line_put(&results->line, "    the device refused the call\n");
         return 0;
     }
     return 1;

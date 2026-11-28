@@ -4,8 +4,8 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_measure.h"
 
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <cuda_runtime.h>
 #include <stdio.h>
 
 #if defined(_WIN32)
@@ -97,7 +97,7 @@ int program_main(int count, char **arguments)
     unsigned long long failed = 0ull;
     unsigned long long cases = 0ull;
     cudaDeviceProp properties;
-    if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
+    if (cudaGetDeviceProperties(&properties, 0) != 0)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -144,9 +144,10 @@ int program_main(int count, char **arguments)
     const int read_before = reported ? tessera_self_measure(luid, &used_before)
                                      : tessera_measure_process(measure, measure_test_self(), &used_before);
     void *block = NULL;
-    const int allocated = cudaMalloc(&block, MEASURE_TEST_BYTES) == cudaSuccess;
-    const int touched = allocated && (cudaMemset(block, 0x5A, MEASURE_TEST_BYTES) == cudaSuccess) &&
-                        (cudaDeviceSynchronize() == cudaSuccess);
+    const int allocated =
+        platform_device_room_taken(MEASURE_TEST_BYTES, platform_place_g_program_owner, 1, (void **)&block);
+    const int touched = allocated && (platform_device_filled(block, (unsigned char)(0x5A), MEASURE_TEST_BYTES)) &&
+                        (platform_device_waited());
     unsigned long long used_after = 0ull;
     const int read_after = reported ? tessera_self_measure(luid, &used_after)
                                     : tessera_measure_process(measure, measure_test_self(), &used_after);
@@ -189,7 +190,7 @@ int program_main(int count, char **arguments)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    cudaFree(block);
+    platform_device_given(block, platform_place_g_program_owner);
     TesseraProcess *const self = tessera_process_open(measure_test_self());
     failed += ((self != NULL) && tessera_process_lives(self)) ? 0ull : 1ull;
     cases += 1ull;

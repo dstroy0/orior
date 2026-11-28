@@ -60,8 +60,8 @@ typedef struct
 } PlatformDeviceArrival;
 
 // The arrival of the block that calls. Every thread orders its writes out to the host with the system fence (H2 of
-// Crossing/Protocol.lean), and the block waits for all of them. The first thread then adds 1 to the arrival word. The add
-// that answers base + blocks - 1 is the last add (last_is_final), and it alone stores the epoch into the done word
+// Crossing/Protocol.lean), and the block waits for all of them. The first thread then adds 1 to the arrival word. The
+// add that answers base + blocks - 1 is the last add (last_is_final), and it alone stores the epoch into the done word
 static __device__ void platform_device_arrived(const PlatformDeviceArrival *arrival)
 {
     __threadfence_system();
@@ -87,12 +87,94 @@ __global__ void platform_device_storage_kernel(uint8_t *storage, unsigned long l
     platform_device_arrived(&arrival);
 }
 
-// One thread: the pool placed, a cell of `bytes` taken by the take of MMgr, its address written to `answer` in the
-// staging region, and the arrival
-__global__ void platform_device_taken_kernel(unsigned long long bytes, unsigned int place, int ephemeral, void **answer,
-                                             PlatformDeviceArrival arrival)
+// The answer of a take in the head of the staging region: the cell, and the free bytes of the persistent tier
+// after the take
+typedef struct
 {
-    *answer = (platform_device_open() != 0) ? platform_device_cell_taken(bytes, place, ephemeral) : NULL;
+    void *cell;
+    unsigned long long available;
+} PlatformDeviceAnswer;
+
+// One thread: the pool placed, a cell of `bytes` taken by the take of MMgr, the answer written to `answer` in the
+// staging region, and the arrival
+__global__ void platform_device_taken_kernel(unsigned long long bytes, unsigned int place, int ephemeral,
+                                             PlatformDeviceAnswer *answer, PlatformDeviceArrival arrival)
+{
+    const int opened = platform_device_open();
+    answer->cell = (opened != 0) ? platform_device_cell_taken(bytes, place, ephemeral) : NULL;
+    answer->available = (opened != 0) ? platform_device_available() : 0ULL;
+    platform_device_arrived(&arrival);
+}
+
+// The processors that a probe of the facts reached, one bit for each id of a processor
+#define PLATFORM_DEVICE_PROCESSOR_WORDS 4u
+static __device__ embed_atomic_word s_device_processors[PLATFORM_DEVICE_PROCESSOR_WORDS];
+
+// the threads that a processor holds at once, by the architecture that the device pass compiles for
+static __device__ unsigned int platform_device_threads_each(void)
+{
+#if defined(__CUDA_ARCH__) && ((__CUDA_ARCH__ == 750) || (__CUDA_ARCH__ == 1200))
+    return 1024u;
+#elif defined(__CUDA_ARCH__) && ((__CUDA_ARCH__ == 860) || (__CUDA_ARCH__ == 870) || (__CUDA_ARCH__ == 890))
+    return 1536u;
+#else
+    return 2048u;
+#endif
+}
+
+// fetch-or of embedded_types. The last block to arrive then counts the bits and writes the facts into `facts` in the
+// staging region. It then stores the epoch, as the arrival of Crossing/Protocol.lean does
+// staging region, and stores the epoch, as the arrival of Crossing/Protocol.lean does
+__global__ void platform_device_facts_kernel(PlatformDeviceFacts *facts, PlatformDeviceArrival arrival)
+{
+    if (threadIdx.x == 0u)
+    {
+        unsigned int processor = 0u;
+        asm volatile("mov.u32 %0, %%smid;" : "=r"(processor));
+        const unsigned int word = (processor / 64u) % PLATFORM_DEVICE_PROCESSOR_WORDS;
+        (void)EMBED_CALL(embed_atomic_word_fetch_or, EmbedAtomicWordFetchOrCfg, &s_device_processors[word],
+                         (embed_word)1u << (processor % 64u));
+    }
+    __threadfence();
+    __syncthreads();
+    if (threadIdx.x != 0u)
+    {
+        return;
+    }
+    const embed_word before =
+        EMBED_CALL(embed_atomic_word_fetch_add, EmbedAtomicWordFetchAddCfg, &s_device_arrived, (embed_word)1u);
+    if (before != (embed_word)(arrival.base + arrival.blocks - 1u))
+    {
+        return;
+    }
+    unsigned int processors = 0u;
+    for (unsigned int word = 0u; word < PLATFORM_DEVICE_PROCESSOR_WORDS; word += 1u)
+    {
+        processors += (unsigned int)__popcll(
+            (unsigned long long)EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, &s_device_processors[word]));
+    }
+    const int opened = platform_device_open();
+    facts->processors = processors;
+#if defined(__CUDA_ARCH__)
+    facts->major = (unsigned int)(__CUDA_ARCH__ / 100);
+    facts->minor = (unsigned int)((__CUDA_ARCH__ % 100) / 10);
+#endif
+    facts->threads_each_processor = platform_device_threads_each();
+    facts->warp = (unsigned int)warpSize;
+    facts->shared_block_bytes = PLATFORM_DEVICE_SHARED_BLOCK_BYTES;
+    facts->stack_bytes = PLATFORM_DEVICE_STACK_BYTES;
+    facts->pool_bytes = s_device_storage_bytes;
+    facts->available_bytes = (opened != 0) ? platform_device_available() : 0ULL;
+    __threadfence_system();
+    EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, arrival.done, (embed_word)arrival.epoch);
+}
+
+// One thread: the pool placed, its free bytes written to `answer` in the staging region, and the arrival
+__global__ void platform_device_available_kernel(PlatformDeviceAnswer *answer, PlatformDeviceArrival arrival)
+{
+    const int opened = platform_device_open();
+    answer->cell = NULL;
+    answer->available = (opened != 0) ? platform_device_available() : 0ULL;
     platform_device_arrived(&arrival);
 }
 
@@ -193,8 +275,46 @@ static PlatformDeviceArrival platform_device_arrival_next(unsigned long long blo
     return arrival;
 }
 
+// the bytes of the pool of the device as the system gave them, 0 before the take
+static unsigned long long s_device_pool_bytes;
+
+// A note to the error stream that the device refused a part of the platform: the text, and the count after it
+static void platform_device_noted(const char *what, unsigned long long count, const char *after)
+{
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[256];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "  platform: ");
+    mmgr_line_put(&line, what);
+    mmgr_line_decimal(&line, count, 1u);
+    mmgr_line_put(&line, after);
+    const size_t length = mmgr_line_finish(&line);
+    platform_terminal_write(1, text, (unsigned long long)length);
+}
+
+// A note that the pool of the device refused a cell of `bytes` on a tier to the owner at `place`. It gives the bytes
+// that the persistent tier could still give, as the note of the host pool does
+static void platform_device_refused(unsigned long long bytes, unsigned int place, int ephemeral,
+                                    unsigned long long available)
+{
+    EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[512];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "  platform: the pool of the device of ");
+    mmgr_line_decimal(&line, s_device_pool_bytes, 1u);
+    mmgr_line_put(&line, " bytes cannot meet a cell of ");
+    mmgr_line_decimal(&line, bytes, 1u);
+    mmgr_line_put(&line, (ephemeral != 0) ? " bytes on the temporary tier" : " bytes on the persistent tier");
+    mmgr_line_put(&line, " for ");
+    mmgr_line_put(&line, (place < (unsigned int)platform_place_count) ? mmgr_owner_table[place].name : "no owner");
+    mmgr_line_put(&line, ", with ");
+    mmgr_line_decimal(&line, available, 1u);
+    mmgr_line_put(&line, " bytes between the tiers; a program that needs more defines g_device_pool_bytes\n");
+    const size_t length = mmgr_line_finish(&line);
+    platform_terminal_write(1, text, (unsigned long long)length);
+}
+
 // The wait for the crossing of `epoch`: the done word read until it holds the epoch (crossing_read of
-// Crossing/Protocol.lean). A pause of the backoff comes between two reads. 1, or 0 where the wait passes its bound first
+// Crossing/Protocol.lean). A pause of the backoff comes between two reads. 1, or 0 where the wait passes its bound
+// first, which the call notes
 static int platform_device_epoch_waited(unsigned long long epoch)
 {
     const unsigned long long bound_ns = (g_device_wait_ns != 0ULL) ? g_device_wait_ns : PLATFORM_DEVICE_WAIT_NS;
@@ -211,6 +331,9 @@ static int platform_device_epoch_waited(unsigned long long epoch)
         // Explicit cast takes the difference modulo the word, which is correct across a roll of the clock
         if ((unsigned long long)(embed_word)(embed_clock_ns() - backoff.start_ns) >= bound_ns)
         {
+            platform_device_noted("the device did not end a crossing within ", bound_ns,
+                                  " ns; a kernel before it failed, or a program that waits longer defines "
+                                  "g_device_wait_ns\n");
             return 0;
         }
         EMBED_CALL(embed_turnstile_backoff_step, EmbedTurnstileBackoffStepCfg, done, found, 0u, &backoff, EMBED_FALSE);
@@ -240,8 +363,15 @@ extern "C" int platform_device_storage_taken(void)
     // The memory of the pool of the device. The system aligns it to 256 bytes, past MMGR_ALIGN_BYTES. Explicit cast
     // takes the count of bytes in memory, which a size_t counts
     int taken = stacked && (cudaMalloc(&storage, (size_t)bytes) == cudaSuccess);
+    if (!taken)
+    {
+        platform_device_noted("the device cannot meet a pool of ", bytes,
+                              " bytes and the stack of its threads; a program that needs less defines "
+                              "g_device_pool_bytes\n");
+        return 0;
+    }
+    s_device_pool_bytes = bytes;
     // The staging region: a cell of the host pool that the system maps for the device, whole pages from a page
-    if (taken)
     {
         const unsigned long long stage_bytes = PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES;
         s_stage_cell = platform_cell_taken(stage_bytes + PLATFORM_DEVICE_PAGE_BYTES, platform_place_g_program_owner, 0);
@@ -255,6 +385,10 @@ extern "C" int platform_device_storage_taken(void)
     }
     if (!taken)
     {
+        platform_device_noted("the host cannot map a staging region of ",
+                              PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES,
+                              " bytes for the device from its pool; a program that needs it defines more "
+                              "g_program_pool_bytes\n");
         return 0;
     }
     s_stage_device = (unsigned char *)stage_device;
@@ -294,17 +428,23 @@ extern "C" int platform_device_room_taken(unsigned long long bytes, unsigned int
     {
         return 0;
     }
-    void **const answer_host = (void **)(void *)(s_stage + sizeof(embed_atomic_word));
-    void **const answer_device = (void **)(void *)(s_stage_device + sizeof(embed_atomic_word));
+    const PlatformDeviceAnswer *const answer_host =
+        (const PlatformDeviceAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
+    PlatformDeviceAnswer *const answer_device =
+        (PlatformDeviceAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     platform_device_taken_kernel<<<1, 1>>>(bytes, place, ephemeral, answer_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
     {
         return 0;
     }
-    *cell = *answer_host;
-    return ((*cell != NULL) || (bytes == 0ULL)) &&
-           ((*cell == NULL) || platform_device_spans_ran((unsigned char *)*cell, NULL, 0u, bytes));
+    *cell = answer_host->cell;
+    if ((*cell == NULL) && (bytes != 0ULL))
+    {
+        platform_device_refused(bytes, place, ephemeral, answer_host->available);
+        return 0;
+    }
+    return (*cell == NULL) || platform_device_spans_ran((unsigned char *)*cell, NULL, 0u, bytes);
 }
 
 extern "C" void platform_device_given(void *cell, unsigned int place)
@@ -376,6 +516,56 @@ extern "C" int platform_device_waited(void)
 {
     // a fence: a crossing of no bytes after every launch before it, which H3 of Crossing/Protocol.lean orders
     return platform_device_storage_taken() && platform_device_spans_ran(NULL, NULL, 0u, 0ULL);
+}
+
+extern "C" int platform_device_counted(int *count)
+{
+    *count = platform_device_storage_taken() ? 1 : 0;
+    return 1;
+}
+
+// the blocks of the probe of the facts, many past the processors of any device, so that it reaches each of them
+#define PLATFORM_DEVICE_PROBE_BLOCKS 4096u
+
+// the facts that the probe measured, and 1 once it ran
+static PlatformDeviceFacts s_device_facts;
+static int s_device_facts_read;
+
+extern "C" int platform_device_facts_read(PlatformDeviceFacts *facts)
+{
+    if (!platform_device_storage_taken())
+    {
+        return 0;
+    }
+    // the probe crosses its facts out through the rounds of the staging region, which no crossing holds now
+    PlatformDeviceFacts *const facts_host = (PlatformDeviceFacts *)(void *)(s_stage + PLATFORM_DEVICE_STAGE_HEAD);
+    PlatformDeviceFacts *const facts_device =
+        (PlatformDeviceFacts *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD);
+    if (s_device_facts_read == 0)
+    {
+        const PlatformDeviceArrival arrival = platform_device_arrival_next(PLATFORM_DEVICE_PROBE_BLOCKS);
+        platform_device_facts_kernel<<<PLATFORM_DEVICE_PROBE_BLOCKS, 32u>>>(facts_device, arrival);
+        if (!platform_device_epoch_waited(arrival.epoch))
+        {
+            return 0;
+        }
+        s_device_facts = *facts_host;
+        s_device_facts_read = 1;
+    }
+    // the free bytes of the pool now
+    const PlatformDeviceAnswer *const answer_host =
+        (const PlatformDeviceAnswer *)(const void *)(s_stage + sizeof(embed_atomic_word));
+    PlatformDeviceAnswer *const answer_device =
+        (PlatformDeviceAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
+    const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
+    platform_device_available_kernel<<<1, 1>>>(answer_device, arrival);
+    if (!platform_device_epoch_waited(arrival.epoch))
+    {
+        return 0;
+    }
+    s_device_facts.available_bytes = answer_host->available;
+    *facts = s_device_facts;
+    return 1;
 }
 
 #endif

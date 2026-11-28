@@ -5,6 +5,7 @@
 #include "../../src/cu/engine/rmc/codegen_device.h"
 #include "../../src/cu/engine/rmc/codegen_device_internal.h"
 #include "../file_defs/krs/ruleset_flat.h"
+#include "../platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -228,8 +229,8 @@ int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmP
     arranged.banks[1] = banks[1];
     arranged.banks[2] = banks[2];
     arranged.scratch = codegen_device_take<unsigned int>(&scratch_arena, words);
-    scratch_arena.ok = (scratch_arena.ok != 0) &&
-                       (cudaMemset(arranged.scratch, 0, (size_t)words * sizeof(unsigned int)) == cudaSuccess);
+    scratch_arena.ok = (scratch_arena.ok != 0) && (platform_device_filled(arranged.scratch, (unsigned char)(0),
+                                                                          (size_t)words * sizeof(unsigned int)));
     arranged.counted = codegen_device_take<unsigned char>(&scratch_arena, (unsigned long long)forms + 1ULL);
     arranged.frames = codegen_device_take<RulesetCoreFrame>(&scratch_arena, (unsigned long long)forms + 1ULL);
     arranged.taken_bank =

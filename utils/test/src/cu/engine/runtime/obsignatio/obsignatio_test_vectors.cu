@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_test_vectors.cu: files, hex and the test vectors
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -273,8 +274,10 @@ void test_device_vectors(const TestVectors *vectors, const unsigned char *patter
                 unsigned char *device_signa = NULL;
                 unsigned char signa[TEST_LAYOUT_MESSAGES * OBSIGNATIO_SIGNUM_BYTES];
                 int ready = (host_messages != NULL) &&
-                            (cudaMalloc((void **)&device_messages, (size_t)capacity) == cudaSuccess) &&
-                            (cudaMalloc((void **)&device_signa, sizeof(signa)) == cudaSuccess);
+                            (platform_device_room_taken((size_t)capacity, platform_place_g_program_owner, 1,
+                                                        (void **)&device_messages)) &&
+                            (platform_device_room_taken(sizeof(signa), platform_place_g_program_owner, 1,
+                                                        (void **)&device_signa));
                 if (ready)
                 {
                     EMBED_CALL(memor.set, MemoriaCfg, .dst = host_messages, .bytes = (size_t)capacity, .val = 0xFF);
@@ -283,19 +286,17 @@ void test_device_vectors(const TestVectors *vectors, const unsigned char *patter
                         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &host_messages[offset + (message * stride)],
                                    .src = pattern, .bytes = (size_t)one->length);
                     }
-                    ready = cudaMemcpy(device_messages, host_messages, (size_t)capacity, cudaMemcpyHostToDevice) ==
-                            cudaSuccess;
+                    ready = platform_device_crossed_into(device_messages, host_messages, (size_t)capacity);
                 }
                 for (unsigned int mode = 0u; mode < 3u; mode += 1u)
                 {
                     const unsigned char *const key = test_mode_key(test_modes[mode], vectors, context_key);
                     const unsigned char *const expected = test_mode_expected(test_modes[mode], one);
                     EMBED_CALL(memor.set, MemoriaCfg, .dst = signa, .bytes = sizeof(signa), .val = 0);
-                    const int ran =
-                        ready &&
-                        (test_many(&device_messages[offset], TEST_LAYOUT_MESSAGES, one->length, stride, key,
-                                   test_modes[mode], device_signa) == 0L) &&
-                        (cudaMemcpy(signa, device_signa, sizeof(signa), cudaMemcpyDeviceToHost) == cudaSuccess);
+                    const int ran = ready &&
+                                    (test_many(&device_messages[offset], TEST_LAYOUT_MESSAGES, one->length, stride, key,
+                                               test_modes[mode], device_signa) == 0L) &&
+                                    (platform_device_crossed_out(signa, device_signa, sizeof(signa)));
                     for (unsigned long long message = 0ull; message < TEST_LAYOUT_MESSAGES; message += 1ull)
                     {
                         test_count(
@@ -304,8 +305,8 @@ void test_device_vectors(const TestVectors *vectors, const unsigned char *patter
                                                .other = expected, .bytes = OBSIGNATIO_SIGNUM_BYTES) == 0));
                     }
                 }
-                cudaFree(device_signa);
-                cudaFree(device_messages);
+                platform_device_given(device_signa, platform_place_g_program_owner);
+                platform_device_given(device_messages, platform_place_g_program_owner);
                 platform_cell_released(host_messages, platform_place_g_program_owner);
             }
         }
@@ -320,14 +321,16 @@ void test_device_context(const TestVectors *vectors, const unsigned char *contex
     unsigned char *device_signum = NULL;
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     const int ran =
-        (cudaMalloc((void **)&device_context, (size_t)length + 1u) == cudaSuccess) &&
-        (cudaMalloc((void **)&device_signum, OBSIGNATIO_SIGNUM_BYTES) == cudaSuccess) &&
-        (cudaMemcpy(device_context, vectors->context, (size_t)length, cudaMemcpyHostToDevice) == cudaSuccess) &&
+        (platform_device_room_taken((size_t)length + 1u, platform_place_g_program_owner, 1,
+                                    (void **)&device_context)) &&
+        (platform_device_room_taken(OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
+                                    (void **)&device_signum)) &&
+        (platform_device_crossed_into(device_context, vectors->context, (size_t)length)) &&
         (test_many(device_context, 1ull, length, length, NULL, OBSIGNATIO_MODE_CONTEXT, device_signum) == 0L) &&
-        (cudaMemcpy(signum, device_signum, OBSIGNATIO_SIGNUM_BYTES, cudaMemcpyDeviceToHost) == cudaSuccess);
+        (platform_device_crossed_out(signum, device_signum, OBSIGNATIO_SIGNUM_BYTES));
     test_count(results, ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = signum, .other = context_key,
                                            .bytes = OBSIGNATIO_SIGNUM_BYTES) == 0));
-    cudaFree(device_signum);
-    cudaFree(device_context);
+    platform_device_given(device_signum, platform_place_g_program_owner);
+    platform_device_given(device_context, platform_place_g_program_owner);
 }
 #endif

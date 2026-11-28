@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera.h"
 
@@ -88,7 +89,10 @@ int program_main(int argc, char **argv)
     unsigned short *device_lanes = NULL;
     int ok = lanes != NULL;
     ok = ok && sim_job_submit(&results, "period_power", 0, NULL, voxels * sizeof(unsigned short));
-    ok = ok && sim_status_check(&results, cudaMalloc((void **)&device_lanes, voxels * sizeof(unsigned short)), "lanes");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_room_taken(voxels * sizeof(unsigned short),
+                                                            platform_place_g_program_owner, 1, (void **)&device_lanes),
+                                "lanes");
 
     VerbaLinea *const line = &results.line;
     mmgr_line_put(line, "  the period reading's power: a planted period ");
@@ -114,10 +118,10 @@ int program_main(int argc, char **argv)
                 unsigned long long clipped = 0ULL;
                 ok = sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
                 ok = ok && (clipped == 0ULL);
-                ok = ok && sim_status_check(
-                               &results,
-                               cudaMemcpy(lanes, device_lanes, voxels * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                               "lanes read");
+                ok = ok &&
+                     sim_status_check(
+                         &results, !platform_device_crossed_out(lanes, device_lanes, voxels * sizeof(unsigned short)),
+                         "lanes read");
                 PeriodMeasurement measurement;
                 ok = ok && power_read(&results, lanes, device_lanes, &scene, draws, band, &measurement);
                 if (ok)
@@ -160,7 +164,7 @@ int program_main(int argc, char **argv)
         }
     }
     sim_check(&results, ok, "every volume rendered and read");
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(lanes, (unsigned int)platform_place_g_program_owner);
     return sim_close(&results, "period power");
 }

@@ -4,8 +4,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "stack.h"
 
-#include <cuda_runtime.h>
-
+#include "../../platform/platform_device.h"
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -47,11 +46,11 @@ extern "C" int stack_upload(const char *path, unsigned long long extent[4], unsi
     unsigned short *const volume =
         (unsigned short *)platform_cell_taken((lanes + 1u) * sizeof(unsigned short), platform_place_g_program_owner, 0);
     *device_lanes = NULL;
-    const int ok =
-        (stack != NULL) && (volume != NULL) &&
-        (platform_file_read_items(volume, sizeof(unsigned short), lanes, stack) == lanes) &&
-        (cudaMalloc((void **)device_lanes, lanes * sizeof(unsigned short)) == cudaSuccess) &&
-        (cudaMemcpy(*device_lanes, volume, lanes * sizeof(unsigned short), cudaMemcpyHostToDevice) == cudaSuccess);
+    const int ok = (stack != NULL) && (volume != NULL) &&
+                   (platform_file_read_items(volume, sizeof(unsigned short), lanes, stack) == lanes) &&
+                   (platform_device_room_taken(lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                               (void **)(device_lanes))) &&
+                   (platform_device_crossed_into(*device_lanes, volume, lanes * sizeof(unsigned short)));
     if (stack != NULL)
     {
         platform_file_close(stack);

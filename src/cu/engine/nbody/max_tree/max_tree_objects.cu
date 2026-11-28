@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_objects.cu: roots, peaks, census, packing and retention
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -307,10 +308,10 @@ extern "C" unsigned long long max_tree_objects_bytes(size_t voxels, size_t bodie
     size_t max_bytes = 0u;
     cub::DoubleBuffer<unsigned int> no_keys(NULL, NULL);
     cub::DoubleBuffer<unsigned int> no_values(NULL, NULL);
-    const int sized = (cub::DeviceRadixSort::SortPairs(NULL, sort_bytes, no_keys, no_values, items) == cudaSuccess) &&
+    const int sized = (cub::DeviceRadixSort::SortPairs(NULL, sort_bytes, no_keys, no_values, items) == 0) &&
                       (cub::DeviceScan::InclusiveSum(NULL, scan_bytes, (const unsigned int *)NULL, (unsigned int *)NULL,
-                                                     items) == cudaSuccess) &&
-                      (cub::DeviceReduce::Max(NULL, max_bytes, (const int *)NULL, (int *)NULL, items) == cudaSuccess);
+                                                     items) == 0) &&
+                      (cub::DeviceReduce::Max(NULL, max_bytes, (const int *)NULL, (int *)NULL, items) == 0);
     if ((sized == 0) || (voxels == 0u))
     {
         return 0ULL;
@@ -362,7 +363,7 @@ void max_tree_stage(unsigned int stage, unsigned long long *mark)
     {
         return;
     }
-    (void)cudaDeviceSynchronize();
+    (void)platform_device_waited();
     const unsigned long long now = engine_clock_microseconds();
     s_max_tree_stage_us[stage] += now - *mark;
     *mark = now;

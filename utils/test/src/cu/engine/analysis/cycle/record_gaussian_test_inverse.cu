@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // record_gaussian_test_inverse.cu: values, words and the inverse
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "record_gaussian_test_internal.h"
 
@@ -99,20 +100,21 @@ int gaussian_inverse_run(const GaussianLoaded *loaded, const unsigned int *atoms
     const int host_ran = cycle_record_run_host(&host) == (long)lanes;
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    const int placed = (cudaMalloc((void **)&device_atoms, (size_t)lanes * 2u * sizeof(unsigned int)) == cudaSuccess) &&
-                       (cudaMalloc((void **)&device_record, out_bytes) == cudaSuccess) &&
-                       (cudaMemcpy(device_atoms, atoms, (size_t)lanes * 2u * sizeof(unsigned int),
-                                   cudaMemcpyHostToDevice) == cudaSuccess);
+    const int placed =
+        (platform_device_room_taken((size_t)lanes * 2u * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                    (void **)&device_atoms)) &&
+        (platform_device_room_taken(out_bytes, platform_place_g_program_owner, 1, (void **)&device_record)) &&
+        (platform_device_crossed_into(device_atoms, atoms, (size_t)lanes * 2u * sizeof(unsigned int)));
     int device_ran = 0;
     if (placed != 0)
     {
         const CycleRecordRunRequest run = {
             loaded->record, {device_atoms, NULL, NULL}, {lanes, 0ull, 0ull}, NULL, lanes, device_record, error};
         device_ran = (cycle_record_run(&run) == (long)lanes) &&
-                     (cudaMemcpy(device_out, device_record, out_bytes, cudaMemcpyDeviceToHost) == cudaSuccess);
+                     (platform_device_crossed_out(device_out, device_record, out_bytes));
     }
-    cudaFree(device_atoms);
-    cudaFree(device_record);
+    platform_device_given(device_atoms, platform_place_g_program_owner);
+    platform_device_given(device_record, platform_place_g_program_owner);
     if ((placed == 0) || (host_ran != device_ran))
     {
         return -1;

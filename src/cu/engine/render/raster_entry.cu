@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_entry.cu: the device entry points
 #include "../../../../includes/platform/platform.h"
+#include "../../../../includes/platform/platform_device.h"
 #include "../runtime/daemon/tessera_job.h"
 #include "raster_cuda_internal.h"
 
@@ -58,7 +59,7 @@ static int raster_cells_taken(TesseraJobCells *list, size_t cells, unsigned int 
         // Explicit cast takes a count of blocks below 4096
         raster_identity_kernel<<<(unsigned int)((needed < 4096ULL) ? needed : 4096ULL), 256u>>>(
             taken->staging, (unsigned long long)cells, identity);
-        ok = cudaGetLastError() == cudaSuccess;
+        ok = platform_device_waited();
     }
     return ok;
 }
@@ -82,7 +83,7 @@ static int raster_cells_narrowed(const unsigned int *staging, size_t cells, unsi
 extern "C" int orior_volume_device_available(void)
 {
     int devices = 0;
-    if ((cudaGetDeviceCount(&devices) != cudaSuccess) || (devices < 1))
+    if ((!platform_device_counted(&devices)) || (devices < 1))
     {
         return 0;
     }
@@ -162,7 +163,7 @@ extern "C" int orior_volume_device(uint8_t *voxels, const OriorVolumeConfig *con
                                            (unsigned long long)corpus_len, taken.needle, (unsigned long long)needle_len,
                                            taken.probes, (unsigned long long)probe_count, taken.occurrences,
                                            (unsigned long long)corpus_len);
-        ok = (cudaDeviceSynchronize() == cudaSuccess) && tessera_job_crossed_out(&error, taken.error, sizeof(int));
+        ok = (platform_device_waited()) && tessera_job_crossed_out(&error, taken.error, sizeof(int));
     }
     // The layout errored on this configuration, exactly as the host returns 0 without writing a volume
     ok = ok && (error == 0) && raster_cells_narrowed(taken.staging, cells, identity, voxels);
@@ -239,7 +240,7 @@ extern "C" int orior_raster_device(uint8_t *pixels, const OriorRasterConfig *con
                                                taken.needle, (unsigned long long)needle_len, taken.probes,
                                                (unsigned long long)probe_count, taken.occurrences,
                                                (unsigned long long)corpus_len);
-        ok = cudaDeviceSynchronize() == cudaSuccess;
+        ok = platform_device_waited();
     }
     ok = ok && raster_cells_narrowed(taken.staging, cells, identity, pixels);
     tessera_job_cells_given(&list);

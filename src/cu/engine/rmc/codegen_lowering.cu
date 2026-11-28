@@ -3,6 +3,7 @@
 // codegen_lowering.cu: device memory, and the lowering of a program's steps to machine instructions on the
 // device
 #include "../../../../includes/file_defs/krs/ruleset_reader.h"
+#include "../../../../includes/platform/platform_device.h"
 #include "codegen_device_internal.h"
 
 #if (defined(__CUDACC__))
@@ -40,7 +41,7 @@ unsigned int codegen_device_blocks(unsigned long long count)
 // a kernel's launch taken; the memory unusable where the device errored on it
 void codegen_device_launched(DeviceArena *memory)
 {
-    memory->ok = (memory->ok != 0) && (cudaGetLastError() == cudaSuccess);
+    memory->ok = (memory->ok != 0) && (platform_device_waited());
 }
 
 // the assembly printer, arranged by the device from what a build kept of it, into `text_layout`. The caller gives it

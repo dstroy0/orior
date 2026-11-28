@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_run.cu: the sweep, the run and the job
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_device_internal.h"
@@ -62,14 +63,13 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
     if (gate->type != QASM_GATE_PERMUTE)
     {
         qasm_gate_records(gate, records);
-        if (!QASM_STATUS_CHECK(cudaMemcpy(gate_records, records, record_bytes, cudaMemcpyHostToDevice), gate_records,
-                               error))
+        if (!QASM_STATUS_CHECK(!platform_device_crossed_into(gate_records, records, record_bytes), gate_records, error))
         {
             return 0;
         }
     }
     qasm_index_kernel<<<qasm_blocks(lanes), QASM_BLOCK>>>(*gate, lanes, members, space->index);
-    if (!QASM_STATUS_CHECK(cudaGetLastError(), space->index, error))
+    if (!QASM_STATUS_CHECK(!platform_device_waited(), space->index, error))
     {
         return 0;
     }
@@ -97,7 +97,7 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
     qasm_repack_kernel<<<qasm_blocks(lanes), QASM_BLOCK>>>(
         space->out, out_limbs, program->out_offset[0], program->out_bits[0], program->out_offset[1],
         program->out_bits[1], lanes, (long long *)space->state, space->overflow);
-    return QASM_STATUS_CHECK(cudaGetLastError(), space->out, error);
+    return QASM_STATUS_CHECK(!platform_device_waited(), space->out, error);
 }
 
 // the probabilities swept, read to the host in chunks, and tallied
@@ -152,8 +152,8 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
     for (unsigned long long first = 0ull; ok && (first < lanes); first += chunk)
     {
         const unsigned long long count = ((lanes - first) < chunk) ? (lanes - first) : chunk;
-        ok = QASM_STATUS_CHECK(cudaMemcpy(staging, &space->out[first * limbs],
-                                          (size_t)(count * limbs * sizeof(unsigned int)), cudaMemcpyDeviceToHost),
+        ok = QASM_STATUS_CHECK(!platform_device_crossed_out(staging, &space->out[first * limbs],
+                                                            (size_t)(count * limbs * sizeof(unsigned int))),
                                staging, error);
         if (ok)
         {
@@ -199,8 +199,8 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     if (ok && (on_host == 0))
     {
         unsigned int overflow = 1u;
-        ok = QASM_STATUS_CHECK(cudaDeviceSynchronize(), space.state, error) &&
-             QASM_STATUS_CHECK(cudaMemcpy(&overflow, space.overflow, sizeof(overflow), cudaMemcpyDeviceToHost),
+        ok = QASM_STATUS_CHECK(!platform_device_waited(), space.state, error) &&
+             QASM_STATUS_CHECK(!platform_device_crossed_out(&overflow, space.overflow, sizeof(overflow)),
                                space.overflow, error) &&
              QASM_CHECK(overflow == 0u, space.overflow, error, ENGINE_ERROR_LOGIC);
     }
@@ -213,7 +213,7 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
         }
         else
         {
-            ok = QASM_STATUS_CHECK(cudaMemcpy(request->state_out, space.state, bytes, cudaMemcpyDeviceToHost),
+            ok = QASM_STATUS_CHECK(!platform_device_crossed_out(request->state_out, space.state, bytes),
                                    request->state_out, error);
         }
     }

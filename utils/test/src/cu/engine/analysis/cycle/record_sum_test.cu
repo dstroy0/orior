@@ -22,8 +22,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -270,13 +269,14 @@ static void sum_program(SumResults *results)
                                        NULL,          &loaded.error};
     CycleRecordRunRequest sweep = run;
     int ok = (out != NULL) && (device_sums != NULL) && (host_sums != NULL) &&
-             (cudaMalloc((void **)&device_shared, sizeof(shared)) == cudaSuccess) &&
-             (cudaMalloc((void **)&device_out, words * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMemcpy(device_shared, shared, sizeof(shared), cudaMemcpyHostToDevice) == cudaSuccess);
+             (platform_device_room_taken(sizeof(shared), platform_place_g_program_owner, 1, (void **)&device_shared)) &&
+             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&device_out)) &&
+             (platform_device_crossed_into(device_shared, shared, sizeof(shared)));
     sweep.device_in[0] = device_shared;
     sweep.device_out = device_out;
     ok = ok && (cycle_record_run(&sweep) != CYCLE_ERROR) &&
-         (cudaMemcpy(out, device_out, words * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+         (platform_device_crossed_out(out, device_out, words * sizeof(unsigned int)));
     sum_check(results, ok, "the lane program sweeps 2^22 lanes on the device");
     const char *const names[SUM_TEST_OUTPUTS] = {"l", "-l", "l^2", "-l^2"};
     const unsigned int output_steps[SUM_TEST_OUTPUTS] = {0u, 2u, 3u, 4u};
@@ -321,8 +321,8 @@ static void sum_program(SumResults *results)
             sum_check(results, closed, what);
         }
     }
-    cudaFree(device_shared);
-    cudaFree(device_out);
+    platform_device_given(device_shared, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(out, platform_place_g_program_owner);
     platform_cell_released(device_sums, platform_place_g_program_owner);
     platform_cell_released(host_sums, platform_place_g_program_owner);
@@ -341,7 +341,8 @@ static void sum_records(SumResults *results)
         (size_t)SUM_TEST_RECORDS * SUM_TEST_SUM_LIMBS * sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *device_records = NULL;
     int ok = (records != NULL) && (device_sums != NULL) && (host_sums != NULL) &&
-             (cudaMalloc((void **)&device_records, words * sizeof(unsigned int)) == cudaSuccess);
+             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&device_records));
     sum_check(results, ok, "the random records are allocated on the host and the device");
     const unsigned int offsets[SUM_TEST_FIELDS] = {0u, 5u, 30u, 32u, 7u, 0u};
     const unsigned int bits[SUM_TEST_FIELDS] = {1u, 31u, 34u, 32u, 200u, 32u * SUM_TEST_RECORD_LIMBS};
@@ -366,8 +367,7 @@ static void sum_records(SumResults *results)
                     record[at / 32u] = (record[at / 32u] & ~(1u << (at % 32u))) | ((set ? 1u : 0u) << (at % 32u));
                 }
             }
-            ok = ok && (cudaMemcpy(device_records, records, words * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-                        cudaSuccess);
+            ok = ok && (platform_device_crossed_into(device_records, records, words * sizeof(unsigned int)));
             for (unsigned int g = 0u; (ok != 0) && (g < SUM_TEST_GROUPS); g += 1u)
             {
                 EngineError error;
@@ -412,7 +412,7 @@ static void sum_records(SumResults *results)
                   (device != 0) ? "the device refuses a run past 2^32 records"
                                 : "the host refuses a run past 2^32 records");
     }
-    cudaFree(device_records);
+    platform_device_given(device_records, platform_place_g_program_owner);
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(device_sums, platform_place_g_program_owner);
     platform_cell_released(host_sums, platform_place_g_program_owner);

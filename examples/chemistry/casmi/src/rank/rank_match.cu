@@ -5,8 +5,7 @@
 // ordered after the others by the record machine's sum and sort, and only those lanes' numbers and records brought back
 #include "rank_internal.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define RANK_MATCH_THREADS 256u
@@ -66,21 +65,21 @@ int rank_match_open(RankMatchDevice *device, const unsigned int *envelope, size_
     EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
     const size_t bytes = envelope_limbs * sizeof(unsigned int);
     return rank_device_room((void **)&device->envelope, &device->envelope_room, bytes) &&
-           (cudaMemcpy(device->envelope, envelope, bytes, cudaMemcpyHostToDevice) == cudaSuccess);
+           (platform_device_crossed_into(device->envelope, envelope, bytes));
 }
 
 void rank_match_close(RankMatchDevice *device)
 {
-    cudaFree(device->envelope);
-    cudaFree(device->query);
-    cudaFree(device->reference);
-    cudaFree(device->lane_first);
-    cudaFree(device->atom_first);
-    cudaFree(device->peaks);
-    cudaFree(device->index);
-    cudaFree(device->out);
-    cudaFree(device->order);
-    cudaFree(device->matched);
+    platform_device_given(device->envelope, platform_place_g_program_owner);
+    platform_device_given(device->query, platform_place_g_program_owner);
+    platform_device_given(device->reference, platform_place_g_program_owner);
+    platform_device_given(device->lane_first, platform_place_g_program_owner);
+    platform_device_given(device->atom_first, platform_place_g_program_owner);
+    platform_device_given(device->peaks, platform_place_g_program_owner);
+    platform_device_given(device->index, platform_place_g_program_owner);
+    platform_device_given(device->out, platform_place_g_program_owner);
+    platform_device_given(device->order, platform_place_g_program_owner);
+    platform_device_given(device->matched, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
 }
 
@@ -88,7 +87,7 @@ int rank_match_query(RankMatchDevice *device, const unsigned int *atoms, size_t 
 {
     const size_t bytes = limbs * sizeof(unsigned int);
     return rank_device_room((void **)&device->query, &device->query_room, bytes + 4u) &&
-           (cudaMemcpy(device->query, atoms, bytes, cudaMemcpyHostToDevice) == cudaSuccess);
+           (platform_device_crossed_into(device->query, atoms, bytes));
 }
 
 int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMatchChunk *chunk,
@@ -101,22 +100,21 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
     const unsigned long long lanes = chunk->lanes;
     const size_t reference_bytes = (size_t)(chunk->reference_peaks * machine->limbs[1]) * sizeof(unsigned int);
     const size_t spectra = chunk->spectra;
-    int ok = rank_device_room((void **)&device->reference, &device->reference_room, reference_bytes + 4u) &&
-             rank_device_room((void **)&device->lane_first, &device->lane_first_room,
-                             (spectra + 1u) * sizeof(unsigned long long)) &&
-             rank_device_room((void **)&device->atom_first, &device->atom_first_room, spectra * sizeof(unsigned int)) &&
-             rank_device_room((void **)&device->peaks, &device->peaks_room, spectra * sizeof(unsigned int)) &&
-             rank_device_room((void **)&device->index, &device->index_room, (size_t)(3ull * lanes) * sizeof(unsigned int)) &&
-             rank_device_room((void **)&device->out, &device->out_room, (size_t)(lanes * out_limbs) * sizeof(unsigned int)) &&
-             rank_device_room((void **)&device->order, &device->order_room, (size_t)lanes * sizeof(unsigned int)) &&
-             (cudaMemcpy(device->reference, chunk->reference_atoms, reference_bytes, cudaMemcpyHostToDevice) ==
-              cudaSuccess) &&
-             (cudaMemcpy(device->lane_first, chunk->lane_first, (spectra + 1u) * sizeof(unsigned long long),
-                         cudaMemcpyHostToDevice) == cudaSuccess) &&
-             (cudaMemcpy(device->atom_first, chunk->atom_first, spectra * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-              cudaSuccess) &&
-             (cudaMemcpy(device->peaks, chunk->peaks, spectra * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-              cudaSuccess);
+    int ok =
+        rank_device_room((void **)&device->reference, &device->reference_room, reference_bytes + 4u) &&
+        rank_device_room((void **)&device->lane_first, &device->lane_first_room,
+                         (spectra + 1u) * sizeof(unsigned long long)) &&
+        rank_device_room((void **)&device->atom_first, &device->atom_first_room, spectra * sizeof(unsigned int)) &&
+        rank_device_room((void **)&device->peaks, &device->peaks_room, spectra * sizeof(unsigned int)) &&
+        rank_device_room((void **)&device->index, &device->index_room, (size_t)(3ull * lanes) * sizeof(unsigned int)) &&
+        rank_device_room((void **)&device->out, &device->out_room,
+                         (size_t)(lanes * out_limbs) * sizeof(unsigned int)) &&
+        rank_device_room((void **)&device->order, &device->order_room, (size_t)lanes * sizeof(unsigned int)) &&
+        (platform_device_crossed_into(device->reference, chunk->reference_atoms, reference_bytes)) &&
+        (platform_device_crossed_into(device->lane_first, chunk->lane_first,
+                                      (spectra + 1u) * sizeof(unsigned long long))) &&
+        (platform_device_crossed_into(device->atom_first, chunk->atom_first, spectra * sizeof(unsigned int))) &&
+        (platform_device_crossed_into(device->peaks, chunk->peaks, spectra * sizeof(unsigned int)));
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const unsigned long long started = engine_clock_microseconds();
@@ -125,7 +123,7 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
         rank_match_index_kernel<<<rank_match_blocks(lanes), RANK_MATCH_THREADS>>>(
             device->lane_first, device->atom_first, device->peaks, (unsigned int)spectra, lanes, chunk->mode,
             device->index);
-        ok = cudaGetLastError() == cudaSuccess;
+        ok = platform_device_waited();
     }
     if (ok)
     {
@@ -163,11 +161,10 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
         {
             rank_match_gather_kernel<<<rank_match_blocks(retained * out_limbs), RANK_MATCH_THREADS>>>(
                 device->out, out_limbs, tail, retained, device->matched);
-            ok = (cudaGetLastError() == cudaSuccess) &&
-                 (cudaMemcpy(*matched_lanes, tail, (size_t)retained * sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-                  cudaSuccess) &&
-                 (cudaMemcpy(*matched_records, device->matched, (size_t)(retained * out_limbs) * sizeof(unsigned int),
-                             cudaMemcpyDeviceToHost) == cudaSuccess);
+            ok = (platform_device_waited()) &&
+                 (platform_device_crossed_out(*matched_lanes, tail, (size_t)retained * sizeof(unsigned int))) &&
+                 (platform_device_crossed_out(*matched_records, device->matched,
+                                              (size_t)(retained * out_limbs) * sizeof(unsigned int)));
         }
     }
     *microseconds += engine_clock_microseconds() - started;

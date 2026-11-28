@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega_engine.cu: the engine
+#include "../../../../../../includes/platform/platform_device.h"
 #include "chaitin_omega_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -78,8 +79,8 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         sim_check(results, 0, "engine: the device stores the counts and the round's totals");
     }
     ok = ok && sim_status_check(results,
-                                cudaMemcpy(buffers[OMEGA_BUFFER_COUNTS].data, counts->count, sizeof(counts->count),
-                                           cudaMemcpyHostToDevice),
+                                !platform_device_crossed_into(buffers[OMEGA_BUFFER_COUNTS].data, counts->count,
+                                                              sizeof(counts->count)),
                                 "engine: counts");
     OmegaRoundTotals *const totals = OMEGA_BUFFER(buffers, OMEGA_BUFFER_TOTALS, OmegaRoundTotals);
     size_t next_job = 0u;
@@ -125,13 +126,14 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         unsigned long long *const device_out_sizes = OMEGA_BUFFER(buffers, OMEGA_BUFFER_OUT_SIZES, unsigned long long);
         unsigned long long *const out_bases = OMEGA_BUFFER(buffers, OMEGA_BUFFER_OUT_BASES, unsigned long long);
         // the terms that step this round and the widths of their records
-        ok = sim_status_check(results, cudaMemset(totals, 0, sizeof(OmegaRoundTotals)), "engine: totals");
+        ok = sim_status_check(results, !platform_device_filled(totals, (unsigned char)(0), sizeof(OmegaRoundTotals)),
+                              "engine: totals");
         omega_pool_survey<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
             terms, extent.live, tokens, OMEGA_BUFFER(buffers, OMEGA_BUFFER_FRAMES, unsigned char), device_out_sizes,
             totals);
         OmegaRoundTotals found;
-        ok = ok && sim_status_check(results, cudaGetLastError(), "engine: survey") &&
-             sim_status_check(results, cudaMemcpy(&found, totals, sizeof(found), cudaMemcpyDeviceToHost),
+        ok = ok && sim_status_check(results, !platform_device_waited(), "engine: survey") &&
+             sim_status_check(results, !platform_device_crossed_out(&found, totals, sizeof(found)),
                               "engine: survey read");
         unsigned long long out_total = 0ULL;
         ok = ok && omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], device_out_sizes, out_bases, extent.live,
@@ -234,7 +236,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             // the reduct sizes of the live terms, in a cell of the temporary tier at their count
             unsigned long long *const out_sizes =
                 (unsigned long long *)omega_taken(extent.live, sizeof(unsigned long long), 1);
-            ok = sim_status_check(results, cudaMemcpy(out_sizes, device_out_sizes, live_bytes, cudaMemcpyDeviceToHost),
+            ok = sim_status_check(results, !platform_device_crossed_out(out_sizes, device_out_sizes, live_bytes),
                                   "engine: reduct sizes");
             size_t largest = 0u;
             for (size_t at = 1u; at < (size_t)extent.live; at += 1u)
@@ -250,15 +252,14 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             }
             const int grew = OMEGA_GREW;
             const unsigned long long none = 0ULL;
-            ok =
-                ok &&
-                sim_status_check(results, cudaMemcpy(&terms[largest].fate, &grew, sizeof(grew), cudaMemcpyHostToDevice),
-                                 "engine: park") &&
-                sim_status_check(results,
-                                 cudaMemcpy(&device_out_sizes[largest], &none, sizeof(none), cudaMemcpyHostToDevice),
-                                 "engine: park") &&
-                omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], device_out_sizes, out_bases, extent.live,
-                                  &out_total);
+            ok = ok &&
+                 sim_status_check(results, !platform_device_crossed_into(&terms[largest].fate, &grew, sizeof(grew)),
+                                  "engine: park") &&
+                 sim_status_check(results,
+                                  !platform_device_crossed_into(&device_out_sizes[largest], &none, sizeof(none)),
+                                  "engine: park") &&
+                 omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], device_out_sizes, out_bases, extent.live,
+                                   &out_total);
             report->parked += (ok != 0) ? 1ULL : 0ULL;
         }
         if ((ok != 0) && (extent.tokens > OMEGA_ENGINE_INDEX_MAX))
@@ -282,7 +283,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             omega_pool_place<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
                 terms, extent.live, tokens, out_bases, OMEGA_BUFFER(buffers, OMEGA_BUFFER_FRAMES, unsigned char),
                 OMEGA_BUFFER(buffers, OMEGA_BUFFER_INNER_FRAMES, unsigned char), widths, plans, index);
-            ok = sim_status_check(results, cudaGetLastError(), "engine: pack and arrange");
+            ok = sim_status_check(results, !platform_device_waited(), "engine: pack and arrange");
             // the sweeps: every token of the pool is member 0, and each sweep's plans member 1 from its first lane
             for (unsigned long long first = 0ULL; (ok != 0) && (first < out_total); first += OMEGA_ENGINE_SWEEP)
             {
@@ -303,14 +304,13 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                 }
                 omega_pool_unpack<<<omega_pool_grid(lanes), OMEGA_POOL_BLOCK>>>(
                     out, lanes, out_limbs, program->out_offset, program->out_bits, &reducts[first], totals);
-                ok = sim_status_check(results, cudaGetLastError(), "engine: reducts");
+                ok = sim_status_check(results, !platform_device_waited(), "engine: reducts");
                 report->sweeps += 1ULL;
                 report->records += lanes;
             }
             unsigned int unread = 0u;
-            ok = ok &&
-                 sim_status_check(results, cudaMemcpy(&unread, &totals->unread, sizeof(unread), cudaMemcpyDeviceToHost),
-                                  "engine: reducts read");
+            ok = ok && sim_status_check(results, !platform_device_crossed_out(&unread, &totals->unread, sizeof(unread)),
+                                        "engine: reducts read");
             if ((ok != 0) && (unread != 0u))
             {
                 sim_check(results, 0, "engine: every reduct token is read back whole");
@@ -320,7 +320,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                 terms, extent.live, reducts, out_bases, OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED, OmegaToken),
                 OMEGA_BUFFER(buffers, OMEGA_BUFFER_ENDS, unsigned long long),
                 OMEGA_BUFFER(buffers, OMEGA_BUFFER_REDUCT_ENDS, unsigned long long));
-            ok = ok && sim_status_check(results, cudaGetLastError(), "engine: watch");
+            ok = ok && sim_status_check(results, !platform_device_waited(), "engine: watch");
         }
         if (ok == 0)
         {
@@ -331,16 +331,16 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         omega_pool_settled<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
             terms, extent.live, OMEGA_BUFFER(buffers, OMEGA_BUFFER_SETTLED, OmegaSettled), totals);
         unsigned long long settled_count = 0ULL;
-        ok = sim_status_check(results, cudaGetLastError(), "engine: settled") &&
-             sim_status_check(
-                 results, cudaMemcpy(&settled_count, &totals->settled, sizeof(settled_count), cudaMemcpyDeviceToHost),
-                 "engine: settled count");
+        ok = sim_status_check(results, !platform_device_waited(), "engine: settled") &&
+             sim_status_check(results,
+                              !platform_device_crossed_out(&settled_count, &totals->settled, sizeof(settled_count)),
+                              "engine: settled count");
         // the round's settled terms, in a cell of the temporary tier at their count
         OmegaSettled *const settled = (OmegaSettled *)omega_taken(ok ? settled_count : 0ULL, sizeof(OmegaSettled), 1);
         ok = ok && ((settled_count == 0ULL) ||
                     sim_status_check(results,
-                                     cudaMemcpy(settled, buffers[OMEGA_BUFFER_SETTLED].data,
-                                                (size_t)settled_count * sizeof(OmegaSettled), cudaMemcpyDeviceToHost),
+                                     !platform_device_crossed_out(settled, buffers[OMEGA_BUFFER_SETTLED].data,
+                                                                  (size_t)settled_count * sizeof(OmegaSettled)),
                                      "engine: settled read"));
         for (size_t at = 0u; (ok != 0) && (at < (size_t)settled_count); at += 1u)
         {
@@ -372,7 +372,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         omega_pool_retained_sizes<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
             terms, extent.live, places, token_sizes, stored_sizes, end_sizes);
         OmegaPoolExtent retained_extent = {0ULL, 0ULL, 0ULL, 0ULL};
-        ok = ok && sim_status_check(results, cudaGetLastError(), "engine: retained sizes") &&
+        ok = ok && sim_status_check(results, !platform_device_waited(), "engine: retained sizes") &&
              omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], places, place_bases, extent.live,
                                &retained_extent.live) &&
              omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], token_sizes, token_bases, extent.live,
@@ -395,8 +395,8 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_TOKENS, OmegaToken),
             OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_STORED, OmegaToken),
             OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_ENDS, unsigned long long));
-        ok = sim_status_check(results, cudaGetLastError(), "engine: retain") &&
-             sim_status_check(results, cudaDeviceSynchronize(), "engine: retain");
+        ok = sim_status_check(results, !platform_device_waited(), "engine: retain") &&
+             sim_status_check(results, !platform_device_waited(), "engine: retain");
         omega_buffer_swap(&buffers[OMEGA_BUFFER_TERMS], &buffers[OMEGA_BUFFER_RETAINED_TERMS]);
         omega_buffer_swap(&buffers[OMEGA_BUFFER_TOKENS], &buffers[OMEGA_BUFFER_RETAINED_TOKENS]);
         omega_buffer_swap(&buffers[OMEGA_BUFFER_STORED], &buffers[OMEGA_BUFFER_RETAINED_STORED]);

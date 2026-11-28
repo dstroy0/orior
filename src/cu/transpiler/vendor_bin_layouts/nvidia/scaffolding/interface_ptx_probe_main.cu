@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_ptx_probe_main.cu: the probe's main: each probe run on the device given, and its findings printed
+#include "../../../../../../includes/platform/platform_device.h"
 #include "interface_ptx_probe_internal.h"
 
 int program_main(int count, char **arguments)
 {
     const char *const question = (count > 1) ? arguments[1] : "";
-    int device = 0;
-    cudaDeviceProp properties;
-    if ((cudaGetDevice(&device) != cudaSuccess) || (cudaGetDeviceProperties(&properties, device) != cudaSuccess))
+    PlatformDeviceFacts facts;
+    if (!platform_device_facts_read(&facts))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -18,8 +18,8 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    const int major = properties.major;
-    const int minor = properties.minor;
+    const int major = (int)facts.major;
+    const int minor = (int)facts.minor;
     char header[PROBE_HEADER_BYTES];
     const size_t header_length = probe_header(major, minor, header, sizeof(header));
     ProbeWriter writer = {ptx_target().ruleset(1), 0, PROBE_TEMPORARIES, PROBE_WIDES, PROBE_PREDICATES};
@@ -65,7 +65,7 @@ int program_main(int count, char **arguments)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "clocks",
                    .ci = EMBED_FALSE))
     {
-        return probe_clocks(device);
+        return probe_clocks(0);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "alive",
                    .ci = EMBED_FALSE))

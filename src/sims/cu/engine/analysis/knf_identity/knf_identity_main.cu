@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // knf_identity_main.cu: departure, controls and main
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "knf_identity_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -212,10 +213,9 @@ static void knf_controls(SimResults *results, unsigned short *device_lanes, unsi
         knf_camera(&camera, sim_draw(KNF_KEY ^ KNF_CONTROL_PURPOSE, control), 0ULL);
         unsigned long long clipped = 0ULL;
         int ok = sim_render(results, &scene, &camera, device_lanes, NULL, NULL, &clipped) && (clipped == 0ULL);
-        ok = ok &&
-             sim_status_check(
-                 results, cudaMemcpy(lanes, device_lanes, lanes_count * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                 "control lanes read");
+        ok = ok && sim_status_check(
+                       results, !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
+                       "control lanes read");
         ok = ok && knf_project(results, lanes, record);
         if (ok == 0)
         {
@@ -298,8 +298,10 @@ int program_main(int count, char **arguments)
     ok = ok && sim_job_submit(&results, "knf_identity", count, arguments,
                               (4ULL * lanes_count * sizeof(unsigned short)) +
                                   ((history_words + cloud_words + 1ULL) * sizeof(unsigned long long)));
-    ok = ok &&
-         sim_status_check(&results, cudaMalloc((void **)&device_lanes, lanes_count * sizeof(unsigned short)), "lanes");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_room_taken(lanes_count * sizeof(unsigned short),
+                                                            platform_place_g_program_owner, 1, (void **)&device_lanes),
+                                "lanes");
 
     VerbaLinea *const line = &results.line;
     mmgr_line_put(line,
@@ -314,10 +316,9 @@ int program_main(int count, char **arguments)
 
     unsigned long long clipped = 0ULL;
     ok = ok && sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
-    ok = ok &&
-         sim_status_check(&results,
-                          cudaMemcpy(lanes, device_lanes, lanes_count * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                          "lanes read");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
+                                "lanes read");
     ok = ok && (clipped == 0ULL);
     sim_check(&results, ok, "the lattice renders, no lane clipped");
     KnfBox box[KNF_BODIES];
@@ -341,10 +342,9 @@ int program_main(int count, char **arguments)
     SimScene empty;
     knf_scene(&empty, body, 0);
     ok = ok && sim_render(&results, &empty, &camera, device_lanes, NULL, NULL, &clipped);
-    ok = ok &&
-         sim_status_check(&results,
-                          cudaMemcpy(lanes, device_lanes, lanes_count * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-                          "empty lanes read");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_crossed_out(lanes, device_lanes, lanes_count * sizeof(unsigned short)),
+                                "empty lanes read");
     ok = ok && (clipped == 0ULL) && knf_project(&results, lanes, &record);
     sim_check(&results, ok, "the same scene with no bodies renders and projects");
     if (ok)
@@ -353,7 +353,7 @@ int program_main(int count, char **arguments)
         knf_controls(&results, device_lanes, lanes, &record, map, cells);
     }
 
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(moved_record.centerd, platform_place_g_program_owner);
     platform_cell_released(moved_record.cloud, platform_place_g_program_owner);
     platform_cell_released(moved_record.history, platform_place_g_program_owner);

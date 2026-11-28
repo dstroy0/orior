@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // period_record.cu: the agreement and the null on the record machine
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "period_internal.h"
 
@@ -439,7 +440,7 @@ static int period_record_open(const PeriodRequest *request, PeriodLattice *latti
         // Explicit cast takes a count of blocks below 4096
         const unsigned int blocks = (unsigned int)((needed < 4096ULL) ? needed : 4096ULL);
         period_record_widen_kernel<<<blocks, PERIOD_THREADS>>>(request->device_lanes, *voxels, resident->lanes);
-        ok = PERIOD_STATUS_CHECK(cudaGetLastError(), resident->lanes, error);
+        ok = PERIOD_STATUS_CHECK(!platform_device_waited(), resident->lanes, error);
     }
     return ok;
 }
@@ -490,7 +491,7 @@ extern "C" long period_record_read(const PeriodRequest *request)
         // the block count has a bound below the block limit of the record machine, far below `2^31`
         const unsigned int blocks = (unsigned int)((needed < 4096ULL) ? needed : 4096ULL);
         period_histogram_kernel<<<blocks, PERIOD_THREADS>>>(request->device_lanes, voxels, resident->histogram);
-        ok = PERIOD_STATUS_CHECK(cudaGetLastError(), resident->histogram, error) &&
+        ok = PERIOD_STATUS_CHECK(!platform_device_waited(), resident->histogram, error) &&
              PERIOD_CHECK(tessera_job_crossed_out(histogram, resident->histogram, PERIOD_VALUES * sizeof(unsigned int)),
                           histogram, error, ENGINE_ERROR_RESOURCE);
     }

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_record_launch.cu: the resident program, the launch, the check against the interpreter, the latch
+#include "../../../../../includes/platform/platform_device.h"
 #include "cycle_record_internal.h"
 
 #include "../../engine_note.h"
@@ -88,7 +89,7 @@ static int cycle_record_resident(const CycleRecord *record, CycleCompiledLaunch 
         ok = ok && CYCLE_STATUS_CHECK(cudaLaunchKernel((const void *)record->kernel, dim3(blocks), dim3(threads),
                                                        arguments, (size_t)register_bytes, 0),
                                       program.out, error);
-        ok = ok && CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), program.out, error);
+        ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), program.out, error);
         unsigned int error_count = 0u;
         ok = ok && CYCLE_CHECK(tessera_job_crossed_out(&error_count, record->device_error, sizeof(unsigned int)) &&
                                    tessera_job_crossed_out(block, device_block, sizeof(EngineProgramBlock)),
@@ -157,9 +158,9 @@ static int cycle_record_launch(const CycleRecord *record, const CycleRecordLaunc
         cycle_record_kernel<ENGINE_RECORD_LIMBS_MAX, 0u><<<blocks, CYCLE_BLOCK>>>(launch);
     }
     // the call reads and resets the own error of the launch, whichever way it launched
-    const cudaError_t launched = cudaGetLastError();
+    const int launched = (platform_device_waited() ? 0 : 1);
     ok = ok && CYCLE_STATUS_CHECK(launched, launch.out, error);
-    ok = ok && CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), launch.out, error);
+    ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), launch.out, error);
     if ((ok != 0) && (nanoseconds != NULL))
     {
         // the clock is monotonic, and so its span is never negative
@@ -289,9 +290,9 @@ extern "C" long cycle_record_run(const CycleRecordRunRequest *request)
     const int report = cycle_environment_set("CYCLE_RECORD_REPORT");
     const int check = (compiled != 0) && (cycle_environment_set("CYCLE_RECORD_CHECK") != 0);
     unsigned int error_count = 1u;
-    size_t stack = 0u;
+    PlatformDeviceFacts facts;
     unsigned long long nanoseconds = 0ULL;
-    int ok = CYCLE_STATUS_CHECK(cudaDeviceGetLimit(&stack, cudaLimitStackSize), &stack, error) &&
+    int ok = CYCLE_STATUS_CHECK(!platform_device_facts_read(&facts), &facts, error) &&
              CYCLE_CHECK(tessera_job_cleared(record->device_error, sizeof(unsigned int)), record->device_error, error,
                          ENGINE_ERROR_RESOURCE);
     ok = ok && cycle_record_launch(record, launch, blocks, compiled, (report != 0) ? &nanoseconds : NULL, error);
@@ -323,7 +324,7 @@ extern "C" long cycle_record_run(const CycleRecordRunRequest *request)
         engine_note_written(&note);
     }
     // the reservation of the frame goes back whether the sweep succeeded or not
-    const int returned = cycle_stack_return(stack, request->device_out, error);
+    const int returned = cycle_stack_return((size_t)facts.stack_bytes, request->device_out, error);
     ok = ok && returned &&
          CYCLE_CHECK(tessera_job_crossed_out(&error_count, record->device_error, sizeof(unsigned int)),
                      record->device_error, error, ENGINE_ERROR_RESOURCE) &&
@@ -400,8 +401,8 @@ extern "C" long cycle_record_latch(const CycleRecordLatchRequest *request)
         cycle_latch_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, request->count, request->out_limbs,
                                                     request->offset, request->bits, device_first);
     }
-    ok = ok && CYCLE_STATUS_CHECK(cudaGetLastError(), device_first, error) &&
-         CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), device_first, error) &&
+    ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), device_first, error) &&
+         CYCLE_STATUS_CHECK(!platform_device_waited(), device_first, error) &&
          CYCLE_CHECK(tessera_job_crossed_out(&first, device_first, sizeof(first)), device_first, error,
                      ENGINE_ERROR_RESOURCE);
     tessera_job_given(cell, CYCLE_LAUNCH_PLACE);
@@ -539,8 +540,8 @@ extern "C" long cycle_record_sum(const CycleRecordSumRequest *request)
                                                   request->offset, request->bits, field_limbs, chunk, device_totals,
                                                   device_negatives);
     }
-    ok = ok && CYCLE_STATUS_CHECK(cudaGetLastError(), device_totals, error) &&
-         CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), device_totals, error) &&
+    ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), device_totals, error) &&
+         CYCLE_STATUS_CHECK(!platform_device_waited(), device_totals, error) &&
          CYCLE_CHECK(tessera_job_crossed_out(totals, device_totals, total_bytes) &&
                          tessera_job_crossed_out(negatives, device_negatives, negative_bytes),
                      device_totals, error, ENGINE_ERROR_RESOURCE);

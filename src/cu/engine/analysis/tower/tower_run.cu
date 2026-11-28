@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower_run.cu: allocation, edges, lifting and lowering
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "tower_internal.h"
 
 static int tower_reserve(size_t lanes, EngineError *error)
@@ -150,7 +151,7 @@ static int tower_edge_run(const TowerEdge *edges, unsigned int edge_count, const
         {
             tower_edge_kernel<<<tower_blocks(region.count), TOWER_THREADS>>>(resident->coefficients, region,
                                                                              resident->edge_table, edge->index_bits);
-            ok = TOWER_STATUS_CHECK(cudaGetLastError(), resident->coefficients, error);
+            ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
         }
         platform_cell_released(inverted, (unsigned int)platform_place_g_engine_owner);
     }
@@ -189,13 +190,13 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
     {
         tower_take_kernel<<<tower_blocks(lanes), TOWER_THREADS>>>(request->device_values, lanes, resident->coefficients,
                                                                   resident->flag);
-        ok = TOWER_STATUS_CHECK(cudaGetLastError(), resident->coefficients, error);
+        ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
     }
     else if (ok != 0)
     {
         tower_widen_kernel<<<tower_blocks(lanes), TOWER_THREADS>>>(request->device_lanes, lanes,
                                                                    resident->coefficients);
-        ok = TOWER_STATUS_CHECK(cudaGetLastError(), resident->coefficients, error);
+        ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
     }
     // floor 0 is before the first lifting level
     ok = ok && tower_edge_run(request->edges, request->edge_count, floors, request->extent, 0u, 0, error);
@@ -213,7 +214,7 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
                                                                               step, resident->flag);
             tower_copy_kernel<<<tower_blocks(step.count), TOWER_THREADS>>>(resident->scratch, resident->coefficients,
                                                                            step);
-            ok = TOWER_STATUS_CHECK(cudaGetLastError(), resident->coefficients, error);
+            ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
         }
         // The edges of the next floor act on the approximation that this level made
         ok = ok && tower_edge_run(request->edges, request->edge_count, floors, request->extent,
@@ -294,7 +295,7 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
                                                                               step);
             tower_copy_kernel<<<tower_blocks(step.count), TOWER_THREADS>>>(resident->scratch, resident->coefficients,
                                                                            step);
-            ok = TOWER_STATUS_CHECK(cudaGetLastError(), resident->coefficients, error);
+            ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
         }
         // undo the edge that was before this level's lifting on the lift pass
         ok = ok && tower_edge_run(request->edges, request->edge_count, floors, request->extent,
@@ -306,7 +307,7 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
     {
         tower_differ_kernel<<<tower_blocks(lanes), TOWER_THREADS>>>(resident->coefficients, request->device_lanes,
                                                                     lanes, resident->mismatches);
-        ok = TOWER_STATUS_CHECK(cudaGetLastError(), resident->mismatches, error);
+        ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->mismatches, error);
     }
     ok = ok &&
          TOWER_CHECK(tessera_job_crossed_out(request->mismatches, resident->mismatches, sizeof(unsigned long long)),
@@ -320,7 +321,7 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
     {
         tower_narrow_kernel<<<tower_blocks(lanes), TOWER_THREADS>>>(resident->coefficients, lanes, narrowed,
                                                                     resident->flag);
-        ok = TOWER_STATUS_CHECK(cudaGetLastError(), narrowed, error);
+        ok = TOWER_STATUS_CHECK(!platform_device_waited(), narrowed, error);
     }
     ok = ok &&
          TOWER_CHECK(tessera_job_crossed_out(&outside, resident->flag, sizeof(unsigned int)), &outside, error,

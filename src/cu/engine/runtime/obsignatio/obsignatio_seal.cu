@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_seal.cu: levels, bits, the seal and the lanes
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_internal.h"
@@ -130,7 +131,7 @@ extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
         obsignatio_chunk_kernel<<<grid, threads>>>(request->device_bytes, request->messages, request->length,
                                                    request->stride, chunks, key, request->mode, wide,
                                                    request->device_signa);
-        ok = OBSIGNATIO_STATUS_CHECK(cudaGetLastError(), request->device_bytes, error);
+        ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_bytes, error);
     }
     unsigned int *from = wide;
     unsigned int *to = narrow;
@@ -142,13 +143,13 @@ extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
         {
             obsignatio_level_kernel<<<grid, threads>>>(from, request->messages, width, key, request->mode, to,
                                                        request->device_signa);
-            ok = OBSIGNATIO_STATUS_CHECK(cudaGetLastError(), from, error);
+            ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), from, error);
         }
         unsigned int *const swapped = from;
         from = to;
         to = swapped;
     }
-    ok = ok && OBSIGNATIO_STATUS_CHECK(cudaDeviceSynchronize(), request->device_signa, error);
+    ok = ok && OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_signa, error);
     tessera_job_cells_given(&cells);
     return ok ? 0L : OBSIGNATIO_ERROR;
 }
@@ -232,7 +233,7 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
     {
         obsignatio_bits_check_kernel<<<grid, threads>>>(request->device_offsets, request->messages, request->bits,
                                                         device_broken);
-        ok = OBSIGNATIO_STATUS_CHECK(cudaGetLastError(), request->device_offsets, error) &&
+        ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_offsets, error) &&
              OBSIGNATIO_CHECK(tessera_job_crossed_out(&broken, device_broken, sizeof(unsigned int)), device_broken,
                               error) &&
              OBSIGNATIO_CHECK(broken == 0u, request->device_offsets, error) &&
@@ -242,8 +243,8 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
     {
         obsignatio_bits_kernel<<<grid, threads>>>(request->device_limbs, request->device_offsets, request->messages,
                                                   request->bits, key, request->mode, request->device_signa);
-        ok = OBSIGNATIO_STATUS_CHECK(cudaGetLastError(), request->device_limbs, error) &&
-             OBSIGNATIO_STATUS_CHECK(cudaDeviceSynchronize(), request->device_signa, error);
+        ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_limbs, error) &&
+             OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_signa, error);
     }
     tessera_job_given(cell, (unsigned int)platform_place_g_engine_owner);
     return ok ? 0L : OBSIGNATIO_ERROR;

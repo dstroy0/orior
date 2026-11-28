@@ -40,8 +40,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -412,10 +411,12 @@ static int spherical_sweep(SimResults *job, SphericalStage *stage, unsigned long
     sim_check(job, ok, "the spherical program loads onto the device");
     unsigned int *device_shared = NULL;
     unsigned int *device_out = NULL;
-    ok = ok && (cudaMalloc((void **)&device_shared, stage->shared_count * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_out, lanes * out_limbs * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMemcpy(device_shared, stage->shared, stage->shared_count * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess);
+    ok = ok &&
+         (platform_device_room_taken(stage->shared_count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_shared)) &&
+         (platform_device_room_taken(lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device_out)) &&
+         (platform_device_crossed_into(device_shared, stage->shared, stage->shared_count * sizeof(unsigned int)));
     const CycleRecordRunRequest run = {stage->record, {device_shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes, device_out, error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
     sim_check(job, ok, "every lane of the grid runs on the device");
@@ -427,8 +428,7 @@ static int spherical_sweep(SimResults *job, SphericalStage *stage, unsigned long
         (unsigned int *)platform_cell_cleared(((checked * out_limbs) != 0ull) ? (checked * out_limbs) : 1ull,
                                               sizeof(unsigned int), platform_place_g_program_owner, 1);
     ok = ok && (stage->records != NULL) && (host_out != NULL) &&
-         (cudaMemcpy(stage->records, device_out, stage->record_count * sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-          cudaSuccess);
+         (platform_device_crossed_out(stage->records, device_out, stage->record_count * sizeof(unsigned int)));
     const CycleRecordHostRequest host = {
         &stage->layout, {stage->shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, checked, host_out, error};
     stage->same = ok && (cycle_record_run_host(&host) == (long)checked) &&
@@ -436,8 +436,8 @@ static int spherical_sweep(SimResults *job, SphericalStage *stage, unsigned long
                               .bytes = checked * out_limbs * sizeof(unsigned int)) == 0);
     platform_cell_released(host_out, platform_place_g_program_owner);
     sim_check(job, stage->same, "the host's records equal the device's word for word");
-    cudaFree(device_shared);
-    cudaFree(device_out);
+    platform_device_given(device_shared, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     return ok;
 }
 

@@ -10,8 +10,7 @@
 #include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the extent of each frame, its voxels and the words of its positive bits
@@ -301,15 +300,14 @@ static int climb_test_held_agree(const ClimbMachine *machine, unsigned int at, c
 {
     const unsigned int *const device_labels = climb_machine_labels(machine, at);
     const unsigned long long *const device_positive = climb_machine_positive(machine, at);
-    int agree =
-        (device_positive != NULL) &&
-        (cudaMemcpy(positive, device_positive, sizeof(frame->positive), cudaMemcpyDeviceToHost) == cudaSuccess) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = positive, .other = frame->positive,
-                    .bytes = sizeof(frame->positive)) == 0);
+    int agree = (device_positive != NULL) &&
+                (platform_device_crossed_out(positive, device_positive, sizeof(frame->positive))) &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = positive, .other = frame->positive,
+                            .bytes = sizeof(frame->positive)) == 0);
     if (labels_held != 0)
     {
         agree = agree && (device_labels != NULL) &&
-                (cudaMemcpy(labels, device_labels, sizeof(frame->labels), cudaMemcpyDeviceToHost) == cudaSuccess) &&
+                (platform_device_crossed_out(labels, device_labels, sizeof(frame->labels))) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = labels, .other = frame->labels,
                             .bytes = sizeof(frame->labels)) == 0);
     }

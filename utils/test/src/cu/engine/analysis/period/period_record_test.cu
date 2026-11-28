@@ -17,8 +17,6 @@
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "sim.h"
 
-#include <cuda_runtime.h>
-
 #include "memoria_operor/memoria_operor.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -206,13 +204,15 @@ static void record_shape(SimResults *results, const RecordShape *shape)
                                                                         platform_place_g_program_owner, 0);
     unsigned short *device_lanes = NULL;
     int ok = (lanes != NULL) &&
-             sim_status_check(results, cudaMalloc((void **)&device_lanes, voxels * sizeof(unsigned short)),
+             sim_status_check(results,
+                              !platform_device_room_taken(voxels * sizeof(unsigned short),
+                                                          platform_place_g_program_owner, 1, (void **)&device_lanes),
                               "the shape's lanes are allocated on the device");
     if (ok != 0)
     {
         record_fill(shape, lanes);
         ok = sim_status_check(results,
-                              cudaMemcpy(device_lanes, lanes, voxels * sizeof(unsigned short), cudaMemcpyHostToDevice),
+                              !platform_device_crossed_into(device_lanes, lanes, voxels * sizeof(unsigned short)),
                               "the shape's lanes are copied to the device");
     }
     const EngineSignum content = sim_content(lanes, voxels, RECORD_TEST_KEY);
@@ -329,7 +329,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
                  shape->extent[0], shape->extent[1], shape->extent[2]);
         sim_check(results, band_same, what);
     }
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(lanes, platform_place_g_program_owner);
     platform_cell_released(kernel_agreement, platform_place_g_program_owner);
     platform_cell_released(record_agreement, platform_place_g_program_owner);
@@ -344,13 +344,15 @@ static void record_timed(SimResults *results)
                                                                         platform_place_g_program_owner, 0);
     unsigned short *device_lanes = NULL;
     int ok = (lanes != NULL) &&
-             sim_status_check(results, cudaMalloc((void **)&device_lanes, voxels * sizeof(unsigned short)),
+             sim_status_check(results,
+                              !platform_device_room_taken(voxels * sizeof(unsigned short),
+                                                          platform_place_g_program_owner, 1, (void **)&device_lanes),
                               "the timed lattice is allocated on the device");
     if (ok != 0)
     {
         record_fill(&shape, lanes);
         ok = sim_status_check(results,
-                              cudaMemcpy(device_lanes, lanes, voxels * sizeof(unsigned short), cudaMemcpyHostToDevice),
+                              !platform_device_crossed_into(device_lanes, lanes, voxels * sizeof(unsigned short)),
                               "the timed lattice is copied to the device");
     }
     const EngineSignum content = sim_content(lanes, voxels, RECORD_TEST_KEY);
@@ -388,7 +390,7 @@ static void record_timed(SimResults *results)
         mmgr_line_decimal(line, spent[route], 1u);
         mmgr_line_put(line, " us\n");
     }
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(lanes, platform_place_g_program_owner);
 }
 

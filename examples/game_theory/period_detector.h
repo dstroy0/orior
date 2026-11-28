@@ -15,6 +15,7 @@
 #ifndef PERIOD_DETECTOR_H
 #define PERIOD_DETECTOR_H
 
+#include "../../includes/platform/platform_device.h"
 #include "game_record.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -121,9 +122,9 @@ static inline int detector_sweep(SimResults *results, const DetectorSweep *sweep
                 }
             }
         }
-        ok = sim_status_check(
-            results, cudaMemcpy(sweep->device_index, sweep->host_index, lane * 2ULL * 4ULL, cudaMemcpyHostToDevice),
-            "lag index sent");
+        ok = sim_status_check(results,
+                              !platform_device_crossed_into(sweep->device_index, sweep->host_index, lane * 2ULL * 4ULL),
+                              "lag index sent");
         const CycleRecordRunRequest run = {sweep->program->record,
                                            {sweep->values, sweep->values, NULL},
                                            {records, records, 0ULL},

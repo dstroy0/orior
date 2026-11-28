@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_terms_main.cu: the mix and main
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_terms_internal.h"
 
@@ -58,7 +59,10 @@ int program_main(int argc, char **argv)
         (unsigned long long)((size_t)lane_bytes), (unsigned int)platform_place_g_program_owner, 0);
     unsigned short *device_lanes = NULL;
     ok = ok && (lanes != NULL) &&
-         sim_status_check(&results, cudaMalloc((void **)&device_lanes, (size_t)lane_bytes), "lanes");
+         sim_status_check(
+             &results,
+             !platform_device_room_taken((size_t)lane_bytes, platform_place_g_program_owner, 1, (void **)&device_lanes),
+             "lanes");
     sim_check(&results, ok, "the scene's buffers");
     SimScene scene;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &scene, .bytes = sizeof(scene), .val = 0);
@@ -157,7 +161,7 @@ int program_main(int argc, char **argv)
         const unsigned long long spent = engine_clock_microseconds() - began;
         const int copied =
             rendered &&
-            sim_status_check(&results, cudaMemcpy(lanes, device_lanes, (size_t)lane_bytes, cudaMemcpyDeviceToHost),
+            sim_status_check(&results, !platform_device_crossed_out(lanes, device_lanes, (size_t)lane_bytes),
                              "lanes read");
         if (copied)
         {
@@ -383,7 +387,7 @@ int program_main(int argc, char **argv)
         camera.offset_pattern_range = 0ULL;
         scene.background = TERMS_BACKGROUND;
     }
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(lanes, (unsigned int)platform_place_g_program_owner);
     return sim_close(&results, "noise terms");
 }

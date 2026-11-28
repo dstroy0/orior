@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "peaks.h"
 
-#include <cub/cub.cuh>
-#include <cuda_runtime.h>
-
+#include "../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
+#include <cub/cub.cuh>
 
 #define PEAKS_THREADS 256u
 
@@ -98,11 +97,11 @@ __global__ static void peaks_place_kernel(const unsigned int *residual, const un
 static void peaks_release_resident(void)
 {
     PeaksResident *const resident = &s_peaks_resident;
-    cudaFree(resident->flags);
-    cudaFree(resident->ranks);
-    cudaFree(resident->found);
-    cudaFree(resident->levels);
-    cudaFree(resident->scratch);
+    platform_device_given(resident->flags, platform_place_g_program_owner);
+    platform_device_given(resident->ranks, platform_place_g_program_owner);
+    platform_device_given(resident->found, platform_place_g_program_owner);
+    platform_device_given(resident->levels, platform_place_g_program_owner);
+    platform_device_given(resident->scratch, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
 }
 
@@ -117,11 +116,14 @@ static int peaks_reserve(size_t voxels)
     size_t scratch_bytes = 0u;
     // the voxel count is below 2^31, as the caller checks. It narrows to int exactly
     const int items = (int)voxels;
-    int ok = (cub::DeviceScan::ExclusiveSum(NULL, scratch_bytes, (const unsigned int *)NULL, (unsigned int *)NULL,
-                                            items) == cudaSuccess) &&
-             (cudaMalloc((void **)&resident->flags, voxels * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMalloc((void **)&resident->ranks, voxels * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMalloc(&resident->scratch, scratch_bytes) == cudaSuccess);
+    int ok =
+        (cub::DeviceScan::ExclusiveSum(NULL, scratch_bytes, (const unsigned int *)NULL, (unsigned int *)NULL, items) ==
+         0) &&
+        (platform_device_room_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                    (void **)&resident->flags)) &&
+        (platform_device_room_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                    (void **)&resident->ranks)) &&
+        (platform_device_room_taken(scratch_bytes, platform_place_g_program_owner, 1, (void **)&resident->scratch));
     resident->scratch_bytes = scratch_bytes;
     resident->voxels = (ok != 0) ? voxels : 0u;
     if (ok == 0)
@@ -137,16 +139,18 @@ static int peaks_reserve_found(size_t count, size_t level_words)
     int ok = 1;
     if (count > resident->found_capacity)
     {
-        cudaFree(resident->found);
+        platform_device_given(resident->found, platform_place_g_program_owner);
         resident->found = NULL;
-        ok = (cudaMalloc((void **)&resident->found, count * sizeof(unsigned int)) == cudaSuccess);
+        ok = (platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&resident->found));
         resident->found_capacity = (ok != 0) ? count : 0u;
     }
     if ((ok != 0) && (level_words > resident->level_capacity))
     {
-        cudaFree(resident->levels);
+        platform_device_given(resident->levels, platform_place_g_program_owner);
         resident->levels = NULL;
-        ok = (cudaMalloc((void **)&resident->levels, level_words * sizeof(unsigned int)) == cudaSuccess);
+        ok = (platform_device_room_taken(level_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&resident->levels));
         resident->level_capacity = (ok != 0) ? level_words : 0u;
     }
     return ok;
@@ -176,16 +180,13 @@ extern "C" long peaks_find(const PeaksRequest *request)
     peaks_flag_kernel<<<blocks, PEAKS_THREADS>>>(request->device_residual, request->depth, request->height,
                                                  request->width, request->limbs, resident->flags);
     size_t scratch_bytes = resident->scratch_bytes;
-    int ok = (cudaGetLastError() == cudaSuccess) &&
-             (cub::DeviceScan::ExclusiveSum(resident->scratch, scratch_bytes, resident->flags, resident->ranks,
-                                            (int)count) == cudaSuccess);
+    int ok =
+        (platform_device_waited()) && (cub::DeviceScan::ExclusiveSum(resident->scratch, scratch_bytes, resident->flags,
+                                                                     resident->ranks, (int)count) == 0);
     unsigned int last_rank = 0u;
     unsigned int last_flag = 0u;
-    ok = ok &&
-         (cudaMemcpy(&last_rank, &resident->ranks[count - 1u], sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-          cudaSuccess) &&
-         (cudaMemcpy(&last_flag, &resident->flags[count - 1u], sizeof(unsigned int), cudaMemcpyDeviceToHost) ==
-          cudaSuccess);
+    ok = ok && (platform_device_crossed_out(&last_rank, &resident->ranks[count - 1u], sizeof(unsigned int))) &&
+         (platform_device_crossed_out(&last_flag, &resident->flags[count - 1u], sizeof(unsigned int)));
     const unsigned int found = last_rank + last_flag;
     if ((ok == 0) || (found > request->capacity))
     {
@@ -197,11 +198,9 @@ extern "C" long peaks_find(const PeaksRequest *request)
     {
         peaks_place_kernel<<<blocks, PEAKS_THREADS>>>(request->device_residual, resident->flags, resident->ranks, count,
                                                       request->limbs, resident->found, resident->levels);
-        ok = (cudaGetLastError() == cudaSuccess) &&
-             (cudaMemcpy(request->voxels, resident->found, (size_t)found * sizeof(unsigned int),
-                         cudaMemcpyDeviceToHost) == cudaSuccess) &&
-             (cudaMemcpy(request->levels, resident->levels, level_words * sizeof(unsigned int),
-                         cudaMemcpyDeviceToHost) == cudaSuccess);
+        ok = (platform_device_waited()) &&
+             (platform_device_crossed_out(request->voxels, resident->found, (size_t)found * sizeof(unsigned int))) &&
+             (platform_device_crossed_out(request->levels, resident->levels, level_words * sizeof(unsigned int)));
     }
     return (ok != 0) ? (long)found : PEAKS_ERROR;
 }

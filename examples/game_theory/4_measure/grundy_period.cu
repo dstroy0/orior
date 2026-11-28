@@ -23,6 +23,7 @@
  *       seeds 0 to 11. The tallest margin of the twelve is the floor of the row.
  */
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "../period_detector.h"
 #include "../subtraction_record.h"
 #include "../twister_record.h"
@@ -140,12 +141,22 @@ int program_main(int argc, char **argv)
     ok = ok && sim_job_submit(&results, "grundy_period", argc, argv, declared);
     GrundyDevice device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
-    ok = ok && sim_status_check(&results, cudaMalloc((void **)&device.index, lag_lanes * 2ULL * 4ULL), "index") &&
-         sim_status_check(&results, cudaMalloc((void **)&device.out, lag_lanes * out_limbs_max * 4ULL), "out") &&
-         sim_status_check(&results, cudaMalloc((void **)&device.values, ((series_max * whole) + 1ULL) * 4ULL),
+    ok = ok &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(lag_lanes * 2ULL * 4ULL, platform_place_g_program_owner, 1,
+                                                      (void **)&device.index),
+                          "index") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(lag_lanes * out_limbs_max * 4ULL, platform_place_g_program_owner,
+                                                      1, (void **)&device.out),
+                          "out") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(((series_max * whole) + 1ULL) * 4ULL,
+                                                      platform_place_g_program_owner, 1, (void **)&device.values),
                           "values") &&
-         sim_status_check(&results, cudaMemset(device.values, 0, ((series_max * whole) + 1ULL) * 4ULL),
-                          "values cleared");
+         sim_status_check(
+             &results, !platform_device_filled(device.values, (unsigned char)(0), ((series_max * whole) + 1ULL) * 4ULL),
+             "values cleared");
     unsigned int *const host_index =
         (unsigned int *)platform_cell_taken((size_t)(lag_lanes * 2ULL * 4ULL), platform_place_g_program_owner, 0);
     unsigned int *const period =
@@ -431,9 +442,9 @@ int program_main(int argc, char **argv)
     sim_check(&results, unclear_digits == 0ULL, "every printed value rounds alike at both ends of its interval");
     sim_check(&results, stable == short_rows, "a true period is one number at every window");
     sim_flush(&results);
-    cudaFree(device.index);
-    cudaFree(device.out);
-    cudaFree(device.values);
+    platform_device_given(device.index, platform_place_g_program_owner);
+    platform_device_given(device.out, platform_place_g_program_owner);
+    platform_device_given(device.values, platform_place_g_program_owner);
     subtraction_close(&heaps);
     game_release(&lag);
     cycle_record_sum_release();

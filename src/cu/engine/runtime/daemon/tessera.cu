@@ -9,8 +9,7 @@
 #include "tessera_job.h"
 #include "tessera_ledger_core.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 // the owner that the cells of the device's ledger in the pool of the device count to
 #define TESSERA_DEVICE_PLACE ((unsigned int)platform_place_g_engine_owner)
 
@@ -130,7 +129,7 @@ int tessera_device_calls(TesseraDevice *device, const TesseraCall *calls, unsign
     {
         tessera_device_run<<<1, 1>>>(device->ledger, device_calls, first, count, device_answers, stopped);
         unsigned long long reached = count;
-        ok = (cudaGetLastError() == cudaSuccess) && tessera_job_crossed_out(&reached, stopped, sizeof(reached)) &&
+        ok = (platform_device_waited()) && tessera_job_crossed_out(&reached, stopped, sizeof(reached)) &&
              tessera_job_crossed_out(&device->host_ledger, device->ledger, sizeof(TesseraLedger));
         if (ok && (reached < count))
         {

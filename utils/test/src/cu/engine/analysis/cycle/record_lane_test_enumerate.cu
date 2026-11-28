@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // record_lane_test_enumerate.cu: enumeration, scale, edges, indexing and main
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "record_lane_test_internal.h"
 
@@ -45,9 +46,12 @@ static void lane_enumerate(LaneResults *results)
     unsigned int *device_interpreted = NULL;
     unsigned int *device_compiled = NULL;
     int ok = (host_out != NULL) && (interpreted_out != NULL) && (compiled_out != NULL) &&
-             (cudaMalloc((void **)&device_shared, LANE_TEST_SHARED_LIMBS * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMalloc((void **)&device_interpreted, words * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMalloc((void **)&device_compiled, words * sizeof(unsigned int)) == cudaSuccess);
+             (platform_device_room_taken(LANE_TEST_SHARED_LIMBS * sizeof(unsigned int), platform_place_g_program_owner,
+                                         1, (void **)&device_shared)) &&
+             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&device_interpreted)) &&
+             (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&device_compiled));
     lane_check(results, ok, "the search's records are allocated on the host and the device");
     int ran_all = ok;
     int words_all = ok;
@@ -69,13 +73,12 @@ static void lane_enumerate(LaneResults *results)
         const CycleRecordHostRequest host = {&compiled.layout, {shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes,
                                              host_out,         &compiled.error};
         const int host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
-        int device_ran = (cudaMemcpy(device_shared, shared, sizeof(shared), cudaMemcpyHostToDevice) == cudaSuccess) &&
-                         lane_sweep(&interpreted, device_shared, lanes, device_interpreted) &&
-                         lane_sweep(&compiled, device_shared, lanes, device_compiled) &&
-                         (cudaMemcpy(interpreted_out, device_interpreted, words * sizeof(unsigned int),
-                                     cudaMemcpyDeviceToHost) == cudaSuccess) &&
-                         (cudaMemcpy(compiled_out, device_compiled, words * sizeof(unsigned int),
-                                     cudaMemcpyDeviceToHost) == cudaSuccess);
+        int device_ran =
+            (platform_device_crossed_into(device_shared, shared, sizeof(shared))) &&
+            lane_sweep(&interpreted, device_shared, lanes, device_interpreted) &&
+            lane_sweep(&compiled, device_shared, lanes, device_compiled) &&
+            (platform_device_crossed_out(interpreted_out, device_interpreted, words * sizeof(unsigned int))) &&
+            (platform_device_crossed_out(compiled_out, device_compiled, words * sizeof(unsigned int)));
         ran_all = ran_all && host_ran && device_ran;
         words_all = words_all && host_ran && device_ran &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = interpreted_out,
@@ -140,9 +143,9 @@ static void lane_enumerate(LaneResults *results)
     lane_check(results, latched_all,
                "the latch on the device, over the interpreter's and the compiled program's records, returns the lane "
                "the host's serial scan and the host's arithmetic find first, at every threshold");
-    cudaFree(device_shared);
-    cudaFree(device_interpreted);
-    cudaFree(device_compiled);
+    platform_device_given(device_shared, platform_place_g_program_owner);
+    platform_device_given(device_interpreted, platform_place_g_program_owner);
+    platform_device_given(device_compiled, platform_place_g_program_owner);
     platform_cell_released(host_out, platform_place_g_program_owner);
     platform_cell_released(interpreted_out, platform_place_g_program_owner);
     platform_cell_released(compiled_out, platform_place_g_program_owner);
@@ -169,12 +172,13 @@ static void lane_scale(LaneResults *results)
     unsigned int *device_shared = NULL;
     unsigned int *device_out = NULL;
     unsigned long long first = 0ull;
-    const int ran = (cudaMalloc((void **)&device_shared, sizeof(shared)) == cudaSuccess) &&
-                    (cudaMalloc((void **)&device_out, (size_t)lanes * loaded.layout.out_limbs * sizeof(unsigned int)) ==
-                     cudaSuccess) &&
-                    (cudaMemcpy(device_shared, shared, sizeof(shared), cudaMemcpyHostToDevice) == cudaSuccess) &&
-                    lane_sweep(&loaded, device_shared, lanes, device_out) &&
-                    lane_latch_device(&loaded, hit_step, device_out, lanes, &first, &loaded.error);
+    const int ran =
+        (platform_device_room_taken(sizeof(shared), platform_place_g_program_owner, 1, (void **)&device_shared)) &&
+        (platform_device_room_taken((size_t)lanes * loaded.layout.out_limbs * sizeof(unsigned int),
+                                    platform_place_g_program_owner, 1, (void **)&device_out)) &&
+        (platform_device_crossed_into(device_shared, shared, sizeof(shared))) &&
+        lane_sweep(&loaded, device_shared, lanes, device_out) &&
+        lane_latch_device(&loaded, hit_step, device_out, lanes, &first, &loaded.error);
     const unsigned long long native_first = lane_native_first(LANE_TEST_SCALE_BASE, LANE_TEST_SCALE_THRESHOLD, lanes);
     mmgr_line_put(&results->line, "  scale: ");
     mmgr_line_decimal(&results->line, lanes, 1u);
@@ -193,8 +197,8 @@ static void lane_scale(LaneResults *results)
     mmgr_line_ch(&results->line, '\n');
     lane_check(results, ran, "the scale search runs and latches on the device");
     lane_check(results, ran && (first == native_first), "over 2^24 lanes the device's latch is the host's first lane");
-    cudaFree(device_shared);
-    cudaFree(device_out);
+    platform_device_given(device_shared, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     lane_free(&loaded);
 }
 
@@ -208,7 +212,8 @@ static void lane_edges(LaneResults *results)
         (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *device_records = NULL;
     const int passed =
-        (records != NULL) && (cudaMalloc((void **)&device_records, words * sizeof(unsigned int)) == cudaSuccess);
+        (records != NULL) && (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner,
+                                                         1, (void **)&device_records));
     lane_check(results, passed, "the edge records are allocated");
     // each case: its field, and the lanes it sets in that field
     const unsigned int offsets[6] = {30u, 30u, 30u, 30u, 30u, 32u};
@@ -280,8 +285,7 @@ static void lane_edges(LaneResults *results)
         CycleRecordLatchRequest host_latch = device;
         host_latch.records = records;
         host_latch.first = &host_first;
-        const int ran = (cudaMemcpy(device_records, records, words * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-                         cudaSuccess) &&
+        const int ran = (platform_device_crossed_into(device_records, records, words * sizeof(unsigned int))) &&
                         (cycle_record_latch(&device_latch) != CYCLE_ERROR) &&
                         (cycle_record_latch_host(&host_latch) != CYCLE_ERROR);
         const int right = ran && (device_first == expected) && (host_first == expected);
@@ -316,7 +320,7 @@ static void lane_edges(LaneResults *results)
                    (cycle_record_latch_host(&over_limit_host) == CYCLE_ERROR) &&
                    (cycle_record_latch(&empty) == CYCLE_ERROR),
                "the latch errors on a field past its record and a count of no lanes");
-    cudaFree(device_records);
+    platform_device_given(device_records, platform_place_g_program_owner);
     platform_cell_released(records, platform_place_g_program_owner);
 }
 
@@ -355,23 +359,23 @@ static void lane_indexed(LaneResults *results)
     }
     const CycleRecordHostRequest host = {&loaded.layout, {records, NULL, NULL}, {lanes, 0ull, 0ull}, index, lanes,
                                          host_out,       &loaded.error};
-    ran =
-        ran && (cycle_record_run_host(&host) != CYCLE_ERROR) &&
-        (cudaMalloc((void **)&device_records, (size_t)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int)) ==
-         cudaSuccess) &&
-        (cudaMalloc((void **)&device_index, (size_t)lanes * sizeof(unsigned int)) == cudaSuccess) &&
-        (cudaMalloc((void **)&device_out, (size_t)lanes * out_limbs * sizeof(unsigned int)) == cudaSuccess) &&
-        (cudaMemcpy(device_records, records, (size_t)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int),
-                    cudaMemcpyHostToDevice) == cudaSuccess) &&
-        (cudaMemcpy(device_index, index, (size_t)lanes * sizeof(unsigned int), cudaMemcpyHostToDevice) == cudaSuccess);
+    ran = ran && (cycle_record_run_host(&host) != CYCLE_ERROR) &&
+          (platform_device_room_taken((size_t)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int),
+                                      platform_place_g_program_owner, 1, (void **)&device_records)) &&
+          (platform_device_room_taken((size_t)lanes * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                      (void **)&device_index)) &&
+          (platform_device_room_taken((size_t)lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner,
+                                      1, (void **)&device_out)) &&
+          (platform_device_crossed_into(device_records, records,
+                                        (size_t)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int))) &&
+          (platform_device_crossed_into(device_index, index, (size_t)lanes * sizeof(unsigned int)));
     if (ran)
     {
         const CycleRecordRunRequest run = {
             loaded.record, {device_records, NULL, NULL}, {lanes, 0ull, 0ull}, device_index, lanes, device_out,
             &loaded.error};
         ran = (cycle_record_run(&run) != CYCLE_ERROR) &&
-              (cudaMemcpy(device_copy, device_out, (size_t)lanes * out_limbs * sizeof(unsigned int),
-                          cudaMemcpyDeviceToHost) == cudaSuccess);
+              (platform_device_crossed_out(device_copy, device_out, (size_t)lanes * out_limbs * sizeof(unsigned int)));
     }
     unsigned int right = 0u;
     for (unsigned int lane = 0u; ran && (lane < lanes); lane += 1u)
@@ -401,9 +405,9 @@ static void lane_indexed(LaneResults *results)
     lane_check(results, words, "the indexed program's device records equal the host's word for word");
     lane_check(results, right == lanes, "under an index the lane register is the lane, not the record it reads");
     lane_check(results, error, "a member of two records with no index errors on three lanes, host and device");
-    cudaFree(device_records);
-    cudaFree(device_index);
-    cudaFree(device_out);
+    platform_device_given(device_records, platform_place_g_program_owner);
+    platform_device_given(device_index, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(records, platform_place_g_program_owner);
     platform_cell_released(index, platform_place_g_program_owner);
     platform_cell_released(host_out, platform_place_g_program_owner);

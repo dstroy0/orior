@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // climb_machine_box.cu: boxes released, ordered and merged
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "climb_machine_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -238,7 +239,7 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
             machine->device_climber_entry_start, machine->device_entry_first, machine->device_entry_end,
             machine->row_first, machine->run_at_row, machine->run_start, machine->run_length, machine->run_leaf,
             (unsigned int)machine->run_capacity, machine->positive, machine->geometry);
-        ok = machine_launched() && (cudaDeviceSynchronize() == cudaSuccess);
+        ok = machine_launched() && (platform_device_waited());
     }
     const unsigned long long counted_bytes = (unsigned long long)cell_count * sizeof(unsigned int);
     ok = ok && tessera_job_crossed_out(machine->box_entry_first, device_cell_entries, counted_bytes) &&
@@ -282,7 +283,7 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
             machine->device_climber_entry_start, machine->device_entry_first, machine->device_entry_end,
             machine->row_first, machine->run_at_row, machine->run_start, machine->run_length, machine->run_leaf,
             (unsigned int)machine->run_capacity, machine->positive, machine->geometry);
-        ok = machine_launched() && (cudaDeviceSynchronize() == cudaSuccess);
+        ok = machine_launched() && (platform_device_waited());
     }
     unsigned int error[2] = {0u, 0u};
     const unsigned long long target_bytes = (unsigned long long)entry_count * sizeof(unsigned int);

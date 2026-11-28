@@ -6,8 +6,7 @@
 #include "body_overlap.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #define BODY_OVERLAP_BLOCK 256u
 
 #define BODY_OVERLAP_CHUNK 256u
@@ -124,7 +123,7 @@ __global__ static void overlap_kernel(const unsigned long long *positive_before,
 
 static int overlap_launched(void)
 {
-    return (cudaGetLastError() == cudaSuccess) ? 1 : 0;
+    return (platform_device_waited()) ? 1 : 0;
 }
 
 struct OverlapResident
@@ -284,10 +283,8 @@ static int overlap_view(const BodyOverlapRequest *args, OverlapView *view)
         product *= (unsigned long long)args->extents[axis];
     }
     int devices = 0;
-    return ((product == (unsigned long long)args->voxels) && (cudaGetDeviceCount(&devices) == cudaSuccess) &&
-            (devices >= 1))
-               ? 1
-               : 0;
+    return ((product == (unsigned long long)args->voxels) && (platform_device_counted(&devices)) && (devices >= 1)) ? 1
+                                                                                                                    : 0;
 }
 
 static int overlap_lags(const BodyOverlapRequest *args, OverlapView *view)

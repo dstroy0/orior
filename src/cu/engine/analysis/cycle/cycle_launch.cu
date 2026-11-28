@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_launch.cu: keys loaded and the sweep launched
+#include "../../../../../includes/platform/platform_device.h"
 #include "cycle_internal.h"
 
 #include "../../../../../includes/platform/platform.h"
@@ -100,7 +101,7 @@ int cycle_stack_return(size_t before, const void *evacaddr, EngineError *error)
     {
         return 0;
     }
-    return (after <= before) || (CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), evacaddr, error) &&
+    return (after <= before) || (CYCLE_STATUS_CHECK(!platform_device_waited(), evacaddr, error) &&
                                  CYCLE_STATUS_CHECK(cudaDeviceSetLimit(cudaLimitStackSize, before), evacaddr, error));
 }
 
@@ -154,7 +155,7 @@ template <unsigned int WIDE> static int cycle_launch(CycleLaunch launch, EngineE
         launch.sweep_first = sweep;
         launch.sweep_last = sweep;
         cycle_kernel<WIDE><<<blocks, CYCLE_BLOCK>>>(launch);
-        ok = CYCLE_STATUS_CHECK(cudaGetLastError(), launch.out, error);
+        ok = CYCLE_STATUS_CHECK(!platform_device_waited(), launch.out, error);
     }
     return ok;
 }

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // record_bitwise_test_oracle.cu: fields, the oracle and stored records
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "record_bitwise_test_internal.h"
 
@@ -99,21 +100,22 @@ void bitwise_run(BitwiseLoaded *loaded, const unsigned int *atoms, unsigned int 
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    int ok = (cudaMalloc((void **)&device_atoms, (size_t)count * in_limbs * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMalloc((void **)&device_record, (size_t)count * out_limbs * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMemcpy(device_atoms, atoms, (size_t)count * in_limbs * sizeof(unsigned int),
-                         cudaMemcpyHostToDevice) == cudaSuccess);
+    int ok = (platform_device_room_taken((size_t)count * in_limbs * sizeof(unsigned int),
+                                         platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
+             (platform_device_room_taken((size_t)count * out_limbs * sizeof(unsigned int),
+                                         platform_place_g_program_owner, 1, (void **)&device_record)) &&
+             (platform_device_crossed_into(device_atoms, atoms, (size_t)count * in_limbs * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
             loaded->record, {device_atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
-        ok = ok && (cudaMemcpy(device_out, device_record, (size_t)count * out_limbs * sizeof(unsigned int),
-                               cudaMemcpyDeviceToHost) == cudaSuccess);
+        ok = ok &&
+             (platform_device_crossed_out(device_out, device_record, (size_t)count * out_limbs * sizeof(unsigned int)));
     }
-    cudaFree(device_atoms);
-    cudaFree(device_record);
+    platform_device_given(device_atoms, platform_place_g_program_owner);
+    platform_device_given(device_record, platform_place_g_program_owner);
     *device_ran = ok;
 }
 

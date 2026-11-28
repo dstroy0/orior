@@ -1,5 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../../../includes/platform/platform_device.h"
 #include "compression_internal.h"
 
 #include "../../runtime/daemon/tessera_job.h"
@@ -349,7 +350,7 @@ extern "C" unsigned long long compression_reserve_bytes(unsigned long long count
     // cub sizes the scan's scratch when called with none, and allocates nothing; compression_chunks contains the count
     // below 2^31 - 1: it narrows to cub's int exactly
     if ((chunks == 0ULL) || (cub::DeviceScan::ExclusiveSum(NULL, scan_bytes, (const unsigned long long *)NULL,
-                                                           (unsigned long long *)NULL, (int)chunks) != cudaSuccess))
+                                                           (unsigned long long *)NULL, (int)chunks) != 0))
     {
         return 0ULL;
     }
@@ -392,7 +393,7 @@ extern "C" long compression_encode(const CompressionEncodeRequest *request)
     const unsigned int chunk_blocks = (unsigned int)((chunks + COMPRESSION_THREADS - 1ULL) / COMPRESSION_THREADS);
     compression_measure_kernel<<<chunk_blocks, COMPRESSION_THREADS>>>(naturals, count, chunks, resident->chunk_bits);
     size_t bytes = resident->scan_bytes;
-    int ok = COMPRESSION_STATUS_CHECK(cudaGetLastError(), naturals, error) &&
+    int ok = COMPRESSION_STATUS_CHECK(!platform_device_waited(), naturals, error) &&
              COMPRESSION_STATUS_CHECK(cub::DeviceScan::ExclusiveSum(resident->scan, bytes, resident->chunk_bits,
                                                                     resident->chunk_offsets, (int)chunks),
                                       resident->chunk_offsets, error);
@@ -413,7 +414,7 @@ extern "C" long compression_encode(const CompressionEncodeRequest *request)
     {
         compression_write_kernel<<<chunk_blocks, COMPRESSION_THREADS>>>(naturals, count, chunks,
                                                                         resident->chunk_offsets, resident->stream);
-        ok = COMPRESSION_STATUS_CHECK(cudaGetLastError(), resident->stream, error);
+        ok = COMPRESSION_STATUS_CHECK(!platform_device_waited(), resident->stream, error);
     }
     unsigned long long *host_offsets = NULL;
     unsigned int *host_stream = NULL;
@@ -445,8 +446,8 @@ int compression_host_room(unsigned long long chunks, unsigned long long limbs, u
     }
     if (!COMPRESSION_STATUS_CHECK(platform_array_counted(&resident->host_offsets, chunks) &&
                                           platform_array_counted(&resident->host_stream, limbs + 1ULL)
-                                      ? cudaSuccess
-                                      : cudaErrorMemoryAllocation,
+                                      ? 0
+                                      : 1,
                                   &resident->host_offsets, error))
     {
         return 0;
@@ -499,7 +500,7 @@ extern "C" long compression_decode(const CompressionDecodeRequest *request)
         const unsigned int chunk_blocks = (unsigned int)((chunks + COMPRESSION_THREADS - 1ULL) / COMPRESSION_THREADS);
         compression_read_kernel<<<chunk_blocks, COMPRESSION_THREADS>>>(
             resident->stream, resident->chunk_offsets, request->count, chunks, request->device_coefficients);
-        ok = COMPRESSION_STATUS_CHECK(cudaGetLastError(), request->device_coefficients, error);
+        ok = COMPRESSION_STATUS_CHECK(!platform_device_waited(), request->device_coefficients, error);
     }
     return (ok != 0) ? 0L : COMPRESSION_ERROR;
 }

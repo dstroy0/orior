@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster.cu: the raster and volume kernels
+#include "../../../../includes/platform/platform_device.h"
 #include "raster_cuda_internal.h"
 
 /** @brief The level at which one alignment died, matching raster_death_level on the host. */
@@ -149,7 +150,7 @@ __global__ void render_alignments(unsigned int *staging, DeviceConfig config, co
 extern "C" int orior_raster_device_available(void)
 {
     int devices = 0;
-    if ((cudaGetDeviceCount(&devices) != cudaSuccess) || (devices < 1))
+    if ((!platform_device_counted(&devices)) || (devices < 1))
     {
         return 0;
     }

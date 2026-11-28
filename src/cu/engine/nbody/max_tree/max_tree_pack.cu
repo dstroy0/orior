@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_pack.cu: packing the bodies
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -145,7 +146,7 @@ extern "C" long max_tree_pack(const MaxTreePackRequest *request)
         max_tree_pack_bodies_kernel<<<(bodies + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
             resident->bodies, bodies, *request->layout, request->sample, request->frame, request->device_magnitudes,
             device_lost);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), request->device_magnitudes, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), request->device_magnitudes, error);
     }
     unsigned long long lost = 0ULL;
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&lost, device_lost, sizeof(unsigned long long)), device_lost,

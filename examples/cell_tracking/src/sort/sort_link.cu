@@ -7,8 +7,7 @@
 #include "scan.h"
 #include "sort.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -378,17 +377,16 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
     scratch->still_offsets = (unsigned int *)platform_cell_taken(((size_t)sources + 1u) * sizeof(unsigned int),
                                                                  platform_place_g_program_owner, 0);
     int ok = (scratch->still_ties != NULL) && (scratch->still_offsets != NULL) &&
-             (cudaMemcpy(resident->places[0], request->stills, ENGINE_AXES * (size_t)sources * sizeof(int),
-                         cudaMemcpyHostToDevice) == cudaSuccess);
+             (platform_device_crossed_into(resident->places[0], request->stills,
+                                           ENGINE_AXES * (size_t)sources * sizeof(int)));
     if (ok != 0)
     {
         // the sources are at max 2^30. The blocks fit unsigned int
         const unsigned int blocks = (sources + SORT_THREADS - 1u) / SORT_THREADS;
         sort_least_kernel<<<blocks, SORT_THREADS>>>(resident->places[0], sources, resident->places[1], targets, weights,
                                                     resident->least[0], resident->ties[0]);
-        ok = (cudaGetLastError() == cudaSuccess) &&
-             (cudaMemcpy(scratch->still_ties, resident->ties[0], (size_t)sources * sizeof(unsigned int),
-                         cudaMemcpyDeviceToHost) == cudaSuccess);
+        ok = (platform_device_waited()) && (platform_device_crossed_out(scratch->still_ties, resident->ties[0],
+                                                                        (size_t)sources * sizeof(unsigned int)));
     }
     for (unsigned int item = 0u; (ok != 0) && (item < sources); item += 1u)
     {
@@ -407,9 +405,8 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
     }
     scratch->still_list = (unsigned int *)platform_cell_taken(((size_t)*total + 1u) * sizeof(unsigned int),
                                                               platform_place_g_program_owner, 0);
-    ok = (scratch->still_list != NULL) &&
-         (cudaMemcpy(resident->offsets[0], scratch->still_offsets, (size_t)sources * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess);
+    ok = (scratch->still_list != NULL) && (platform_device_crossed_into(resident->offsets[0], scratch->still_offsets,
+                                                                        (size_t)sources * sizeof(unsigned int)));
     const unsigned long long list_capacity = SORT_LIST_CAPACITY(resident->capacity);
     unsigned int first = 0u;
     while ((ok != 0) && (first < sources))
@@ -425,9 +422,9 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
         sort_ties_kernel<<<blocks, SORT_THREADS>>>(resident->places[0], first, end, resident->places[1], targets,
                                                    weights, resident->least[0], resident->offsets[0],
                                                    resident->list[0]);
-        ok = (cudaGetLastError() == cudaSuccess) &&
-             (cudaMemcpy(&scratch->still_list[scratch->still_offsets[first]], resident->list[0],
-                         (size_t)taken * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+        ok = (platform_device_waited()) &&
+             (platform_device_crossed_out(&scratch->still_list[scratch->still_offsets[first]], resident->list[0],
+                                          (size_t)taken * sizeof(unsigned int)));
         first = end;
     }
     return ok;
@@ -450,8 +447,8 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
         scratch->offsets[direction] = (unsigned int *)platform_cell_taken(
             ((size_t)counts[direction] + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
         ok = (scratch->ties[direction] != NULL) && (scratch->offsets[direction] != NULL) &&
-             (cudaMemcpy(resident->places[direction], places[direction],
-                         ENGINE_AXES * (size_t)counts[direction] * sizeof(int), cudaMemcpyHostToDevice) == cudaSuccess);
+             (platform_device_crossed_into(resident->places[direction], places[direction],
+                                           ENGINE_AXES * (size_t)counts[direction] * sizeof(int)));
     }
     for (unsigned int direction = 0u; (ok != 0) && (direction < SORT_DIRECTIONS); direction += 1u)
     {
@@ -461,9 +458,9 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
         sort_least_kernel<<<blocks, SORT_THREADS>>>(resident->places[direction], counts[direction],
                                                     resident->places[other], counts[other], weights,
                                                     resident->least[direction], resident->ties[direction]);
-        ok = (cudaGetLastError() == cudaSuccess) &&
-             (cudaMemcpy(scratch->ties[direction], resident->ties[direction],
-                         (size_t)counts[direction] * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+        ok = (platform_device_waited()) &&
+             (platform_device_crossed_out(scratch->ties[direction], resident->ties[direction],
+                                          (size_t)counts[direction] * sizeof(unsigned int)));
     }
     if (ok == 0)
     {
@@ -496,8 +493,8 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
         scratch->list[direction] = (unsigned int *)platform_cell_taken(
             ((size_t)totals[direction] + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
         ok = (scratch->list[direction] != NULL) &&
-             (cudaMemcpy(resident->offsets[direction], scratch->offsets[direction],
-                         (size_t)counts[direction] * sizeof(unsigned int), cudaMemcpyHostToDevice) == cudaSuccess);
+             (platform_device_crossed_into(resident->offsets[direction], scratch->offsets[direction],
+                                           (size_t)counts[direction] * sizeof(unsigned int)));
     }
     const unsigned long long list_capacity = SORT_LIST_CAPACITY(resident->capacity);
     for (unsigned int direction = 0u; (ok != 0) && (direction < SORT_DIRECTIONS); direction += 1u)
@@ -517,9 +514,9 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
             sort_ties_kernel<<<blocks, SORT_THREADS>>>(resident->places[direction], first, end, resident->places[other],
                                                        counts[other], weights, resident->least[direction],
                                                        resident->offsets[direction], resident->list[direction]);
-            ok = (cudaGetLastError() == cudaSuccess) &&
-                 (cudaMemcpy(&scratch->list[direction][scratch->offsets[direction][first]], resident->list[direction],
-                             (size_t)taken * sizeof(unsigned int), cudaMemcpyDeviceToHost) == cudaSuccess);
+            ok = (platform_device_waited()) &&
+                 (platform_device_crossed_out(&scratch->list[direction][scratch->offsets[direction][first]],
+                                              resident->list[direction], (size_t)taken * sizeof(unsigned int)));
             first = end;
         }
     }

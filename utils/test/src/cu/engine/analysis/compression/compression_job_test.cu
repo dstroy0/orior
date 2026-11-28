@@ -7,8 +7,7 @@
 #include "../../../../../../../src/cu/engine/analysis/compression/compression.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the most values of a case, the words of its stream at max, and the values of a chunk
@@ -69,8 +68,9 @@ static long job_test_encoded(const int *values, unsigned long long count, JobTes
     void *scratch = NULL;
     long answer = -1L;
     const size_t bytes = (size_t)((count != 0ULL) ? count : 1ULL) * sizeof(int);
-    if ((cudaMalloc(&device, bytes) == cudaSuccess) && (cudaMalloc(&scratch, bytes) == cudaSuccess) &&
-        (cudaMemcpy(device, values, (size_t)count * sizeof(int), cudaMemcpyHostToDevice) == cudaSuccess))
+    if ((platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device)) &&
+        (platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&scratch)) &&
+        (platform_device_crossed_into(device, values, (size_t)count * sizeof(int))))
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -93,8 +93,8 @@ static long job_test_encoded(const int *values, unsigned long long count, JobTes
             answer = -1L;
         }
     }
-    cudaFree(scratch);
-    cudaFree(device);
+    platform_device_given(scratch, platform_place_g_program_owner);
+    platform_device_given(device, platform_place_g_program_owner);
     return answer;
 }
 

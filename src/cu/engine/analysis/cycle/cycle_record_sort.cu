@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_record_sort.cu: the order of a sweep's records by an output, run by run, on the device
+#include "../../../../../includes/platform/platform_device.h"
 #include "cycle_record_internal.h"
 
 // the owner that the cells of a sort count to
@@ -292,31 +293,31 @@ static int cycle_sort_radix(const CycleRecordSortRequest *request, EngineError *
     if (ok != 0)
     {
         cycle_sort_identity_kernel<<<fill_blocks, CYCLE_BLOCK>>>(from, count);
-        ok = CYCLE_STATUS_CHECK(cudaGetLastError(), from, error);
+        ok = CYCLE_STATUS_CHECK(!platform_device_waited(), from, error);
     }
     for (unsigned int pass = 0u; (ok != 0) && (pass < passes); pass += 1u)
     {
         cycle_sort_count_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, from, count, request->group,
                                                          request->out_limbs, request->offset, request->bits,
                                                          field_passes, pass, stretch, threads, counts);
-        ok = CYCLE_STATUS_CHECK(cudaGetLastError(), counts, error);
+        ok = CYCLE_STATUS_CHECK(!platform_device_waited(), counts, error);
         if (ok != 0)
         {
             cycle_sort_scan_kernel<<<1u, CYCLE_SORT_SCAN_THREADS>>>(counts, entries);
-            ok = CYCLE_STATUS_CHECK(cudaGetLastError(), counts, error);
+            ok = CYCLE_STATUS_CHECK(!platform_device_waited(), counts, error);
         }
         if (ok != 0)
         {
             cycle_sort_scatter_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, from, to, count, request->group,
                                                                request->out_limbs, request->offset, request->bits,
                                                                field_passes, pass, stretch, threads, counts);
-            ok = CYCLE_STATUS_CHECK(cudaGetLastError(), to, error);
+            ok = CYCLE_STATUS_CHECK(!platform_device_waited(), to, error);
         }
         unsigned int *const swapped = from;
         from = to;
         to = swapped;
     }
-    ok = ok && CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), request->order, error);
+    ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error);
     tessera_job_given(counts_cell, CYCLE_SORT_PLACE);
     tessera_job_given(spare_cell, CYCLE_SORT_PLACE);
     return ok;
@@ -368,8 +369,8 @@ extern "C" long cycle_record_sort(const CycleRecordSortRequest *request)
             cycle_sort_network_kernel<<<blocks, threads, (size_t)shared_bytes>>>(
                 request->records, runs, request->group, request->out_limbs, request->offset, request->bits, limbs,
                 (unsigned int)width, request->order);
-            ok = CYCLE_STATUS_CHECK(cudaGetLastError(), request->order, error) &&
-                 CYCLE_STATUS_CHECK(cudaDeviceSynchronize(), request->order, error);
+            ok = CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error) &&
+                 CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error);
         }
     }
     else

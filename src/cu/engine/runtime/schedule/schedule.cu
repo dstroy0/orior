@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "../../engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "schedule.h"
@@ -13,9 +14,8 @@ const char *g_schedule_path = NULL;
 
 int schedule_program(const char *set, char *const *names, unsigned int count)
 {
-    size_t free_bytes = 0u;
-    size_t total_bytes = 0u;
-    if (cudaMemGetInfo(&free_bytes, &total_bytes) != cudaSuccess)
+    PlatformDeviceFacts facts;
+    if (!platform_device_facts_read(&facts))
     {
         {
             EngineNote engine_note;
@@ -26,7 +26,7 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
         }
         return 0;
     }
-    const unsigned long long cap = (unsigned long long)free_bytes / 3ULL * 2ULL;
+    const unsigned long long cap = facts.available_bytes / 3ULL * 2ULL;
     PlatformFile *const out = platform_file_open(g_schedule_path, "w");
     if (out == NULL)
     {
@@ -43,9 +43,9 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  tower: ");
-        mmgr_line_decimal(output_line, (unsigned long long)free_bytes >> 20u, 1u);
+        mmgr_line_decimal(output_line, facts.available_bytes >> 20u, 1u);
         mmgr_line_put(output_line, " MiB free of ");
-        mmgr_line_decimal(output_line, (unsigned long long)total_bytes >> 20u, 1u);
+        mmgr_line_decimal(output_line, facts.pool_bytes >> 20u, 1u);
         mmgr_line_put(output_line, ", scheduling against ");
         mmgr_line_decimal(output_line, cap >> 20u, 1u);
         mmgr_line_put(output_line, " MiB");
@@ -57,9 +57,9 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
     }
     {
         mmgr_line_put(platform_file_line(out), "  \"tower\": {\"free\": ");
-        mmgr_line_decimal(platform_file_line(out), (unsigned long long)free_bytes, 1u);
+        mmgr_line_decimal(platform_file_line(out), facts.available_bytes, 1u);
         mmgr_line_put(platform_file_line(out), ", \"total\": ");
-        mmgr_line_decimal(platform_file_line(out), (unsigned long long)total_bytes, 1u);
+        mmgr_line_decimal(platform_file_line(out), facts.pool_bytes, 1u);
         mmgr_line_put(platform_file_line(out), ", \"cap\": ");
         mmgr_line_decimal(platform_file_line(out), cap, 1u);
         mmgr_line_put(platform_file_line(out), "},\n");

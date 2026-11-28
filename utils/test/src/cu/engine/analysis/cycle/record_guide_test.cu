@@ -18,8 +18,7 @@
 #include "verba_scribo/verba_linea.h"
 #include <stdio.h>
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include <stdlib.h>
 
 #define GUIDE_TEST_LINE 4096ull
@@ -180,15 +179,16 @@ int program_main(int count, char **arguments)
     unsigned int *device_index = NULL;
     unsigned int *device_record = NULL;
     ok = ok && (bodies != NULL) && (index != NULL) && (host_out != NULL) && (device_out != NULL) &&
-         (cudaMalloc((void **)&device_bodies, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_step, sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_index, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMalloc((void **)&device_record, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)) == cudaSuccess) &&
-         (cudaMemcpy(device_bodies, bodies, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess) &&
-         (cudaMemcpy(device_step, step_record, sizeof(unsigned int), cudaMemcpyHostToDevice) == cudaSuccess) &&
-         (cudaMemcpy(device_index, index, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
-                     cudaMemcpyHostToDevice) == cudaSuccess);
+         (platform_device_room_taken((size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_bodies)) &&
+         (platform_device_room_taken(sizeof(unsigned int), platform_place_g_program_owner, 1, (void **)&device_step)) &&
+         (platform_device_room_taken((size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_index)) &&
+         (platform_device_room_taken((size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
+                                     platform_place_g_program_owner, 1, (void **)&device_record)) &&
+         (platform_device_crossed_into(device_bodies, bodies, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int))) &&
+         (platform_device_crossed_into(device_step, step_record, sizeof(unsigned int))) &&
+         (platform_device_crossed_into(device_index, index, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {record,
@@ -199,8 +199,8 @@ int program_main(int count, char **arguments)
                                            device_record,
                                            &error};
         ok = (cycle_record_run(&run) == (long)GUIDE_TEST_BODIES) &&
-             (cudaMemcpy(device_out, device_record, (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int),
-                         cudaMemcpyDeviceToHost) == cudaSuccess);
+             (platform_device_crossed_out(device_out, device_record,
+                                          (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
     }
     guide_check(&results, ok, "the example sweeps on the device");
     const CycleRecordHostRequest host = {&layout, {bodies, step_record, NULL}, {GUIDE_TEST_BODIES, 1ull, 0ull},
@@ -241,10 +241,10 @@ int program_main(int count, char **arguments)
                     (over_limit_error.type == ENGINE_ERROR_REQUEST) && (over_limit_error.module == ENGINE_MODULE_CYCLE),
                 "an index past its member's records errors on the sweep, a request error from the record machine");
 
-    cudaFree(device_bodies);
-    cudaFree(device_step);
-    cudaFree(device_index);
-    cudaFree(device_record);
+    platform_device_given(device_bodies, platform_place_g_program_owner);
+    platform_device_given(device_step, platform_place_g_program_owner);
+    platform_device_given(device_index, platform_place_g_program_owner);
+    platform_device_given(device_record, platform_place_g_program_owner);
     platform_cell_released(bodies, platform_place_g_program_owner);
     platform_cell_released(index, platform_place_g_program_owner);
     platform_cell_released(host_out, platform_place_g_program_owner);

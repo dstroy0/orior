@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_record.cu: the record kernel, the block seal and the shared lanes
+#include "../../../../../includes/platform/platform_device.h"
 #include "cycle_record_internal.h"
 
 #include "../../engine_note.h"
@@ -50,9 +51,9 @@ static int cycle_record_share(CycleRecord *record, size_t kernel_bytes)
     int device = 0;
     int max = 0;
     int processors = 0;
-    if ((cudaGetDevice(&device) != cudaSuccess) ||
-        (cudaDeviceGetAttribute(&max, cudaDevAttrMaxSharedMemoryPerBlockOptin, device) != cudaSuccess) ||
-        (cudaDeviceGetAttribute(&processors, cudaDevAttrMultiProcessorCount, device) != cudaSuccess))
+    if ((cudaGetDevice(&device) != 0) ||
+        (cudaDeviceGetAttribute(&max, cudaDevAttrMaxSharedMemoryPerBlockOptin, device) != 0) ||
+        (cudaDeviceGetAttribute(&processors, cudaDevAttrMultiProcessorCount, device) != 0))
     {
         return 0;
     }
@@ -79,11 +80,11 @@ static int cycle_record_share(CycleRecord *record, size_t kernel_bytes)
     int blocks = 0;
     const int ok =
         (cudaFuncSetAttribute((const void *)record->kernel, cudaFuncAttributeMaxDynamicSharedMemorySize,
-                              (int)record->register_bytes) == cudaSuccess) &&
+                              (int)record->register_bytes) == 0) &&
         (cudaFuncSetAttribute((const void *)record->kernel, cudaFuncAttributePreferredSharedMemoryCarveout,
-                              (int)cudaSharedmemCarveoutMaxShared) == cudaSuccess) &&
+                              (int)cudaSharedmemCarveoutMaxShared) == 0) &&
         (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&blocks, (const void *)record->kernel, (int)record->threads,
-                                                       (size_t)record->register_bytes) == cudaSuccess) &&
+                                                       (size_t)record->register_bytes) == 0) &&
         (blocks > 0);
     // a count of thread blocks and of processors are positive where the runtime gave them
     record->resident = (ok != 0) ? ((unsigned long long)blocks * (unsigned long long)processors) : 0ULL;
@@ -212,14 +213,14 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
         // every call above succeeded, and an error that the runtime still retains belongs to the attempt. The
         // interpreter runs in its place, and the call drops the error before a run reads the last error of the runtime
         // as its own
-        cudaGetLastError();
+        (void)platform_device_waited();
     }
     // a host program has no device grant: its thread blocks are the host's threads, of one thread each
     const int host = (record->compiled != 0u) && (record->host_program != NULL);
     record->threads = (host != 0) ? 1u : record->threads;
     cudaFuncAttributes attributes;
     const int attributed = (record->compiled != 0u) && (host == 0) &&
-                           (cudaFuncGetAttributes(&attributes, (const void *)record->kernel) == cudaSuccess);
+                           (cudaFuncGetAttributes(&attributes, (const void *)record->kernel) == 0);
     if (attributed != 0)
     {
         // a register count and a frame's bytes are never negative
@@ -268,7 +269,7 @@ extern "C" long cycle_record_load(const EngineRecordLayout *layout, CycleRecord 
         }
     }
     // a grant that the runtime could not read stays 0, and the call drops its error as that of the attempt
-    cudaGetLastError();
+    (void)platform_device_waited();
     *record_out = record;
     return (long)layout->out_bits;
 }

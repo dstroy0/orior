@@ -145,8 +145,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <cuda_runtime.h>
-
+#include "../../includes/platform/platform_device.h"
 // the seconds that the run spends on the imprint, layout and load of programs. Then the seconds on the checks of the
 // host with the copies back that they read. Each is a sum over each stage
 static double turing_load_seconds = 0.0;
@@ -2970,8 +2969,7 @@ static void turing_settle(SimResults *job)
 static TuringWords turing_copy_back(const unsigned int *device, size_t words)
 {
     TuringWords host = turing_words_taken(words);
-    if ((words != 0u) &&
-        (cudaMemcpy(host.at, device, words * sizeof(unsigned int), cudaMemcpyDeviceToHost) != cudaSuccess))
+    if ((words != 0u) && (!platform_device_crossed_out(host.at, device, words * sizeof(unsigned int))))
     {
         turing_words_released(&host);
     }
@@ -2992,8 +2990,8 @@ static int turing_gather(const unsigned int *device, unsigned int limbs, const T
         {
             end += 1ull;
         }
-        ok = cudaMemcpy(&host->at[at * limbs], device + taken.at[at] * limbs, (end - at) * limbs * sizeof(unsigned int),
-                        cudaMemcpyDeviceToHost) == cudaSuccess;
+        ok = platform_device_crossed_out(&host->at[at * limbs], device + taken.at[at] * limbs,
+                                         (end - at) * limbs * sizeof(unsigned int));
         at = end;
     }
     return ok;
@@ -3144,8 +3142,9 @@ static void turing_release(TuringStage *stage)
 static unsigned int *turing_alloc(TuringOwned *owned, size_t words)
 {
     unsigned int *device = NULL;
-    if ((cudaMalloc((void **)&device, (words + 1u) * sizeof(unsigned int)) != cudaSuccess) ||
-        (cudaMemset(device, 0, (words + 1u) * sizeof(unsigned int)) != cudaSuccess))
+    if ((!platform_device_room_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&device)) ||
+        (!platform_device_filled(device, (unsigned char)(0), (words + 1u) * sizeof(unsigned int))))
     {
         return NULL;
     }
@@ -3171,7 +3170,7 @@ static unsigned int *turing_upload_words(TuringOwned *owned, const unsigned int 
 {
     unsigned int *const device = turing_alloc(owned, (size_t)count);
     if ((device != NULL) && (count != 0ull) &&
-        (cudaMemcpy(device, host, count * sizeof(unsigned int), cudaMemcpyHostToDevice) != cudaSuccess))
+        (!platform_device_crossed_into(device, host, count * sizeof(unsigned int))))
     {
         return NULL;
     }
@@ -3320,13 +3319,13 @@ static int turing_sweep(TuringStage *stage, unsigned int *const members[3], cons
     // the index lives for the run alone
     unsigned int *device_index = NULL;
     int ok = (index.count == 0ull) ||
-             ((cudaMalloc((void **)&device_index, index.count * sizeof(unsigned int)) == cudaSuccess) &&
-              (cudaMemcpy(device_index, index.at, index.count * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-               cudaSuccess));
+             ((platform_device_room_taken(index.count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                          (void **)&device_index)) &&
+              (platform_device_crossed_into(device_index, index.at, index.count * sizeof(unsigned int))));
     ok = ok && turing_run(stage, members, bodies, device_index, lanes, device_out, error);
     if (device_index != NULL)
     {
-        cudaFree(device_index);
+        platform_device_given(device_index, platform_place_g_program_owner);
     }
     const double began = turing_now();
     const unsigned long long wanted = (stage->swept == 0u) ? checked : 1ull;
@@ -4652,8 +4651,8 @@ static int turing_job(const char *input, const char *output)
         for (unsigned long long start = 0ull; ok && (start < points); start += piece)
         {
             turing_put_small(&pair, 6u, start, 1);
-            ok = cudaMemcpy(device_pair_shared, pair.shared, pair.shared_count * sizeof(unsigned int),
-                            cudaMemcpyHostToDevice) == cudaSuccess;
+            ok =
+                platform_device_crossed_into(device_pair_shared, pair.shared, pair.shared_count * sizeof(unsigned int));
             unsigned int *const members[3] = {device_pole, device_point + start * point.layout.out_limbs,
                                               device_pair_shared};
             const unsigned long long bodies[3] = {poles + 1ull, points - start, 1ull};
@@ -4788,11 +4787,9 @@ static int turing_job(const char *input, const char *output)
         }
         const size_t pole_words = (size_t)((poles + 1ull) * pole.layout.out_limbs);
         unsigned int *const both = joined ? turing_alloc(&owned, 2u * pole_words) : NULL;
-        ok = !joined || ((both != NULL) &&
-                         (cudaMemcpy(both, device_pole, pole_words * sizeof(unsigned int), cudaMemcpyDeviceToDevice) ==
-                          cudaSuccess) &&
-                         (cudaMemcpy(both + pole_words, device_pole_twist, pole_words * sizeof(unsigned int),
-                                     cudaMemcpyDeviceToDevice) == cudaSuccess));
+        ok = !joined ||
+             ((both != NULL) && (platform_device_copied(both, device_pole, pole_words * sizeof(unsigned int))) &&
+              (platform_device_copied(both + pole_words, device_pole_twist, pole_words * sizeof(unsigned int))));
         device_transform =
             ok ? turing_os(&job, &owned, nu, p, beta, order, checked, os, &pole, joined ? both : device_pole, &values,
                            &report, &error, &host_os, joined ? 2u : 1u)
@@ -5261,7 +5258,7 @@ static int turing_job(const char *input, const char *output)
 
     for (unsigned int at = 0u; at < owned.count; at += 1u)
     {
-        cudaFree(owned.device[at]);
+        platform_device_given(owned.device[at], platform_place_g_program_owner);
     }
     turing_release(&pole);
     turing_release(&point);
@@ -5318,7 +5315,11 @@ static int turing_line(PlatformFile *in, char *line)
 }
 
 // The pool of the program. The record programs of a cell compile with temporary cells past 72 MB
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+
+// The pool of the device. The record programs, the code generator of the device and the parts of each run take their
+// cells from it
+extern "C" const unsigned long long g_device_pool_bytes = 2ULL << 30u;
 
 int program_main(int count, char **arguments)
 {

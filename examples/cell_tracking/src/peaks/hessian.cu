@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "hessian.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../includes/platform/platform_device.h"
 #define HESSIAN_THREADS 256u
 
 #define HESSIAN_ALL_ONES 0xFFFFFFFFu
@@ -105,19 +104,22 @@ static int hessian_reserve(size_t count, size_t words)
     int ok = 1;
     if (count > resident->point_capacity)
     {
-        cudaFree(resident->voxels);
-        cudaFree(resident->faces);
+        platform_device_given(resident->voxels, platform_place_g_program_owner);
+        platform_device_given(resident->faces, platform_place_g_program_owner);
         resident->voxels = NULL;
         resident->faces = NULL;
-        ok = (cudaMalloc((void **)&resident->voxels, count * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMalloc((void **)&resident->faces, count * sizeof(unsigned int)) == cudaSuccess);
+        ok = (platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&resident->voxels)) &&
+             (platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&resident->faces));
         resident->point_capacity = (ok != 0) ? count : 0u;
     }
     if ((ok != 0) && (words > resident->difference_capacity))
     {
-        cudaFree(resident->differences);
+        platform_device_given(resident->differences, platform_place_g_program_owner);
         resident->differences = NULL;
-        ok = (cudaMalloc((void **)&resident->differences, words * sizeof(unsigned int)) == cudaSuccess);
+        ok = (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&resident->differences));
         resident->difference_capacity = (ok != 0) ? words : 0u;
     }
     return ok;
@@ -156,8 +158,7 @@ extern "C" long hessian_find(const HessianRequest *request)
     const size_t words = (size_t)(count * HESSIAN_ENTRIES * wide);
     HessianResident *const resident = &s_hessian_resident;
     int ok = hessian_reserve((size_t)count, words) &&
-             (cudaMemcpy(resident->voxels, request->voxels, (size_t)count * sizeof(unsigned int),
-                         cudaMemcpyHostToDevice) == cudaSuccess);
+             (platform_device_crossed_into(resident->voxels, request->voxels, (size_t)count * sizeof(unsigned int)));
     const unsigned long long threads = count * HESSIAN_ENTRIES;
     // the count is below 2^31. Its threads are below 6 * 2^31 and its blocks below 2^26, fitting unsigned int
     const unsigned int blocks = (unsigned int)((threads + HESSIAN_THREADS - 1ull) / HESSIAN_THREADS);
@@ -167,11 +168,9 @@ extern "C" long hessian_find(const HessianRequest *request)
         hessian_kernel<<<blocks, HESSIAN_THREADS>>>(request->device_residual, request->depth, request->height,
                                                     request->width, request->limbs, (unsigned int)count,
                                                     resident->voxels, resident->faces, resident->differences);
-        ok = (cudaGetLastError() == cudaSuccess) &&
-             (cudaMemcpy(request->faces, resident->faces, (size_t)count * sizeof(unsigned int),
-                         cudaMemcpyDeviceToHost) == cudaSuccess) &&
-             (cudaMemcpy(request->differences, resident->differences, words * sizeof(unsigned int),
-                         cudaMemcpyDeviceToHost) == cudaSuccess);
+        ok = (platform_device_waited()) &&
+             (platform_device_crossed_out(request->faces, resident->faces, (size_t)count * sizeof(unsigned int))) &&
+             (platform_device_crossed_out(request->differences, resident->differences, words * sizeof(unsigned int)));
     }
     // a count that is at max the frame's voxels is below 2^31. It narrows to long exactly
     return (ok != 0) ? (long)count : HESSIAN_ERROR;

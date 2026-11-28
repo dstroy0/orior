@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // floor_track_main.cu: the scene and main
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "floor_track_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -25,9 +26,9 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
     int ok = sim_render(results, scene, camera, device->lanes, NULL, NULL, &clipped);
     sim_check(results, ok && (clipped == 0ULL), "the scene's frames render with nothing clipped");
     const size_t frame_bytes = (size_t)(frames * TRACK_SAMPLES) * sizeof(unsigned short);
-    ok = ok && (clipped == 0ULL) &&
-         sim_status_check(results, cudaMemcpy(host->lanes, device->lanes, frame_bytes, cudaMemcpyDeviceToHost),
-                          "frames read");
+    ok =
+        ok && (clipped == 0ULL) &&
+        sim_status_check(results, !platform_device_crossed_out(host->lanes, device->lanes, frame_bytes), "frames read");
     int lowered = ok;
     unsigned long long equal = 0ULL;
     for (unsigned long long frame = 0ULL; ok && (frame < frames); frame += 1ULL)
@@ -47,24 +48,24 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
               "every frame's floor 2 equals the host's two-level lifting at every coefficient");
 
     // the planes of every frame, arranged once
-    ok = ok && sim_status_check(results,
-                                cudaMemcpy(device->floors, host->floors,
-                                           (size_t)(frames * TRACK_FLOOR_VALUES) * sizeof(unsigned short),
-                                           cudaMemcpyHostToDevice),
-                                "floors write");
+    ok = ok &&
+         sim_status_check(results,
+                          !platform_device_crossed_into(device->floors, host->floors,
+                                                        (size_t)(frames * TRACK_FLOOR_VALUES) * sizeof(unsigned short)),
+                          "floors write");
     for (unsigned long long frame = 0ULL; ok && (frame < frames); frame += 1ULL)
     {
         // floor 2's values fill whole blocks, far fewer than 2^31
         track_planes_kernel<<<(unsigned int)(TRACK_FLOOR_VALUES / TRACK_THREADS), (unsigned int)TRACK_THREADS>>>(
             &device->floors[frame * TRACK_FLOOR_VALUES], &device->planes[frame * TRACK_BITS * TRACK_WORDS]);
-        ok = sim_status_check(results, cudaGetLastError(), "planes launch");
+        ok = sim_status_check(results, !platform_device_waited(), "planes launch");
     }
-    ok = ok && sim_status_check(results, cudaDeviceSynchronize(), "planes run") &&
-         sim_status_check(results,
-                          cudaMemcpy(host->planes, device->planes,
-                                     (size_t)(frames * TRACK_BITS * TRACK_WORDS) * sizeof(unsigned int),
-                                     cudaMemcpyDeviceToHost),
-                          "planes read");
+    ok = ok && sim_status_check(results, !platform_device_waited(), "planes run") &&
+         sim_status_check(
+             results,
+             !platform_device_crossed_out(host->planes, device->planes,
+                                          (size_t)(frames * TRACK_BITS * TRACK_WORDS) * sizeof(unsigned int)),
+             "planes read");
     unsigned long long bits_matched = 0ULL;
     for (unsigned long long frame = 0ULL; ok && (frame < frames); frame += 1ULL)
     {
@@ -141,23 +142,23 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
             }
         }
     }
-    ok = ok && sim_status_check(results,
-                                cudaMemcpy(device->queries, host->queries, (size_t)count * sizeof(TrackQuery),
-                                           cudaMemcpyHostToDevice),
-                                "queries write");
+    ok = ok &&
+         sim_status_check(
+             results, !platform_device_crossed_into(device->queries, host->queries, (size_t)count * sizeof(TrackQuery)),
+             "queries write");
     if (ok && (count != 0u))
     {
         track_query_kernel<<<count, (unsigned int)TRACK_WORDS>>>(device->planes, device->queries, device->candidates,
                                                                  device->reads);
-        ok = sim_status_check(results, cudaGetLastError(), "query launch") &&
-             sim_status_check(results, cudaDeviceSynchronize(), "query run") &&
+        ok = sim_status_check(results, !platform_device_waited(), "query launch") &&
+             sim_status_check(results, !platform_device_waited(), "query run") &&
              sim_status_check(results,
-                              cudaMemcpy(host->candidates, device->candidates,
-                                         (size_t)count * TRACK_WORDS * sizeof(unsigned int), cudaMemcpyDeviceToHost),
+                              !platform_device_crossed_out(host->candidates, device->candidates,
+                                                           (size_t)count * TRACK_WORDS * sizeof(unsigned int)),
                               "candidates read") &&
              sim_status_check(results,
-                              cudaMemcpy(host->reads, device->reads, (size_t)count * TRACK_WORDS * sizeof(unsigned int),
-                                         cudaMemcpyDeviceToHost),
+                              !platform_device_crossed_out(host->reads, device->reads,
+                                                           (size_t)count * TRACK_WORDS * sizeof(unsigned int)),
                               "reads read");
     }
 
@@ -297,30 +298,34 @@ int program_main(int count, char **arguments)
     ok = ok && sim_job_submit(&results, "floor_track", count, arguments, TRACK_DECLARED);
     TrackDevice device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
-    ok =
-        ok &&
-        sim_status_check(
-            &results,
-            cudaMalloc((void **)&device.lanes, (size_t)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short)),
-            "device frames") &&
-        sim_status_check(&results,
-                         cudaMalloc((void **)&device.floors,
-                                    (size_t)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) * sizeof(unsigned short)),
-                         "device floors") &&
-        sim_status_check(&results,
-                         cudaMalloc((void **)&device.planes,
-                                    (size_t)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) * sizeof(unsigned int)),
-                         "device planes") &&
-        sim_status_check(&results, cudaMalloc((void **)&device.queries, (size_t)TRACK_QUERIES_MAX * sizeof(TrackQuery)),
-                         "device queries") &&
-        sim_status_check(
-            &results,
-            cudaMalloc((void **)&device.candidates, (size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int)),
-            "device candidates") &&
-        sim_status_check(
-            &results,
-            cudaMalloc((void **)&device.reads, (size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int)),
-            "device reads");
+    ok = ok &&
+         sim_status_check(
+             &results,
+             !platform_device_room_taken((size_t)(TRACK_FRAMES_MAX * TRACK_SAMPLES) * sizeof(unsigned short),
+                                         platform_place_g_program_owner, 1, (void **)&device.lanes),
+             "device frames") &&
+         sim_status_check(
+             &results,
+             !platform_device_room_taken((size_t)(TRACK_FRAMES_MAX * TRACK_FLOOR_VALUES) * sizeof(unsigned short),
+                                         platform_place_g_program_owner, 1, (void **)&device.floors),
+             "device floors") &&
+         sim_status_check(
+             &results,
+             !platform_device_room_taken((size_t)(TRACK_FRAMES_MAX * TRACK_BITS * TRACK_WORDS) * sizeof(unsigned int),
+                                         platform_place_g_program_owner, 1, (void **)&device.planes),
+             "device planes") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken((size_t)TRACK_QUERIES_MAX * sizeof(TrackQuery),
+                                                      platform_place_g_program_owner, 1, (void **)&device.queries),
+                          "device queries") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken((size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device.candidates),
+                          "device candidates") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken((size_t)(TRACK_QUERIES_MAX * TRACK_WORDS) * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device.reads),
+                          "device reads");
 
     // the control: every body a floor-2 cell a frame, no noise, no ramp, no pattern. Floor 2 translates exactly
     SimBody control_body[TRACK_CONTROL_BODIES];
@@ -446,12 +451,12 @@ int program_main(int count, char **arguments)
     sim_check(&results, ok && ((4ULL * max) < TRACK_SAMPLES),
               "no query reads as many bytes of planes as half of a frame contains");
 
-    cudaFree(device.reads);
-    cudaFree(device.candidates);
-    cudaFree(device.queries);
-    cudaFree(device.planes);
-    cudaFree(device.floors);
-    cudaFree(device.lanes);
+    platform_device_given(device.reads, platform_place_g_program_owner);
+    platform_device_given(device.candidates, platform_place_g_program_owner);
+    platform_device_given(device.queries, platform_place_g_program_owner);
+    platform_device_given(device.planes, platform_place_g_program_owner);
+    platform_device_given(device.floors, platform_place_g_program_owner);
+    platform_device_given(device.lanes, platform_place_g_program_owner);
     platform_cell_released(host.expected, platform_place_g_program_owner);
     platform_cell_released(host.reads, platform_place_g_program_owner);
     platform_cell_released(host.candidates, platform_place_g_program_owner);

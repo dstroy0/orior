@@ -13,8 +13,7 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/unit_sweep/unit_sweep.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdlib.h>
 
@@ -131,14 +130,13 @@ static long planes_test_sweep(const PlanesTestCase *test_case, const PlanesTestD
     request.device_planes = (planes != NULL) ? device->planes : NULL;
     request.input_bits = (planes != NULL) ? test_case->input_bits : 0u;
     const int placed =
-        ((volume == NULL) || (cudaMemcpy(device->volume, volume, voxels * sizeof(unsigned short),
-                                         cudaMemcpyHostToDevice) == cudaSuccess)) &&
-        ((planes == NULL) || (cudaMemcpy(device->planes, planes, voxels * test_case->input_limbs * sizeof(unsigned int),
-                                         cudaMemcpyHostToDevice) == cudaSuccess));
+        ((volume == NULL) || (platform_device_crossed_into(device->volume, volume, voxels * sizeof(unsigned short)))) &&
+        ((planes == NULL) || (platform_device_crossed_into(device->planes, planes,
+                                                           voxels * test_case->input_limbs * sizeof(unsigned int))));
     const long swept = placed ? unit_sweep_residual(&request) : UNIT_SWEEP_ERROR;
-    const int read = (swept == 0L) && (cudaDeviceSynchronize() == cudaSuccess) &&
-                     (cudaMemcpy(residual, device->out, voxels * test_case->limbs * sizeof(unsigned int),
-                                 cudaMemcpyDeviceToHost) == cudaSuccess);
+    const int read =
+        (swept == 0L) && (platform_device_waited()) &&
+        (platform_device_crossed_out(residual, device->out, voxels * test_case->limbs * sizeof(unsigned int)));
     return read ? 0L : UNIT_SWEEP_ERROR;
 }
 
@@ -319,17 +317,19 @@ static int planes_test_reserve(PlanesTestDevice *device, PlanesTestHost *host)
     return (host->parts != NULL) && (host->planes != NULL) && (host->altered_planes != NULL) &&
            (host->part_residual != NULL) && (host->expected != NULL) && (host->residual != NULL) &&
            (host->cleared_residual != NULL) && (host->raised_residual != NULL) && (host->repeat_residual != NULL) &&
-           (cudaMalloc((void **)&device->volume, (size_t)PLANES_TEST_VOXELS_MAX * sizeof(unsigned short)) ==
-            cudaSuccess) &&
-           (cudaMalloc((void **)&device->planes, plane_words * sizeof(unsigned int)) == cudaSuccess) &&
-           (cudaMalloc((void **)&device->out, lane_words * sizeof(unsigned int)) == cudaSuccess);
+           (platform_device_room_taken((size_t)PLANES_TEST_VOXELS_MAX * sizeof(unsigned short),
+                                       platform_place_g_program_owner, 1, (void **)&device->volume)) &&
+           (platform_device_room_taken(plane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                       (void **)&device->planes)) &&
+           (platform_device_room_taken(lane_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                       (void **)&device->out));
 }
 
 static void planes_test_release(PlanesTestDevice *device, PlanesTestHost *host)
 {
-    cudaFree(device->volume);
-    cudaFree(device->planes);
-    cudaFree(device->out);
+    platform_device_given(device->volume, platform_place_g_program_owner);
+    platform_device_given(device->planes, platform_place_g_program_owner);
+    platform_device_given(device->out, platform_place_g_program_owner);
     platform_cell_released(host->parts, platform_place_g_program_owner);
     platform_cell_released(host->planes, platform_place_g_program_owner);
     platform_cell_released(host->altered_planes, platform_place_g_program_owner);
@@ -449,9 +449,10 @@ static void planes_test_errors(SimResults *results, const PlanesTestDevice *devi
     test_case.input_bits = 34u;
     test_case.input_limbs = 2u;
     test_case.limbs = planes_test_limbs(&test_case);
-    const int cleared =
-        (cudaMemset(device->volume, 0, (size_t)test_case.voxels * sizeof(unsigned short)) == cudaSuccess) &&
-        (cudaMemset(device->planes, 0, (size_t)test_case.voxels * 2u * sizeof(unsigned int)) == cudaSuccess);
+    const int cleared = (platform_device_filled(device->volume, (unsigned char)(0),
+                                                (size_t)test_case.voxels * sizeof(unsigned short))) &&
+                        (platform_device_filled(device->planes, (unsigned char)(0),
+                                                (size_t)test_case.voxels * 2u * sizeof(unsigned int)));
     sim_check(results, cleared, "the errors' inputs are cleared on the device");
     EngineError error;
     UnitSweepRequest request;

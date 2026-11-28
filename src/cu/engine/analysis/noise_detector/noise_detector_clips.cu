@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_detector_clips.cu: spikes and clips
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
 
@@ -199,7 +200,7 @@ long noise_clips_sample(const unsigned short *volume, const unsigned long long e
         noise_clips_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, depth, height, width,
                                                                device_counts, device_box, device_values,
                                                                device_constant_values, device_spikes);
-        ok = NOISE_DETECTOR_STATUS_CHECK(cudaGetLastError(), device_counts, error) &&
+        ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_counts, error) &&
              NOISE_DETECTOR_CHECK(
                  tessera_job_crossed_out(clips->counts, device_counts, count_bytes) &&
                      tessera_job_crossed_out(clips->box, device_box, box_bytes) &&

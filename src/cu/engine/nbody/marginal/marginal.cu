@@ -5,8 +5,7 @@
 #include "marginal.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #define MARGINAL_BLOCK 128u
 
 static_assert(MARGINAL_TARGETS_MAX <= 64u, "marginal: the targets taken must fit one 64 bit mask");
@@ -178,7 +177,7 @@ extern "C" long marginal_run(const MarginalRequest *request)
         launch.option_sums = option_sums;
         const unsigned int blocks = (request->question_count + MARGINAL_BLOCK - 1u) / MARGINAL_BLOCK;
         marginal_kernel<<<blocks, MARGINAL_BLOCK>>>(launch);
-        ok = (cudaGetLastError() == cudaSuccess) && (cudaDeviceSynchronize() == cudaSuccess);
+        ok = (platform_device_waited()) && (platform_device_waited());
     }
     ok = ok &&
          tessera_job_crossed_out(request->question_sums, question_sums,

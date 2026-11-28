@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // shift_agreement_run.cu: the axis, volumes and the run
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "shift_agreement_internal.h"
 
@@ -254,7 +255,7 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
         return SHIFT_AGREEMENT_ERROR;
     }
     int devices = 0;
-    if ((cudaGetDeviceCount(&devices) != cudaSuccess) || (devices < 1))
+    if ((!platform_device_counted(&devices)) || (devices < 1))
     {
         return SHIFT_AGREEMENT_ERROR;
     }

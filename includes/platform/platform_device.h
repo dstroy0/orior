@@ -74,6 +74,33 @@ extern "C"
     // lets the wait end, and the bound then ends it
     PLATFORM_DEVICE_EXPORT int platform_device_waited(void);
 
+// the shared bytes that a block of any kernel holds, with no attribute of the kernel set
+#define PLATFORM_DEVICE_SHARED_BLOCK_BYTES 49152u
+
+    // The facts of the device, as the device measures them. A probe grid sets the bit of each processor that it
+    // reaches. The architecture is that of the device pass. The pool and its free bytes are those of
+    // MMgr on the device
+    typedef struct
+    {
+        unsigned int processors;
+        unsigned int major;
+        unsigned int minor;
+        unsigned int threads_each_processor;
+        unsigned int warp;
+        unsigned int shared_block_bytes;
+        unsigned long long stack_bytes;
+        unsigned long long pool_bytes;
+        unsigned long long available_bytes;
+    } PlatformDeviceFacts;
+
+    // The devices that the program reaches written into `*count`: 1 where the pool of the device comes from the system,
+    // else 0. The platform runs on one device. The call gives 1
+    PLATFORM_DEVICE_EXPORT int platform_device_counted(int *count);
+
+    // The facts of the device written into `facts`. The probe runs once, and the free bytes read again on each call.
+    // 1, or 0 where the pool or the wait refuses
+    PLATFORM_DEVICE_EXPORT int platform_device_facts_read(PlatformDeviceFacts *facts);
+
 #ifdef __cplusplus
 }
 #endif

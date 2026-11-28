@@ -38,8 +38,7 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "orior.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 /** @brief Threads for each block. 256 suits every device that this builds for, with no tune. */
 #define ORIOR_STEER_GPU_BLOCK 256u
 
@@ -73,7 +72,7 @@ __global__ static void scan_kernel(const unsigned char *corpus, size_t alignment
 extern "C" int orior_steer_cuda_available(void)
 {
     int devices = 0;
-    if (cudaGetDeviceCount(&devices) != cudaSuccess)
+    if (!platform_device_counted(&devices))
     {
         return 0;
     }
@@ -83,23 +82,22 @@ extern "C" int orior_steer_cuda_available(void)
 extern "C" int orior_steer_cuda_describe(char *text, size_t capacity)
 {
     int devices = 0;
-    if ((cudaGetDeviceCount(&devices) != cudaSuccess) || (devices <= 0))
+    if ((!platform_device_counted(&devices)) || (devices <= 0))
     {
         return 0;
     }
-    cudaDeviceProp properties;
-    if (cudaGetDeviceProperties(&properties, 0) != cudaSuccess)
+    PlatformDeviceFacts facts;
+    if (!platform_device_facts_read(&facts))
     {
         return 0;
     }
     VerbaLinea formed_line_1 = mmgr_line_over(text, capacity);
-    mmgr_line_put(&formed_line_1, properties.name);
-    mmgr_line_put(&formed_line_1, ", compute ");
-    mmgr_line_decimal_signed(&formed_line_1, properties.major);
+    mmgr_line_put(&formed_line_1, "compute ");
+    mmgr_line_decimal_signed(&formed_line_1, facts.major);
     mmgr_line_put(&formed_line_1, ".");
-    mmgr_line_decimal_signed(&formed_line_1, properties.minor);
+    mmgr_line_decimal_signed(&formed_line_1, facts.minor);
     mmgr_line_put(&formed_line_1, ", ");
-    mmgr_line_decimal_signed(&formed_line_1, properties.multiProcessorCount);
+    mmgr_line_decimal_signed(&formed_line_1, facts.processors);
     mmgr_line_put(&formed_line_1, " SMs");
     (void)mmgr_line_finish(&formed_line_1);
     (void)(int)formed_line_1.at;
@@ -167,7 +165,7 @@ extern "C" size_t orior_steer_truthy_after_cuda(const uint8_t *corpus, size_t al
             (unsigned int)((alignments + (size_t)ORIOR_STEER_GPU_BLOCK - 1u) / (size_t)ORIOR_STEER_GPU_BLOCK);
         scan_kernel<<<blocks, ORIOR_STEER_GPU_BLOCK>>>(device_corpus, alignments, device_alive, (unsigned char)wanted,
                                                        offset, device_located);
-        ok = (cudaGetLastError() == cudaSuccess) && (cudaDeviceSynchronize() == cudaSuccess);
+        ok = (platform_device_waited()) && (platform_device_waited());
     }
     unsigned int host_count = 0u;
     ok = ok && tessera_job_crossed_out(&host_count, device_located, sizeof(unsigned int));

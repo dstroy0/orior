@@ -7,8 +7,7 @@
 #include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the most lanes of a case, the most nodes of its seal, and the words and messages of the stream
@@ -47,10 +46,10 @@ static long job_test_lanes(const unsigned short *lanes, const unsigned long long
     void *device_lanes = NULL;
     void *device_nodes = NULL;
     long answer = -1L;
-    if ((cudaMalloc(&device_lanes, (size_t)count * sizeof(unsigned short)) == cudaSuccess) &&
-        (cudaMalloc(&device_nodes, (size_t)bytes) == cudaSuccess) &&
-        (cudaMemcpy(device_lanes, lanes, (size_t)count * sizeof(unsigned short), cudaMemcpyHostToDevice) ==
-         cudaSuccess))
+    if ((platform_device_room_taken((size_t)count * sizeof(unsigned short), platform_place_g_program_owner, 1,
+                                    (void **)&device_lanes)) &&
+        (platform_device_room_taken((size_t)bytes, platform_place_g_program_owner, 1, (void **)&device_nodes)) &&
+        (platform_device_crossed_into(device_lanes, lanes, (size_t)count * sizeof(unsigned short))))
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -58,13 +57,13 @@ static long job_test_lanes(const unsigned short *lanes, const unsigned long long
         const ObsignatioLanesRequest request = {(const unsigned short *)device_lanes, extent,
                                                 (unsigned char *)device_nodes, &error};
         answer = obsignatio_lanes(&request);
-        if ((answer == 0L) && (cudaMemcpy(nodes, device_nodes, (size_t)bytes, cudaMemcpyDeviceToHost) != cudaSuccess))
+        if ((answer == 0L) && (!platform_device_crossed_out(nodes, device_nodes, (size_t)bytes)))
         {
             answer = -1L;
         }
     }
-    cudaFree(device_nodes);
-    cudaFree(device_lanes);
+    platform_device_given(device_nodes, platform_place_g_program_owner);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     return answer;
 }
 
@@ -97,14 +96,15 @@ static long job_test_bits(const unsigned int *limbs, const unsigned long long *o
     void *device_offsets = NULL;
     void *device_signa = NULL;
     long answer = -1L;
-    if ((cudaMalloc(&device_limbs, (JOB_TEST_LIMBS + 1u) * sizeof(unsigned int)) == cudaSuccess) &&
-        (cudaMalloc(&device_offsets, JOB_TEST_MESSAGES * sizeof(unsigned long long)) == cudaSuccess) &&
-        (cudaMalloc(&device_signa, JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES) == cudaSuccess) &&
-        (cudaMemset(device_limbs, 0, (JOB_TEST_LIMBS + 1u) * sizeof(unsigned int)) == cudaSuccess) &&
-        (cudaMemcpy(device_limbs, limbs, JOB_TEST_LIMBS * sizeof(unsigned int), cudaMemcpyHostToDevice) ==
-         cudaSuccess) &&
-        (cudaMemcpy(device_offsets, offsets, JOB_TEST_MESSAGES * sizeof(unsigned long long), cudaMemcpyHostToDevice) ==
-         cudaSuccess))
+    if ((platform_device_room_taken((JOB_TEST_LIMBS + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                    (void **)&device_limbs)) &&
+        (platform_device_room_taken(JOB_TEST_MESSAGES * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                    (void **)&device_offsets)) &&
+        (platform_device_room_taken(JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
+                                    (void **)&device_signa)) &&
+        (platform_device_filled(device_limbs, (unsigned char)(0), (JOB_TEST_LIMBS + 1u) * sizeof(unsigned int))) &&
+        (platform_device_crossed_into(device_limbs, limbs, JOB_TEST_LIMBS * sizeof(unsigned int))) &&
+        (platform_device_crossed_into(device_offsets, offsets, JOB_TEST_MESSAGES * sizeof(unsigned long long))))
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -118,15 +118,15 @@ static long job_test_bits(const unsigned int *limbs, const unsigned long long *o
                                                (unsigned char *)device_signa,
                                                &error};
         answer = obsignatio_bits(&request);
-        if ((answer == 0L) && (cudaMemcpy(signa, device_signa, JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES,
-                                          cudaMemcpyDeviceToHost) != cudaSuccess))
+        if ((answer == 0L) &&
+            (!platform_device_crossed_out(signa, device_signa, JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES)))
         {
             answer = -1L;
         }
     }
-    cudaFree(device_signa);
-    cudaFree(device_offsets);
-    cudaFree(device_limbs);
+    platform_device_given(device_signa, platform_place_g_program_owner);
+    platform_device_given(device_offsets, platform_place_g_program_owner);
+    platform_device_given(device_limbs, platform_place_g_program_owner);
     return answer;
 }
 

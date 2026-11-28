@@ -19,6 +19,7 @@
 #define REVERSI_RECORD_H
 
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "twister_record.h"
 
@@ -362,13 +363,33 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
     unsigned int *index_one = NULL;
     unsigned int *counted = NULL;
     const unsigned long long record_bytes = REVERSI_LIMBS * 4ULL;
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&boards[0], games * record_bytes), "boards") &&
-         sim_status_check(results, cudaMalloc((void **)&boards[1], games * record_bytes), "boards") &&
-         sim_status_check(results, cudaMalloc((void **)&choices, games * 4ULL), "choices") &&
-         sim_status_check(results, cudaMalloc((void **)&chosen, games * choose.layout.out_limbs * 4ULL), "chosen") &&
-         sim_status_check(results, cudaMalloc((void **)&index, games * 2ULL * 4ULL), "index") &&
-         sim_status_check(results, cudaMalloc((void **)&index_one, games * 4ULL), "index of one member") &&
-         sim_status_check(results, cudaMalloc((void **)&counted, games * count.layout.out_limbs * 4ULL), "counts");
+    ok = ok &&
+         sim_status_check(
+             results,
+             !platform_device_room_taken(games * record_bytes, platform_place_g_program_owner, 1, (void **)&boards[0]),
+             "boards") &&
+         sim_status_check(
+             results,
+             !platform_device_room_taken(games * record_bytes, platform_place_g_program_owner, 1, (void **)&boards[1]),
+             "boards") &&
+         sim_status_check(
+             results, !platform_device_room_taken(games * 4ULL, platform_place_g_program_owner, 1, (void **)&choices),
+             "choices") &&
+         sim_status_check(results,
+                          !platform_device_room_taken(games * choose.layout.out_limbs * 4ULL,
+                                                      platform_place_g_program_owner, 1, (void **)&chosen),
+                          "chosen") &&
+         sim_status_check(
+             results,
+             !platform_device_room_taken(games * 2ULL * 4ULL, platform_place_g_program_owner, 1, (void **)&index),
+             "index") &&
+         sim_status_check(
+             results, !platform_device_room_taken(games * 4ULL, platform_place_g_program_owner, 1, (void **)&index_one),
+             "index of one member") &&
+         sim_status_check(results,
+                          !platform_device_room_taken(games * count.layout.out_limbs * 4ULL,
+                                                      platform_place_g_program_owner, 1, (void **)&counted),
+                          "counts");
     unsigned int *const host = (unsigned int *)platform_cell_cleared(
         (size_t)games * REVERSI_LIMBS, sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const host_index = (unsigned int *)platform_cell_taken((size_t)games * 2u * sizeof(unsigned int),
@@ -407,16 +428,15 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
         host_index[(2u * game) + 1u] = game;
     }
     ok = ok &&
-         sim_status_check(results, cudaMemcpy(boards[0], host, games * record_bytes, cudaMemcpyHostToDevice),
+         sim_status_check(results, !platform_device_crossed_into(boards[0], host, games * record_bytes),
                           "openings sent") &&
-         sim_status_check(results, cudaMemcpy(index, host_index, games * 2ULL * 4ULL, cudaMemcpyHostToDevice),
-                          "index sent");
+         sim_status_check(results, !platform_device_crossed_into(index, host_index, games * 2ULL * 4ULL), "index sent");
     // the index of the count, which reads one member: one entry a lane, the game of the lane
     for (unsigned int game = 0u; ok && (game < games); game += 1u)
     {
         host_index[game] = game;
     }
-    ok = ok && sim_status_check(results, cudaMemcpy(index_one, host_index, games * 4ULL, cudaMemcpyHostToDevice),
+    ok = ok && sim_status_check(results, !platform_device_crossed_into(index_one, host_index, games * 4ULL),
                                 "index of one member sent");
     const unsigned int moves_offset = count.layout.step_table[count_steps[0]].out_offset;
     const unsigned int ties_offset = count.layout.step_table[count_steps[1]].out_offset;
@@ -429,8 +449,7 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
         const CycleRecordRunRequest run_count = {
             count.record, {boards[current], NULL, NULL}, {games, 0ULL, 0ULL}, index_one, games, counted, &error};
         ok = (cycle_record_run(&run_count) == (long)games) &&
-             sim_status_check(results,
-                              cudaMemcpy(host_counted, counted, games * count_limbs * 4ULL, cudaMemcpyDeviceToHost),
+             sim_status_check(results, !platform_device_crossed_out(host_counted, counted, games * count_limbs * 4ULL),
                               "counts read");
         unsigned long long drawing = 0ULL;
         for (unsigned int game = 0u; ok && (game < games); game += 1u)
@@ -477,7 +496,7 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
             flip.record, {boards[current], chosen, NULL}, {games, games, 0ULL}, index, games, boards[1 - current],
             &error};
         ok = ok &&
-             sim_status_check(results, cudaMemcpy(choices, host_choices, games * 4ULL, cudaMemcpyHostToDevice),
+             sim_status_check(results, !platform_device_crossed_into(choices, host_choices, games * 4ULL),
                               "choices sent") &&
              (cycle_record_run(&run_choose) == (long)games) && (cycle_record_run(&run_flip) == (long)games);
         current = 1 - current;
@@ -487,9 +506,8 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
             ok = 0;
         }
     }
-    ok =
-        ok && sim_status_check(results, cudaMemcpy(host, boards[current], games * record_bytes, cudaMemcpyDeviceToHost),
-                               "finals read");
+    ok = ok && sim_status_check(results, !platform_device_crossed_out(host, boards[current], games * record_bytes),
+                                "finals read");
     for (unsigned int game = 0u; ok && (game < games); game += 1u)
     {
         const unsigned int *const record = host + ((unsigned long long)game * REVERSI_LIMBS);
@@ -509,13 +527,13 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
     game_release(&count);
     game_release(&choose);
     game_release(&flip);
-    cudaFree(boards[0]);
-    cudaFree(boards[1]);
-    cudaFree(choices);
-    cudaFree(chosen);
-    cudaFree(index);
-    cudaFree(index_one);
-    cudaFree(counted);
+    platform_device_given(boards[0], platform_place_g_program_owner);
+    platform_device_given(boards[1], platform_place_g_program_owner);
+    platform_device_given(choices, platform_place_g_program_owner);
+    platform_device_given(chosen, platform_place_g_program_owner);
+    platform_device_given(index, platform_place_g_program_owner);
+    platform_device_given(index_one, platform_place_g_program_owner);
+    platform_device_given(counted, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
     platform_cell_released(host_index, platform_place_g_program_owner);
     platform_cell_released(host_counted, platform_place_g_program_owner);

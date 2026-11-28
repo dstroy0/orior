@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // floor_match_floors.cu: floors, the engine and the kernels
+#include "../../../../../../includes/platform/platform_device.h"
 #include "floor_match_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -102,10 +103,9 @@ int match_floor_engine(SimResults *results, const unsigned short *device_lanes, 
     lift.error = &error;
     int ok = (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE);
     sim_check(results, ok, "the engine's tower lifts the frame");
-    ok = ok &&
-         sim_status_check(
-             results, cudaMemcpy(crystal, coefficients, (size_t)MATCH_SAMPLES * sizeof(int), cudaMemcpyDeviceToHost),
-             "crystal read");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_out(crystal, coefficients, (size_t)MATCH_SAMPLES * sizeof(int)),
+                   "crystal read");
     for (unsigned long long z = 0ULL; ok && (z < MATCH_FLOOR_SIDE); z += 1ULL)
     {
         for (unsigned long long y = 0ULL; y < MATCH_FLOOR_SIDE; y += 1ULL)
@@ -121,8 +121,7 @@ int match_floor_engine(SimResults *results, const unsigned short *device_lanes, 
     int *device_buffer = NULL;
     ok = ok && (tower_capacity(floor_extent, &device_buffer, &error) == 0L) &&
          sim_status_check(
-             results,
-             cudaMemcpy(device_buffer, corner, (size_t)MATCH_FLOOR_VALUES * sizeof(int), cudaMemcpyHostToDevice),
+             results, !platform_device_crossed_into(device_buffer, corner, (size_t)MATCH_FLOOR_VALUES * sizeof(int)),
              "corner write");
     unsigned long long mismatches = 0ULL;
     const unsigned short *device_rebuilt = NULL;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_ptx_probe_runs.cu: the probe's runs: PTX's header and the kernel, the cubins assembled, built, written
 // and run, and the membership, single and clocks probes
+#include "../../../../../../includes/platform/platform_device.h"
 #include "interface_ptx_probe_internal.h"
 
 // the header of PTX for the device into `header`, `room` bytes of it. The call asks NVRTC for it with a compile of an
@@ -224,8 +225,8 @@ static int probe_build(PlatformText *text, int major, int minor, cudaLibrary_t *
     char *cubin = NULL;
     size_t size = 0u;
     const int built = probe_assemble(text, major, minor, &cubin, &size) &&
-                      (cudaLibraryLoadData(library, cubin, NULL, NULL, 0u, NULL, NULL, 0u) == cudaSuccess) &&
-                      (cudaLibraryGetKernel(kernel, *library, "interface_probe") == cudaSuccess);
+                      (cudaLibraryLoadData(library, cubin, NULL, NULL, 0u, NULL, NULL, 0u) == 0) &&
+                      (cudaLibraryGetKernel(kernel, *library, "interface_probe") == 0);
     platform_cell_released(cubin, platform_place_g_program_owner);
     return built;
 }
@@ -364,48 +365,51 @@ int probe_cubins(ProbeWriter *writer, const char *header, int major, int minor, 
 }
 
 // the kernel run over `count` cases of `in`, its outputs into `out`; the CUDA error the run gave
-static cudaError_t probe_run(cudaKernel_t kernel, const unsigned int *in, unsigned int *out, unsigned int count)
+static int probe_run(cudaKernel_t kernel, const unsigned int *in, unsigned int *out, unsigned int count)
 {
     unsigned int *device_in = NULL;
     unsigned int *device_out = NULL;
     const size_t in_bytes = (size_t)count * PROBE_IN_WORDS * sizeof(unsigned int);
     const size_t out_bytes = (size_t)count * PROBE_OUT_WORDS * sizeof(unsigned int);
-    cudaError_t status = cudaMalloc((void **)&device_in, in_bytes);
-    status = (status == cudaSuccess) ? cudaMalloc((void **)&device_out, out_bytes) : status;
-    status = (status == cudaSuccess) ? cudaMemcpy(device_in, in, in_bytes, cudaMemcpyHostToDevice) : status;
+    int status = (platform_device_room_taken(in_bytes, platform_place_g_program_owner, 1, (void **)&device_in) ? 0 : 1);
+    status =
+        (status == 0)
+            ? (platform_device_room_taken(out_bytes, platform_place_g_program_owner, 1, (void **)&device_out) ? 0 : 1)
+            : status;
+    status = (status == 0) ? (platform_device_crossed_into(device_in, in, in_bytes) ? 0 : 1) : status;
     void *arguments[] = {(void *)&device_in, (void *)&device_out, (void *)&count};
     const unsigned int blocks = (count + PROBE_THREADS - 1u) / PROBE_THREADS;
-    status = (status == cudaSuccess)
+    status = (status == 0)
                  ? cudaLaunchKernel((const void *)kernel, dim3(blocks), dim3(PROBE_THREADS), arguments, 0u, NULL)
                  : status;
-    status = (status == cudaSuccess) ? cudaDeviceSynchronize() : status;
-    status = (status == cudaSuccess) ? cudaMemcpy(out, device_out, out_bytes, cudaMemcpyDeviceToHost) : status;
-    cudaFree(device_in);
-    cudaFree(device_out);
+    status = (status == 0) ? (platform_device_waited() ? 0 : 1) : status;
+    status = (status == 0) ? (platform_device_crossed_out(out, device_out, out_bytes) ? 0 : 1) : status;
+    platform_device_given(device_in, platform_place_g_program_owner);
+    platform_device_given(device_out, platform_place_g_program_owner);
     return status;
 }
 
 // the error a question the device errored gave, then the error the next allocation gives: whether the context
 // survived the error
-static int probe_error(cudaError_t status)
+static int probe_error(int status)
 {
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "error ");
         mmgr_line_decimal_signed(output_line, (int)status);
         mmgr_line_put(output_line, " ");
-        mmgr_line_put(output_line, cudaGetErrorName(status));
+        mmgr_line_decimal_signed(output_line, (embed_i64)(status));
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
     void *after = NULL;
-    const cudaError_t next = cudaMalloc(&after, 4u);
+    const int next = (platform_device_room_taken(4u, platform_place_g_program_owner, 1, (void **)&after) ? 0 : 1);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "after ");
         mmgr_line_decimal_signed(output_line, (int)next);
         mmgr_line_put(output_line, " ");
-        mmgr_line_put(output_line, cudaGetErrorName(next));
+        mmgr_line_decimal_signed(output_line, (embed_i64)(next));
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -447,9 +451,9 @@ static int probe_question_checked(ProbeWriter *writer, const char *header, const
         *code = 2;
         return -1;
     }
-    const cudaError_t status = probe_run(kernel, s_probe_in, s_probe_out, PROBE_CASES);
+    const int status = probe_run(kernel, s_probe_in, s_probe_out, PROBE_CASES);
     cudaLibraryUnload(library);
-    if (status != cudaSuccess)
+    if (status != 0)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -605,8 +609,8 @@ int probe_single(ProbeWriter *writer, const char *header, const char *body, int 
     }
     unsigned int in[PROBE_IN_WORDS] = {6u, 7u, 0u, 0u, 0u, 0u, 0u, 0u};
     unsigned int out[PROBE_OUT_WORDS] = {0u, 0u, 0u, 0u};
-    const cudaError_t status = probe_run(kernel, in, out, 1u);
-    if (status != cudaSuccess)
+    const int status = probe_run(kernel, in, out, 1u);
+    if (status != 0)
     {
         return probe_error(status);
     }
@@ -642,16 +646,16 @@ int probe_clocks(int device)
     for (unsigned int at = 0u; at < (sizeof(clocks_queried) / sizeof(clocks_queried[0])); at += 1u)
     {
         int value = 0;
-        const cudaError_t got = cudaDeviceGetAttribute(&value, clocks_queried[at].attribute, device);
+        const int got = cudaDeviceGetAttribute(&value, clocks_queried[at].attribute, device);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  ");
             mmgr_line_put_columns(output_line, clocks_queried[at].name, 28u);
             mmgr_line_put(output_line, " ");
-            mmgr_line_put(output_line, (got == cudaSuccess) ? "" : "the part does not report\n");
+            mmgr_line_put(output_line, (got == 0) ? "" : "the part does not report\n");
             platform_line_out_ended();
         }
-        if (got == cudaSuccess)
+        if (got == 0)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_decimal_signed(output_line, value);
@@ -690,9 +694,9 @@ int probe_cubin_run(const char *path, int count, char **arguments)
     }
     cudaLibrary_t library = NULL;
     cudaKernel_t kernel = NULL;
-    const cudaError_t loaded = cudaLibraryLoadData(&library, cubin, NULL, NULL, 0u, NULL, NULL, 0u);
+    const int loaded = cudaLibraryLoadData(&library, cubin, NULL, NULL, 0u, NULL, NULL, 0u);
     platform_cell_released(cubin, platform_place_g_program_owner);
-    if ((loaded != cudaSuccess) || (cudaLibraryGetKernel(&kernel, library, "interface_probe") != cudaSuccess))
+    if ((loaded != 0) || (cudaLibraryGetKernel(&kernel, library, "interface_probe") != 0))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -714,8 +718,8 @@ int probe_cubin_run(const char *path, int count, char **arguments)
                                             .base = 16);
     }
     unsigned int out[PROBE_OUT_WORDS] = {0u, 0u, 0u, 0u};
-    const cudaError_t status = probe_run(kernel, in, out, 1u);
-    if (status != cudaSuccess)
+    const int status = probe_run(kernel, in, out, 1u);
+    if (status != 0)
     {
         return probe_error(status);
     }

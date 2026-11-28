@@ -16,6 +16,7 @@
  *       The Grundy sequences run on the record machine too, and each cell of a grid is the exclusive or of two values.
  */
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "../period_detector.h"
 #include "../reversi_record.h"
 #include "../subtraction_record.h"
@@ -97,9 +98,10 @@ static int width_read(SimResults *results, WidthDetector *detector, unsigned lon
 static int width_send(SimResults *results, WidthDetector *detector, const unsigned int *values,
                       unsigned long long count)
 {
-    return sim_status_check(results, cudaMemcpy(detector->values, values, count * 4ULL, cudaMemcpyHostToDevice),
+    return sim_status_check(results, !platform_device_crossed_into(detector->values, values, count * 4ULL),
                             "values sent") &&
-           sim_status_check(results, cudaMemset(detector->values + count, 0, 4ULL), "zero record set");
+           sim_status_check(results, !platform_device_filled(detector->values + count, (unsigned char)(0), 4ULL),
+                            "zero record set");
 }
 
 /** @brief The next combination of size k of 1 to n, least first, in place. 0 past the last. */
@@ -153,13 +155,19 @@ int program_main(int argc, char **argv)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &detector, .bytes = sizeof(detector), .val = 0);
     const unsigned long long value_room =
         ((board_values > (128ULL * 1024ULL)) ? board_values : (128ULL * 1024ULL)) + 1ULL;
-    ok =
-        ok && detector_make_lag(2u, &detector.lag, detector.steps, &error) &&
-        sim_status_check(&results, cudaMalloc((void **)&detector.values, value_room * 4ULL), "values") &&
-        sim_status_check(&results, cudaMalloc((void **)&detector.index, DETECTOR_SWEEP_LANES * 2ULL * 4ULL), "index") &&
-        sim_status_check(
-            &results, cudaMalloc((void **)&detector.out, DETECTOR_SWEEP_LANES * detector.lag.layout.out_limbs * 4ULL),
-            "out");
+    ok = ok && detector_make_lag(2u, &detector.lag, detector.steps, &error) &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(value_room * 4ULL, platform_place_g_program_owner, 1,
+                                                      (void **)&detector.values),
+                          "values") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(DETECTOR_SWEEP_LANES * 2ULL * 4ULL,
+                                                      platform_place_g_program_owner, 1, (void **)&detector.index),
+                          "index") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken(DETECTOR_SWEEP_LANES * detector.lag.layout.out_limbs * 4ULL,
+                                                      platform_place_g_program_owner, 1, (void **)&detector.out),
+                          "out");
     detector.host_index = (unsigned int *)platform_cell_taken((size_t)(DETECTOR_SWEEP_LANES * 2ULL * 4ULL),
                                                               platform_place_g_program_owner, 0);
     detector.sums = (unsigned int *)platform_cell_taken((size_t)(DETECTOR_SWEEP_LANES * 2ULL * 4ULL),
@@ -341,7 +349,8 @@ int program_main(int argc, char **argv)
             }
         }
         ok = subtraction_write(&results, &heaps, pairs, at, 1, detector.values) &&
-             sim_status_check(&results, cudaMemset(detector.values + at, 0, 4ULL), "zero record set") &&
+             sim_status_check(&results, !platform_device_filled(detector.values + at, (unsigned char)(0), 4ULL),
+                              "zero record set") &&
              width_read(&results, &detector, swept + WIDTH_SHUFFLED_GAMES, cells, 2u * side, readings);
         for (unsigned int game = 0u; ok && (game < swept); game += 1u)
         {
@@ -404,9 +413,9 @@ int program_main(int argc, char **argv)
     sim_flush(&results);
     subtraction_close(&heaps);
     game_release(&detector.lag);
-    cudaFree(detector.values);
-    cudaFree(detector.index);
-    cudaFree(detector.out);
+    platform_device_given(detector.values, platform_place_g_program_owner);
+    platform_device_given(detector.index, platform_place_g_program_owner);
+    platform_device_given(detector.out, platform_place_g_program_owner);
     cycle_record_sum_release();
     platform_cell_released(detector.host_index, platform_place_g_program_owner);
     platform_cell_released(detector.sums, platform_place_g_program_owner);

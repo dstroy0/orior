@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // period_select.cu: the lattice, the null axis, selection, the read and the printed lines
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "period_internal.h"
 
@@ -52,20 +53,14 @@ int period_lattice_fill(const PeriodRequest *request, PeriodLattice *lattice, un
 
 static unsigned int period_grid_columns(const PeriodLattice *lattice, EngineError *error)
 {
-    int device = 0;
-    int processors = 0;
-    int threads_each = 0;
-    const int read =
-        PERIOD_STATUS_CHECK(cudaGetDevice(&device), &device, error) &&
-        PERIOD_STATUS_CHECK(cudaDeviceGetAttribute(&processors, cudaDevAttrMultiProcessorCount, device), &processors,
-                            error) &&
-        PERIOD_STATUS_CHECK(cudaDeviceGetAttribute(&threads_each, cudaDevAttrMaxThreadsPerMultiProcessor, device),
-                            &threads_each, error);
-    if (read == 0)
+    PlatformDeviceFacts facts;
+    if (!PERIOD_STATUS_CHECK(!platform_device_facts_read(&facts), &facts, error))
     {
         return 0u;
     }
-    // both attributes are positive counts the runtime reports. They re-sign to unsigned exactly
+    const unsigned int processors = facts.processors;
+    const unsigned int threads_each = facts.threads_each_processor;
+    // both facts are positive counts that the device measures
     const unsigned long long resident =
         (unsigned long long)processors * ((unsigned long long)threads_each / PERIOD_THREADS);
     unsigned long long widest = 0ULL;
@@ -96,7 +91,7 @@ static int period_count(const PeriodPass *pass, const PeriodLattice *lattice, un
         const unsigned int blocks =
             (unsigned int)((needed < (unsigned long long)pass->columns) ? needed : pass->columns);
         period_histogram_kernel<<<blocks, PERIOD_THREADS>>>(pass->lanes, pass->voxels, pass->device_histogram);
-        ok = PERIOD_STATUS_CHECK(cudaGetLastError(), pass->device_histogram, error);
+        ok = PERIOD_STATUS_CHECK(!platform_device_waited(), pass->device_histogram, error);
     }
     if ((ok != 0) && (end > begin))
     {
@@ -105,7 +100,7 @@ static int period_count(const PeriodPass *pass, const PeriodLattice *lattice, un
         const unsigned int rows = (unsigned int)((entries < PERIOD_GRID_ROWS_MAX) ? entries : PERIOD_GRID_ROWS_MAX);
         const dim3 grid(pass->columns, rows, 1u);
         period_agreement_kernel<<<grid, PERIOD_THREADS>>>(pass->lanes, *lattice, begin, end, pass->device_agreement);
-        ok = PERIOD_STATUS_CHECK(cudaGetLastError(), pass->device_agreement, error);
+        ok = PERIOD_STATUS_CHECK(!platform_device_waited(), pass->device_agreement, error);
     }
     return ok && PERIOD_CHECK(tessera_job_crossed_out(pass->histogram, pass->device_histogram, histogram_bytes) &&
                                   tessera_job_crossed_out(pass->agreement, pass->device_agreement, agreement_bytes),
@@ -157,7 +152,7 @@ static int period_null_axis(const PeriodRequest *request, const PeriodLattice *l
     // the count takes only this axis's lags, and the code reads the strongest peak from them alone
     const unsigned long long begin = lattice->first[axis];
     const unsigned long long end = begin + (lattice->extent[axis] / 2u);
-    int ok = PERIOD_STATUS_CHECK(cudaGetLastError(), device_shuffled, error) &&
+    int ok = PERIOD_STATUS_CHECK(!platform_device_waited(), device_shuffled, error) &&
              period_count(shuffled_pass, lattice, begin, end, error) &&
              PERIOD_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = histogram, .other = shuffled_pass->histogram,
                                      .bytes = PERIOD_VALUES * sizeof(unsigned int)) == 0,

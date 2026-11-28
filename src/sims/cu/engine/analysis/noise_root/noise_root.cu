@@ -8,6 +8,7 @@
 // The null names none. A planted term is the root, or there is none, and never another term. At the strongest, each is
 // the root, and every yank returns the box exactly.
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera.h"
 
@@ -70,8 +71,9 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
     const int *coefficients = NULL;
     unsigned int *scratch = NULL;
     unsigned int floors = 0u;
-    int ok = (cudaMalloc((void **)&device_values, (size_t)lanes * sizeof(int)) == cudaSuccess) &&
-             (cudaMemcpy(device_values, values, (size_t)lanes * sizeof(int), cudaMemcpyHostToDevice) == cudaSuccess);
+    int ok = (platform_device_room_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 1,
+                                         (void **)&device_values)) &&
+             (platform_device_crossed_into(device_values, values, (size_t)lanes * sizeof(int)));
     if (ok)
     {
         TowerLiftRequest lift;
@@ -101,7 +103,7 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
         code.error = error;
         ok = compression_encode(&code) == 0L;
     }
-    cudaFree(device_values);
+    platform_device_given(device_values, platform_place_g_program_owner);
     return ok ? 0L : -1L;
 }
 
@@ -213,7 +215,10 @@ int program_main(int argc, char **argv)
     int *const returned = (int *)platform_cell_taken((size_t)voxels * sizeof(int), platform_place_g_program_owner, 0);
     unsigned short *device_lanes = NULL;
     ok = ok && (lanes != NULL) && (values != NULL) && (residual != NULL) && (pattern != NULL) && (returned != NULL) &&
-         sim_status_check(&results, cudaMalloc((void **)&device_lanes, (size_t)lane_bytes), "lanes");
+         sim_status_check(
+             &results,
+             !platform_device_room_taken((size_t)lane_bytes, platform_place_g_program_owner, 1, (void **)&device_lanes),
+             "lanes");
     sim_check(&results, ok, "the scene's buffers");
 
     SimBody body;
@@ -257,7 +262,7 @@ int program_main(int argc, char **argv)
         root_camera(&camera, planted, square);
         unsigned long long clipped = 0ULL;
         ok = sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped) &&
-             sim_status_check(&results, cudaMemcpy(lanes, device_lanes, (size_t)lane_bytes, cudaMemcpyDeviceToHost),
+             sim_status_check(&results, !platform_device_crossed_out(lanes, device_lanes, (size_t)lane_bytes),
                               "lanes read");
         if (ok && ((planted == NOISE_ROOT_PIXELS) || (planted == NOISE_ROOT_STACKS)))
         {
@@ -346,7 +351,7 @@ int program_main(int argc, char **argv)
         // is that noise_root_return spreads the pattern over the places the yank took it from
         sim_check(&results, exact != 0, "the root's residual and pattern return the box exactly");
     }
-    cudaFree(device_lanes);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(lanes, platform_place_g_program_owner);
     platform_cell_released(values, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(residual, platform_place_g_program_owner);

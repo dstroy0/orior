@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
@@ -85,8 +86,8 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     // the call makes the context before the job requests. The daemon measures it with the process, and counts it beside
     // the declaration
     int ok = (request != NULL) && (declared != 0ULL) && sim_job_daemon(daemon, sizeof(daemon)) &&
-             (cudaGetDevice(&device) == cudaSuccess) && (cudaGetDeviceProperties(&properties, device) == cudaSuccess) &&
-             (cudaFree(0) == cudaSuccess);
+             (cudaGetDevice(&device) == 0) && (cudaGetDeviceProperties(&properties, device) == 0) &&
+             (platform_device_storage_taken());
     if (ok)
     {
         unsigned long long at_byte = 0ULL;

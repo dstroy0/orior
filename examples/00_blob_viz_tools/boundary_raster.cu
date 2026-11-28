@@ -56,8 +56,8 @@
  *       the grader shares them, and does not compute them again and hope.
  */
 
-#include <cuda_runtime.h>
 #include "../../includes/platform/platform.h"
+#include "../../includes/platform/platform_device.h"
 
 #include <cmath>
 #include <cstdio>
@@ -499,44 +499,39 @@ int program_main(int argc, char **argv)
     const size_t sampled_bytes = (size_t)IMAGE_WIDTH * IMAGE_HEIGHT * sizeof(float);
     const size_t direction_bytes = sampled_bytes * 3;
 
-    if (cudaMalloc((void **)&image, image_bytes) != cudaSuccess ||
-        cudaMalloc((void **)&sampled, sampled_bytes) != cudaSuccess ||
-        cudaMalloc((void **)&directions, direction_bytes) != cudaSuccess ||
-        cudaMalloc((void **)&device_coefficients, sizeof(coefficients)) != cudaSuccess ||
-        cudaMalloc((void **)&device_gain, sizeof(base_gain)) != cudaSuccess)
+    if (!platform_device_room_taken(image_bytes, platform_place_g_program_owner, 1, (void **)&image) ||
+        !platform_device_room_taken(sampled_bytes, platform_place_g_program_owner, 1, (void **)&sampled) ||
+        !platform_device_room_taken(direction_bytes, platform_place_g_program_owner, 1, (void **)&directions) ||
+        !platform_device_room_taken(sizeof(coefficients), platform_place_g_program_owner, 1,
+                                    (void **)&device_coefficients) ||
+        !platform_device_room_taken(sizeof(base_gain), platform_place_g_program_owner, 1, (void **)&device_gain))
     {
-        fprintf(stderr, "cudaMalloc failed\n");
+        fprintf(stderr, "the pool of the device refused the cell\n");
         return 1;
     }
-    cudaMemcpy(device_coefficients, coefficients, sizeof(coefficients), cudaMemcpyHostToDevice);
-    cudaMemcpy(device_gain, base_gain, sizeof(base_gain), cudaMemcpyHostToDevice);
+    (void)platform_device_crossed_into(device_coefficients, coefficients, sizeof(coefficients));
+    (void)platform_device_crossed_into(device_gain, base_gain, sizeof(base_gain));
 
     const dim3 block(16, 16);
     const dim3 grid((IMAGE_WIDTH + block.x - 1) / block.x, (IMAGE_HEIGHT + block.y - 1) / block.y);
-
-    cudaEvent_t began;
-    cudaEvent_t ended;
-    cudaEventCreate(&began);
-    cudaEventCreate(&ended);
 
     /*
      * One warm pass before the timed one, so that the report is the kernel, and not the first-launch cost of its load.
      */
     draw<<<grid, block>>>(image, sampled, directions, device_coefficients, device_gain);
-    cudaDeviceSynchronize();
+    (void)platform_device_waited();
 
-    cudaEventRecord(began);
+    const unsigned long long began_ns = platform_clock_ns();
     draw<<<grid, block>>>(image, sampled, directions, device_coefficients, device_gain);
-    cudaEventRecord(ended);
 
-    const cudaError_t ran = cudaDeviceSynchronize();
-    if (ran != cudaSuccess)
+    const int ran = (platform_device_waited() ? 0 : 1);
+    const unsigned long long ended_ns = platform_clock_ns();
+    if (ran != 0)
     {
-        fprintf(stderr, "kernel failed: %s\n", cudaGetErrorString(ran));
+        fprintf(stderr, "kernel failed\n");
         return 1;
     }
-    float milliseconds = 0.0f;
-    cudaEventElapsedTime(&milliseconds, began, ended);
+    const float milliseconds = (float)((double)(ended_ns - began_ns) / 1.0e6);
 
     unsigned char *host_image = (unsigned char *)platform_cell_taken(image_bytes, platform_place_g_program_owner, 0);
     float *host_sampled = (float *)platform_cell_taken(sampled_bytes, platform_place_g_program_owner, 0);
@@ -546,9 +541,9 @@ int program_main(int argc, char **argv)
         fprintf(stderr, "out of host memory\n");
         return 1;
     }
-    cudaMemcpy(host_image, image, image_bytes, cudaMemcpyDeviceToHost);
-    cudaMemcpy(host_sampled, sampled, sampled_bytes, cudaMemcpyDeviceToHost);
-    cudaMemcpy(host_directions, directions, direction_bytes, cudaMemcpyDeviceToHost);
+    (void)platform_device_crossed_out(host_image, image, image_bytes);
+    (void)platform_device_crossed_out(host_sampled, sampled, sampled_bytes);
+    (void)platform_device_crossed_out(host_directions, directions, direction_bytes);
 
     FILE *out = fopen(image_path, "wb");
     if (!out)
@@ -649,11 +644,11 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    cudaFree(image);
-    cudaFree(sampled);
-    cudaFree(directions);
-    cudaFree(device_coefficients);
-    cudaFree(device_gain);
+    platform_device_given(image, platform_place_g_program_owner);
+    platform_device_given(sampled, platform_place_g_program_owner);
+    platform_device_given(directions, platform_place_g_program_owner);
+    platform_device_given(device_coefficients, platform_place_g_program_owner);
+    platform_device_given(device_gain, platform_place_g_program_owner);
     platform_cell_released(host_image, platform_place_g_program_owner);
     platform_cell_released(host_sampled, platform_place_g_program_owner);
     platform_cell_released(host_directions, platform_place_g_program_owner);

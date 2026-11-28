@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "periodic_energy.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
+#include "periodic_energy.h"
 
 #define CLASSIFY_HEIGHT 8ULL
 
@@ -92,34 +93,37 @@ static int classify_consensus(SimResults *results, const long long *values, long
     long long *device_values = NULL;
     long long *device_count = NULL;
     long long *device_median = NULL;
-    int ok = sim_status_check(results, cudaMalloc((void **)&device_values, CLASSIFY_LENGTH * sizeof(long long)),
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken(CLASSIFY_LENGTH * sizeof(long long),
+                                                          platform_place_g_program_owner, 1, (void **)&device_values),
                               "consensus");
-    ok = ok &&
-         sim_status_check(results, cudaMalloc((void **)&device_count, CLASSIFY_FRAME * sizeof(long long)), "consensus");
-    ok = ok && sim_status_check(results, cudaMalloc((void **)&device_median, CLASSIFY_FRAME * sizeof(long long)),
+    ok = ok && sim_status_check(results,
+                                !platform_device_room_taken(CLASSIFY_FRAME * sizeof(long long),
+                                                            platform_place_g_program_owner, 1, (void **)&device_count),
                                 "consensus");
-    ok = ok &&
-         sim_status_check(
-             results, cudaMemcpy(device_values, values, CLASSIFY_LENGTH * sizeof(long long), cudaMemcpyHostToDevice),
-             "consensus: upload");
+    ok = ok && sim_status_check(results,
+                                !platform_device_room_taken(CLASSIFY_FRAME * sizeof(long long),
+                                                            platform_place_g_program_owner, 1, (void **)&device_median),
+                                "consensus");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_into(device_values, values, CLASSIFY_LENGTH * sizeof(long long)),
+                   "consensus: upload");
     if (ok)
     {
         classify_consensus_kernel<<<1u, (unsigned int)CLASSIFY_FRAME>>>(device_values, CLASSIFY_LENGTH, CLASSIFY_FRAME,
                                                                         device_count, device_median);
-        ok = sim_status_check(results, cudaGetLastError(), "consensus: launch");
-        ok = ok && sim_status_check(results, cudaDeviceSynchronize(), "consensus: run");
+        ok = sim_status_check(results, !platform_device_waited(), "consensus: launch");
+        ok = ok && sim_status_check(results, !platform_device_waited(), "consensus: run");
     }
-    ok = ok &&
-         sim_status_check(
-             results, cudaMemcpy(by_count, device_count, CLASSIFY_FRAME * sizeof(long long), cudaMemcpyDeviceToHost),
-             "consensus: read");
-    ok = ok &&
-         sim_status_check(
-             results, cudaMemcpy(by_median, device_median, CLASSIFY_FRAME * sizeof(long long), cudaMemcpyDeviceToHost),
-             "consensus: read");
-    cudaFree(device_median);
-    cudaFree(device_count);
-    cudaFree(device_values);
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_out(by_count, device_count, CLASSIFY_FRAME * sizeof(long long)),
+                   "consensus: read");
+    ok = ok && sim_status_check(
+                   results, !platform_device_crossed_out(by_median, device_median, CLASSIFY_FRAME * sizeof(long long)),
+                   "consensus: read");
+    platform_device_given(device_median, platform_place_g_program_owner);
+    platform_device_given(device_count, platform_place_g_program_owner);
+    platform_device_given(device_values, platform_place_g_program_owner);
     return ok;
 }
 

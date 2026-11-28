@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // record_tower_test_oracle.cu: samples, the oracle, loading, running and building
+#include "../../../../../../../includes/platform/platform_device.h"
 #include "record_tower_test_internal.h"
 
 static unsigned long long s_tower_test_state = 0x243F6A8885A308D3ull;
@@ -238,21 +239,21 @@ int tower_test_run(TowerTestLoaded *loaded, const unsigned int *atoms, unsigned 
     const int host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
-    int ok = (cudaMalloc((void **)&device_atoms, (size_t)volumes * in_limbs * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMalloc((void **)&device_record, (size_t)volumes * out_limbs * sizeof(unsigned int)) == cudaSuccess) &&
-             (cudaMemcpy(device_atoms, atoms, (size_t)volumes * in_limbs * sizeof(unsigned int),
-                         cudaMemcpyHostToDevice) == cudaSuccess);
+    int ok = (platform_device_room_taken((size_t)volumes * in_limbs * sizeof(unsigned int),
+                                         platform_place_g_program_owner, 1, (void **)&device_atoms)) &&
+             (platform_device_room_taken((size_t)volumes * out_limbs * sizeof(unsigned int),
+                                         platform_place_g_program_owner, 1, (void **)&device_record)) &&
+             (platform_device_crossed_into(device_atoms, atoms, (size_t)volumes * in_limbs * sizeof(unsigned int)));
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
             loaded->record, {device_atoms, NULL, NULL}, {volumes, 0ull, 0ull}, NULL, volumes, device_record,
             &loaded->error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
-             (cudaMemcpy(out, device_record, (size_t)volumes * out_limbs * sizeof(unsigned int),
-                         cudaMemcpyDeviceToHost) == cudaSuccess);
+             (platform_device_crossed_out(out, device_record, (size_t)volumes * out_limbs * sizeof(unsigned int)));
     }
-    cudaFree(device_atoms);
-    cudaFree(device_record);
+    platform_device_given(device_atoms, platform_place_g_program_owner);
+    platform_device_given(device_record, platform_place_g_program_owner);
     const int same = (host_ran != 0) && (ok != 0) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = out,
                                  .bytes = (size_t)volumes * out_limbs * sizeof(unsigned int)) == 0);
@@ -278,10 +279,9 @@ int tower_test_kernels(const unsigned long long extent[4], const unsigned short 
     lift.scratch = &scratch;
     lift.floors = &floors;
     lift.error = &error;
-    int ok = (cudaMemcpy(device_volume, source, (size_t)lanes * sizeof(unsigned short), cudaMemcpyHostToDevice) ==
-              cudaSuccess) &&
+    int ok = (platform_device_crossed_into(device_volume, source, (size_t)lanes * sizeof(unsigned short))) &&
              (tower_lift(&lift) == 0L) &&
-             (cudaMemcpy(crystal, coefficients, (size_t)lanes * sizeof(int), cudaMemcpyDeviceToHost) == cudaSuccess);
+             (platform_device_crossed_out(crystal, coefficients, (size_t)lanes * sizeof(int)));
     unsigned long long mismatches = 1ull;
     const unsigned short *device_rebuilt = NULL;
     TowerLowerRequest lower;

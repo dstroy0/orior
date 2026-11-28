@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // floor_track_floors.cu: floors, the engine and the planes kernel
+#include "../../../../../../includes/platform/platform_device.h"
 #include "floor_track_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -99,9 +100,8 @@ int track_floor_engine(const unsigned short *device_lanes, int *crystal, int *co
     lift.scratch = &scratch;
     lift.floors = &floors;
     lift.error = &error;
-    int ok =
-        (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE) &&
-        (cudaMemcpy(crystal, coefficients, (size_t)TRACK_SAMPLES * sizeof(int), cudaMemcpyDeviceToHost) == cudaSuccess);
+    int ok = (tower_lift(&lift) == 0L) && (error.type == ENGINE_ERROR_NONE) &&
+             (platform_device_crossed_out(crystal, coefficients, (size_t)TRACK_SAMPLES * sizeof(int)));
     for (unsigned long long z = 0ULL; ok && (z < TRACK_FLOOR_SIDE); z += 1ULL)
     {
         for (unsigned long long y = 0ULL; y < TRACK_FLOOR_SIDE; y += 1ULL)
@@ -116,8 +116,7 @@ int track_floor_engine(const unsigned short *device_lanes, int *crystal, int *co
     const unsigned long long floor_extent[4] = {1ULL, TRACK_FLOOR_SIDE, TRACK_FLOOR_SIDE, TRACK_FLOOR_SIDE};
     int *device_buffer = NULL;
     ok = ok && (tower_capacity(floor_extent, &device_buffer, &error) == 0L) &&
-         (cudaMemcpy(device_buffer, corner, (size_t)TRACK_FLOOR_VALUES * sizeof(int), cudaMemcpyHostToDevice) ==
-          cudaSuccess);
+         (platform_device_crossed_into(device_buffer, corner, (size_t)TRACK_FLOOR_VALUES * sizeof(int)));
     unsigned long long mismatches = 0ULL;
     const unsigned short *device_rebuilt = NULL;
     TowerLowerRequest lower;

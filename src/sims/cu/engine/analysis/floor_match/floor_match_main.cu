@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // floor_match_main.cu: main
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "floor_match_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -83,17 +84,18 @@ int program_main(int count, char **arguments)
     unsigned int *device_queries = NULL;
     unsigned int *device_matches = NULL;
     unsigned char *device_reads = NULL;
-    ok = ok &&
-         sim_status_check(&results, cudaMalloc((void **)&device_lanes, (size_t)MATCH_SAMPLES * sizeof(unsigned short)),
-                          "device frame");
+    ok = ok && sim_status_check(&results,
+                                !platform_device_room_taken((size_t)MATCH_SAMPLES * sizeof(unsigned short),
+                                                            platform_place_g_program_owner, 1, (void **)&device_lanes),
+                                "device frame");
     unsigned long long clipped = 0ULL;
     ok = ok && sim_render(&results, &scene, &camera, device_lanes, NULL, NULL, &clipped);
     sim_check(&results, ok && (clipped == 0ULL), "the frame renders with nothing clipped");
-    ok = ok && (clipped == 0ULL) &&
-         sim_status_check(
-             &results,
-             cudaMemcpy(lanes, device_lanes, (size_t)MATCH_SAMPLES * sizeof(unsigned short), cudaMemcpyDeviceToHost),
-             "frame read");
+    ok =
+        ok && (clipped == 0ULL) &&
+        sim_status_check(
+            &results, !platform_device_crossed_out(lanes, device_lanes, (size_t)MATCH_SAMPLES * sizeof(unsigned short)),
+            "frame read");
 
     // floor 2 from the engine, checked against the host's own lifting at every coefficient
     ok = ok && match_floor_engine(&results, device_lanes, crystal, corner, floor_values);
@@ -112,26 +114,27 @@ int program_main(int count, char **arguments)
     // the planes, arranged once on the device from floor 2's values
     ok = ok &&
          sim_status_check(&results,
-                          cudaMalloc((void **)&device_floor, (size_t)MATCH_FLOOR_VALUES * sizeof(unsigned short)),
+                          !platform_device_room_taken((size_t)MATCH_FLOOR_VALUES * sizeof(unsigned short),
+                                                      platform_place_g_program_owner, 1, (void **)&device_floor),
                           "device floor") &&
-         sim_status_check(
-             &results, cudaMalloc((void **)&device_planes, (size_t)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int)),
-             "device planes") &&
          sim_status_check(&results,
-                          cudaMemcpy(device_floor, floor_values, (size_t)MATCH_FLOOR_VALUES * sizeof(unsigned short),
-                                     cudaMemcpyHostToDevice),
+                          !platform_device_room_taken((size_t)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device_planes),
+                          "device planes") &&
+         sim_status_check(&results,
+                          !platform_device_crossed_into(device_floor, floor_values,
+                                                        (size_t)MATCH_FLOOR_VALUES * sizeof(unsigned short)),
                           "floor write");
     if (ok)
     {
         // floor 2's values fill whole blocks, far fewer than 2^31
         match_planes_kernel<<<(unsigned int)(MATCH_FLOOR_VALUES / MATCH_THREADS), (unsigned int)MATCH_THREADS>>>(
             device_floor, device_planes);
-        ok = sim_status_check(&results, cudaGetLastError(), "planes launch") &&
-             sim_status_check(&results, cudaDeviceSynchronize(), "planes run") &&
+        ok = sim_status_check(&results, !platform_device_waited(), "planes launch") &&
+             sim_status_check(&results, !platform_device_waited(), "planes run") &&
              sim_status_check(&results,
-                              cudaMemcpy(planes, device_planes,
-                                         (size_t)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int),
-                                         cudaMemcpyDeviceToHost),
+                              !platform_device_crossed_out(planes, device_planes,
+                                                           (size_t)(MATCH_BITS * MATCH_WORDS) * sizeof(unsigned int)),
                               "planes read");
     }
     unsigned long long bits_matched = 0ULL;
@@ -173,17 +176,21 @@ int program_main(int count, char **arguments)
         queries[MATCH_QUERIES_EACH + query] = value;
     }
     ok = ok &&
-         sim_status_check(&results, cudaMalloc((void **)&device_queries, (size_t)MATCH_QUERIES * sizeof(unsigned int)),
+         sim_status_check(&results,
+                          !platform_device_room_taken((size_t)MATCH_QUERIES * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device_queries),
                           "device queries") &&
-         sim_status_check(
-             &results, cudaMalloc((void **)&device_matches, (size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)),
-             "device matches") &&
-         sim_status_check(
-             &results, cudaMalloc((void **)&device_reads, (size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char)),
-             "device reads") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken((size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int),
+                                                      platform_place_g_program_owner, 1, (void **)&device_matches),
+                          "device matches") &&
+         sim_status_check(&results,
+                          !platform_device_room_taken((size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char),
+                                                      platform_place_g_program_owner, 1, (void **)&device_reads),
+                          "device reads") &&
          sim_status_check(
              &results,
-             cudaMemcpy(device_queries, queries, (size_t)MATCH_QUERIES * sizeof(unsigned int), cudaMemcpyHostToDevice),
+             !platform_device_crossed_into(device_queries, queries, (size_t)MATCH_QUERIES * sizeof(unsigned int)),
              "queries write");
     if (ok)
     {
@@ -191,17 +198,15 @@ int program_main(int count, char **arguments)
         // the grid is far below 2^31 blocks
         match_query_kernel<<<(unsigned int)sim_launch_blocks(threads, MATCH_THREADS), (unsigned int)MATCH_THREADS>>>(
             device_planes, device_queries, device_matches, device_reads);
-        ok = sim_status_check(&results, cudaGetLastError(), "query launch") &&
-             sim_status_check(&results, cudaDeviceSynchronize(), "query run") &&
+        ok = sim_status_check(&results, !platform_device_waited(), "query launch") &&
+             sim_status_check(&results, !platform_device_waited(), "query run") &&
              sim_status_check(&results,
-                              cudaMemcpy(matches, device_matches,
-                                         (size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int),
-                                         cudaMemcpyDeviceToHost),
+                              !platform_device_crossed_out(matches, device_matches,
+                                                           (size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned int)),
                               "matches read") &&
              sim_status_check(&results,
-                              cudaMemcpy(reads, device_reads,
-                                         (size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char),
-                                         cudaMemcpyDeviceToHost),
+                              !platform_device_crossed_out(reads, device_reads,
+                                                           (size_t)MATCH_QUERIES * MATCH_WORDS * sizeof(unsigned char)),
                               "reads read");
     }
 
@@ -302,12 +307,12 @@ int program_main(int count, char **arguments)
     sim_check(&results, ok && (sides[0].max <= full) && (sides[1].max <= full) && (full < half),
               "no query reads more than 16 m / 32 plane words, below half of a");
 
-    cudaFree(device_reads);
-    cudaFree(device_matches);
-    cudaFree(device_queries);
-    cudaFree(device_planes);
-    cudaFree(device_floor);
-    cudaFree(device_lanes);
+    platform_device_given(device_reads, platform_place_g_program_owner);
+    platform_device_given(device_matches, platform_place_g_program_owner);
+    platform_device_given(device_queries, platform_place_g_program_owner);
+    platform_device_given(device_planes, platform_place_g_program_owner);
+    platform_device_given(device_floor, platform_place_g_program_owner);
+    platform_device_given(device_lanes, platform_place_g_program_owner);
     platform_cell_released(expected, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(present, (unsigned int)platform_place_g_program_owner);
     platform_cell_released(reads, (unsigned int)platform_place_g_program_owner);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_label.cu: labeling
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 
 __global__ static void max_tree_ranges_kernel(const unsigned int *residual, unsigned int voxels, unsigned int level,
@@ -215,7 +216,7 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
     {
         max_tree_ranges_kernel<<<spread, MAX_TREE_BLOCK>>>(device_residual, count, request->levels[taken],
                                                            device_ranges);
-        ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), device_ranges, error);
+        ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_ranges, error);
         ok = ok && max_tree_label(device_ranges, device_bound, 1u, depth, height, width, device_across_every,
                                   device_moved, error);
         ok = ok && max_tree_label(device_ranges, device_bound, 0u, depth, height, width, device_across_chosen,
@@ -224,10 +225,10 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
         {
             max_tree_differ_kernel<<<spread, MAX_TREE_BLOCK>>>(device_across_every, device_across_chosen, count,
                                                                &device_differ[taken]);
-            ok = MAX_TREE_STATUS_CHECK(cudaGetLastError(), &device_differ[taken], error);
+            ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), &device_differ[taken], error);
         }
     }
-    ok = ok && MAX_TREE_STATUS_CHECK(cudaDeviceSynchronize(), device_differ, error);
+    ok = ok && MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_differ, error);
     const unsigned long long proved_at_end = engine_clock_microseconds();
 
     unsigned int last = 0u;

@@ -18,8 +18,7 @@
 #include "../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "sim.h"
 
-#include <cuda_runtime.h>
-
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdlib.h>
 
@@ -234,10 +233,11 @@ static void hessian_test_prove(SimResults *results, HessianTestField *field)
     const size_t bytes = (size_t)voxels * limbs * sizeof(unsigned int);
     const size_t words = (size_t)DRIFT_WORDS(voxels);
     unsigned int *device = NULL;
-    int ok =
-        sim_status_check(results, cudaMalloc((void **)&device, bytes), "the residual is allocated on the device") &&
-        sim_status_check(results, cudaMemcpy(device, field->residual, bytes, cudaMemcpyHostToDevice),
-                         "the residual reaches the device");
+    int ok = sim_status_check(results,
+                              !platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device),
+                              "the residual is allocated on the device") &&
+             sim_status_check(results, !platform_device_crossed_into(device, field->residual, bytes),
+                              "the residual reaches the device");
     unsigned int *const points = (unsigned int *)platform_cell_taken(((size_t)voxels + 1u) * sizeof(unsigned int),
                                                                      platform_place_g_program_owner, 0);
     unsigned int *const faces = (unsigned int *)platform_cell_taken(((size_t)voxels + 1u) * sizeof(unsigned int),
@@ -324,7 +324,7 @@ static void hessian_test_prove(SimResults *results, HessianTestField *field)
     platform_cell_released(differences, platform_place_g_program_owner);
     platform_cell_released(packed, platform_place_g_program_owner);
     platform_cell_released(expected, platform_place_g_program_owner);
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
 }
 
 static void hessian_test_fields(SimResults *results, unsigned int width_at)
@@ -574,9 +574,10 @@ static void hessian_test_weights(SimResults *results)
 static void hessian_test_errors(SimResults *results)
 {
     unsigned int *device = NULL;
-    const int ok =
-        sim_status_check(results, cudaMalloc((void **)&device, HESSIAN_TEST_LIMBS_MAX * sizeof(unsigned int)),
-                         "one voxel is allocated on the device");
+    const int ok = sim_status_check(results,
+                                    !platform_device_room_taken(HESSIAN_TEST_LIMBS_MAX * sizeof(unsigned int),
+                                                                platform_place_g_program_owner, 1, (void **)&device),
+                                    "one voxel is allocated on the device");
     unsigned int inside = 0u;
     unsigned int outside = 1u;
     unsigned int faces = 0u;
@@ -605,7 +606,7 @@ static void hessian_test_errors(SimResults *results)
     sim_check(results, drift_positive(&unset) == DRIFT_ERROR, "the positive set: no residual errors");
     sim_check(results, ok && (drift_positive(&nowhere) == DRIFT_ERROR), "the positive set: nowhere to write errors");
     sim_check(results, ok && (drift_positive(&thin) == DRIFT_ERROR), "the positive set: a width of no limbs errors");
-    cudaFree(device);
+    platform_device_given(device, platform_place_g_program_owner);
 }
 
 int program_main(int count, char **arguments)
