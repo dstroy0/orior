@@ -8,6 +8,8 @@ import Crossing.BarrierWitness
 import Crossing.Residency
 import Crossing.Architecture
 import Crossing.Sm86
+import Crossing.Scan
+import Crossing.Select
 
 /-!
 # The crossing of the host and the device
@@ -34,4 +36,6 @@ MMgr, which the cellblock theory of MMgr proves.
 - `Architecture`: the invariants of an architecture. On any architecture that meets them, a job kernel within the
   bounds of the platform runs and fits.
 - `Sm86`: the model of sm_86, which proves each invariant.
+- `Scan`: the prefix sum of the device in tiles, which writes the exclusive prefix of each word, in any word width.
+- `Select`: the selection through the prefix sum, which keeps the words that pass in their order at distinct places.
 -/

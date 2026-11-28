@@ -15,7 +15,6 @@
 
 int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right);
 #if (defined(__CUDACC__))
-#include <cub/cub.cuh>
 #include <cuda_runtime.h>
 
 // the threads a block of the code generator's kernels runs
@@ -63,15 +62,6 @@ struct CodegenParts
 {
     unsigned long long at[CODEGEN_PARTS];
     unsigned long long count[CODEGEN_PARTS];
-};
-
-// a byte the assembly printer wrote that is not 0, which the text contains
-struct NonzeroByte
-{
-    __host__ __device__ bool operator()(const unsigned char &byte) const
-    {
-        return byte != 0u;
-    }
 };
 
 // the thread's place across the grid
@@ -215,12 +205,7 @@ static unsigned long long codegen_device_scan(DeviceArena *memory, const Counted
     {
         return 0ULL;
     }
-    size_t bytes = 0u;
-    // bounded below CODEGEN_COUNT_MAX by the callers
-    memory->ok = cub::DeviceScan::ExclusiveSum(NULL, bytes, counts, sums, (int)count) == cudaSuccess;
-    void *const temporary = codegen_device_take<unsigned char>(memory, bytes);
-    memory->ok =
-        (memory->ok != 0) && (cub::DeviceScan::ExclusiveSum(temporary, bytes, counts, sums, (int)count) == cudaSuccess);
+    memory->ok = platform_device_scanned(counts, sums, count, 0);
     Counted last_count = 0;
     Counted last_sum = 0;
     codegen_device_read(memory, &last_count, &counts[count - 1ULL], 1ULL);

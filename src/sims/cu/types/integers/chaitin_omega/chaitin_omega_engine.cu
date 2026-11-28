@@ -136,8 +136,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
              sim_status_check(results, !platform_device_crossed_out(&found, totals, sizeof(found)),
                               "engine: survey read");
         unsigned long long out_total = 0ULL;
-        ok = ok && omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], device_out_sizes, out_bases, extent.live,
-                                     &out_total);
+        ok = ok && omega_buffer_scan(results, device_out_sizes, out_bases, extent.live, &out_total);
         if (ok == 0)
         {
             break;
@@ -258,8 +257,7 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                  sim_status_check(results,
                                   !platform_device_crossed_into(&device_out_sizes[largest], &none, sizeof(none)),
                                   "engine: park") &&
-                 omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], device_out_sizes, out_bases, extent.live,
-                                   &out_total);
+                 omega_buffer_scan(results, device_out_sizes, out_bases, extent.live, &out_total);
             report->parked += (ok != 0) ? 1ULL : 0ULL;
         }
         if ((ok != 0) && (extent.tokens > OMEGA_ENGINE_INDEX_MAX))
@@ -373,14 +371,10 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
             terms, extent.live, places, token_sizes, stored_sizes, end_sizes);
         OmegaPoolExtent retained_extent = {0ULL, 0ULL, 0ULL, 0ULL};
         ok = ok && sim_status_check(results, !platform_device_waited(), "engine: retained sizes") &&
-             omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], places, place_bases, extent.live,
-                               &retained_extent.live) &&
-             omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], token_sizes, token_bases, extent.live,
-                               &retained_extent.tokens) &&
-             omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], stored_sizes, stored_bases, extent.live,
-                               &retained_extent.stored) &&
-             omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], end_sizes, end_bases, extent.live,
-                               &retained_extent.ends);
+             omega_buffer_scan(results, places, place_bases, extent.live, &retained_extent.live) &&
+             omega_buffer_scan(results, token_sizes, token_bases, extent.live, &retained_extent.tokens) &&
+             omega_buffer_scan(results, stored_sizes, stored_bases, extent.live, &retained_extent.stored) &&
+             omega_buffer_scan(results, end_sizes, end_bases, extent.live, &retained_extent.ends);
         if (ok == 0)
         {
             break;

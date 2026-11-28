@@ -123,23 +123,15 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
         // the device gathers the bytes that are not 0, in lane order
     unsigned char *const bytes = codegen_device_take<unsigned char>(&memory, lanes);
     unsigned char *const gathered = codegen_device_take<unsigned char>(&memory, lanes);
-    int *const gathered_count = codegen_device_take<int>(&memory, 1ULL);
+
     if (memory.ok != 0)
     {
         codegen_device_bytes<<<codegen_device_blocks(lanes), CODEGEN_THREADS>>>(out, lanes, out_limbs, output_offset,
                                                                                 bytes);
         codegen_device_launched(&memory);
     }
-    size_t select_bytes = 0u;
-    memory.ok = (memory.ok != 0) && (cub::DeviceSelect::If(NULL, select_bytes, bytes, gathered, gathered_count,
-                                                           (int)lanes, NonzeroByte()) == cudaSuccess);
-    void *const select_temporary = codegen_device_take<unsigned char>(&memory, select_bytes);
-    memory.ok = (memory.ok != 0) && (cub::DeviceSelect::If(select_temporary, select_bytes, bytes, gathered,
-                                                           gathered_count, (int)lanes, NonzeroByte()) == cudaSuccess);
-    int length = 0;
-    codegen_device_read(&memory, &length, gathered_count, 1ULL);
-    // a text's length is never negative, and the selection counts it in an int
-    const unsigned long long written = (length > 0) ? (unsigned long long)length : 0ULL;
+    unsigned long long written = 0ULL;
+    memory.ok = (memory.ok != 0) && platform_device_bytes_selected(bytes, gathered, lanes, &written);
     char *const host_bytes = (char *)platform_cell_taken(written + 1ULL, platform_place_g_program_owner, 1);
     memory.ok = (memory.ok != 0) && (host_bytes != NULL);
     codegen_device_read(&memory, host_bytes, (const char *)gathered, written);

@@ -4,7 +4,6 @@
 
 #include "../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <cub/cub.cuh>
 
 #define PEAKS_THREADS 256u
 
@@ -14,8 +13,6 @@ typedef struct
     unsigned int *ranks;
     unsigned int *found;
     unsigned int *levels;
-    void *scratch;
-    size_t scratch_bytes;
     size_t voxels;
     size_t found_capacity;
     size_t level_capacity;
@@ -101,7 +98,6 @@ static void peaks_release_resident(void)
     platform_device_given(resident->ranks, platform_place_g_program_owner);
     platform_device_given(resident->found, platform_place_g_program_owner);
     platform_device_given(resident->levels, platform_place_g_program_owner);
-    platform_device_given(resident->scratch, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
 }
 
@@ -113,18 +109,10 @@ static int peaks_reserve(size_t voxels)
         return 1;
     }
     peaks_release_resident();
-    size_t scratch_bytes = 0u;
-    // the voxel count is below 2^31, as the caller checks. It narrows to int exactly
-    const int items = (int)voxels;
-    int ok =
-        (cub::DeviceScan::ExclusiveSum(NULL, scratch_bytes, (const unsigned int *)NULL, (unsigned int *)NULL, items) ==
-         0) &&
-        (platform_device_room_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                    (void **)&resident->flags)) &&
-        (platform_device_room_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                    (void **)&resident->ranks)) &&
-        (platform_device_room_taken(scratch_bytes, platform_place_g_program_owner, 1, (void **)&resident->scratch));
-    resident->scratch_bytes = scratch_bytes;
+    int ok = (platform_device_room_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&resident->flags)) &&
+             (platform_device_room_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                         (void **)&resident->ranks));
     resident->voxels = (ok != 0) ? voxels : 0u;
     if (ok == 0)
     {
@@ -179,10 +167,7 @@ extern "C" long peaks_find(const PeaksRequest *request)
     const unsigned int blocks = (count + PEAKS_THREADS - 1u) / PEAKS_THREADS;
     peaks_flag_kernel<<<blocks, PEAKS_THREADS>>>(request->device_residual, request->depth, request->height,
                                                  request->width, request->limbs, resident->flags);
-    size_t scratch_bytes = resident->scratch_bytes;
-    int ok =
-        (platform_device_waited()) && (cub::DeviceScan::ExclusiveSum(resident->scratch, scratch_bytes, resident->flags,
-                                                                     resident->ranks, (int)count) == 0);
+    int ok = platform_device_waited() && platform_device_scanned(resident->flags, resident->ranks, count, 0);
     unsigned int last_rank = 0u;
     unsigned int last_flag = 0u;
     ok = ok && (platform_device_crossed_out(&last_rank, &resident->ranks[count - 1u], sizeof(unsigned int))) &&

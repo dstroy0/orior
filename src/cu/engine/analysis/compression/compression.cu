@@ -6,8 +6,6 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "../../runtime/device_pool/device_pool.h"
 
-#include <cub/cub.cuh>
-
 __device__ static unsigned int compression_block_k(const unsigned int *values, unsigned long long take,
                                                    unsigned long long *bits)
 {
@@ -229,8 +227,6 @@ struct CompressionResident
     size_t chunk_capacity;
     unsigned int *stream;
     size_t stream_capacity;
-    void *scan;
-    size_t scan_bytes;
     PlatformArray host_offsets;
     PlatformArray host_stream;
 };
@@ -240,15 +236,13 @@ static CompressionResident s_compression_resident;
 // the owner that the cells of compression in the pool of the device count to
 #define COMPRESSION_PLACE ((unsigned int)platform_place_g_engine_owner)
 
-#define COMPRESSION_CHUNK_SLICES 3u
+#define COMPRESSION_CHUNK_SLICES 2u
 
-// the addresses of the cells of the chunks: the bits of each chunk, the offset of each chunk, and the scratch of the
-// scan
+// the addresses of the cells of the chunks: the bits of each chunk, and the offset of each chunk
 static void compression_chunk_cells(CompressionResident *resident, void **cells[COMPRESSION_CHUNK_SLICES])
 {
     cells[0] = (void **)&resident->chunk_bits;
     cells[1] = (void **)&resident->chunk_offsets;
-    cells[2] = &resident->scan;
 }
 
 // each cell of the chunks given back to the pool of the device, the newest first
@@ -262,7 +256,6 @@ static void compression_chunks_given(CompressionResident *resident)
         *cells[at - 1u] = NULL;
     }
     resident->chunk_capacity = 0u;
-    resident->scan_bytes = 0u;
 }
 
 extern "C" void compression_resident_release(void)
@@ -277,12 +270,10 @@ extern "C" void compression_resident_release(void)
 }
 
 // the bytes of the cells of the chunks for `chunks`, in the order of compression_chunk_cells
-static void compression_chunk_slices(size_t chunks, size_t scan_bytes,
-                                     unsigned long long bytes[COMPRESSION_CHUNK_SLICES])
+static void compression_chunk_slices(size_t chunks, unsigned long long bytes[COMPRESSION_CHUNK_SLICES])
 {
     bytes[0] = (unsigned long long)chunks * sizeof(unsigned long long);
     bytes[1] = (unsigned long long)chunks * sizeof(unsigned long long);
-    bytes[2] = (unsigned long long)scan_bytes;
 }
 
 // The cells of the chunks grown to `chunks`, persistent cells of the pool of the device that the resident holds until
@@ -295,14 +286,9 @@ static int compression_reserve_chunks(size_t chunks, EngineError *error)
         return 1;
     }
     compression_chunks_given(resident);
-    size_t scan_bytes = 0u;
-    // cub sizes the scan's scratch when called with none, and allocates nothing; compression_chunks contains the count
-    // below 2^31 - 1: it narrows to cub's int exactly
-    int ok = COMPRESSION_STATUS_CHECK(cub::DeviceScan::ExclusiveSum(NULL, scan_bytes, (const unsigned long long *)NULL,
-                                                                    (unsigned long long *)NULL, (int)chunks),
-                                      &scan_bytes, error);
+    int ok = 1;
     unsigned long long bytes[COMPRESSION_CHUNK_SLICES];
-    compression_chunk_slices(chunks, scan_bytes, bytes);
+    compression_chunk_slices(chunks, bytes);
     void **cells[COMPRESSION_CHUNK_SLICES];
     compression_chunk_cells(resident, cells);
     for (unsigned int at = 0u; (ok != 0) && (at < COMPRESSION_CHUNK_SLICES); at += 1u)
@@ -311,7 +297,6 @@ static int compression_reserve_chunks(size_t chunks, EngineError *error)
                                ENGINE_ERROR_RESOURCE);
     }
     resident->chunk_capacity = (ok != 0) ? chunks : 0u;
-    resident->scan_bytes = (ok != 0) ? scan_bytes : 0u;
     return ok;
 }
 
@@ -346,22 +331,20 @@ extern "C" unsigned long long compression_chunks(unsigned long long count)
 extern "C" unsigned long long compression_reserve_bytes(unsigned long long count)
 {
     const unsigned long long chunks = compression_chunks(count);
-    size_t scan_bytes = 0u;
-    // cub sizes the scan's scratch when called with none, and allocates nothing; compression_chunks contains the count
-    // below 2^31 - 1: it narrows to cub's int exactly
-    if ((chunks == 0ULL) || (cub::DeviceScan::ExclusiveSum(NULL, scan_bytes, (const unsigned long long *)NULL,
-                                                           (unsigned long long *)NULL, (int)chunks) != 0))
+    if (chunks == 0ULL)
     {
         return 0ULL;
     }
     unsigned long long bytes[COMPRESSION_CHUNK_SLICES];
     // a size_t represents 64 bits, which device_pool asserts: the chunk count converts exactly
-    compression_chunk_slices((size_t)chunks, scan_bytes, bytes);
+    compression_chunk_slices((size_t)chunks, bytes);
     DevicePoolPlan plan = {0ULL, 0ULL, 0};
     for (unsigned int at = 0u; at < COMPRESSION_CHUNK_SLICES; at += 1u)
     {
         device_pool_plan_slice(&plan, bytes[at]);
     }
+    // the temporary cell of the prefix sum of the platform, at its most
+    device_pool_plan_slice(&plan, PLATFORM_DEVICE_SCAN_CELL_BYTES);
     return device_pool_plan_bytes(&plan);
 }
 
@@ -392,11 +375,10 @@ extern "C" long compression_encode(const CompressionEncodeRequest *request)
                                                                                   naturals);
     const unsigned int chunk_blocks = (unsigned int)((chunks + COMPRESSION_THREADS - 1ULL) / COMPRESSION_THREADS);
     compression_measure_kernel<<<chunk_blocks, COMPRESSION_THREADS>>>(naturals, count, chunks, resident->chunk_bits);
-    size_t bytes = resident->scan_bytes;
-    int ok = COMPRESSION_STATUS_CHECK(!platform_device_waited(), naturals, error) &&
-             COMPRESSION_STATUS_CHECK(cub::DeviceScan::ExclusiveSum(resident->scan, bytes, resident->chunk_bits,
-                                                                    resident->chunk_offsets, (int)chunks),
-                                      resident->chunk_offsets, error);
+    int ok =
+        COMPRESSION_STATUS_CHECK(!platform_device_waited(), naturals, error) &&
+        COMPRESSION_STATUS_CHECK(!platform_device_scanned(resident->chunk_bits, resident->chunk_offsets, chunks, 0),
+                                 resident->chunk_offsets, error);
     unsigned long long last_offset = 0ULL;
     unsigned long long last_bits = 0ULL;
     ok = ok && COMPRESSION_CHECK(tessera_job_crossed_out(&last_offset, &resident->chunk_offsets[chunks - 1ULL],

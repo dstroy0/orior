@@ -230,16 +230,10 @@ void omega_buffer_swap(OmegaBuffer *one, OmegaBuffer *other)
 }
 
 // the exclusive prefix sum of `count` values, and their total; 0 where the device errored
-int omega_buffer_scan(SimResults *results, OmegaBuffer *scratch, const unsigned long long *values,
-                      unsigned long long *sums, unsigned long long count, unsigned long long *total)
+int omega_buffer_scan(SimResults *results, const unsigned long long *values, unsigned long long *sums,
+                      unsigned long long count, unsigned long long *total)
 {
-    size_t bytes = 0u;
-    int ok = sim_status_check(results, cub::DeviceScan::ExclusiveSum(NULL, bytes, values, sums, (long long)count),
-                              "engine: scan size");
-    ok = ok && (omega_buffer_reserve(scratch, bytes, 0) == 1);
-    ok = ok &&
-         sim_status_check(results, cub::DeviceScan::ExclusiveSum(scratch->data, bytes, values, sums, (long long)count),
-                          "engine: scan");
+    int ok = sim_status_check(results, !platform_device_scanned(values, sums, count, 0), "engine: scan");
     unsigned long long last[2] = {0ULL, 0ULL};
     ok = ok &&
          sim_status_check(results, !platform_device_crossed_out(&last[0], &sums[count - 1ULL], sizeof(last[0])),
@@ -277,7 +271,7 @@ int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const Omega
         OMEGA_BUFFER(buffers, OMEGA_BUFFER_COUNTS, unsigned long long), job->length, job->from, count, sizes);
     unsigned long long total = 0ULL;
     if ((sim_status_check(results, !platform_device_waited(), "engine: admission sizes") == 0) ||
-        (omega_buffer_scan(results, &buffers[OMEGA_BUFFER_SCAN], sizes, bases, count, &total) == 0))
+        (omega_buffer_scan(results, sizes, bases, count, &total) == 0))
     {
         return 0;
     }

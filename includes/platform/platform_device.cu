@@ -176,6 +176,117 @@ __global__ void platform_device_grid_kernel(void)
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_generation, (embed_word)0u);
 }
 
+// The threads of a block of the prefix sum, and the tiles of a prefix sum at max (theory/crossing, Crossing/Scan.lean)
+#define PLATFORM_DEVICE_SCAN_THREADS 256u
+#define PLATFORM_DEVICE_SCAN_TILES PLATFORM_DEVICE_SCAN_TILES_MOST
+
+// The first phase of the prefix sum. Block b sums the words of tile b, from b * tile on, into sums[b] (`tileSum`)
+template <typename Word>
+__global__ void platform_device_tiles_summed_kernel(const Word *in, Word *sums, unsigned long long count,
+                                                    unsigned long long tile)
+{
+    __shared__ Word partial[PLATFORM_DEVICE_SCAN_THREADS];
+    const unsigned long long first = (unsigned long long)blockIdx.x * tile;
+    const unsigned long long end = ((first + tile) < count) ? (first + tile) : count;
+    Word sum = 0u;
+    for (unsigned long long at = first + threadIdx.x; at < end; at += blockDim.x)
+    {
+        sum += in[at];
+    }
+    partial[threadIdx.x] = sum;
+    __syncthreads();
+    if (threadIdx.x == 0u)
+    {
+        Word total = 0u;
+        for (unsigned int thread = 0u; thread < blockDim.x; thread += 1u)
+        {
+            total += partial[thread];
+        }
+        sums[blockIdx.x] = total;
+    }
+}
+
+// The second phase of the prefix sum. One thread writes the exclusive prefix of the `tiles` tile sums in place
+template <typename Word> __global__ void platform_device_sums_scanned_kernel(Word *sums, unsigned long long tiles)
+{
+    Word running = 0u;
+    for (unsigned long long at = 0ULL; at < tiles; at += 1u)
+    {
+        const Word sum = sums[at];
+        sums[at] = running;
+        running += sum;
+    }
+}
+
+// The third phase of the prefix sum (`written`). Each thread of block b takes one run of the words of tile b, in order,
+// and sums it. The first thread writes the exclusive prefix of the sums of the runs. Each thread then writes the prefix
+// of each word of its run. That is the prefix of the tile, plus that of its run, plus the words of the run before
+// the word. An inclusive prefix takes the word too.
+//
+// Each thread reads a word before it writes it. `out` may thus be `in`
+template <typename Word>
+__global__ void platform_device_tiles_written_kernel(const Word *in, Word *out, unsigned long long count,
+                                                     unsigned long long tile, const Word *sums, int inclusive)
+{
+    __shared__ Word partial[PLATFORM_DEVICE_SCAN_THREADS];
+    const unsigned long long first = (unsigned long long)blockIdx.x * tile;
+    const unsigned long long tile_end = ((first + tile) < count) ? (first + tile) : count;
+    const unsigned long long run = (tile + blockDim.x - 1u) / blockDim.x;
+    const unsigned long long begin = first + ((unsigned long long)threadIdx.x * run);
+    const unsigned long long end = ((begin + run) < tile_end) ? (begin + run) : tile_end;
+    Word sum = 0u;
+    for (unsigned long long at = begin; at < end; at += 1u)
+    {
+        sum += in[at];
+    }
+    partial[threadIdx.x] = sum;
+    __syncthreads();
+    if (threadIdx.x == 0u)
+    {
+        Word running = 0u;
+        for (unsigned int thread = 0u; thread < blockDim.x; thread += 1u)
+        {
+            const Word value = partial[thread];
+            partial[thread] = running;
+            running += value;
+        }
+    }
+    __syncthreads();
+    Word running = sums[blockIdx.x] + partial[threadIdx.x];
+    for (unsigned long long at = begin; at < end; at += 1u)
+    {
+        const Word value = in[at];
+        running += (inclusive != 0) ? value : (Word)0u;
+        out[at] = running;
+        running += (inclusive != 0) ? (Word)0u : value;
+    }
+}
+
+// The flags of a selection (Crossing/Select.lean, `flag`): 1 for each byte that is not 0, else 0
+__global__ void platform_device_flags_kernel(const unsigned char *in, unsigned int *flags, unsigned long long count)
+{
+    const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
+    for (unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at < count; at += jump)
+    {
+        flags[at] = (in[at] != 0u) ? 1u : 0u;
+    }
+}
+
+// The scatter of a selection. Each thread writes each byte that is not 0 at its place, the exclusive prefix of the
+// flags (`place`). No two kept bytes share a place, and the places keep the order of the input (`place_order`)
+__global__ void platform_device_kept_kernel(const unsigned char *in, const unsigned int *places, unsigned char *out,
+                                            unsigned long long count)
+{
+    const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
+    for (unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at < count; at += jump)
+    {
+        if (in[at] != 0u)
+        {
+            out[places[at]] = in[at];
+        }
+    }
+}
+
 // The barrier. The first thread of a block reads the generation: the round of the block. It then adds 1 to
 // the arrival word with the fetch-add of embedded_types. The add that answers (round + 1) * gridDim.x - 1 raises the
 // generation. Each other first thread reads the generation until it moves past the round. The block then passes
@@ -615,6 +726,91 @@ extern "C" int platform_device_stack_given(void)
     return (stack <= PLATFORM_DEVICE_STACK_BYTES) ||
            (platform_device_waited() &&
             (cudaDeviceSetLimit(cudaLimitStackSize, PLATFORM_DEVICE_STACK_BYTES) == cudaSuccess));
+}
+
+// The prefix sum of `count` words of the device at `in` into `out` (Crossing/Scan.lean). It takes at most
+// PLATFORM_DEVICE_SCAN_TILES tiles, with their sums in a temporary cell of the pool. The three phases run in order on
+// the stream. 1, or 0 where the pool or the wait refuses
+template <typename Word>
+static int platform_device_scanned(const Word *in, Word *out, unsigned long long count, int inclusive)
+{
+    if (count == 0ULL)
+    {
+        return 1;
+    }
+    const unsigned long long wanted = (count + (PLATFORM_DEVICE_SCAN_THREADS - 1u)) / PLATFORM_DEVICE_SCAN_THREADS;
+    const unsigned long long tiles = (wanted < PLATFORM_DEVICE_SCAN_TILES) ? wanted : PLATFORM_DEVICE_SCAN_TILES;
+    const unsigned long long tile = (count + (tiles - 1u)) / tiles;
+    void *sums = NULL;
+    if (!platform_device_room_taken(tiles * sizeof(Word), platform_place_g_program_owner, 1, &sums))
+    {
+        return 0;
+    }
+    // Explicit casts take a count of tiles at max PLATFORM_DEVICE_SCAN_TILES, which an unsigned int holds
+    platform_device_tiles_summed_kernel<Word>
+        <<<(unsigned int)tiles, PLATFORM_DEVICE_SCAN_THREADS>>>(in, (Word *)sums, count, tile);
+    platform_device_sums_scanned_kernel<Word><<<1, 1>>>((Word *)sums, tiles);
+    platform_device_tiles_written_kernel<Word>
+        <<<(unsigned int)tiles, PLATFORM_DEVICE_SCAN_THREADS>>>(in, out, count, tile, (const Word *)sums, inclusive);
+    const int ran = platform_device_waited();
+    platform_device_given(sums, platform_place_g_program_owner);
+    return ran;
+}
+
+extern "C" int platform_device_scanned_u32(const unsigned int *in, unsigned int *out, unsigned long long count,
+                                           int inclusive)
+{
+    return platform_device_scanned<unsigned int>(in, out, count, inclusive);
+}
+
+extern "C" int platform_device_scanned_u64(const unsigned long long *in, unsigned long long *out,
+                                           unsigned long long count, int inclusive)
+{
+    return platform_device_scanned<unsigned long long>(in, out, count, inclusive);
+}
+
+// the blocks of PLATFORM_DEVICE_SPAN_THREADS threads of a grid that walks `count` words, at most 4096 of them
+static unsigned int platform_device_walk_blocks(unsigned long long count)
+{
+    const unsigned long long wanted = (count + (PLATFORM_DEVICE_SPAN_THREADS - 1u)) / PLATFORM_DEVICE_SPAN_THREADS;
+    // Explicit cast takes a count of blocks at max 4096, which an unsigned int holds
+    return (unsigned int)((wanted < 4096ULL) ? ((wanted != 0ULL) ? wanted : 1ULL) : 4096ULL);
+}
+
+extern "C" int platform_device_bytes_selected(const unsigned char *in, unsigned char *out, unsigned long long count,
+                                              unsigned long long *kept)
+{
+    *kept = 0ULL;
+    if (count == 0ULL)
+    {
+        return 1;
+    }
+    if (count > 0xFFFFFFFFULL)
+    {
+        return 0;
+    }
+    void *places = NULL;
+    if (!platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1, &places))
+    {
+        return 0;
+    }
+    unsigned int *const place_words = (unsigned int *)places;
+    platform_device_flags_kernel<<<platform_device_walk_blocks(count), PLATFORM_DEVICE_SPAN_THREADS>>>(in, place_words,
+                                                                                                       count);
+    unsigned int last_flag = 0u;
+    unsigned int last_place = 0u;
+    // the flag of the last byte, before the prefix sum writes its place over it (count_split)
+    int ok = platform_device_crossed_out(&last_flag, &place_words[count - 1ULL], sizeof(last_flag)) &&
+             platform_device_scanned_u32(place_words, place_words, count, 0);
+    if (ok)
+    {
+        platform_device_kept_kernel<<<platform_device_walk_blocks(count), PLATFORM_DEVICE_SPAN_THREADS>>>(
+            in, place_words, out, count);
+        ok = platform_device_crossed_out(&last_place, &place_words[count - 1ULL], sizeof(last_place));
+    }
+    platform_device_given(places, platform_place_g_program_owner);
+    *kept = (ok != 0) ? ((unsigned long long)last_place + last_flag) : 0ULL;
+    return ok;
 }
 
 extern "C" int platform_device_counted(int *count)

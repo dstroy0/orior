@@ -180,8 +180,8 @@ void omega_buffer_release(OmegaBuffer *buffer);
 
 void omega_buffer_swap(OmegaBuffer *one, OmegaBuffer *other);
 
-int omega_buffer_scan(SimResults *results, OmegaBuffer *scratch, const unsigned long long *values,
-                      unsigned long long *sums, unsigned long long count, unsigned long long *total);
+int omega_buffer_scan(SimResults *results, const unsigned long long *values, unsigned long long *sums,
+                      unsigned long long count, unsigned long long *total);
 
 // the pool's buffers; each round moves its retained terms from the one of a pair into the other
 typedef enum
@@ -213,7 +213,6 @@ typedef enum
     OMEGA_BUFFER_REDUCTS,
     OMEGA_BUFFER_REDUCT_ENDS,
     OMEGA_BUFFER_SETTLED,
-    OMEGA_BUFFER_SCAN,
     OMEGA_BUFFER_TOTALS,
     OMEGA_BUFFER_COUNTS,
     OMEGA_BUFFERS
