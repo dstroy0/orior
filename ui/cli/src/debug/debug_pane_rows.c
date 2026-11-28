@@ -449,8 +449,8 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
         mmgr_line_put(&key_line, "scope:");
         mmgr_line_put_n(&key_line, (name != NULL) ? name : "", name_length);
         const int keyed = mmgr_line_ok(&key_line);
-// the first scope, a frame's own variables, is open until a close. The rest, and one that the adapter reports as slow
-// to read, stay shut until an open
+        // the first scope, a frame's own variables, is open until a close. The rest, and one that the adapter reports
+        // as slow to read, stay shut until an open
         const int first = (at == 0u) && !expensive;
         const int flipped = keyed && EMBED_CALL(rows_flipped, DebugPaneRowsCtx, .text = key, .length = key_line.at);
         const int opens = reference != 0LL;
@@ -716,8 +716,8 @@ EMBED_INLINE CliDebugPaneEntry *rows_console_line(const DebugPaneRowsCtx *args)
     CliDebugPaneStore *const console = &g_cli_debug_pane.console;
     if (console->ring_entry == NULL)
     {
-// the ring borrows its bytes from the console's part of the rings block. Thus they stay fixed, outside the pool, where
-// they punch no hole in the persistent tier
+        // the ring borrows its bytes from the console's part of the rings block. Thus they stay fixed, outside the
+        // pool, where they punch no hole in the persistent tier
         console->ring_entry =
             (CliDebugPaneEntry *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_DEBUG_CONSOLE);
         console->capacity = CLI_DEBUG_CONSOLE_RING;

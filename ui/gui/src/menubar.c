@@ -249,8 +249,8 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
     }
     if (menus->open < 0)
     {
-// a menu that the reader asked for has its top left at its point, or at the terminal's key field. That is the panel's
-// foot at its left, the one-pixel field that it gives the keys
+        // a menu that the reader asked for has its top left at its point, or at the terminal's key field. That is the
+        // panel's foot at its left, the one-pixel field that it gives the keys
         const int keys = menus->place == CLI_MENU_PLACE_TERMINAL_KEYS;
         EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .glyphs = args->glyphs,
                    .frame = args->frame, .level = 0u, .x = keys ? args->frame->terminal.x : menus->x,
@@ -273,7 +273,7 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
     for (unsigned int level = 1u; (level < menus->levels) && (level < GUI_MENU_LEVELS); level += 1u)
     {
         const int opened = menus->level[level - 1u].opened;
-// the row that its items open from is among the rows. Where nothing names it, the menu follows the one before
+        // the row that its items open from is among the rows. Where nothing names it, the menu follows the one before
         const GuiRect adjacent = (opened >= 0)
                                      ? EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = menubar, .level = level - 1u,
                                                   .index = (unsigned int)opened, .scale = args->frame->scale)
@@ -328,8 +328,8 @@ void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
             break;
         }
     }
-// the room that the titles have: from the bar's start to where the tree's name keeps its room, with the eye's room
-// before it. The claim gives the eye's room up as it runs
+    // the room that the titles have: from the bar's start to where the tree's name keeps its room, with the eye's room
+    // before it. The claim gives the eye's room up as it runs
     const long long logo_capacity =
         ((long long)(GUI_FIXED_ONE - args->frame->claim.claim) *
          (long long)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MENUBAR_LOGO_CAPACITY,
@@ -425,7 +425,7 @@ unsigned int gui_menubar_hit(const GuiMenubarXCfg *args)
             continue;
         }
         *args->level = level - 1u;
-// a pixel in the menu on no row names a place past its rows, where the reader can choose nothing
+        // a pixel in the menu on no row names a place past its rows, where the reader can choose nothing
         *args->index = menus->level[level - 1u].rows;
         for (unsigned int at = 0u; at < menus->level[level - 1u].rows; at += 1u)
         {
@@ -588,7 +588,7 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
             const int baseline =
                 EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = GUI_FACE_HEAD,
                            .size = size, .top = rect.y, .pixel_height = rect.height);
-// the reader can always choose a row of items, and a state shows on only as the window answers it
+            // the reader can always choose a row of items, and a state shows on only as the window answers it
             const int disabled = (row->list == 0u) && !cli_menus_selectable(&(CliMenusCfg){.level = level, .at = at});
             const int checked =
                 (row->checks[0] != '\0') && (g_cli_menus_open.checked != NULL) && g_cli_menus_open.checked(row);
@@ -612,7 +612,7 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
             if ((row->list != 0u) && ((middle - arm) >= displayed.y) &&
                 ((middle + arm) < (displayed.y + displayed.height)))
             {
-// a chevron that points to where the items open, drawn where all of it shows
+                // a chevron that points to where the items open, drawn where all of it shows
                 const int tip_x = rect.x + rect.width - item_pad;
                 EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = raster, .x0 = tip_x - arm,
                            .y0 = middle - arm, .x1 = tip_x, .y1 = middle, .color = color);

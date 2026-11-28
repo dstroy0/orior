@@ -502,7 +502,7 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
                        .positioned = (RequestsLaid){.type = CLI_REQUESTS_ROW_HEADER});
         }
     }
-// the sent text: its request line, its headers, and its body after a blank row
+    // the sent text: its request line, its headers, and its body after a blank row
     const unsigned int sent =
         EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "sent");
     EMBED_CALL(requests_group_positioned, RequestsPaneCtx, .line = args->line, .row = args->row, .count = args->count,
@@ -547,8 +547,8 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
     {
         return;
     }
-// the body: a row for each line of it as laid out, or the row that tells that it is not text. Also the row that tells
-// that the call cut it
+    // the body: a row for each line of it as laid out, or the row that tells that it is not text. Also the row that
+    // tells that the call cut it
     const int binary =
         EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                    .node = EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "binary"),
@@ -817,7 +817,7 @@ EMBED_INLINE void requests_rows_positioned(const RequestsPaneCtx *args)
         char *const text = (char *)(cell + row_bytes);
         VerbaLinea text_line = {text, text_bytes + 1ULL, 0ULL};
         unsigned int positioned = 0u;
-// the call sets out the rows again from what it counted them from. Thus no more of them come than it counted
+        // the call sets out the rows again from what it counted them from. Thus no more of them come than it counted
         EMBED_CALL(requests_rows_written, RequestsPaneCtx, .line = &text_line, .row = row, .count = &positioned);
         (void)mmgr_line_finish(&text_line);
         const CarcerMovableEntry *const rows_cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_requests_owner);
@@ -1047,8 +1047,8 @@ EMBED_INLINE void requests_view_taken(const RequestsPaneCtx *args)
     {
         return;
     }
-// the displayed view is among the views. The call copies its key and path into the pane's own buffers, which the ask
-// reads
+    // the displayed view is among the views. The call copies its key and path into the pane's own buffers, which the
+    // ask reads
     static char s_asked_key[CLI_NAME_MAX_LEN];
     static char s_asked_path[CLI_PATH_MAX_LEN];
     if (!cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = s_asked_key}) ||
@@ -1120,7 +1120,7 @@ int cli_requests_pane_step(const CliRequestsPaneCfg *args)
     int changed = 0;
     if (EMBED_ATOMIC_EXCHANGE_32(&s_arrived, 0u) != 0u)
     {
-// the worker let go of the send: its answers and its refusal are the view's now
+        // the worker let go of the send: its answers and its refusal are the view's now
         s_requests.refusal[0] = '\0';
         s_requests.refusal_length = 0ULL;
         if ((s_send.answer == NULL) && (s_send.why_length != 0ULL))
@@ -1158,7 +1158,7 @@ int cli_requests_pane_step(const CliRequestsPaneCfg *args)
     {
         return changed;
     }
-// the displayed view is among the views. The call copies its key and path out of the views table
+    // the displayed view is among the views. The call copies its key and path out of the views table
     char key[CLI_NAME_MAX_LEN];
     char path[CLI_PATH_MAX_LEN];
     CliPosition cursor = {0ULL, 0ULL};
@@ -1427,7 +1427,7 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
     }
     const char *const body = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = args->node,
                                         .name = "body", .length_out = &length_of);
-// the body's bytes written in runs between its carriage returns, which stay out
+    // the body's bytes written in runs between its carriage returns, which stay out
     unsigned long long run = 0ULL;
     while ((body != NULL) && (run < length_of))
     {
@@ -1510,8 +1510,8 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     EMBED_CALL(requests_answer_text, RequestsPaneCtx, .line = &newer_line, .node = sides[1]);
     const char *const side_text[2] = {texts, texts + bytes[0] + 1ULL};
     const unsigned long long side_bytes[2] = {older_line.at, newer_line.at};
-// the lines of each set out as the diff reads them, with the starts of the texts' own lines. Also the changes found, at
-// max a change for each line of either, in one cell for this compare
+    // the lines of each set out as the diff reads them, with the starts of the texts' own lines. Also the changes
+    // found, at max a change for each line of either, in one cell for this compare
     const unsigned long long units_bytes = (bytes[0] + bytes[1] + 2ULL) * sizeof(unsigned short);
     const unsigned long long lines_bytes = (newlines_max + 2ULL) * sizeof(unsigned long long);
     const unsigned long long hunks_bytes = (newlines_max + 2ULL) * sizeof(CliEachHunkCfg);
@@ -1556,8 +1556,8 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     RequestsHunks found = {hunks, 0ULL};
     const int diffed = EMBED_CALL(cli_document_out_then.line_changes, CliDocumentOutThenCfg, .then = &positioned[0],
                                   .now = &positioned[1], .each = requests_hunk_put, .context = &found);
-// the lines listed: those that both have, once, and those that only the older has, with a minus. Also those that only
-// the newer has, with a plus. Each change's taken-out lines come before its put-in lines
+    // the lines listed: those that both have, once, and those that only the older has, with a minus. Also those that
+    // only the newer has, with a plus. Each change's taken-out lines come before its put-in lines
     unsigned int listed = line_count[0];
     for (unsigned long long hunk = 0ULL; diffed && (hunk < found.count); hunk += 1ULL)
     {

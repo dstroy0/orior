@@ -703,8 +703,8 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
             EMBED_CALL(cli_slice_follow, SymbolsSliceCtx, .slice = &slice, .name = slice.name[at]);
         }
     }
-// a name that the slice follows but the walk did not sift for goes on to the next walk, which sifts for it too. Only a
-// walk that sifted for every name it follows, or the last walk, writes the slice
+    // a name that the slice follows but the walk did not sift for goes on to the next walk, which sifts for it too.
+    // Only a walk that sifted for every name it follows, or the last walk, writes the slice
     CliSliceCarry *const carry = args->carry;
     for (unsigned int at = 0u; (carry != NULL) && (carry->rounds_left != 0u) && !effect->refused && (at < slice.names);
          at += 1u)

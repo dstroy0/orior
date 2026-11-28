@@ -339,8 +339,8 @@ int query_run_read(const QueryCountErrMsgCtx *args)
         {
             continue;
         }
-// a run that has the file already keeps its own, because a step before this one in the course read or wrote it. The
-// disk's copy is older than the run's until the run ends and writes it
+        // a run that has the file already keeps its own, because a step before this one in the course read or wrote it.
+        // The disk's copy is older than the run's until the run ends and writes it
         char name[QUERY_PATH_MAX_LEN];
         EMBED_CALL(query_capacity_path_name_internal.by_name, QueryCapacityPathNameCtx, .top = args->run->writer.top,
                    .path = args->paths_characters[at], .name_out = name, .capacity = sizeof(name));
@@ -397,7 +397,7 @@ int query_run_stop(const QueryContextErrMsgRunCtx *args)
     args->run->read = (QueryPaths){NULL, 0u, 0u};
     g_platform_guard->persistent_buf_release(args->run->left.path, g_query_owner);
     args->run->left = (QueryPaths){NULL, 0u, 0u};
-// this process leaves the run's members before the call asks the writer to stop
+    // this process leaves the run's members before the call asks the writer to stop
     const unsigned long long process = args->run->process;
     args->run->process = 0ULL;
     if (process == 0ULL)

@@ -106,7 +106,7 @@ EMBED_INLINE CliUsageNoted usages_note_at(const SymbolsUsagesCtx *args)
 // the region at `at` of the branch noted last
 EMBED_INLINE CliUsageRegion *usages_region_at(const SymbolsUsagesCtx *args)
 {
-// the call wrote the regions one after another into a cell taken for them, on its own boundary
+    // the call wrote the regions one after another into a cell taken for them, on its own boundary
     return (CliUsageRegion *)(void *)(args->usages->regions.cell + ((embed_word)args->at * sizeof(CliUsageRegion)));
 }
 
@@ -388,7 +388,7 @@ EMBED_INLINE char *usages_text(const SymbolsUsagesCtx *args)
     }
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_tree_root, .relative = path, .joined = full);
-// the call maps the text for a read, and never writes it
+    // the call maps the text for a read, and never writes it
     return (char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = size,
                               .owner = g_cli_code_owner);
 }
@@ -501,7 +501,7 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
             EMBED_CALL(usages_text, SymbolsUsagesCtx, .path = one, .open_text = args->open_text,
                        .open_text_context = args->open_text_context, .size_pointer = &size, .mapped = &mapped);
         unsigned long long found = 0ULL;
-// a file whose bytes hold the name nowhere holds no leaf of it, and the call does not walk it
+        // a file whose bytes hold the name nowhere holds no leaf of it, and the call does not walk it
         if ((text != NULL) &&
             EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text, .length_value = size,
                        .required = args->usages_out->name, .size = args->usages_out->length, .at_pointer = &found))
@@ -603,7 +603,7 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
     {
         return 0;
     }
-// the call copies the definition out of the notes, which the walks across the tree write over
+    // the call copies the definition out of the notes, which the walks across the tree write over
     char defined[CLI_PATH_MAX_LEN];
     VerbaLinea defined_line = {defined, sizeof(defined), 0ULL};
     mmgr_line_put(&defined_line, args->usages_out->paths.cell + at.defined);

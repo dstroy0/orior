@@ -327,8 +327,8 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
     (void)EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &log->repositories_text,
                      .at = chosen.path, .dst = folder, .capacity = sizeof(folder));
     const unsigned long long folder_length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_PATH_MAX_LEN});
-// the record's cell, set out in the temporary tier first: a GitLogFile for each file, then each path under the tree
-// with its end. Also the records' cell grown by one, with the records before read into it
+    // the record's cell, set out in the temporary tier first: a GitLogFile for each file, then each path under the tree
+    // with its end. Also the records' cell grown by one, with the records before read into it
     const unsigned long long files_bytes = GIT_LOG_FILE_AT(touched->count);
     const unsigned long long text_bytes =
         touched->text.used + ((unsigned long long)touched->count * (folder_length + 1ULL));
@@ -511,8 +511,8 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     GitLog *const log = &s_log;
     EMBED_CALL(listing_released, GitLogCtx, .at = 0u);
     EMBED_CALL(lists_released, GitLogCtx, .at = 0u);
-// the lists' texts stay between the frames, and the call releases them before each list. The call reads the lists into
-// cells of the list alone, then writes them into their movable cells
+    // the lists' texts stay between the frames, and the call releases them before each list. The call reads the lists
+    // into cells of the list alone, then writes them into their movable cells
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &log->repositories_text);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &log->graph_text);
     log->repositories_text.located = 1;
@@ -717,7 +717,7 @@ void cli_git_log_option(const CliGitLogCfg *args)
 void cli_git_log_authors_set(const CliGitLogCfg *args)
 {
     s_log.authors = args->on;
-// the folder that the setting goes into and the error line, for the save alone
+    // the folder that the setting goes into and the error line, for the save alone
     char *const folder =
         g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN, g_cli_git_log_owner);
     if (folder != NULL)

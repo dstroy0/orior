@@ -329,8 +329,8 @@ EMBED_INLINE int path_resolved(const PreviewCtx *args)
     unsigned int used = 0u;
     const char *const bound = s_preview.bound ? s_preview.path : "";
     const unsigned long long bound_length = cellul.len(&(CatenaFinitaCfg){.src = bound, .cap = CLI_PATH_MAX_LEN});
-// the bound's last slash, 0 where it has none. That is the place past it, less one where there is one. A path is far
-// shorter than an unsigned int counts
+    // the bound's last slash, 0 where it has none. That is the place past it, less one where there is one. A path is
+    // far shorter than an unsigned int counts
     const unsigned long long past_slash = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
                                                      .text = bound, .at = bound_length, .set = "/");
     const unsigned int folder = (past_slash != 0ULL) ? (unsigned int)(past_slash - 1ULL) : 0u;
@@ -501,7 +501,7 @@ void cli_preview_mode_set(const CliPreviewCfg *args)
                                                                                                                 : mode;
     }
     s_preview.mode = (mode < 3u) ? mode : CLI_PREVIEW_OFF;
-// the folder that the save goes in and the error line, for the save alone
+    // the folder that the save goes in and the error line, for the save alone
     char *const folder =
         g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN, g_cli_preview_owner);
     if (folder == NULL)

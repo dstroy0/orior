@@ -199,8 +199,8 @@ EMBED_INLINE unsigned int sections_positioned(const RowsCtx *args)
             }
             const unsigned int positioned =
                 EMBED_CALL(chosen_positioned, RowsCtx, .write = args->write, .at = at, .start = row, .job = job);
-// the call reads the rows that the chosen job's sections take as it sets them out. A count of sections alone reads no
-// rows
+            // the call reads the rows that the chosen job's sections take as it sets them out. A count of sections
+            // alone reads no rows
             for (unsigned int each = 0u; args->write && (each < positioned) && (at + each < CLI_JOB_RUNS_SECTIONS_MAX);
                  each += 1u)
             {
@@ -408,8 +408,8 @@ int cli_job_runs_row_read(const CliJobRunsRowCfg *args)
                                     .ring = &rings->line, .index = MMGR_RING_WRAP(front + offset, CLI_LINES_MAX)}),
                                 .bytes = sizeof(line)});
         row->text = s_row_text;
-// the line's plain bytes out of the text ring. They are ahead of its tail by the bytes put before them, less the bytes
-// consumed since. That difference wraps right in the unsigned int
+        // the line's plain bytes out of the text ring. They are ahead of its tail by the bytes put before them, less
+        // the bytes consumed since. That difference wraps right in the unsigned int
         const unsigned long long text_length =
             (line.length < CLI_JOB_RUNS_LINE_MAX) ? line.length : CLI_JOB_RUNS_LINE_MAX - 1ULL;
         anularis.peek(&(AnularisCfg){.ring = &rings->text,
@@ -466,8 +466,9 @@ int cli_job_runs_line_read(const CliJobRunsRowCfg *args)
         .src = anularis.seg_at(&(AnularisCfg){
             .ring = &rings->line, .index = MMGR_RING_WRAP(front + (args->row_at - section.start), CLI_LINES_MAX)}),
         .bytes = sizeof(line)});
-// the line's plain bytes out of the text ring. They are ahead of its tail by the bytes put before them, less the bytes
-// consumed since. That difference wraps right in the unsigned int. Also its spans, one segment each from its first
+    // the line's plain bytes out of the text ring. They are ahead of its tail by the bytes put before them, less the
+    // bytes consumed since. That difference wraps right in the unsigned int. Also its spans, one segment each from its
+    // first
     const unsigned long long length =
         (line.length < CLI_JOB_RUNS_LINE_MAX) ? line.length : CLI_JOB_RUNS_LINE_MAX - 1ULL;
     anularis.peek(&(AnularisCfg){.ring = &rings->text,

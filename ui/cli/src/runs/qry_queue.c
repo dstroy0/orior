@@ -113,7 +113,7 @@ void cli_qry_queue(const CliQryPathNameCfg *args)
         (CLI_QUEUE_HEAD + path_length + 1ULL + name_length + 1ULL + args->size + 7ULL) & ~7ULL;
     if (need > (CLI_QUEUE_BYTES / 2u))
     {
-// the call appends a record too large for the ring, a whole file as a rule, as it enters the queue
+        // the call appends a record too large for the ring, a whole file as a rule, as it enters the queue
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const int done = EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = args->path, .name = args->name,
@@ -129,7 +129,7 @@ void cli_qry_queue(const CliQryPathNameCfg *args)
         }
         return;
     }
-// each channel's ring stays fixed, outside the pool, where it punches no hole in the persistent tier
+    // each channel's ring stays fixed, outside the pool, where it punches no hole in the persistent tier
     static unsigned long long s_rings[CLI_CHANNELS][CLI_QUEUE_BYTES / sizeof(unsigned long long)];
     channel->ring = s_rings[channel - s_channels];
     if (!channel->started)

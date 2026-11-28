@@ -55,7 +55,7 @@ EMBED_INLINE unsigned long long view_files_place(const ViewFilesCtx *args)
             length = after - 1ULL;
         }
     }
-// the last number that the call read is the column where it read two, and the line where it read one
+    // the last number that the call read is the column where it read two, and the line where it read one
     const unsigned long long line = (found == 2u) ? numbers[1] : numbers[0];
     const unsigned long long col = (found == 2u) ? numbers[0] : 1ULL;
     *args->place = (CliPosition){(line != 0ULL) ? (line - 1ULL) : 0ULL, (col != 0ULL) ? (col - 1ULL) : 0ULL};
@@ -143,7 +143,7 @@ EMBED_INLINE void view_files_colored(const ViewFilesCtx *args)
 int cli_view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns,
                        const CliPosition *place, VerbaLinea *err_msg)
 {
-// the path less the line and the column that it ends in, which put the cursor where the call gets no place
+    // the path less the line and the column that it ends in, which put the cursor where the call gets no place
     char path_read[CLI_PATH_MAX_LEN];
     VerbaLinea copied = {path_read, sizeof(path_read), 0ULL};
     mmgr_line_put(&copied, path);

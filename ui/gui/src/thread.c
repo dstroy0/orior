@@ -83,7 +83,7 @@ typedef struct
     int presenting_dialog;
     int dialog_opened;
     int frame_ordered;
-// a frame of the changes alone, ordered to show on the raster on the screen, which flips nothing as it shows
+    // a frame of the changes alone, ordered to show on the raster on the screen, which flips nothing as it shows
     int damage_ordered;
     unsigned long long presented_ms;
     unsigned int frame_ms;
@@ -93,10 +93,10 @@ typedef struct
     int icons_ordered;
     GuiRaster icon_small;
     GuiRaster icon_large;
-// The hand's pointer as last ordered onto its surface: the record its picture came from, and the surface its place is
-// in. Also the place and the picture's size, its shape, and the bake of the picture. Then whether it shows, and whether
-// a picture is on its way to the system's thread. The call does not bake a picture on its way again until the system
-// copied it
+    // The hand's pointer as last ordered onto its surface: the record its picture came from, and the surface its place
+    // is in. Also the place and the picture's size, its shape, and the bake of the picture. Then whether it shows, and
+    // whether a picture is on its way to the system's thread. The call does not bake a picture on its way again until
+    // the system copied it
     const GuiPointer *pointer_record;
     unsigned int pointer_surface;
     GuiRect pointer_part;
@@ -104,8 +104,8 @@ typedef struct
     unsigned int pointer_bakes;
     int pointer_shown;
     int pointer_taking;
-// Each hand as last ordered onto its surface, with the window's hands counted from 1. It holds its shape, and the scale
-// and the fill of its picture's bake. Also the place, whether it shows, and whether a picture is on its way
+    // Each hand as last ordered onto its surface, with the window's hands counted from 1. It holds its shape, and the
+    // scale and the fill of its picture's bake. Also the place, whether it shows, and whether a picture is on its way
     ViewHandSent hand_sent[1u + GUI_WINDOW_HANDS];
     // the mouse's raw input and the pointer's lock as last ordered of the system
     int raw_ordered;
@@ -394,7 +394,7 @@ void cli_view_event(const CliViewThreadCfg *args)
         length = 0ULL;
     }
     embed_word at = 0u;
-// the bytes that a name or a typed text takes are far inside what an embed_word counts
+    // the bytes that a name or a typed text takes are far inside what an embed_word counts
     if ((length < CLI_VIEW_EVENT_TEXT) &&
         (anularis.vacant(&(AnularisCfg){.ring = &s_view.event_bytes_ring}) >= (embed_word)length) &&
         anularis.seg_next(&(AnularisCfg){.ring = &s_view.event_ring, .out_index = &at}))
@@ -507,8 +507,8 @@ static void view_presented(const ViewThreadCtx *args)
     }
     s_view.presenting_main = 0;
     s_view.presented_ms = cli_clock_milliseconds();
-// the call drew a frame of changes alone on the raster on the screen. Thus it counts as a frame on show, and flips
-// nothing
+    // the call drew a frame of changes alone on the raster on the screen. Thus it counts as a frame on show, and flips
+    // nothing
     if (s_view.damage_ordered)
     {
         const unsigned long long presented_us = cli_clock_microseconds();
@@ -564,7 +564,7 @@ static void view_event(const ViewThreadCtx *args)
         }
         break;
     case CLI_VIEW_EVENT_INPUT:
-// While the dialog shows, it is modal. The window that owns it takes no input but the focus that comes and goes
+        // While the dialog shows, it is modal. The window that owns it takes no input but the focus that comes and goes
         if (window->dialog.displayed && (args->event->surface == window->dialog_owner) &&
             (args->event->input.type != GUI_INPUT_FOCUS) && (args->event->input.type != GUI_INPUT_BLUR))
         {
@@ -634,9 +634,9 @@ static void view_events_take(void)
 {
     char bytes[CLI_VIEW_EVENT_TEXT];
     embed_word at = 0u;
-// A pass takes only the events in the ring as it starts. The events that come during the pass wait for the next pass.
-// Thus the view draws a frame between the two passes. A mouse that sends moves faster than the view takes them cannot
-// stop the frames
+    // A pass takes only the events in the ring as it starts. The events that come during the pass wait for the next
+    // pass. Thus the view draws a frame between the two passes. A mouse that sends moves faster than the view takes
+    // them cannot stop the frames
     embed_word left = (embed_word)anularis.seg_inflight(&(AnularisCfg){.ring = &s_view.event_ring});
     // the relative motion of a run of relative inputs, added up and passed on with the run's last input
     int carried_x = 0;
@@ -653,10 +653,10 @@ static void view_events_take(void)
         bytes[(length < (CLI_VIEW_EVENT_TEXT - 1u)) ? length : (CLI_VIEW_EVENT_TEXT - 1u)] = '\0';
         event.input.name = bytes;
         event.input.text = bytes;
-// A move with a move on the same surface after it in the pass goes to the later move. The view takes the last place of
-// a run of moves only. A press or a release ends the run. A relative input with a relative input on the same surface
-// after it gives its motion to the later one. The view takes one relative input for the run, its motion the run's whole
-// motion
+        // A move with a move on the same surface after it in the pass goes to the later move. The view takes the last
+        // place of a run of moves only. A press or a release ends the run. A relative input with a relative input on
+        // the same surface after it gives its motion to the later one. The view takes one relative input for the run,
+        // its motion the run's whole motion
         const unsigned int type = (event.type == CLI_VIEW_EVENT_INPUT) ? event.input.type : GUI_INPUT_TYPES;
         if (((type == GUI_INPUT_MOVED) || (type == GUI_INPUT_RELATIVE)) && (left != 0u) &&
             anularis.seg_front(&(AnularisCfg){.ring = &s_view.event_ring, .out_index = &at}))
@@ -918,7 +918,7 @@ static void view_pointer_follow(void)
     }
     else if (placed)
     {
-// the picture waits on the one on its way, and the place is where the last order put it
+        // the picture waits on the one on its way, and the place is where the last order put it
         return;
     }
     if (!EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
@@ -1065,7 +1065,7 @@ static void view_run(void *context)
             s_view.tick_at_ms = 0ULL;
             EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = window);
         }
-// the call moves the pointer's surface before it draws the frame. Thus a move waits on no frame
+        // the call moves the pointer's surface before it draws the frame. Thus a move waits on no frame
         view_pointer_follow();
         view_hands_follow();
         view_raw_follow();

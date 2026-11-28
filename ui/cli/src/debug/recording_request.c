@@ -140,7 +140,7 @@ EMBED_INLINE void request_breakpoints(const RecordingRequestCtx *args)
         unsigned long long line = 0ULL;
         const int whole = EMBED_CALL(cli_recording_json_internal.replay_integer, CliRecordingJsonCtx, .json = &s_json,
                                      .id = line_node, .value = &line);
-// a line past 32 bits keeps its low 32, the width of the line numbers in the record
+        // a line past 32 bits keeps its low 32, the width of the line numbers in the record
         const unsigned int narrow = (unsigned int)(line & 0xffffffffULL);
         unsigned int count = 0u;
         while (fits && whole && (count < g_cli_replay->break_count[file]) &&
@@ -254,7 +254,7 @@ static int request_served(const CliDapServeCfg *args)
     EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = command, .text = named, .otherwise = "");
     const unsigned int arguments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                               .json_read = &s_json, .object = message, .name = "arguments");
-// the answer's body on a line grown to it, with its end once the reply goes
+    // the answer's body on a line grown to it, with its end once the reply goes
     PlatformText body_grown;
     platform_text_begun(&body_grown, CLI_RECORDING_BODY, platform_place_g_cli_debug_owner, PLATFORM_TIER_TEMPORARY);
     VerbaLinea *const body_line = &body_grown.line;

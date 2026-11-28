@@ -212,7 +212,7 @@ void query_writer_get(const QueryRetentionOwnCtx *args)
     QueryWriter *writer = args->writer;
     *writer = *args->own;
     writer->member = 0;
-// the full path that its run started under names a run's shared memory. Thus the call names the run the same way
+    // the full path that its run started under names a run's shared memory. Thus the call names the run the same way
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->qry,
                     .full = writer->qry, .capacity = sizeof(writer->qry)))
     {
@@ -420,7 +420,7 @@ int query_retention_run(const QueryLoopCfg *args)
     EMBED_CALL(query_retention_context_free_part_internal.crystals_reject, QueryRetentionContextFreePartCtx,
                .context = context, .free_part = free_part, .why = (mmgr_line_finish(&error_line) != 0ULL) ? why : "",
                .built = built);
-// the call counts the folders that contain runs, then finds them into a cell of their count
+    // the call counts the folders that contain runs, then finds them into a cell of their count
     const unsigned int counted =
         EMBED_CALL(query_retention_root_found_internal.folders_with_runs, QueryRetentionRootFoundCtx,
                    .root = context->root, .found = NULL, .capacity = 0u);

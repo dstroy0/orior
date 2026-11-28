@@ -369,8 +369,8 @@ EMBED_INLINE int query_stick_vendor(const StickCtx *args)
     int whole = EMBED_CALL(query_vendor_read, StickCtx, .context = context, .run = &s_run, .err_msg = err_msg);
     if (whole)
     {
-// the record is the read's to write through the run's writer. The call names it here as a leaf. Thus the window shows
-// it, and a request can name it
+        // the record is the read's to write through the run's writer. The call names it here as a leaf. Thus the window
+        // shows it, and a request can name it
         const char *const left[1] = {record};
         EMBED_CALL(query_count_err_msg_internal.run_leave, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = left,
                    .count = 1u);

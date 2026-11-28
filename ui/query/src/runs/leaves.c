@@ -52,7 +52,7 @@ static QueryAnswer query_terminal_prompt(const CliEachPathCfg *args)
         {
             return QUERY_ANSWER_NONE;
         }
-// an answer longer than any of the four is no answer, and the call asks the question again
+        // an answer longer than any of the four is no answer, and the call asks the question again
         if (read >= sizeof(answer))
         {
             continue;

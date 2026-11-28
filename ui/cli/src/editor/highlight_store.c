@@ -534,8 +534,8 @@ EMBED_INLINE unsigned long long cli_coloring_parts(const HighlightStoreCtx *args
     args->highlight_work_state_pointer->cols =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
                    .bytes = (args->highlight_work_state_pointer->max + 1ULL) * sizeof(unsigned int));
-// a run for each character, one past the colored part, and one for an empty line. Also a mark for each stacked state,
-// and one more
+    // a run for each character, one past the colored part, and one for an empty line. Also a mark for each stacked
+    // state, and one more
     args->highlight_work_state_pointer->run_col = EMBED_CALL(
         cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
         .bytes = (args->highlight_work_state_pointer->max + 3ULL + CLI_HIGHLIGHT_STACK) * sizeof(unsigned int));
@@ -841,8 +841,8 @@ int cli_highlight_has_word(const CliHighlightLengthCtx *args)
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-// the stored word has a terminator, and `word` contains no terminator within its length. Thus a compare over `length`
-// bytes orders a shorter stored word by its terminator, and a longer one by the byte after `length`
+        // the stored word has a terminator, and `word` contains no terminator within its length. Thus a compare over
+        // `length` bytes orders a shorter stored word by its terminator, and a longer one by the byte after `length`
         const char *const word_at = args->grammar->text + args->grammar->word_text[args->list->first + middle];
         embed_iword order = memor.cmp(&(MemoriaCfg){.src = word_at, .other = args->word_text, .bytes = args->length});
         if (order == 0)

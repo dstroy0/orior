@@ -138,7 +138,7 @@ EMBED_INLINE unsigned int tests_text_append(const TestsPaneCtx *args)
         .cell = s_tests.cell, .offset = TESTS_TEXT_AT(at), .src = args->text, .bytes = args->length});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = s_tests.cell, .offset = TESTS_TEXT_AT(at + args->length), .src = &end, .bytes = 1ULL});
-// an unsigned int counts a text that fits the bytes
+    // an unsigned int counts a text that fits the bytes
     s_tests.used = at + (unsigned int)args->length + 1u;
     return at;
 }
@@ -237,8 +237,8 @@ void cli_tests_pane_read(const CliTestsPaneCfg *args)
     }
     if (s_tests.cell == NULL)
     {
-// the runs' threads read and write the outcome and message words as atomics. Thus they stay fixed outside the pool,
-// where they punch no hole in the persistent tier
+        // the runs' threads read and write the outcome and message words as atomics. Thus they stay fixed outside the
+        // pool, where they punch no hole in the persistent tier
         static embed_atomic_u32 s_words[TESTS_TESTS + TESTS_FILES];
         s_tests.cell = g_platform_guard->movable_buf_alloc(TESTS_CELL_BYTES, g_cli_tests_pane_owner);
         if (s_tests.cell == NULL)
@@ -467,7 +467,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
     EMBED_ATOMIC_STORE(&s_running, 0u);
     if (!args->failed)
     {
-// the call reads the tree's tests again first. A file of tests written since the last read runs too
+        // the call reads the tree's tests again first. A file of tests written since the last read runs too
         cli_tests_pane_read(args);
     }
     if (s_tests.cell == NULL)
@@ -532,7 +532,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = sizeof(file)});
             const char *const path = text + file.path;
-// a run with coverage runs the Python files alone, since cargo test records none
+            // a run with coverage runs the Python files alone, since cargo test records none
             if (args->cover && EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = path))
             {
                 continue;
@@ -783,7 +783,7 @@ EMBED_INLINE void tests_result(const TestsPaneCtx *args)
                 .cell = s_tests.cell, .offset = TESTS_MESSAGE_AT(test.message), .src = message, .bytes = first});
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = s_tests.cell, .offset = TESTS_MESSAGE_AT(test.message + first), .src = &end, .bytes = 1ULL});
-// an unsigned int counts a message that fits the bytes
+            // an unsigned int counts a message that fits the bytes
             s_tests.messages_used += (unsigned int)first + 1u;
             test.message_length = first;
             file_index = EMBED_CALL(tests_file_holding, TestsPaneCtx, .at = at);

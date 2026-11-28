@@ -187,7 +187,7 @@ static int slice_save(const ServersSliceCtx *args)
         EMBED_CALL(cli_servers_read_state_internal.hash_get, CliServersReadStateCtx,
                    .text = args->slicing_read->text.cell, .size = platform_text_size(&args->slicing_read->text));
     *fresh = args->always || (args->head->cut == 0ULL) || (args->head->hash != hash);
-// a file that its server opens afresh has no diagnostics published of it yet
+    // a file that its server opens afresh has no diagnostics published of it yet
     if (*fresh && (version == 1ULL))
     {
         EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_published, .key = key);
@@ -205,7 +205,7 @@ static int slice_save(const ServersSliceCtx *args)
         unsigned long long at = 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = stored, .src = args->head, .bytes = sizeof(*args->head)});
         at += sizeof(*args->head);
-// the openers are at max CLI_SERVERS_SLICE_OPENERS, and the call wrote each part below into a cell of its size
+        // the openers are at max CLI_SERVERS_SLICE_OPENERS, and the call wrote each part below into a cell of its size
         memor.cpy(&(MemoriaCfg){.dst = stored + at, .src = args->opener, .bytes = (embed_word)openers_size});
         at += openers_size;
         memor.cpy(&(MemoriaCfg){.dst = stored + at, .src = args->slicing_read->map.cell, .bytes = map_size});
@@ -267,7 +267,7 @@ static char *slice_cut(const ServersSliceCtx *args)
         platform_text_ended(&slicing.text);
         return NULL;
     }
-// the caller gets the text's cell, and gives it back
+    // the caller gets the text's cell, and gives it back
     *slice_size = platform_text_size(&slicing.text);
     return slicing.text.cell;
 }
@@ -390,8 +390,8 @@ int cli_servers_slice_send(const CliServersPathSizeRootCtx *args)
         }
         (void)EMBED_CALL(slice_root, ServersSliceCtx, .entry = stored, .head_read = &head, .root_out = stored_root);
     }
-// the call slices a file first as it opens, with the tree it opens in, and gives it whole as it opens. A change outside
-// the slice leaves the server's text as it was, and the server gets nothing
+    // the call slices a file first as it opens, with the tree it opens in, and gives it whole as it opens. A change
+    // outside the slice leaves the server's text as it was, and the server gets nothing
     const unsigned long long version =
         (args->id != NULL)
             ? 1ULL
@@ -479,8 +479,8 @@ int cli_servers_slices_cut(const CliServersPathSizeRootErrMsgCtx *args)
     const char *path = args->path;
     CliServersWindow window = args->window;
     void *context = args->context;
-// the call cuts each window's slice and passes it on as the walk reaches it. The cut keeps the walk's cells in a cell
-// of its own while it goes on
+    // the call cuts each window's slice and passes it on as the walk reaches it. The cut keeps the walk's cells in a
+    // cell of its own while it goes on
     CliServersCut *const cut = g_platform_guard->temporary_buf_alloc(sizeof(CliServersCut), g_cli_servers_owner);
     if (cut == NULL)
     {
@@ -639,7 +639,8 @@ static char *slice_view_cut(const ServersSliceCtx *args)
     {
         (void)EMBED_CALL(slice_path_position, ServersSliceCtx, .slicing = &slicing, .path = own);
     }
-// the call reads each line of the text once, and passes on the openers' lines and the view's lines as it reaches them
+    // the call reads each line of the text once, and passes on the openers' lines and the view's lines as it reaches
+    // them
     unsigned int opener_at = 0u;
     unsigned int line = 0u;
     unsigned long long at = 0ULL;
@@ -650,7 +651,7 @@ static char *slice_view_cut(const ServersSliceCtx *args)
                 ? memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = (embed_word)(args->size - at)})
                 : NULL;
         const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->text) : args->size;
-// a line drops a carriage return before its newline
+        // a line drops a carriage return before its newline
         const unsigned long long stop = ((end > at) && (args->text[end - 1ULL] == '\r')) ? (end - 1ULL) : end;
         while ((opener_at < args->head->openers) && (args->opener[opener_at] < line))
         {
@@ -684,7 +685,7 @@ static char *slice_view_cut(const ServersSliceCtx *args)
         platform_text_ended(&slicing.text);
         return NULL;
     }
-// the caller gets the text's cell, and gives it back
+    // the caller gets the text's cell, and gives it back
     *args->slice_size = platform_text_size(&slicing.text);
     return slicing.text.cell;
 }
@@ -785,7 +786,7 @@ int cli_servers_view(const CliServersPathOutErrMsgCfg *args)
     CliServersSliceHead head;
     const CliKeyedEntry stored = EMBED_CALL(slice_store, ServersSliceCtx, .key = key, .head = &head);
     const int known = stored.used;
-// the call cuts the slice of a view again only as the text changes, where the server last got that view's slice
+    // the call cuts the slice of a view again only as the text changes, where the server last got that view's slice
     int same = known && (head.first == args->first) && (head.last == args->last) && (head.openers == named);
     unsigned int at = 0u;
     while (same && (at < named))
@@ -814,7 +815,8 @@ int cli_servers_view(const CliServersPathOutErrMsgCfg *args)
                                      0ULL,        0ULL,
                                      head.cut,    head.hash,
                                      head.version};
-// the viewer's lines go to the server first, as they are. The gather for what they need goes into the queue after them
+        // the viewer's lines go to the server first, as they are. The gather for what they need goes into the queue
+        // after them
         unsigned long long slice_size = 0ULL;
         char *const slice = EMBED_CALL(
             slice_view_cut, ServersSliceCtx, .root = root, .path = path, .key = key, .head = &head,
@@ -1014,8 +1016,8 @@ char *cli_servers_slice_diagnostics(const CliServersPathSizeCtx *args)
 {
     unsigned long long size = args->size;
     unsigned long long *mapped_size = args->mapped_size;
-// diagnostics of a version older than the slice in the store are of a slice that the map no longer gives. A later
-// version with no slice in the store for it is the same text given again
+    // diagnostics of a version older than the slice in the store are of a slice that the map no longer gives. A later
+    // version with no slice in the store for it is the same text given again
     unsigned long long version_at = 0ULL;
     unsigned long long version_length = 0ULL;
     const int versioned =

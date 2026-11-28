@@ -218,7 +218,7 @@ CliServerItems *cli_servers_items_alloc(const CliServersAskCfg *args)
     EMBED_CALL(cli_servers_read_state_answer_internal.read_state_lock, CliServersReadStateAnswerCtx,
                .read_state = &s_quick);
     EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
-// the tree completes a file that its server gets as a slice
+    // the tree completes a file that its server gets as a slice
     if (EMBED_CALL(cli_servers_path_lsp_internal.slice, CliServersPathLspCtx, .path = path))
     {
         EMBED_CALL(request_tree_complete, ServersRequestCtx, .path = path, .line = line, .col = col);

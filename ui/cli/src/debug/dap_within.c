@@ -177,8 +177,8 @@ EMBED_INLINE void within_clear(const DapWithinCtx *args)
         }
     }
     memor.set(&(MemoriaCfg){.dst = &queue->turnstiles, .val = 0, .bytes = sizeof(queue->turnstiles)});
-// the slots of the queue from the client first in the adapter's part of the rings block, then those of the queue to the
-// client
+    // the slots of the queue from the client first in the adapter's part of the rings block, then those of the queue to
+    // the client
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)(EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_DAP) +
                                         ((queue == &s_incoming)

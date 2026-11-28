@@ -77,7 +77,7 @@ static void save_watch(void *context)
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx,
                    .milliseconds = (unsigned int)CLI_SERVERS_SAVE_LOOK);
-// a slice that owes its diagnostics, or a check of the tree that runs, keeps every one
+        // a slice that owes its diagnostics, or a check of the tree that runs, keeps every one
         if (cli_servers_slices_pending() || cli_servers_checking())
         {
             continue;
@@ -248,7 +248,7 @@ CliLsp *cli_servers_owner_start(const CliServersPathLspCtx *args)
             EMBED_CALL(cli_servers_path_language_internal.id_get, CliServersPathLanguageCtx, .spec_read = spec,
                        .path = path, .language = language, .id_out = id);
         }
-// a server that could not get the file gives no answer about it
+        // a server that could not get the file gives no answer about it
         if ((server != NULL) &&
             ((text == NULL) ||
              !EMBED_CALL(cli_servers_path_size_root_internal.slice_send, CliServersPathSizeRootCtx, .server = server,

@@ -86,7 +86,7 @@ void cli_debug_pane_bar_settle(const CliDebugPaneCtx *args)
             break;
         }
         g_cli_debug_pane.enabled[at] = enabled ? 1u : 0u;
-// the steps backward show only for a session that takes them
+        // the steps backward show only for a session that takes them
         g_cli_debug_pane.displayed[at] =
             ((s_steps[at].need != BAR_BACK) || (session && g_cli_debug_pane.step_back)) ? 1u : 0u;
     }
@@ -154,7 +154,7 @@ int cli_debug_pane_run(const CliDebugPaneBarCfg *args)
     VerbaLinea out = {answer, sizeof(answer), 0ULL};
     if (!g_cli_debug_pane.has_thread && (args->at == CLI_DEBUG_STEP_PAUSE))
     {
-// a program that did not stop yet pauses on the first thread that the adapter lists
+        // a program that did not stop yet pauses on the first thread that the adapter lists
         char *const scratch = g_platform_guard->temporary_buf_alloc(BAR_ANSWER, g_cli_debug_pane_owner);
         VerbaLinea threads_out = {scratch, (scratch != NULL) ? BAR_ANSWER : 0ULL, 0ULL};
         CliJson json = {0};

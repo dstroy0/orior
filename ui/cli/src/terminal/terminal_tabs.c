@@ -485,8 +485,8 @@ static void terminal_copied(const CliEachTextLengthCfg *args)
     const TerminalCopied *const span = (const TerminalCopied *)args->context;
     const char *const text = args->text;
     const unsigned long long size = args->length;
-// the bytes from the unit of `from` on its line up to the unit of `to` on its own. The call counts each line's units
-// from its start, and a character past the basic plane counts as two
+    // the bytes from the unit of `from` on its line up to the unit of `to` on its own. The call counts each line's
+    // units from its start, and a character past the basic plane counts as two
     unsigned long long start = size;
     unsigned long long end = size;
     unsigned long long line = span->from.line;
@@ -594,8 +594,8 @@ EMBED_INLINE void terminal_fit(const TerminalCtx *args)
     const int follows = EMBED_CALL(terminal_follows, TerminalCtx, .tab = tab);
     if (!tab->sized)
     {
-// the call stores the text that the xterm writes into once it knows its rows, which sets where it writes. A folder that
-// the shell reports goes into the tab's own
+        // the call stores the text that the xterm writes into once it knows its rows, which sets where it writes. A
+        // folder that the shell reports goes into the tab's own
         tab->sized = EMBED_CALL(cli_terminal_xterm_size.init, CliTerminalXtermSizeCfg, .xterm = &tab->xterm,
                                 .columns = columns, .rows = rows, .key = NULL, .history = 0ULL, .folder = tab->folder,
                                 .folder_size = sizeof(tab->folder));
@@ -634,8 +634,8 @@ EMBED_INLINE void terminal_fit_all(void)
 // other tab has. The call returns its place, or -1 where it could get no cell for it
 EMBED_INLINE int terminal_add(const TerminalCtx *args)
 {
-// a free place for the tab. The closed places that wait for their shells hold theirs. Thus the places bound the open
-// and closed tabs together
+    // a free place for the tab. The closed places that wait for their shells hold theirs. Thus the places bound the
+    // open and closed tabs together
     unsigned int place = 0u;
     while ((place < TERMINAL_TABS_MAX) && (s_tab_taken[place] != 0u))
     {
@@ -1025,8 +1025,8 @@ int cli_terminal_tabs_key(const CliTerminalTabsCfg *args)
     const int shift = (mods & CLI_TERMINAL_MOD_SHIFT) != 0u;
     const int at = terminal_target();
     TerminalTab *const target = (at >= 0) ? s_terminal.tab[at] : NULL;
-// Ctrl+Shift+V pastes, and Ctrl+Shift+C copies the chosen text. Ctrl+C copies where the view holds chosen text, and
-// else goes on to the shell as the interrupt
+    // Ctrl+Shift+V pastes, and Ctrl+Shift+C copies the chosen text. Ctrl+C copies where the view holds chosen text, and
+    // else goes on to the shell as the interrupt
     if (control && shift && !alt && ((name[0] == 'V') || (name[0] == 'C')) && (name[1] == '\0'))
     {
         if (name[0] == 'V')
@@ -1162,8 +1162,8 @@ void cli_terminal_tabs_wheel(const CliTerminalTabsCfg *args)
         return;
     }
     const TerminalTab *const tab = s_terminal.tab[at];
-// the call moves the top of args->view by the wheel's args->notches, down where positive. The top stays between the
-// text's first line and the first line of the screen that the xterm draws on
+    // the call moves the top of args->view by the wheel's args->notches, down where positive. The top stays between the
+    // text's first line and the first line of the screen that the xterm draws on
     const CliViewInput wheeled = {.type = CLI_VIEW_WHEEL, .wheel_rows = args->notches, .top = tab->xterm.base};
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -1259,7 +1259,7 @@ int cli_terminal_tabs_step(void)
         {
             EMBED_CALL(terminal_written_through, TerminalCtx, .tab = tab);
         }
-// a folder that the shell reported is in the tab's folder already, because the xterm wrote it there
+        // a folder that the shell reported is in the tab's folder already, because the xterm wrote it there
         changed = drained || moved || tab->xterm.folder_reported || changed;
         tab->xterm.folder_reported = 0;
     }
@@ -1446,8 +1446,8 @@ void cli_terminal_tabs_end(void)
 {
     const unsigned long long now_ms = cli_clock_milliseconds();
     terminal_place_save();
-// the call fits no tab as the tabs close. Thus the fresh tab that the last close leaves reads back no history that its
-// number's file holds. Each tab's lines go through to its file as it closes
+    // the call fits no tab as the tabs close. Thus the fresh tab that the last close leaves reads back no history that
+    // its number's file holds. Each tab's lines go through to its file as it closes
     s_terminal.columns[0] = 0u;
     s_terminal.columns[1] = 0u;
     while (s_terminal.tabs != 0u)

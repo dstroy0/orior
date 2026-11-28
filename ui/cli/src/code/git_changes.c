@@ -683,7 +683,7 @@ EMBED_INLINE void key_set(const ChangesCtx *args)
         return;
     }
     {
-// a byte carries 0 or 1: whether a line stays out of the commit
+        // a byte carries 0 or 1: whether a line stays out of the commit
         const unsigned char value = now;
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = part->cell, .offset = part->out_at + args->key, .src = &value, .bytes = 1ULL});
@@ -719,7 +719,7 @@ EMBED_INLINE void part_followed(const ChangesCtx *args)
     }
     if ((part->outs != 0u) && (part->out_count == part->outs))
     {
-// a byte carries 0 or 1: whether a line or a file stays out of the commit
+        // a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_changes.out,
                                                                       .offset = (unsigned long long)(part->file),
                                                                       .src = &(unsigned char){(unsigned char)(1)},
@@ -740,7 +740,7 @@ EMBED_INLINE void part_followed(const ChangesCtx *args)
     }
     else if (args->on)
     {
-// a byte carries 0 or 1: whether a line or a file stays out of the commit
+        // a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_changes.out,
                                                                       .offset = (unsigned long long)(part->file),
                                                                       .src = &(unsigned char){(unsigned char)(0)},
@@ -912,14 +912,14 @@ void cli_changes_read(const CliGitChangesCfg *args)
     }
     EMBED_CALL(cli_git_root_repos.change, CliGitRootReposCfg, .root = args->root, .named = 0,
                .found_changed_list_pointer = &s_changed);
-// a byte for each file, 1 where the file was out before this read. The paths out that are no longer in the list go as
-// the choice settles
+    // a byte for each file, 1 where the file was out before this read. The paths out that are no longer in the list go
+    // as the choice settles
     s_changes.out_located = (s_changed.count != 0u) && cell_taken(&s_changes.out, CLI_GIT_CHANGED);
     for (unsigned int at = 0u; s_changes.out_located && (at < s_changed.count); at += 1u)
     {
         char path[CLI_PATH_MAX_LEN];
         (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
-// a byte carries 0 or 1: whether a line or a file stays out of the commit
+        // a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = s_changes.out,
             .offset = (unsigned long long)(at),
@@ -1114,7 +1114,7 @@ void cli_changes_toggle(const CliGitChangesCfg *args)
         .cell = s_changes.out, .offset = (unsigned long long)(row.file), .dst = &out, .bytes = 1ULL});
     if (row.type == CLI_CHANGES_ROW_FILE)
     {
-// a byte carries 0 or 1: whether a line or a file stays out of the commit
+        // a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_changes.out,
                                                                       .offset = (unsigned long long)(row.file),
                                                                       .src = &(unsigned char){(unsigned char)(!out)},
@@ -1164,7 +1164,7 @@ void cli_changes_toggle(const CliGitChangesCfg *args)
     const unsigned int lines = (one[1] - one[0]) + (one[3] - one[2]);
     if (row.type == CLI_CHANGES_ROW_HUNK)
     {
-// every line goes in where some line or the file is out, else every line goes out
+        // every line goes in where some line or the file is out, else every line goes out
         unsigned int hunk_out = 0u;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = part.cell,
@@ -1308,7 +1308,7 @@ void cli_changes_take_all(const CliGitChangesCfg *args)
     }
     for (unsigned int at = 0u; at < s_changed.count; at += 1u)
     {
-// a byte carries 0 or 1: whether a line or a file stays out of the commit
+        // a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_changes.out,
                                 .offset = (unsigned long long)(at),

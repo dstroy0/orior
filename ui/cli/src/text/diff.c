@@ -200,9 +200,9 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
     }
     const long long max = ((n + m) < CLI_DIFF_MAX_EDITS) ? (n + m) : CLI_DIFF_MAX_EDITS;
     const long long middle = max + 1;
-// every round's frontier, in one cell of the square of the rounds that it holds room for. It holds
-// CLI_DIFF_ROUNDS_FIRST rounds first. The room doubles as the rounds pass it, and the frontiers move into the larger
-// cell
+    // every round's frontier, in one cell of the square of the rounds that it holds room for. It holds
+    // CLI_DIFF_ROUNDS_FIRST rounds first. The room doubles as the rounds pass it, and the frontiers move into the
+    // larger cell
     long long rounds = (max < CLI_DIFF_ROUNDS_FIRST) ? (max + 1) : CLI_DIFF_ROUNDS_FIRST;
     args->diff->trace = g_platform_guard->temporary_buf_alloc((unsigned long long)(rounds * rounds) * sizeof(long long),
                                                               g_cli_text_owner);
@@ -292,7 +292,7 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
         y -= 1;
         EMBED_CALL(cli_step, DiffCtx, .diff = args->diff, .type = DIFF_STEP_EQUAL, .index = x);
     }
-// the walk found the steps from the end
+    // the walk found the steps from the end
     for (unsigned int at = 0u; at < (args->diff->steps / 2u); at += 1u)
     {
         const unsigned int other = args->diff->steps - 1u - at;
@@ -336,8 +336,8 @@ int cli_diff_line_changes(const CliDocumentOutThenCfg *args)
                           (long long)(args->then->lines - start - end),
                           (long long)(args->now->lines - start - end)};
     const int found = EMBED_CALL(cli_shortest, DiffCtx, .diff = &diff, .runs = &runs);
-// the lines put in and taken out since the last kept line. The call passes them on as one change when it keeps the next
-// line
+    // the lines put in and taken out since the last kept line. The call passes them on as one change when it keeps the
+    // next line
     unsigned int line = start;
     unsigned int then_line = start;
     unsigned int puts = 0u;

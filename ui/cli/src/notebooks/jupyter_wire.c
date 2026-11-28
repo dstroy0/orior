@@ -21,7 +21,7 @@ void cli_kernel_key_init(const CliJupyterKeyCtx *args)
     unsigned char bytes[32];
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
     {
-// where the system gives no randomness, the call hashes the clocks, this process and a number of its own
+        // where the system gives no randomness, the call hashes the clocks, this process and a number of its own
         const unsigned long long seed[4] = {cli_wall_milliseconds(), cli_clock_milliseconds(), cli_process_own(),
                                             cli_kernel_next()};
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = seed, .size = sizeof(seed),

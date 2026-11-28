@@ -196,8 +196,8 @@ void cli_servers_run_checkers(const CliServersPathSizeRootSinkCtx *args)
         {
             continue;
         }
-// the job made in a cell of this call's own, with the text after it where the checker has it. Then the call copies it
-// into the cell that the servers' thread takes it from
+        // the job made in a cell of this call's own, with the text after it where the checker has it. Then the call
+        // copies it into the cell that the servers' thread takes it from
         const int has_text = (args->text != NULL) && (size <= CLI_SERVERS_LARGEST);
         const unsigned long long text_size = has_text ? size : 0ULL;
         char *const job =

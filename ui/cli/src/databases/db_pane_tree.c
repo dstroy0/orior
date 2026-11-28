@@ -234,7 +234,7 @@ EMBED_INLINE int store_grown(const DbPaneTreeCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     const unsigned long long node_bytes = TREE_NODE_AT(pane->nodes + args->at);
-// the call passes the cells it copies from as the name, and the bytes it copies as the place
+    // the call passes the cells it copies from as the name, and the bytes it copies as the place
     const CarcerMovableEntry *const node =
         EMBED_CALL(cell_grown, DbPaneTreeCtx, .bytes = node_bytes, .name = (const char *)pane->node,
                    .at = (unsigned int)TREE_NODE_AT(pane->nodes));
@@ -436,9 +436,9 @@ void cli_db_pane_displayed_positioned(const CliDbPaneCtx *args)
 {
     (void)args;
     CliDbPaneState *const pane = &g_cli_db_pane_state;
-// two walks of the open nodes in order. The first counts the rows, and the second sets them out in a movable cell with
-// their size. A node's rows follow it, with its next sibling after them. Each walk's stack is the path to the node it
-// is on
+    // two walks of the open nodes in order. The first counts the rows, and the second sets them out in a movable cell
+    // with their size. A node's rows follow it, with its next sibling after them. Each walk's stack is the path to the
+    // node it is on
     const CarcerMovableEntry *displayed = NULL;
     unsigned int count = 0u;
     for (unsigned int walk = 0u; walk < 2u; walk += 1u)
@@ -738,7 +738,7 @@ int cli_db_pane_command(const CliDbPaneTreeCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "db-first-rows", .cap = 32ULL}))
     {
-// the schema and the table that the words carry, else the node that the menu is for
+        // the schema and the table that the words carry, else the node that the menu is for
         if (args->count >= 2u)
         {
             (void)EMBED_CALL(first_rows_run, DbPaneTreeCtx, .name = args->words[0], .table = args->words[1]);

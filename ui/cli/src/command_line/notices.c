@@ -340,7 +340,7 @@ EMBED_INLINE void notices_break(const CliNoticesCtx *args)
         (void)EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &waiting, .seen = 0);
     }
     const CliNotice last = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = count - 1u);
-// the ring of notices that wait, emptied, with each segment released
+    // the ring of notices that wait, emptied, with each segment released
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         anularis.seg_release(&(AnularisCfg){.ring = &s_notices.waiting->ring});
@@ -376,7 +376,7 @@ void cli_notice_post(const CliNoticesCfg *args)
         (void)EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &notice, .seen = 0);
         return;
     }
-// with the ring of notices that wait full, the oldest of them goes to the list
+    // with the ring of notices that wait full, the oldest of them goes to the list
     if (EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.waiting) == CLI_NOTICES_LISTED)
     {
         const CliNotice oldest = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = 0u);

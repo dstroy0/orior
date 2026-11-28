@@ -43,7 +43,7 @@ int cli_servers_check_work_state_init(const CliServersQueueFilesCtx *args)
     {
         (void)g_platform_guard->movable_buf_release(queue->files_cell, g_cli_servers_check_work_state_owner);
     }
-// the starts, the bytes that wait and the texts in one cell
+    // the starts, the bytes that wait and the texts in one cell
     queue->files_cell = g_platform_guard->movable_buf_alloc(
         CLI_SERVERS_FILE_AT(positions) + (unsigned long long)positions + bytes, g_cli_servers_check_work_state_owner);
     queue->files_max = bytes;
@@ -79,8 +79,8 @@ int cli_servers_check_queue_append(const CliServersQueueCtx *args)
     {
         return 0;
     }
-// with the ring full, the call refuses the file. The threads that fill the queue hold the queue's lock. Thus the ticket
-// read here matches the one taken below, and a checker only makes room
+    // with the ring full, the call refuses the file. The threads that fill the queue hold the queue's lock. Thus the
+    // ticket read here matches the one taken below, and a checker only makes room
     const embed_u32 ticket = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &ring->ticket);
     if (!cli_ticket_room(&ring->ring, ticket))
     {
@@ -132,7 +132,7 @@ unsigned int cli_servers_check_waiting(const CliServersQueueCfg *args)
     const CliServersCheckRing *const rings[2] = {&args->queue->waiting, &args->queue->first};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-// the checkers take tickets ahead of the pushes. Thus the taken tickets past the pushed count as none that wait
+        // the checkers take tickets ahead of the pushes. Thus the taken tickets past the pushed count as none that wait
         const embed_u32 pushed =
             EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &rings[at]->ticket);
         const embed_u32 taken =

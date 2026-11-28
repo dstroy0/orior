@@ -371,8 +371,8 @@ int main(void)
     main_motion(NULL);
     // the orders written before the window was, whose wakes went nowhere
     main_woken(NULL);
-// the call keeps the record here, to give it back after the loop. A close of the window inside the loop lets go of
-// s_system, and leaves the record for the loop to read until it returns
+    // the call keeps the record here, to give it back after the loop. A close of the window inside the loop lets go of
+    // s_system, and leaves the record for the loop to read until it returns
     GuiSystem *const system = s_system;
     EMBED_CALL(gui_system_table.run, GuiSystemCfg, .system = system);
     EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = system);

@@ -353,8 +353,8 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             EMBED_CALL(comms_listeners_put, CommsViewCtx, .line = line, .channel = traffic.name);
             positioned.detail_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.detail;
             positioned.refused = traffic.refused != 0ULL;
-// the messages stored under an open channel, the oldest first, no more than the size of the cell. The call reads each
-// out of its cell into a temporary cell
+            // the messages stored under an open channel, the oldest first, no more than the size of the cell. The call
+            // reads each out of its cell into a temporary cell
             CliCommsStored *const ring = &g_cli_comms.stored[positioned.index];
             size_t front = 0u;
             (void)anularis.seg_front(&(AnularisCfg){.ring = &ring->ring, .out_index = &front});

@@ -489,14 +489,14 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
                         PLATFORM_TIER_TEMPORARY);
     const int made = (gathered_cell != NULL) && (sliced.all.cell != NULL);
     mmgr_line_ch(&sliced.all.line, '[');
-// the server stays held while the call slices the file, from its first window until the call lets the file go
+    // the server stays held while the call slices the file, from its first window until the call lets the file go
     EMBED_CALL(cli_servers_internal.request_begin, CliServersCtx, .server_read = args->one->server);
     const int cut =
         made && EMBED_CALL(cli_servers_path_size_root_err_msg_internal.slices_cut, CliServersPathSizeRootErrMsgCtx,
                            .root = sink->tree, .path = path, .text = text, .size = size, .window = check_one_window,
                            .context = &sliced, .err_msg = &err_msg);
-// the call lets the file go before its gather ends. Thus the call drops the empty diagnostics that its server gives as
-// the file closes
+    // the call lets the file go before its gather ends. Thus the call drops the empty diagnostics that its server gives
+    // as the file closes
     const int ours = EMBED_CALL(cli_servers_uri_internal.check_open, CliServersUriCtx, .uri = uri);
     const int editors =
         !ours && EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = args->one->server, .path = path);
@@ -583,7 +583,7 @@ EMBED_INLINE void check_one_run(const ServersCheckOneCtx *args)
 
 void cli_servers_check_one(const CliServersPathSinkCtx *args)
 {
-// the call reads the file where it lies, for as long as the check goes on
+    // the call reads the file where it lies, for as long as the check goes on
     unsigned long long size = 0ULL;
     const unsigned char *const mapped = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->path,
                                                    .size_pointer = &size, .owner = g_cli_servers_owner);

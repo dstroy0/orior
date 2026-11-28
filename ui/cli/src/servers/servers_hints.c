@@ -34,7 +34,7 @@ typedef struct
 EMBED_INLINE unsigned int hints_capability(const ServersHintsCtx *args)
 {
     const char *name = args->name;
-// the capabilities copied into a cell of this call, and the tree takes its own copy of the text
+    // the capabilities copied into a cell of this call, and the tree takes its own copy of the text
     unsigned long long length = 0ULL;
     (void)EMBED_CALL(cli_lsp_size_type.capabilities, CliLspSizeTypeCfg, .lsp_read = args->server, .size = &length);
     char *const capabilities = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_cli_servers_owner);

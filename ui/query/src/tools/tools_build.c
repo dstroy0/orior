@@ -69,7 +69,7 @@ EMBED_INLINE long long query_build_read(const ToolsBuildCtx *args)
             (output->at < QUERY_BUILD_OUTPUT_MAX_LEN) ? (QUERY_BUILD_OUTPUT_MAX_LEN - output->at) : 0ULL;
         mmgr_line_put_n(output, piece, (got < capacity) ? got : capacity);
     }
-// what the compiler printed, with its blank lines at the end dropped
+    // what the compiler printed, with its blank lines at the end dropped
     if (mmgr_line_ok(output))
     {
         output->at = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = output->out,
@@ -284,8 +284,8 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
                        .root = root, .tool = tool, .sources = lists[list], .count = counts[list]);
         newest = (seconds > newest) ? seconds : newest;
     }
-// the call takes the objects' capacity for every source before it names one, as each compile reserves its object's
-// place
+    // the call takes the objects' capacity for every source before it names one, as each compile reserves its object's
+    // place
     if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &g_query_objects,
                     .count = c + cxx + tools))
     {
@@ -294,8 +294,8 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         mmgr_line_put(args->err_msg, " could not be given a cell");
         return 0;
     }
-// a compile for each source, and the link's words: the compiler, its output, each object, the tool's own words, and the
-// NULL after them. They are in one cell of their count
+    // a compile for each source, and the link's words: the compiler, its output, each object, the tool's own words, and
+    // the NULL after them. They are in one cell of their count
     unsigned int link_words = 0u;
     while (tool->link[link_words] != NULL)
     {

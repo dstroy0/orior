@@ -104,7 +104,7 @@ static void check_checker(void *context)
         CliServersQueued one = {NULL, 0ULL, CLI_SERVERS_NO_FILE, 0u};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
-// a stale file's marks went with its check's cells. Thus the checker clears only a fresh file's mark
+        // a stale file's marks went with its check's cells. Thus the checker clears only a fresh file's mark
         const int stale = one.generation !=
                           EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.generation);
         if (!stale)
@@ -384,7 +384,7 @@ unsigned int cli_servers_check_queue(const CliServersCountCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-// the call does not put again in the queue a tree's file that waits already
+        // the call does not put again in the queue a tree's file that waits already
         const unsigned int file = EMBED_CALL(check_file_find, ServersCheckCtx, .path = args->paths[at]);
         unsigned char waiting = 0u;
         if (file != CLI_SERVERS_NO_FILE)

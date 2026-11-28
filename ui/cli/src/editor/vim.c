@@ -64,7 +64,7 @@ int cli_vim_part_put(const CliVimCtx *args)
                             .offset = (unsigned long long)(args->part) * sizeof(CliVimPart),
                             .dst = &was,
                             .bytes = sizeof(CliVimPart)});
-// the call takes the text's new cell before it gives the old one back. Thus a refusal leaves the part as it was
+    // the call takes the text's new cell before it gives the old one back. Thus a refusal leaves the part as it was
     const CarcerMovableEntry *const cell =
         (args->length != 0ULL) ? g_platform_guard->movable_buf_alloc(args->length, g_cli_vim_owner) : NULL;
     if ((args->length != 0ULL) && (cell == NULL))
@@ -377,7 +377,7 @@ EMBED_INLINE int vim_view_on(const CliVimCtx *args)
     {
         return 0;
     }
-// the place is among the views, or where the call puts one, fewer than an unsigned int counts
+    // the place is among the views, or where the call puts one, fewer than an unsigned int counts
     if (!EMBED_CALL(vim_view_found, CliVimCtx, .key = args->key, .length_out = &place) &&
         (!g_cli_vim_state.on ||
          !EMBED_CALL(vim_view_added, CliVimCtx, .key = args->key, .at = (unsigned int)place, .on = 1)))
@@ -506,7 +506,7 @@ EMBED_INLINE void vim_run(const CliVimCtx *args)
         EMBED_CALL(cli_vim_commands_internal.command_run, CliVimCtx, .at = args->at, .key = args->key,
                    .command = command, .err_msg = args->err_msg);
     }
-// the call reads the view again after the command, which can change its mode or end the change
+    // the call reads the view again after the command, which can change its mode or end the change
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = g_cli_vim_state.view,
                             .offset = (unsigned long long)(args->at) * sizeof(CliVimView),
@@ -756,7 +756,7 @@ EMBED_INLINE unsigned int vim_token(const CliVimCtx *args)
             return s_keys[at].token;
         }
     }
-// a key of one character types it, and the text carries it
+    // a key of one character types it, and the text carries it
     return (cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_NAME_MAX_LEN}) == 1ULL) ? 0u : CLI_VIM_LINE_END;
 }
 
@@ -836,7 +836,7 @@ void cli_vim_set(const CliVimCfg *args)
         return;
     }
     unsigned long long place = 0ULL;
-// the place is among the views, or where the call puts one, fewer than an unsigned int counts
+    // the place is among the views, or where the call puts one, fewer than an unsigned int counts
     if (!EMBED_CALL(vim_view_found, CliVimCtx, .key = args->key, .length_out = &place) &&
         !EMBED_CALL(vim_view_added, CliVimCtx, .key = args->key, .at = (unsigned int)place, .on = args->on))
     {
@@ -977,8 +977,8 @@ int cli_vim_text(const CliVimCfg *args)
     }
     const unsigned int prompt_part =
         EMBED_CALL(cli_vim_internal.part_of, CliVimCtx, .at = at, .part = CLI_VIM_PART_PROMPT);
-// each character a token. What follows a character that opens insert mode or the prompt goes into the view or the
-// prompt. The call reads the view again after each token
+    // each character a token. What follows a character that opens insert mode or the prompt goes into the view or the
+    // prompt. The call reads the view again after each token
     for (unsigned long long read = 0ULL; read < args->length;)
     {
         (void)g_platform_guard->movable_buf_read(
