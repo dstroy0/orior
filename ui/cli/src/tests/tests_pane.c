@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tests_pane.c: the tests pane's rows. The files, tests, covered files and their texts are read on the window's thread
-// and are in one movable cell taken as the first read comes, read and written a record or a text at a time; a run's
-// reports come on the run's thread and write each test's record, then its outcome through an atomic word in a fixed
-// cell, the message's text and the file's message count before it, so the window reads a whole result or none. The
-// coverage is published through its count the same way. A read is refused while a run goes, so the run's thread never
-// meets rows being rebuilt
+// tests_pane.c: the tests pane's rows. The window's thread reads the files, tests, covered files and their texts. They
+// are in one movable cell, taken as the first read comes, and read and written a record or a text at a time.
+//
+// A run's reports come on the run's thread and write each test's record. Then they write its outcome through an atomic
+// word in a fixed cell, after the message's text and the file's message count. Thus the window reads a whole result or
+// none. The coverage goes out through its count the same way. The call refuses a read while a run goes on. Thus the
+// run's thread never meets rows in a rebuild.
 #include "testing.h"
 
 #include "../command_line/command_line.h"
@@ -17,8 +18,8 @@
 #include "embed_atomic.h"
 #include "test_runs.h"
 
-// the max files, tests and covered files, the bytes their texts take, the bytes the failures' messages take, the
-// bytes of a runner's name and of a run's end message, and the max tests or files passed to a run
+// the max files, tests and covered files, the bytes their texts take, and the bytes that the failures' messages take.
+// Also the bytes of a runner's name and of a run's end message, and the max tests or files passed to a run
 #define TESTS_FILES 1024u
 #define TESTS_TESTS 16384u
 #define TESTS_COVERS 1024u
@@ -28,8 +29,8 @@
 #define TESTS_MESSAGE 256u
 #define TESTS_SUPPLIED 16384u
 
-// A file of tests: its path's place in the text, the bytes of its folder before its name, its first test and how many,
-// and whether its rows are closed
+// A file of tests: its path's place in the text, and the bytes of its folder before its name. Also its first test and
+// how many, and whether its rows are out of view
 typedef struct
 {
     unsigned int path;
@@ -39,9 +40,9 @@ typedef struct
     int closed;
 } TestsFile;
 
-// A test: its name's and its label's places in the text and the label's bytes, the line its name is on, whether it
-// was passed to the run going, its time, its message's place in the messages and its bytes, and where it failed, the
-// line where it is placed
+// A test: its name's and its label's places in the text, the label's bytes, and the line its name is on. Also whether
+// the current run got it, its time, and its message's place in the messages and its bytes. Last, where it failed: the
+// line that it points to
 typedef struct
 {
     unsigned int id;
@@ -74,10 +75,11 @@ typedef struct
 #define TESTS_MESSAGE_AT(at_) (TESTS_TEXT_AT(TESTS_TEXT) + (unsigned long long)(at_))
 #define TESTS_CELL_BYTES TESTS_MESSAGE_AT(TESTS_MESSAGES)
 
-// The pane's data: the movable cell the records and texts are in; the fixed cell of the words the run's thread
-// publishes through, each test's outcome and each file's count of tests failed with a message; the files and tests and
-// how many, the covered files and how many, how much of the text and of the messages is used, the run going's runner
-// and its processes, and the last run's end: its counts, its seconds in tenths and its message
+// The pane's data: the movable cell that holds the records and texts. Also the fixed cell of the words that the run's
+// thread publishes through. They are each test's outcome, and each file's count of tests failed with a message. Then
+// the files and tests and how many, and the covered files and how many. Also how much of the text and of the messages
+// is in use. Last, the current run's runner and its processes, and the last run's end: its counts, its seconds in
+// tenths and its message
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -136,13 +138,13 @@ EMBED_INLINE unsigned int tests_text_append(const TestsPaneCtx *args)
         .cell = s_tests.cell, .offset = TESTS_TEXT_AT(at), .src = args->text, .bytes = args->length});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = s_tests.cell, .offset = TESTS_TEXT_AT(at + args->length), .src = &end, .bytes = 1ULL});
-    // a text that fits the bytes is counted by an unsigned int
+// an unsigned int counts a text that fits the bytes
     s_tests.used = at + (unsigned int)args->length + 1u;
     return at;
 }
 
-// a test the finder found: a file row where its file is not the last file's, and the test under it with its label,
-// its class and its name joined as its language joins them
+// a test that the finder found: a file row where its file is not the last file's. Under it goes the test with its
+// label, its class and its name joined as its language joins them
 static void tests_found(const CliTestEachCfg *args)
 {
     const CliTest *const test = args->test;
@@ -215,7 +217,7 @@ static void tests_found(const CliTestEachCfg *args)
         .cell = s_tests.cell, .offset = TESTS_FILE_AT(s_tests.files - 1u), .src = &last, .bytes = sizeof(last)});
 }
 
-// the key the Parallel choice is saved under in orior's folder
+// the key in orior's folder that holds the Parallel choice
 #define TESTS_PARALLEL_KEY "tests.parallel"
 
 void cli_tests_pane_begin(const CliTestsPaneCfg *args)
@@ -235,8 +237,8 @@ void cli_tests_pane_read(const CliTestsPaneCfg *args)
     }
     if (s_tests.cell == NULL)
     {
-        // the outcome and message words are read and written by the runs' threads as atomics, so they are fixed
-        // outside the pool, where they punch no hole in the persistent tier
+// the runs' threads read and write the outcome and message words as atomics. Thus they stay fixed outside the pool,
+// where they punch no hole in the persistent tier
         static embed_atomic_u32 s_words[TESTS_TESTS + TESTS_FILES];
         s_tests.cell = g_platform_guard->movable_buf_alloc(TESTS_CELL_BYTES, g_cli_tests_pane_owner);
         if (s_tests.cell == NULL)
@@ -308,8 +310,8 @@ EMBED_INLINE void tests_file_row(const TestsPaneCtx *args)
     row->outcome = (worst <= CLI_TESTS_SKIPPED) ? worst : CLI_TESTS_NONE;
 }
 
-// the file whose rows the row `at` is in, into `file_out`, and the row's place under the file's own row into `at`:
-// 1, or 0 where the row is past the files
+// the file whose rows the row `at` is in, into `file_out`. The row's place under the file's own row goes into `at`. 1,
+// or 0 where the row is past the files
 EMBED_INLINE int tests_file_of(const TestsPaneCtx *args)
 {
     unsigned int at = args->at;
@@ -465,7 +467,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
     EMBED_ATOMIC_STORE(&s_running, 0u);
     if (!args->failed)
     {
-        // the tree's tests are read again first: a file of tests written since the last reading runs too
+// the call reads the tree's tests again first. A file of tests written since the last read runs too
         cli_tests_pane_read(args);
     }
     if (s_tests.cell == NULL)
@@ -530,7 +532,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = sizeof(file)});
             const char *const path = text + file.path;
-            // a run with coverage runs the Python files alone, cargo test recording none
+// a run with coverage runs the Python files alone, since cargo test records none
             if (args->cover && EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = path))
             {
                 continue;
@@ -618,8 +620,8 @@ EMBED_INLINE unsigned long long tests_integer(const TestsPaneCtx *args)
                       .size = cellul.len(&(CatenaFinitaCfg){.src = digits, .cap = CLI_POOL_BYTES}), .end = NULL);
 }
 
-// a number member of `node` in `json`, written in seconds with a fraction, in milliseconds; 0 where it has none or
-// is written with an exponent, which the run writes for a time under a microsecond
+// a number member of `node` in `json`, written in seconds with a fraction, in milliseconds. 0 where it has none, or
+// where it has an exponent, which the run writes for a time under a microsecond
 EMBED_INLINE unsigned int tests_milliseconds(const TestsPaneCtx *args)
 {
     const CliJson *json = args->json;
@@ -725,7 +727,7 @@ EMBED_INLINE void tests_started(const TestsPaneCtx *args)
     }
 }
 
-// a result: its test's time, message and failing place set, then its outcome
+// a result: its test's time, message and failed place set, then its outcome
 EMBED_INLINE void tests_result(const TestsPaneCtx *args)
 {
     const CliJson *json = args->json;
@@ -781,7 +783,7 @@ EMBED_INLINE void tests_result(const TestsPaneCtx *args)
                 .cell = s_tests.cell, .offset = TESTS_MESSAGE_AT(test.message), .src = message, .bytes = first});
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = s_tests.cell, .offset = TESTS_MESSAGE_AT(test.message + first), .src = &end, .bytes = 1ULL});
-            // a message that fits the bytes is counted by an unsigned int
+// an unsigned int counts a message that fits the bytes
             s_tests.messages_used += (unsigned int)first + 1u;
             test.message_length = first;
             file_index = EMBED_CALL(tests_file_holding, TestsPaneCtx, .at = at);
@@ -796,7 +798,7 @@ EMBED_INLINE void tests_result(const TestsPaneCtx *args)
     EMBED_ATOMIC_STORE(TESTS_OUTCOME(at), result);
 }
 
-// the coverage: the files' lines that ran and were missed, published through their count
+// the coverage: the files' lines that ran and that the run missed, published through their count
 EMBED_INLINE void tests_coverage(const TestsPaneCtx *args)
 {
     const CliJson *json = args->json;
