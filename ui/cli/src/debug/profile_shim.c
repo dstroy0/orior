@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// profile_shim.c: the shim a profiled Python program runs under: the folder the program runs in, the program, then
-// the program's words, or with "-" in place of the folder, the folder it runs in
+// profile_shim.c: the shim that a profiled Python program runs under. Its words are the folder that the program runs
+// in, the program, then the program's words. With "-" in place of the folder, the program stays in the folder that the
+// shim runs in
 #include "profile.h"
 
 const char g_cli_profile_shim[] =

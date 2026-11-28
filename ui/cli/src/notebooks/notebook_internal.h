@@ -19,7 +19,7 @@ unsigned int cli_notebook_join(const CliNotebookJsonValueCtx *args);
 const char *cli_notebook_source(const CliNotebookJsonCellCtx *args);
 // whether `text` ends with `ending`
 int cli_notebook_ends(const CliNotebookTextCtx *args);
-// the comment a script's cells are marked with in the language of `path`, by its extension
+// the comment that marks a script's cells in the language of `path`, by its extension
 const char *cli_notebook_comment(const CliNotebookCtx *args);
 // the line of a text that starts at `at` before `end`: where it ends, its `\r` before `\n` left off, into `stop`;
 // where the next starts

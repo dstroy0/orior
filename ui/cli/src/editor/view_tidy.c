@@ -244,8 +244,9 @@ static void view_replace_read(const CliEachTextLengthCfg *args)
         replaced->same = 1;
         return;
     }
-    // the lines of the text from `prefix` to before `before_lines - suffix` replaced by the other's from `prefix` to
-    // before `after_lines - suffix`: whole lines with their newlines where lines follow the run, else to the text's end
+    // the lines of the text from `prefix` to before `before_lines - suffix`, replaced by the other's from `prefix` to
+    // before `after_lines - suffix`. They are whole lines with their newlines where lines follow the run, else to the
+    // text's end
     const unsigned long long after_from =
         EMBED_CALL(tidy_line_start, ViewTidyCtx, .text = after, .size = after_size, .line = prefix);
     if (suffix != 0ULL)

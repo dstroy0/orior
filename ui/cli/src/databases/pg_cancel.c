@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pg_cancel.c: what a PostgreSQL connection read of the server, its head, its state, its parameters and its notices;
-// the request that stops the statement it runs, sent on a connection of its own; and a string written as PostgreSQL
-// reads it back
+// pg_cancel.c: what a PostgreSQL connection read of the server: its head, its state, its parameters and its notices.
+// Also the request that stops the statement it runs, sent on a connection of its own. Last, a string written as
+// PostgreSQL reads it back
 #include "../machine/net.h"
 #include "../text/text.h"
 #include "pg_internal.h"

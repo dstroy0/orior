@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// link_address.c: an address of a machine read and written, the programs that run a shell line there, and a line run
-// there and what it wrote read back
+// link_address.c: an address of a machine, read and written. Also the programs that run a shell line there, and a line
+// that runs there, with what it wrote read back
 #include "../machine/net.h"
 #include "../runs/runner.h"
 #include "../text/json_tree.h"

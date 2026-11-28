@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_cells_rows.c: an open notebook's rows: the row each cell starts at settled as the cells change, a row found
-// by a binary search over those starts and over its cell's outputs' starts, the rows from the top positioned into a
-// frame with their texts, runs and sentences, the top moved by a wheel or to a place, and the sentences the rows show,
-// each written into a cell sized to it
+// notebook_cells_rows.c: an open notebook's rows. The row that each cell starts at settles as the cells change. A
+// binary search over those starts, and over its cell's outputs' starts, finds a row. The rows from the top go into a
+// frame with their texts, runs and sentences. The top moves by a wheel or to a place. Last, the sentences that the rows
+// show, each written into a cell with its size
 #include "../command_line/cli_internal.h"
 #include "notebook_cells_internal.h"
 

@@ -67,7 +67,7 @@ unsigned int cli_archive_name_store(const CliArchiveMembersCtx *args)
 {
     const char *name = args->name;
     unsigned long long length = args->length;
-    // a leading `./` and `/` and a trailing `/` left off
+    // a `./` and `/` at the start, and a `/` at the end, left off
     for (;;)
     {
         if ((length >= 2ULL) && (name[0] == '.') && (name[1] == '/'))

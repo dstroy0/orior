@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_seen.c: what the tree lists off its trunk, git's where git can read it, every file it tracks or would track,
-// or else every file walked from the top; and the tree's files positioned flat for the length of one call, sorted, in
-// the temporary tier
+// files_seen.c: what the tree lists off its trunk. That is git's list where git can read it, every file that it tracks
+// or would track, or else every file walked from the top. Also the tree's files set out flat for the length of one
+// call, sorted, in the temporary tier
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"

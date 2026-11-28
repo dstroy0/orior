@@ -22,8 +22,9 @@ typedef struct
     CliJson *json;
     unsigned int line;
 } CliJsonLineCfg;
-// the max nodes and bytes of texts the bridge's tree makes of a line of one of its files, and of a file besides its
-// lines: a pair under a key not seen yet is the max a line makes, and a verdict the max text, its line's bytes twice
+// the max nodes and bytes of texts that the bridge's tree makes of a line of one of its files. Also those of a file,
+// besides its lines. A pair under a new key is the max that a line makes, and a verdict is the max text, its line's
+// bytes twice
 #define CLI_BRIDGE_LINE_NODES 16u
 #define CLI_BRIDGE_LINE_TEXT 128u
 #define CLI_BRIDGE_FILE_NODES 8u

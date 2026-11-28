@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // install_internal.h: what install.c shares with each system's install, windows_install.c and posix_install.c. The
-// install's lines said and recorded, and its paths joined and compared, are in install.c. How a system names a program,
-// finds its default folder, puts a name on its PATH and removes the folder of a running program are in the platform
-// files
+// install's lines said and recorded, and its paths joined and compared, are in install.c. The platform files hold how a
+// system names a program and finds its default folder. They also hold how it puts a name on its PATH, and removes the
+// folder of a running program
 #ifndef CLI_INSTALL_INTERNAL_H
 #define CLI_INSTALL_INTERNAL_H
 #include "install.h"

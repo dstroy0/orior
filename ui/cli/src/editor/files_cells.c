@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_cells.c: the files' cells and the lists built of them: a list's paths and places taken for one call at the
-// sizes a count of them sets, put, sorted and released; and the files of the tree a reader picks, by their places in
-// it, positioned in one movable cell the reader owns and reads by index. The cells are the one cellblock's, counted to
-// the files' own mark, which their report writes
+// files_cells.c: the files' cells and the lists made of them. For one call, the call takes a list's paths and places at
+// the sizes that a count of them sets. Then it puts, sorts and releases them. Also the files of the tree that a reader
+// picks, by their places in it, set out in one movable cell. The reader owns the cell and reads it by index. The cells
+// are the one cellblock's, counted to the files' own mark, which their report writes
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"

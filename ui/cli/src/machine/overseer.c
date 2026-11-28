@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// overseer.c: the overseer's records in one movable cell, the states that the events give, and the tick that reads each
-// process and holds each record to its limits (overseer.h)
+// overseer.c: the overseer's records in one movable cell, and the states that the events give. Also the tick that reads
+// each process and holds each record to its limits (overseer.h)
 #include "overseer.h"
 #include "../command_line/command_line.h"
 #include "../text/json_tree.h"

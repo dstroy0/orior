@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// home.c: orior's own folder, for what it stores between runs and what a reader adds to it: the settings, the reader's
-// plugins under `plugins/`, the stylesheet `user.css` the window positions over its own, and `menus.json`, the reader's
-// menus and toolbar. It is `orior` in the system's folder for settings, %APPDATA% on Windows and $XDG_CONFIG_HOME or
-// ~/.config elsewhere, or the folder ORIOR_HOME names
+// home.c: orior's own folder, for what it stores between runs and what a reader adds to it. That is the settings, the
+// reader's plugins under `plugins/`, and the stylesheet `user.css` that the window puts over its own. Also
+// `menus.json`, the reader's menus and toolbar. It is `orior` in the system's folder for settings, %APPDATA% on Windows
+// and $XDG_CONFIG_HOME or ~/.config elsewhere, or the folder ORIOR_HOME names
 #include "../command_line/cli_internal.h"
 #include "../text/text.h"
 

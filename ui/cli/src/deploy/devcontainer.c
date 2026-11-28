@@ -195,7 +195,7 @@ void cli_devcontainer_name(const CliDevcontainerRootNameCfg *args)
                       .size = length, .set = "-");
     length = (from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = docker_name + from,
                                 .at = length - from, .set = "-"));
-    // FNV-1a over the path's bytes: a name the same tree is given again from one run to the next
+    // FNV-1a over the path's bytes: the same tree gets the same name again from one run to the next
     unsigned long long hash = 0xcbf29ce484222325ULL;
     for (const char *at = args->root; at[0] != '\0'; at += 1)
     {

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex.c: a LaTeX file made into pages: the engine its text names, the programs found, the make run in orior's own
-// folder for the file, and what the make left written as the preview reads it
+// latex.c: a LaTeX file made into pages. That is the engine that its text names, the programs found, and the make run
+// in orior's own folder for the file. Also what the make left, written as the preview reads it
 #include "../command_line/pool.h"
 #include "../text/digest.h"
 #include "../text/text.h"

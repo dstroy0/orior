@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// report_page.c: a report's new-issue page with the template's fields filled in, and the issue's body as the
-// template's form arranges what is entered in it
+// report_page.c: a report's new-issue page with the template's fields filled in. Also the issue's body, as the
+// template's form arranges the text in it
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "report_internal.h"

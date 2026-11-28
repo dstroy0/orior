@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_list.c: a folder's entries, less what the explorer's patterns hide, each marked where the tree's ignore files
-// leave it out; an archive, and a folder within one, listing what the archive contains
+// files_list.c: a folder's entries, less what the explorer's patterns hide. Each has a mark where the tree's ignore
+// files leave it out. Also an archive, and a folder within one, that lists what the archive contains
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/commands.h"
