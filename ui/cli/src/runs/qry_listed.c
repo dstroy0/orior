@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// qry_listed.c: the Runs pane's rows. The tree's folders of runs come from one walk of the tree's files, walked again
-// only where the watch lost changes; the watch passes the folder of each run or overseer.txt it sees written through a
-// ring the window's thread drains, and marks the listing stale. Every listing reads each folder's entries anew, a run
-// that appears in one showing at once, and reads each folder's overseer.txt for its lessons. A run opened in the pane
-// is read through the run's records, its panics' and conferences' texts copied into the pane's own cell, every other
-// record listed by its name and size alone. All of it is in one cell taken at the first listing
+// qry_listed.c: the Runs pane's rows. The tree's folders of runs come from one walk of the tree's files. The call walks
+// them again only where the watch lost changes. The watch passes the folder of each run or overseer.txt that it sees in
+// a write, through a ring that the window's thread drains. It also marks the list stale.
+//
+// Every list reads each folder's entries anew, and a run that appears in one shows at once. It reads each folder's
+// overseer.txt for its lessons. The call reads a run opened in the pane through the run's records, and copies its
+// panics' and conferences' texts into the pane's own cell. It lists every other record by its name and size alone. All
+// of it is in one cell taken at the first list.
 #include "../text/sort.h"
 #include "qry.h"
 

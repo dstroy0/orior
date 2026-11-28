@@ -1014,7 +1014,6 @@ ui/cli/src/editor/pages.c	45
 ui/cli/src/editor/pages.h	36
 ui/cli/src/editor/pages_edit.c	18
 ui/cli/src/editor/pages_internal.h	36
-ui/cli/src/editor/view.h	4
 ui/cli/src/editor/view_edits.h	3
 ui/cli/src/editor/view_files.c	13
 ui/cli/src/editor/view_tidy.c	1
@@ -1173,7 +1172,6 @@ ui/cli/src/runs/job_runs_rows.c	10
 ui/cli/src/runs/protocol.h	9
 ui/cli/src/runs/qry.c	12
 ui/cli/src/runs/qry.h	53
-ui/cli/src/runs/qry_listed.c	4
 ui/cli/src/runs/query_jobs.c	4
 ui/cli/src/runs/ran.c	13
 ui/cli/src/runs/run_file.c	6
@@ -1197,8 +1195,6 @@ ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/lsp_internal.h	16
 ui/cli/src/servers/lsp_start.c	6
 ui/cli/src/servers/lsp_wire.c	5
-ui/cli/src/servers/servers_act.c	4
-ui/cli/src/servers/servers_actions.c	5
 ui/cli/src/servers/servers_calls.c	11
 ui/cli/src/servers/servers_check_files.c	6
 ui/cli/src/servers/servers_check_one.c	1
@@ -1216,7 +1212,7 @@ ui/cli/src/servers/servers_named.c	2
 ui/cli/src/servers/servers_offers.c	6
 ui/cli/src/servers/servers_panels.c	6
 ui/cli/src/servers/servers_plugins_program.c	4
-ui/cli/src/servers/servers_problems.c	5
+ui/cli/src/servers/servers_problems.c	1
 ui/cli/src/servers/servers_recv.c	10
 ui/cli/src/servers/servers_running.c	5
 ui/cli/src/servers/servers_shapes.c	10

@@ -1,13 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_problems.c: the problems: each file's diagnostics, worst first, a file replaced whole as its report comes
-// again. A report comes on the thread that read it, decoded once where the servers store it (servers_emit.c); that
-// thread builds the file's head and pushes it, in a movable cell whose token rides the reports' ticket ring, under a
-// ticket of its own, and sleeps while every slot is in flight. The view's thread pops the reports in the order of their
-// tickets at each step, builds the table, one movable cell of the files' heads, over the last from each and releases
-// the table and the report each replaced: the table is that thread's alone, and no other thread reads it. A press on a
-// row closes a file's rows or points to the file and the place a diagnostic is at; the tree's check is started and
-// stopped here
+// servers_problems.c: the problems: each file's diagnostics, worst first. A file's report, when it comes again, takes
+// the whole place of the last.
+//
+// A report comes on the thread that read it, decoded once where the servers store it (servers_emit.c). That thread
+// builds the file's head and pushes it in a movable cell. The cell's token rides the reports' ticket ring under a
+// ticket of its own. The thread sleeps while every slot is in flight.
+//
+// The view's thread pops the reports in the order of their tickets at each step. It builds the table, one movable cell
+// of the files' heads, over the last from each. Then it releases the table and the report that each replaced. The table
+// is that thread's alone, and no other thread reads it.
+//
+// A press on a row closes a file's rows, or points to the file and the place of a diagnostic. The tree's check starts
+// and stops here.
 #include "../text/sort.h"
 #include "servers.h"
 #include "servers_internal.h"

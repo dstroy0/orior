@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_act.c: a quick fix or refactoring carried out: orior's own edits returned to be written; a server's action,
-// its edits filled in by the server first where it left them out, returned to be written, and its command run, whose
-// edits the server requests on its own; and an action of a plugin's server carried out by that server, a command it
-// does not run itself passed to its plugin. A fix that runs a line in the terminal is the page's to run
+// servers_act.c: a quick fix or a refactor carried out. The edits of orior's own go back to the caller for a write. For
+// a server's action, the server first fills in its edits where it left them out, and they go back for a write. Then its
+// command runs, and the server asks for that command's edits on its own. A plugin server carries out its own action,
+// and passes to its plugin a command that it does not run itself. This file does not run a fix that runs a line in the
+// terminal.
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 

@@ -1,16 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// view.h: the editor's view of a text stored here, the window a viewport on it: the view holds where its top is,
-// its rows and columns, the cursor and the anchor the selection runs from, the folds it holds closed, and the steps
-// that undo and redo the edits it made; the window sends it each key, text typed, press of the pointer, scroll and
-// size, and draws the frame it answers, the rows in view with their runs, the folds among them, the cursor, the anchor
-// and the bracket pair at the cursor. Keys are named as the page's editor names them, `Mod+Shift+Left` and the rest,
-// and move, select and edit as it does, `Mod+Shift+[` and `Mod+Shift+]` closing and opening the fold at the cursor's
-// line; the language's pairs and quotes close themselves as typed and a line breaks a step deeper after an opener, as
-// its plugin names them. Find is the view's too: `Mod+F` opens its bar and takes the keys as its query, `Enter` and
-// `Shift+Enter` select the next match and the one before, `F3` seeks the query again, `Alt+C`, `Alt+W` and `Alt+R`
-// turn its case, whole words and pattern on and off, and `Escape` closes it. A view shows a text read whole or paged
-// (view.c)
+// view.h: the editor's view of a text stored here, with the window a viewport on it. The view holds where its top is,
+// its rows and columns, and the cursor and the anchor that the selection runs from. Also the folds that it holds
+// closed, and the steps that undo and redo the edits it made.
+//
+// The window sends it each key, typed text, press of the pointer, scroll and size. It draws the frame that the view
+// answers: the rows in view with their runs, and the folds among them. Also the cursor, the anchor, and the bracket
+// pair at the cursor.
+//
+// Keys go by the window's names, `Mod+Shift+Left` and the rest, and move, select and edit as the window's editor does.
+// `Mod+Shift+[` and `Mod+Shift+]` close and open the fold at the cursor's line. The language's pairs and quotes close
+// themselves as typed, and a line breaks a step deeper after an opener, as its plugin names them.
+//
+// Find is the view's too. `Mod+F` opens its bar and takes the keys as its query, and `Enter` and `Shift+Enter` select
+// the next match and the one before. `F3` seeks the query again. `Alt+C`, `Alt+W` and `Alt+R` turn its case, whole
+// words and pattern on and off, and `Escape` closes it. A view shows a text read whole or paged (view.c).
 #ifndef VIEW_H
 #define VIEW_H
 #include "../command_line/rings.h"
