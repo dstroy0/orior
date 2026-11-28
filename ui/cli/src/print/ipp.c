@@ -157,7 +157,7 @@ EMBED_INLINE void cli_bytes_get(const IppCtx *args)
 EMBED_INLINE void cli_value_encode(const IppCtx *args)
 {
     const CliIppValue *const value = args->value;
-    // a number's bits are written as the 32 bits they are
+    // the call writes a number's bits as the 32 bits that they are
     switch (value->type)
     {
     case CLI_IPP_INTEGER:
@@ -214,7 +214,7 @@ void cli_ipp_encode(const CliIppMessageOutVerbaLineaCfg *args)
     mmgr_line_ch(args->out_verba_linea_pointer, (char)CLI_IPP_END);
 }
 
-// `count` bytes taken from `at`: where they start, or NULL where the answer is cut short
+// `count` bytes taken from `at`: where they start, or NULL where the answer ends short
 EMBED_INLINE const unsigned char *cli_alloc(const IppCtx *args)
 {
     unsigned long long *at = args->at;

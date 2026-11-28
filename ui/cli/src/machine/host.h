@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// host.h: impero in a Flatpak's sandbox runs the machine's own programs on the machine, through a stand-in of each
-// program's name put first on the PATH (host.c)
+// host.h: impero in a Flatpak's sandbox runs the machine's own programs on the machine. It does so through a stand-in
+// of each program's name, put first on the PATH (host.c)
 #ifndef HOST_H
 #define HOST_H
 #include "../command_line/cli_internal.h"
@@ -17,9 +17,9 @@ void cli_are_in(const CliHostCfg *args);
 // a stand-in written in `into` for each program of `names`, one a line, but those that stay running inside: how many,
 // or -1 with why given
 long long cli_are_ins_write(const CliHostIntoCfg *args);
-// inside a sandbox, a stand-in made for each program on the machine's PATH and their folder put first on orior's own
-// PATH, which all it starts take: how many it made, -1 with why given, or -2 outside a sandbox. Run as impero
-// starts, before it starts anything else
+// inside a sandbox, a stand-in made for each program on the machine's PATH, with their folder put first on orior's own
+// PATH. All that orior starts take that PATH. The call returns how many it made, -1 with why, or -2 outside a sandbox.
+// Run it as impero starts, before it starts anything else
 long long cli_host_prepare(const CliHostIntoCfg *args);
 
 struct CliHostIntoCfg

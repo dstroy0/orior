@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_settings.c: the settings of each plugin, its plugin.json read once into a tree and kept in memory. Every
-// reader of a plugin gets the kept tree, a setting is reached by its dotted key, and a change of a setting changes the
-// kept tree in place (plugins.h)
+// reader of a plugin gets the kept tree, and a dotted key reaches a setting. A change of a setting changes the kept
+// tree in place (plugins.h)
 #include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"

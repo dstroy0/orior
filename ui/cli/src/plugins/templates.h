@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // templates.h: templates, the reader's own starts for a project, each a folder under `templates/` in orior's own
-// folder. A project begun from one is a copy of it in a new folder, `{{name}}` written as the project's name in every
-// file's name and in every file's text. A tree saved as a template is a copy of the files the tree's patterns show,
-// past git's own folder (templates.c)
+// folder. A project begun from one is a copy of it in a new folder. The call writes the project's name for `{{name}}`
+// in every file's name and in every file's text. A tree saved as a template is a copy of the files that the tree's
+// patterns show, past git's own folder (templates.c)
 #ifndef TEMPLATES_H
 #define TEMPLATES_H
 #include "../command_line/cli_internal.h"
@@ -15,12 +15,13 @@ typedef struct CliTemplatesNameCfg CliTemplatesNameCfg;
 typedef struct CliTemplatesCfg CliTemplatesCfg;
 typedef struct CliTemplatesOutCfg CliTemplatesOutCfg;
 
-// the folder that contains the reader's templates into `folder`, sized for CLI_PATH_MAX_LEN: 1, or 0 where impero
-// has no folder of its own; the reader's templates, by name, in order, written as a JSON array of names; a project
-// named `name` written in `parent` from the template `name_of_template`, its folder into `made`; and the tree at `root`
-// saved as the template `name`, the template's folder into `made`. Each of the last two 1, or 0 with why given
+// the folder that contains the reader's templates, into `folder`, sized for CLI_PATH_MAX_LEN. 1, or 0 where impero has
+// no folder of its own
 int cli_templates_folder(const CliTemplatesCfg *args);
+// a project named `name` written in `parent` from the template `name_of_template`, with its folder into `made`. 1, or 0
+// with why
 int cli_templates_create(const CliTemplatesTemplateNameCfg *args);
+// the tree at `root` saved as the template `name`, with the template's folder into `made`. 1, or 0 with why
 int cli_templates_save(const CliTemplatesNameCfg *args);
 
 struct CliTemplatesTemplateNameCfg

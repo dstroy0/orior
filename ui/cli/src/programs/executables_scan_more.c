@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_scan_more.c: a Go file's package, a .NET project's program, the string a call's keyword is set to, a
-// build.zig's executables, the program a PyInstaller spec freezes, and a package.json's bins
+// executables_scan_more.c: a Go file's package, a .NET project's program, and the string that a call's keyword takes.
+// Also a build.zig's executables, the program that a PyInstaller spec freezes, and a package.json's bins
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

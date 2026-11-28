@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_tool.c: the tool plugins, those that come with orior and the reader's, each read from its plugin.json as
-// serde reads a Tool: a plugin of type "tool" that is not one is passed over, and of two of one id the later is
+// serde reads a Tool. The call passes over a plugin of type "tool" that is not one. Of two of one id, the later stays
 #include "plugins.h"
 #include "validate_internal.h"
 

@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_write.c: a notebook written back as the file it was read from, and a notebook's JSON written without its
+// notebook_write.c: a notebook written back as the file that it came from, and a notebook's JSON written without its
 // outputs
 #include "notebook_internal.h"
 
@@ -105,8 +105,8 @@ EMBED_INLINE unsigned int cli_lines_again(const NotebookWriteCtx *args)
                           : CLI_JSON_NONE;
 }
 
-// the output `value` of a cell with its text, and each text its data holds under a text/ type not of JSON, stored as
-// lists of lines again
+// the output `value` of a cell with its text. Also each text that its data holds under a text/ type that is not JSON,
+// stored as lists of lines again
 EMBED_INLINE void cli_output_lines_again(const NotebookWriteCtx *args)
 {
     CliJson *const json = args->json_out;

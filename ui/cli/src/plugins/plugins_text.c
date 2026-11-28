@@ -4,7 +4,7 @@
 // folder of its own
 #include "plugins.h"
 
-// the widest line a plugin's file is arranged to
+// the widest line of a plugin's file as the call lays it out
 #define CLI_WIDE 110ULL
 
 typedef struct
@@ -141,8 +141,8 @@ EMBED_INLINE const char *cli_first(const PluginsTextCtx *args)
         .length_pointer = NULL);
 }
 
-// A few lines in the new language to open and try: a comment, a keyword, a type, a constant, a string and a number,
-// each where the plugin has one
+// A few lines in the new language to open and try: a comment, a keyword, a type, a constant, a string and a number.
+// Each is there where the plugin has one
 void cli_plugins_sample_get(const CliPluginsJsonOutCfg *args)
 {
     const unsigned int comments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,

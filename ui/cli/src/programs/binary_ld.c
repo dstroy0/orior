@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// binary_ld.c: the folders the Linux loader looks in after a program's own run paths: those /etc/ld.so.conf names and
-// the files it includes, then the system's own library folders
+// binary_ld.c: the folders that the Linux loader looks in after a program's own run paths. That is those that
+// /etc/ld.so.conf names and the files it includes, then the system's own library folders
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "binary.h"
@@ -55,8 +55,8 @@ typedef struct
     unsigned int count;
     unsigned int depth;
 } BinaryLdCtx;
-// The folders a file of the loader's settings names, those of the files it includes among them, four includes deep at
-// max, put into `folders` after `count`: the count after
+// The folders that a file of the loader's settings names, with those of the files it includes among them, four includes
+// deep at max. The call puts them into `folders` after `count`, and returns the count after
 static unsigned int cli_ld_conf(const BinaryLdCtx *args)
 {
     unsigned int count = args->count;

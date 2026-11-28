@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_cmake.c: the file a CMake build made, as the reply of CMake's file API names it, and the file a Meson
-// build made, as `meson introspect` names it, each reply walked by key off its bytes
+// executables_cmake.c: the file that a CMake build made, as the reply of CMake's file API names it. Also the file that
+// a Meson build made, as `meson introspect` names it. The call walks each reply by key off its bytes
 #include "../command_line/callback_cfg.h"
 #include "../text/reply.h"
 #include "../text/text.h"
@@ -80,8 +80,8 @@ EMBED_INLINE int cli_same_case_aside(const ExecutablesCmakeCtx *args)
     return cellul.eq(&(CatenaFinitaCfg){.src = args->one, .other = other, .cap = CLI_POOL_BYTES, .ci = 1});
 }
 
-// the member `key` of the first item of the array at `array` whose member `match` is `required`, decoded into `out`,
-// which is sized for CLI_PATH_MAX_LEN: 1, or 0 where none is
+// the member `key` of the first item of the array at `array` whose member `match` is `required`, decoded into `out`. It
+// has room for CLI_PATH_MAX_LEN. 1, or 0 where none is
 EMBED_INLINE int cli_found_in(const ExecutablesCmakeCtx *args)
 {
     const CliReply *reply = args->reply_read;
