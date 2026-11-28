@@ -1163,7 +1163,6 @@ ui/cli/src/programs/disasm_verify.h	23
 ui/cli/src/programs/disasm_verify_read.c	25
 ui/cli/src/programs/disasm_verify_steps.c	4
 ui/cli/src/programs/executables.c	3
-ui/cli/src/programs/executables.h	12
 ui/cli/src/programs/executables_advice.c	6
 ui/cli/src/programs/executables_cargo.c	9
 ui/cli/src/programs/executables_cmake.c	3

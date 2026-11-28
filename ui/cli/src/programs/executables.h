@@ -1,10 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables.h: the programs a tree's builds make: the jobs that build them, where each is found once it is made, how
-// it is signed and run, and what a reader is reported of it (executables.c and the executables_*.c beside it). The
-// build scripts are read from the tree's folders five deep, past the folders a build writes into or a package manager
-// fills and those whose names start with a dot. A job's id is `executable/<script>:<name>`, the script by its path in
-// the tree, and the program it made is read back from the id and the build's lines
+// executables.h: the programs that a tree's builds make. The file gives the jobs that build them, and where the call
+// finds each once the build makes it. Also how the call signs and runs it, and what the reader learns of it
+// (executables.c and the executables_*.c beside it).
+//
+// The call reads the build scripts from the tree's folders five deep. It skips the folders that a build writes into or
+// that a package manager fills, and those whose names start with a dot. A job's id is `executable/<script>:<name>`,
+// with the script by its path in the tree. The call reads back the program that it made from the id and the build's
+// lines.
 #ifndef EXECUTABLES_H
 #define EXECUTABLES_H
 #include "../command_line/callback_cfg.h"
@@ -26,21 +29,25 @@ int cli_executables_program(const CliExecutablesToolCfg *args);
 // the version that `program --version` reports, as `v24.17.0` or `24.17.0`, its three numbers into `major`, `minor`
 // and `patch`, where `patch` is not NULL: 1, or 0 with why given
 int cli_executables_version_read(const CliExecutablesVersionCfg *args);
-// the C compiler and linker for the system and processor the job's params choose, each variable and its value passed
-// to `each`, where they are another machine's, for a build of the type named, "go" or "rust"
+// the C compiler and linker for the system and processor that the job's params choose. The call passes each variable
+// and its value to `each`, where they are another machine's, for a build of the type named, "go" or "rust"
 void cli_executables_cross_env(const CliExecutablesTypeCfg *args);
 // whether this machine signs the programs its builds make
 int cli_executables_signs(void);
 // the program the job `id`'s build made, found from the lines its steps printed, into `path`, sized for
 // CLI_PATH_MAX_LEN: 1, or 0 with why given
 int cli_executables_init(const CliExecutablesPathCfg *args);
-// what a reader is reported after a build: what the build's lines report of it; how the program compares with the one
-// built at the tree's last commit; what a signing reported; what a run of the program reported; and what a build that
-// failed reported; each line passed to `sink`
+// what the reader learns after a build. Each call passes each line to `sink`.
+//
+// what the build's lines report of the program
 void cli_executables_built_advice(const CliExecutablesRootCfg *args);
+// how the program compares with the one built at the tree's last commit
 void cli_executables_compare_build(const CliExecutablesCfg *args);
+// what a signing reported
 void cli_executables_signature_print(const CliExecutablesCfg *args);
+// what a run of the program reported
 void cli_executables_run_result_advice(const CliExecutablesRootCfg *args);
+// what a build that failed reported
 void cli_executables_advice(const CliExecutablesRootCfg *args);
 // the commands that sign the program `file`, each into `commands` with its line into `displayed`, sized for `capacity`:
 // their count, or -1 with why given
