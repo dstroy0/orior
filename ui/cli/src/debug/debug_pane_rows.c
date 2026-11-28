@@ -1,22 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_pane_rows.c: the Debug pane's rows. Frames: the stopped thread's stack read once a stop, each frame its
-// function, its file's name and line and its path, the path written from the tree's top where the file is in the tree.
-// Variables: each watch evaluated in the chosen frame, then the chosen frame's scopes, the first open until closed and
-// the rest closed until opened, the variables of each open one, and under each open variable its own, to
-// CLI_DEBUG_DEPTH levels, read again whole as a frame is chosen or a row opens or closes; a row's key is its path of
-// labels, and the open set stores the keys whose rows are the reverse of how they first are, sorted by their bytes
-// and found by halving. Console: a ring of lines over one movable text cell, a piece of output with no line end running
-// on into the last line of its type, the oldest line going past CLI_DEBUG_CONSOLE_LINES and its bytes with the next
-// compaction. Every entry and text is read out of its cell by copy where it is used
+// debug_pane_rows.c: the Debug pane's rows.
+//
+// Frames: the call reads the stopped thread's stack once a stop. Each frame holds its function, its file's name and
+// line, and its path. The path goes from the tree's top where the file is in the tree.
+//
+// Variables: each watch evaluated in the chosen frame, then the chosen frame's scopes. The first scope is open until a
+// close, and the rest stay shut until an open. Then the variables of each open scope, and under each open variable its
+// own, to CLI_DEBUG_DEPTH levels. The call reads them again whole as the reader chooses a frame, or as a row opens or
+// closes. A row's key is its path of labels. The open set keeps, in byte order for a binary search, the keys whose rows
+// are the reverse of how they first show.
+//
+// Console: a ring of lines over one movable text cell. A piece of output with no line end runs on into the last line of
+// its type. Past CLI_DEBUG_CONSOLE_LINES lines, the oldest line goes, and its bytes go with the next compaction. The
+// call reads every entry and text out of its cell by copy where it uses it.
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
 #include "../command_line/rings.h"
 #include "../text/text.h"
 
-// the bytes of a scratch a session's answer is written into, the max bytes of a row's key, the cell the console's
-// text is first taken at, and the notices of the views with no rows of their own
+// the bytes of a scratch that a session's answer goes into, and the max bytes of a row's key. Also the first size of
+// the console's text cell, and the notices of the views with no rows of their own
 #define ROWS_ANSWER (1ULL << 20u)
 #define ROWS_KEY 4096u
 #define ROWS_CONSOLE_TEXT 4096ULL
@@ -56,8 +61,8 @@ EMBED_INLINE int rows_absolute(const DebugPaneRowsCtx *args)
     return (top != 0ULL) && (top != 2ULL);
 }
 
-// a path the adapter wrote as the JSON string the pane reads it as: from the tree's top where it is under the tree
-// `context` carries, else as it came
+// a path that the adapter wrote, as the JSON string that the pane reads it as. It goes from the tree's top where it is
+// under the tree that `context` carries, else as it came
 static void rows_path_written(const CliDebugPathWrittenCfg *args)
 {
     const char *const root = (const char *)args->context;
@@ -124,7 +129,8 @@ EMBED_INLINE int rows_key_order(const DebugPaneRowsCtx *args)
     return (args->length < entry.text_length) ? -1 : 1;
 }
 
-// the first entry of the open set whose key is at least `length` bytes of `text`, by halving over the sorted keys
+// the first entry of the open set whose key is at least `length` bytes of `text`, by a binary search over the sorted
+// keys
 EMBED_INLINE unsigned int rows_key_place(const DebugPaneRowsCtx *args)
 {
     unsigned int low = 0u;
@@ -152,8 +158,8 @@ EMBED_INLINE int rows_flipped(const DebugPaneRowsCtx *args)
            (EMBED_CALL(rows_key_order, DebugPaneRowsCtx, .text = args->text, .length = args->length, .at = place) == 0);
 }
 
-// a row's texts put into the store: `text` with `length` bytes as its first, the entry written zero but for the text:
-// its place, CLI_DEBUG_PANE_NO_ENTRY where the cells cannot meet it; the entry as written into `entry_out`
+// a row's texts put into the store, with `length` bytes of `text` as its first. The entry is zero but for the text. The
+// call returns its place, CLI_DEBUG_PANE_NO_ENTRY where the cells cannot meet it, and writes the entry into `entry_out`
 EMBED_INLINE unsigned int rows_entry(const DebugPaneRowsCtx *args)
 {
     const unsigned int at = EMBED_CALL(cli_debug_pane_internal.entry_put, CliDebugPaneCtx, .store = args->store);
@@ -174,8 +180,8 @@ EMBED_INLINE unsigned int rows_entry(const DebugPaneRowsCtx *args)
     return at;
 }
 
-// the key of `length` bytes of `text` put into the open set where it is not there, else taken out, the set's cells
-// taken anew to the keys left as one goes
+// the key of `length` bytes of `text` put into the open set where it is not there, else taken out. The call takes the
+// set's cells anew, to fit the keys left, as one goes
 EMBED_INLINE void rows_flip(const DebugPaneRowsCtx *args)
 {
     CliDebugPaneStore *const flipped = &g_cli_debug_pane.flipped;
@@ -250,8 +256,8 @@ EMBED_INLINE unsigned int rows_answer_read(const DebugPaneRowsCtx *args)
                       .text = args->text, .size = args->length, .err_msg = &err_msg, .owner = g_cli_debug_pane_owner);
 }
 
-// the variables of `reference` put after the store's rows at `depth`, each key `length` bytes of `text`, a slash and
-// its name, and under each open one its own, to CLI_DEBUG_DEPTH levels
+// the variables of `reference` put after the store's rows at `depth`. Each key is `length` bytes of `text`, a slash and
+// its name. Under each open one go its own, to CLI_DEBUG_DEPTH levels
 EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
 {
     char *const scratch = g_platform_guard->temporary_buf_alloc(ROWS_ANSWER, g_cli_debug_pane_owner);
@@ -334,9 +340,9 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
     g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
 }
 
-// a watch's row put into the store, its expression, `length` bytes of `text` with its end after them, evaluated in
-// the frame `reference` where one is `framed`: its value and type, or why it could not be evaluated as its failed
-// value
+// a watch's row put into the store. Its expression is `length` bytes of `text`, with its end after them. The call
+// evaluates it in the frame `reference` where one is `framed`. The row holds its value and type, or why the evaluation
+// failed as its value
 EMBED_INLINE void rows_watch(const DebugPaneRowsCtx *args)
 {
     CliDebugPaneEntry entry;
@@ -443,8 +449,8 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
         mmgr_line_put(&key_line, "scope:");
         mmgr_line_put_n(&key_line, (name != NULL) ? name : "", name_length);
         const int keyed = mmgr_line_ok(&key_line);
-        // the first scope, a frame's own variables, is open until closed; the rest, and one the adapter reports
-        // is slow to read, are closed until opened
+// the first scope, a frame's own variables, is open until a close. The rest, and one that the adapter reports as slow
+// to read, stay shut until an open
         const int first = (at == 0u) && !expensive;
         const int flipped = keyed && EMBED_CALL(rows_flipped, DebugPaneRowsCtx, .text = key, .length = key_line.at);
         const int opens = reference != 0LL;
@@ -649,9 +655,9 @@ EMBED_INLINE CliDebugPaneEntry *rows_console_at(const DebugPaneRowsCtx *args)
     return &console->ring_entry[MMGR_RING_WRAP(front + args->at, CLI_DEBUG_CONSOLE_RING)];
 }
 
-// the console's text cell fit to carry `extra` bytes more: the live lines' texts copied in their order into a movable
-// cell twice the bytes they and the extra take where the cell is outgrown, through a cell of this call, the old cell
-// released: 1, or 0 where the cells cannot meet it
+// the console's text cell fit to carry `extra` bytes more. Where the lines outgrow the cell, the call copies the live
+// lines' texts, in their order, into a new movable cell. The new cell is twice the bytes that they and the extra take.
+// The copy goes through a cell of this call, and the call releases the old cell. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int rows_console_fit(const DebugPaneRowsCtx *args)
 {
     CliDebugPaneStore *const console = &g_cli_debug_pane.console;
@@ -702,17 +708,16 @@ EMBED_INLINE int rows_console_fit(const DebugPaneRowsCtx *args)
     return 1;
 }
 
-// a line put after the console's last, the ring positioned over its segments at the first line and past
-// CLI_DEBUG_CONSOLE_LINES the oldest line released: the line, NULL where the cells cannot meet it
+// a line put after the console's last. The ring sits over its segments at the first line. Past CLI_DEBUG_CONSOLE_LINES,
+// the call releases the oldest line. The line, NULL where the cells cannot meet it
 EMBED_INLINE CliDebugPaneEntry *rows_console_line(const DebugPaneRowsCtx *args)
 {
     (void)args;
     CliDebugPaneStore *const console = &g_cli_debug_pane.console;
     if (console->ring_entry == NULL)
     {
-        // the ring borrows its bytes, so they are fixed, outside the pool, where they punch no hole in the
-        // persistent tier
-        // the entries lie in the console's part of the rings block
+// the ring borrows its bytes from the console's part of the rings block. Thus they stay fixed, outside the pool, where
+// they punch no hole in the persistent tier
         console->ring_entry =
             (CliDebugPaneEntry *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_DEBUG_CONSOLE);
         console->capacity = CLI_DEBUG_CONSOLE_RING;

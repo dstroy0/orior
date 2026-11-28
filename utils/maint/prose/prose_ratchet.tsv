@@ -932,7 +932,6 @@ ui/cli/src/debug/debug_pane.c	14
 ui/cli/src/debug/debug_pane.h	25
 ui/cli/src/debug/debug_pane_bar.c	11
 ui/cli/src/debug/debug_pane_internal.h	14
-ui/cli/src/debug/debug_pane_rows.c	25
 ui/cli/src/debug/debug_place.c	2
 ui/cli/src/debug/debug_processes.c	3
 ui/cli/src/debug/debug_requests.c	5
