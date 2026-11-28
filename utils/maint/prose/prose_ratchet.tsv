@@ -1262,7 +1262,6 @@ ui/cli/src/terminal/keys.h	3
 ui/cli/src/terminal/shells.c	10
 ui/cli/src/terminal/terminal_tabs.h	15
 ui/cli/src/terminal/xterm.c	53
-ui/cli/src/terminal/xterm.h	25
 ui/cli/src/tests/cargo_binary.c	2
 ui/cli/src/tests/cargo_found.c	1
 ui/cli/src/tests/cargo_report.c	4

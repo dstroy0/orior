@@ -1,17 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// xterm.h: a shell's output read as an xterm reads it into the text a terminal's pane shows. The text, stored under
-// `key`, is the only store: each of the screen's rows a line of it, the lines above the main screen's first the
-// history. A paged text's lines are in its file and the pages, each edit written through them, so the pane scrolls
-// the file; a text read whole is in the document. Printed characters are written into the row at the cursor from
-// the output's bytes where they lie, in place of
-// the characters they cover, the SGR of the style of the moment put before them where the line's style there is another
-// and the style that was after them put back where characters follow; the xterm grammar plugin colors the text by those
-// sequences. The control characters and the other escape sequences move the cursor, erase, insert and delete, scroll a
-// region, switch to the second screen full-screen programs draw on, and ask where the cursor is and what the terminal
-// is, each an edit of the text's lines or the cursor alone. A line that leaves the main screen's top as the whole
-// screen scrolls joins the history where it is; the output's asking the history cleared takes its lines out. What
-// the xterm does not read it reads past (xterm.c)
+// xterm.h: a shell's output read as an xterm reads it, into the text that a terminal's pane shows. The text, stored
+// under `key`, is the only store. Each of the screen's rows is a line of it, and the lines above the main screen's
+// first are the history. A paged text's lines are in its file and the pages, and each edit goes through them. Thus the
+// pane scrolls the file. A text read whole is in the document.
+//
+// The xterm writes printed characters into the row at the cursor, from the output's bytes where they lie, in place of
+// the characters they cover. It puts the SGR of the style of the moment before them where the line's style there is
+// another. It puts back the style that was after them where characters follow. The xterm grammar plugin colors the text
+// by those sequences.
+//
+// The control characters and the other escape sequences move the cursor, erase, insert and delete, and scroll a region.
+// They also switch to the second screen that full-screen programs draw on, and ask where the cursor is and what the
+// terminal is. Each is an edit of the text's lines, or of the cursor alone. A line that leaves the main screen's top as
+// the whole screen scrolls joins the history where it is. The output's request to clear the history takes its lines
+// out. The xterm reads past what it does not read (xterm.c).
 #ifndef CLI_TERMINAL_XTERM_H
 #define CLI_TERMINAL_XTERM_H
 #include "../command_line/callback_cfg.h"
@@ -60,14 +63,16 @@ typedef struct
     int wrap_pending;
 } CliTerminalCursor;
 
-// An xterm: its size; the key of the text it writes into, NULL before the text is stored, whether that text is paged,
-// its edits since its file was last written through, the main screen's first line, the history the lines above it,
-// and the first line of the screen drawn on, the main screen's or the second's after it; the command being read and
-// the answer for the shell, each in its own bytes; the folder the path of a folder the shell reports is written into,
-// NULL for none, and its bytes, whether a folder was reported since the terminal last read it and whether one ever
-// was; the cursor, the region that scrolls and the cursor saved; the modes; where the reading of the output is and
-// the bytes of a character cut across two writes; whether the text or the cursor moved since the drawing last read
-// them; and whether the text refused an edit, after which the xterm writes no further bytes into it
+// An xterm: its size, and the key of the text it writes into, NULL before the text goes into the store. Also whether
+// that text has pages. Also its edits since they last went through to its file, and the main screen's first line, with
+// the history the lines above it. Also the first line of the screen that it draws on, the main screen's or the second's
+// after it. Then the command in its read and the answer for the shell, each in its own bytes.
+//
+// Then the folder that takes the path of a folder that the shell reports, NULL for none, and its bytes. With it go
+// whether the shell reported a folder since the terminal last read it, and whether it ever did. Then the cursor, the
+// region that scrolls and the saved cursor, and the modes. Then where the read of the output is, and the bytes of a
+// character cut across two writes. Then whether the text or the cursor moved since the window last drew them. Last,
+// whether the text refused an edit, after which the xterm writes no more bytes into it
 typedef struct
 {
     unsigned int columns;
@@ -104,20 +109,21 @@ typedef struct
     int refused;
 } CliTerminalXterm;
 
-// An xterm `columns` wide and `rows` tall, its cursor home, writing into the text under `key`, paged where `paged`,
-// whose main screen starts at the line `history`, the text holding that many lines and the screen's rows after them,
-// and the path of a folder the shell reports into the `folder_size` bytes at `folder`: 1, or 0 where its cell is not
-// had. The xterm resized, the text's rows with it: the rows a shorter main screen loses from its top while the cursor
-// would fall off its foot joining the history, the rest let go from its foot, and a taller screen's rows put at its
-// foot: 1, or 0 where the text refused. And its cell released
+// An xterm `columns` wide and `rows` tall, with its cursor home. It writes into the text under `key`, with pages where
+// `paged`. Its main screen starts at the line `history`, and the text holds that many lines and the screen's rows after
+// them. It writes the path of a folder that the shell reports into the `folder_size` bytes at `folder`. 1, or 0 where
+// the call could not get its cell
 int cli_terminal_xterm_init(const CliTerminalXtermSizeCfg *args);
+// the xterm resized, with the text's rows. A shorter main screen loses rows from its top into the history while the
+// cursor would fall off its foot. The rest go from its foot. A taller screen gets its new rows at its foot. 1, or 0
+// where the text refused
 int cli_terminal_xterm_resize(const CliTerminalXtermSizeCfg *args);
-// the history's lines beyond its last `retain` taken out of the text from its first line, the screen located where it
-// was among the rest: how many were taken out
+// the history's lines beyond its last `retain` taken out of the text from its first line, with the screen kept where it
+// was among the rest. The call returns how many it took out
 unsigned long long cli_terminal_xterm_trim(const CliTerminalXtermKeepCfg *args);
-// the units of the text's line `line`, a paged text's read through the pages, in a cell of the temporary tier given
-// back with persistent_buf_release, their count into `count`: the cell, or NULL with the count 0 where the line has no
-// units or the cells cannot meet them
+// the units of the text's line `line`, read through the pages for a paged text. They are in a cell of the temporary
+// tier that the caller gives back with persistent_buf_release, and their count goes into `count`. The cell, or NULL
+// with the count 0 where the line has no units or the cells cannot meet them
 unsigned short *cli_terminal_xterm_line_units_alloc(const CliTerminalXtermLineCfg *args);
 // `size` bytes of a shell's output read into the text, a character or a sequence cut by the end read on with the next
 void cli_terminal_xterm_write(const CliTerminalXtermBytesCfg *args);
@@ -148,9 +154,9 @@ typedef struct
     void *context;
 } CliTerminalXtermPlainEachCfg;
 void cli_terminal_xterm_plain_each(const CliTerminalXtermPlainEachCfg *args);
-// A span of a line's plain text in one style: the place of its first byte among the plain bytes and its bytes, its
-// color, the index of one of the sixteen or CLI_TERMINAL_SPAN_PLAIN for the default and every other, and whether it is
-// bold
+// A span of a line's plain text in one style: the place of its first byte among the plain bytes, and its bytes. Also
+// its color: the index of one of the sixteen, or CLI_TERMINAL_SPAN_PLAIN for the default and every other. Last, whether
+// it is bold
 #define CLI_TERMINAL_SPAN_PLAIN 256u
 typedef struct
 {
@@ -159,10 +165,10 @@ typedef struct
     unsigned int color;
     int bold;
 } CliTerminalXtermSpan;
-// the `size` bytes of one line at `text` read through the SGR walk the screen's write reads them with: the bytes with
-// the escape sequences taken out written into `plain_out`, `plain_capacity` at max, their count into
-// `plain_size_out`, and a span each run of them whose color or weight is not the plain style's into `spans_out`,
-// `spans_capacity` at max, a run the spans cannot meet left plain: the count of the spans
+// the `size` bytes of one line at `text`, read through the SGR walk that the screen's write uses. The call writes the
+// bytes without the escape sequences into `plain_out`, `plain_capacity` at max, and their count into `plain_size_out`.
+// It writes a span into `spans_out` for each run whose color or weight is not the plain style's, `spans_capacity` at
+// max. A run that the spans cannot meet stays plain. The call returns the count of the spans
 unsigned int cli_terminal_xterm_spans(const CliTerminalXtermSpansCfg *args);
 
 struct CliTerminalXtermSizeCfg
