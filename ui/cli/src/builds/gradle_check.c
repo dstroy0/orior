@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gradle_check.c: a Gradle script checked: each brace that closes no block and each block left open; each statement of
-// a `dependencies` block by the configuration it names, one Gradle 7 dropped with the one that is in its place and
-// one neither Gradle nor the script declares with the configurations near its name; the dependency a configuration
-// gives as a string, in its notation, a snapshot noted with the line that refreshes the build's dependencies; and each
-// name a catalog's accessor leads, against the catalog's aliases (gradle_references.c). A catalog larger than
-// CLI_GRADLE_CATALOG_TEXT is not read
+// gradle_check.c: a Gradle script checked. That is each brace that closes no block, and each block left open. Then each
+// statement of a `dependencies` block, by the configuration that it names. The call reports one that Gradle 7 dropped,
+// with the one in its place. It reports one that neither Gradle nor the script declares, with the configurations near
+// its name.
+//
+// Also the dependency that a configuration gives as a string, in its notation. The call notes a snapshot with the line
+// that refreshes the build's dependencies. Last, each name that a catalog's accessor leads, against the catalog's
+// aliases (gradle_references.c). The call does not read a catalog larger than CLI_GRADLE_CATALOG_TEXT
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
@@ -321,8 +323,8 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
     EMBED_CALL(cli_gradle_folder_internal.catalogs, CliGradleFolderCtx, .folder = folder, .catalogs = &s_catalogs);
     for (unsigned int at = 0u; at < s_catalogs.count; at += 1u)
     {
-        // each catalog read where it lies, mapped while its aliases are read and let go after; a catalog whose
-        // aliases the cellblock could not meet is not checked against
+        // each catalog read where it lies, mapped while the call reads its aliases, and let go after. The call does not
+        // check against a catalog whose aliases the cellblock could not meet
         unsigned long long read = 0ULL;
         const unsigned char *const catalog =
             EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = s_catalogs.path[at], .size_pointer = &read,

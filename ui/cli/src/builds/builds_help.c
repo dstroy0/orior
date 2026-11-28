@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// builds_help.c: what the build files' readers and the schemas' share: a text's lines and the place of a byte; a
-// file's findings and their fixes, stored and written as the protocol's diagnostics; the completion items of what was
-// typed; a folder as a path in the tree; and a snapshot's version
+// builds_help.c: what the readers of the build files and the schemas share. That is a text's lines and the place of a
+// byte. Also a file's findings and their fixes, stored and written as the protocol's diagnostics. Then the completion
+// items of the typed text, a folder as a path in the tree, and a snapshot's version
 #include "../command_line/callback_cfg.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -16,7 +16,7 @@ unsigned int *cli_build_lines_alloc(const CliBuildsTextSizeCfg *args)
         (count <= 0xffffffffULL)
             ? g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned int), g_cli_build_owner)
             : NULL;
-    // a count no more than 0xffffffff where the cell is taken, which an unsigned int stores
+    // a count no more than 0xffffffff where the call takes the cell, which an unsigned int stores
     EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = args->text, .size = args->size,
                .starts = starts, .max = (starts != NULL) ? (unsigned int)count : 0u, .lines_out = args->lines_out);
     return starts;
@@ -147,12 +147,12 @@ typedef struct
     const CliBuildFindings *found_read;
     const CliBuildFix *fix;
 } BuildsHelpCtx;
-// `line` stored in the findings' texts, in place where it was written there: where it starts, or CLI_BUILD_TEXT where
-// it does not fit
+// `line` stored in the findings' texts, in place where the call wrote it there. Where it starts, or CLI_BUILD_TEXT
+// where it does not fit
 EMBED_INLINE unsigned int help_text_store(const BuildsHelpCtx *args)
 {
     const char *bytes = args->bytes;
-    // a line written in place already has its capacity; any other is copied in
+    // a line that the call wrote in place already has its capacity, and the call copies in any other
     const int in_position = (args->found->text != NULL) && (bytes == args->found->text + args->found->used);
     if ((args->found->text == NULL) || ((args->found->used + args->size + 1ULL) > args->found->text_capacity))
     {

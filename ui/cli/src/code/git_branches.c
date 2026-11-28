@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_branches.c: the branches and what is done to them, the stashes and what is done to them, the commits of other
-// branches and one applied here, and the branch pushed and pulled
+// git_branches.c: the branches and what the call does to them, and the stashes and what it does to them. Also the
+// commits of other branches and one applied here, and the branch pushed and pulled
 #include "../machine/net.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "git_internal.h"
 
-// the max bytes of what git reports of what it was requested to do, stored to be reported
+// the max bytes of what git reports of the work that the call asked of it, stored for the report
 #define CLI_GIT_OUTPUT_MAX_LEN (1u << 16u)
 
 void cli_git_branches(const CliGitRootFoundBranchesCfg *args)

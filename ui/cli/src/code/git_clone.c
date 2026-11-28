@@ -9,7 +9,7 @@
 #include "git_internal.h"
 
 #define CLI_GIT_PROGRESS 4096u
-// A line of git's progress being read, and the first line it marked fatal
+// A line of git's progress as the call reads it, and the first line that git marked fatal
 typedef struct
 {
     char line[CLI_GIT_PROGRESS];
@@ -98,7 +98,7 @@ int cli_git_clone_folder(const CliGitErrMsgFolderCfg *args)
     return 1;
 }
 
-// whether a folder contains anything, counted as its entries are passed
+// whether a folder contains anything, counted as the call passes its entries
 static void cli_folder_entry_count(const CliEachNameIsFolderCfg *args)
 {
     void *context = args->context;
@@ -137,7 +137,7 @@ EMBED_INLINE int cli_git_on(const GitCloneCtx *args)
     return 0;
 }
 
-// the line read so far reported, trimmed, with whether it is finished, and let go
+// the line read so far reported, trimmed, with whether git ended it, and let go
 EMBED_INLINE void cli_progress_emit(const GitCloneCtx *args)
 {
     const char *from = args->progress->line;
@@ -238,7 +238,7 @@ int cli_git_clone(const CliGitErrMsgCfg *args)
         }
     }
     EMBED_CALL(cli_progress_emit, GitCloneCtx, .progress = progress, .ended = 1);
-    // what git writes to its output is read and let go, so it never waits on a full pipe
+    // the call reads what git writes to its output and lets it go. Thus git never waits on a full pipe
     for (;;)
     {
         char chunk[4096];

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_run.c: git started at a tree with the words trust gives, its errors read on a thread of their own and its input
-// written on another while its output is read, so none of the three waits on a pipe the others fill; what it gave
-// stored in a work state of the run's own, a cell taken for it
+// git_run.c: git started at a tree with the words that trust gives. The call reads its errors on a thread of their own.
+// It writes its input on another while it reads its output. Thus none of the three waits on a pipe that the others
+// fill. What git gave goes in a work state of the run's own, a cell taken for it
 #include "../command_line/pool.h"
 #include "../machine/trust.h"
 #include "git_internal.h"
@@ -10,10 +10,10 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// the max words git is started with
+// the max words that git starts with
 #define CLI_GIT_WORDS 8192u
-// A work state a run of git takes: what it gave, what it wrote in a line grown to it, the process, the threads that
-// read its errors and write its input and the count of them ended, and the words it is started with
+// A work state that a run of git takes: what it gave, and what it wrote in a line grown to it. Also the process, the
+// threads that read its errors and write its input, and the count of them ended. Then the words that it starts with
 typedef struct
 {
     CliWake wake;

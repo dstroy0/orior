@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// python_paths_eval.c: what an expression read from a script may be, as lists of paths: `__file__`, strings, the
-// names set before it, the folder above, a join, and the calls of `os.path` and `pathlib` that give a path
+// python_paths_eval.c: what an expression read from a script can be, as lists of paths. That is `__file__`, strings,
+// the names set before it, and the folder above. Also a join, and the calls of `os.path` and `pathlib` that give a path
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "python_paths_internal.h"
@@ -94,7 +94,7 @@ void cli_py_parent(const CliPythonPathsOutCtx *args)
     mmgr_line_put_n(args->out, args->path, length);
 }
 
-// whether a path is alone when it is joined onto another
+// whether a path is alone when the call joins it onto another
 EMBED_INLINE int cli_absolute(const PythonPathsEvalCtx *args)
 {
     return EMBED_CALL(cli_path_internal.absolute, CliPathCtx, .path = args->part);
@@ -117,7 +117,7 @@ EMBED_INLINE void cli_join(const PythonPathsEvalCtx *args)
     mmgr_line_put(args->out, args->part);
 }
 
-// every pairing of the values of `one` and `other`, joined, or added where `join` is 0, at max CLI_PY_PAIRS of them
+// every pair of the values of `one` and `other`, joined, or added where `join` is 0, at max CLI_PY_PAIRS of them
 EMBED_INLINE CliValues cli_pairs(const PythonPathsEvalCtx *args)
 {
     static char s_created[CLI_PATH_MAX_LEN * 2u];
@@ -334,7 +334,7 @@ EMBED_INLINE CliValues cli_index(const PythonPathsEvalCtx *args)
         {
             last = found;
         }
-        // the parting found lies in the text, at or past its start
+        // the last `parting` found lies in the text, at or past its start
         EMBED_CALL(cli_python_paths_text_type_internal.py_value_append, CliPythonPathsTextTypeCtx,
                    .text_u32 = (last != NULL)
                                    ? EMBED_CALL(cli_python_paths_text_internal.py_text_append, CliPythonPathsTextCtx,
@@ -437,7 +437,7 @@ CliValues cli_py_eval(const CliPythonPathsExprCtx *args)
     }
 }
 
-// The names of a folder's folders as they are read
+// The names of a folder's folders as the call reads them
 typedef struct
 {
     char text[CLI_PY_FOLDER_TEXT];

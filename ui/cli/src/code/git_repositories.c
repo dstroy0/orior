@@ -5,9 +5,9 @@
 #include "../text/text.h"
 #include "git_internal.h"
 
-// the folders a search for the tree's repositories does not go into, those a build or a package manager fills; how many
-// folders deep under the tree it goes; the max folders it queues to look in; and the folders and repositories its
-// lists are taken with
+// the folders that a search for the tree's repositories does not go into, those that a build or a package manager
+// fills. Also how many folders deep under the tree it goes, and the max folders that it queues to look in. Then the
+// folders and repositories that its lists take
 static const char *const s_not_searched[6] = {"node_modules", "target", "build", "dist", "__pycache__", "venv"};
 
 #define CLI_GIT_DEPTH 4u
@@ -21,8 +21,8 @@ typedef struct
     char path[CLI_PATH_MAX_LEN];
 } CliSearchFolder;
 
-// The search for the tree's repositories: the folders still to look in and those found containing one, each a cell of
-// its capacity, and the folder looked in now and its depth
+// The search for the tree's repositories: the folders still to look in, and those found that contain one, each a cell
+// of its capacity. Also the folder looked in now, and its depth
 typedef struct
 {
     CliSearchFolder *pending;
@@ -55,7 +55,7 @@ static void cli_search_each(const CliEachNameIsFolderCfg *args)
     mmgr_line_put(&line, search->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
-    // the folder's path ended before its .git is written from it
+    // the call writes from it the path of the folder, which ends before its .git
     if (mmgr_line_finish(&line) == 0ULL)
     {
         return;

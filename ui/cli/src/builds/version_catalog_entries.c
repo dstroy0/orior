@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// version_catalog_entries.c: a version catalog's sections and entries checked: what prevented it from reading, a
-// section it has no place for with the sections near its name, each alias's form and accessor, and each library, plugin
-// and bundle in its form, against the versions and libraries the catalog contains. The build a catalog belongs to is
-// the one above its `gradle` folder
+// version_catalog_entries.c: a version catalog's sections and entries checked. That is what prevented the call from
+// reading it, and a section that it has no place for, with the sections near its name. Also each alias's form and
+// accessor. Then each library, plugin and bundle in its form, against the versions and libraries that the catalog
+// contains. A catalog belongs to the build above its `gradle` folder
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "builds_internal.h"
 #include "version_catalog_internal.h"
 
-// the sections a catalog contains, the keys of a library's and a plugin's tables, and the first words of a library's
-// alias that name the catalog's other sections
+// the sections that a catalog contains, and the keys of a library's and a plugin's tables. Also the first words of a
+// library's alias that name the catalog's other sections
 static const char *const s_sections[5] = {"versions", "libraries", "bundles", "plugins", "metadata"};
 static const char *const s_library_keys[5] = {"module", "group", "name", "version", "version.ref"};
 static const char *const s_plugin_keys[3] = {"id", "version", "version.ref"};
@@ -387,8 +387,8 @@ void cli_versions_check(const CliVersionCatalogTextCtx *args)
                          .lines = lines, .from = error->from, .to = error->to, .severity = CLI_BUILD_ERROR,
                          .code = "catalog-syntax");
     }
-    // a dependency's coordinates are a module, or a group and a name, of the catalog's texts, and with its version
-    // twice that; the entries are checked only where these and the accessors are met
+    // a dependency's coordinates are a module, or a group and a name, of the catalog's texts. With its version, they
+    // are twice that. The call checks the entries only where it gets these cells and the accessors
     s_check.capacity = g_cli_versions.used + 2ULL;
     s_check.coordinates = g_platform_guard->temporary_buf_alloc(3ULL * s_check.capacity, g_cli_versions_owner);
     s_check.full = (s_check.coordinates != NULL) ? s_check.coordinates + s_check.capacity : NULL;

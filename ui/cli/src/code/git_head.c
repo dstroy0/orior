@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_head.c: a file as the last commit has it read from git on a worker and stored beside its text in the document
-// store, where the store's diff reads it for the changes of the open file
+// git_head.c: a file as the last commit has it, read from git on a worker. The call stores it beside its text in the
+// document store. There the store's diff reads it for the changes of the open file
 #include "git.h"
 
 #include "../command_line/pool.h"
@@ -11,7 +11,7 @@
 // the max bytes of the file as the last commit has it a read takes
 #define GIT_HEAD_MAX (1ULL << 20u)
 
-// A read lined up for a worker: the tree's root, the file's path and the key its text is stored under
+// A read lined up for a worker: the tree's root, the file's path, and the key that the store keeps its text under
 typedef struct
 {
     char root[CLI_PATH_MAX_LEN];
@@ -19,14 +19,14 @@ typedef struct
     char key[CLI_NAME_MAX_LEN];
 } GitHeadRead;
 
-// the store told nothing of a change: the head alone is stored by the call
+// the store told nothing of a change: the call stores the head alone
 static void head_stored_each(const CliEachHunkCfg *args)
 {
     (void)args;
 }
 
-// the worker's read: the head's text lives through this call alone, a cell of the temporary tier; a file the last
-// commit does not contain is stored as none
+// the worker's read: the head's text lives through this call alone, a cell of the temporary tier. The call stores a
+// file that the last commit does not contain as none
 static void head_read_job(const CliServersJobCfg *args)
 {
     if (args->size < sizeof(GitHeadRead))
