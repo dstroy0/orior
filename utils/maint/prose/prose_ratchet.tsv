@@ -1251,7 +1251,6 @@ ui/cli/src/text/base64.h	1
 ui/cli/src/text/digest.c	3
 ui/cli/src/text/digest.h	2
 ui/cli/src/text/edits.c	7
-ui/cli/src/text/edits.h	15
 ui/cli/src/text/json_compact.c	3
 ui/cli/src/text/json_number.c	14
 ui/cli/src/text/json_quoting.c	5

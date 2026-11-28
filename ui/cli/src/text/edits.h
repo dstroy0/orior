@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// edits.h: a span of a text and what is written over it, and the completion items, as the language servers, the build
-// files' and the schemas' readers and the fills give them: a place's line from 0 and its column in UTF-16 units from 0,
-// as the protocol counts them. Edits are written over a text each placed against the text as it was before any, the
-// first in the text first; a line ends at its "\n", and a "\r" before that stays the line's end (edits.c,
-// completions.c)
+// edits.h: a span of a text and what goes over it, and the completion items. The language servers, the build files' and
+// the schemas' readers, and the fills give them. A place is its line from 0 and its column in UTF-16 units from 0, as
+// the protocol counts them.
+//
+// The call writes edits over a text, each placed against the text as it was before any, the first in the text first. A
+// line ends at its "\n", and a "\r" before that stays the line's end (edits.c, completions.c).
 #ifndef EDITS_H
 #define EDITS_H
 #include "../command_line/cli_internal.h"
@@ -27,7 +28,7 @@ typedef struct
     unsigned int col;
 } CliTextPosition;
 
-// One span of a text and what is written over it, `size` bytes
+// One span of a text, and what goes over it, `size` bytes
 typedef struct
 {
     CliTextPosition from;
@@ -43,8 +44,8 @@ void cli_text_edit_write(const CliEditsCfg *args);
 // the byte where the UTF-16 column `col` of `size` bytes of a line falls, the line's end where it is past it
 unsigned long long cli_text_byte_get(const CliEditsLineCfg *args);
 
-// `size` bytes of `text` with `edits`, `count` of them, written over it into `out`: 1, or 0 where there are more than
-// CLI_TEXT_EDITS of them or the cellblock cannot meet the places they are found at
+// `size` bytes of `text` with `edits`, `count` of them, written over it into `out`. 1, or 0 where there are more than
+// CLI_TEXT_EDITS of them, or the cellblock cannot meet the places where the call finds them
 int cli_text_apply(const CliEditsOutCfg *args);
 
 // One parameter of a signature's label: its first byte and the byte after it
@@ -54,9 +55,9 @@ typedef struct
     unsigned int to;
 } CliSignatureParameter;
 
-// A signature: the label and how long; its parameters; the parameter the cursor's argument answers, -1 for none; the
-// parameters the arguments differ from, each a place among the parameters; and the documentation as Markdown, empty
-// for none. Each pointer points into the store the signature was written to
+// A signature: the label and how long, and its parameters. Also the parameter that the cursor's argument answers, -1
+// for none, and the parameters that the arguments differ from, each a place among the parameters. Last, the
+// documentation as Markdown, empty for none. Each pointer points into the store that holds the signature
 typedef struct
 {
     const char *label;
@@ -75,8 +76,8 @@ typedef struct
 #define CLI_SIGNATURE_LABEL 4096u
 #define CLI_SIGNATURE_DOC (1u << 16u)
 
-// A signature's store, the one place a signature is written to: the panel, whose pointers point into the arrays after
-// it, the parameters, the differing places, the label and the documentation
+// A signature's store, which alone holds a signature: the panel, whose pointers point into the arrays after it. They
+// are the parameters, the places that differ, the label and the documentation
 typedef struct
 {
     CliSignaturePanel panel;
@@ -90,8 +91,8 @@ typedef struct
 #define CLI_COMPLETIONS_MAX 4096u
 #define CLI_COMPLETIONS_TEXT (1u << 20u)
 
-// A completion item: what it shows, its type, what it states of itself and what it inserts, each a text of its items',
-// and whether what it inserts is a snippet, its stops written `$1` and `${1:name}`
+// A completion item: what it shows, its type, what it tells of itself and what it inserts, each a text of its items'.
+// Also whether what it inserts is a snippet, with its stops written `$1` and `${1:name}`
 typedef struct
 {
     unsigned int label_at;
@@ -114,11 +115,11 @@ typedef struct
     int full;
 } CliCompletions;
 
-// items made empty; an item put after the others: 1, or 0 where it does not fit; the items made unique by what they
-// show, the first of each retained; and an item written as the page reads one, `{"label", "type", "detail", "insert"}`
-// and `"snippet": true` where it is one (completions.c)
+// items made empty (completions.c)
 void cli_completions_begin(const CliEditsItemsCfg *args);
+// an item put after the others. 1, or 0 where it does not fit
 int cli_completion_append(const CliEditsItemsCfg *args);
+// the items made unique by what they show, with the first of each kept
 void cli_completions_unique(const CliEditsItemsCfg *args);
 
 struct CliEditsItemsCfg
