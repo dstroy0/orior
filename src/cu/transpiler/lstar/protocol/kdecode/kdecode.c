@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// kdecode.c: a k-file of records (krep_records.h) written for a person to read, the way a stack trace is read
-// through its symbols: each record in the text its format gives it, each who named through the who table
-// (who.h, Who), and a type no format here reads given as its records' codes and numbers and its texts. A
-// table of a run's .qry is read the same way, the select over its rows: the rows of the table, a range of their keys,
-// raw or decoded through the table's oracle.
+// kdecode.c: a k-file of records (krep_records.h) written for a person to read, the way a person reads a stack trace
+// through its symbols. Each record is in the text that its format gives it, and each who goes by its name from the who
+// table (who.h, Who). A type that no format here reads goes as the codes and numbers of its records, and as its texts.
+// The program reads a table of the .qry of a run the same way, as the select over its rows. That is the rows of the
+// table, a range of their keys, raw or decoded through the oracle of the table.
 //
 //     orior_kdecode [--raw] [--from <record>] [--count <records>] <file>...
 //     orior_kdecode [--raw] [--from <key>] [--to <key>] [--count <rows>] --table <table> <run.qry>...

@@ -644,7 +644,6 @@ src/cu/engine/runtime/daemon/build.sh	1
 src/cu/engine/runtime/daemon/service/tessera.service	4
 src/cu/engine/runtime/daemon/service/tessera.socket	1
 src/cu/engine/runtime/daemon/tessera_client_jobs.c	3
-src/cu/engine/runtime/daemon/tessera_client_socket.c	4
 src/cu/engine/runtime/daemon/tessera_daemon_peers.c	3
 src/cu/engine/runtime/daemon/tessera_daemon_state.c	1
 src/cu/engine/runtime/daemon/tessera_ledger_core_heap.h	1
@@ -655,7 +654,6 @@ src/cu/scaffolding/vhdl_construction_set.sh	2
 src/cu/scaffolding/yosys_script.h	1
 src/cu/transpiler/lstar/interface/interface.c	1
 src/cu/transpiler/lstar/interface/interface_internal.h	1
-src/cu/transpiler/lstar/protocol/kdecode/kdecode.c	4
 src/cu/transpiler/lstar/protocol/kdecode/kdecode.sh	1
 src/cu/transpiler/lstar/protocol/kdecode/kdecode/kdecode_internal.h	1
 src/cu/transpiler/lstar/protocol/kdecode/kdecode/printed.c	2
@@ -673,7 +671,6 @@ src/cu/transpiler/lstar/protocol/overseer/accounts.c	1
 src/cu/transpiler/lstar/protocol/overseer/overseer_internal.h	2
 src/cu/transpiler/lstar/protocol/overseer/ruling.c	3
 src/cu/transpiler/lstar/protocol/qry_run.sh	4
-src/cu/transpiler/lstar/protocol/query/bus_enum.c	4
 src/cu/transpiler/lstar/protocol/table/carrier_flow.h	1
 src/cu/transpiler/lstar/protocol/table/concept_product.h	1
 src/cu/transpiler/lstar/protocol/table/decoder/bridge.cu	2
@@ -709,12 +706,10 @@ src/cu/transpiler/lstar/protocol/teacher/run_channel/airlock.c	1
 src/cu/transpiler/lstar/protocol/teacher/run_channel/carrier.c	1
 src/cu/transpiler/lstar/protocol/teacher/run_channel/line.c	1
 src/cu/transpiler/lstar/protocol/teacher/run_channel/record.c	1
-src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel_internal.h	6
 src/cu/transpiler/vendor_bin_layouts/container_write_internal.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/bus_clock.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run.c	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/clock.c	4
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/cubin_run_internal.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/driver.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/input.c	1
@@ -734,7 +729,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/frames.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/listing.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/msq_internal.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/slot.c	4
-src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read.c	5
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read/engine.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read/names.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read/stick_internal.h	1
@@ -743,7 +737,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/assemble.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/encoding.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/fields.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/sass_assemble_internal.h	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds.c	5
 src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/sass_machine_internal.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/tokens.c	2
@@ -758,7 +751,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_fie
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_fields/fields_internal.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_machine/probe_machine_internal.h	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_machine/widened.c	2
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_main.c	6
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_main/probe_main_internal.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_main/queries.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_query/cubin.c	1

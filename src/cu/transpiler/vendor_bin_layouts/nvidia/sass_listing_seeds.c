@@ -1,13 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sass_listing_seeds.c: the instructions a listing of NVIDIA's compiler writes, one of each operation, as the seeds a
-// discover pass queries their relation of (khw_write --seeds). The listing prints each instruction's two 64-bit words
-// as
-// `/* 0x<low> */` and `/* 0x<high> */`; the first instruction seen of each operation key, the low word's bits 0 to
-// 11, is printed as `<low> <high>` in hex, one a line. With `--modifiers` an instruction is one of its operation and
-// its high word's bits below the scheduler's and above the fourth register's, 72 to 104, so that each modifier the
-// compiler wrote is a seed of its own. Which instructions to query is the choice here and no fact of the part: a form
-// enters the machine file only where the part answers for it (P8, Q17).
+// sass_listing_seeds.c: the instructions that a listing of the NVIDIA compiler writes, one of each operation. They are
+// the seeds whose relation a discover pass queries (khw_write --seeds). The listing prints the two 64-bit words of each
+// instruction as `/* 0x<low> */` and `/* 0x<high> */`. The first instruction seen of each operation key, bits 0 to 11
+// of the low word, goes out as `<low> <high>` in hex, one a line. With `--modifiers`, an instruction is one of its
+// operation and of the bits of its high word from 72 to 104. Those are the bits below those of the scheduler and above
+// those of the fourth register.
+//
+// Thus each modifier that the compiler wrote is a seed of its own. Which instructions to query is the choice here, and
+// no fact of the part. A form enters the machine file only where the part answers for it (P8, Q17).
 //
 //     orior_sass_listing_seeds <listing.sass> [--modifiers]
 //

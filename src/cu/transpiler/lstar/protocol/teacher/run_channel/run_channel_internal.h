@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// run_channel_internal.h: what the modules of the run channel share. Each question is passed to the run as
-// blobs of its .qry (qry_member.h) and carried by the carrier in a process of its own, or many in one, and the blob the
-// carrier passed for each is read back as that question's answer; the round a carrier is about to carry is passed
-// critical, on disk before the carrier starts, and a round whose record cannot be put on disk is never carried. Here
-// are its includes, the bounds of a line, a list and an answer, the channel's state, the record, and the functions one
-// module reads from another
+// run_channel_internal.h: what the modules of the run channel share. The run gets each question as blobs of its .qry
+// (qry_member.h). The carrier carries it in a process of its own, or many questions in one. The blob that the carrier
+// passed for each question is the answer to that question, and the run reads it back. The round that a carrier is about
+// to carry goes to disk as critical, before the carrier starts. The carrier never carries a round whose record the run
+// cannot put on disk.
+//
+// Here are its includes, and the bounds of a line, a list and an answer. Then the state of the channel, the record, and
+// the functions that one module reads from another
 #ifndef RUN_CHANNEL_INTERNAL_H
 #define RUN_CHANNEL_INTERNAL_H
 

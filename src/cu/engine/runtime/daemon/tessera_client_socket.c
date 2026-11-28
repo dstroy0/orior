@@ -1,6 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tessera_client_socket.c: connecting, spawning, sending and receiving
+// tessera_client_socket.c: the client connects to the daemon, or spawns it and then connects. It also sends and
+// receives frames
+//
 // the internal header comes first, since it sets the macros of the system before any header
 #include "tessera_client_internal.h"
 

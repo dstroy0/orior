@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// clock.c: the timer register, read through the BAR0 driver around a launch. The part's .ksc beside the machine file
-// records the word of its BAR0 registers that advances, `run answers <offset> clock address` (bus_clock.c), and the
-// carrier reads that word through the BAR0 driver (scaffolding/mmio_read.h) before and after each launch it times: the
-// cost of the launch is the word's advance, in the clock's own count (query_put.h, Q1). Where the .ksc names no clock
-// or the BAR0 driver is not reached, the launches are timed on the driver's event timer as before, and the answer
-// reports which clock timed them
+// clock.c: the timer register, read through the BAR0 driver around a launch. The .ksc of the part beside the machine
+// file records the word of its BAR0 registers that advances, `run answers <offset> clock address` (bus_clock.c). The
+// carrier reads that word through the BAR0 driver (scaffolding/mmio_read.h) before and after each launch that it times.
+// The cost of the launch is the advance of the word, in the count of the clock itself (query_put.h, Q1). Where the .ksc
+// names no clock or the carrier cannot reach the BAR0 driver, the event timer of the driver times the launches. That is
+// as before, and the answer tells which clock timed them
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_sass_probe_main.c: each form's operations, each operation's fields, and main. The first argument is
-// interface_ptx_probe's path, the second a folder for the cubins, listings and decodings. Exit 0 where every cubin was
-// listed and every operation decoded, 1 where one was not, 2 where the probe could not query at all. Given `loop` and a
-// machine file after those two, the folder is one an earlier run left its cubins in and only the loop query is put:
-// exit 0 where a form came back on every count, 1 where none did, 2 where the machine file was not read. Given
-// `queries` and a machine file, the questions are compiled and only the queries are put (sass_queries_main)
+// interface_sass_probe_main.c: the operations of each form, the fields of each operation, and main. The first argument
+// is the path of interface_ptx_probe, and the second is a folder for the cubins, listings and decodings. Exit 0 where
+// the probe listed every cubin and decoded every operation, 1 where it did not, and 2 where the probe could not query
+// at all.
+//
+// Given `loop` and a machine file after those two, the folder holds the cubins of an earlier run. The probe then puts
+// the loop query alone. Exit 0 where a form came back on every count, 1 where none did, and 2 where the probe could not
+// read the machine file. Given `queries` and a machine file, the probe compiles the questions and puts the queries
+// alone (sass_queries_main)
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
