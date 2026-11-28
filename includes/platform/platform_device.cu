@@ -1054,6 +1054,8 @@ typedef struct
     int (*uuid)(unsigned char *, int);
     int (*luid)(unsigned char *, unsigned int *, int);
     int (*memory_total)(size_t *, int);
+    int (*context_synchronize)(void);
+    int (*error_name)(int, const char **);
 } PlatformDeviceDriver;
 
 // the attributes of the driver that the platform reads and sets, by their values in the interface of the driver
@@ -1071,6 +1073,8 @@ static PlatformDeviceDriver s_driver;
 static int s_driver_device;
 static void *s_driver_context;
 static int s_driver_open;
+// the last status other than 0 that the driver gave a call of a library, or 0
+static int s_driver_status;
 
 // the address of the entry point `name` of the driver, or NULL
 static void *platform_device_entry(void *library, const char *name)
@@ -1114,13 +1118,16 @@ static int platform_device_driver(void)
         *(void **)&s_driver.uuid = platform_device_entry(library, "cuDeviceGetUuid_v2");
         *(void **)&s_driver.luid = platform_device_entry(library, "cuDeviceGetLuid");
         *(void **)&s_driver.memory_total = platform_device_entry(library, "cuDeviceTotalMem_v2");
+        *(void **)&s_driver.context_synchronize = platform_device_entry(library, "cuCtxSynchronize");
+        *(void **)&s_driver.error_name = platform_device_entry(library, "cuGetErrorName");
         const int taken = (s_driver.init != NULL) && (s_driver.device_get != NULL) &&
                           (s_driver.context_retain != NULL) && (s_driver.context_set != NULL) &&
                           (s_driver.module_load != NULL) && (s_driver.function_get != NULL) &&
                           (s_driver.module_unload != NULL) && (s_driver.launch != NULL) &&
                           (s_driver.function_attribute_set != NULL) && (s_driver.function_attribute_get != NULL) &&
                           (s_driver.blocks_each != NULL) && (s_driver.device_attribute != NULL) &&
-                          (s_driver.uuid != NULL) && (s_driver.luid != NULL) && (s_driver.memory_total != NULL);
+                          (s_driver.uuid != NULL) && (s_driver.luid != NULL) && (s_driver.memory_total != NULL) &&
+                          (s_driver.context_synchronize != NULL) && (s_driver.error_name != NULL);
         if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
             (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
         {
@@ -1256,16 +1263,36 @@ extern "C" const PlatformDeviceLinker *platform_device_linker_opened(void)
     return (s_linker_open != 0) ? &s_linker : NULL;
 }
 
+// 1 where the driver gave the call the status 0. Else the status stays for platform_device_failure_named, and 0
+static int platform_device_status_kept(int status)
+{
+    s_driver_status = (status != 0) ? status : s_driver_status;
+    return status == 0;
+}
+
+extern "C" int platform_device_failure_named(const char **name)
+{
+    *name = NULL;
+    if (s_driver_open == 0)
+    {
+        return 0;
+    }
+    // the context holds the error of a launch that faulted, which the wait for its end gives
+    const int status = (s_driver_status != 0) ? s_driver_status : s_driver.context_synchronize();
+    return (status != 0) && (s_driver.error_name(status, name) == 0);
+}
+
 extern "C" int platform_device_library_loaded(const void *image, void **library)
 {
     *library = NULL;
-    return platform_device_driver() && (s_driver.module_load(library, image) == 0);
+    return platform_device_driver() && platform_device_status_kept(s_driver.module_load(library, image));
 }
 
 extern "C" int platform_device_library_kernel(void *library, const char *name, void **kernel)
 {
     *kernel = NULL;
-    return platform_device_driver() && (library != NULL) && (s_driver.function_get(kernel, library, name) == 0);
+    return platform_device_driver() && (library != NULL) &&
+           platform_device_status_kept(s_driver.function_get(kernel, library, name));
 }
 
 extern "C" void platform_device_library_unloaded(void *library)
@@ -1281,7 +1308,8 @@ extern "C" int platform_device_library_launched(void *kernel, unsigned int block
 {
     // the stream 0 of the driver is the stream of every launch of the runtime. H3 thus orders the two alike
     return platform_device_driver() && (kernel != NULL) &&
-           (s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL) == 0);
+           platform_device_status_kept(
+               s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL));
 }
 
 extern "C" int platform_device_kernel_shared_set(void *kernel, unsigned int shared_bytes)

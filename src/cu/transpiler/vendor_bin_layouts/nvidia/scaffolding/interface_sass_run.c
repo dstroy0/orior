@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_run.c: a list of cubins run on the part in one process, one answer a cubin. The program compiles
-// nothing here. It passes each cubin to the driver as its writer wrote it, and queries the driver for its kernel.
+// nothing here. It passes each cubin to the platform (platform_device.h) as its writer wrote it, and takes its
+// kernel from it.
 //
 //     interface_sass_run [--gated <file>] <machine file> <list> <first> <answers> [<cases> [<max>]]
 //
@@ -29,13 +30,11 @@
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "../../../../engine/engine_note.h"
 #include "../cubin_safe.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-
-#include <cuda.h>
-#include <windows.h>
 
 // the max bytes a cubin takes, and the longest line of the list
 #define SASS_RUN_CUBIN 262144u
@@ -114,35 +113,33 @@ static size_t sass_run_image(const char *path)
 }
 
 // the cubin in s_image, loaded, with its kernel run over every case, one thread to a case. The four words of each
-// case go into s_answers. The return is CUDA_SUCCESS, or the error that the driver gave
-static CUresult sass_run_one(const char *kernel)
+// case go into s_answers. 1, or 0 where the part refused it, and platform_device_failure_named then names the error
+static int sass_run_one(const char *kernel)
 {
-    CUmodule module = NULL;
-    CUfunction function = NULL;
-    CUdeviceptr in = 0u;
-    CUdeviceptr out = 0u;
+    void *module = NULL;
+    void *function = NULL;
+    // the cases and the answers, cells of the pool of the device, every byte 0 at the take
+    void *in = NULL;
+    void *out = NULL;
     unsigned int count = s_case_count;
     const size_t in_bytes = (size_t)s_case_count * sizeof(s_cases[0]);
     const size_t out_bytes = (size_t)s_case_count * sizeof(s_answers[0]);
-    CUresult status = cuModuleLoadData(&module, s_image);
-    status = (status == CUDA_SUCCESS) ? cuModuleGetFunction(&function, module, kernel) : status;
-    status = (status == CUDA_SUCCESS) ? cuMemAlloc(&in, in_bytes) : status;
-    status = (status == CUDA_SUCCESS) ? cuMemAlloc(&out, out_bytes) : status;
-    status = (status == CUDA_SUCCESS) ? cuMemcpyHtoD(in, s_cases, in_bytes) : status;
-    status = (status == CUDA_SUCCESS) ? cuMemsetD8(out, 0u, out_bytes) : status;
     void *arguments[] = {&in, &out, &count};
-    status = (status == CUDA_SUCCESS)
-                 ? cuLaunchKernel(function, 1u, 1u, 1u, SASS_RUN_THREADS, 1u, 1u, 0u, NULL, arguments, NULL)
-                 : status;
-    status = (status == CUDA_SUCCESS) ? cuCtxSynchronize() : status;
-    status = (status == CUDA_SUCCESS) ? cuMemcpyDtoH(s_answers, out, out_bytes) : status;
-    if (status == CUDA_SUCCESS)
+    const int ran = platform_device_library_loaded(s_image, &module) &&
+                    platform_device_library_kernel(module, kernel, &function) &&
+                    platform_device_room_taken(in_bytes, platform_place_g_program_owner, 1, &in) &&
+                    platform_device_room_taken(out_bytes, platform_place_g_program_owner, 1, &out) &&
+                    platform_device_crossed_into(in, s_cases, in_bytes) &&
+                    platform_device_library_launched(function, 1u, SASS_RUN_THREADS, 0u, arguments) &&
+                    platform_device_waited() && platform_device_crossed_out(s_answers, out, out_bytes);
+    // a refusal leaves the context past recovery, and the process ends with it
+    if (ran != 0)
     {
-        cuMemFree(in);
-        cuMemFree(out);
-        cuModuleUnload(module);
+        platform_device_given(out, platform_place_g_program_owner);
+        platform_device_given(in, platform_place_g_program_owner);
+        platform_device_library_unloaded(module);
     }
-    return status;
+    return ran;
 }
 
 int program_main(int count, char **words)
@@ -213,11 +210,8 @@ int program_main(int count, char **words)
     }
     PlatformFile *const list = platform_file_open(words[2], "rb");
     PlatformFile *const answers = platform_file_open(words[4], "ab");
-    CUdevice device = 0;
-    CUcontext context = NULL;
-    if ((list == NULL) || (answers == NULL) || (cuInit(0u) != CUDA_SUCCESS) ||
-        (cuDeviceGet(&device, 0) != CUDA_SUCCESS) || (cuDevicePrimaryCtxRetain(&context, device) != CUDA_SUCCESS) ||
-        (cuCtxSetCurrent(context) != CUDA_SUCCESS))
+    PlatformDeviceFacts facts;
+    if ((list == NULL) || (answers == NULL) || !platform_device_facts_read(&facts))
     {
         {
             EngineNote engine_note;
@@ -312,11 +306,10 @@ int program_main(int count, char **words)
             number += 1UL;
             continue;
         }
-        const CUresult status = sass_run_one(kernel);
-        if (status != CUDA_SUCCESS)
+        if (!sass_run_one(kernel))
         {
             const char *name = NULL;
-            cuGetErrorName(status, &name);
+            (void)platform_device_failure_named(&name);
             {
                 mmgr_line_decimal(platform_file_line(answers), number, 1u);
                 mmgr_line_put(platform_file_line(answers), " refused ");

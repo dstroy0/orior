@@ -2,14 +2,20 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Searches the part for a writing of each ladder relation and each precept in one instruction
-# (interface_sass_writings.c). Every form of the machine file that writes a register from registers, predicates and
-# numbers alone is written into cubins of its own, held to cubin_safe, run on the part through interface_sass_run
-# over every case at once, and read back against each relation into interface_sass_writings.md. Every arrangement of
-# the part's .kdm is then written node by node from the writings found, run and read back into
-# interface_sass_chains.md. Last, the cases the descent places for each relation (gate_descent) are put to the part
-# over every arrangement the descent ran over, and the part's verdicts held to the descent's in
-# interface_sass_descent.md. sass.krs's forms for the word web's words are held to the writings found in
-# interface_sass_krs.md.
+# (interface_sass_writings.c).
+#
+# The search takes each form of the machine file that writes a register from registers, predicates and numbers
+# alone. It writes each into cubins of its own, and checks each cubin with cubin_safe. It runs each on the part
+# through interface_sass_run over every case at once. It then reads the answers back against each relation into
+# interface_sass_writings.md.
+#
+# The search then writes each arrangement of the .kdm of the part node by node from the writings that it found. It
+# runs each, and reads it back into interface_sass_chains.md.
+#
+# Last, the descent (gate_descent) places cases for each relation. The search puts them to the part over every
+# arrangement that the descent ran over. It compares the verdicts of the part with those of the descent in
+# interface_sass_descent.md. It compares the forms of sass.krs for the words of the word web with the writings that
+# it found, in interface_sass_krs.md.
 #
 #     src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_writings.sh [<earlier run folder>]
 #
@@ -50,10 +56,12 @@ fi
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$CUB" -I "$INT" -I "$KRS" -I "$BOOT")
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O1 -Wall "${INCLUDES[@]}" -o "$OUT/interface_sass_writings" "$HERE/interface_sass_writings.c" "$HERE"/interface_sass_writings/*.c \
     "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_pattern.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-# the runner holds every cubin to cubin_safe on the host before it passes the cubin to the driver
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O1 -Wall -I "$CUDA/include" -o "$OUT/interface_sass_run" "$HERE/interface_sass_run.c" \
+# the runner checks every cubin with cubin_safe on the host first. Only then does it pass the cubin to the part,
+# through the platform of the device (platform_device.h)
+EXACT_TYPES_PROGRAM_FLAGS=("${FILE_DEFS_MMGR_FLAGS[@]}" -I "$PLATFORM_TOP")
+exact_types_device_program "$OUT/interface_sass_run" "$HERE/interface_sass_run.c" \
     "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_pattern.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
-    -L "$CUDA/lib/x64" -lcuda 2>/dev/null "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || { echo "  the runner did not link against the CUDA driver"; exit 1; }
+    || { echo "  the runner did not link against the platform of the device"; exit 1; }
 # the descent is orior's own, and orior reads exact integers
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -Wall -I "$SIFT" "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/gate_descent" \
     "$TOP/utils/test/src/cu/transpiler/lstar/protocol/gate_descent.c" "$BOOT/gate/chain_build.c" \

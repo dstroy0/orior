@@ -185,6 +185,11 @@ extern "C"
     // the shared bytes a block that the kernel may take, and the most of each processor's store for shared memory
     PLATFORM_DEVICE_EXPORT int platform_device_kernel_shared_set(void *kernel, unsigned int shared_bytes);
 
+    // The name of the error of the driver into `*name`. That is the last status of a call of a library that the
+    // driver refused. Else it is the error that the context holds after a launch that faulted. 1 with the name, or 0
+    // where the driver holds no error
+    PLATFORM_DEVICE_EXPORT int platform_device_failure_named(const char **name);
+
     // the facts of the kernel written into `facts`
     PLATFORM_DEVICE_EXPORT int platform_device_kernel_facts_read(void *kernel, PlatformDeviceKernelFacts *facts);
 

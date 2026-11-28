@@ -1,8 +1,8 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# exact_types.sh, sourced by a build script: the C sources of exact_types, of the platform of the program, and of the
-# modules of MMgr that they reach, with the include folders and the settings that each of them compiles with. A program
-# that links exact_types links all of them. Each source compiles as C11, one at a time, with EXACT_TYPES_FLAGS.
+# exact_types.sh, sourced by a build script. It holds the C sources of exact_types, of the platform of the program,
+# and of the modules of MMgr that they reach. It holds the include folders and the settings that each of them
+# compiles with too. A program that links exact_types links all of them. Each source compiles as C11, one at a time, with EXACT_TYPES_FLAGS.
 #
 #     source includes/exact_types/exact_types.sh
 #     cc -std=c11 "${EXACT_TYPES_FLAGS[@]}" -c <source>       for each of "${EXACT_TYPES_SOURCES[@]}"
@@ -124,5 +124,48 @@ exact_types_device_platform_link()
     exact_types_compile "${EXACT_TYPES_PLATFORM[@]}" || return 1
     PLATFORM_LINK=("${EXACT_TYPES_DEVICE_LINE[@]}" "${EXACT_TYPES_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}")
     EXACT_TYPES_OBJECTS=("${caller[@]+"${caller[@]}"}")
+    return 0
+}
+
+# exact_types_device_program PROGRAM SOURCE...: the program at PROGRAM. It is a program of the platform, and it
+# reaches the device through platform_device.h. The call compiles each C source of it with exact_types_compile.
+# The compile takes the caller's EXACT_TYPES_PROGRAM_FLAGS where set. nvcc then links them with the objects of
+# exact_types_device_platform_link. 0, or 1 where a source did not compile or the program did not link
+#
+# The call takes the caller's HOST_FLAGS and GENCODE. Where the caller sets no HOST_FLAGS on Windows, the call takes
+# the compiler of MSVC that nvcc accepts. Where the caller sets no GENCODE, the call takes the architecture of the part
+exact_types_device_program()
+{
+    local program="$1"
+    shift
+    case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*)
+        if [ -z "${HOST_FLAGS[*]+set}" ] || [ -z "${HOST_FLAGS[*]}" ]; then
+            local msvc
+            msvc="$(ls -d "/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC"/*/bin/Hostx64/x64 2> /dev/null | tail -1)"
+            [ -n "$msvc" ] || msvc="$(ls -d "/c/Program Files/Microsoft Visual Studio"/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64 2> /dev/null | tail -1)"
+            [ -n "$msvc" ] || { echo "  no host compiler nvcc accepts on this platform was found."; return 1; }
+            HOST_FLAGS=(-ccbin "$msvc" -Xcompiler /Zc:preprocessor)
+        fi
+        ;;
+    esac
+    if [ -z "${GENCODE[*]+set}" ] || [ -z "${GENCODE[*]}" ]; then
+        local capability
+        capability="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2> /dev/null | head -1 | tr -d ' .')"
+        GENCODE=(-gencode "arch=compute_${capability:-86},code=sm_${capability:-86}")
+    fi
+    exact_types_device_platform_link || return 1
+    local caller=("${EXACT_TYPES_OBJECTS[@]+"${EXACT_TYPES_OBJECTS[@]}"}")
+    local extra=("${EXACT_TYPES_EXTRA[@]+"${EXACT_TYPES_EXTRA[@]}"}")
+    EXACT_TYPES_EXTRA=("${extra[@]+"${extra[@]}"}" "${EXACT_TYPES_PROGRAM_FLAGS[@]+"${EXACT_TYPES_PROGRAM_FLAGS[@]}"}")
+    exact_types_compile "$@"
+    local compiled=$?
+    EXACT_TYPES_EXTRA=("${extra[@]+"${extra[@]}"}")
+    [ "$compiled" -eq 0 ] || return 1
+    local objects=("${EXACT_TYPES_OBJECTS[@]}")
+    EXACT_TYPES_OBJECTS=("${caller[@]+"${caller[@]}"}")
+    local host=("${HOST_FLAGS[@]+"${HOST_FLAGS[@]}"}")
+    nvcc "${host[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true "${GENCODE[@]}" -o "$program" "${objects[@]}" \
+        "${PLATFORM_LINK[@]}" || return 1
     return 0
 }

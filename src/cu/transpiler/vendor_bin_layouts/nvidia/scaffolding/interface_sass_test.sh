@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds the interface (compiler/interface), its PTX probe and its SASS probe, then runs the SASS probe: the PTX probe assembles
-# each membership question's kernel, written from ptx.krs, into a cubin; nvdisasm lists each, which gives each form's
-# machine code; and each operation's 128 bits are turned over one at a time and decoded, which gives its fields. The
-# SASS probe runs in one query run, query<n>-<datetime>.qry in the build's qry folder (qry_run.sh), whose writer writes
-# each machine file it learns in its place.
+# Builds the interface (compiler/interface), its PTX probe and its SASS probe, then runs the SASS probe.
+#
+# The PTX probe assembles the kernel of each membership question into a cubin. That kernel comes from ptx.krs.
+# nvdisasm lists each cubin, which gives the machine code of each form. The probe turns over each of the 128 bits of
+# each operation one at a time and decodes it, which gives its fields.
+#
+# The SASS probe runs in one query run, query<n>-<datetime>.qry in the qry folder of the build (qry_run.sh). Its
+# writer writes each machine file that it learns in its place.
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

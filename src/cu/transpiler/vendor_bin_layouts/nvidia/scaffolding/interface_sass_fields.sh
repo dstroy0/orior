@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# Finds a form's fields on the part, not by reading a disassembler (interface_sass_probe_fields.c). For each
-# instruction a ruleset uses, each of its operation bits is turned over one at a time, run on the part through
-# interface_sass_run, and labeled against the runs the machine file records; the labels are gathered into
-# interface_sass_fields.md.
+# Finds the fields of a form on the part, not by reading a disassembler (interface_sass_probe_fields.c). The probe
+# takes each instruction that a ruleset uses. It turns over each of its operation bits one at a time, and runs each
+# on the part through interface_sass_run. It labels each bit against the runs that the machine file records, and
+# writes the labels into interface_sass_fields.md.
 #
 #     src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_fields.sh [<instructions>] [<earlier run folder>]
 #
@@ -54,10 +54,12 @@ INCLUDES=(-I "$TOP/src/cu/engine" -I "$CUB" -I "$INT" -I "$KRS")
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O1 -Wall "${INCLUDES[@]}" -o "$OUT/interface_sass_probe_fields" \
     "$INT/interface.c" "${PLATFORM_PROBE[@]}" "$INT/interface_names.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_pattern.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
     "$HERE/interface_sass_probe_fields.c" "$HERE"/interface_sass_probe_fields/*.c "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-# the runner holds every cubin to cubin_safe on the host before it passes the cubin to the driver
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O1 -Wall -I "$CUDA/include" -o "$OUT/interface_sass_run" "$HERE/interface_sass_run.c" \
+# the runner checks every cubin with cubin_safe on the host first. Only then does it pass the cubin to the part,
+# through the platform of the device (platform_device.h)
+EXACT_TYPES_PROGRAM_FLAGS=("${FILE_DEFS_MMGR_FLAGS[@]}" -I "$PLATFORM_TOP")
+exact_types_device_program "$OUT/interface_sass_run" "$HERE/interface_sass_run.c" \
     "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_write.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_pattern.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
-    -L "$CUDA/lib/x64" -lcuda 2>/dev/null "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || { echo "  the runner did not link against the CUDA driver"; exit 1; }
+    || { echo "  the runner did not link against the platform of the device"; exit 1; }
 
 WIN="$(cygpath -m "$TOP")"
 PATTERN="$(cygpath -m "$RUN")/sass/form_0.cubin"

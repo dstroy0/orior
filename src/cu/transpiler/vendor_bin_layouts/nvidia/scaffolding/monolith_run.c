@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // monolith_run.c: the cubin of the monolith (monolith.cu), loaded as the build made it and run on the part. This file
-// compiles nothing: it passes the cubin to the driver, and queries the driver for its entries.
+// compiles nothing. It passes the cubin to the platform (platform_device.h), and takes its entries from it.
 //
 // The first entry answers every precept for each case, checked against precept_applied on the host. The program reads
 // the clock of the part across it on every run. The second entry runs every costed precept as a chain of `turns`
@@ -10,13 +10,12 @@
 // on the host, which confirms that every step ran.
 //
 //     monolith_run <cubin> [runs] [turns] [cost runs]
-#include "../../../../engine/rmc/precept_value.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../../../../includes/platform/platform_device.h"
 #include "../../../../engine/engine_note.h"
+#include "../../../../engine/rmc/precept_value.h"
 #include "../monolith.h"
-
-#include <cuda.h>
+#include "cellularum_laboro/cellularum_laboro.h"
 
 // the words the first entry reads: the left word, the right word and the flag, which is 0 on every run
 #define MONOLITH_IN_WORDS 3u
@@ -115,7 +114,7 @@ static unsigned int monolith_count_given(int count_of_words, char **words, int p
 }
 
 // every precept answered for each case and checked against the host, the clock across the program read
-static int monolith_answers(CUfunction entry, CUdeviceptr in, CUdeviceptr out, unsigned int runs, const char *cubin)
+static int monolith_answers(void *entry, void *in, void *out, unsigned int runs, const char *cubin)
 {
     // small words, a shift of nothing, of one, of the width less one and of past the width, and the sign's end
     static const unsigned int cases[][2] = {
@@ -132,10 +131,9 @@ static int monolith_answers(CUfunction entry, CUdeviceptr in, CUdeviceptr out, u
         for (unsigned int run = 0u; run < runs; run += 1u)
         {
             void *arguments[2] = {&in, &out};
-            const int ran =
-                (cuMemcpyHtoD(in, given, sizeof(given)) == CUDA_SUCCESS) &&
-                (cuLaunchKernel(entry, 1u, 1u, 1u, 1u, 1u, 1u, 0u, NULL, arguments, NULL) == CUDA_SUCCESS) &&
-                (cuCtxSynchronize() == CUDA_SUCCESS) && (cuMemcpyDtoH(answered, out, sizeof(answered)) == CUDA_SUCCESS);
+            const int ran = platform_device_crossed_into(in, given, sizeof(given)) &&
+                            platform_device_library_launched(entry, 1u, 1u, 0u, arguments) &&
+                            platform_device_waited() && platform_device_crossed_out(answered, out, sizeof(answered));
             if (ran == 0)
             {
                 {
@@ -179,13 +177,16 @@ static int monolith_answers(CUfunction entry, CUdeviceptr in, CUdeviceptr out, u
 
 // every costed chain run alone and interleaved, `cost_runs` times, each its mean a step, and every last word checked
 // against the host's
-static int monolith_costs(CUfunction entry, unsigned int turns, unsigned int cost_runs)
+static int monolith_costs(void *entry, unsigned int turns, unsigned int cost_runs)
 {
-    CUdeviceptr cycles = 0u;
-    CUdeviceptr sink = 0u;
-    if ((cuMemAlloc(&cycles, MONOLITH_SECTIONS * sizeof(unsigned long long)) != CUDA_SUCCESS) ||
-        (cuMemAlloc(&sink, MONOLITH_SECTIONS * sizeof(unsigned int)) != CUDA_SUCCESS))
+    // the words of the costs, cells of the pool of the device that the call gives back before it returns
+    void *cycles = NULL;
+    void *sink = NULL;
+    if (!platform_device_room_taken(MONOLITH_SECTIONS * sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                    &cycles) ||
+        !platform_device_room_taken(MONOLITH_SECTIONS * sizeof(unsigned int), platform_place_g_program_owner, 1, &sink))
     {
+        platform_device_given(cycles, platform_place_g_program_owner);
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -211,12 +212,13 @@ static int monolith_costs(CUfunction entry, unsigned int turns, unsigned int cos
     {
         unsigned long long counted[MONOLITH_SECTIONS] = {0ULL};
         void *arguments[6] = {&left, &right, &turns, &flag, &cycles, &sink};
-        const int ran = (cuLaunchKernel(entry, 1u, 1u, 1u, 1u, 1u, 1u, 0u, NULL, arguments, NULL) == CUDA_SUCCESS) &&
-                        (cuCtxSynchronize() == CUDA_SUCCESS) &&
-                        (cuMemcpyDtoH(counted, cycles, sizeof(counted)) == CUDA_SUCCESS) &&
-                        (cuMemcpyDtoH(last, sink, sizeof(last)) == CUDA_SUCCESS);
+        const int ran = platform_device_library_launched(entry, 1u, 1u, 0u, arguments) && platform_device_waited() &&
+                        platform_device_crossed_out(counted, cycles, sizeof(counted)) &&
+                        platform_device_crossed_out(last, sink, sizeof(last));
         if (ran == 0)
         {
+            platform_device_given(sink, platform_place_g_program_owner);
+            platform_device_given(cycles, platform_place_g_program_owner);
             {
                 EngineNote engine_note;
                 engine_note_begun(&engine_note);
@@ -233,8 +235,8 @@ static int monolith_costs(CUfunction entry, unsigned int turns, unsigned int cos
             s_max[section] = (counted[section] > s_max[section]) ? counted[section] : s_max[section];
         }
     }
-    cuMemFree(cycles);
-    cuMemFree(sink);
+    platform_device_given(sink, platform_place_g_program_owner);
+    platform_device_given(cycles, platform_place_g_program_owner);
 
     // every chain run on the host. First each costed precept from the left word on the right word, which a single and
     // the first chain of a pair run. Then from the right word on the left word, which the second chain of a pair runs
@@ -491,21 +493,18 @@ int program_main(int count_of_words, char **words)
     const unsigned int turns = monolith_count_given(count_of_words, words, 3, 10000L);
     const unsigned int cost_runs = monolith_count_given(count_of_words, words, 4, 8L);
     unsigned char *const image = monolith_file(words[1]);
-    CUdevice device = 0;
-    CUcontext context = NULL;
-    CUmodule module = NULL;
-    CUfunction answers = NULL;
-    CUfunction costs = NULL;
-    CUdeviceptr in = 0u;
-    CUdeviceptr out = 0u;
-    const int opened = (image != NULL) && (cuInit(0u) == CUDA_SUCCESS) && (cuDeviceGet(&device, 0) == CUDA_SUCCESS) &&
-                       (cuDevicePrimaryCtxRetain(&context, device) == CUDA_SUCCESS) &&
-                       (cuCtxSetCurrent(context) == CUDA_SUCCESS) &&
-                       (cuModuleLoadData(&module, image) == CUDA_SUCCESS) &&
-                       (cuModuleGetFunction(&answers, module, "monolith") == CUDA_SUCCESS) &&
-                       (cuModuleGetFunction(&costs, module, "monolith_cost") == CUDA_SUCCESS) &&
-                       (cuMemAlloc(&in, MONOLITH_IN_WORDS * sizeof(unsigned int)) == CUDA_SUCCESS) &&
-                       (cuMemAlloc(&out, MONOLITH_OUT_WORDS * sizeof(unsigned int)) == CUDA_SUCCESS);
+    void *module = NULL;
+    void *answers = NULL;
+    void *costs = NULL;
+    // the words in and out, cells of the pool of the device that the program gives back before it returns
+    void *in = NULL;
+    void *out = NULL;
+    const int opened =
+        (image != NULL) && platform_device_library_loaded(image, &module) &&
+        platform_device_library_kernel(module, "monolith", &answers) &&
+        platform_device_library_kernel(module, "monolith_cost", &costs) &&
+        platform_device_room_taken(MONOLITH_IN_WORDS * sizeof(unsigned int), platform_place_g_program_owner, 1, &in) &&
+        platform_device_room_taken(MONOLITH_OUT_WORDS * sizeof(unsigned int), platform_place_g_program_owner, 1, &out);
     if (opened == 0)
     {
         {
@@ -531,10 +530,9 @@ int program_main(int count_of_words, char **words)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    cuMemFree(in);
-    cuMemFree(out);
-    cuModuleUnload(module);
-    cuDevicePrimaryCtxRelease(device);
+    platform_device_given(out, platform_place_g_program_owner);
+    platform_device_given(in, platform_place_g_program_owner);
+    platform_device_library_unloaded(module);
     platform_cell_released(image, platform_place_g_program_owner);
     return ((costed != 0) && (s_failed == 0u)) ? 0 : 1;
 }

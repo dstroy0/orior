@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds the monolith's cubin with NVIDIA's compiler and runs it on the part (monolith_run.c). The cubin is the vendor's
-# own, the cross-check's reference side: the transpiler emits the same precepts in its own relational assembly, the sass
-# writer turns that into sass and the cubin writer packages it, both the vendor's and ours are disassembled, and the
-# query protocol's order is reworked from the two. The first entry answers every precept for each case against the host;
-# the second times every costed precept, alone and interleaved.
+# Builds the cubin of the monolith with the compiler of NVIDIA and runs it on the part (monolith_run.c).
+#
+# The cubin is the own cubin of the vendor, the reference side of the cross-check. The transpiler emits the same
+# precepts in its own relational assembly. The sass writer turns that into sass, and the cubin writer packages it.
+# A disassembler then reads both cubins, and the order of the query protocol comes again from the two.
+#
+# The first entry answers every precept for each case against the host. The second times every costed precept,
+# alone and interleaved.
 #
 #     src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_run.sh [arch]
 set -u
@@ -36,12 +39,12 @@ esac
 "$CUDA/bin/nvcc" "${HOST_FLAGS[@]}" -cubin -arch="$ARCH" -O3 -o "$OUT/monolith.cubin" \
     "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/monolith.cu" || { echo "  the monolith did not build"; exit 1; }
 
-# the runner is host code that loads the cubin and asks the part for its entries. It is a program of the platform,
-# and links the CUDA driver and the platform
+# the runner is host code that loads the cubin and takes its entries from the platform. It is a program of the
+# platform, and reaches the part through platform_device.h
 source "$TOP/includes/exact_types/exact_types.sh"
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -Wall -I "$CUDA/include" -o "$OUT/monolith_run" "$HERE/monolith_run.c" \
-    "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" -L "$CUDA/lib/x64" -lcuda || {
-    echo "  the runner did not link against the CUDA driver"
+GENCODE=(-gencode "arch=compute_${ARCH#sm_},code=${ARCH}")
+exact_types_device_program "$OUT/monolith_run" "$HERE/monolith_run.c" || {
+    echo "  the runner did not link against the platform of the device"
     exit 1
 }
 
