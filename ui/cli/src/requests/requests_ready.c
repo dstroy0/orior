@@ -199,7 +199,7 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
                           .name = args->parsed->text + args->request->body_file.at, .body = body,
                           .size = &args->sent->body_size, .err_msg = err_msg);
     }
-    // the body's cell is the one it ended in: a line moves as it fills
+    // the body's cell is the cell that it ended in, as a line moves as it fills
     args->sent->body = body->out;
     return made;
 }
