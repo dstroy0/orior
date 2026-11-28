@@ -115,8 +115,6 @@ typedef struct
     const char *root;
     unsigned long long now_ms;
     unsigned long long id;
-    CliRepository *repository_out;
-    CliDrawn *drawn_out;
 } GitLogCtx;
 
 // the first sixteen hexadecimal digits of the id `text` as a number
