@@ -17,8 +17,8 @@ The model rests on hypothesis H4 on the launch. Every block of the grid is resid
 thus lets the others run. H4 is a claim of liveness alone. No theorem here needs it, since each theorem is a claim of
 safety.
 
-The job kernel declares at compile time the blocks that a processor holds, and the grid is the processors times that
-count. `Crossing.Residency` shows that each processor then holds its blocks within its limits.
+The blocks that a processor holds follow from the limits of the architecture and the declared use of the job kernel.
+The grid is the processors times that count. `Crossing.Residency` shows that each processor then holds its blocks.
 
 The theorems:
 

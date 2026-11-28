@@ -27,6 +27,6 @@ MMgr, which the cellblock theory of MMgr proves.
   short. The guard of H3, which holds each block at the start.
 - `Barrier`: the barrier of the grid of a job kernel. A block passes a round only once every block arrives in it.
 - `BarrierWitness`: two blocks through two rounds, and a block that waits for the other.
-- `Residency`: a job kernel declares the blocks of a processor, and the grid takes the processors times that count.
-  Each processor then holds its blocks within its limits, H4 of `Barrier` under H6 on the part.
+- `Residency`: the blocks of a processor follow from its limits and the declared use of a job kernel, on any part.
+  The grid of the processors times that count holds each processor in its limits, H4 of `Barrier` under H6.
 -/
