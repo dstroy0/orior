@@ -1,15 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_form.c: the connection form as the Database pane's rows. Each field is in a cell sized to its characters; the
-// rows are places positioned again as the type changes, the server's fields located for PostgreSQL and MySQL and the
-// file for SQLite, the guard's choice while the connection matters, and the refusal of the last save under the buttons.
-// A save writes the connection into databases.json, a rename through the name it had, and a remove takes it out; the
-// pane's text and keys go to the field that has the keys, or to the ask while the pane asks
+// db_form.c: the connection form as the Database pane's rows. Each field is in a cell with the size of its characters.
+// The rows are places, laid out again as the type changes. The server's fields go for PostgreSQL and MySQL, and the
+// file for SQLite. Also the guard's choice while the connection matters, and the refusal of the last save under the
+// buttons.
+//
+// A save writes the connection into databases.json, and a rename goes through the name that it had. A remove takes it
+// out. The pane's text and keys go to the field that has the keys, or to the ask while the pane asks
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
 
-// the types a connection is of, as databases.json stores them and as the choice reads them; the guards the same; the
-// fields' labels; and the max bytes of a field
+// the types that a connection is of, as databases.json stores them and as the choice reads them. The guards the same.
+// Also the fields' labels, and the max bytes of a field
 static const char *const s_types[CLI_DB_FORM_TYPES] = {"postgres", "mysql", "sqlite"};
 static const char *const s_type_words[CLI_DB_FORM_TYPES] = {"PostgreSQL", "MySQL or MariaDB", "SQLite"};
 static const char *const s_guards[CLI_DB_FORM_GUARDS] = {"confirm", "read-only"};
@@ -234,8 +236,9 @@ EMBED_INLINE void field_copied(const DbFormCtx *args)
                      .capacity = args->size);
 }
 
-// the form saved into databases.json of the tree at `root`, the connection it edits renamed where its name changed,
-// the pane's connections read again with the one saved chosen, and the form closed; a refusal under the buttons
+// the form saved into databases.json of the tree at `root`, with the connection that it edits renamed where its name
+// changed. Then the pane's connections read again with the saved one chosen, and the form closed. A refusal goes under
+// the buttons
 EMBED_INLINE void form_saved(const DbFormCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -291,8 +294,8 @@ EMBED_INLINE void form_saved(const DbFormCtx *args)
                      .root = args->root);
 }
 
-// the connection the form edits taken out of databases.json of the tree at `root`, closed where it is open, and the
-// pane's connections read again; a refusal under the buttons
+// the connection that the form edits, taken out of databases.json of the tree at `root`, and closed where it is open.
+// Then the pane's connections read again. A refusal goes under the buttons
 EMBED_INLINE void form_removed(const DbFormCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;

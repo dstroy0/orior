@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_jobs.c: the tree's jobs at the command line: listed, each about written to the terminal's width and
-// whole anywhere else; displayed, its values and the line each step runs; run here, its steps sharing the terminal, its
-// output streaming as it comes, and reported to the window where a terminal of the window's started this, on a channel
-// of its own under runs; and the tree's tests listed, a Python test as pytest names it, each with its line, or as JSON
+// command_line_jobs.c: the tree's jobs at the command line. The call lists them, each about cut to the terminal's
+// width, and whole anywhere else. It shows one with its values and the line that each step runs. It runs one here, with
+// its steps on the terminal and its output as it comes.
+//
+// Where a terminal of the window's started this, the call reports the run to the window, on a channel of its own under
+// runs. Also the tree's tests listed, a Python test as pytest names it, each with its line, or as JSON
 #include "../comms/interface.h"
 #include "../runs/runner.h"
 #include "../tests/testing.h"
@@ -142,7 +144,7 @@ int cli_jobs_list(const CliCommandLineWordCtx *args)
     pad = (pad < 48ULL) ? pad : 48ULL;
     const unsigned long long width = cli_width();
     const unsigned long long capacity = (width > pad + 2ULL) ? width - (pad + 2ULL) : 0ULL;
-    // written to a terminal, each about is cut to the line; written anywhere else, it is whole
+    // written to a terminal, the call cuts each about to the line. Written anywhere else, it is whole
     const int terminal = cli_output_terminal();
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -395,6 +397,6 @@ int cli_job_run(const CliCommandLineRootCtx *args)
         return CLI_WRONG;
     }
     EMBED_CALL(cli_runner_err_msg_run_number.runs_wait, CliRunnerErrMsgRunNumberCfg, .run_number = run);
-    // the code is cut to the system's exit code
+    // the call cuts the code to the system's exit code
     return (s_run.ended && s_run.has_code) ? (int)s_run.code : CLI_NO_CODE;
 }

@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// python_paths_reading.c: one script's reading stored in a cell taken for the script, each list of it sized to the
-// script's bytes within the max a reading contains, and given back once what it found is read
+// python_paths_reading.c: one script's reading, stored in a cell taken for the script. Each list of it has the size of
+// the script's bytes, within the max that a reading contains. The call gives the cell back once the caller reads what
+// it found
 #include "python_paths_internal.h"
 
-// the expressions and items a reading stores past its script's bytes, the bytes of texts it stores for each byte of its
-// script, past the bytes it stores for any, as a script's names are put again as the paths it joins
+// the expressions and items that a reading stores past its script's bytes. Also the bytes of texts that it stores for
+// each byte of its script, past the bytes that it stores for any. The call puts a script's names again as the paths
+// that it joins
 #define CLI_PY_SLACK 256u
 #define CLI_PY_TEXT_EACH 8ULL
 #define CLI_PY_TEXT_ANY (256ULL << 10u)
@@ -36,7 +38,8 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
         (unsigned int)(((bytes + CLI_PY_SLACK) < CLI_PY_ITEMS) ? (bytes + CLI_PY_SLACK) : CLI_PY_ITEMS);
     const unsigned long long texts = (CLI_PY_TEXT_EACH * bytes) + CLI_PY_TEXT_ANY;
     const unsigned int text_max = (unsigned int)((texts < CLI_PY_TEXT) ? texts : CLI_PY_TEXT);
-    // a logical line is no longer than the script with a space joining each of its lines, and its characters no more
+    // a logical line is no longer than the script with a space that joins each of its lines. Its characters are no more
+    // than that
     const unsigned int line_text = (unsigned int)((2ULL * bytes) + 2ULL);
     const unsigned int characters = line_text;
     const unsigned int lines = (unsigned int)(bytes + 1ULL);

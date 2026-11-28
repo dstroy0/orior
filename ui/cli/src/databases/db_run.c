@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_run.c: a statement run on a connection: confirmed first where it writes every row of what it names, or where it
-// writes on a connection that matters and confirms; then started on the query link, its first page of rows buffered and
-// written, what it did, what the server noted, the transaction's state, the session's zone, the object it shapes, and
-// how long it took
+// db_run.c: a statement run on a connection. The reader confirms it first where it writes every row of what it names.
+// The reader also confirms it where it writes on a connection that matters and confirms. Then it starts on the query
+// link, with its first page of rows buffered and written. Also what it did, what the server noted, the transaction's
+// state, and the session's zone. Last, the object that it shapes, and how long it took
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "db_internal.h"
 #include "sql.h"
 
-// The running of one statement: its connection, the statement, the page of rows requested, where the result goes, its
-// tag and whether it has one, whether the statement gave rows and how many were written, the notices the server gave
-// written as a JSON array, and the transaction's state after it
+// The run of one statement: its connection, the statement, the requested page of rows, and where the result goes. Also
+// its tag and whether it has one, and whether the statement gave rows and how many the call wrote. Then the notices
+// that the server gave, written as a JSON array, and the transaction's state after it
 typedef struct
 {
     CliDbOpen *open;
@@ -125,8 +125,9 @@ typedef struct
     unsigned long long size;
     VerbaLinea *out;
 } DbRunCtx;
-// whether running the statement confirms first, and why, written into `out`: a write that reaches every row of what it
-// names, with their count, on every connection; and any statement that writes on a connection that matters and confirms
+// whether a run of the statement confirms first, and why, written into `out`. That is a write that reaches every row of
+// what it names, with their count, on every connection. Also any statement that writes on a connection that matters and
+// confirms
 EMBED_INLINE int run_queries(const DbRunCtx *args)
 {
     const char *statement = args->statement;
@@ -213,8 +214,8 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     *running = (CliDbRunning){args->open, text, length, args->page, args->out, "", 0, 0, "", {NULL, 0ULL, 0ULL}, ""};
     const unsigned long long started = cli_clock_milliseconds();
     mmgr_line_ch(args->out, '{');
-    // the rows buffered are taken before the query link, as every reader of them takes the two, and retained through
-    // the run
+    // the call takes the buffered rows before the query link, as every reader of them takes the two, and keeps them
+    // through the run
     const int run_result =
         EMBED_CALL(cli_db_failure_context_internal.with_query, CliDbFailureContextCtx, .open = args->open,
                    .work = run_work, .context = running, .failure = args->failure);

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// mysql_rsa.c: RSA encryption with a public key, as RFC 8017 sets it out, with OAEP padding by SHA-1: the password
-// caching_sha2_password takes over a connection that is not encrypted. The numbers are 32-bit words, least first, in
-// capacities of a fixed size, enough for a key of 8192 bits and the products a power of it takes
+// mysql_rsa.c: RSA encryption with a public key, as RFC 8017 sets it out, with OAEP padding by SHA-1. It is how
+// caching_sha2_password sends the password over a connection with no encryption. The numbers are 32-bit words, least
+// first, in capacities of a fixed size. That is enough for a key of 8192 bits and the products that a power of it takes
 #include "../text/base64.h"
 #include "../text/digest.h"
 #include "../text/text.h"
@@ -232,8 +232,8 @@ int cli_big_pow_mod(const CliMysqlOutBigCtx *args)
 #define CLI_RSA_BYTES 1024u
 #define CLI_RSA_DER 8192u
 
-// the DER element at `at` of `size` bytes of `der`: its tag and where its contents start and how long they are, `at`
-// moved past it: 1, or 0 where it runs past the end
+// the DER element at `at` of `size` bytes of `der`: its tag, and where its contents start and how long they are. The
+// call moves `at` past it. 1, or 0 where it runs past the end
 EMBED_INLINE int rsa_element(const MysqlRsaCtx *args)
 {
     unsigned long long *at = args->at_u64s;
@@ -271,8 +271,8 @@ EMBED_INLINE int rsa_element(const MysqlRsaCtx *args)
     return 1;
 }
 
-// the key a PEM contains, as a SubjectPublicKeyInfo or as PKCS #1's RSAPublicKey: its modulus and exponent, and the
-// modulus's length in bytes into `length`: 1, or 0 where it contains none
+// the key that a PEM contains, as a SubjectPublicKeyInfo or as PKCS #1's RSAPublicKey. Its modulus and exponent, and
+// the modulus's length in bytes into `length`. 1, or 0 where it contains none
 EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
 {
     unsigned long long size = args->size;

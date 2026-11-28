@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_object.c: an object checked: how many members it contains against `minProperties` and `maxProperties`; the
-// keys `required` requires; what `dependencies`, `dependentRequired` and `dependentSchemas` require of a key it
-// contains; each key against `propertyNames`; and each member's value against `properties` and `patternProperties`, and
-// where neither gives it, against `additionalProperties`, `false` allowing none and offering the keys near it. A key's
-// own value is checked as a string that is where the key does
+// schema_object.c: an object checked. That is how many members it contains, against `minProperties` and
+// `maxProperties`. Also the keys that `required` requires, and what `dependencies`, `dependentRequired` and
+// `dependentSchemas` require of a key that it contains. Then each key against `propertyNames`.
+//
+// Then each member's value against `properties` and `patternProperties`. Where neither gives it, the call checks it
+// against `additionalProperties`. There `false` allows none, and the finding offers the keys near it. The call checks a
+// key's own value as a string, where the key is
 #include "schema_internal.h"
 
 typedef struct
@@ -157,8 +159,8 @@ EMBED_INLINE void object_dependent(const SchemaObjectCtx *args)
     }
 }
 
-// a member no schema gives the object: a finding offering the keys near it where `additionalProperties` is `false`,
-// and otherwise its value checked against it
+// a member that no schema gives the object. Where `additionalProperties` is `false`, a finding that offers the keys
+// near it. Otherwise its value checked against it
 EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
 {
     CliSchemaCheck *check = args->check;

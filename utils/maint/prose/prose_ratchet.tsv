@@ -715,7 +715,6 @@ ui/cli/src/code/python_paths.c	9
 ui/cli/src/code/python_paths.h	7
 ui/cli/src/code/python_paths_internal.h	25
 ui/cli/src/code/python_paths_parse.c	8
-ui/cli/src/code/python_paths_reading.c	5
 ui/cli/src/code/references.c	17
 ui/cli/src/code/references.h	9
 ui/cli/src/code/review.h	6
@@ -725,7 +724,6 @@ ui/cli/src/code/schema.c	1
 ui/cli/src/code/schema.h	13
 ui/cli/src/code/schema_complete.c	18
 ui/cli/src/code/schema_internal.h	31
-ui/cli/src/code/schema_object.c	5
 ui/cli/src/code/schema_read.c	7
 ui/cli/src/code/schema_store.c	7
 ui/cli/src/code/schema_values.c	6
@@ -764,14 +762,11 @@ ui/cli/src/command_line/command_line_console.c	10
 ui/cli/src/command_line/command_line_files.c	11
 ui/cli/src/command_line/command_line_help.c	7
 ui/cli/src/command_line/command_line_internal.h	26
-ui/cli/src/command_line/command_line_jobs.c	5
 ui/cli/src/command_line/command_line_programs.c	6
 ui/cli/src/command_line/command_line_run.c	11
 ui/cli/src/command_line/commands.c	30
 ui/cli/src/command_line/commands.h	34
 ui/cli/src/command_line/pool.c	9
-ui/cli/src/command_line/pool.h	5
-ui/cli/src/command_line/prompt.c	5
 ui/cli/src/command_line/prompt.h	8
 ui/cli/src/command_line/rings.h	11
 ui/cli/src/command_line/threads.c	2
@@ -792,13 +787,11 @@ ui/cli/src/comms/macro.c	8
 ui/cli/src/comms/macro.h	16
 ui/cli/src/comms/sessions.c	20
 ui/cli/src/comms/sessions.h	25
-ui/cli/src/comms/tls.h	5
 ui/cli/src/comms/transfer.h	17
 ui/cli/src/databases/db.h	28
 ui/cli/src/databases/db_children.c	10
 ui/cli/src/databases/db_config.c	9
 ui/cli/src/databases/db_export.c	12
-ui/cli/src/databases/db_form.c	5
 ui/cli/src/databases/db_grid.c	21
 ui/cli/src/databases/db_grid.h	21
 ui/cli/src/databases/db_internal.h	18
@@ -809,12 +802,9 @@ ui/cli/src/databases/db_pane.h	19
 ui/cli/src/databases/db_pane_internal.h	21
 ui/cli/src/databases/db_pane_tree.c	2
 ui/cli/src/databases/db_results.c	11
-ui/cli/src/databases/db_run.c	5
 ui/cli/src/databases/db_wire.h	1
 ui/cli/src/databases/mysql.h	11
 ui/cli/src/databases/mysql_internal.h	9
-ui/cli/src/databases/mysql_rows.c	5
-ui/cli/src/databases/mysql_rsa.c	5
 ui/cli/src/databases/mysql_sign.c	10
 ui/cli/src/databases/pg.h	9
 ui/cli/src/databases/pg_internal.h	6

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// mysql_rows.c: a MySQL statement sent by COM_QUERY, how it began read from its first packet, its rows read a packet
-// at a time, a binary value written as MySQL writes a binary literal, the results after a procedure's first read past,
-// and a statement running stopped by KILL QUERY on a connection of its own
+// mysql_rows.c: a MySQL statement sent by COM_QUERY, and how it began, read from its first packet. Also its rows read a
+// packet at a time, and a binary value written as MySQL writes a binary literal. Then the results after a procedure's
+// first, read past. Last, a running statement stopped by KILL QUERY on a connection of its own
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "mysql_internal.h"
@@ -103,7 +103,7 @@ EMBED_INLINE void rows_eof(const MysqlRowsCtx *args)
     args->mysql->status = ((size > 3u) ? payload[3] : 0u) | ((size > 4u) ? ((unsigned int)payload[4] << 8u) : 0u);
 }
 
-// a row passed over, as finishing reads it
+// a row passed over, as `cli_mysql_finish` and the KILL QUERY read it
 static int rows_pass(const CliDbRowCfg *args)
 {
     (void)args;
@@ -247,8 +247,8 @@ static int rows_head(const MysqlRowsCtx *args)
     return EMBED_CALL(rows_columns, MysqlRowsCtx, .mysql = mysql, .count = count, .failure = failure);
 }
 
-// COM_QUERY and the statement sent as one payload, in packets of at max 16 MiB, each piece written from the
-// statement where it lies: 1, or 0 with the failure given
+// COM_QUERY and the statement sent as one payload, in packets of at max 16 MiB. The call writes each piece from the
+// statement where it lies. 1, or 0 with the failure given
 EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
 {
     unsigned long long size = args->size;
@@ -299,8 +299,8 @@ int cli_mysql_start(const CliMysqlFailureSqlCfg *args)
            EMBED_CALL(rows_head, MysqlRowsCtx, .mysql = args->mysql_out, .failure = args->failure);
 }
 
-// a value of a binary column written as MySQL writes a binary literal, the first 256 bytes of a long one and its
-// length, into the connection's capacity for hex: where it starts, NULL where the capacity is full
+// a value of a binary column written as MySQL writes a binary literal: the first 256 bytes of a long one, and its
+// length. It goes into the connection's capacity for hex. Where it starts, NULL where the capacity is full
 EMBED_INLINE const char *rows_hex(const MysqlRowsCtx *args)
 {
     unsigned long long *used = args->used;
@@ -329,8 +329,8 @@ EMBED_INLINE const char *rows_hex(const MysqlRowsCtx *args)
     return out.out;
 }
 
-// a row packet's values, each pointing into the packet, a binary value that is not text written in hex, into the
-// connection's row: their count
+// a row packet's values, each one a pointer into the packet, into the connection's row. A binary value that is not text
+// goes in hex. Their count
 EMBED_INLINE unsigned int rows_row(const MysqlRowsCtx *args)
 {
     const unsigned char *const packet = args->mysql->packet;
