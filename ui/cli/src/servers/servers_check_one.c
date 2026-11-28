@@ -1,20 +1,25 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_check_one.c: one file of the tree's check: passed to its server as the disk stores it, the server queried for
-// its diagnostics or, where it refuses to be queried, waited on for them and for any it gives after them, then let go
-// where the check still opens it, its clearing as it closes not passed on. A server given the tree's slices is passed
-// the file a window at a time, each window's slice cut as one walk of the file reaches it (servers_slice.c), and its
-// diagnostics on the window's own lines gathered; the file's, every window's, are passed on once it is let go. The
-// files a server has open for the check and not for the editor are tracked by their URIs; a server is written to about
-// a file only with them open, by the check or by the editor. What the check receives is tracked apart, each file by its
-// key: the file whose first diagnostics wake its checker, the file whose diagnostics it gathers, and the files it let
-// go; its lock is never acquired while a server is written to, as the thread that reads a server takes it
+// servers_check_one.c: one file of the tree's check. The check passes the file to its server as the disk stores it, and
+// queries the server for its diagnostics. Where the server refuses a query, the check waits on it for them, and for any
+// that it gives after them. Then the check lets the file go where it still opens it. It does not pass on the empty
+// diagnostics that the server gives as the file closes.
+//
+// A server that gets the tree's slices gets the file a window at a time. The check cuts each window's slice as one walk
+// of the file reaches it (servers_slice.c). It gathers the diagnostics on the window's own lines. It passes on the
+// file's diagnostics, every window's, once it lets the file go.
+//
+// The check keeps by their URIs the files that a server has open for the check and not for the editor. The check and
+// the editor write to a server about a file only while one of them has the file open. The check keeps what it receives
+// apart, each file by its key. It keeps the file whose first diagnostics wake its checker, the file whose diagnostics
+// it gathers, and the files that it let go. The check never takes its lock while a write to a server goes on, because
+// the thread that reads a server takes it.
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 
-// A file the check gives its server in slices: its checker, path, URI and key, its server and language, where what the
-// check reports goes, whether a window of it was given and whether one could not be, and its diagnostics on every
-// window's own lines, a line, and whether one is written
+// A file that the check gives its server in slices. It holds its checker, path, URI and key, its server and language,
+// and where the reports of the check go. Also whether the check gave a window of it, and whether it could not give one.
+// Last, its diagnostics on every window's own lines, a line, and whether the check wrote one
 typedef struct
 {
     unsigned int checker;
@@ -28,16 +33,16 @@ typedef struct
     PlatformText all;
     int written;
 } CliServersCheckSliced;
-// the max files open for the check and let go by it at once; the max servers that refuse to be queried for a file's
-// diagnostics; and the bytes a sliced file's diagnostics are written in: the server's reader writes the gathered line
-// while the checker copies it, so its cell is one that does not move, and the window's own line grows to its data
+// the max files open for the check, and let go by it, at once. Also the max servers that refuse a query for a file's
+// diagnostics. Last, the bytes that hold a sliced file's diagnostics. The server's reader writes the gathered line
+// while the checker copies it. Thus its cell does not move. The window's own line grows to its data
 #define CLI_SERVERS_CHECK_OPEN_MAX (1u << 16u)
 #define CLI_SERVERS_REFUSED 64u
 #define CLI_SERVERS_GATHERED_CAPACITY (4ULL << 20u)
 
-// A checker's wait: whether it waits, the key of the file it waits on, how often it was woken, and its wake; and
-// whether it gathers that file's diagnostics a window of its slices at a time, and the last its server gave, moved to
-// the file's own lines, a line
+// A checker's wait: whether it waits, the key of the file it waits on, how often a wake came, and its wake. Also
+// whether it gathers that file's diagnostics a window of its slices at a time. Last, the diagnostics that its server
+// last gave, moved to the file's own lines, a line
 typedef struct
 {
     int waiting;
@@ -231,7 +236,8 @@ EMBED_INLINE void check_one_wait(const ServersCheckOneCtx *args)
     }
 }
 
-// whether the server of process `pid` refused to be queried for a file's diagnostics; and it recorded as one that did
+// whether the server of process `pid` refused a query for a file's diagnostics. With `record`, the call adds it to the
+// servers that refuse
 EMBED_INLINE int check_one_reject(const ServersCheckOneCtx *args)
 {
     int refused = 0;
@@ -249,8 +255,8 @@ EMBED_INLINE int check_one_reject(const ServersCheckOneCtx *args)
     return refused;
 }
 
-// the file passed to its server as the disk stores it, `size` bytes of `text`: 1, or 0 where the editor has it open or
-// it could not be given
+// the file passed to its server as the disk stores it, `size` bytes of `text`. 1, or 0 where the editor has it open or
+// the call could not give it
 EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
 {
     const char *path = args->path;
@@ -284,9 +290,9 @@ EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
     return sent;
 }
 
-// the server queried for the file at `path`'s diagnostics, those it gives whole retained and passed on, or for a file
-// it is given in slices moved to the file's own lines and gathered with the window's, or waited on to give them where
-// it refuses to be queried
+// the server queried for the diagnostics of the file at `path`. The call keeps and passes on those that it gives whole.
+// For a file that the server gets in slices, the call moves them to the file's own lines and gathers them with the
+// window's. Where the server refuses a query, the call waits on it to give them
 static void check_one_request(const ServersCheckOneCtx *args)
 {
     const char *path = args->path;
@@ -402,8 +408,9 @@ EMBED_INLINE void check_one_window_save(const ServersCheckOneCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
-// a window of the file given its server as its slice `cut`, the server queried or waited on for its diagnostics, and
-// those on the window's own lines saved: 1 to cut the next, 0 where the editor took the file or it could not be given
+// a window of the file that its server gets as its slice `cut`. The call queries the server or waits on it for its
+// diagnostics, and saves those on the window's own lines. 1 to cut the next, 0 where the editor took the file or the
+// call could not give it
 static int check_one_window(const CliServersWindowCfg *args)
 {
     const CliServersCut *cut = args->cut;
@@ -461,7 +468,8 @@ static int check_one_window(const CliServersWindowCfg *args)
 }
 
 // one file checked by the checker `checker` a window of its slices at a time, its `size` bytes of `text` as the disk
-// stores them, then let go where the check still opens it and its diagnostics, every window's, retained and passed on
+// stores them. Then the call lets it go where the check still opens it. It keeps and passes on its diagnostics, every
+// window's
 EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
 {
     const char *path = args->path;
@@ -481,13 +489,14 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
                         PLATFORM_TIER_TEMPORARY);
     const int made = (gathered_cell != NULL) && (sliced.all.cell != NULL);
     mmgr_line_ch(&sliced.all.line, '[');
-    // the server waited on while the file is sliced, from its first window to its letting go
+// the server stays held while the call slices the file, from its first window until the call lets the file go
     EMBED_CALL(cli_servers_internal.request_begin, CliServersCtx, .server_read = args->one->server);
     const int cut =
         made && EMBED_CALL(cli_servers_path_size_root_err_msg_internal.slices_cut, CliServersPathSizeRootErrMsgCtx,
                            .root = sink->tree, .path = path, .text = text, .size = size, .window = check_one_window,
                            .context = &sliced, .err_msg = &err_msg);
-    // the file let go before its gathering ends: what its server gives as it closes is the clearing let go
+// the call lets the file go before its gather ends. Thus the call drops the empty diagnostics that its server gives as
+// the file closes
     const int ours = EMBED_CALL(cli_servers_uri_internal.check_open, CliServersUriCtx, .uri = uri);
     const int editors =
         !ours && EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = args->one->server, .path = path);
@@ -519,8 +528,8 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     s_wait[args->checker].gathered = mmgr_line_over(NULL, 0u);
 }
 
-// one file checked by the checker `checker`, its `size` bytes of `text` as the disk stores them; NULL where it is not
-// read whole, and the check let go
+// one file checked by the checker `checker`, its `size` bytes of `text` as the disk stores them. Where `text` is NULL,
+// the call could not read it whole, and the check lets it go
 EMBED_INLINE void check_one_run(const ServersCheckOneCtx *args)
 {
     const char *path = args->path;
@@ -574,7 +583,7 @@ EMBED_INLINE void check_one_run(const ServersCheckOneCtx *args)
 
 void cli_servers_check_one(const CliServersPathSinkCtx *args)
 {
-    // the file read where it lies for as long as it is checked
+// the call reads the file where it lies, for as long as the check goes on
     unsigned long long size = 0ULL;
     const unsigned char *const mapped = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->path,
                                                    .size_pointer = &size, .owner = g_cli_servers_owner);
