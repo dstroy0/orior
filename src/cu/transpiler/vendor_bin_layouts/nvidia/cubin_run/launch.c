@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// launch.c: the launch: the host's clock and its turn given up, the launch bounded and timed, the answers read, the
-// container out, and a dry run written
+// launch.c: the launch. It holds the host's clock and its turn given up, and the launch bounded and timed. Also the
+// answers read, the container out, and a dry run written.
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"

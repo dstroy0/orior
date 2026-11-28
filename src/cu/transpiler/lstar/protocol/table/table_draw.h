@@ -1,10 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// table_draw.h: the draws of the table's tools: the 32-bit Mersenne twister of the C++ standard ([rand.predef],
-// mt19937, seeded as its constructor of one value or of a seed sequence seeds it), and a shuffle that takes its
-// draws from it as MSVC's
-// std::shuffle takes them. That shuffle is the one of the toolset that builds the tools. A seed then puts the same
-// order that the tools put with that toolset's library.
+// table_draw.h: the draws of the table's tools. The first is the 32-bit Mersenne twister of the C++ standard
+// ([rand.predef], mt19937). It takes a seed as its constructor of one value or of a seed sequence takes one. The second
+// is a shuffle that takes its draws from it as MSVC's std::shuffle takes them. That shuffle comes from the toolset that
+// builds the tools. A seed then puts the same order that the tools put with that toolset's library.
 //
 // The shuffle takes each place `t` from 1 up, and draws a place from 0 to `t`. The elements at `t` and at the
 // drawn place change places, and nothing moves where the draw is `t`. A draw below `n` takes 32 bits of the

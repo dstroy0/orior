@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// stall.cu: the stall walk: the soonest a result is read, queried of the part link by link
+// stall.cu: the stall walk: the soonest that a read of a result can come, queried of the part link by link
 #include "../../../../../../../includes/platform/platform.h"
 #include "identity_internal.h"
 

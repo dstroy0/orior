@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// klq_identity.cu: the identities a language's questions carry, read off the measuring stick and written to Lstar.klq
+// klq_identity.cu: the identities a language's questions carry, read off the stick and written to Lstar.klq
 //
 //   `orior_klq_identity slice <nvcc listing> <manifest> <stick .cu> <folder> [<ours folder>]`
 //   `orior_klq_identity read <folder> <Lstar.klq> <ruleset>...`
