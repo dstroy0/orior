@@ -1022,7 +1022,6 @@ ui/cli/src/editor/pages.h	36
 ui/cli/src/editor/pages_edit.c	18
 ui/cli/src/editor/pages_internal.h	36
 ui/cli/src/editor/quick.c	5
-ui/cli/src/editor/quick.h	22
 ui/cli/src/editor/view.c	6
 ui/cli/src/editor/view.h	4
 ui/cli/src/editor/view_edits.h	3

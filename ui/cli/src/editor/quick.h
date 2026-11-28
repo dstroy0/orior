@@ -1,12 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// quick.h: the quick open along the top of the window, which reads what is typed by its first character: a file of the
-// tree by default, the files opened last first, and `path:line:column` going to that place; `>` for the menus'
-// commands, the ones run last first; `:` for a line of the open file, as `:line:column`; `@` for what the open file
-// declares; and `#` for what any file of the tree declares. Search Everywhere reads what is typed as all of these at
-// once, CLI_QUICK_EACH of each under its heading: the files, what the tree declares, and the commands. The typed text
-// with its caret, the rows, the row chosen and the rows scrolled off the top are here, the rows in one cell sized to
-// them, each a set of offsets into its text and its marks; the window draws them and passes the input on (quick.c)
+// quick.h: the quick open along the top of the window. It reads the typed text by its first character:
+//
+// - by default, a file of the tree, with the files opened last first. `path:line:column` goes to that place.
+// - `>` for the menus' commands, with the ones run last first.
+// - `:` for a line of the open file, as `:line:column`.
+// - `@` for what the open file declares.
+// - `#` for what any file of the tree declares.
+//
+// Search Everywhere reads the typed text as all of these at once, CLI_QUICK_EACH of each under its heading. They are
+// the files, what the tree declares, and the commands. This file holds the typed text with its caret, the rows, the
+// chosen row and the rows scrolled off the top. The rows are in one cell with their size, each a set of offsets into
+// its text and its marks. The window draws them and passes the input on (quick.c).
 #ifndef QUICK_H
 #define QUICK_H
 #include "../command_line/commands.h"
@@ -24,8 +29,8 @@ typedef struct CliQuickCfg CliQuickCfg;
 #define CLI_QUICK_TREE 4u
 #define CLI_QUICK_EVERYWHERE 5u
 
-// the types of row: a file, a command, a line, a declaration, a heading the keys step past, a sentence that goes
-// nowhere, and the last row while the tree is read, which has the rows asked again
+// the types of row: a file, a command, a line, a declaration, and a heading that the keys step past. Also a sentence
+// that goes nowhere, and the last row while the call reads the tree, which asks for the rows again
 #define CLI_QUICK_ROW_FILE 0u
 #define CLI_QUICK_ROW_COMMAND 1u
 #define CLI_QUICK_ROW_LINE 2u
@@ -39,9 +44,10 @@ typedef struct CliQuickCfg CliQuickCfg;
 #define CLI_QUICK_CHOSE_PATH 1u
 #define CLI_QUICK_CHOSE_COMMAND 2u
 
-// the max rows, the rows of each type Search Everywhere shows, the milliseconds between the rows asked again while
-// the tree is read, the milliseconds two presses of Shift come within to open Search Everywhere, the max bytes typed,
-// the max marks of one row's label and detail together, and the row `at` that is for the row chosen
+// the max rows, and the rows of each type that Search Everywhere shows. Also the milliseconds between the asks for the
+// rows again while the call reads the tree. Also the milliseconds that two presses of Shift come within to open Search
+// Everywhere. Last, the max typed bytes, the max marks of one row's label and detail together, and the row `at` that is
+// for the chosen row
 #define CLI_QUICK_MAX 200u
 #define CLI_QUICK_EACH 8u
 #define CLI_QUICK_AGAIN_MS 250ULL
@@ -50,9 +56,10 @@ typedef struct CliQuickCfg CliQuickCfg;
 #define CLI_QUICK_MARKS 32u
 #define CLI_QUICK_CHOSEN 0xFFFFFFFFu
 
-// A row as the window draws it, copied out of the rows' cell: its type; its label, its detail drawn quieter after it
-// and the keys of a command at the right end, each ended, with its bytes; and the marks of the characters that matched,
-// pairs of a byte offset and bytes, `label_mark_count` pairs into the label and `detail_mark_count` into the detail
+// A row as the window draws it, copied out of the rows' cell. It holds its type, its label, and its detail drawn
+// quieter after it. Also the keys of a command at the right end, each with its end, with its bytes. Last, the marks of
+// the characters that matched: pairs of a byte offset and bytes, `label_mark_count` pairs into the label and
+// `detail_mark_count` into the detail
 typedef struct
 {
     unsigned int type;
@@ -68,9 +75,9 @@ typedef struct
     unsigned int detail_mark_count;
 } CliQuickRow;
 
-// What the box shows: whether it is open; what it reads; the typed text with its bytes and the caret's byte; the
-// sentence the field shows while the text is empty, with its bytes; how many rows; the row chosen; and the rows
-// scrolled off the top, the chosen in sight of the `displayed` rows the box shows
+// What the box shows: whether it is open, what it reads, and the typed text with its bytes and the caret's byte. Also
+// the sentence that the field shows while the text is empty, with its bytes. Then how many rows, and the chosen row.
+// Last, the rows scrolled off the top, with the chosen in sight of the `displayed` rows that the box shows
 typedef struct
 {
     int open;
@@ -85,8 +92,8 @@ typedef struct
     unsigned int scroll;
 } CliQuickView;
 
-// What a choice opens: its type; a file's path from the tree's top and the place in it where `placed`; or a command's
-// word and its keys; each text located until the next choice
+// What a choice opens: its type, and a file's path from the tree's top and the place in it where `placed`. Or a
+// command's word and its keys. Each text stays until the next choice
 typedef struct
 {
     unsigned int type;
@@ -97,32 +104,36 @@ typedef struct
     const char *keys;
 } CliQuickChoice;
 
-// the quick open opened by the command `command`, palette, file, symbol, symbol-tree, line or search-everywhere, for
-// the tree at `root` and the view displayed under `key`, NULL for none, with `length` bytes of `text` typed after what
-// the command reads, `displayed` rows in the box, at `now_ms`: 1, or 0 where the command is none of these. `length`
-// bytes of `text` typed at the caret, a control character and what follows it left out, at `now_ms`. The key `name`:
-// while open Backspace, Delete, Left, Right, Home, End and Mod+V edit the text and move the caret, and while closed the
-// keys of one of the commands above open it as that command does: 1 where the key was taken
+// the quick open opened by the command `command`: palette, file, symbol, symbol-tree, line or search-everywhere. It is
+// for the tree at `root` and the displayed view under `key`, NULL for none. `length` bytes of `text` go after what the
+// command reads, with `displayed` rows in the box, at `now_ms`. 1, or 0 where the command is none of these
 int cli_quick_open(const CliQuickCfg *args);
+// `length` bytes of `text` typed at the caret at `now_ms`. A control character and what follows it stay out
 void cli_quick_type(const CliQuickCfg *args);
+// the key `name`. With the box open, Backspace, Delete, Left, Right, Home, End and Mod+V edit the text and move the
+// caret. With the box closed, the keys of one of the commands above open it as that command does. 1 where the box took
+// the key
 int cli_quick_key(const CliQuickCfg *args);
-// the chosen row moved `by` rows, past a heading the way it moves, back where nothing is past it, and the rows
-// scrolled `scroll_by` rows, the chosen located in sight of the `displayed` rows; the row `at` into `row_out`: 1, or 0
-// past the rows; and what the box shows into `view_out`
+// the chosen row moved `by` rows. Past a heading it moves on the same way, and it goes back where nothing is past it.
+// The rows scroll `scroll_by` rows, with the chosen in sight of the `displayed` rows
 void cli_quick_step(const CliQuickCfg *args);
+// the row `at` into `row_out`. 1, or 0 past the rows
 int cli_quick_row(const CliQuickCfg *args);
+// what the box shows, into `view_out`
 void cli_quick_view(const CliQuickCfg *args);
-// the row `at`, or the chosen where `at` is CLI_QUICK_CHOSEN, chosen: what it opens into `choice_out`, the file or the
-// command put first among the recent, the box closed: 1, or 0 where the row opens nothing, the box open still
+// the row `at`, or the chosen one where `at` is CLI_QUICK_CHOSEN, chosen. What it opens goes into `choice_out`. The
+// file or the command goes first among the recent, and the box closes. 1, or 0 where the row opens nothing, with the
+// box still open
 int cli_quick_choose(const CliQuickCfg *args);
-// at `now_ms`, the rows asked again where the tree was read when they were asked and CLI_QUICK_AGAIN_MS passed, the
-// chosen row located chosen where it is stationary: 1 where they were; and when they are next asked, 0 for never
+// at `now_ms`, the rows asked for again, where the call read the tree when it asked for them and CLI_QUICK_AGAIN_MS
+// passed. The chosen row stays chosen where it does not move. 1 where the call asked again
 int cli_quick_again(const CliQuickCfg *args);
+// when the call next asks for the rows, 0 for never
 unsigned long long cli_quick_deadline_ms(const CliQuickCfg *args);
-// the key `name` at `now_ms` for the double Shift: Shift a second time within CLI_QUICK_SHIFT_MS of the first, no other
-// key between, opens Search Everywhere for `root` and `key` with `displayed` rows: 1 where it opened; and the box
-// closed, its cells released
+// the key `name` at `now_ms` for the double Shift. Shift a second time within CLI_QUICK_SHIFT_MS of the first, with no
+// other key between, opens Search Everywhere for `root` and `key` with `displayed` rows. 1 where it opened
 int cli_quick_shift(const CliQuickCfg *args);
+// the box closed, with its cells released
 void cli_quick_close(const CliQuickCfg *args);
 struct CliQuickCfg
 {
