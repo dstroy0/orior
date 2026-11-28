@@ -189,6 +189,8 @@ def run_folder(root, build_suffix):
 
 # The folders under the top of the tree whose files a suite's build reads, which git's object ids key
 KEYED_TOPS = ("ui", "includes", "src", SUITES.replace("\\", "/"))
+# an include of a source file, by its path from the top of the tree, as a suite writes one to compile a reader whole
+SOURCE_INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+\.(?:c|cc|cpp|cu))"', re.MULTILINE)
 
 
 def tree_ids(root):
@@ -238,7 +240,13 @@ def suite_key(root, suite_dir, keys, command):
     key = hashlib.sha1(shared.encode())
     folder = os.path.relpath(suite_dir, root).replace("\\", "/") + "/"
     named = [path for path in ids if path.startswith(folder) and not path.endswith("/" + GENERATED_RUNNER)]
-    for path in sorted(named) + [SUPPORT.replace("\\", "/"), RUNNER_OPTIONS.replace("\\", "/")]:
+    # a suite that compiles a reader whole, by an include of its source, builds anew as that source changes. The key
+    # holds every header already, but a source outside the suite's folder only where the suite names it
+    included = set()
+    for path in named:
+        with open(os.path.join(root, path), encoding="utf-8", errors="surrogateescape") as handle:
+            included.update(SOURCE_INCLUDE.findall(handle.read()))
+    for path in sorted(named) + sorted(included) + [SUPPORT.replace("\\", "/"), RUNNER_OPTIONS.replace("\\", "/")]:
         key.update(("%s %s\n" % (path, ids.get(path, ""))).encode("utf-8", "surrogateescape"))
     key.update("\0".join(command).encode("utf-8", "surrogateescape"))
     return key.hexdigest()[:16]
