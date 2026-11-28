@@ -30,7 +30,7 @@ from .repository import git_say
 # tool once ran taught the reason, and it generalizes: "scanned none" and "there are none" must
 # never be the same output, for any root and not only a closed one.
 #
-# PRINT THE ROOTS IT WAS CONFIGURED WITH, and this line is the important one. One repository
+# PRINT THE ROOTS IT WAS CONFIGURED WITH, and this is the line that matters max. One repository
 # declares roots = ["README.md", "test"] for both its prose gate and its commit hook. Its sixty
 # translation units and its CMakeLists.txt are outside that declared scope, and they stay outside it
 # after every repair this tool has had. A run reporting "0 findings" over two configured roots reads

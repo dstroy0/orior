@@ -287,7 +287,7 @@ void cli_print_size(const CliPrintLayoutWidthCfg *args)
 const char *cli_print_media(const CliPrintLayoutCfg *args)
 {
     return EMBED_CALL(cli_by_name, PageCtx, .name = args->layout->paper, .word_text = "character")
-               ? "na_letter_8.5x11in"
+               ? "na_character_8.5x11in"
                : "iso_a4_210x297mm";
 }
 

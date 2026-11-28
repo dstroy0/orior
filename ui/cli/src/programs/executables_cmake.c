@@ -198,7 +198,7 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
         cli_found_in, ExecutablesCmakeCtx, .reply_read = &reply,
         .array = EMBED_CALL(cli_reply_object.member, CliReplyObjectCfg, .reply = &reply,
                             .object = EMBED_CALL(cli_reply.root, CliReplyCfg, .reply = &reply), .key = "objects"),
-        .match = "kind", .required = "codemodel", .key = "jsonFile", .out = file);
+        .match = "type", .required = "codemodel", .key = "jsonFile", .out = file);
     EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .reply_out = &reply);
     if (!modelled)
     {

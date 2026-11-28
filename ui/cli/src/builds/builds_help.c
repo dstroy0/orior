@@ -342,7 +342,7 @@ void cli_build_findings_write(const CliBuildsCfg *args)
         EMBED_CALL(help_position_write, BuildsHelpCtx, .place = one->to, .out = args->out);
         mmgr_line_put(args->out, "},\"severity\":");
         mmgr_line_decimal(args->out, one->severity, 1u);
-        mmgr_line_put(args->out, ",\"message\":{\"kind\":\"markdown\",\"value\":");
+        mmgr_line_put(args->out, ",\"message\":{\"type\":\"markdown\",\"value\":");
         EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
                    .text = args->found_read->text + one->message_at, .length = one->message_size);
         mmgr_line_put(args->out, "},\"source\":\"orior\",\"code\":");

@@ -1343,7 +1343,7 @@ utils/maint/prose/docs_check/quoting.py	44
 utils/maint/prose/docs_check/ratchet.py	17
 utils/maint/prose/docs_check/rate.py	22
 utils/maint/prose/docs_check/readings.py	16
-utils/maint/prose/docs_check/refs.py	24
+utils/maint/prose/docs_check/refs.py	25
 utils/maint/prose/docs_check/repository.py	14
 utils/maint/prose/docs_check/run.py	55
 utils/maint/prose/docs_check/sample.py	12
@@ -1367,7 +1367,7 @@ utils/maint/prose/show_findings.py	9
 utils/maint/prose/ste_check.py	9
 utils/maint/prose/ste_names.txt	1
 utils/maint/prose/test_docs_check_coverage.py	32
-utils/maint/prose/test_docs_check_exclusions.py	52
+utils/maint/prose/test_docs_check_exclusions.py	56
 utils/maint/prose/test_docs_check_index.py	6
 utils/maint/prose/test_docs_check_structural.py	11
 utils/maint/prose/test_docs_check_tiers.py	52

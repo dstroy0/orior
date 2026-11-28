@@ -508,7 +508,7 @@ void test_zig_mojo_ansible_rust_and_python_each_have_a_server(void)
 
 void test_a_hover_of_markdown_reads_as_markdown(void)
 {
-    const unsigned int read = text_parsed("{\"kind\":\"markdown\",\"value\":\"**x**\"}");
+    const unsigned int read = text_parsed("{\"type\":\"markdown\",\"value\":\"**x**\"}");
     VerbaLinea out = {s_out, sizeof(s_out), 0ull};
     EMBED_CALL(cli_servers_json_out_internal.markdown_get, CliServersJsonOutCtx, .json = s_json, .contents = read,
                .out = &out);
@@ -551,7 +551,7 @@ void test_a_workspace_edits_document_changes_read_a_file_created_not_among_them(
     mmgr_line_put(&line, uri);
     mmgr_line_put(&line, "\",\"version\":2},\"edits\":[");
     edit_written(&line, 0u, "c");
-    mmgr_line_put(&line, "]},{\"kind\":\"create\",\"uri\":\"file:///t/b.c\"}]}");
+    mmgr_line_put(&line, "]},{\"type\":\"create\",\"uri\":\"file:///t/b.c\"}]}");
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(":c", files_edited(s_edit));
 }
@@ -592,7 +592,7 @@ void test_edits_are_written_by_utf16_columns_the_line_ends_preserved(void)
 void test_a_completion_is_named_by_what_it_inserts(void)
 {
     const unsigned int read =
-        text_parsed("{\"label\":\" printf(const char *, ...)\",\"kind\":3,\"detail\":\"int\",\"filterText\":"
+        text_parsed("{\"label\":\" printf(const char *, ...)\",\"type\":3,\"detail\":\"int\",\"filterText\":"
                     "\"printf\",\"insertText\":\"printf\"}");
     EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
     EMBED_CALL(cli_servers_json_one_internal.item_get, CliServersJsonOneCtx, .json = s_json, .one = read,

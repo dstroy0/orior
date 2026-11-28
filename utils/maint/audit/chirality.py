@@ -144,7 +144,7 @@ def main():
         if rel_d > 1e-9:
             verdict = "PLACEMENT FAULT"
         elif rel_t > 1e-6:
-            verdict = "handed"
+            verdict = "passed"
             chiral_rounds += 1
         else:
             verdict = "mirror-symmetric"

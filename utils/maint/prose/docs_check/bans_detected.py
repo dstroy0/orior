@@ -116,7 +116,7 @@ DETECTED = (
     r"\ba claim that something here is new\b",
     r"\bnew, first,? or absent\b",
     # A repository given the power to settle things, then denied it.
-    r"\bcannot settle that kind of claim\b",
+    r"\bcannot settle that type of claim\b",
     r"\bfrom inside itself\b",
     # Position located in for the relation. A reference is attached to a claim or it is
     # missing.

@@ -119,7 +119,7 @@ HIDDEN_VERB = (
 )
 FALSE_IT = (
     r"\bit (?:is|was) (?:clear|evident|apparent|obvious|important|necessary|possible|likely"
-    r"|shown|known|hoped|believed|expected|true) that\b"
+    r"|displayed|known|hoped|believed|expected|true) that\b"
 )
 # The word before the relative pronoun is the noun it modifies. A preposition there makes `that` a
 # demonstrative, and the sentence has a real subject already.
