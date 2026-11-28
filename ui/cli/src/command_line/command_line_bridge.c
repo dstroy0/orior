@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_bridge.c: the bridge at the command line: its keys listed, each with how many pairs it has and how many
-// of them are open and closed, those that contain a word where one is given; and one key displayed whole, its pairs
-// with their verdicts and notes, the name each .klm gives it, and each ruleset's entries of it, every line with the
-// file and line it is read from
+// command_line_bridge.c: the bridge at the command line. That is its keys listed, each with how many pairs it has and
+// how many of them are open and closed. Where the reader gives a word, the list holds only the keys that contain it.
+// Also one key displayed whole: its pairs with their verdicts and notes, the name that each .klm gives it, and each
+// ruleset's entries of it. Every line has the file and line that the call reads it from
 #include "../editor/bridge.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "command_line_internal.h"
 #include "pool.h"
 
-// The command's work state, a cell taken as it starts and given back as it ends: the bridge's tree, in a cell of its
-// own, and a line printed
+// The command's work state, a cell taken as it starts and given back as it ends. It holds the bridge's tree, in a cell
+// of its own, and a printed line
 typedef struct
 {
     CliJson json;

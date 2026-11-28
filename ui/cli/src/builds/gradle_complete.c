@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gradle_complete.c: what completes the word before the cursor in a Gradle script: after a catalog's accessor, its
-// libraries' aliases and its versions', plugins' and bundles' under their sections; and at the head of a statement,
-// what the block it is in takes, a settings script's own words or a build script's at the top, and in
-// `dependencies` the configurations, what the block calls beside them, and those the script declares. Nothing completes
-// in a string or a comment
+// gradle_complete.c: what completes the word before the cursor in a Gradle script. After a catalog's accessor, it is
+// its libraries' aliases, and its versions', plugins' and bundles' under their sections. At the head of a statement, it
+// is what the block it is in takes. That is a settings script's own words, or a build script's at the top. In
+// `dependencies`, it is the configurations, what the block calls beside them, and those that the script declares.
+// Nothing completes in a string or a comment
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
@@ -69,7 +69,7 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
     {
         return;
     }
-    // the catalog read where it lies, mapped while its aliases are read and let go after
+    // the catalog read where it lies, mapped while the call reads its aliases, and let go after
     unsigned long long read = 0ULL;
     const unsigned char *const catalog =
         EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = s_catalogs.path[chosen], .size_pointer = &read,
@@ -164,7 +164,7 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
     {
         return;
     }
-    // the bytes before the cursor classed in a cell of their own, given back once the last of them is read
+    // the bytes before the cursor, classed in a cell of their own, given back once the call reads the last of them
     unsigned char *const before = g_platform_guard->temporary_buf_alloc(args->at + 1ULL, g_cli_gradle_owner);
     if (before == NULL)
     {
@@ -230,7 +230,8 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
                    .words = g_cli_gradle_configurations, .count = 30u, .type = "function", .detail = "configuration");
         EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
                    .words = g_cli_gradle_helpers, .count = 12u, .type = "function", .detail = "dependencies");
-        // the script's lines a cell of their count, each line's start, given back once the declared are read
+        // the script's lines: a cell of their count with each line's start, given back once the call reads the declared
+        // ones
         unsigned long long count =
             1ULL + EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = text, .size = size, .byte = '\n');
         count = (count < CLI_GRADLE_LINES) ? count : CLI_GRADLE_LINES;

@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// catalog_jobs.c: the driver's jobs, the runners, the page builders, the stage scripts and their pipelines, the test
-// suites, and the whole catalog read in the order the engine's own steps run
+// catalog_jobs.c: the driver's jobs, the runners, the page builders, the stage scripts and their pipelines, and the
+// test suites. Also the whole catalog, read in the order that the engine's own steps run
 #include "../text/text.h"
 #include "catalog_internal.h"
 #include "pool.h"
 
-// A reading's lists, a cell taken with the lock and given back with it: the runs, parts and paths listed, the
-// subjects, the folders within them and their files, and the folders of each depth collected, each list in a cell of
-// its own sized to what it contains
+// A reading's lists, in a cell taken with the lock and given back with it. That is the runs, parts and paths listed,
+// the subjects, and the folders within them and their files. Also the folders of each depth collected. Each list is in
+// a cell of its own with the size of what it contains
 typedef struct
 {
     CliPaths runs;
@@ -404,7 +404,7 @@ EMBED_INLINE void cli_stage_script(const CatalogJobsCtx *args)
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
 }
 
-// Each subject's stage scripts, one job a script, and one pipeline a subject that runs its stages in order and stops
+// Each subject's stage scripts, one job a script. Also one pipeline a subject, which runs its stages in order and stops
 // at the first that fails
 EMBED_INLINE void cli_stages(const CatalogJobsCtx *args)
 {
@@ -499,7 +499,7 @@ static unsigned int cli_collect(const CatalogJobsCtx *args)
     {
         return count;
     }
-    // the folders read before going down, so a deeper read takes another work state
+    // the folders read before the walk goes down. Thus a deeper read takes another work state
     EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = args->under, .folders = 1,
                .filter = NULL, .entries = &s_jobs->dirs[args->depth]);
     for (unsigned int at = 0u; at < s_jobs->dirs[args->depth].count; at += 1u)

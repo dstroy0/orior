@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_toolchains.c: `imp file toolchains`: with no words, every toolchain as impero finds it, a group
-// at a time, with its version where it reports one, and whether impero itself is on the PATH. `install` opens a
-// tool's install page, or runs the line its makers give to install it by, in this terminal; `add-path` puts the folder
-// its program was found in, or orior's own, on the reader's PATH; `use` has imp run a tool from a folder and
-// `forget` drops that folder; `add` and `add-group` add a toolchain or a group of the reader's, and `remove` and
-// `remove-group` take one out again
+// command_line_toolchains.c: `imp file toolchains`. With no words, it lists every toolchain as impero finds it, a group
+// at a time, with its version where it reports one. It also says whether impero itself is on the PATH.
+//
+// The word `install` opens a tool's install page, or runs in this terminal the line that its makers give to install it.
+// The word `add-path` puts on the reader's PATH the folder that has its program, or orior's own. The word `use` has imp
+// run a tool from a folder, and `forget` drops that folder. The words `add` and `add-group` add a toolchain or a group
+// of the reader's, and `remove` and `remove-group` take one out again
 #include "../runs/runner.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -13,7 +14,7 @@
 #include "command_line_internal.h"
 #include "pool.h"
 
-// the toolchains found, read as a tree sized to them while they are listed
+// the found toolchains, read as a tree with their size while the call lists them
 static CliJson s_json;
 
 // the max bytes of a line of the listing or a tool's setup line, and of the toolchains found as JSON

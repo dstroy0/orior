@@ -8,8 +8,10 @@
 #include "../text/json_tree.h"
 #include "../text/text.h"
 
+// the bytes that a file's text takes once read as UTF-8
 #define CLI_PURPOSE_TEXT ((CLI_PURPOSE_READ * 3u) + 1u)
-// One reader of the tree's files: the files it reads, from `from` to `to`, and the capacity a file's text is read into
+// One reader of the tree's files: the files that it reads, from `from` to `to`, and the capacity that it reads a file's
+// text into
 typedef struct
 {
     unsigned int from;
@@ -17,7 +19,7 @@ typedef struct
     char text[CLI_PURPOSE_TEXT];
     CliThread thread;
 } CliPurposePart;
-// the max threads the tree's files are read on, and the bytes a file's text takes once read as UTF-8
+// the max threads that read the tree's files
 #define CLI_PURPOSE_THREADS 16u
 
 typedef struct
@@ -43,8 +45,8 @@ EMBED_INLINE int cli_joins(const PurposeCtx *args)
     return EMBED_CALL(cli_files_character_internal.hit_wordy, CliFilesLetterCtx, .character = character);
 }
 
-// whether the span of `length` bytes at `at` of `size` bytes of `within` is a whole word: no character, number, `_` or
-// `-` before it, and no character, number or `_` after it
+// whether the span of `length` bytes at `at` of `size` bytes of `within` is a whole word. No character, number, `_` or
+// `-` is before it, and no character, number or `_` is after it
 EMBED_INLINE int cli_word(const PurposeCtx *args)
 {
     unsigned long long at = args->at;
@@ -78,7 +80,7 @@ EMBED_INLINE int cli_word(const PurposeCtx *args)
     return 1;
 }
 
-// whether `name` is a whole word in `size` bytes of `within`, its matches read without overlapping
+// whether `name` is a whole word in `size` bytes of `within`, with no two matches over the same bytes
 EMBED_INLINE int cli_name_in(const PurposeCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// prints.h: the print statements a change added: each line the tree's change against its last commit puts in, a file
-// new to git whole, that prints in its file's language as a print for a task does, such as Python's print(),
-// JavaScript's console.log(), Rust's dbg! and println!, C's printf, Go's fmt.Println, Java's System.out.println and
-// Ruby's puts. Each is named by its file, its line in the file as it is, and its text, for the reader to see before
-// a commit and take out in one step (prints.c)
+// prints.h: the print statements that a change added. That is each line that the tree's change against its last commit
+// puts in, with a file new to git taken whole. The line prints in its file's language as a print for a task does.
+// Examples are Python's print(), JavaScript's console.log(), Rust's dbg! and println!, C's printf, Go's fmt.Println,
+// Java's System.out.println and Ruby's puts. Each has its file, its line in the file as it is, and its text. The reader
+// sees them before a commit, and takes them out in one step (prints.c)
 #ifndef PRINTS_H
 #define PRINTS_H
 #include "../command_line/cli_internal.h"
@@ -14,9 +14,7 @@ typedef struct CliPrintsOutCfg CliPrintsOutCfg;
 typedef struct CliPrintsCfg CliPrintsCfg;
 typedef struct CliPrintsPathCfg CliPrintsPathCfg;
 
-// whether `length` bytes of `text`, a line of the file at `path`, print as a print for a task does; and the prints the
-// change of the tree `root` against its last commit added, by path and then line, each once, written as
-// `[{"path", "line", "text"}]`, the line counted from 0
+// whether `length` bytes of `text`, a line of the file at `path`, print as a print for a task does
 int cli_prints_line(const CliPrintsPathCfg *args);
 struct CliPrintsOutCfg
 {

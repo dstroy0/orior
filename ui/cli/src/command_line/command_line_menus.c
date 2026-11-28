@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_menus.c: a menu at the command line: its commands, each marked where it acts in the window, and the
-// jobs of a menu of jobs, or their subjects where it splits them; and a job of a menu of jobs, named after its subject
-// where the menu splits them, displayed as the window shows it on choosing
+// command_line_menus.c: a menu at the command line. That is its commands, each marked where it acts in the window. Also
+// the jobs of a menu of jobs, or their subjects where it splits them. Then a job of a menu of jobs, named after its
+// subject where the menu splits them. It shows as the window shows it when the reader chooses it
 #include "../text/text.h"
 #include "command_line_internal.h"
 #include "commands.h"
@@ -56,7 +56,7 @@ EMBED_INLINE void menus_subjects(const CommandLineMenusCtx *args)
     }
 }
 
-// the depth of the tree of commands a menu's chains are written to at max
+// the max depth of the tree of commands that a menu's chains go to
 #define CLI_MENU_CHAIN_DEPTH 8u
 
 typedef struct
@@ -66,8 +66,8 @@ typedef struct
     unsigned int count;
     unsigned int depth;
 } CommandLineChainsCtx;
-// each of `count` rows written as `imp <words> <command> <args>`, marked where it acts in the window, a row with
-// rows under it written by its rows in its place, its command added to the words
+// each of `count` rows, written as `imp <words> <command> <args>`, and marked where it acts in the window. A row with
+// rows under it goes as its rows in its place, with its command added to the words
 static void menus_chains(const CommandLineChainsCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)

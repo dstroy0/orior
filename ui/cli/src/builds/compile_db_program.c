@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compile_db_program.c: the program a CMake or Meson build impero configured makes from a source, read from CMake's
-// file API reply and from Meson's intro-targets.json, each file mapped and walked by key in one pass
+// compile_db_program.c: the program that a CMake or Meson build that impero configured makes from a source. The call
+// reads it from CMake's file API reply and from Meson's intro-targets.json, with each file mapped and walked by key in
+// one pass
 #include "../text/text.h"
 #include "compile_db_internal.h"
 
@@ -107,8 +108,8 @@ EMBED_INLINE void cli_copy(const CompileDbProgramCtx *args)
     mmgr_line_finish(&line);
 }
 
-// the reply file a member `jsonFile` of the object at `node` of `reply` names, in the reply folder `folder`, opened
-// and mapped into `file`: 1, or 0 where the member names none or the file cannot be read
+// the reply file that a member `jsonFile` of the object at `node` of `reply` names, in the reply folder `folder`. The
+// call opens and maps it into `file`. 1, or 0 where the member names none or the call cannot read the file
 EMBED_INLINE int cli_reply_file_read(const CompileDbProgramCtx *args)
 {
     const CliReply *reply = args->reply;
@@ -329,7 +330,7 @@ EMBED_INLINE void cli_cmake_programs(const CompileDbProgramCtx *args)
                                     .key = "build"),
                    .out = build, .capacity = sizeof(build)))
     {
-        // the configuration the build's folder is named for, or the first
+        // the configuration that gives the build's folder its name, or the first
         const char *named = build;
         const unsigned long long named_end =
             EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = build,

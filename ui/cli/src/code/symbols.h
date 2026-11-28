@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols.h: what the files of a tree declare, for Go to Symbol in the tree and Search Everywhere: each file read off
-// the leaves of the grammar of the plugin its extension opens it as (symbols_read.c). The filesystem is the tree's
-// trunk and its files are its branches, each stored under its closest parent with its declarations and its stamp. It is
-// listed and walked one time as it opens, on a thread of its own, and a search requested meanwhile answers from what is
-// walked so far and reports so. Each change after that joins, leaves or walks the one branch it names (symbols.c)
+// symbols.h: what the files of a tree declare, for Go to Symbol in the tree and Search Everywhere. The call reads each
+// file off the leaves of the grammar of the plugin that its extension opens it as (symbols_read.c). The filesystem is
+// the tree's trunk and its files are its branches, each stored under its closest parent with its declarations and its
+// stamp. The call lists and walks it one time as it opens, on a thread of its own. A search requested meanwhile answers
+// from what the walk reached so far, and reports so. Each change after that joins, leaves or walks the one branch that
+// it names (symbols.c)
 #ifndef SYMBOLS_H
 #define SYMBOLS_H
 #include "../command_line/callback_cfg.h"
