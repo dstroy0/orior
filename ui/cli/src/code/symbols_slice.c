@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_slice.c: the slice of the tree clangd is given for lines of a branch: a walk of the branch to its first line,
-// the bytes and leaves of each branch it reaches in the walk's cells until the slice is written, then the names the
-// lines hold followed to what the walk met that defines them, and the names those hold, each written as the lines it
-// is on with the branch and line it came from. A name, a bracket, a region's bracket and a statement's end are
-// known by the roles its grammar's tokens name, and a bracket left open is closed by the text of the one that closes it
-// in its branch
+// symbols_slice.c: the slice of the tree that clangd gets for lines of a branch. The call walks the branch to its first
+// line. It keeps the bytes and leaves of each branch that the walk reaches in the walk's cells until it writes the
+// slice. Then it follows the names that the lines hold to what the walk met that defines them, and the names that those
+// hold. It writes each as the lines it is on, with the branch and line it came from.
+//
+// The roles that its grammar's tokens name give a name, a bracket, a region's bracket and a statement's end. The text
+// of the bracket that closes an open bracket in its branch closes it in the slice.
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
@@ -18,16 +19,17 @@ typedef struct
     const char *text;
     unsigned long long length;
 } CliSliceName;
-// One run of a branch's leaves written as the lines they are on: the branch, a place among those the walk read
-// whole, and its first leaf and the leaf after its last
+// One run of a branch's leaves, written as the lines they are on. It holds the branch, a place among those that the
+// walk read whole, and its first leaf and the leaf after its last
 typedef struct
 {
     unsigned int branch;
     unsigned int first;
     unsigned int end;
 } CliSlicePart;
-// A slice being cut: the walk, the branch its lines are in among those the walk read whole, the names followed and
-// the lines' own parts, in one cell, and for each thing the walk met whether the slice writes it, in a cell of its own
+// A slice in its cut: the walk, and the branch that its lines are in, among those that the walk read whole. Also the
+// followed names and the lines' own parts, in one cell. Last, for each thing that the walk met, whether the slice
+// writes it, in a cell of its own
 typedef struct
 {
     CliEffect *effect;
@@ -40,18 +42,18 @@ typedef struct
     unsigned int part_capacity;
     unsigned char *written;
 } CliSlice;
-// the max lines an opener's head runs across to the bracket that opens its region, the max openers read, and the
-// max brackets the slice closes after its lines
+// the max lines that an opener's head runs across to the bracket that opens its region, and the max openers read. Also
+// the max brackets that the slice closes after its lines
 #define CLI_SLICE_HEAD_LINES 64u
 #define CLI_SLICE_OPENERS 64u
 #define CLI_SLICE_OPEN 256u
-// the max walks one slice is cut in, and the bytes of the names a walk carries to the next
+// the max walks that one slice takes, and the bytes of the names that a walk carries to the next
 #define CLI_SLICE_ROUNDS 4u
 #define CLI_SLICE_CARRIED_BYTES (256ULL << 10u)
 
-// The names each sifted walk of one slice sifts for: their texts and lengths, how many and the max; the texts of those
-// carried from a walk before, and how many bytes are used of the max; the walks left after this one, and whether
-// this walk carried a name it did not sift for, so another walks again
+// The names that each sifted walk of one slice sifts for: their texts and lengths, how many, and the max. Also the
+// texts of those carried from a walk before, and how many bytes of the max are in use. Last, the walks left after this
+// one, and whether this walk carried a name it did not sift for. Then another walk runs
 typedef struct
 {
     const char **name;
@@ -163,8 +165,8 @@ EMBED_INLINE void cli_slice_name_append(const SymbolsSliceCtx *args)
     args->slice->names += 1u;
 }
 
-// the names the leaves from `first` to before `end` of the branch at `branch` hold put among those followed: each leaf
-// its grammar names a name or a type, but one that declares
+// the names that the leaves from `first` to before `end` of the branch at `branch` hold, put among those followed. Each
+// is a leaf that its grammar names a name or a type, but not one that declares
 EMBED_INLINE void cli_slice_names_get(const SymbolsSliceCtx *args)
 {
     const CliLeafRead *const read =
@@ -203,9 +205,9 @@ EMBED_INLINE void cli_slice_part_append(const SymbolsSliceCtx *args)
     args->slice->parts += 1u;
 }
 
-// the leaf after the last of the statement whose first leaf is `first`: its end, as its grammar names it, at the depth
-// it starts at, or for a function, `function` 1, whose head a body follows, the bracket that closes the body's region,
-// `*defined` 1 then; a directive's line at that depth ends a statement that runs into it
+// the leaf after the last of the statement whose first leaf is `first`. It is its end, as its grammar names it, at the
+// depth it starts at. For a function, `function` 1, whose head a body follows, it is the bracket that closes the body's
+// region, with `*defined` 1 then. A directive's line at that depth ends a statement that runs into it
 EMBED_INLINE unsigned int cli_slice_statement(const SymbolsSliceCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -280,8 +282,8 @@ EMBED_INLINE int cli_slice_ends(const SymbolsSliceCtx *args)
            EMBED_CALL(cli_slice_directive_line, SymbolsSliceCtx, .read = read, .line = read->leaf[leaf].line);
 }
 
-// the lines `*first` to `*last` widened to whole statements, CLI_SLICE_HEAD_LINES lines at max each way: the first
-// back to the line after one that ends a statement, the last on to one that ends one
+// the lines `*first` to `*last`, widened to whole statements, CLI_SLICE_HEAD_LINES lines at max each way. The first
+// goes back to the line after one that ends a statement, and the last goes on to one that ends one
 EMBED_INLINE void cli_slice_widened(const SymbolsSliceCtx *args)
 {
     unsigned int *first = args->first_pointer;
@@ -313,8 +315,8 @@ EMBED_INLINE void cli_slice_widened(const SymbolsSliceCtx *args)
     }
 }
 
-// the leaf after the bracket that opens the region the line `line` opens: the first region's opening at the depth the
-// line starts at within CLI_SLICE_HEAD_LINES lines, else the line's end
+// the leaf after the bracket that opens the region that the line `line` opens. It is the first region's opening at the
+// depth that the line starts at, within CLI_SLICE_HEAD_LINES lines. Else it is the line's end
 EMBED_INLINE unsigned int cli_slice_head(const SymbolsSliceCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -354,9 +356,9 @@ EMBED_INLINE void cli_slice_pick(const SymbolsSliceCtx *args)
                .end = one->end);
 }
 
-// what the walk met that defines the name `name`: the define in effect where a macro is in effect under it, else the
-// last declaration of it the walk met in an active region that no body follows, else the last whose body follows it,
-// with the body
+// what the walk met that defines the name `name`. It is the define in effect where a macro is in effect under it. Else
+// it is the last declaration of it that the walk met in an active region with no body after it. Else it is the last one
+// whose body follows it, with the body
 EMBED_INLINE void cli_slice_follow(const SymbolsSliceCtx *args)
 {
     CliSliceName name = args->name;
@@ -405,9 +407,10 @@ EMBED_INLINE void cli_slice_follow(const SymbolsSliceCtx *args)
     }
 }
 
-// the locals declared from the leaf `from` to before the leaf `view` the slice's names name, each a statement whose
-// line holds a leaf its grammar names a local, at the depth of the regions the openers' heads `head_first` to
-// `head_end`, `heads` of them, open above it, put among the lines' own parts with the names they hold followed
+// the locals declared from the leaf `from` to before the leaf `view`, which the slice's names name. Each is a statement
+// whose line holds a leaf that its grammar names a local. It is at the depth of the regions that the openers' heads
+// `head_first` to `head_end`, `heads` of them, open above it. The call puts them among the lines' own parts, and
+// follows the names they hold
 EMBED_INLINE void cli_slice_locals(const SymbolsSliceCtx *args)
 {
     const CliLeafRead *const read =
@@ -479,8 +482,8 @@ EMBED_INLINE void cli_slice_locals(const SymbolsSliceCtx *args)
     }
 }
 
-// the lines the leaves from `first` to before `end` of the branch at `branch` are on passed to `each`, each with the
-// branch and line it came from, the blanks and comments at its end left off
+// the lines that the leaves from `first` to before `end` of the branch at `branch` are on, passed to `each`. Each goes
+// with the branch and line it came from, without the blanks and comments at its end
 EMBED_INLINE void cli_slice_lines_dispatch(const SymbolsSliceCtx *args)
 {
     unsigned int end = args->end;
@@ -538,9 +541,10 @@ EMBED_INLINE unsigned int cli_slice_closer(const SymbolsSliceCtx *args)
     return args->read->count;
 }
 
-// the slice passed to `each` a line at a time: each include of no file of the tree and each thing it writes the walk
-// met, in the order the walk met them, then the lines' own parts, then a line closing each bracket they leave open,
-// innermost first, from no branch, each the text of the bracket that closes it in its branch
+// the slice passed to `each` a line at a time. First comes each include of no file of the tree. Then comes each thing
+// that it writes of what the walk met, in the order that the walk met them. Then come the lines' own parts. Last comes
+// a line that closes each bracket they leave open, innermost first, from no branch. Each is the text of the bracket
+// that closes it in its branch
 EMBED_INLINE void cli_slice_dispatch(const SymbolsSliceCtx *args)
 {
     const CliEffect *const effect = args->slice_read->effect;
@@ -594,15 +598,16 @@ EMBED_INLINE void cli_slice_dispatch(const SymbolsSliceCtx *args)
     }
 }
 
-// The slice written as JSON: where it is written, and whether a line is written yet
+// The slice written as JSON: where it goes, and whether a line is in it yet
 typedef struct
 {
     VerbaLinea *out;
     int any;
 } CliSliceJson;
 
-// the first leaf of the line `line` of `read`, or where the line begins with brackets that close regions the first past
-// them and the blanks about them: the head of the region a line that closes one region and opens another opens
+// the first leaf of the line `line` of `read`. Where the line begins with brackets that close regions, it is the first
+// leaf past them and the blanks about them. A line that closes one region and opens another gives the head of the
+// region that it opens
 EMBED_INLINE unsigned int cli_slice_head_first(const SymbolsSliceCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -621,9 +626,9 @@ EMBED_INLINE unsigned int cli_slice_head_first(const SymbolsSliceCtx *args)
     return closed ? leaf : first;
 }
 
-// the slice of the lines `first` to `last` of the branch at `path` cut from the walk `effect` as far as it has gone,
-// the lines opening the regions `first` is in `opener`, `openers` of them, passed to `each` a line at a time: 1, or
-// 0 with the walk refused where the cells cannot meet it
+// the slice of the lines `first` to `last` of the branch at `path`, cut from the walk `effect` as far as it went. The
+// lines that open the regions that `first` is in are `opener`, `openers` of them. The call passes the slice to `each` a
+// line at a time. 1, or 0 with the walk refused where the cells cannot meet it
 static int cli_slice_cut(const SymbolsSliceCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -698,8 +703,8 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
             EMBED_CALL(cli_slice_follow, SymbolsSliceCtx, .slice = &slice, .name = slice.name[at]);
         }
     }
-    // a name the slice follows that the walk did not sift for is carried to the next walk, which sifts for it too,
-    // and the slice is written only by a walk that sifted for every name it follows, or by the last walk
+// a name that the slice follows but the walk did not sift for goes on to the next walk, which sifts for it too. Only a
+// walk that sifted for every name it follows, or the last walk, writes the slice
     CliSliceCarry *const carry = args->carry;
     for (unsigned int at = 0u; (carry != NULL) && (carry->rounds_left != 0u) && !effect->refused && (at < slice.names);
          at += 1u)
@@ -806,9 +811,9 @@ int cli_symbols_slice_each(const CliSymbolsPathCfg *args)
     return cut;
 }
 
-// The slices of a branch cut in one walk of it: the walk and the branch's path; where each slice's lines and each
-// window go; the lines a window holds and the first of the next; and the lines opening the regions the walk is in,
-// outermost first, and how many, and those open past the max read
+// The slices of a branch cut in one walk of it: the walk and the branch's path. Also where each slice's lines and each
+// window go, and the lines that a window holds and the first of the next. Last, the lines that open the regions that
+// the walk is in, outermost first, how many, and those open past the max read
 typedef struct
 {
     CliEffect *effect;
@@ -823,8 +828,8 @@ typedef struct
     unsigned int beyond;
 } CliSlices;
 
-// the line the head of the region the bracket at `leaf` opens starts on: back from it to the leaf after the last that
-// ends a statement or a region's head, CLI_SLICE_HEAD_LINES lines at max
+// the line that the head of the region opened by the bracket at `leaf` starts on. The call goes back from it to the
+// leaf after the last that ends a statement or a region's head, CLI_SLICE_HEAD_LINES lines at max
 EMBED_INLINE unsigned int cli_slice_head_line(const SymbolsSliceCtx *args)
 {
     unsigned int first = args->leaf;
@@ -841,9 +846,9 @@ EMBED_INLINE unsigned int cli_slice_head_line(const SymbolsSliceCtx *args)
     return args->read->leaf[first].line;
 }
 
-// a line of the branch reached by the walk: the window it begins cut where it is the first of one to hold a leaf, the
-// regions open above it its openers, and the brackets of an active line that is no directive's opening and closing
-// regions for the windows after it
+// a line of the branch that the walk reaches. Where it is the first line of a window to hold a leaf, the call cuts the
+// window that it begins. The regions open above it are its openers. The brackets of an active line that is no directive
+// open and close regions for the windows after it
 static int cli_slices_reach(const CliEffectReachedCfg *args)
 {
     void *context = args->context;
