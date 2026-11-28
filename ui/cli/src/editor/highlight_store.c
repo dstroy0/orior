@@ -1,17 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// highlight_store.c: the grammars stored, each a movable cell of its own under its key, given back when a grammar is
-// put in its place; a grammar read, and lines colored by the grammar stored under a key. The lock is taken to find the
-// grammar and to store one, never as lines are colored: a coloring copies the grammar it reads into a temporary cell
-// of its own and works in a work state it claims by a mark, so as many colorings run at once as threads ask for them.
-// The cells are the one cellblock's, counted to the grammars' own mark, which their report gives
+// highlight_store.c: the stored grammars, each a movable cell of its own under its key. The call gives a cell back when
+// another grammar takes its place. Also a grammar read, and lines colored by the grammar stored under a key.
+//
+// The call takes the lock to find the grammar and to store one, and never as it colors lines. A coloring copies the
+// grammar it reads into a temporary cell of its own. It works in a work state that it claims by a mark. Thus as many
+// colorings run at once as threads ask for them. The cells are the one cellblock's, counted to the grammars' own mark,
+// which their report gives.
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "highlight_internal.h"
 
-// The lines passed over: their state, the lines and their count, and whether the last ends the text; and where they
-// go, the coloring written as JSON into `out`, or each line's leaves passed to `each`, the state the last ends in into
-// `ended`
+// The lines passed over: their state, the lines and their count, and whether the last ends the text. Also where they
+// go: the coloring written as JSON into `out`, or each line's leaves passed to `each`. The state that the last ends in
+// goes into `ended`
 typedef struct
 {
     const char *state;
@@ -26,9 +28,9 @@ typedef struct
 // the grammars stored at max, the list's one cell taken at that
 #define CLI_GRAMMARS_MAX 1024u
 
-// A grammar stored: its key, its movable cell and the cell's bytes, its parts' counts, and its names table, how many
-// names it holds and the serial it was built at. A coloring copies the cell into a temporary cell of its own and
-// positions the parts out over the copy, so the cell is read through no pointer
+// A stored grammar: its key, its movable cell and the cell's bytes, and its parts' counts. Also its names table, how
+// many names it holds, and the serial of its build. A coloring copies the cell into a temporary cell of its own, and
+// sets the parts out over the copy. Thus no pointer reads the cell
 typedef struct
 {
     char key[CLI_NAME_MAX_LEN];
@@ -41,16 +43,17 @@ typedef struct
     unsigned int name_serial;
 } CliGrammarEntry;
 
-// the grammars stored, in a movable cell of the entries it fits, and how many it fits; the grammar read, the lock the
-// grammars are stored and read under, and what the grammars and the work states occupy in the cellblock
+// the stored grammars, in a movable cell of the entries it fits, and how many it fits. Also the read grammar, and the
+// lock that the store and the read of the grammars take. Last, what the grammars and the work states occupy in the
+// cellblock
 static const CarcerMovableEntry *s_grammars;
 static unsigned int s_grammar_capacity;
 static CliGrammar s_read;
-// the serial the last names table was built at, 0 before the first
+// the serial of the last names table's build, 0 before the first
 static unsigned int s_name_serial;
 
-// The names a grammar's tokens take as they are counted and laid out: how many and their bytes so far, the table they
-// are laid out in, NULL while they are counted, and the offset in it where the names' bytes start
+// The names that a grammar's tokens take, as the call counts and lays them out. They are how many and their bytes so
+// far, and the table that holds them, NULL in the count. Last, the offset in it where the names' bytes start
 typedef struct
 {
     unsigned int count;
@@ -94,8 +97,8 @@ typedef struct
     int deep;
     unsigned int depth;
 } HighlightStoreCtx;
-// a stored grammar's cell copied into a temporary cell and its parts arranged over the copy into `grammar`: the copy,
-// for the caller to give back, or NULL where it could not be taken or the cell could not be read
+// a stored grammar's cell copied into a temporary cell, with its parts set out over the copy into `grammar`. The copy,
+// for the caller to give back. NULL where the call could not take it, or could not read the cell
 static unsigned char *cli_grammar_copied(const HighlightStoreCtx *args);
 
 // a part's bytes rounded up to a whole word
@@ -104,7 +107,7 @@ EMBED_INLINE unsigned long long cli_words_get(const HighlightStoreCtx *args)
     return (args->bytes + 7ULL) & ~7ULL;
 }
 
-// the place `at` bytes into a region, none where the region is none and only its size is counted
+// the place `at` bytes into a region, none where the region is none and the call only counts its size
 EMBED_INLINE void *cli_position(const HighlightStoreCtx *args)
 {
     return (args->region != NULL) ? (void *)(args->region + args->at) : NULL;
@@ -185,8 +188,8 @@ EMBED_INLINE void cli_copy(const HighlightStoreCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = copy->text, .src = args->read->text, .bytes = args->read->text_size});
 }
 
-// the list of the grammars stored taken once at CLI_GRAMMARS_MAX entries, every place empty, where none is: 1, or
-// 0 where the cellblock cannot meet it; under the lock
+// the list of the stored grammars, taken once at CLI_GRAMMARS_MAX entries with every place empty, where none is. 1, or
+// 0 where the cellblock cannot meet it. The call runs under the lock
 static int cli_grammars_taken(void)
 {
     if (s_grammars != NULL)
@@ -238,8 +241,8 @@ EMBED_INLINE void cli_grammar_name_lay(const HighlightStoreCtx *args)
     laid->count += 1u;
 }
 
-// every name of the grammar `read` counted or laid out: each name in order, then a name for each depth of each name
-// that counts a pair's depth. The empty name stands alone where the grammar gives no name
+// every name of the grammar `read`, counted or laid out. First comes each name in order. Then comes a name for each
+// depth of each name that counts a pair's depth. The empty name is the only one where the grammar gives no name
 EMBED_INLINE void cli_grammar_names_lay(const HighlightStoreCtx *args)
 {
     const CliGrammar *const read = args->read;
@@ -270,9 +273,9 @@ EMBED_INLINE void cli_grammar_names_lay(const HighlightStoreCtx *args)
     }
 }
 
-// the names table of the grammar `read` laid out in a movable cell sized to it: the place of each name, then the names,
-// each ended by a 0. The entry `entry_out` takes the table, its count and a new serial: 1, or 0 where the cellblock
-// cannot meet it
+// the names table of the grammar `read`, laid out in a movable cell with its size. It holds the place of each name,
+// then the names, each with a 0 at its end. The entry `entry_out` takes the table, its count and a new serial. 1, or 0
+// where the cellblock cannot meet it
 EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
 {
     CliGrammarNamesLaid counted = {0u, 0ULL, NULL, 0ULL};
@@ -296,8 +299,8 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
     return cell != NULL;
 }
 
-// the grammar at `def` read into `capacity` and stored under `key` in a cell of its own, one stored there before put
-// out of its place first: 1, or 0 with why given
+// the grammar at `def`, read into `capacity` and stored under `key` in a cell of its own. The call first takes out of
+// its place one that the store held there before. 1, or 0 with why
 EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
 {
     const CliJson *json = args->json;
@@ -421,8 +424,8 @@ EMBED_INLINE unsigned int cli_bound(const HighlightStoreCtx *args)
     return (args->bound < args->limit) ? (unsigned int)args->bound : args->limit;
 }
 
-// a work state's part of `bytes` placed `*at` bytes into its cell, none where the cell is none and only the work
-// state's size is counted, `*at` moved past it to the next word
+// a work state's part of `bytes`, placed `*at` bytes into its cell. None where the cell is none and the call only
+// counts the work state's size. `*at` moves past it to the next word
 EMBED_INLINE void *cli_work_state_part(const HighlightStoreCtx *args)
 {
     unsigned long long *at = args->at_pointer;
@@ -475,12 +478,18 @@ EMBED_INLINE unsigned long long cli_grammar_parts(const HighlightStoreCtx *args)
     return at;
 }
 
-// The parts of a read's work state at the sizes the grammar's JSON bounds, its `nodes` and the `used` bytes of its
-// texts: a pattern's nodes and parts no more than three for each of its characters and one more, its items no more than
-// its characters; rules, own entries, states, words and their lists no more than the JSON's nodes, tokens two for each
-// and names one more; the texts no more than four bytes for each byte and a terminator each; and the rules listed,
-// which a state's includes repeat, at their limit. The work state is one cell, sized on a first pass over its parts and
-// placed in on a second: the cell, for the caller to give back, or NULL where the cellblock cannot meet it
+// The parts of a read's work state at the sizes that the grammar's JSON bounds, with its `nodes` and the `used` bytes
+// of its texts:
+//
+// - a pattern's nodes and parts: no more than three for each of its characters, and one more.
+// - its items: no more than its characters.
+// - rules, own entries, states, words and their lists: no more than the JSON's nodes. Tokens are two for each, and
+//   names one more.
+// - the texts: no more than four bytes for each byte, and a terminator each.
+// - the listed rules, which a state's includes repeat, at their limit.
+//
+// The work state is one cell. A first pass over its parts gives its size, and a second places them in it. The cell, for
+// the caller to give back, or NULL where the cellblock cannot meet it
 EMBED_INLINE unsigned char *cli_grammar_capacity(const HighlightStoreCtx *args)
 {
     const unsigned long long nodes = args->json->nodes;
@@ -525,8 +534,8 @@ EMBED_INLINE unsigned long long cli_coloring_parts(const HighlightStoreCtx *args
     args->highlight_work_state_pointer->cols =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
                    .bytes = (args->highlight_work_state_pointer->max + 1ULL) * sizeof(unsigned int));
-    // a run for each character, one past the colored part and one for an empty line, and a mark for each state stacked
-    // and one more
+// a run for each character, one past the colored part, and one for an empty line. Also a mark for each stacked state,
+// and one more
     args->highlight_work_state_pointer->run_col = EMBED_CALL(
         cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
         .bytes = (args->highlight_work_state_pointer->max + 3ULL + CLI_HIGHLIGHT_STACK) * sizeof(unsigned int));
@@ -548,10 +557,10 @@ EMBED_INLINE unsigned long long cli_coloring_parts(const HighlightStoreCtx *args
     return at;
 }
 
-// the work state of a coloring of `count` lines, taken in one cell as the coloring begins, as wide as the longest
-// line's characters, a line's characters being no more than its bytes nor than a line is read to, sized on a first pass
-// over its parts and placed in on a second: the work state, its cell into `*cell` for the coloring to give back as it
-// ends, or NULL where the cellblock cannot meet it
+// the work state of a coloring of `count` lines, taken in one cell as the coloring begins. It is as wide as the longest
+// line's characters. A line's characters are no more than its bytes, nor than the limit of a line's read. A first pass
+// over its parts gives its size, and a second places them in it. The work state, with its cell into `*cell` for the
+// coloring to give back as it ends. NULL where the cellblock cannot meet it
 EMBED_INLINE CliHighlightWorkState *cli_coloring_capacity(const HighlightStoreCtx *args)
 {
     unsigned char **cell = args->cell_pointer;
@@ -617,9 +626,9 @@ EMBED_INLINE unsigned int cli_grammar_entry_get(const HighlightStoreCtx *args)
     return entry_at;
 }
 
-// the lines colored with the grammar stored under `key`, as `colored` says where they go, the lock taken to find the
-// grammar and copy it into a temporary cell, and the lines colored in a work state claimed with no lock
-// taken: 1, or 0 with why given
+// the lines colored with the grammar stored under `key`, as `colored` says where they go. The call takes the lock to
+// find the grammar and copy it into a temporary cell. It colors the lines in a work state that it claims with no lock.
+// 1, or 0 with why
 static int cli_color(const HighlightStoreCtx *args)
 {
     const unsigned int entry_at = cli_grammar_entry_get(args);
@@ -713,8 +722,8 @@ unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args)
     return grammar.names;
 }
 
-// the entry of the grammar stored under `key` read into `entry_out`: 1, or 0 where no grammar with a names table is
-// stored there
+// the entry of the grammar stored under `key`, read into `entry_out`. 1, or 0 where the store holds no grammar with a
+// names table there
 EMBED_INLINE int cli_grammar_listed(const HighlightStoreCtx *args)
 {
     const unsigned int entry_at = EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key);
@@ -832,8 +841,8 @@ int cli_highlight_has_word(const CliHighlightLengthCtx *args)
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        // the stored word is terminated and `word` contains no terminator within its length: a compare over `length`
-        // bytes orders a shorter stored word by its terminator, and a longer one by the byte after `length`
+// the stored word has a terminator, and `word` contains no terminator within its length. Thus a compare over `length`
+// bytes orders a shorter stored word by its terminator, and a longer one by the byte after `length`
         const char *const word_at = args->grammar->text + args->grammar->word_text[args->list->first + middle];
         embed_iword order = memor.cmp(&(MemoriaCfg){.src = word_at, .other = args->word_text, .bytes = args->length});
         if (order == 0)

@@ -1005,7 +1005,7 @@ ui/cli/src/editor/highlight.c	12
 ui/cli/src/editor/highlight.h	31
 ui/cli/src/editor/highlight_internal.h	16
 ui/cli/src/editor/highlight_line.c	37
-ui/cli/src/editor/highlight_store.c	38
+ui/cli/src/editor/highlight_store.c	1
 ui/cli/src/editor/history.c	4
 ui/cli/src/editor/history.h	8
 ui/cli/src/editor/latex.c	1
