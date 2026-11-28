@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// keyed.h: texts stored by a key, each with a second text beside it, as the servers store each file's diagnostics, its
-// findings and its text by the file's key and its URI. Each entry is stored whole in one movable cell the store owns,
-// its key, its second text and its text one after another, each ended by a 0, an entry put again giving its old cell
-// back; a put the cellblock or the entries cannot fit is refused and reported, with the store's name. A reader is
-// passed the entry: its cell, the token the movable reads, writes and compares take, and where its three texts start
-// in it. Nothing of a store's own is locked here: each store owns its own lock (keyed.c)
+// keyed.h: texts stored by a key, each with a second text beside it. The servers keep each file's diagnostics, its
+// findings and its text this way, by the file's key and its URI.
+//
+// The store keeps each entry whole in one movable cell that it owns. The cell holds its key, its second text and its
+// text one after another, each with a 0 at its end. An entry put again gives its old cell back. The call refuses and
+// reports a put that the cellblock or the entries cannot fit, with the store's name.
+//
+// A reader gets the entry: its cell, the token that the movable reads, writes and compares take, and where its three
+// texts start in it. This file locks nothing of a store's own, because each store owns its own lock (keyed.c).
 #ifndef KEYED_H
 #define KEYED_H
 #include "../command_line/cli_internal.h"
@@ -18,8 +21,9 @@ typedef struct CliKeyedNameCfg CliKeyedNameCfg;
 typedef struct CliKeyedEachCfg CliKeyedEachCfg;
 typedef struct CliKeyedCfg CliKeyedCfg;
 
-// An entry: whether it contains one, the hash of its key, its cell and the cell's size; its key's size, the key at 0
-// in the cell; its second text's size, that text at `key_size` + 1; and its text's size, the text at `text_at`
+// An entry: whether it contains one, the hash of its key, its cell and the cell's size. Also its key's size, with the
+// key at 0 in the cell, and its second text's size, with that text at `key_size` + 1. Last, its text's size, with the
+// text at `text_at`
 typedef struct
 {
     int used;
@@ -32,7 +36,7 @@ typedef struct
     unsigned long long text_size;
 } CliKeyedEntry;
 
-// what each entry of a store is passed to `each` as: the caller's context and the entry
+// what `each` gets for each entry of a store: the caller's context and the entry
 typedef struct
 {
     void *context;
@@ -44,11 +48,12 @@ typedef struct
 #define CLI_KEYED_PAGES 256u
 #define CLI_KEYED_NONE 0xffffffffu
 
-// Texts stored by a key: the store's name, reported where a put is refused; the entries in pages of CLI_KEYED_PAGE,
-// each page a movable cell taken as its first place is and given back as the store empties, how many places were ever
-// taken, and the max there are, at max CLI_KEYED_PAGE pages of them. The order is a movable cell of `ordered` records,
-// one for each entry in use, sorted by the hash and the size of its key. Each change to the entries sorts it again,
-// and a key is found by a binary search of it
+// Texts stored by a key: the store's name, which the report of a refused put names. Also the entries in pages of
+// CLI_KEYED_PAGE. Each page is a movable cell, taken when the store takes its first place, and given back as the store
+// empties. Then how many places the store ever took, and the max there are, at max CLI_KEYED_PAGE pages of them.
+//
+// The order is a movable cell of `ordered` records, one for each entry in use, sorted by the hash and the size of its
+// key. Each change to the entries sorts it again, and a binary search of it finds a key
 typedef struct
 {
     const char *name;
@@ -62,18 +67,22 @@ typedef struct
 // the bytes of every key and the text beside it, each ended by a 0; and the entry at `at` taken out
 unsigned long long cli_keyed_listing_size(const CliKeyedCfg *args);
 void cli_keyed_remove_at(const CliKeyedCfg *args);
-// the texts made empty, at max `entries_max` of them; `size` bytes of `text`, or of `text_cell` from `text_at` where
-// that is given, stored under `key` with `adjacent`, in place of what it contained: 1, or 0, reported, where they do
-// not fit; the place of the entry stored under `key`, CLI_KEYED_NONE where none is; the text under `key` taken out;
-// every text taken out; and each entry that contains one passed to `each`
+// the texts made empty, at max `entries_max` of them
 void cli_keyed_begin(const CliKeyedNameCfg *args);
+// `size` bytes of `text`, or of `text_cell` from `text_at` where the caller gives that, stored under `key` with
+// `adjacent`. They take the place of what it contained. 1, or 0 with a report where they do not fit
 int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args);
+// the place of the entry stored under `key`, CLI_KEYED_NONE where none is
 unsigned int cli_keyed_find(const CliKeyedKeyAdjacentCfg *args);
-// the hash a key is found by, for a key looked up more than once; and the same find with that hash
+// the hash that finds a key, for a key that the caller looks up more than once
 unsigned int cli_keyed_hash(const CliKeyedKeyAdjacentCfg *args);
+// the same find as cli_keyed_find, with that hash
 unsigned int cli_keyed_find_hash(const CliKeyedKeyCfg *args);
+// the text under `key` taken out
 void cli_keyed_remove(const CliKeyedKeyAdjacentCfg *args);
+// every text taken out
 void cli_keyed_clear(const CliKeyedNameCfg *args);
+// each entry that contains one passed to `each`
 void cli_keyed_each(const CliKeyedEachCfg *args);
 
 struct CliKeyedKeyAdjacentCfg

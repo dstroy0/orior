@@ -1295,7 +1295,6 @@ ui/cli/src/text/json_tree.c	3
 ui/cli/src/text/json_tree.h	39
 ui/cli/src/text/json_tree_write.c	8
 ui/cli/src/text/keyed.c	6
-ui/cli/src/text/keyed.h	15
 ui/cli/src/text/measured.c	7
 ui/cli/src/text/measured.h	3
 ui/cli/src/text/patterns.c	10
