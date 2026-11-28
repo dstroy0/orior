@@ -97,9 +97,7 @@ def cli_driven(options):
     import harness_window
 
     window_built(bin_named("gui"))
-    # a running window holds its program file on Windows alone, as harness_build.py's callers of this say
-    if os.name == "nt":
-        harness_window.windows_ended()
+    harness_window.windows_ended()
     display = "\\\\.\\DISPLAY%d" % options.monitor if options.monitor else "\\\\.\\DISPLAY1"
     words = [sys.executable, "-I", os.path.join(SUITE, "cli_sweep.py"), "--display", display]
     for only in options.only or []:

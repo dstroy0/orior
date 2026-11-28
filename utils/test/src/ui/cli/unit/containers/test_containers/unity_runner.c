@@ -70,7 +70,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("utils/test/src/ui/cli/unit/containers/test_containers/test_containers.c");
-  run_test(test_an_unknown_action_is_refused, "test_an_unknown_action_is_refused", 17);
+  run_test(test_an_unknown_action_is_refused, "test_an_unknown_action_is_refused", 35);
 
   return UNITY_END();
 }

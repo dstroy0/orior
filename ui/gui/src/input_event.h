@@ -1,3 +1,4 @@
+#include "embed_dispatch_layout.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // input_event.h: one input: its type, the pointer's place, the button, the modifier keys, the wheel's rows, and a key's
@@ -5,7 +6,6 @@
 // which type (input_event.c)
 #ifndef GUI_INPUT_EVENT_H
 #define GUI_INPUT_EVENT_H
-#include "embed_dispatch_layout.h"
 typedef struct GuiInputEventCfg GuiInputEventCfg;
 
 // the types of input: the pointer moved, a button pressed, a button let go, and the pointer gone off the window. Also

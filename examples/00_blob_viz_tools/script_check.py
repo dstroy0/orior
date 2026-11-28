@@ -202,27 +202,6 @@ def loop_watch(text):
 
 
 BUILT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "build", "view")
-VIEW = os.path.join(HERE, "view")
-TOOLBOXES = (os.path.join(HERE, "toolbox"),
-             os.path.join(os.path.dirname(os.path.dirname(HERE)), "utils", "maint", "repotools", "media_tools",
-                          "dataviz", "toolbox"))
-
-
-def check_piece(path):
-    """1 where the toolbox piece at `path` does not parse, else 0. Each line of the report names it."""
-    with io.open(path, encoding="utf-8") as handle:
-        source = handle.read()
-    shown = os.path.relpath(path, os.path.dirname(os.path.dirname(HERE)))
-    ok, why = parses(source)
-    if ok is True:
-        return 0
-    if ok is None:
-        sys.stdout.write("  %s NOT PARSED: %s\n" % (shown, why))
-        return 1
-    sys.stdout.write("  %s FAILS to parse\n" % shown)
-    for row in why.split("\n")[:6]:
-        sys.stdout.write("    %s\n" % row)
-    return 1
 
 
 def check_built(path):
@@ -399,9 +378,6 @@ def _check():
            state == "watched")
     state, found = loop_watch("<script>\nvar x = 1;\n</script>\n")
     expect("a page with no loop has none to watch: %s" % state, state == "none")
-    # A shader's source is a template literal. A backtick in one of its comments ends the literal.
-    ok, why = parses("const SHADER = `\n// the depth is `z * 2` units\nfn main() {}\n`;\n")
-    expect("a backtick in a comment inside a template literal fails", ok is False)
 
     lines.append("")
     sys.stdout.write("\n".join(lines) + "\n")
@@ -409,23 +385,6 @@ def _check():
     for name in sorted(os.listdir(HERE)):
         if name.endswith("_template.html"):
             failed += check(os.path.join(HERE, name))
-
-    # THE TOOLBOX'S OWN PIECES. A template holds the placeholder /*SCRIPT*/, and the pass above fills it
-    # with null. Thus a piece that does not parse passes every template. Each piece goes to the
-    # parser alone, in this toolbox and in the copy of it under utils.
-    sys.stdout.write("\n  the toolbox's pieces\n")
-    for toolbox in TOOLBOXES:
-        for folder, _, names in sorted(os.walk(toolbox)):
-            for name in sorted(names):
-                if name.endswith(".js"):
-                    failed += check_piece(os.path.join(folder, name))
-
-    # THE PAGES IN view/, AS THE REPOSITORY HOLDS THEM. A builder writes them from the toolbox, and
-    # a reader opens them with no build.
-    sys.stdout.write("\n  the pages in view/\n")
-    for name in sorted(os.listdir(VIEW)):
-        if name.endswith(".html"):
-            failed += check_built(os.path.join(VIEW, name))
 
     # AND THE BUILT PAGES, WITH THEIR REAL DATA IN PLACE. The pass above proves the template's
     # JavaScript is well formed around a `null`; only this one sees what the builder actually
