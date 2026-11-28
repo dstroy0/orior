@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_written.c: a file of requests read and written as serde writes its requests and variables, and the key
-// its answers are stored under
+// requests_written.c: a file of requests read and written as serde writes its requests and variables. Also the key that
+// its answers go under
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
@@ -84,7 +84,7 @@ EMBED_INLINE void parse_request_write(const RequestsWrittenCtx *args)
     mmgr_line_put(args->out, args->request->redirect ? ",\"redirect\":true}" : ",\"redirect\":false}");
 }
 
-// the reason a file of requests was not read whole
+// the reason why the call did not read a file of requests whole
 void cli_requests_full_err(const CliRequestsTextCtx *args)
 {
     mmgr_line_put(args->err_msg, "the file of requests is larger than impero supports");

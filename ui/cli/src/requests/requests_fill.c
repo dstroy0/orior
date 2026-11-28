@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_fill.c: a text of a request with each `{{name}}` in it given its value: a variable's, a value that names
-// others given theirs in turn eight deep, or one of the values JetBrains' HTTP Client makes as it sends
+// requests_fill.c: a text of a request with each `{{name}}` in it given its value. That is a variable's value, or a
+// value that names others, given theirs in turn eight deep. Or it is one of the values that JetBrains' HTTP Client
+// makes as it sends
 #include "requests_internal.h"
 
-// how deep a value that names others is given theirs
+// how deep a value that names others gets theirs
 #define CLI_REQUESTS_DEPTH 8u
 
 typedef struct

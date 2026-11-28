@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_internal.h: what the servers' sources share: a server's spec as toolchains.json writes it; the servers
-// running, those that failed and how often each ended; the texts and parses of the files the editor has open; the
-// tree's check, its queue and what it receives; each file's diagnostics as its server last gave them, the checkers'
-// findings and what a build tool and a family give; and the shapes the servers' answers are written in
+// servers_internal.h: what the servers' sources share. That is a server's spec as toolchains.json writes it, and the
+// running servers, those that failed, and how often each ended. Also the texts and parses of the files that the editor
+// has open. Then the tree's check, its queue and what it receives. Then each file's diagnostics as its server last gave
+// them, the checkers' findings, and what a build tool and a family give. Last, the shapes of the servers' answers
 #ifndef SERVERS_INTERNAL_H
 #define SERVERS_INTERNAL_H
 #include "../code/symbols.h"

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// digest.h: SHA-256, as FIPS 180-4 sets it out, which `sha256sum` gives on a machine files are sent to: a file's
-// digest here and there shows whether the two contain the same bytes. SHA-1, MD5 and PBKDF2 are the ones a database's
-// sign-in requires: MySQL's password scramble, PostgreSQL's md5 password and its SCRAM-SHA-256 (digest.c)
+// digest.h: SHA-256, as FIPS 180-4 sets it out, which `sha256sum` gives on a machine that gets the files. A file's
+// digest here and there shows whether the two contain the same bytes. SHA-1, MD5 and PBKDF2 are the ones that a
+// database's sign-in requires: MySQL's password scramble, PostgreSQL's md5 password and its SCRAM-SHA-256 (digest.c)
 #ifndef DIGEST_H
 #define DIGEST_H
 #include "../command_line/cli_internal.h"

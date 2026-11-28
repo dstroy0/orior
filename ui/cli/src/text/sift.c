@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sift.c: every offset a needle is at in a text: each start the library's byte find gives for the needle's first
-// byte, proven by the library's bounded compare, so a zero byte in the text is a byte like any other
+// sift.c: every offset that a needle is at in a text. Each start is one that the library's byte find gives for the
+// needle's first byte, proven by the library's bounded compare. Thus a zero byte in the text is a byte like any other
 #include "sift.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -24,7 +24,7 @@ typedef struct
     unsigned long long from;
 } SiftCtx;
 
-// the next start at or after `from` that holds the anchor's byte, NULL where none is left before the last start
+// the next start at or after `from` that holds the anchor's byte, NULL where none stays before the last start
 EMBED_INLINE const unsigned char *sift_anchor_next(const SiftCtx *args)
 {
     SiftAnchor *const anchor = args->anchor;

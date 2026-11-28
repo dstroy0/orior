@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sea_build.c: a script built into a single executable of Node's, by `node --build-sea` from Node 25.5 and by Node's
-// documented steps before it; node's copy written in pieces from its mapping, so node is never read whole
+// sea_build.c: a script built into a single executable of Node's. From Node 25.5 that is by `node --build-sea`, and
+// before it by Node's documented steps. The call writes node's copy in pieces from its mapping, and never reads node
+// whole
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
@@ -135,7 +136,7 @@ EMBED_INLINE int cli_node_run(const SeaBuildCtx *args)
     return 1;
 }
 
-// `path` could not be read or written, reported
+// a report that the call could not read or write `path`
 EMBED_INLINE int cli_fail(const SeaBuildCtx *args)
 {
     mmgr_line_put(args->err_msg, args->path);

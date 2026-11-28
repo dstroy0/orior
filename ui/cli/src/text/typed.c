@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// typed.c: the bytes typed into a box, in one movable cell taken once at the box's max, the bytes and their end
-// written in place as they change
+// typed.c: the bytes typed into a box, in one movable cell taken once at the box's max. The call writes the bytes and
+// their end in place as they change
 #include "typed.h"
 
 #include "text.h"
@@ -12,7 +12,7 @@
 void cli_typed_put(const CliTypedCfg *args)
 {
     CliTyped *const typed = args->typed;
-    // a control character typed, a tab or a return, is no part of the text: the bytes before the first are put
+    // a control character typed, a tab or a return, is no part of the text. The call puts the bytes before the first
     const unsigned long long size =
         EMBED_CALL(cli_text_at_size_classes.to_class, CliTextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
                    .size = args->size, .classes = CLI_TEXT_CONTROLS, .set = "");

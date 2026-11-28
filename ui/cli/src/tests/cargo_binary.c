@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cargo_binary.c: the program that runs a Rust test, built as cargo test builds it, read from Cargo's own words of the
-// artifacts it made, for a debugger to start it
+// cargo_binary.c: the program that runs a Rust test, built as cargo test builds it, for a debugger to start it. The
+// call reads it from Cargo's own words of the artifacts it made
 #include "../programs/executables.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -71,8 +71,8 @@ EMBED_INLINE int binary_is(const CargoBinaryCtx *args)
            (cellul.eq(&(CatenaFinitaCfg){.src = args->target->name, .other = args->name, .cap = CLI_POOL_BYTES}));
 }
 
-// the program one line of Cargo's words, `size` bytes of `line`, names for the test into `program`, the line read
-// into a tree sized to it and given back: 1, or 0 where it names none
+// the program that one line of Cargo's words, `size` bytes of `line`, names for the test, into `program`. The call
+// reads the line into a tree with its size, and gives the tree back. 1, or 0 where it names none
 EMBED_INLINE int binary_line(const CargoBinaryCtx *args)
 {
     unsigned long long size = args->size;

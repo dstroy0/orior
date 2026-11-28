@@ -12,8 +12,9 @@ typedef struct
     unsigned long long size;
 } TestUnittestReportCtx;
 
-// one failure of unittest's report reported: its name as pytest gives it, the last line of its traceback, and the line
-// of its file the traceback last names, the rule under its head and the rule after it bounding the traceback
+// one failure of unittest's report, reported: its name as pytest gives it, and the last line of its traceback. Also the
+// line of its file that the traceback last names. The rule under its head and the rule after it are the bounds of the
+// traceback
 EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
 {
     CliTestWorker *worker = args->worker;
