@@ -859,7 +859,7 @@ ui/cli/src/comms/comms.c	13
 ui/cli/src/comms/comms.h	38
 ui/cli/src/comms/comms_command.c	6
 ui/cli/src/comms/comms_internal.h	18
-ui/cli/src/comms/comms_view.c	22
+ui/cli/src/comms/comms_view.c	1
 ui/cli/src/comms/container.c	7
 ui/cli/src/comms/container.h	7
 ui/cli/src/comms/interface.c	3

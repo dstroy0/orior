@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// comms_view.c: the Comms pane as the window reads it. The Channels view lists every part and every channel that has
-// carried or refused a message, each list by name, as items in one cell: the items, the row each item's row is at,
-// the messages stored under each channel opened, and every text the rows read, written by the CLI. The cell is sized
-// to what the layer contains as it is listed: the texts are written once into a line that only counts them, then once
-// into the cell. The layer is listed again only where its change stamp moved since it was last listed, so a frame reads
-// numbers already positioned and a row is a binary search over the rows the items start at
+// comms_view.c: the Comms pane as the window reads it. The Channels view lists every part, and every channel that
+// carried or refused a message, each list by name. The CLI writes them as items into one cell. The cell holds the
+// items, and the row that each item's row is at. It also holds the messages stored under each open channel, and every
+// text that the rows read.
+//
+// The cell has the size of what the layer contains at the list. The call writes the texts once into a line that only
+// counts them, then once into the cell. The call lists the layer again only where its change stamp moved since the last
+// list. Thus a frame reads numbers already in place, and a row is a binary search over the rows that the items start
+// at.
 #include "../command_line/callback_cfg.h"
 #include "../requests/requests.h"
 #include "comms_internal.h"
@@ -15,9 +18,9 @@
 #define COMMS_GROUPS 2u
 #define COMMS_COUNTING 64u
 
-// An item of the Channels view: its type, the part's or the channel's place in the layer's tables, its name, status
-// and detail as offsets into the text and their bytes, the first of its messages and how many are under it, and
-// whether it refused a message
+// An item of the Channels view: its type, and the part's or the channel's place in the layer's tables. Also its name,
+// status and detail as offsets into the text, with their bytes. Last, the first of its messages, how many are under it,
+// and whether it refused a message
 typedef struct
 {
     unsigned int type;
@@ -42,11 +45,13 @@ typedef struct
     unsigned long long body_length;
 } CommsMessage;
 
-// The Channels view: its one movable cell and, in it, the places of the items, of the row each item's row is at
-// with one more than the items, of the messages and of the texts, each read out by copy; how many items and messages;
-// the summary's offset and bytes, and the summary in the pane's own bytes; a byte a channel, 1 where it is open; the
-// channel last opened or closed and the row it is at, -1 for none; the stamp the layer had as it was last listed
-// and whether it was; the millisecond the layer was last looked at; and the view displayed
+// The Channels view: its one movable cell. In it are the places of the items, and of the row that each item's row is
+// at, with one more than the items. Also the places of the messages and of the texts, each read out by copy. Then how
+// many items and messages there are, and the summary's offset and bytes, with the summary in the pane's own bytes.
+//
+// Then a byte for each channel, 1 where it is open, and the channel last opened or closed with its row, -1 for none.
+// Then the stamp that the layer had at its last list, and whether a list happened. Last, the millisecond of the last
+// look at the layer, and the view on the screen
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -106,7 +111,7 @@ EMBED_INLINE unsigned long long comms_place(const CommsViewCtx *args)
     return args->line->flushed + args->line->at;
 }
 
-// `count` written with `word` after it, the word taking an s where the count is not one
+// `count` written with `word` after it. The word takes an s where the count is not one
 EMBED_INLINE void comms_plural(const CommsViewCtx *args)
 {
     mmgr_line_decimal(args->line, args->count, 1u);
@@ -144,7 +149,7 @@ EMBED_INLINE void comms_grants_put(const CommsViewCtx *args)
     }
 }
 
-// the parts listening on `channel` written joined by a comma, each once, the words no part where none does
+// the parts that listen on `channel`, written once each, with a comma between them. The words no part where none does
 EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
 {
     unsigned int written = 0u;
@@ -194,8 +199,8 @@ EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
     }
 }
 
-// the name of the table place `at` read into `name_out`: a part's where `key` is 1, else a channel's. Each name is
-// in an array of CLI_NAME_MAX_LEN bytes cleared as it was registered, so two compare whole
+// the name of the table place `at`, read into `name_out`: a part's where `key` is 1, else a channel's. Each name is in
+// an array of CLI_NAME_MAX_LEN bytes, cleared at its register. Thus two names compare whole
 EMBED_INLINE void comms_name_of(const CommsViewCtx *args)
 {
     if (args->key != 0u)
@@ -248,9 +253,9 @@ EMBED_INLINE void comms_order_sorted(const CommsViewCtx *args)
     }
 }
 
-// every text of the view written into `line`, and where `item` is not NULL each item positioned with its texts' places,
-// the messages under the channels opened positioned into `message`, no more than `messages_max` of them: how many
-// messages into `messages_out`, and the summary's place positioned
+// every text of the view written into `line`. Where `item` is not NULL, the call puts each item in place with its
+// texts' places. It also puts in `message` the messages under the open channels, `messages_max` of them at max. It
+// writes how many messages into `messages_out`, and sets the summary's place
 EMBED_INLINE void comms_written(const CommsViewCtx *args)
 {
     VerbaLinea *const line = args->line;
@@ -348,8 +353,8 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             EMBED_CALL(comms_listeners_put, CommsViewCtx, .line = line, .channel = traffic.name);
             positioned.detail_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.detail;
             positioned.refused = traffic.refused != 0ULL;
-            // the messages stored under a channel opened, the oldest first, no more than the cell was sized for, each
-            // read out of its cell into a temporary cell
+// the messages stored under an open channel, the oldest first, no more than the size of the cell. The call reads each
+// out of its cell into a temporary cell
             CliCommsStored *const ring = &g_cli_comms.stored[positioned.index];
             size_t front = 0u;
             (void)anularis.seg_front(&(AnularisCfg){.ring = &ring->ring, .out_index = &front});
@@ -410,8 +415,8 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
     s_pane.summary_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - s_pane.summary;
 }
 
-// the layer listed again into a cell sized to it, the cell it had released; the view as it was where the cells cannot
-// meet the listing
+// the layer listed again into a cell with its size, and the old cell released. Where the cells cannot meet the list,
+// the view stays as it was
 EMBED_INLINE void comms_listed(const CommsViewCtx *args)
 {
     (void)args;
