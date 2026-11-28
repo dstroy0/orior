@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_write.c: files and folders made in the tree, and a file's text written beside it and moved over it, so a failed
-// write leaves the file as it was
+// files_write.c: files and folders made in the tree, and a file's text written beside it and moved over it. Thus a
+// failed write leaves the file as it was
 #include "../text/text.h"
 #include "archive.h"
 #include "files.h"
@@ -19,7 +19,7 @@ EMBED_INLINE void cli_there_already(const FilesWriteCtx *args)
     mmgr_line_put(args->err_msg, " is there already");
 }
 
-// that the path could not be written, reported
+// a report that the call could not write the path
 EMBED_INLINE void cli_unwritten(const FilesWriteCtx *args)
 {
     mmgr_line_put(args->err_msg, args->path);
@@ -79,7 +79,7 @@ int cli_files_write(const CliFilesRootErrMsgTextCfg *args)
     const char *root = args->root;
     const char *file = args->file;
     VerbaLinea *err_msg = args->err_msg;
-    // a file within an archive is saved back into it
+    // the call saves a file within an archive back into it
     char archive[CLI_PATH_MAX_LEN];
     char inner[CLI_PATH_MAX_LEN];
     if (EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = root, .path = file, .file = archive,

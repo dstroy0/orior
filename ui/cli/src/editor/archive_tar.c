@@ -17,7 +17,7 @@ typedef struct
     CliMembers *members;
 } ArchiveTarCtx;
 
-// a tar member's size, in octal, or in base 256 where its first byte's top bit is set
+// a tar member's size, in octal, or in base 256 where its first byte's top bit is on
 EMBED_INLINE unsigned long long cli_tar_size(const ArchiveTarCtx *args)
 {
     if ((args->length > 0u) && ((args->field[0] & 0x80u) != 0u))
@@ -97,8 +97,8 @@ EMBED_INLINE int cli_tar_pax_path(const ArchiveTarCtx *args)
     return found;
 }
 
-// the name the next member goes by, read into `out` from the `size` bytes at `field` of a GNU long name member, `type`
-// 'L', or of a pax extended header, `type` 'x': 1 where it gives one
+// the name that the next member goes by, read into `out` from the `size` bytes at `field`. They are of a GNU long name
+// member, `type` 'L', or of a pax extended header, `type` 'x'. 1 where it gives one
 EMBED_INLINE int cli_tar_long_read(const ArchiveTarCtx *args)
 {
     if (args->type == 'L')
@@ -111,8 +111,9 @@ EMBED_INLINE int cli_tar_long_read(const ArchiveTarCtx *args)
     return EMBED_CALL(cli_tar_pax_path, ArchiveTarCtx, .field = args->field, .size = args->size, .out = args->out);
 }
 
-// the member whose header is at `field`, of `type`, `size` bytes, the header `at` its place in the tar, put among
-// `members`: named `long_name` where one went before it, else by its header, behind the ustar prefix it gives
+// the member whose header is at `field`, of `type`, `size` bytes, with the header `at` its place in the tar, put among
+// `members`. It takes the name `long_name` where one went before it. Else it takes its header's name, behind the ustar
+// prefix that it gives
 EMBED_INLINE void cli_tar_member_put(const ArchiveTarCtx *args)
 {
     const unsigned char *const header = args->field;

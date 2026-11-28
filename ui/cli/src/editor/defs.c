@@ -8,7 +8,7 @@
 #include "../text/json_tree.h"
 #include "../text/text.h"
 
-// A file read: its text, mapped, and its size; the text NULL where it could not be read
+// A file read: its text, mapped, and its size. The text is NULL where the call could not read it
 typedef struct
 {
     const char *text;
@@ -52,7 +52,7 @@ EMBED_INLINE CliDefsFile cli_map(const DefsCtx *args)
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_cli_defs_owner);
-    // a file's bytes are read as its text
+    // the call reads a file's bytes as its text
     return (CliDefsFile){(const char *)bytes, size};
 }
 
@@ -60,7 +60,7 @@ EMBED_INLINE void cli_unmapped(const DefsCtx *args)
 {
     if (args->file.text != NULL)
     {
-        // the text is the bytes the file was mapped as
+        // the text is the bytes of the file's mapping
         g_platform_guard->persistent_buf_release((void *)(embed_word)((const unsigned char *)args->file.text),
                                                  g_cli_defs_owner);
     }

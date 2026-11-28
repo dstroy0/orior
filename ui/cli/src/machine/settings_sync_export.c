@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// settings_sync_export.c: what travels written to one file, or arranged in a folder, which, where it is a repository,
-// is committed and pushed
+// settings_sync_export.c: what travels, written to one file or set out in a folder. Where the folder is a repository,
+// the call commits and pushes it
 #include "../code/git.h"
 #include "settings_sync_internal.h"
 
-// The capacity a sending takes: what travels and the files the folder contains that travel, their cells given back as
-// the sending ends
+// The capacity that a send takes: what travels, and the files that the folder contains that travel. The call gives
+// their cells back as the send ends
 typedef struct
 {
     CliTransferred packed;

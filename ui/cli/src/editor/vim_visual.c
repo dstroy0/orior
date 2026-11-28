@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// vim_visual.c: visual mode and visual line mode: the selection from the anchor to the head, both characters taken, or
-// their lines whole, set as the view's selection; a text object taken as the selection, the ends swapped, and the
-// commands that act on what is chosen
+// vim_visual.c: visual mode and visual line mode. The selection goes from the anchor to the head, both characters
+// taken, or their lines whole, and it becomes the view's selection. Also a text object taken as the selection, the ends
+// swapped, and the commands that act on the chosen text
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "vim_internal.h"
 
@@ -56,8 +56,8 @@ void cli_vim_visual_left(const CliVimCtx *args)
     EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key, .place = args->place);
 }
 
-// p and P over the selection: what it holds taken into the register " and the register the command names put in its
-// place, the cursor at its start
+// p and P over the selection: what it holds goes into the register ", and the register that the command names goes in
+// its place. The cursor goes to its start
 EMBED_INLINE void visual_pasted(const CliVimCtx *args)
 {
     const CliVimSpan *const span = args->span_read;

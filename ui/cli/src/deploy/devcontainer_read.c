@@ -4,7 +4,7 @@
 #include "../text/text.h"
 #include "devcontainer_internal.h"
 
-// the lock acquired while a description is read
+// the lock that the call holds while it reads a description
 
 typedef struct
 {
@@ -19,7 +19,7 @@ typedef struct
     char *name;
     const char *root;
 } DevcontainerReadCtx;
-// what the container is built from, as the description specifies, into the plan: 1, or 0 with why given
+// what the description says to build the container from, into the plan. 1, or 0 with why
 EMBED_INLINE int cli_source_read(const DevcontainerReadCtx *args)
 {
     CliPlan *plan = args->plan;
@@ -220,7 +220,7 @@ EMBED_INLINE int cli_plan_lock(const DevcontainerReadCtx *args)
     }
     else
     {
-        // the tree's folder's name is shorter than a path, and the folder it is put under shorter than a string
+        // the tree's folder's name is shorter than a path, and the folder that holds it is shorter than a string
         char tree_name[CLI_PATH_MAX_LEN];
         EMBED_CALL(cli_last_by_name, DevcontainerReadCtx, .path = root, .name = tree_name);
         VerbaLinea line = {s_read, sizeof(s_read), 0ULL};

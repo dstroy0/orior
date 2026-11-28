@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// settings_parts.c: the parts of a settings file: its own settings, its system's, and on the reader's own
-// settings.json its machine's, each with where it is; and a type of file's settings, each set aside
+// settings_parts.c: the parts of a settings file, each with where it is. That is its own settings and its system's, and
+// on the reader's own settings.json its machine's. Also a type of file's settings, each set aside
 #include "settings_internal.h"
 
 // the parts, their values and the types' settings, as settings_layers.c stores them under its lock in a cell of the
-// read, each list with the records it holds at most
+// read. Each list has the records that it holds at most
 static CliPart *s_parts_of;
 static CliPartValue *s_values_of;
 static CliTypeSet *s_types_of;
@@ -116,7 +116,7 @@ EMBED_INLINE unsigned int cli_value_append(const SettingsPartsCtx *args)
 }
 
 // the parts of one file put after the parts: its own settings, its system's, and on the reader's own settings.json its
-// machine's; a type's settings put after the types
+// machine's. Also a type's settings put after the types
 unsigned int cli_settings_file_parts(const CliSettingsLayersCtx *args)
 {
     unsigned int parts = args->parts_u32;

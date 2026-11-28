@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// archive_write.c: a file within an archive saved: each archive the path runs through written anew with the file its
-// path names changed, the outermost beside the old one and then put in its place
+// archive_write.c: a file within an archive saved. The call writes each archive that the path runs through anew, with
+// the changed file that its path names. The outermost goes beside the old one, and then into its place
 #include "../command_line/pool.h"
 #include "archive_internal.h"
 
@@ -20,9 +20,9 @@ typedef struct
     VerbaLinea *err_msg;
 } ArchiveWriteCtx;
 
-// The bytes of an archive of `type` named `name`, at `depth` among those the path runs through, with the member the
-// parts from `from` lead to set to `data`, a path that runs on into an archive inside it changing that one, written
-// into the level's `written`: 1 with their count into `size`, or 0 with why given
+// The bytes of an archive of `type` named `name`, at `depth` among those that the path runs through. The member that
+// the parts from `from` lead to gets `data`. A path that runs on into an archive inside it changes that one. The call
+// writes them into the level's `written`. 1 with their count into `size`, or 0 with why
 static int cli_replace(const ArchiveWriteCtx *args)
 {
     const unsigned char *bytes = args->bytes;
