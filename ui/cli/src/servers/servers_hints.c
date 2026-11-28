@@ -1,10 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_hints.c: what a server can do, as its capabilities name it; the spans Expand Selection steps through, the
-// tree's, read off the editor's text by the roles its grammar names (symbols_spans.c); and the hints a server writes in
-// the text and not into it, each its place, its text, its type, 1 a type, 2 a parameter's name and 0 any other, and
-// whether a space is before it and after it. A file given its server as slices is asked of the tree alone: its
-// hints are the names of the parameters its calls' arguments are given to (symbols_hints.c)
+// servers_hints.c: what a server can do, as its capabilities name it. Also the spans that Expand Selection steps
+// through, the tree's, read off the editor's text by the roles that its grammar names (symbols_spans.c).
+//
+// Then the hints that a server writes in the text and not into it. Each has its place, its text, and its type: 1 a
+// type, 2 a parameter's name, and 0 any other. It also has whether a space is before it and after it.
+//
+// The editor asks the tree alone about a file that its server gets as slices. Its hints are the names of the parameters
+// that its calls' arguments go to (symbols_hints.c).
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../editor/document.h"
@@ -31,7 +34,7 @@ typedef struct
 EMBED_INLINE unsigned int hints_capability(const ServersHintsCtx *args)
 {
     const char *name = args->name;
-    // the capabilities copied into a cell of this call, the tree taking its own copy of the text
+// the capabilities copied into a cell of this call, and the tree takes its own copy of the text
     unsigned long long length = 0ULL;
     (void)EMBED_CALL(cli_lsp_size_type.capabilities, CliLspSizeTypeCfg, .lsp_read = args->server, .size = &length);
     char *const capabilities = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_cli_servers_owner);
@@ -104,7 +107,7 @@ int cli_servers_capable_command(const CliServersServerCommandCtx *args)
     return list_entries;
 }
 
-// The tree's spans being written: where, and whether one was
+// The tree's spans in their write: where they go, and whether one is there
 typedef struct
 {
     VerbaLinea *out;
@@ -167,7 +170,7 @@ int cli_servers_selection(const CliServersPathErrMsgOutCtx *args)
     return selection.done;
 }
 
-// The tree's hints being written: where, and whether one was
+// The tree's hints in their write: where they go, and whether one is there
 typedef struct
 {
     VerbaLinea *out;

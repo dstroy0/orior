@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// jupyter_debug.c: a kernel's next run of a file's code readied to be debugged under that file's name, with debugpy
-// listening in the kernel's process from the first time it is requested
+// jupyter_debug.c: a kernel's next run of a file's code, made ready for the debugger under that file's name. From the
+// first ask, debugpy listens in the kernel's process.
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "jupyter_internal.h"
@@ -9,9 +9,9 @@
 // how long the kernel has to ready the run, in milliseconds
 #define CLI_KERNEL_DEBUG_WAIT 30000ULL
 
-// The kernel's next run of the code `{file}` contains named by that file, in place of the name the kernel gives a cell:
-// a breakpoint set in the file stops it. A run of other code retains the kernel's own name, and the first run of that
-// code puts the kernel's own naming back
+// The kernel's next run of the code that `{file}` contains, named by that file, in place of the name that the kernel
+// gives a cell. A breakpoint set in the file stops it. A run of other code keeps the kernel's own name. The first run
+// of that code puts the kernel's own name back
 static const char s_debug_next[] =
     "def _orior_named(raw_code, transformed_code, number, _shell=get_ipython(), _file={file}, "
     "_named=type(get_ipython().compile).get_code_name):\n"
@@ -95,8 +95,8 @@ EMBED_INLINE int jupyter_port_read(const JupyterDebugCtx *args)
     return start < end;
 }
 
-// what the reply to the readying reports, read into `json` at `root`: the port debugpy listens at, 1, or 0 with why
-// given
+// what the reply to the request to get ready reports, read into `json` at `root`: the port that debugpy listens at. 1,
+// or 0 with why
 EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
 {
     CliKernel *kernel = args->kernel;
@@ -164,7 +164,7 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
     return 1;
 }
 
-// the readying sent to the kernel and its reply read, under the kernel's debug lock
+// the request to get ready, sent to the kernel, and its reply read, under the kernel's debug lock
 EMBED_INLINE int jupyter_debug_request(const JupyterDebugCtx *args)
 {
     CliKernel *kernel = args->kernel;

@@ -1,14 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// raised.c: writing a file the system refuses to write for the reader, once the system has prompted the reader for the
-// rights the write needs. The text is put in a file of orior's own first, and copied over the file with the rights:
-// on Windows by orior's own program run again as `imp write-raised`, raised by the system's prompt, which writes
-// that one file and ends; on Linux by cp run through pkexec; on macOS by cp run with the system's authorization. A
-// reader who declines the prompt leaves the file as it was
+// raised.c: a write of a file that the system refuses to write for the reader. It comes after the system prompts the
+// reader for the rights that the write needs. The call puts the text in a file of orior's own first, and copies it over
+// the file with the rights:
+//
+// - on Windows, by orior's own program run again as `imp write-raised`, raised by the system's prompt. It writes that
+//   one file and ends.
+// - on Linux, by cp run through pkexec.
+// - on macOS, by cp run with the system's authorization.
+//
+// A reader who declines the prompt leaves the file as it was.
 #include "raised.h"
 #include "../text/text.h"
 
-// whether `err_text`, what a write that failed reported, is the system refusing it the rights
+// whether `err_text`, what a failed write reported, tells that the system refuses it the rights
 int cli_raised_is_reject(const CliRaisedCfg *args)
 {
     static const char *const s_parts[6] = {"access is denied", "permission denied", "operation not permitted",
@@ -51,7 +56,7 @@ int cli_raised_write(const CliRaisedErrMsgCfg *args)
     VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
     mmgr_line_put(&folder_line, base);
     mmgr_line_put(&folder_line, "/orior-raised");
-    // the folder ended before the staged file's path is written from it
+// the folder ends before the call writes the path of the staged file from it
     const unsigned long long ended = mmgr_line_finish(&folder_line);
     VerbaLinea staged_line = {staged, sizeof(staged), 0ULL};
     mmgr_line_put(&staged_line, (ended != 0ULL) ? folder : "");

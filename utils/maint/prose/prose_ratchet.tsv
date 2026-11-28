@@ -1039,7 +1039,6 @@ ui/cli/src/machine/install_internal.h	1
 ui/cli/src/machine/net.c	7
 ui/cli/src/machine/net.h	11
 ui/cli/src/machine/overseer.c	1
-ui/cli/src/machine/raised.c	6
 ui/cli/src/machine/raised.h	5
 ui/cli/src/machine/reach.c	42
 ui/cli/src/machine/reach.h	5
@@ -1073,13 +1072,11 @@ ui/cli/src/machine/trust_code.c	3
 ui/cli/src/machine/trust_internal.h	1
 ui/cli/src/notebooks/jupyter.c	16
 ui/cli/src/notebooks/jupyter.h	23
-ui/cli/src/notebooks/jupyter_debug.c	7
 ui/cli/src/notebooks/jupyter_folders.c	4
 ui/cli/src/notebooks/jupyter_internal.h	28
 ui/cli/src/notebooks/jupyter_readers.c	6
 ui/cli/src/notebooks/jupyter_requests.c	5
 ui/cli/src/notebooks/jupyter_specs.c	7
-ui/cli/src/notebooks/jupyter_wire.c	8
 ui/cli/src/notebooks/notebook.c	7
 ui/cli/src/notebooks/notebook.h	7
 ui/cli/src/notebooks/notebook_cells.c	30
@@ -1204,7 +1201,6 @@ ui/cli/src/servers/servers_edits.c	6
 ui/cli/src/servers/servers_emit.c	16
 ui/cli/src/servers/servers_files.c	13
 ui/cli/src/servers/servers_findings.c	6
-ui/cli/src/servers/servers_hints.c	9
 ui/cli/src/servers/servers_internal.h	9
 ui/cli/src/servers/servers_jobs.c	8
 ui/cli/src/servers/servers_launch.c	9

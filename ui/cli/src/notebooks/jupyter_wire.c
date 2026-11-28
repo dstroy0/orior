@@ -1,13 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// jupyter_wire.c: Jupyter's messages on the wire: the key a kernel signs with, the ids messages and connection files
-// are made with, a header's time, a message's frames signed and sent whole in one write, and frames read back as the
-// page reads a message. The shell is half duplex, as a kernel serves it: one request is in flight on it at a time, and
-// one made while another is in flight is queued, signed and whole, and sent as the reply to the one before it comes
+// jupyter_wire.c: Jupyter's messages on the wire. It holds the key that a kernel signs with, and the ids that messages
+// and connection files get. Also a header's time, a message's frames signed and sent whole in one write, and frames
+// read back.
+//
+// The shell is half duplex, as a kernel serves it: one request is in flight on it at a time. A request made while
+// another is in flight waits in the queue, signed and whole. The call sends it as the reply to the one before it comes.
 #include "../text/digest.h"
 #include "jupyter_internal.h"
 
-// the mark between a message's routing frames and its own, and the frames of its own: the signature, the header, the
+// the mark between a message's routing frames and its own. Then the frames of its own: the signature, the header, the
 // parent's header, the metadata and the content
 #define CLI_KERNEL_MARK "<IDS|MSG>"
 #define CLI_KERNEL_PARTS 5u
@@ -19,7 +21,7 @@ void cli_kernel_key_init(const CliJupyterKeyCtx *args)
     unsigned char bytes[32];
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
     {
-        // where the system gives no randomness, the clocks, this process and a number of its own are hashed
+// where the system gives no randomness, the call hashes the clocks, this process and a number of its own
         const unsigned long long seed[4] = {cli_wall_milliseconds(), cli_clock_milliseconds(), cli_process_own(),
                                             cli_kernel_next()};
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = seed, .size = sizeof(seed),
@@ -252,9 +254,9 @@ int cli_kernel_frames_send(const CliJupyterKernelCtx *args)
     return sent;
 }
 
-// the string member `name` of a header `size` bytes long, read into the reader's capacity, written as JSON into `out`,
-// "" where it has none, and into `copy`, sized for `capacity`, where it is given and fits: 1, or 0 where the header is
-// no JSON
+// the string member `name` of a header `size` bytes long, read into the reader's capacity, and written as JSON into
+// `out`, "" where it has none. It also goes into `copy`, sized for `capacity`, where the caller gives it and it fits.
+// 1, or 0 where the header is no JSON
 EMBED_INLINE int jupyter_header_member(const JupyterWireCtx *args)
 {
     const char *name = args->name;
