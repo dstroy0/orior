@@ -670,5 +670,38 @@ class TheWorkBesideThisOneIsUntouched(unittest.TestCase):
                 os.environ["GIT_DIR"] = was
 
 
+class AFileNameIsATechnicalName(unittest.TestCase):
+    """A file name in a comment is one technical name to the STE check, and Rule 3.6 lets it keep its -ing.
+
+    The checker splits a word at a dot. Without the rule, it reads the name in the header of ruling.c as a verb form,
+    and sass.krs as two words. The checker reads the prose around the name as before: the same word outside a file
+    name is still a finding."""
+
+    def findings(self, text):
+        from docs_check.ste import ste_findings
+
+        return [what for _, what in ste_findings(["", text])]
+
+    def test_an_ing_file_name_is_no_finding(self):
+        self.assertEqual(self.findings("// ruling.c: what the overseer rules"), [])
+        self.assertEqual(self.findings("// It reads examples/proofing/four_step.py and loading.js."), [])
+
+    def test_the_same_word_outside_a_file_name_is_still_a_finding(self):
+        self.assertEqual(self.findings("// the ruling of the overseer"), ["ste ing: ruling"])
+
+    def prose(self, text):
+        from docs_check.ste import checker
+
+        return checker().prose_lines(text)[0][1]
+
+    def test_a_file_name_counts_as_one_word(self):
+        self.assertEqual(self.prose("see scaffolding/mmio_read.h and sass.krs"), "see scaffolding_mmio_read_h and sass_krs")
+
+    def test_a_code_span_and_a_word_with_no_extension_stay_as_they_are(self):
+        self.assertEqual(self.prose("a `x listing.c` span"), "a  CODE  span")
+        for text in ("e.g. the end. Then 3.6", "its .qry", "file.cfgx"):
+            self.assertEqual(self.prose(text), text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tables_intercept.c: every heap block that the disassembler of the vendor lets go, or still keeps as it ends, and
-// every copy that it makes, written out whole. Thus a reader can read from them the tables that it unpacks for one
-// architecture. They are the instruction set, stored packed in one block, and the latencies, copied out of the buffer
-// that it unpacks them into.
+// tables_intercept.c: the file writes out whole every heap block that the disassembler of the vendor lets go, or still
+// keeps as it ends. It also writes every copy that the disassembler makes. Thus a reader can read from them the tables
+// that the disassembler unpacks for one architecture. They are the instruction set, stored packed in one block, and the
+// latencies, copied out of the buffer that it unpacks them into.
 //
 // The build makes it a shared library, which Linux loads before the C library (LD_PRELOAD). It stands in for malloc,
 // calloc, realloc, free and memcpy, and records the size of each live block. It writes a record to stdout when the

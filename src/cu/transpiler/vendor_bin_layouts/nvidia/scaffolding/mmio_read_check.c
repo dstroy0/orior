@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // mmio_read_check.c: the reader, checked against the part. It opens the device of the driver, and queries the extent
-// that it mapped. It reads PMC_BOOT_0, the register at offset 0 of BAR0 that names the chip. A value that is neither
-// 0 nor all ones proves that the aperture is mapped, and that the reads reach the own registers of the part. The
-// program writes nothing.
+// that it mapped. It reads PMC_BOOT_0, the register at offset 0 of BAR0 that names the chip. A value that is neither 0
+// nor all ones proves that the driver mapped the aperture. It also proves that the reads reach the own registers of the
+// part. The program writes nothing.
 //
 //     mmio_read_check [<offset> [<words>]]
 //

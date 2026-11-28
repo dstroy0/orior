@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // bus_clock.c: the timer register, found by a query. The program puts the ADVANCES qualifier at each word of a span of
-// the register aperture of the part, read through the BAR0 driver (scaffolding/mmio_read.h, the BAR0 driver). It
-// stores the first register that advances in the .ksc of the part, as the clock that the query reads its cost from
+// the register aperture of the part. It reads them through the BAR0 driver (scaffolding/mmio_read.h, the BAR0 driver).
+// It stores the first register that advances in the .ksc of the part, as the clock that the query reads its cost from
 // (query_put.h, Q1).
 //
 //     orior_bus_clock <ksc> <from> <words> <turns>

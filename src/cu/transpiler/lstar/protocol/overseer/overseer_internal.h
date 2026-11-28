@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// overseer_internal.h: what the modules of the overseer share: its includes, the tables it writes, the bounds of the
-// lessons, carriers, experts, votes and clauses, the lessons stored, the causes' words, the votes and what was
-// received, and the functions one module reads from another (overseer.h)
+// overseer_internal.h: what the modules of the overseer share. They are its includes, the tables it writes, and the
+// bounds of the lessons, carriers, experts, votes and clauses. Also the lessons stored, the causes' words, the votes
+// and the answers that came in. Last, the functions one module reads from another (overseer.h).
 #ifndef OVERSEER_INTERNAL_H
 #define OVERSEER_INTERNAL_H
 

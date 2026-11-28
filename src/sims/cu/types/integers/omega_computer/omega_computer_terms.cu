@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// omega_computer_terms.cu: cells, terms: counting, unranking, parsing, reduction
+// omega_computer_terms.cu: cells and terms: the count of terms, a term from its rank, the parse of a term, and its
+// reduction
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "omega_computer_internal.h"

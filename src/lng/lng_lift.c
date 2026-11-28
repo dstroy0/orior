@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lng_lift.c: the lift of a bridge word from one target table to another, the code of LngLift.lean in theory/lng
-// that Lean compiles to C (lng.h)
+// lng_lift.c: the lift of a bridge word from one target table to another. It is the code of LngLift.lean in theory/lng,
+// which Lean compiles to C (lng.h).
 //
 // This file holds no rule of the lift. It starts the Lean runtime once, gives the Lean code the columns of the three
 // tables, and reads the answer back. Lng/lift_code.lean proves what the Lean code computes.

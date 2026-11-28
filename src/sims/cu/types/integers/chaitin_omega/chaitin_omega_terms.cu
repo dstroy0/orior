@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// chaitin_omega_terms.cu: terms: counting, unranking, reduction
+// chaitin_omega_terms.cu: terms: the count of terms, a term from its rank, and the reduction of a term
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "chaitin_omega_internal.h"
 #include "memoria_operor/memoria_operor.h"

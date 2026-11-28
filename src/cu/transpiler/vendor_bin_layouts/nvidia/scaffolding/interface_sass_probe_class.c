@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_sass_probe_class.c: the system's classification, written as <part>.ksc. Every other piece here learns what
-// the system contains; this one records how that was learned - which channel each question went out on, and whether
-// what came back was an answer, nothing, or a refusal. The pipes the system writes on are the part's and are written
-// into <part>.kdm
+// interface_sass_probe_class.c: the classification of the system, written as <part>.ksc. Every other piece here learns
+// what the system holds. This one records how the probe learned it: which channel each question went out on, and
+// whether an answer, nothing, or a refusal came back. The pipes that the system writes on belong to the part, and the
+// probe writes them into <part>.kdm
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "interface_sass_probe.h"

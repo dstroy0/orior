@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// funnel.c: the vendor's tables read off a capture of its disassembler: the records, the instruction set unpacked
-// from its LZ4 archive, and the latencies gathered from the copies out of their buffer
+// funnel.c: the vendor's tables read off a capture of its disassembler. They are the records, and the instruction set
+// unpacked from its LZ4 archive. Also the latencies gathered from the copies out of their buffer.
 #include "funnel.h"
 #include "../../../../../../includes/parsers/line_read.h"
 #include "../../../../../../includes/platform/platform.h"

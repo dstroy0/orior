@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// probe_query_internal.h: what the modules of the probe's queries share: its includes, the safe image, what is
-// preferred and queried, the loop's body, label, bounds and counts, and the functions one module reads from another
-// (interface_sass_probe.h)
+// probe_query_internal.h: what the modules of the queries of the probe share. That is its includes, the safe image, and
+// what the probe prefers and queries. Then the body, label, bounds and counts of the loop, and the functions that one
+// module reads from another (interface_sass_probe.h)
 #ifndef PROBE_QUERY_INTERNAL_H
 #define PROBE_QUERY_INTERNAL_H
 

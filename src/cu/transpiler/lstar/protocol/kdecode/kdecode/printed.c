@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// printed.c: what is written into the text passed to the run: a row's word, a key named, a text, a who and a column,
-// the columns of a table, the format oracle, a change, and the table
+// printed.c: what the run writes into the text passed to it. It writes a row's word, a key named, a text, a who and a
+// column. Also the columns of a table, the format oracle, a change, and the table.
 #include "../../../../../../../includes/parsers/who.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../table_text.h"
