@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_sass_writings.c: a search on the part for a writing. The program takes every form of the machine file
-// that writes a register from registers, predicates and numbers alone. It puts each in place of the IADD3 of the
-// kernel, with the first two words of the case as its sources, and runs it on the part over every case at once. It
-// reads it back against what each ladder relation and each precept gives each case.
+// interface_sass_writings.c: a search on the part for a writing. The program takes every form of the machine file that
+// writes a register from registers, predicates and numbers alone. It puts each in place of the IADD3 of the kernel,
+// with the first two words of the case as its sources. Then it runs it on the part over every case at once. It reads it
+// back against what each ladder relation and each precept gives each case.
 //
 // A form that gives every case the word of a relation is a writing of that relation in one instruction. Only a run
 // finds it: no name, listing or compiler says which form adds. A number whose field is eight bits wide is a truth table

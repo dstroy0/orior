@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// One form of one ruleset written, with no device and no suite: the check that a ruleset a hand just edited still
-// reads against its code generator's schema, and that a form given as a construct writes the lines it declares it does
+// One form of one ruleset written, with no device and no suite. It checks that a ruleset that a hand just edited still
+// reads against its code generator's schema. It also checks that a form given as a construct writes the lines that it
+// declares.
 //
 //     ruleset_read_one <form> <argument> ...
 //     ruleset_read_one predicate_bitxor P0 P1 P2
