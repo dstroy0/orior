@@ -731,7 +731,6 @@ ui/cli/src/builds/version_catalog_internal.h	19
 ui/cli/src/builds/version_catalog_read.c	10
 ui/cli/src/bundle/plugins_bundle.c	16
 ui/cli/src/code/crumbs.c	2
-ui/cli/src/code/crumbs.h	12
 ui/cli/src/code/diff_view.c	3
 ui/cli/src/code/diff_view_internal.h	6
 ui/cli/src/code/diff_view_open.c	28
@@ -1220,14 +1219,12 @@ ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/lsp_internal.h	16
 ui/cli/src/servers/lsp_start.c	6
 ui/cli/src/servers/lsp_wire.c	5
-ui/cli/src/servers/servers.h	5
 ui/cli/src/servers/servers_act.c	4
 ui/cli/src/servers/servers_actions.c	5
 ui/cli/src/servers/servers_calls.c	11
-ui/cli/src/servers/servers_changed.c	12
 ui/cli/src/servers/servers_check_files.c	6
 ui/cli/src/servers/servers_check_one.c	1
-ui/cli/src/servers/servers_check_room.c	16
+ui/cli/src/servers/servers_check_room.c	2
 ui/cli/src/servers/servers_checkers.c	10
 ui/cli/src/servers/servers_edits.c	6
 ui/cli/src/servers/servers_emit.c	16
@@ -1240,11 +1237,9 @@ ui/cli/src/servers/servers_launch.c	9
 ui/cli/src/servers/servers_named.c	2
 ui/cli/src/servers/servers_offers.c	6
 ui/cli/src/servers/servers_panels.c	6
-ui/cli/src/servers/servers_plugins.c	11
 ui/cli/src/servers/servers_plugins_program.c	4
 ui/cli/src/servers/servers_problems.c	5
 ui/cli/src/servers/servers_recv.c	10
-ui/cli/src/servers/servers_request.c	7
 ui/cli/src/servers/servers_running.c	5
 ui/cli/src/servers/servers_shapes.c	10
 ui/cli/src/terminal/keys.c	3
@@ -1326,7 +1321,6 @@ ui/cli/src/toolchains/toolchains_path.c	13
 ui/gui/src/change_peek.c	3
 ui/gui/src/change_peek.h	3
 ui/gui/src/changes.c	22
-ui/gui/src/changes.h	8
 ui/gui/src/comms.c	3
 ui/gui/src/comms.h	3
 ui/gui/src/crumbs.c	3
@@ -1374,11 +1368,9 @@ ui/gui/src/run.h	4
 ui/gui/src/runs.c	3
 ui/gui/src/runs.h	3
 ui/gui/src/search.c	8
-ui/gui/src/search.h	6
 ui/gui/src/signature.c	5
 ui/gui/src/signature.h	9
 ui/gui/src/stages.c	4
-ui/gui/src/stages.h	15
 ui/gui/src/statusbar.c	8
 ui/gui/src/statusbar.h	7
 ui/gui/src/structure.c	2
@@ -1432,10 +1424,8 @@ ui/query/src/query.h	16
 ui/query/src/query_internal.h	27
 ui/query/src/query_loops.h	11
 ui/query/src/runs/leaves.c	20
-ui/query/src/runs/retention.c	15
 ui/query/src/runs/retention_internal.h	13
 ui/query/src/runs/retention_part.c	8
-ui/query/src/runs/run.c	12
 ui/query/src/runs/run_folder.c	1
 ui/query/src/runs/sweep.c	9
 ui/query/src/runs/write.c	13
@@ -1443,7 +1433,6 @@ ui/query/src/runs/writer.c	6
 ui/query/src/runs/writer_records.c	10
 ui/query/src/tools/programs.c	7
 ui/query/src/tools/tools.c	10
-ui/query/src/tools/tools_build.c	16
 ui/query/src/tools/tools_internal.h	6
 ui/query/src/tools/tools_table.c	2
 ui/test/cli_sweep.py	32

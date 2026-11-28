@@ -1,14 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_check_room.c: the tree's check's room: the movable cell for the tree's files, taken as the check starts and
-// given back as it is let go, sized from the tree's files; and the files waiting, each one movable cell whose token is
-// pushed on one of the check's two ticket rings under a ticket of its own, the ring's proofs holding the checkers'
-// pops in ticket order. Every call with the queue's lock acquired
+// servers_check_room.c: the room of the tree's check. It holds the movable cell for the tree's files, taken as the
+// check starts and given back as the check ends. Its size comes from the tree's files.
+//
+// It also holds the files that wait. Each is one movable cell whose token goes on one of the check's two ticket rings,
+// under a ticket of its own. The ring's proofs hold the checkers' pops in ticket order. Every call holds the queue's
+// lock.
 #include "../command_line/pool.h"
 #include "../command_line/rings.h"
 #include "servers_internal.h"
 
-// the files a capacity holds past those of the tree it is made for
+// the files that a capacity holds past those of the tree it is for
 #define CLI_SERVERS_POSITIONS_MORE 64u
 
 int cli_servers_check_work_state_init(const CliServersQueueFilesCtx *args)
@@ -41,7 +43,7 @@ int cli_servers_check_work_state_init(const CliServersQueueFilesCtx *args)
     {
         (void)g_platform_guard->movable_buf_release(queue->files_cell, g_cli_servers_check_work_state_owner);
     }
-    // the starts, the waiting bytes and the texts in one cell
+// the starts, the bytes that wait and the texts in one cell
     queue->files_cell = g_platform_guard->movable_buf_alloc(
         CLI_SERVERS_FILE_AT(positions) + (unsigned long long)positions + bytes, g_cli_servers_check_work_state_owner);
     queue->files_max = bytes;
@@ -77,8 +79,8 @@ int cli_servers_check_queue_append(const CliServersQueueCtx *args)
     {
         return 0;
     }
-    // the ring full, the file is refused; the queuing threads hold the queue's lock, so the ticket read here is the
-    // one taken below, and a checker only makes room
+// with the ring full, the call refuses the file. The threads that fill the queue hold the queue's lock. Thus the ticket
+// read here matches the one taken below, and a checker only makes room
     const embed_u32 ticket = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &ring->ticket);
     if (!cli_ticket_room(&ring->ring, ticket))
     {
@@ -130,7 +132,7 @@ unsigned int cli_servers_check_waiting(const CliServersQueueCfg *args)
     const CliServersCheckRing *const rings[2] = {&args->queue->waiting, &args->queue->first};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        // the checkers take tickets ahead of the pushes, so the taken past the pushed count as none waiting
+// the checkers take tickets ahead of the pushes. Thus the taken tickets past the pushed count as none that wait
         const embed_u32 pushed =
             EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &rings[at]->ticket);
         const embed_u32 taken =

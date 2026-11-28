@@ -1,17 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// retention.c: the runs of the tree retained while the host is idle, in a run of their own. Every folder of the tree
-// that contains a run is taken in turn, but one whose newest run's writer runs, which a loop is still using: each run
-// still a .qry has its writer's account read, its records, its bytes and its time, and the folder's median rate
-// reported beside every run that wrote at under half of it; where the part is free, each run but the newest is stored
-// as its crystal; only the newest QRY_RETAINED runs of the folder are retained. retention_part.c determines whether the
-// part is free and the crystal's program
+// retention.c: the runs of the tree kept while the host is idle, in a run of their own. The call takes in turn every
+// folder of the tree that contains a run. It skips one whose newest run's writer runs, which a loop still uses.
+//
+// For each run that is still a .qry, the call reads its writer's account: its records, its bytes and its time. It
+// reports the folder's median rate beside every run that wrote at under half of it. Where the part is free, it stores
+// each run but the newest as its crystal. The folder keeps only its newest QRY_RETAINED runs. The file retention_part.c
+// tells whether the part is free, and gives the crystal's program.
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../../../cli/src/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "retention_internal.h"
 
-// The folders found containing runs: where they are stored, sorted, NULL for a walk that counts them, their count and
+// The folders found that contain runs: where they are, in order, NULL for a walk that counts them. Also their count and
 // capacity
 typedef struct
 {
@@ -133,8 +134,8 @@ typedef struct
 
 EMBED_INLINE void query_folder_level(const RetentionCtx *args);
 
-// an entry of a folder walked: a folder under it walked in its turn, .git and every `restored` pruned, and a run's
-// .qry marking the folder as one that contains runs
+// an entry of a folder that the call walks. A folder under it gets its walk in turn, and the walk prunes .git and every
+// `restored`. A run's .qry marks the folder as one that contains runs
 static void query_folder_walk(const CliEachNameIsFolderCfg *args)
 {
     QueryFoldersLevel *const level = (QueryFoldersLevel *)args->context;
@@ -211,7 +212,7 @@ void query_writer_get(const QueryRetentionOwnCtx *args)
     QueryWriter *writer = args->writer;
     *writer = *args->own;
     writer->member = 0;
-    // a run's shared memory is named by the full path its run was started under, so the run is named the same way
+// the full path that its run started under names a run's shared memory. Thus the call names the run the same way
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->qry,
                     .full = writer->qry, .capacity = sizeof(writer->qry)))
     {
@@ -307,8 +308,8 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
     list_entries = (QueryRuns){NULL, NULL, 0u};
 }
 
-// One folder of runs retained: left as it is where its newest run's writer runs; else its writers' accounts read, its
-// runs stored as crystals where `crystal` is given, and only the newest `max` retained
+// One folder of runs kept. Where its newest run's writer runs, the call leaves it as it is. Else it reads its writers'
+// accounts, and stores its runs as crystals where the caller gives `crystal`. Only the newest `max` stay
 void query_retention_folder(const QueryRetentionContextOwnCtx *args)
 {
     const char *folder = args->folder;
@@ -419,7 +420,7 @@ int query_retention_run(const QueryLoopCfg *args)
     EMBED_CALL(query_retention_context_free_part_internal.crystals_reject, QueryRetentionContextFreePartCtx,
                .context = context, .free_part = free_part, .why = (mmgr_line_finish(&error_line) != 0ULL) ? why : "",
                .built = built);
-    // the folders containing runs counted, then found into a cell of their count
+// the call counts the folders that contain runs, then finds them into a cell of their count
     const unsigned int counted =
         EMBED_CALL(query_retention_root_found_internal.folders_with_runs, QueryRetentionRootFoundCtx,
                    .root = context->root, .found = NULL, .capacity = 0u);

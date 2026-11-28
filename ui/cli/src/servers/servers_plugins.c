@@ -1,22 +1,25 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_plugins.c: the language servers script plugins bring. A plugin's `server` in its plugin.json names its
-// `program`, found by the toolchain `toolchain` names, the `args` it starts with, `{folder}` in one and in the options
-// located for the folder the program was found in, the `languages` it serves, `*` every one, and, in `ids`, the
-// protocol's name of a language where it is not orior's. The window starts one as it starts its plugin, at the tree's
-// top, with the options the plugin gives, and stops it as it stops the plugin. It is passed every file of its languages
-// the editor has open as it starts, and each the editor opens, changes and closes after; its diagnostics are stored as
-// a checker's findings under the plugin's id; and what else it sends goes to the window as the event `plugin-server`,
-// `{plugin, method, params, request}`, `request` the id of a request pending until the plugin answers it, null for a
-// notification
+// servers_plugins.c: the language servers that script plugins bring. A plugin's `server` in its plugin.json names its
+// `program`, found by the toolchain that `toolchain` names. It also names the `args` that it starts with. `{folder}` in
+// one, and in the options, stands for the folder where the toolchain found the program. Then come the `languages` it
+// serves, `*` every one. Last, in `ids`, the protocol's name of a language where it is not orior's.
+//
+// The window starts one as it starts its plugin, at the tree's top, with the options that the plugin gives. It stops it
+// as it stops the plugin. As it starts, the server gets every file of its languages that the editor has open. After
+// that it gets each file that the editor opens, changes and closes.
+//
+// The store keeps its diagnostics as a checker's findings under the plugin's id. What else it sends goes to the window
+// as the event `plugin-server`, `{plugin, method, params, request}`. Here `request` is the id of a request that waits
+// until the plugin answers it, null for a notification.
 #include "../command_line/callback_cfg.h"
 #include "../machine/overseer.h"
 #include "../plugins/plugins.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 
-// A plugin's server running: whether its place is taken, its plugin's id, the server, the languages it serves and the
-// protocol's name of each, and where what it sends goes
+// A plugin's server that runs: whether its place is in use, its plugin's id, and the server. Also the languages it
+// serves and the protocol's name of each, and where what it sends goes
 typedef struct
 {
     int used;
@@ -27,8 +30,8 @@ typedef struct
     unsigned int languages;
     CliServersSink sink;
 } CliPluginServer;
-// What the editor does to a file, sent to each plugin server: the file, its language where it opens, its text and its
-// size where it opens or changes, and whether it closes
+// What the editor does to a file, sent to each plugin server: the file, and its language where it opens. Also its text
+// and its size where it opens or changes, and whether it closes
 typedef struct
 {
     const char *path;
@@ -78,8 +81,8 @@ EMBED_INLINE unsigned int plugins_position(const ServersPluginsCtx *args)
     return at;
 }
 
-// the protocol's name of `language` for the plugin's server, its own where the server serves `*`, every language, and
-// `ids` names it no other; NULL where it does not serve it
+// the protocol's name of `language` for the plugin's server. It is its own where the server serves `*`, every language,
+// and `ids` names no other for it. NULL where it does not serve it
 EMBED_INLINE const char *plugins_by_name(const ServersPluginsCtx *args)
 {
     int every = 0;
@@ -408,7 +411,8 @@ int cli_servers_plugin_notify(const CliServersErrMsgCfg *args)
     return done;
 }
 
-// what the editor did to a file sent to each plugin server that serves it or has it open: how many were notified
+// what the editor did to a file, sent to each plugin server that serves it or has it open. The call returns how many
+// servers got it
 static unsigned int plugins_change_send(const ServersPluginsCtx *args)
 {
     CliLsp *owners[CLI_SERVERS_PLUGINS];

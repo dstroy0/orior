@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers.h: the language servers the editor talks to, one for each toolchain whose `server` in toolchains.json names a
-// program, such as clangd for C, C++ and CUDA. A server starts with the first file of its languages the editor opens,
-// at the tree's top folder, and stops when another tree is opened or impero ends. One that cannot be found or does
-// not start is not tried again until the tree changes, and the file opens without it.
+// servers.h: the language servers that the editor talks to, one for each toolchain whose `server` in toolchains.json
+// names a program. An example is clangd for C, C++ and CUDA. A server starts with the first file of its languages that
+// the editor opens, at the tree's top folder. It stops when the editor opens another tree, or impero ends. The editor
+// does not try again a server that it cannot find or that does not start, until the tree changes. The file opens
+// without it.
 //
 // What the servers return comes back as orior's own shapes. A hover comes back as Markdown, and a definition as a path
 // and a place. A usage comes back as a span with its line's text, and a completion as the editor's items. A file's
@@ -299,8 +300,9 @@ void cli_servers_problems_check(const CliServersProblemsCfg *args);
 int cli_servers_open(const CliServersRootCfg *args);
 int cli_servers_change(const CliServersRootCfg *args);
 int cli_servers_close(const CliServersPathOutErrMsgFromToCfg *args);
-// the view of `path` the page rests on: its lines `first` to `last`, and the lines `opener`, `openers` of them. Those
-// open each region around its first line, outermost first. Some servers get the tree's slice in place of the file.
+// the view of `path` that the panels rest on: its lines `first` to `last`, and the lines `opener`, `openers` of them.
+// Those open each region around its first line, outermost first. Some servers get the tree's slice in place of the
+// file.
 //
 // For such a server with another view's slice, the call cuts the slice for this view. It gives that slice as the
 // file's next version, forgets its parse, and writes `true`. It writes `false` where nothing changed. 1, or 0 with why

@@ -1,12 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// crumbs.h: the crumbs of the file displayed, as the status bar positions them: each folder of its path from the tree's
-// top, the file, and each declaration of the outline the cursor's line is inside, outermost first. The rows are as
-// indices into one cell with their texts after them, read when the file displayed is another and again when the
-// cursor's line leaves the lines the innermost declaration's crumb answers for; the outline's rows are in the order of
-// their lines, so the declaration a line is in is found by halving. What is beside a crumb is the menus' own rows: a
-// folder's entries, or the declarations at a declaration's depth under the one it is in. The setting, on until set off,
-// is saved under CLI_CRUMBS_KEY in orior's folder (crumbs.c)
+// crumbs.h: the crumbs of the displayed file, as the status bar sets them out. They are each folder of its path from
+// the tree's top, and the file. Then each declaration of the outline that the cursor's line is inside, outermost first.
+//
+// The rows are indices into one cell, with their texts after them. The call reads them when the displayed file changes,
+// and again when the cursor's line leaves the lines that the innermost declaration's crumb answers for. The outline's
+// rows are in the order of their lines. Thus a binary search finds the declaration that a line is in.
+//
+// Beside a crumb are the menus' own rows: a folder's entries, or the declarations at a declaration's depth under the
+// one it is in. The setting is on until the reader sets it off, and orior's folder keeps it under CLI_CRUMBS_KEY
+// (crumbs.c).
 #ifndef CRUMBS_H
 #define CRUMBS_H
 #include "../command_line/cli_internal.h"
@@ -16,16 +19,16 @@
 
 typedef struct CliCrumbsCfg CliCrumbsCfg;
 
-// a crumb's type: a folder, the file, a declaration; the max crumbs a file shows; and the key the setting is saved
-// under
+// a crumb's type: a folder, the file, or a declaration. Also the max crumbs that a file shows, and the key of the saved
+// setting
 #define CLI_CRUMB_FOLDER 0u
 #define CLI_CRUMB_FILE 1u
 #define CLI_CRUMB_SYMBOL 2u
 #define CLI_CRUMBS_MAX 64u
 #define CLI_CRUMBS_KEY "breadcrumbs"
 
-// A crumb: its type, its text copied out of the crumbs' cell, `length` bytes, and how deep it is, a folder's place
-// in the path or a declaration's depth in the outline
+// A crumb: its type, and its text copied out of the crumbs' cell, `length` bytes. Also how deep it is: a folder's place
+// in the path, or a declaration's depth in the outline
 typedef struct
 {
     unsigned int type;
@@ -34,18 +37,19 @@ typedef struct
     unsigned int depth;
 } CliCrumbRow;
 
-// the setting restored from `entries`, on where none is saved
+// the setting read back from `entries`, on where the store holds none
 void cli_crumbs_begin(const CliCrumbsCfg *args);
-// the crumbs of the file at `path` displayed under `key`, the cursor at the line `line`: the folders and the file
-// always, and the declarations of the outline where `key` is not NULL; none where `path` is NULL or the setting is off
+// the crumbs of the file at `path`, displayed under `key`, with the cursor at the line `line`. They are the folders and
+// the file always, and the declarations of the outline where `key` is not NULL. None where `path` is NULL or the
+// setting is off
 void cli_crumbs_read(const CliCrumbsCfg *args);
 // how many crumbs are; and the crumb `at` into `row`: 1, or 0 past the last
 unsigned int cli_crumbs_rows(const CliCrumbsCfg *args);
 int cli_crumbs_row(const CliCrumbsCfg *args);
-// what is beside the crumb `at` built as the menus' own rows, their texts in a cell of the crumbs' own located
-// until the next menu: a folder's entries and the file's folder's in the tree at `root`, each running file-open with
-// its path, and the declarations beside a declaration, each running symbol-go with its line from 0: 1, or 0 where no
-// row is
+// what is beside the crumb `at`, built as the menus' own rows. Their texts are in a cell of the crumbs' own that stays
+// until the next menu. For a folder, they are its entries and the file's folder's in the tree at `root`, each of which
+// runs file-open with its path. For a declaration, they are the declarations beside it, each of which runs symbol-go
+// with its line from 0. 1, or 0 where there is no row
 int cli_crumbs_menu(const CliCrumbsCfg *args);
 // the place symbol-go's word `text` reads as, a line, into `place_out`: 1, or 0 where the word is no line
 int cli_crumbs_go(const CliCrumbsCfg *args);

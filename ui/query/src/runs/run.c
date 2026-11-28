@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// run.c: a query run (qry_member.h): its folder, its .qry, its writer's process, whether it was joined, and the files
-// it read and may leave. Every process a loop starts reaches the run by QRY. A run's .qry contains everything the run
-// did and every file it ran against, as it read each one and as it left each one it changed. As a run ends only the
-// newest QRY_RETAINED runs of its folder are retained, 64 where it is not set
+// run.c: a query run (qry_member.h): its folder, its .qry, its writer's process, whether it joined, and the files it
+// read and may leave. Every process that a loop starts reaches the run by QRY. A run's .qry contains everything the run
+// did and every file it ran against. It holds each file as the run read it, and as the run left each one that it
+// changed. As a run ends, its folder keeps only the newest QRY_RETAINED runs, 64 where QRY_RETAINED names none.
 #include "../../../cli/src/text/text.h"
 #include "../query_internal.h"
 
@@ -13,7 +13,7 @@ typedef struct
     const char *path;
     unsigned long long changed;
 } QueryTransferredRun;
-// the folder the course's runs are stored in (course.c)
+// the folder that holds the course's runs (course.c)
 #define QUERY_COURSE_FOLDER "build/engine/course/qry"
 
 typedef struct
@@ -188,9 +188,9 @@ EMBED_INLINE const char *query_base(const RunCtx *args)
     return base;
 }
 
-// the runs of `folder`'s and of `course`, where `course` is given, put among those carried from, newest first by when
-// each last changed, in a cell of one place for each: their count, the cell into `carried`, NULL where none are or
-// the cell could not be taken
+// the runs of `folder`'s and of `course`, where the caller gives `course`, put among those that the run carries from.
+// They are newest first by when each last changed, in a cell with one place for each. The call returns their count, and
+// the cell into `carried`. NULL where there are none, or the call could not take the cell
 EMBED_INLINE unsigned int query_transferred_runs(const RunCtx *args)
 {
     QueryTransferredRun **carried = args->carried;
@@ -339,8 +339,8 @@ int query_run_read(const QueryCountErrMsgCtx *args)
         {
             continue;
         }
-        // a run that has the file already, a step before this one in the course having read or written it, retains
-        // its own: the disk's copy is older than the run's until the run ends and writes it
+// a run that has the file already keeps its own, because a step before this one in the course read or wrote it. The
+// disk's copy is older than the run's until the run ends and writes it
         char name[QUERY_PATH_MAX_LEN];
         EMBED_CALL(query_capacity_path_name_internal.by_name, QueryCapacityPathNameCtx, .top = args->run->writer.top,
                    .path = args->paths_characters[at], .name_out = name, .capacity = sizeof(name));
@@ -397,7 +397,7 @@ int query_run_stop(const QueryContextErrMsgRunCtx *args)
     args->run->read = (QueryPaths){NULL, 0u, 0u};
     g_platform_guard->persistent_buf_release(args->run->left.path, g_query_owner);
     args->run->left = (QueryPaths){NULL, 0u, 0u};
-    // this process is a member of the run no more before the writer is requested to stop
+// this process leaves the run's members before the call asks the writer to stop
     const unsigned long long process = args->run->process;
     args->run->process = 0ULL;
     if (process == 0ULL)

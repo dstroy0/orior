@@ -1,10 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// stages.h: the window's movement positioned once, the claim's slides, the side pane's and the terminal panel's
-// arrival. As a slide is sent every stage from now until the slides rest is positioned in one cell: the frame, the
-// holes in the work, the base's map and the menu bar's titles of that stage. A frame of the movement reads its stage by
-// index and computes nothing, the stage's map blitting the base and the raster's coverage tables rounding the corners;
-// the cell goes back as the slides rest (stages.c)
+// stages.h: the window's movement set out once: the claim's slides, and the side pane's and the terminal panel's
+// arrival. As the window sends a slide, the call sets out every stage from now until the slides rest. They go in the
+// stages part of the window's block. Each stage holds the frame, the holes in the work, the base's map and the menu
+// bar's titles of that moment.
+//
+// A frame of the movement reads its stage by index and computes nothing. The stage's map copies the base onto the
+// screen, and the raster's coverage tables round the corners. The part takes the stages anew at each new slide
+// (stages.c).
 #ifndef GUI_STAGES_H
 #define GUI_STAGES_H
 #include "../../../includes/window/base.h"
@@ -33,8 +36,8 @@ typedef struct
     unsigned int folded_from;
 } GuiStage;
 
-// The stages: the cell, holding the stages, their map words, their runs and their titles; how many; when the first
-// is and when the last does; and the claim's count of sends they were made for
+// The stages: the cell that holds the stages, their map words, their runs and their titles, and how many. Also when the
+// first is and when the last does, and the claim's count of sends that they are for
 typedef struct
 {
     GuiStage *stage;
@@ -44,16 +47,18 @@ typedef struct
     unsigned int created_for;
 } GuiStages;
 
-// every stage positioned from `time_ms` until the claim's slides, the side pane's slide and the terminal panel's
-// arrival end, each stage's frame `frame` as the claim's numbers position it at that stage's moment with the side as
-// `sides_read` slides it for the side_menu's tool `side_menu_read` and the panel as `docks_read` brings it in, in
-// `palette`'s colors, the cell taken exact: 1, or 0 with none where the cell could not be taken. The claim's slats'
-// shares come out as they are at the last stage, and `base` and `menubar` as they were positioned last; taking the
-// first stage puts the menu bar back
+// every stage set out from `time_ms` until the claim's slides, the side pane's slide and the terminal panel's arrival
+// end. Each stage's frame `frame` is where the claim's numbers put it at that stage's moment. The side is where
+// `sides_read` slides it for the side_menu's tool `side_menu_read`. The panel is where `docks_read` brings it in, and
+// the colors are `palette`'s.
+//
+// The stages fill the stages part of the block exactly. 1, or 0 with none where the part could not hold them. The
+// claim's slats' shares come out as they are at the last stage, and `base` and `menubar` as the last stage set them
+// out. The first stage puts the menu bar back as the window takes it
 int gui_stages_init(const GuiStagesAutohideCfg *args);
-// the stage located at `time_ms`, the last from when the slides end, NULL where none is made; and the cell given back
+// the stage at `time_ms`, the last from when the slides end, NULL where the call made none
 const GuiStage *gui_stages_at(const GuiStagesReadCfg *args);
-// the claim's slats' shares put back to where `stage` is, as a slide is sent again from there
+// the claim's slats' shares put back to where `stage` is, as the window sends a slide again from there
 void gui_stage_autohide_alloc(const GuiStagesCfg *args);
 struct GuiStagesAutohideCfg
 {

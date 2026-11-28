@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_changed.c: a batch of changes made on the disk while the tree's check is on: each server is notified of them,
-// and a server that checks a file at a time is given each file the editor has open again, which it then reads against a
-// header or a module that changed under it; a file gone loses its diagnostics; each file changed is read again by the
-// checkers; and the files changed are checked again, with the files of the tree whose includes or
-// imports name one of them as a word, by a file of the same toolchain
+// servers_changed.c: a batch of changes made on the disk while the tree's check is on. Each server gets a note of them.
+// A server that checks a file at a time gets again each file that the editor has open. It then reads that file against
+// a header or a module that changed under it.
+//
+// A gone file loses its diagnostics, and the checkers read each changed file again. The check then checks the changed
+// files again. With them go the files of the tree whose includes or imports name one of them as a word. Each such file
+// is of the same toolchain.
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../plugins/plugins.h"
@@ -14,9 +16,10 @@
 // the toolchain of a file no server of the round serves
 #define CLI_SERVERS_CHANGED_NONE 0xffffffffu
 
-// The round, under its lock, each part in a cell of its size given back as the round ends: the tree's files one after
-// another, each ended by a 0, and a place for each; the files to check again; each changed file's toolchain; the
-// toolchains the round is of, the language each serves, and how many there are and may be
+// The round, under its lock, with each part in a cell of its size given back as the round ends. The parts are the
+// tree's files one after another, each with a 0 at its end, and a place for each. Also the files to check again, and
+// each changed file's toolchain. Last, the toolchains of the round, the language each serves, and how many there are
+// and may be
 typedef struct
 {
     char *tree_paths;
@@ -34,8 +37,8 @@ typedef struct
 static CliServersChanged s_batch;
 static CliServerSpec s_spec;
 
-// What the servers receive of a round: the line it is written on, whether a change is written on it yet, and the line
-// the URIs of the files gone are put on, each ended by a 0
+// What the servers receive of a round: the line that holds it, and whether a change is on it yet. Also the line that
+// holds the URIs of the gone files, each with a 0 at its end
 typedef struct
 {
     VerbaLinea *events;
@@ -175,8 +178,8 @@ int cli_servers_line_names(const CliServersSizeLengthCtx *args)
                                 .stem = args->stem, .size = args->size);
 }
 
-// whether a line of the `size` bytes of `text` that includes, imports or uses another names one of the stems of the
-// files of the toolchain `tool` changed, as a word
+// whether a line of the `size` bytes of `text` names, as a word, one of the stems of the changed files of the toolchain
+// `tool`. The line must include, import or use another
 EMBED_INLINE int changed_text_names(const ServersChangedCtx *args)
 {
     const char *text = args->text;
@@ -229,8 +232,8 @@ EMBED_INLINE int changed_names(const ServersChangedCtx *args)
     return names;
 }
 
-// a key whose file is gone taken out of the diagnostics stored, reported to the servers and its URI recorded among the
-// gone
+// a key whose file no longer exists, taken out of the stored diagnostics and reported to the servers. The call records
+// its URI among the gone
 static void changed_removed_find(const CliEachKeyedEntryCfg *args)
 {
     CliServersEvents *const events = args->context;

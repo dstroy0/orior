@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tools_build.c: a tool built into a folder where stale: every source an object under `<out>/objects/<name>`,
-// compiled where it is missing or older than its source or the newest header the tool reads, the compilers run as
-// many at once as the launch queue lets, and every object linked; a missing compiler reported before anything is
-// compiled
+// tools_build.c: a stale tool built into a folder. Every source gives an object under `<out>/objects/<name>`. The call
+// compiles it where the object is not there, or is older than its source or the newest header that the tool reads. The
+// compilers run as many at once as the launch queue lets, and the call links every object. The call reports a compiler
+// that is not there before it compiles anything.
 #include "../../../cli/src/text/text.h"
 #include "tools_internal.h"
 
-// the max include folders a tool names, MMgr's among them, and the max words one compile is given: the compiler,
-// its flags, MMgr's settings, the includes and the source and object
+// the max include folders that a tool names, MMgr's among them. Also the max words that one compile gets: the compiler,
+// its flags, MMgr's settings, the includes, and the source and object
 #define QUERY_INCLUDES_MAX 32u
 #define QUERY_COMPILE_WORDS (8u + 4u + QUERY_INCLUDES_MAX + 8u)
 // One compile: the compiler, its words, the program first and NULL after the last, and the source they compile
@@ -18,8 +18,8 @@ typedef struct
     const char *source;
 } QueryCompile;
 
-// the max of what a compiler or the linker printed retained to explain why a build failed, and the bytes it is taken
-// to be stored in
+// the max of what a compiler or the linker printed that the call keeps to explain why a build failed. Also the bytes of
+// the cell that holds it
 #define QUERY_BUILD_OUTPUT_MAX_LEN 65536u
 
 static char s_includes[QUERY_INCLUDES_MAX][QUERY_PATH_MAX_LEN + 2u];
@@ -48,8 +48,8 @@ typedef struct
     const char *c_compiler;
     char *cxx_compiler;
 } ToolsBuildCtx;
-// the output of `process` read to its end, QUERY_BUILD_OUTPUT_MAX_LEN bytes of it at max, into `output`, a line,
-// its trailing blank lines left off and closed, and the process waited on: its exit code
+// the output of `process` read to its end, QUERY_BUILD_OUTPUT_MAX_LEN bytes of it at max, into `output`, a line. The
+// call drops its blank lines at the end, closes it, and waits on the process. It returns its exit code
 EMBED_INLINE long long query_build_read(const ToolsBuildCtx *args)
 {
     PlatformProgram *process = args->process;
@@ -69,7 +69,7 @@ EMBED_INLINE long long query_build_read(const ToolsBuildCtx *args)
             (output->at < QUERY_BUILD_OUTPUT_MAX_LEN) ? (QUERY_BUILD_OUTPUT_MAX_LEN - output->at) : 0ULL;
         mmgr_line_put_n(output, piece, (got < capacity) ? got : capacity);
     }
-    // what the compiler printed, its trailing blank lines left off
+// what the compiler printed, with its blank lines at the end dropped
     if (mmgr_line_ok(output))
     {
         output->at = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = output->out,
@@ -179,9 +179,9 @@ EMBED_INLINE void query_compile_add(const ToolsBuildCtx *args)
     args->compile->source = source;
 }
 
-// the stale tool `tool` compiled and linked into `binary` as query_tool_built_into builds it, its C compiler
-// `c_compiler`, and its C++ compiler found into `cxx_compiler`, sized for QUERY_PATH_MAX_LEN, where a source needs
-// one: 1, or 0 with why given
+// the stale tool `tool`, compiled and linked into `binary` as query_tool_built_into builds it. Its C compiler is
+// `c_compiler`. Where a source needs a C++ compiler, the call finds it into `cxx_compiler`, sized for
+// QUERY_PATH_MAX_LEN. 1, or 0 with why
 EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args);
 
 int query_tool_built_into(const QueryNameCapacityCtx *args)
@@ -284,7 +284,8 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
                        .root = root, .tool = tool, .sources = lists[list], .count = counts[list]);
         newest = (seconds > newest) ? seconds : newest;
     }
-    // the objects' capacity taken for every source before one is named, as each compile reserves its object's place
+// the call takes the objects' capacity for every source before it names one, as each compile reserves its object's
+// place
     if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &g_query_objects,
                     .count = c + cxx + tools))
     {
@@ -293,8 +294,8 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         mmgr_line_put(args->err_msg, " could not be given a cell");
         return 0;
     }
-    // a compile for each source and the link's words, the compiler, its output, each object, the tool's own words and
-    // the NULL after them, in one cell of their count
+// a compile for each source, and the link's words: the compiler, its output, each object, the tool's own words, and the
+// NULL after them. They are in one cell of their count
     unsigned int link_words = 0u;
     while (tool->link[link_words] != NULL)
     {

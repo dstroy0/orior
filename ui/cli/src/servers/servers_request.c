@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_request.c: what the server of a file answers about a place in it: a hover, the definitions, the completions,
-// orior's own reading's of a build file or JSON first, every usage of a symbol with its line's text read from its file
-// once, whether the symbol can be renamed and the edits that rename it, and the signature of the call the cursor is
-// in. An answer requested while no server has the file open is none, but a usage, a rename and what it would change,
-// which report there is no server to query. A file given its server as slices is asked of the tree alone: its
-// definition, references and renames are the tree's (code/references.c), its completions the names the tree has in
-// effect at the place (symbols_complete.c), and what the tree does not answer is none
+// servers_request.c: what the server of a file answers about a place in it. It answers a hover, the definitions, and
+// the completions, with orior's own reading of a build file or JSON first. It answers every usage of a symbol, with its
+// line's text read from its file once. It also answers whether the symbol takes a rename, the edits that rename it, and
+// the signature of the call that the cursor is in.
+//
+// An answer asked for while no server has the file open is none. A usage, a rename and what it would change differ:
+// they report that there is no server to query.
+//
+// The editor asks the tree alone about a file that its server gets as slices. Its definition, references and renames
+// are the tree's (code/references.c). Its completions are the names that the tree has in effect at the place
+// (symbols_complete.c). What the tree does not answer is none.
 #include "../builds/builds.h"
 #include "../code/schema.h"
 #include "../code/symbols.h"
@@ -158,8 +162,9 @@ EMBED_INLINE CliServerItems *request_items_alloc(const ServersRequestCtx *args)
     return items;
 }
 
-// a name the tree completes a word with put among the completions as what it is, a type the tree names saved by the
-// page's own word for it, `word` for one it does not name, as an item saves its type by pointer
+// a name that the tree completes a word with, put among the completions as what it is. A type that the tree names keeps
+// one of the fixed words below, and `word` stands for one that it does not name. The words are static, because an item
+// saves its type by pointer
 static void request_tree_item(const CliDeclaredCfg *args)
 {
     const char *type = args->type;
@@ -213,7 +218,7 @@ CliServerItems *cli_servers_items_alloc(const CliServersAskCfg *args)
     EMBED_CALL(cli_servers_read_state_answer_internal.read_state_lock, CliServersReadStateAnswerCtx,
                .read_state = &s_quick);
     EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
-    // a file given its server as a slice is completed from the tree
+// the tree completes a file that its server gets as a slice
     if (EMBED_CALL(cli_servers_path_lsp_internal.slice, CliServersPathLspCtx, .path = path))
     {
         EMBED_CALL(request_tree_complete, ServersRequestCtx, .path = path, .line = line, .col = col);
