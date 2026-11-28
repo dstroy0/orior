@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// slot.c: the slot: whether the vendor read an illegal instruction, every register the slot's lines reach and write,
-// the container's code, and the distinct readings a run takes once each
+// slot.c: the slot. It holds whether the vendor read an illegal instruction, and every register that the slot's lines
+// reach and write. Also the container's code, and the distinct readings a run takes once each.
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"

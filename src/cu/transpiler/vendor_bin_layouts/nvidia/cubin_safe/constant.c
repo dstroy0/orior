@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// constant.c: rule 13, a read of the constant bank blocked before the part where it reaches a bank the container has no
-// section for or past the bank's end, read through the vendor's own instruction set
+// constant.c: rule 13. It blocks a read of the constant bank before the part, where the read reaches a bank that the
+// container has no section for. It also blocks a read past the bank's end. The gate reads the instruction through the
+// vendor's own instruction set.
 #include "cubin_safe_internal.h"
 #include "../../../../../../includes/platform/platform.h"
 

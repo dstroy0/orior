@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// stick_internal.h: what the modules of the stick's reader share: its includes, the spaces and the prefix, the bounds
-// of its texts, the records of an operation, a kernel and an engine's line, the tables the reader keeps, and the
-// functions one module reads from another
+// stick_internal.h: what the modules of the stick's reader share. They are its includes, the spaces and the prefix, and
+// the bounds of its texts. Also the records of an operation, a kernel and an engine's line, and the tables the reader
+// keeps. Last, the functions one module reads from another.
 #ifndef STICK_INTERNAL_H
 #define STICK_INTERNAL_H
 

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// encoding.c: the encoding read: bits read, signed values, the open bits, a form relocated and landed, a name within, a
-// holder named, the places an encoding matches, an encoding's form, an operand read, the encoding read, and the loop
-// walked
+// encoding.c: the encoding read. It holds bits read, signed values, the open bits, and a form relocated and landed.
+// Also a name within, a holder named, the places an encoding matches, and an encoding's form. Last, an operand read,
+// the encoding read, and the loop walked.
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
