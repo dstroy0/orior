@@ -68,6 +68,15 @@ double arith_hypot(double across, double down);
 // the arc tangent of `ratio`, in radians between minus and plus a quarter turn
 double arith_atan(double ratio);
 
+// the natural logarithm of 1 + `value`, exact to its last bits where `value` is near zero
+double arith_log1p(double value);
+
+// e to `power`, less one, exact to its last bits where `power` is near zero
+double arith_expm1(double power);
+
+// the angle of the point `across`, `down` from the horizontal axis, in radians between minus and plus a half turn
+double arith_atan2(double down, double across);
+
 // the arc cosine of `cosine`, in radians from 0 to pi, a value past 1 or -1 read as that bound
 double arith_acos(double cosine);
 

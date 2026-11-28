@@ -37,6 +37,30 @@ static int platform_file_passed(void *context, const char *bytes, size_t size)
     return went;
 }
 
+// A file on `handle` in a cell of the pool, of `type` as platform_stream_opened takes it, its bytes as they are where
+// `binary` is 1. The answer is NULL where the pool cannot meet the cell, and the handle stays open then
+static PlatformFile *platform_file_over(unsigned long long handle, int type, int binary)
+{
+    PlatformFile *const file =
+        (PlatformFile *)platform_cell_taken(sizeof(PlatformFile), (unsigned int)platform_place_g_program_owner, 0);
+    if (file == NULL)
+    {
+        return NULL;
+    }
+    file->handle = handle;
+    file->writing = (type != 0) ? 1 : 0;
+    file->text = ((binary == 0) && (PLATFORM_FILE_TEXT_ENDS != 0)) ? 1 : 0;
+    file->failed = 0;
+    file->ended = 0;
+    file->held = 0u;
+    file->taken = 0u;
+    // a file read holds a line of no room. A write to it goes nowhere
+    file->line = (file->writing != 0)
+                     ? (VerbaLinea){file->buffer, sizeof(file->buffer), 0u, platform_file_passed, file, 0u}
+                     : mmgr_line_over(NULL, 0u);
+    return file;
+}
+
 PlatformFile *platform_file_open(const char *path, const char *mode)
 {
     const int type = (mode[0] == 'r') ? 0 : ((mode[0] == 'w') ? 1 : ((mode[0] == 'a') ? 2 : -1));
@@ -57,25 +81,18 @@ PlatformFile *platform_file_open(const char *path, const char *mode)
         (void)platform_stream_shut(handle);
         return NULL;
     }
-    PlatformFile *const file =
-        (PlatformFile *)platform_cell_taken(sizeof(PlatformFile), (unsigned int)platform_place_g_program_owner, 0);
+    PlatformFile *const file = platform_file_over(handle, type, binary);
     if (file == NULL)
     {
         (void)platform_stream_shut(handle);
-        return NULL;
     }
-    file->handle = handle;
-    file->writing = (type != 0) ? 1 : 0;
-    file->text = ((binary == 0) && (PLATFORM_FILE_TEXT_ENDS != 0)) ? 1 : 0;
-    file->failed = 0;
-    file->ended = 0;
-    file->held = 0u;
-    file->taken = 0u;
-    // a file read holds a line of no room. A write to it goes nowhere
-    file->line = (file->writing != 0)
-                     ? (VerbaLinea){file->buffer, sizeof(file->buffer), 0u, platform_file_passed, file, 0u}
-                     : mmgr_line_over(NULL, 0u);
     return file;
+}
+
+PlatformFile *platform_file_input(int binary)
+{
+    const unsigned long long handle = platform_stream_input();
+    return (handle == 0ULL) ? NULL : platform_file_over(handle, 0, binary);
 }
 
 int platform_file_flush(PlatformFile *file)

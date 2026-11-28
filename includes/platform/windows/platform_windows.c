@@ -432,6 +432,13 @@ unsigned long long platform_stream_put(unsigned long long handle, const void *by
     return put;
 }
 
+unsigned long long platform_stream_input(void)
+{
+    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    // Explicit cast carries the handle as the integer that platform_file.c holds
+    return ((input == INVALID_HANDLE_VALUE) || (input == NULL)) ? 0ULL : (unsigned long long)(uintptr_t)input;
+}
+
 unsigned long long platform_stream_got(unsigned long long handle, void *out, unsigned long long capacity)
 {
     // Explicit cast reads the integer back as the handle

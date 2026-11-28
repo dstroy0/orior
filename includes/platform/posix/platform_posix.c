@@ -108,7 +108,6 @@ int platform_thread_started(void (*run)(void *context), void *context)
     return platform_thread_let_go(&s_threads[place]);
 }
 
-
 // the entry of a worker's thread: its call run on its context
 static void *platform_worker_entered(void *supplied)
 {
@@ -150,7 +149,6 @@ void platform_thread_yield(void)
 {
     (void)sched_yield();
 }
-
 
 void platform_paused(unsigned long long milliseconds)
 {
@@ -373,6 +371,12 @@ unsigned long long platform_stream_put(unsigned long long handle, const void *by
         put += (unsigned long long)wrote;
     }
     return put;
+}
+
+unsigned long long platform_stream_input(void)
+{
+    // descriptor 0 one up, as platform_stream_opened carries a descriptor
+    return 1ULL;
 }
 
 unsigned long long platform_stream_got(unsigned long long handle, void *out, unsigned long long capacity)

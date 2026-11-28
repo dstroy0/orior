@@ -264,8 +264,8 @@ double arith_log(double value)
         return -ARITH_F64_MAX;
     }
     embed_i64 exponent = arith_exponent(value);
-    const embed_u64 mantissa_bits = (arith_bits(value) & ((1ULL << ARITH_MANTISSA_BITS) - 1ULL)) |
-                                    ((embed_u64)ARITH_BIAS << ARITH_MANTISSA_BITS);
+    const embed_u64 mantissa_bits =
+        (arith_bits(value) & ((1ULL << ARITH_MANTISSA_BITS) - 1ULL)) | ((embed_u64)ARITH_BIAS << ARITH_MANTISSA_BITS);
     double mantissa = arith_value(mantissa_bits);
     if (mantissa > ARITH_ROOT_TWO)
     {
@@ -333,6 +333,60 @@ double arith_atan(double ratio)
     const double size = arith_abs(ratio);
     const double arc = (size > 1.0) ? (ARITH_PI / 2.0) - arith_atan_unit(1.0 / size) : arith_atan_unit(size);
     return (ratio < 0.0) ? -arc : arc;
+}
+
+double arith_log1p(double value)
+{
+    // Near zero the ratio x / (2 + x) is the ratio of the logarithm's series for 1 + x, formed without the sum 1 + x.
+    // Thus a small x keeps every bit. Away from zero, the logarithm of the sum is as exact
+    if ((value < -0.25) || (value > 0.25))
+    {
+        return arith_log(1.0 + value);
+    }
+    const double ratio = value / (2.0 + value);
+    const double square = ratio * ratio;
+    double sum = 1.0 / 17.0;
+    sum = (sum * square) + (1.0 / 15.0);
+    sum = (sum * square) + (1.0 / 13.0);
+    sum = (sum * square) + (1.0 / 11.0);
+    sum = (sum * square) + (1.0 / 9.0);
+    sum = (sum * square) + (1.0 / 7.0);
+    sum = (sum * square) + (1.0 / 5.0);
+    sum = (sum * square) + (1.0 / 3.0);
+    sum = (sum * square) + 1.0;
+    return 2.0 * ratio * sum;
+}
+
+double arith_expm1(double power)
+{
+    // Near zero the series x (1 + x/2 (1 + x/3 (...))) by Horner's rule, formed without the difference e^x - 1. Away
+    // from zero, the difference is as exact
+    if ((power < -0.5) || (power > 0.5))
+    {
+        return arith_exp(power) - 1.0;
+    }
+    double sum = 1.0;
+    for (unsigned int term = 18u; term > 1u; term -= 1u)
+    {
+        sum = 1.0 + ((power / (double)term) * sum);
+    }
+    return power * sum;
+}
+
+double arith_atan2(double down, double across)
+{
+    // A point right of the vertical axis keeps the arc of its ratio. Left of it, the arc moves a half turn. It moves up
+    // where the point is on or above the horizontal axis, and down where it is below. On the axis, the arc is a quarter
+    // turn
+    if (across > 0.0)
+    {
+        return arith_atan(down / across);
+    }
+    if (across < 0.0)
+    {
+        return arith_atan(down / across) + ((down >= 0.0) ? ARITH_PI : -ARITH_PI);
+    }
+    return (down > 0.0) ? (ARITH_PI / 2.0) : ((down < 0.0) ? -(ARITH_PI / 2.0) : 0.0);
 }
 
 double arith_acos(double cosine)

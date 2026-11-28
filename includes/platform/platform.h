@@ -291,6 +291,11 @@ typedef struct
 // mode is none of these or the system refused
 PlatformFile *platform_file_open(const char *path, const char *mode);
 
+// The input stream of the process open as a file read. Its bytes come as they are where `binary` is 1, and as text as
+// stdin reads it otherwise. The answer is the file, a cell of the pool. It is NULL where the process has no input
+// stream or the pool cannot meet the cell
+PlatformFile *platform_file_input(int binary);
+
 // What a file written holds goes to the system, and then the file closes and its cell goes back. The answer is 0, or
 // PLATFORM_FILE_END where a write or the close failed. NULL is no file and answers PLATFORM_FILE_END
 int platform_file_close(PlatformFile *file);
@@ -441,7 +446,7 @@ long platform_program_run(const char *const *arguments, const char *log);
 long platform_program_run_in(const char *const *arguments, const char *folder, const char *output, const char *errors,
                              int append);
 
-// ---- a program started and held ----
+// ---- a program started ----
 
 // the levels that a thread or a program runs at. WORK is the default level. RUN is the level of a run that the reader
 // waits on. GUEST is the level of a guest that runs below the work of the reader. IDLE is the level of work that runs
@@ -458,7 +463,7 @@ typedef struct
     const char *value; // Its value, or NULL to take it out [BORROWS].
 } PlatformSetting;
 
-// A program started and held. `process` is the handle of its process that the system gives, and `id` its number. `out`,
+// A program started. `process` is the handle of its process that the system gives, and `id` its number. `out`,
 // `err` and `in` are its output, its errors and its input, each a pipe end of this process, or 0 for none. `group` is
 // the group that it heads, or 0: a job on Windows, or the pseudo-console of a terminal. `waited` is 1 once a wait read
 // its end. `held` holds a suspended program until platform_program_resumed: its first thread on Windows, and the pipe
@@ -526,7 +531,7 @@ typedef struct
     PlatformRefusal *refusal;            // Why a start failed, as the system gave it, or NULL.
     int confined;                        // Each start of a child goes through its glue to `child_decided`.
     int (*child_decided)(const char *label, const char *program); // 1 lets the program run, 0 refuses it.
-    const char *label;                   // The name that `child_decided` gets, copied at the start [BORROWS].
+    const char *label; // The name that `child_decided` gets, copied at the start [BORROWS].
 } PlatformStart;
 
 // The program of `start` started, its output and its errors where `output` sends them. Where `detached`, it heads a job
