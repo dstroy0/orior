@@ -8,13 +8,27 @@
 EV.$ = (id) => document.getElementById(id);
 
 EV.app = {
-  gpu: null, object: null, samples: [], sample: null,
+  gpu: null,
+  object: null,
+  samples: [],
+  sample: null,
   view: EV.defaultView(),
   live: { turn: 30 * 16, tilt: 35 * 16, zoom: 64, spread: 0, panX: 0, panY: 0, chosenWeight: 0, lights: [] },
-  frame: 0, progress: 0, heading: 0, playing: false,
-  chosen: new Set(), hover: 0,
-  compacted: "", compacting: false, drawn: 0, compactMs: 0,
-  dirty: true, workMs: [], resolveMs: [], lastTick: 0, turns: 0,
+  frame: 0,
+  progress: 0,
+  heading: 0,
+  playing: false,
+  chosen: new Set(),
+  hover: 0,
+  compacted: "",
+  compacting: false,
+  drawn: 0,
+  compactMs: 0,
+  dirty: true,
+  workMs: [],
+  resolveMs: [],
+  lastTick: 0,
+  turns: 0,
 };
 
 EV.frameRange = (app) => {
@@ -23,11 +37,16 @@ EV.frameRange = (app) => {
   const first = Math.max(0, app.frame - app.view.ghosts);
   const last = Math.min(header.frames - 1, app.frame + 1);
   return {
-    first, last,
-    leafFirst: table[10 * first + 1], leafPast: table[10 * last + 1] + table[10 * last + 2],
-    runFirst: table[10 * first + 3], runPast: table[10 * last + 3] + table[10 * last + 4],
-    cellFirst: table[10 * first + 5], cellPast: table[10 * last + 5] + table[10 * last + 6],
-    linkFirst: table[10 * first + 7], linkPast: table[10 * app.frame + 7] + table[10 * app.frame + 8],
+    first,
+    last,
+    leafFirst: table[10 * first + 1],
+    leafPast: table[10 * last + 1] + table[10 * last + 2],
+    runFirst: table[10 * first + 3],
+    runPast: table[10 * last + 3] + table[10 * last + 4],
+    cellFirst: table[10 * first + 5],
+    cellPast: table[10 * last + 5] + table[10 * last + 6],
+    linkFirst: table[10 * first + 7],
+    linkPast: table[10 * app.frame + 7] + table[10 * app.frame + 8],
   };
 };
 
@@ -47,8 +66,11 @@ EV.regions = (app) => {
   const sliceY = canvas.height - sliceHeight - Math.floor(70 * ratio);
   // The cells sit below what the page writes over them: the menu, and the copyright line under it.
   const under = Math.floor(64 * ratio);
-  return { view: [0, under, canvas.width, Math.max(1, canvas.height - under)],
-           slice: showSlice ? [sliceX, sliceY, sliceWidth, sliceHeight] : null, scale };
+  return {
+    view: [0, under, canvas.width, Math.max(1, canvas.height - under)],
+    slice: showSlice ? [sliceX, sliceY, sliceWidth, sliceHeight] : null,
+    scale,
+  };
 };
 
 EV.layoutValues = (app, range, regions) => {
@@ -60,35 +82,93 @@ EV.layoutValues = (app, range, regions) => {
   const first = lights[0] || { world: [0, 0, 256], view: [0, 0, 256], strength: 0 };
   const sliceZ = view.slice_z < 0 ? header.depth >> 1 : Math.min(view.slice_z, header.depth - 1);
   return {
-    frames_at: header.frames_at, leaves_at: header.leaves_at, cells_at: header.cells_at, runs_at: header.runs_at,
-    links_at: header.links_at, edges_at: header.edges_at, depth: header.depth, height: header.height, width: header.width,
-    plane: header.plane, frame_total: header.frames, leaf_total: header.leaf_total,
-    leaf_first: range.leafFirst, leaf_span: leafSpan, pow2: EV.nextPower(Math.max(1, leafSpan)), only_chosen: view.only_chosen ? 1 : 0,
-    run_first: range.runFirst, run_past: range.runPast, run_total: header.run_total, cell_total: header.cell_total,
-    yaw_cos: EV.cosine16(live.turn), yaw_sin: EV.sine16(live.turn), pitch_cos: EV.cosine16(live.tilt), pitch_sin: EV.sine16(live.tilt),
-    zoom: live.zoom, pan_x: live.panX, pan_y: live.panY, half_w: regions.view[2] >> 1, half_h: regions.view[3] >> 1,
-    spread: live.spread, frame_now: app.frame, progress: app.progress, z_scale: view.z_scale, min_voxels: view.min_voxels,
+    frames_at: header.frames_at,
+    leaves_at: header.leaves_at,
+    cells_at: header.cells_at,
+    runs_at: header.runs_at,
+    links_at: header.links_at,
+    edges_at: header.edges_at,
+    depth: header.depth,
+    height: header.height,
+    width: header.width,
+    plane: header.plane,
+    frame_total: header.frames,
+    leaf_total: header.leaf_total,
+    leaf_first: range.leafFirst,
+    leaf_span: leafSpan,
+    pow2: EV.nextPower(Math.max(1, leafSpan)),
+    only_chosen: view.only_chosen ? 1 : 0,
+    run_first: range.runFirst,
+    run_past: range.runPast,
+    run_total: header.run_total,
+    cell_total: header.cell_total,
+    yaw_cos: EV.cosine16(live.turn),
+    yaw_sin: EV.sine16(live.turn),
+    pitch_cos: EV.cosine16(live.tilt),
+    pitch_sin: EV.sine16(live.tilt),
+    zoom: live.zoom,
+    pan_x: live.panX,
+    pan_y: live.panY,
+    half_w: regions.view[2] >> 1,
+    half_h: regions.view[3] >> 1,
+    spread: live.spread,
+    frame_now: app.frame,
+    progress: app.progress,
+    z_scale: view.z_scale,
+    min_voxels: view.min_voxels,
     shade_on: view.light ? 1 : 0,
-    light_x: first.world[0], light_y: first.world[1], light_z: first.world[2],
-    light_count: lights.length, body_alpha: view.body_opacity, typical_voxels: app.object.frameMedian[app.frame],
+    light_x: first.world[0],
+    light_y: first.world[1],
+    light_z: first.world[2],
+    light_count: lights.length,
+    body_alpha: view.body_opacity,
+    typical_voxels: app.object.frameMedian[app.frame],
     slide: view.slide,
-    map_reach: Math.max(1, Math.floor(Math.sqrt(header.width * header.width + header.height * header.height
-      + ((header.depth * view.z_scale) >> 1) * ((header.depth * view.z_scale) >> 1)))),
-    ...Object.fromEntries(lights.flatMap((light, slot) => [
-      [`light${slot}_x`, light.view[0]], [`light${slot}_y`, light.view[1]], [`light${slot}_z`, light.view[2]],
-      [`light${slot}_strength`, light.strength],
-    ])),
-    chosen_weight: live.chosenWeight, glow: view.glow ? 1 : 0,
+    map_reach: Math.max(
+      1,
+      Math.floor(
+        Math.sqrt(
+          header.width * header.width +
+            header.height * header.height +
+            ((header.depth * view.z_scale) >> 1) * ((header.depth * view.z_scale) >> 1),
+        ),
+      ),
+    ),
+    ...Object.fromEntries(
+      lights.flatMap((light, slot) => [
+        [`light${slot}_x`, light.view[0]],
+        [`light${slot}_y`, light.view[1]],
+        [`light${slot}_z`, light.view[2]],
+        [`light${slot}_strength`, light.strength],
+      ]),
+    ),
+    chosen_weight: live.chosenWeight,
+    glow: view.glow ? 1 : 0,
     status_mask: (view.correct ? 1 : 0) | (view.branched ? 2 : 0) | (view.wrong ? 4 : 0) | (view.no_link ? 8 : 0) | 16,
-    palette: { cell: 0, lineage: 1, volume: 2, okabe_ito: 3 }[view.palette], ghost_frames: view.ghosts, ghost_fade: view.ghost_fade,
-    slice_z: sliceZ, slice_on: regions.slice ? 1 : 0, window_low: view.window_low, window_high: view.window_high,
-    hover_cell: app.hover, body: { voxels: 0, smooth: 1, centroids: 2 }[view.body],
-    soft_radius: view.smooth_radius, soft_alpha: view.smooth_opacity,
-    wall_inset: app.wallInset || 0, wall_tone: view.wall_tone, wall_alpha: view.wall_opacity, wall_on: view.walls ? 1 : 0,
-    slice_w: regions.slice ? regions.slice[2] : 0, slice_h: regions.slice ? regions.slice[3] : 0,
-    slice_follow: view.slice_follow ? 1 : 0, map_projection: view.map === "projection" ? 1 : 0,
-    slice_x0: regions.slice ? regions.slice[0] : 0, slice_y0: regions.slice ? regions.slice[1] : 0, slice_scale: regions.scale,
-    raw_on: app.gpu.rawOn, link_frames: view.tracks ? 1 : 0,
+    palette: { cell: 0, lineage: 1, volume: 2, okabe_ito: 3 }[view.palette],
+    ghost_frames: view.ghosts,
+    ghost_fade: view.ghost_fade,
+    slice_z: sliceZ,
+    slice_on: regions.slice ? 1 : 0,
+    window_low: view.window_low,
+    window_high: view.window_high,
+    hover_cell: app.hover,
+    body: { voxels: 0, smooth: 1, centroids: 2 }[view.body],
+    soft_radius: view.smooth_radius,
+    soft_alpha: view.smooth_opacity,
+    wall_inset: app.wallInset || 0,
+    wall_tone: view.wall_tone,
+    wall_alpha: view.wall_opacity,
+    wall_on: view.walls ? 1 : 0,
+    slice_w: regions.slice ? regions.slice[2] : 0,
+    slice_h: regions.slice ? regions.slice[3] : 0,
+    slice_follow: view.slice_follow ? 1 : 0,
+    map_projection: view.map === "projection" ? 1 : 0,
+    slice_x0: regions.slice ? regions.slice[0] : 0,
+    slice_y0: regions.slice ? regions.slice[1] : 0,
+    slice_scale: regions.scale,
+    raw_on: app.gpu.rawOn,
+    link_frames: view.tracks ? 1 : 0,
   };
 };
 
@@ -111,7 +191,12 @@ EV.lightVectors = (app) => {
     const y1 = (ys * x + yc * y) >> 14;
     const y2 = (pc * y1 - ps * z) >> 14;
     const z2 = (ps * y1 + pc * z) >> 14;
-    return { world: [x >> 6, y >> 6, z >> 6], view: [x1 >> 6, z2 >> 6, -(y2 >> 6)], strength: light.strength, screen: [x1, z2] };
+    return {
+      world: [x >> 6, y >> 6, z >> 6],
+      view: [x1 >> 6, z2 >> 6, -(y2 >> 6)],
+      strength: light.strength,
+      screen: [x1, z2],
+    };
   });
 };
 
@@ -131,8 +216,8 @@ EV.tick = (app, now) => {
   const before = JSON.stringify(live) + app.progress + app.frame;
   // The turn takes the short way round.
   const turnTarget = view.turn * 16;
-  const around = ((turnTarget - live.turn) % 5760 + 8640) % 5760 - 2880;
-  live.turn = ((EV.approach(0, around) + live.turn) % 5760 + 5760) % 5760;
+  const around = ((((turnTarget - live.turn) % 5760) + 8640) % 5760) - 2880;
+  live.turn = (((EV.approach(0, around) + live.turn) % 5760) + 5760) % 5760;
   live.tilt = EV.approach(live.tilt, view.tilt * 16);
   live.zoom = EV.approach(live.zoom, view.zoom || EV.fitZoom(app));
   live.spread = EV.approach(live.spread, view.spread);
@@ -140,8 +225,11 @@ EV.tick = (app, now) => {
   live.panY = EV.approach(live.panY, view.pan_y);
   live.lights = view.lights.map((light, slot) => {
     const was = live.lights[slot] || { turn: light.turn * 16, tilt: light.tilt * 16 };
-    const around = ((light.turn * 16 - was.turn) % 5760 + 8640) % 5760 - 2880;
-    return { turn: ((was.turn + EV.approach(0, around)) % 5760 + 5760) % 5760, tilt: EV.approach(was.tilt, light.tilt * 16) };
+    const around = ((((light.turn * 16 - was.turn) % 5760) + 8640) % 5760) - 2880;
+    return {
+      turn: (((was.turn + EV.approach(0, around)) % 5760) + 5760) % 5760,
+      tilt: EV.approach(was.tilt, light.tilt * 16),
+    };
   });
   live.chosenWeight = EV.approach(live.chosenWeight, app.chosen.size ? 160 : 0);
 
@@ -210,7 +298,13 @@ EV.stepFrames = (app, count) => {
 
 EV.compactKey = (app) => {
   const range = EV.frameRange(app);
-  return [range.leafFirst, range.leafPast, app.view.only_chosen, app.view.min_voxels, app.view.only_chosen ? [...app.chosen].join(",") : ""].join("|");
+  return [
+    range.leafFirst,
+    range.leafPast,
+    app.view.only_chosen,
+    app.view.min_voxels,
+    app.view.only_chosen ? [...app.chosen].join(",") : "",
+  ].join("|");
 };
 
 EV.frameLoop = (app, now) => {
@@ -240,13 +334,23 @@ EV.frameLoop = (app, now) => {
       const table = app.object.frames;
       const sliceFrame = app.progress >= 2048 ? Math.min(app.frame + 1, range.last) : app.frame;
       EV.render(gpu, {
-        region: regions.view, sliceRegion: regions.slice, slice: !!regions.slice,
-        sliceFirstRun: table[10 * sliceFrame + 3], sliceRuns: table[10 * sliceFrame + 4],
-        body: values.body, wall: app.view.walls, cellFirst: range.cellFirst, cellCount: range.cellPast - range.cellFirst,
-        links: app.view.links, linkFirst: app.view.tracks ? 0 : range.linkFirst,
+        region: regions.view,
+        sliceRegion: regions.slice,
+        slice: !!regions.slice,
+        sliceFirstRun: table[10 * sliceFrame + 3],
+        sliceRuns: table[10 * sliceFrame + 4],
+        body: values.body,
+        wall: app.view.walls,
+        cellFirst: range.cellFirst,
+        cellCount: range.cellPast - range.cellFirst,
+        links: app.view.links,
+        linkFirst: app.view.tracks ? 0 : range.linkFirst,
         linkCount: app.view.tracks ? app.object.header.link_total : range.linkPast - range.linkFirst,
         edges: app.view.edges,
-        background: document.documentElement.dataset.theme === "light" ? { r: 0.93, g: 0.945, b: 0.96, a: 1 } : { r: 0.027, g: 0.031, b: 0.039, a: 1 },
+        background:
+          document.documentElement.dataset.theme === "light"
+            ? { r: 0.93, g: 0.945, b: 0.96, a: 1 }
+            : { r: 0.027, g: 0.031, b: 0.039, a: 1 },
       });
       app.dirty = false;
       app.workMs.push(performance.now() - began);
@@ -263,15 +367,19 @@ EV.frameLoop = (app, now) => {
 // never grows.
 EV.startLoop = (app) => {
   app.meter = EV.rateMeter();
-  EV.watchLoop("engine view", (now) => {
-    if (!app.view.vsync) {
-      app.dirty = true;
-    }
-    const asked = app.dirty;
-    EV.frameLoop(app, now);
-    // The meter counts the turns that drew.
-    if (asked && !app.dirty) {
-      app.fps = app.meter.tick(now);
-    }
-  }, { vsync: () => app.view.vsync || !app.gpu, settle: () => app.gpu.device.queue.onSubmittedWorkDone() }).wake();
+  EV.watchLoop(
+    "engine view",
+    (now) => {
+      if (!app.view.vsync) {
+        app.dirty = true;
+      }
+      const asked = app.dirty;
+      EV.frameLoop(app, now);
+      // The meter counts the turns that drew.
+      if (asked && !app.dirty) {
+        app.fps = app.meter.tick(now);
+      }
+    },
+    { vsync: () => app.view.vsync || !app.gpu, settle: () => app.gpu.device.queue.onSubmittedWorkDone() },
+  ).wake();
 };

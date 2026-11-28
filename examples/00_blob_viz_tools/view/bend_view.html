@@ -348,8 +348,9 @@ EV.loopAlarm = (text) => {
     line = document.createElement("div");
     line.id = "loopAlarm";
     line.setAttribute("role", "alert");
-    line.style.cssText = "position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 30; "
-      + "padding: 6px 12px; border-radius: 6px; background: #d55e00; color: #ffffff; font: 12px/1.4 system-ui, sans-serif;";
+    line.style.cssText =
+      "position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 30; " +
+      "padding: 6px 12px; border-radius: 6px; background: #d55e00; color: #ffffff; font: 12px/1.4 system-ui, sans-serif;";
     document.body.appendChild(line);
   }
   line.textContent = text;
@@ -383,7 +384,10 @@ EV.watchLoop = (label, step, options = {}) => {
       return;
     }
     if (record.turns - from < 2) {
-      fail(`turned ${record.turns - from} time(s) in ${patience} ms`, "a page that draws one frame and stops looks correct and is not");
+      fail(
+        `turned ${record.turns - from} time(s) in ${patience} ms`,
+        "a page that draws one frame and stops looks correct and is not",
+      );
     }
   };
 
@@ -420,8 +424,10 @@ EV.watchLoop = (label, step, options = {}) => {
     } catch (thrown) {
       stopped = true;
       record.awake = false;
-      fail(`threw on turn ${record.turns + 1}: ${thrown && thrown.message ? thrown.message : thrown}`,
-           String(thrown && thrown.stack ? thrown.stack : thrown));
+      fail(
+        `threw on turn ${record.turns + 1}: ${thrown && thrown.message ? thrown.message : thrown}`,
+        String(thrown && thrown.stack ? thrown.stack : thrown),
+      );
       return;
     }
     record.turns += 1;

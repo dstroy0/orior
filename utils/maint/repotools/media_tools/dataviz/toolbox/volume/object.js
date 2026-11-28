@@ -10,18 +10,18 @@
 //
 // A run is two words, its first voxel in the frame and its length. The version of the header is 2.
 
-EV.MAGIC = 0x314F4256;
+EV.MAGIC = 0x314f4256;
 EV.VERSION = 2;
-EV.INDEX_MAGIC = 0x314F4249;
+EV.INDEX_MAGIC = 0x314f4249;
 EV.STATUS_NAMES = ["correct", "branched", "wrong", "no link", "missed"];
-EV.NONE = 0xFFFFFFFF;
+EV.NONE = 0xffffffff;
 
 EV.grouped = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 // numerator / denominator to a number of places, rounded half up, by integers.
 EV.decimal = (numerator, denominator, places) => {
   const scale = 10 ** places;
-  const negative = (numerator < 0) !== (denominator < 0);
+  const negative = numerator < 0 !== denominator < 0;
   const top = Math.abs(numerator) * scale * 2 + Math.abs(denominator);
   const scaled = Math.floor(top / (2 * Math.abs(denominator)));
   const whole = Math.floor(scaled / scale);
@@ -32,9 +32,21 @@ EV.decimal = (numerator, denominator, places) => {
 EV.readHeader = (bytes) => {
   const words = new Uint32Array(bytes.buffer, bytes.byteOffset, 16);
   const header = {
-    magic: words[0], version: words[1], frames: words[2], depth: words[3], height: words[4], width: words[5],
-    leaf_total: words[6], run_total: words[7], cell_total: words[8], link_total: words[9], edge_total: words[10],
-    aberrant_leaves: words[11], aberrant_voxels: words[12], wide_sums: words[13], cfg_bytes: words[14],
+    magic: words[0],
+    version: words[1],
+    frames: words[2],
+    depth: words[3],
+    height: words[4],
+    width: words[5],
+    leaf_total: words[6],
+    run_total: words[7],
+    cell_total: words[8],
+    link_total: words[9],
+    edge_total: words[10],
+    aberrant_leaves: words[11],
+    aberrant_voxels: words[12],
+    wide_sums: words[13],
+    cfg_bytes: words[14],
   };
   header.frames_at = 16;
   header.leaves_at = header.frames_at + 10 * header.frames;
@@ -115,8 +127,11 @@ EV.indexObject = (header, mapped) => {
     if (!size) {
       return null;
     }
-    return [Math.floor((2 * x + size) / size) - header.width, Math.floor((2 * y + size) / size) - header.height,
-            Math.floor((2 * z + size) / size)];
+    return [
+      Math.floor((2 * x + size) / size) - header.width,
+      Math.floor((2 * y + size) / size) - header.height,
+      Math.floor((2 * z + size) / size),
+    ];
   };
 
   // Eight per cell: step to its children's joint centroid, step in from its parents', lineage root, children.
@@ -132,8 +147,10 @@ EV.indexObject = (header, mapped) => {
       object.motion[at + 3 + axis] = parents ? own[axis] - parents[axis] : 0;
     }
     // Cells come in frame order and every link steps one frame on. A parent's root is already known.
-    const firstParent = object.backward.start[cell] < object.backward.start[cell + 1]
-      ? object.backward.other[object.backward.start[cell]] : cell;
+    const firstParent =
+      object.backward.start[cell] < object.backward.start[cell + 1]
+        ? object.backward.other[object.backward.start[cell]]
+        : cell;
     object.root[cell] = firstParent === cell ? cell : object.root[firstParent];
     object.motion[at + 6] = object.root[cell];
     object.motion[at + 7] = object.forward.start[cell + 1] - object.forward.start[cell];
@@ -190,20 +207,30 @@ EV.cellShapes = (header, all, cells) => {
     }
   }
   const shape = new Int32Array(total * 6);
-  const pairs = [[3, 0, 0], [4, 1, 1], [5, 2, 2], [6, 0, 1], [7, 0, 2], [8, 1, 2]];
+  const pairs = [
+    [3, 0, 0],
+    [4, 1, 1],
+    [5, 2, 2],
+    [6, 0, 1],
+    [7, 0, 2],
+    [8, 1, 2],
+  ];
   for (let cell = 0; cell < total; cell += 1) {
     const n = BigInt(Math.max(cells[4 * cell], 1));
     const at = 9 * cell;
     pairs.forEach(([second, left, right], slot) => {
-      const spread = (n * BigInt(sums[at + second]) - BigInt(sums[at + left]) * BigInt(sums[at + right])) * 256n / (n * n);
+      const spread =
+        ((n * BigInt(sums[at + second]) - BigInt(sums[at + left]) * BigInt(sums[at + right])) * 256n) / (n * n);
       shape[6 * cell + slot] = Number(spread) + (slot < 3 ? 21 : 0);
     });
   }
   return shape;
 };
 
-EV.childrenOf = (object, cell) => Array.from(object.forward.other.subarray(object.forward.start[cell], object.forward.start[cell + 1]));
-EV.parentsOf = (object, cell) => Array.from(object.backward.other.subarray(object.backward.start[cell], object.backward.start[cell + 1]));
+EV.childrenOf = (object, cell) =>
+  Array.from(object.forward.other.subarray(object.forward.start[cell], object.forward.start[cell + 1]));
+EV.parentsOf = (object, cell) =>
+  Array.from(object.backward.other.subarray(object.backward.start[cell], object.backward.start[cell + 1]));
 
 // Every cell linked to a cell through any chain of links, in both directions, ascending.
 EV.lineage = (object, seeds) => {
@@ -230,7 +257,12 @@ EV.reviewList = (object) => {
   const header = object.header;
   const items = [];
   if (header.aberrant_leaves || header.aberrant_voxels || header.wide_sums) {
-    items.push({ type: "control", frame: 0, cells: [], text: `control: ${header.aberrant_leaves} leaves, ${header.aberrant_voxels} voxels, ${header.wide_sums} wide sums` });
+    items.push({
+      type: "control",
+      frame: 0,
+      cells: [],
+      text: `control: ${header.aberrant_leaves} leaves, ${header.aberrant_voxels} voxels, ${header.wide_sums} wide sums`,
+    });
   }
   for (let edge = 0; edge < header.edge_total; edge += 1) {
     const status = object.edges[3 * edge + 2];
@@ -245,7 +277,10 @@ EV.reviewList = (object) => {
   const byDegree = [];
   const bySize = [];
   for (let cell = 0; cell < header.cell_total; cell += 1) {
-    const degree = (object.forward.start[cell + 1] - object.forward.start[cell]) + (object.backward.start[cell + 1] - object.backward.start[cell]);
+    const degree =
+      object.forward.start[cell + 1] -
+      object.forward.start[cell] +
+      (object.backward.start[cell + 1] - object.backward.start[cell]);
     byDegree.push([degree, cell]);
     bySize.push([object.cells[4 * cell], cell]);
   }

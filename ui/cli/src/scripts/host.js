@@ -37,7 +37,10 @@ function called(name, args) {
   next += 1;
   return new Promise((resolve, reject) => {
     waiting.set(id, {
-      resolve: (result) => (result !== null && typeof result === "object" && "oriorError" in result ? reject(new Error(String(result.oriorError))) : resolve(result)),
+      resolve: (result) =>
+        result !== null && typeof result === "object" && "oriorError" in result
+          ? reject(new Error(String(result.oriorError)))
+          : resolve(result),
       reject,
     });
     written({ jsonrpc: "2.0", id, method: "orior/call", params: { name, args } });
@@ -94,7 +97,9 @@ function spawned(command, words, options) {
       if (dummy.killed) {
         called("process.kill", [key]).catch(() => {});
       }
-      dummy.stdin.on("data", (piece) => called("process.write", [key, Buffer.from(piece).toString("base64")]).catch(() => {}));
+      dummy.stdin.on("data", (piece) =>
+        called("process.write", [key, Buffer.from(piece).toString("base64")]).catch(() => {}),
+      );
       dummy.stdin.on("end", () => called("process.close", [key]).catch(() => {}));
       dummy.emit("spawn");
     },
@@ -182,7 +187,12 @@ function loaded(id, code) {
   const context = vm.createContext(
     {
       orior: oriorMade(),
-      console: { log: (...a) => logged(4, a), info: (...a) => logged(3, a), warn: (...a) => logged(2, a), error: (...a) => logged(1, a) },
+      console: {
+        log: (...a) => logged(4, a),
+        info: (...a) => logged(3, a),
+        warn: (...a) => logged(2, a),
+        error: (...a) => logged(1, a),
+      },
       setTimeout,
       clearTimeout,
       setInterval,

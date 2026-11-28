@@ -13,7 +13,8 @@ EV.TAU = 6.283185307179586;
 // while a prism at 4096 sides is still a prism the same size.
 EV.shapeContext = (order, span, depth) => ({ order, winding: Math.max(1, Math.min(48, order / 6)), span, depth });
 
-EV.cellIndex = (ctx, u, v) => Math.round(v * Math.max(1, ctx.span - 1)) * ctx.depth + Math.round(u * Math.max(1, ctx.depth - 1));
+EV.cellIndex = (ctx, u, v) =>
+  Math.round(v * Math.max(1, ctx.span - 1)) * ctx.depth + Math.round(u * Math.max(1, ctx.depth - 1));
 
 EV.curveSide = (ctx) => {
   let side = 1;
@@ -350,11 +351,7 @@ EV.SURFACES = [
       let cy = 18 * Math.sin(q * th);
       let cz = r * Math.sin(p * th);
       let a = v * EV.TAU;
-      return [
-        cx + 9 * Math.cos(a) * Math.cos(p * th),
-        cy + 9 * Math.sin(a),
-        cz + 9 * Math.cos(a) * Math.sin(p * th),
-      ];
+      return [cx + 9 * Math.cos(a) * Math.cos(p * th), cy + 9 * Math.sin(a), cz + 9 * Math.cos(a) * Math.sin(p * th)];
     }),
   },
 

@@ -356,14 +356,20 @@ EV.fillSlider = (slider) => {
   Object.defineProperty(slider, "value", {
     configurable: true,
     get: () => own.get.call(slider),
-    set: (value) => { own.set.call(slider, value); paint(); },
+    set: (value) => {
+      own.set.call(slider, value);
+      paint();
+    },
   });
   for (const name of ["min", "max"]) {
     const bound = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, name);
     Object.defineProperty(slider, name, {
       configurable: true,
       get: () => bound.get.call(slider),
-      set: (value) => { bound.set.call(slider, value); paint(); },
+      set: (value) => {
+        bound.set.call(slider, value);
+        paint();
+      },
     });
   }
   slider.addEventListener("input", paint);
@@ -374,59 +380,117 @@ EV.fillSlider = (slider) => {
 EV.toolbarRow = (row) => {
   const label = (text, target) => EV.element("label", { textContent: text, htmlFor: target || "" });
   if (row.range) {
-    const slider = EV.element("input", { type: "range", id: row.range, min: String(row.min), max: String(row.max),
-                                         step: String(row.step || 1), value: String(row.value), title: row.title || "" });
-    return EV.element("div", { className: "row", title: row.title || "" },
-                      [label(row.label, row.range), EV.fillSlider(slider), EV.element("output", { id: `${row.range}Out`, htmlFor: row.range })]);
+    const slider = EV.element("input", {
+      type: "range",
+      id: row.range,
+      min: String(row.min),
+      max: String(row.max),
+      step: String(row.step || 1),
+      value: String(row.value),
+      title: row.title || "",
+    });
+    return EV.element("div", { className: "row", title: row.title || "" }, [
+      label(row.label, row.range),
+      EV.fillSlider(slider),
+      EV.element("output", { id: `${row.range}Out`, htmlFor: row.range }),
+    ]);
   }
   if (row.select) {
     const option = ([value, text]) => EV.element("option", { value: String(value), textContent: text });
-    const select = EV.element("select", { id: row.select, title: row.title || "" },
-                              (row.options || []).map((one) => (Array.isArray(one) ? option(one)
-                                : EV.element("optgroup", { label: one.group }, one.options.map(option)))));
+    const select = EV.element(
+      "select",
+      { id: row.select, title: row.title || "" },
+      (row.options || []).map((one) =>
+        Array.isArray(one) ? option(one) : EV.element("optgroup", { label: one.group }, one.options.map(option)),
+      ),
+    );
     if (row.value !== undefined) {
       select.value = String(row.value);
     }
     return EV.element("div", { className: "row" }, [label(row.label, row.select), select]);
   }
   if (row.number) {
-    const field = EV.element("input", { type: "number", id: row.number, min: String(row.min), max: String(row.max),
-                                        step: String(row.step || 1), value: String(row.value) });
+    const field = EV.element("input", {
+      type: "number",
+      id: row.number,
+      min: String(row.min),
+      max: String(row.max),
+      step: String(row.step || 1),
+      value: String(row.value),
+    });
     return EV.element("div", { className: "row" }, [label(row.label, row.number), field]);
   }
   if (row.switches) {
-    return EV.element("div", { className: "switches" }, row.switches.map((one) => {
-      const box = EV.element("input", { type: "checkbox", id: one.id, checked: !!one.checked });
-      if (one.tone) {
-        box.dataset.tone = one.tone;
-      }
-      return EV.element("label", { className: "check", title: one.title || "" }, [box, one.label]);
-    }));
+    return EV.element(
+      "div",
+      { className: "switches" },
+      row.switches.map((one) => {
+        const box = EV.element("input", { type: "checkbox", id: one.id, checked: !!one.checked });
+        if (one.tone) {
+          box.dataset.tone = one.tone;
+        }
+        return EV.element("label", { className: "check", title: one.title || "" }, [box, one.label]);
+      }),
+    );
   }
   if (row.buttons) {
-    const strip = EV.element("div", { className: "inline" }, row.buttons.map((one) => EV.element("button", {
-      type: "button", id: one.id, textContent: one.text, title: one.title || "", className: one.icon ? "icon" : "",
-    })));
-    return row.label === undefined ? strip : EV.element("div", { className: "row" }, [EV.element("span", { className: "label", textContent: row.label }), strip]);
+    const strip = EV.element(
+      "div",
+      { className: "inline" },
+      row.buttons.map((one) =>
+        EV.element("button", {
+          type: "button",
+          id: one.id,
+          textContent: one.text,
+          title: one.title || "",
+          className: one.icon ? "icon" : "",
+        }),
+      ),
+    );
+    return row.label === undefined
+      ? strip
+      : EV.element("div", { className: "row" }, [
+          EV.element("span", { className: "label", textContent: row.label }),
+          strip,
+        ]);
   }
   if (row.note !== undefined) {
     return EV.element("div", { className: "note", id: row.note || "", textContent: row.text || "" });
   }
   if (row.node) {
-    return row.label === undefined ? row.node : EV.element("div", { className: "row" }, [EV.element("span", { className: "label", textContent: row.label }), row.node]);
+    return row.label === undefined
+      ? row.node
+      : EV.element("div", { className: "row" }, [
+          EV.element("span", { className: "label", textContent: row.label }),
+          row.node,
+        ]);
   }
   throw new Error("a toolbar row is a range, select, number, switches, buttons, note or node");
 };
 
 EV.toolbar = (spec) => {
-  const button = EV.element("button", { type: "button", className: "toolbar-button", title: spec.title || "" },
-                            [EV.element("span"), EV.element("span"), EV.element("span")]);
-  const body = EV.element("div", { className: "toolbar-body", id: `${spec.id}Body` },
-                          spec.sections.map((section) => EV.element("details", { className: "section", open: section.open !== false },
-                            [EV.element("summary", { textContent: section.title }),
-                             EV.element("div", { className: "rows" }, section.rows.map(EV.toolbarRow))])));
-  const root = EV.element("nav", { id: spec.id, className: "toolbar" },
-                          [EV.element("div", { className: "toolbar-head" }, [button, EV.element("span", { className: "toolbar-title", textContent: spec.title || "" })]), body]);
+  const button = EV.element("button", { type: "button", className: "toolbar-button", title: spec.title || "" }, [
+    EV.element("span"),
+    EV.element("span"),
+    EV.element("span"),
+  ]);
+  const body = EV.element(
+    "div",
+    { className: "toolbar-body", id: `${spec.id}Body` },
+    spec.sections.map((section) =>
+      EV.element("details", { className: "section", open: section.open !== false }, [
+        EV.element("summary", { textContent: section.title }),
+        EV.element("div", { className: "rows" }, section.rows.map(EV.toolbarRow)),
+      ]),
+    ),
+  );
+  const root = EV.element("nav", { id: spec.id, className: "toolbar" }, [
+    EV.element("div", { className: "toolbar-head" }, [
+      button,
+      EV.element("span", { className: "toolbar-title", textContent: spec.title || "" }),
+    ]),
+    body,
+  ]);
   root.dataset.corner = spec.corner || "top-left";
   root.setAttribute("aria-label", spec.title || spec.id);
   button.setAttribute("aria-controls", body.id);
@@ -550,8 +614,9 @@ EV.loopAlarm = (text) => {
     line = document.createElement("div");
     line.id = "loopAlarm";
     line.setAttribute("role", "alert");
-    line.style.cssText = "position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 30; "
-      + "padding: 6px 12px; border-radius: 6px; background: #d55e00; color: #ffffff; font: 12px/1.4 system-ui, sans-serif;";
+    line.style.cssText =
+      "position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 30; " +
+      "padding: 6px 12px; border-radius: 6px; background: #d55e00; color: #ffffff; font: 12px/1.4 system-ui, sans-serif;";
     document.body.appendChild(line);
   }
   line.textContent = text;
@@ -585,7 +650,10 @@ EV.watchLoop = (label, step, options = {}) => {
       return;
     }
     if (record.turns - from < 2) {
-      fail(`turned ${record.turns - from} time(s) in ${patience} ms`, "a page that draws one frame and stops looks correct and is not");
+      fail(
+        `turned ${record.turns - from} time(s) in ${patience} ms`,
+        "a page that draws one frame and stops looks correct and is not",
+      );
     }
   };
 
@@ -622,8 +690,10 @@ EV.watchLoop = (label, step, options = {}) => {
     } catch (thrown) {
       stopped = true;
       record.awake = false;
-      fail(`threw on turn ${record.turns + 1}: ${thrown && thrown.message ? thrown.message : thrown}`,
-           String(thrown && thrown.stack ? thrown.stack : thrown));
+      fail(
+        `threw on turn ${record.turns + 1}: ${thrown && thrown.message ? thrown.message : thrown}`,
+        String(thrown && thrown.stack ? thrown.stack : thrown),
+      );
       return;
     }
     record.turns += 1;
@@ -673,7 +743,9 @@ EV.watchLoop = (label, step, options = {}) => {
 EV.defaultView = () => {
   const view = {};
   for (const [name, rule] of Object.entries(EV.VIEW_SCHEME)) {
-    view[name] = Array.isArray(rule.fallback) ? rule.fallback.map((one) => (one && typeof one === "object" ? { ...one } : one)) : rule.fallback;
+    view[name] = Array.isArray(rule.fallback)
+      ? rule.fallback.map((one) => (one && typeof one === "object" ? { ...one } : one))
+      : rule.fallback;
   }
   return view;
 };
@@ -691,15 +763,27 @@ EV.errorValue = (rule, value) => {
     return rule.words.includes(value) ? null : `one of ${rule.words.join(", ")}`;
   }
   if (rule.type === "words") {
-    return Array.isArray(value) && value.every((one) => rule.words.includes(one)) ? null : `a list of ${rule.words.join(", ")}`;
+    return Array.isArray(value) && value.every((one) => rule.words.includes(one))
+      ? null
+      : `a list of ${rule.words.join(", ")}`;
   }
   if (rule.type === "lights") {
-    const light = (one) => one && typeof one === "object" && Object.keys(one).every((key) => ["turn", "tilt", "strength"].includes(key))
-      && Number.isInteger(one.turn) && one.turn >= 0 && one.turn <= 359
-      && Number.isInteger(one.tilt) && one.tilt >= -89 && one.tilt <= 89
-      && Number.isInteger(one.strength) && one.strength >= 0 && one.strength <= 255;
+    const light = (one) =>
+      one &&
+      typeof one === "object" &&
+      Object.keys(one).every((key) => ["turn", "tilt", "strength"].includes(key)) &&
+      Number.isInteger(one.turn) &&
+      one.turn >= 0 &&
+      one.turn <= 359 &&
+      Number.isInteger(one.tilt) &&
+      one.tilt >= -89 &&
+      one.tilt <= 89 &&
+      Number.isInteger(one.strength) &&
+      one.strength >= 0 &&
+      one.strength <= 255;
     return Array.isArray(value) && value.length <= 4 && value.every(light)
-      ? null : "up to four lights, each turn 0 to 359, tilt -89 to 89 and strength 0 to 255, in degrees and 255ths";
+      ? null
+      : "up to four lights, each turn 0 to 359, tilt -89 to 89 and strength 0 to 255, in degrees and 255ths";
   }
   return Array.isArray(value) && value.every(integer) ? null : "a list of cell numbers";
 };
@@ -774,16 +858,21 @@ EV.openDevice = async (canvas, label) => {
 };
 
 // A bind group from resources in binding order: a buffer is bound whole, a view or sampler as it is.
-EV.bindGroup = (device, pipeline, entries) => device.createBindGroup({
-  layout: pipeline.getBindGroupLayout(0),
-  entries: entries.map((resource, binding) => ({ binding, resource: resource instanceof GPUBuffer ? { buffer: resource } : resource })),
-});
+EV.bindGroup = (device, pipeline, entries) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: entries.map((resource, binding) => ({
+      binding,
+      resource: resource instanceof GPUBuffer ? { buffer: resource } : resource,
+    })),
+  });
 
 // A bind group by binding number, for a pipeline whose shader reads only some of the module's bindings.
-EV.bindNumbered = (device, pipeline, pairs) => device.createBindGroup({
-  layout: pipeline.getBindGroupLayout(0),
-  entries: pairs.map(([binding, resource]) => ({ binding, resource: { buffer: resource } })),
-});
+EV.bindNumbered = (device, pipeline, pairs) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: pairs.map(([binding, resource]) => ({ binding, resource: { buffer: resource } })),
+  });
 
 // The first bytes of a stream, at least the count asked for unless the stream ends first.
 EV.readHead = async (reader, count) => {
@@ -822,7 +911,11 @@ EV.pickAt = async (gpu, x, y) => {
   const encoder = gpu.device.createCommandEncoder();
   const clampedX = Math.max(0, Math.min(gpu.canvas.width - 1, x));
   const clampedY = Math.max(0, Math.min(gpu.canvas.height - 1, y));
-  encoder.copyTextureToBuffer({ texture: gpu.pick, origin: { x: clampedX, y: clampedY } }, { buffer: gpu.pickRead, bytesPerRow: 256 }, { width: 1, height: 1 });
+  encoder.copyTextureToBuffer(
+    { texture: gpu.pick, origin: { x: clampedX, y: clampedY } },
+    { buffer: gpu.pickRead, bytesPerRow: 256 },
+    { width: 1, height: 1 },
+  );
   gpu.device.queue.submit([encoder.finish()]);
   await gpu.pickRead.mapAsync(GPUMapMode.READ);
   const picked = new Uint32Array(gpu.pickRead.getMappedRange().slice(0, 4))[0];
@@ -859,7 +952,24 @@ EV.lookAt = (eye, target, up) => {
   const z = norm(sub(eye, target));
   const x = norm(cross(up, z));
   const y = cross(z, x);
-  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+  return new Float32Array([
+    x[0],
+    y[0],
+    z[0],
+    0,
+    x[1],
+    y[1],
+    z[1],
+    0,
+    x[2],
+    y[2],
+    z[2],
+    0,
+    -dot(x, eye),
+    -dot(y, eye),
+    -dot(z, eye),
+    1,
+  ]);
 };
 
 EV.multiply = (a, b) => {
@@ -944,7 +1054,8 @@ EV.TAU = 6.283185307179586;
 // while a prism at 4096 sides is still a prism the same size.
 EV.shapeContext = (order, span, depth) => ({ order, winding: Math.max(1, Math.min(48, order / 6)), span, depth });
 
-EV.cellIndex = (ctx, u, v) => Math.round(v * Math.max(1, ctx.span - 1)) * ctx.depth + Math.round(u * Math.max(1, ctx.depth - 1));
+EV.cellIndex = (ctx, u, v) =>
+  Math.round(v * Math.max(1, ctx.span - 1)) * ctx.depth + Math.round(u * Math.max(1, ctx.depth - 1));
 
 EV.curveSide = (ctx) => {
   let side = 1;
@@ -1281,11 +1392,7 @@ EV.SURFACES = [
       let cy = 18 * Math.sin(q * th);
       let cz = r * Math.sin(p * th);
       let a = v * EV.TAU;
-      return [
-        cx + 9 * Math.cos(a) * Math.cos(p * th),
-        cy + 9 * Math.sin(a),
-        cz + 9 * Math.cos(a) * Math.sin(p * th),
-      ];
+      return [cx + 9 * Math.cos(a) * Math.cos(p * th), cy + 9 * Math.sin(a), cz + 9 * Math.cos(a) * Math.sin(p * th)];
     }),
   },
 
@@ -1556,7 +1663,7 @@ EV.harmonicsAt = (top, colatitude, longitude) => {
 // Coefficients from a seed: a 32-bit xorshift, each coefficient uniform in -1 to 1 and scaled by 1 / (d + 1).
 // Degree zero carries nothing, and the field sums to zero over the sphere.
 EV.fieldCoefficients = (top, seed) => {
-  let state = (seed >>> 0) || 1;
+  let state = seed >>> 0 || 1;
   const next = () => {
     state ^= state << 13;
     state >>>= 0;
@@ -1702,29 +1809,62 @@ EV.startMesh = async (canvas, label) => {
   const [surface, line] = await Promise.all([
     device.createRenderPipelineAsync({
       layout: "auto",
-      vertex: { module, entryPoint: "surface_vertex", buffers: [{ arrayStride: 36, attributes: [
-        { shaderLocation: 0, offset: 0, format: "float32x3" }, { shaderLocation: 1, offset: 12, format: "float32x3" },
-        { shaderLocation: 2, offset: 24, format: "float32" }, { shaderLocation: 3, offset: 28, format: "float32x2" },
-      ] }] },
+      vertex: {
+        module,
+        entryPoint: "surface_vertex",
+        buffers: [
+          {
+            arrayStride: 36,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: "float32x3" },
+              { shaderLocation: 1, offset: 12, format: "float32x3" },
+              { shaderLocation: 2, offset: 24, format: "float32" },
+              { shaderLocation: 3, offset: 28, format: "float32x2" },
+            ],
+          },
+        ],
+      },
       fragment: { module, entryPoint: "surface_fragment", targets: [{ format }] },
       primitive: { topology: "triangle-list", cullMode: "none" },
-      depthStencil: depth, multisample,
+      depthStencil: depth,
+      multisample,
     }),
     device.createRenderPipelineAsync({
       layout: "auto",
-      vertex: { module, entryPoint: "line_vertex", buffers: [{ arrayStride: 16, attributes: [
-        { shaderLocation: 0, offset: 0, format: "float32x3" }, { shaderLocation: 1, offset: 12, format: "float32" },
-      ] }] },
+      vertex: {
+        module,
+        entryPoint: "line_vertex",
+        buffers: [
+          {
+            arrayStride: 16,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: "float32x3" },
+              { shaderLocation: 1, offset: 12, format: "float32" },
+            ],
+          },
+        ],
+      },
       fragment: { module, entryPoint: "line_fragment", targets: [{ format }] },
       primitive: { topology: "line-strip" },
-      depthStencil: depth, multisample,
+      depthStencil: depth,
+      multisample,
     }),
   ]);
-  const frame = device.createBuffer({ size: EV.FRAME_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const frame = device.createBuffer({
+    size: EV.FRAME_FLOATS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
   return {
-    device, context, format, canvas, pipelines: { surface, line }, frame, frameData: new Float32Array(EV.FRAME_FLOATS),
+    device,
+    context,
+    format,
+    canvas,
+    pipelines: { surface, line },
+    frame,
+    frameData: new Float32Array(EV.FRAME_FLOATS),
     groups: { surface: EV.bindGroup(device, surface, [frame]), line: EV.bindGroup(device, line, [frame]) },
-    mesh: null, curve: null,
+    mesh: null,
+    curve: null,
   };
 };
 
@@ -1741,8 +1881,18 @@ EV.fitMesh = (renderer) => {
   canvas.height = height;
   renderer.color?.destroy();
   renderer.depth?.destroy();
-  renderer.color = renderer.device.createTexture({ size: [width, height], sampleCount: 4, format: renderer.format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
-  renderer.depth = renderer.device.createTexture({ size: [width, height], sampleCount: 4, format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  renderer.color = renderer.device.createTexture({
+    size: [width, height],
+    sampleCount: 4,
+    format: renderer.format,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  renderer.depth = renderer.device.createTexture({
+    size: [width, height],
+    sampleCount: 4,
+    format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
 };
 
 // The samples of one surface on an n by n grid, after its transform, each with a value from valueOf.
@@ -1795,14 +1945,23 @@ EV.uploadMesh = (renderer, mesh, curve) => {
   renderer.mesh = null;
   renderer.curve = null;
   if (mesh) {
-    const vertices = device.createBuffer({ size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-    const indices = device.createBuffer({ size: mesh.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    const vertices = device.createBuffer({
+      size: mesh.vertices.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    const indices = device.createBuffer({
+      size: mesh.indices.byteLength,
+      usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+    });
     device.queue.writeBuffer(vertices, 0, mesh.vertices);
     device.queue.writeBuffer(indices, 0, mesh.indices);
     renderer.mesh = { vertices, indices, count: mesh.indices.length };
   }
   if (curve) {
-    const points = device.createBuffer({ size: curve.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    const points = device.createBuffer({
+      size: curve.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
     device.queue.writeBuffer(points, 0, curve);
     renderer.curve = { points, count: curve.length / 4 };
   }
@@ -1824,9 +1983,21 @@ EV.drawMesh = (renderer, look) => {
   device.queue.writeBuffer(renderer.frame, 0, data);
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginRenderPass({
-    colorAttachments: [{ view: renderer.color.createView(), resolveTarget: renderer.context.getCurrentTexture().createView(),
-                         clearValue: look.background, loadOp: "clear", storeOp: "discard" }],
-    depthStencilAttachment: { view: renderer.depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "discard" },
+    colorAttachments: [
+      {
+        view: renderer.color.createView(),
+        resolveTarget: renderer.context.getCurrentTexture().createView(),
+        clearValue: look.background,
+        loadOp: "clear",
+        storeOp: "discard",
+      },
+    ],
+    depthStencilAttachment: {
+      view: renderer.depth.createView(),
+      depthClearValue: 1,
+      depthLoadOp: "clear",
+      depthStoreOp: "discard",
+    },
   });
   if (renderer.mesh) {
     pass.setPipeline(renderer.pipelines.surface);

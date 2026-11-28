@@ -43,16 +43,21 @@ EV.openDevice = async (canvas, label) => {
 };
 
 // A bind group from resources in binding order: a buffer is bound whole, a view or sampler as it is.
-EV.bindGroup = (device, pipeline, entries) => device.createBindGroup({
-  layout: pipeline.getBindGroupLayout(0),
-  entries: entries.map((resource, binding) => ({ binding, resource: resource instanceof GPUBuffer ? { buffer: resource } : resource })),
-});
+EV.bindGroup = (device, pipeline, entries) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: entries.map((resource, binding) => ({
+      binding,
+      resource: resource instanceof GPUBuffer ? { buffer: resource } : resource,
+    })),
+  });
 
 // A bind group by binding number, for a pipeline whose shader reads only some of the module's bindings.
-EV.bindNumbered = (device, pipeline, pairs) => device.createBindGroup({
-  layout: pipeline.getBindGroupLayout(0),
-  entries: pairs.map(([binding, resource]) => ({ binding, resource: { buffer: resource } })),
-});
+EV.bindNumbered = (device, pipeline, pairs) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: pairs.map(([binding, resource]) => ({ binding, resource: { buffer: resource } })),
+  });
 
 // The first bytes of a stream, at least the count asked for unless the stream ends first.
 EV.readHead = async (reader, count) => {
@@ -91,7 +96,11 @@ EV.pickAt = async (gpu, x, y) => {
   const encoder = gpu.device.createCommandEncoder();
   const clampedX = Math.max(0, Math.min(gpu.canvas.width - 1, x));
   const clampedY = Math.max(0, Math.min(gpu.canvas.height - 1, y));
-  encoder.copyTextureToBuffer({ texture: gpu.pick, origin: { x: clampedX, y: clampedY } }, { buffer: gpu.pickRead, bytesPerRow: 256 }, { width: 1, height: 1 });
+  encoder.copyTextureToBuffer(
+    { texture: gpu.pick, origin: { x: clampedX, y: clampedY } },
+    { buffer: gpu.pickRead, bytesPerRow: 256 },
+    { width: 1, height: 1 },
+  );
   gpu.device.queue.submit([encoder.finish()]);
   await gpu.pickRead.mapAsync(GPUMapMode.READ);
   const picked = new Uint32Array(gpu.pickRead.getMappedRange().slice(0, 4))[0];

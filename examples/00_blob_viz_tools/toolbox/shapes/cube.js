@@ -3,10 +3,15 @@
 //
 // Boxes warped out of runs, and cells as blobs.
 
-EV.RENDER = EV.PRELUDE + EV.RENDER_BINDINGS + `
+EV.RENDER =
+  EV.PRELUDE +
+  EV.RENDER_BINDINGS +
+  `
 @group(0) @binding(4) var<storage, read> run_leaf: array<u32>;
 @group(0) @binding(5) var<storage, read> compact: array<u32>;
-` + EV.RENDER_COMMON + `
+` +
+  EV.RENDER_COMMON +
+  `
 @vertex
 fn box(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Out {
   let run = compact[instance + 1u];

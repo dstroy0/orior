@@ -115,29 +115,62 @@ EV.startMesh = async (canvas, label) => {
   const [surface, line] = await Promise.all([
     device.createRenderPipelineAsync({
       layout: "auto",
-      vertex: { module, entryPoint: "surface_vertex", buffers: [{ arrayStride: 36, attributes: [
-        { shaderLocation: 0, offset: 0, format: "float32x3" }, { shaderLocation: 1, offset: 12, format: "float32x3" },
-        { shaderLocation: 2, offset: 24, format: "float32" }, { shaderLocation: 3, offset: 28, format: "float32x2" },
-      ] }] },
+      vertex: {
+        module,
+        entryPoint: "surface_vertex",
+        buffers: [
+          {
+            arrayStride: 36,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: "float32x3" },
+              { shaderLocation: 1, offset: 12, format: "float32x3" },
+              { shaderLocation: 2, offset: 24, format: "float32" },
+              { shaderLocation: 3, offset: 28, format: "float32x2" },
+            ],
+          },
+        ],
+      },
       fragment: { module, entryPoint: "surface_fragment", targets: [{ format }] },
       primitive: { topology: "triangle-list", cullMode: "none" },
-      depthStencil: depth, multisample,
+      depthStencil: depth,
+      multisample,
     }),
     device.createRenderPipelineAsync({
       layout: "auto",
-      vertex: { module, entryPoint: "line_vertex", buffers: [{ arrayStride: 16, attributes: [
-        { shaderLocation: 0, offset: 0, format: "float32x3" }, { shaderLocation: 1, offset: 12, format: "float32" },
-      ] }] },
+      vertex: {
+        module,
+        entryPoint: "line_vertex",
+        buffers: [
+          {
+            arrayStride: 16,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: "float32x3" },
+              { shaderLocation: 1, offset: 12, format: "float32" },
+            ],
+          },
+        ],
+      },
       fragment: { module, entryPoint: "line_fragment", targets: [{ format }] },
       primitive: { topology: "line-strip" },
-      depthStencil: depth, multisample,
+      depthStencil: depth,
+      multisample,
     }),
   ]);
-  const frame = device.createBuffer({ size: EV.FRAME_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const frame = device.createBuffer({
+    size: EV.FRAME_FLOATS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
   return {
-    device, context, format, canvas, pipelines: { surface, line }, frame, frameData: new Float32Array(EV.FRAME_FLOATS),
+    device,
+    context,
+    format,
+    canvas,
+    pipelines: { surface, line },
+    frame,
+    frameData: new Float32Array(EV.FRAME_FLOATS),
     groups: { surface: EV.bindGroup(device, surface, [frame]), line: EV.bindGroup(device, line, [frame]) },
-    mesh: null, curve: null,
+    mesh: null,
+    curve: null,
   };
 };
 
@@ -154,8 +187,18 @@ EV.fitMesh = (renderer) => {
   canvas.height = height;
   renderer.color?.destroy();
   renderer.depth?.destroy();
-  renderer.color = renderer.device.createTexture({ size: [width, height], sampleCount: 4, format: renderer.format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
-  renderer.depth = renderer.device.createTexture({ size: [width, height], sampleCount: 4, format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  renderer.color = renderer.device.createTexture({
+    size: [width, height],
+    sampleCount: 4,
+    format: renderer.format,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  renderer.depth = renderer.device.createTexture({
+    size: [width, height],
+    sampleCount: 4,
+    format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
 };
 
 // The samples of one surface on an n by n grid, after its transform, each with a value from valueOf.
@@ -208,14 +251,23 @@ EV.uploadMesh = (renderer, mesh, curve) => {
   renderer.mesh = null;
   renderer.curve = null;
   if (mesh) {
-    const vertices = device.createBuffer({ size: mesh.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-    const indices = device.createBuffer({ size: mesh.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    const vertices = device.createBuffer({
+      size: mesh.vertices.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    const indices = device.createBuffer({
+      size: mesh.indices.byteLength,
+      usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+    });
     device.queue.writeBuffer(vertices, 0, mesh.vertices);
     device.queue.writeBuffer(indices, 0, mesh.indices);
     renderer.mesh = { vertices, indices, count: mesh.indices.length };
   }
   if (curve) {
-    const points = device.createBuffer({ size: curve.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    const points = device.createBuffer({
+      size: curve.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
     device.queue.writeBuffer(points, 0, curve);
     renderer.curve = { points, count: curve.length / 4 };
   }
@@ -237,9 +289,21 @@ EV.drawMesh = (renderer, look) => {
   device.queue.writeBuffer(renderer.frame, 0, data);
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginRenderPass({
-    colorAttachments: [{ view: renderer.color.createView(), resolveTarget: renderer.context.getCurrentTexture().createView(),
-                         clearValue: look.background, loadOp: "clear", storeOp: "discard" }],
-    depthStencilAttachment: { view: renderer.depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "discard" },
+    colorAttachments: [
+      {
+        view: renderer.color.createView(),
+        resolveTarget: renderer.context.getCurrentTexture().createView(),
+        clearValue: look.background,
+        loadOp: "clear",
+        storeOp: "discard",
+      },
+    ],
+    depthStencilAttachment: {
+      view: renderer.depth.createView(),
+      depthClearValue: 1,
+      depthLoadOp: "clear",
+      depthStoreOp: "discard",
+    },
   });
   if (renderer.mesh) {
     pass.setPipeline(renderer.pipelines.surface);

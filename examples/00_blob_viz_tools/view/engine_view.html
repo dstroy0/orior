@@ -442,14 +442,20 @@ EV.fillSlider = (slider) => {
   Object.defineProperty(slider, "value", {
     configurable: true,
     get: () => own.get.call(slider),
-    set: (value) => { own.set.call(slider, value); paint(); },
+    set: (value) => {
+      own.set.call(slider, value);
+      paint();
+    },
   });
   for (const name of ["min", "max"]) {
     const bound = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, name);
     Object.defineProperty(slider, name, {
       configurable: true,
       get: () => bound.get.call(slider),
-      set: (value) => { bound.set.call(slider, value); paint(); },
+      set: (value) => {
+        bound.set.call(slider, value);
+        paint();
+      },
     });
   }
   slider.addEventListener("input", paint);
@@ -460,59 +466,117 @@ EV.fillSlider = (slider) => {
 EV.toolbarRow = (row) => {
   const label = (text, target) => EV.element("label", { textContent: text, htmlFor: target || "" });
   if (row.range) {
-    const slider = EV.element("input", { type: "range", id: row.range, min: String(row.min), max: String(row.max),
-                                         step: String(row.step || 1), value: String(row.value), title: row.title || "" });
-    return EV.element("div", { className: "row", title: row.title || "" },
-                      [label(row.label, row.range), EV.fillSlider(slider), EV.element("output", { id: `${row.range}Out`, htmlFor: row.range })]);
+    const slider = EV.element("input", {
+      type: "range",
+      id: row.range,
+      min: String(row.min),
+      max: String(row.max),
+      step: String(row.step || 1),
+      value: String(row.value),
+      title: row.title || "",
+    });
+    return EV.element("div", { className: "row", title: row.title || "" }, [
+      label(row.label, row.range),
+      EV.fillSlider(slider),
+      EV.element("output", { id: `${row.range}Out`, htmlFor: row.range }),
+    ]);
   }
   if (row.select) {
     const option = ([value, text]) => EV.element("option", { value: String(value), textContent: text });
-    const select = EV.element("select", { id: row.select, title: row.title || "" },
-                              (row.options || []).map((one) => (Array.isArray(one) ? option(one)
-                                : EV.element("optgroup", { label: one.group }, one.options.map(option)))));
+    const select = EV.element(
+      "select",
+      { id: row.select, title: row.title || "" },
+      (row.options || []).map((one) =>
+        Array.isArray(one) ? option(one) : EV.element("optgroup", { label: one.group }, one.options.map(option)),
+      ),
+    );
     if (row.value !== undefined) {
       select.value = String(row.value);
     }
     return EV.element("div", { className: "row" }, [label(row.label, row.select), select]);
   }
   if (row.number) {
-    const field = EV.element("input", { type: "number", id: row.number, min: String(row.min), max: String(row.max),
-                                        step: String(row.step || 1), value: String(row.value) });
+    const field = EV.element("input", {
+      type: "number",
+      id: row.number,
+      min: String(row.min),
+      max: String(row.max),
+      step: String(row.step || 1),
+      value: String(row.value),
+    });
     return EV.element("div", { className: "row" }, [label(row.label, row.number), field]);
   }
   if (row.switches) {
-    return EV.element("div", { className: "switches" }, row.switches.map((one) => {
-      const box = EV.element("input", { type: "checkbox", id: one.id, checked: !!one.checked });
-      if (one.tone) {
-        box.dataset.tone = one.tone;
-      }
-      return EV.element("label", { className: "check", title: one.title || "" }, [box, one.label]);
-    }));
+    return EV.element(
+      "div",
+      { className: "switches" },
+      row.switches.map((one) => {
+        const box = EV.element("input", { type: "checkbox", id: one.id, checked: !!one.checked });
+        if (one.tone) {
+          box.dataset.tone = one.tone;
+        }
+        return EV.element("label", { className: "check", title: one.title || "" }, [box, one.label]);
+      }),
+    );
   }
   if (row.buttons) {
-    const strip = EV.element("div", { className: "inline" }, row.buttons.map((one) => EV.element("button", {
-      type: "button", id: one.id, textContent: one.text, title: one.title || "", className: one.icon ? "icon" : "",
-    })));
-    return row.label === undefined ? strip : EV.element("div", { className: "row" }, [EV.element("span", { className: "label", textContent: row.label }), strip]);
+    const strip = EV.element(
+      "div",
+      { className: "inline" },
+      row.buttons.map((one) =>
+        EV.element("button", {
+          type: "button",
+          id: one.id,
+          textContent: one.text,
+          title: one.title || "",
+          className: one.icon ? "icon" : "",
+        }),
+      ),
+    );
+    return row.label === undefined
+      ? strip
+      : EV.element("div", { className: "row" }, [
+          EV.element("span", { className: "label", textContent: row.label }),
+          strip,
+        ]);
   }
   if (row.note !== undefined) {
     return EV.element("div", { className: "note", id: row.note || "", textContent: row.text || "" });
   }
   if (row.node) {
-    return row.label === undefined ? row.node : EV.element("div", { className: "row" }, [EV.element("span", { className: "label", textContent: row.label }), row.node]);
+    return row.label === undefined
+      ? row.node
+      : EV.element("div", { className: "row" }, [
+          EV.element("span", { className: "label", textContent: row.label }),
+          row.node,
+        ]);
   }
   throw new Error("a toolbar row is a range, select, number, switches, buttons, note or node");
 };
 
 EV.toolbar = (spec) => {
-  const button = EV.element("button", { type: "button", className: "toolbar-button", title: spec.title || "" },
-                            [EV.element("span"), EV.element("span"), EV.element("span")]);
-  const body = EV.element("div", { className: "toolbar-body", id: `${spec.id}Body` },
-                          spec.sections.map((section) => EV.element("details", { className: "section", open: section.open !== false },
-                            [EV.element("summary", { textContent: section.title }),
-                             EV.element("div", { className: "rows" }, section.rows.map(EV.toolbarRow))])));
-  const root = EV.element("nav", { id: spec.id, className: "toolbar" },
-                          [EV.element("div", { className: "toolbar-head" }, [button, EV.element("span", { className: "toolbar-title", textContent: spec.title || "" })]), body]);
+  const button = EV.element("button", { type: "button", className: "toolbar-button", title: spec.title || "" }, [
+    EV.element("span"),
+    EV.element("span"),
+    EV.element("span"),
+  ]);
+  const body = EV.element(
+    "div",
+    { className: "toolbar-body", id: `${spec.id}Body` },
+    spec.sections.map((section) =>
+      EV.element("details", { className: "section", open: section.open !== false }, [
+        EV.element("summary", { textContent: section.title }),
+        EV.element("div", { className: "rows" }, section.rows.map(EV.toolbarRow)),
+      ]),
+    ),
+  );
+  const root = EV.element("nav", { id: spec.id, className: "toolbar" }, [
+    EV.element("div", { className: "toolbar-head" }, [
+      button,
+      EV.element("span", { className: "toolbar-title", textContent: spec.title || "" }),
+    ]),
+    body,
+  ]);
   root.dataset.corner = spec.corner || "top-left";
   root.setAttribute("aria-label", spec.title || spec.id);
   button.setAttribute("aria-controls", body.id);
@@ -539,7 +603,14 @@ EV.toolbar = (spec) => {
 // ---- toolbox/core/turn_table.js ----
 // Generated by maint/emit_turn_table.py from the pi of dn_constants at 60 places. Do not edit.
 // sin(d degrees) * 2^14, rounded half up, for d = 0 to 90.
-EV.SINE_DEGREES = [0, 286, 572, 857, 1143, 1428, 1713, 1997, 2280, 2563, 2845, 3126, 3406, 3686, 3964, 4240, 4516, 4790, 5063, 5334, 5604, 5872, 6138, 6402, 6664, 6924, 7182, 7438, 7692, 7943, 8192, 8438, 8682, 8923, 9162, 9397, 9630, 9860, 10087, 10311, 10531, 10749, 10963, 11174, 11381, 11585, 11786, 11982, 12176, 12365, 12551, 12733, 12911, 13085, 13255, 13421, 13583, 13741, 13894, 14044, 14189, 14330, 14466, 14598, 14726, 14849, 14968, 15082, 15191, 15296, 15396, 15491, 15582, 15668, 15749, 15826, 15897, 15964, 16026, 16083, 16135, 16182, 16225, 16262, 16294, 16322, 16344, 16362, 16374, 16382, 16384];
+EV.SINE_DEGREES = [
+  0, 286, 572, 857, 1143, 1428, 1713, 1997, 2280, 2563, 2845, 3126, 3406, 3686, 3964, 4240, 4516, 4790, 5063, 5334,
+  5604, 5872, 6138, 6402, 6664, 6924, 7182, 7438, 7692, 7943, 8192, 8438, 8682, 8923, 9162, 9397, 9630, 9860, 10087,
+  10311, 10531, 10749, 10963, 11174, 11381, 11585, 11786, 11982, 12176, 12365, 12551, 12733, 12911, 13085, 13255, 13421,
+  13583, 13741, 13894, 14044, 14189, 14330, 14466, 14598, 14726, 14849, 14968, 15082, 15191, 15296, 15396, 15491, 15582,
+  15668, 15749, 15826, 15897, 15964, 16026, 16083, 16135, 16182, 16225, 16262, 16294, 16322, 16344, 16362, 16374, 16382,
+  16384,
+];
 
 // ---- toolbox/core/angle.js ----
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
@@ -668,8 +739,9 @@ EV.loopAlarm = (text) => {
     line = document.createElement("div");
     line.id = "loopAlarm";
     line.setAttribute("role", "alert");
-    line.style.cssText = "position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 30; "
-      + "padding: 6px 12px; border-radius: 6px; background: #d55e00; color: #ffffff; font: 12px/1.4 system-ui, sans-serif;";
+    line.style.cssText =
+      "position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 30; " +
+      "padding: 6px 12px; border-radius: 6px; background: #d55e00; color: #ffffff; font: 12px/1.4 system-ui, sans-serif;";
     document.body.appendChild(line);
   }
   line.textContent = text;
@@ -703,7 +775,10 @@ EV.watchLoop = (label, step, options = {}) => {
       return;
     }
     if (record.turns - from < 2) {
-      fail(`turned ${record.turns - from} time(s) in ${patience} ms`, "a page that draws one frame and stops looks correct and is not");
+      fail(
+        `turned ${record.turns - from} time(s) in ${patience} ms`,
+        "a page that draws one frame and stops looks correct and is not",
+      );
     }
   };
 
@@ -740,8 +815,10 @@ EV.watchLoop = (label, step, options = {}) => {
     } catch (thrown) {
       stopped = true;
       record.awake = false;
-      fail(`threw on turn ${record.turns + 1}: ${thrown && thrown.message ? thrown.message : thrown}`,
-           String(thrown && thrown.stack ? thrown.stack : thrown));
+      fail(
+        `threw on turn ${record.turns + 1}: ${thrown && thrown.message ? thrown.message : thrown}`,
+        String(thrown && thrown.stack ? thrown.stack : thrown),
+      );
       return;
     }
     record.turns += 1;
@@ -791,7 +868,9 @@ EV.watchLoop = (label, step, options = {}) => {
 EV.defaultView = () => {
   const view = {};
   for (const [name, rule] of Object.entries(EV.VIEW_SCHEME)) {
-    view[name] = Array.isArray(rule.fallback) ? rule.fallback.map((one) => (one && typeof one === "object" ? { ...one } : one)) : rule.fallback;
+    view[name] = Array.isArray(rule.fallback)
+      ? rule.fallback.map((one) => (one && typeof one === "object" ? { ...one } : one))
+      : rule.fallback;
   }
   return view;
 };
@@ -809,15 +888,27 @@ EV.errorValue = (rule, value) => {
     return rule.words.includes(value) ? null : `one of ${rule.words.join(", ")}`;
   }
   if (rule.type === "words") {
-    return Array.isArray(value) && value.every((one) => rule.words.includes(one)) ? null : `a list of ${rule.words.join(", ")}`;
+    return Array.isArray(value) && value.every((one) => rule.words.includes(one))
+      ? null
+      : `a list of ${rule.words.join(", ")}`;
   }
   if (rule.type === "lights") {
-    const light = (one) => one && typeof one === "object" && Object.keys(one).every((key) => ["turn", "tilt", "strength"].includes(key))
-      && Number.isInteger(one.turn) && one.turn >= 0 && one.turn <= 359
-      && Number.isInteger(one.tilt) && one.tilt >= -89 && one.tilt <= 89
-      && Number.isInteger(one.strength) && one.strength >= 0 && one.strength <= 255;
+    const light = (one) =>
+      one &&
+      typeof one === "object" &&
+      Object.keys(one).every((key) => ["turn", "tilt", "strength"].includes(key)) &&
+      Number.isInteger(one.turn) &&
+      one.turn >= 0 &&
+      one.turn <= 359 &&
+      Number.isInteger(one.tilt) &&
+      one.tilt >= -89 &&
+      one.tilt <= 89 &&
+      Number.isInteger(one.strength) &&
+      one.strength >= 0 &&
+      one.strength <= 255;
     return Array.isArray(value) && value.length <= 4 && value.every(light)
-      ? null : "up to four lights, each turn 0 to 359, tilt -89 to 89 and strength 0 to 255, in degrees and 255ths";
+      ? null
+      : "up to four lights, each turn 0 to 359, tilt -89 to 89 and strength 0 to 255, in degrees and 255ths";
   }
   return Array.isArray(value) && value.every(integer) ? null : "a list of cell numbers";
 };
@@ -892,16 +983,21 @@ EV.openDevice = async (canvas, label) => {
 };
 
 // A bind group from resources in binding order: a buffer is bound whole, a view or sampler as it is.
-EV.bindGroup = (device, pipeline, entries) => device.createBindGroup({
-  layout: pipeline.getBindGroupLayout(0),
-  entries: entries.map((resource, binding) => ({ binding, resource: resource instanceof GPUBuffer ? { buffer: resource } : resource })),
-});
+EV.bindGroup = (device, pipeline, entries) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: entries.map((resource, binding) => ({
+      binding,
+      resource: resource instanceof GPUBuffer ? { buffer: resource } : resource,
+    })),
+  });
 
 // A bind group by binding number, for a pipeline whose shader reads only some of the module's bindings.
-EV.bindNumbered = (device, pipeline, pairs) => device.createBindGroup({
-  layout: pipeline.getBindGroupLayout(0),
-  entries: pairs.map(([binding, resource]) => ({ binding, resource: { buffer: resource } })),
-});
+EV.bindNumbered = (device, pipeline, pairs) =>
+  device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: pairs.map(([binding, resource]) => ({ binding, resource: { buffer: resource } })),
+  });
 
 // The first bytes of a stream, at least the count asked for unless the stream ends first.
 EV.readHead = async (reader, count) => {
@@ -940,7 +1036,11 @@ EV.pickAt = async (gpu, x, y) => {
   const encoder = gpu.device.createCommandEncoder();
   const clampedX = Math.max(0, Math.min(gpu.canvas.width - 1, x));
   const clampedY = Math.max(0, Math.min(gpu.canvas.height - 1, y));
-  encoder.copyTextureToBuffer({ texture: gpu.pick, origin: { x: clampedX, y: clampedY } }, { buffer: gpu.pickRead, bytesPerRow: 256 }, { width: 1, height: 1 });
+  encoder.copyTextureToBuffer(
+    { texture: gpu.pick, origin: { x: clampedX, y: clampedY } },
+    { buffer: gpu.pickRead, bytesPerRow: 256 },
+    { width: 1, height: 1 },
+  );
   gpu.device.queue.submit([encoder.finish()]);
   await gpu.pickRead.mapAsync(GPUMapMode.READ);
   const picked = new Uint32Array(gpu.pickRead.getMappedRange().slice(0, 4))[0];
@@ -959,25 +1059,132 @@ EV.pickAt = async (gpu, x, y) => {
 EV.LAYOUT_WORDS = 88;
 
 EV.LAYOUT = [
-  "frames_at", "leaves_at", "cells_at", "runs_at", "links_at", "edges_at", "depth", "height",
-  "width", "plane", "frame_total", "leaf_total", "leaf_first", "leaf_span", "pow2", "only_chosen",
-  "run_first", "run_past", "run_total", "cell_total", "yaw_cos", "yaw_sin", "pitch_cos", "pitch_sin",
-  "zoom", "pan_x", "pan_y", "half_w", "half_h", "spread", "frame_now", "progress",
-  "z_scale", "min_voxels", "shade_on", "light_x", "light_y", "light_z", "chosen_weight", "glow",
-  "status_mask", "palette", "ghost_frames", "ghost_fade", "slice_z", "slice_on", "window_low", "window_high",
-  "hover_cell", "body", "slice_x0", "slice_y0", "slice_scale", "raw_on", "link_frames", "soft_radius",
-  "soft_alpha", "wall_inset", "wall_tone", "wall_alpha", "wall_on", "slice_w", "slice_h", "slice_follow",
-  "map_projection", "light_count", "body_alpha", "map_reach",
-  "light0_x", "light0_y", "light0_z", "light0_strength", "light1_x", "light1_y", "light1_z", "light1_strength",
-  "light2_x", "light2_y", "light2_z", "light2_strength", "light3_x", "light3_y", "light3_z", "light3_strength",
-  "typical_voxels", "slide", "spare86", "spare87",
+  "frames_at",
+  "leaves_at",
+  "cells_at",
+  "runs_at",
+  "links_at",
+  "edges_at",
+  "depth",
+  "height",
+  "width",
+  "plane",
+  "frame_total",
+  "leaf_total",
+  "leaf_first",
+  "leaf_span",
+  "pow2",
+  "only_chosen",
+  "run_first",
+  "run_past",
+  "run_total",
+  "cell_total",
+  "yaw_cos",
+  "yaw_sin",
+  "pitch_cos",
+  "pitch_sin",
+  "zoom",
+  "pan_x",
+  "pan_y",
+  "half_w",
+  "half_h",
+  "spread",
+  "frame_now",
+  "progress",
+  "z_scale",
+  "min_voxels",
+  "shade_on",
+  "light_x",
+  "light_y",
+  "light_z",
+  "chosen_weight",
+  "glow",
+  "status_mask",
+  "palette",
+  "ghost_frames",
+  "ghost_fade",
+  "slice_z",
+  "slice_on",
+  "window_low",
+  "window_high",
+  "hover_cell",
+  "body",
+  "slice_x0",
+  "slice_y0",
+  "slice_scale",
+  "raw_on",
+  "link_frames",
+  "soft_radius",
+  "soft_alpha",
+  "wall_inset",
+  "wall_tone",
+  "wall_alpha",
+  "wall_on",
+  "slice_w",
+  "slice_h",
+  "slice_follow",
+  "map_projection",
+  "light_count",
+  "body_alpha",
+  "map_reach",
+  "light0_x",
+  "light0_y",
+  "light0_z",
+  "light0_strength",
+  "light1_x",
+  "light1_y",
+  "light1_z",
+  "light1_strength",
+  "light2_x",
+  "light2_y",
+  "light2_z",
+  "light2_strength",
+  "light3_x",
+  "light3_y",
+  "light3_z",
+  "light3_strength",
+  "typical_voxels",
+  "slide",
+  "spare86",
+  "spare87",
 ];
 
 // Fields read as signed integers. Each other field reads as unsigned.
-EV.SIGNED = new Set(["yaw_cos", "yaw_sin", "pitch_cos", "pitch_sin", "zoom", "pan_x", "pan_y", "half_w", "half_h",
-  "spread", "z_scale", "light_x", "light_y", "light_z", "slice_x0", "slice_y0", "slice_scale", "soft_radius", "slice_w", "slice_h",
-  "light0_x", "light0_y", "light0_z", "light1_x", "light1_y", "light1_z", "light2_x", "light2_y", "light2_z",
-  "light3_x", "light3_y", "light3_z", "map_reach"]);
+EV.SIGNED = new Set([
+  "yaw_cos",
+  "yaw_sin",
+  "pitch_cos",
+  "pitch_sin",
+  "zoom",
+  "pan_x",
+  "pan_y",
+  "half_w",
+  "half_h",
+  "spread",
+  "z_scale",
+  "light_x",
+  "light_y",
+  "light_z",
+  "slice_x0",
+  "slice_y0",
+  "slice_scale",
+  "soft_radius",
+  "slice_w",
+  "slice_h",
+  "light0_x",
+  "light0_y",
+  "light0_z",
+  "light1_x",
+  "light1_y",
+  "light1_z",
+  "light2_x",
+  "light2_y",
+  "light2_z",
+  "light3_x",
+  "light3_y",
+  "light3_z",
+  "map_reach",
+]);
 
 EV.PRELUDE = `
 struct Layout {
@@ -988,7 +1195,9 @@ const HIDDEN: vec4<f32> = vec4<f32>(4.0, 4.0, 4.0, 1.0);
 `;
 
 // Each run's leaf: the largest leaf whose first run is at or before the run, by 24 halvings.
-EV.RESOLVE = EV.PRELUDE + `
+EV.RESOLVE =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var<storage, read> obj: array<u32>;
 @group(0) @binding(1) var<uniform> position: Layout;
 @group(0) @binding(2) var<storage, read_write> run_leaf: array<u32>;
@@ -1010,7 +1219,9 @@ fn chosen_bit(cell: u32) -> u32 {
 }`;
 
 // Each leaf in range: its runs where it stays, else zero. Past the range, zero.
-EV.RETAIN = EV.PRELUDE + `
+EV.RETAIN =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var<storage, read> obj: array<u32>;
 @group(0) @binding(1) var<uniform> position: Layout;
 @group(0) @binding(2) var<storage, read> chosen: array<u32>;
@@ -1027,7 +1238,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 }`;
 
 // One Sklansky level: every element with the level's bit set adds the last element of the half block below it.
-EV.LEVEL = EV.PRELUDE + `
+EV.LEVEL =
+  EV.PRELUDE +
+  `
 struct Level { bit: u32, spare0: u32, spare1: u32, spare2: u32 }
 @group(0) @binding(0) var<uniform> level: Level;
 @group(0) @binding(1) var<uniform> position: Layout;
@@ -1043,7 +1256,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 }`;
 
 // Each run in range lands at its leaf's retained runs before it plus its place in its leaf; a run not retained lands in position 0.
-EV.SCATTER = EV.PRELUDE + `
+EV.SCATTER =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var<storage, read> obj: array<u32>;
 @group(0) @binding(1) var<uniform> position: Layout;
 @group(0) @binding(2) var<storage, read> chosen: array<u32>;
@@ -1063,7 +1278,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   compact[retained * (before + (run - obj[at + 2u]) + 1u)] = run;
 }`;
 
-EV.COUNT = EV.PRELUDE + `
+EV.COUNT =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var<uniform> position: Layout;
 @group(0) @binding(1) var<storage, read> prefix: array<u32>;
 @group(0) @binding(2) var<storage, read_write> drawn: array<u32, 8>;
@@ -1206,10 +1423,15 @@ fn lit(cell: u32, frame: u32, shade: u32) -> vec4<f32> {
 //
 // Boxes warped out of runs, and cells as blobs.
 
-EV.RENDER = EV.PRELUDE + EV.RENDER_BINDINGS + `
+EV.RENDER =
+  EV.PRELUDE +
+  EV.RENDER_BINDINGS +
+  `
 @group(0) @binding(4) var<storage, read> run_leaf: array<u32>;
 @group(0) @binding(5) var<storage, read> compact: array<u32>;
-` + EV.RENDER_COMMON + `
+` +
+  EV.RENDER_COMMON +
+  `
 @vertex
 fn box(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Out {
   let run = compact[instance + 1u];
@@ -1296,7 +1518,11 @@ fn paint_fragment(input: Out) -> Drawn {
 //
 // Links and edges as lines.
 
-EV.LINES = EV.PRELUDE + EV.RENDER_BINDINGS + EV.RENDER_COMMON + `
+EV.LINES =
+  EV.PRELUDE +
+  EV.RENDER_BINDINGS +
+  EV.RENDER_COMMON +
+  `
 @vertex
 fn link(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Out {
   let at = position.links_at + 2u * instance;
@@ -1358,11 +1584,16 @@ EV.MAP_SIZE = 512;
 // This many steps lands within a voxel or two of every layer without reading the whole diagonal.
 EV.MAP_STEPS = 256;
 
-EV.SLICE_COMPOSITE = EV.PRELUDE + EV.RENDER_BINDINGS + `
+EV.SLICE_COMPOSITE =
+  EV.PRELUDE +
+  EV.RENDER_BINDINGS +
+  `
 @group(0) @binding(4) var ids: texture_2d<u32>;
 @group(0) @binding(5) var raw: texture_3d<u32>;
 @group(0) @binding(7) var painted: texture_2d<f32>;
-` + EV.RENDER_COMMON + `
+` +
+  EV.RENDER_COMMON +
+  `
 @vertex
 fn slice_cover(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4<f32> {
   let corner = vec2<i32>(i32(vertex & 1u) * 4 - 1, i32((vertex >> 1u) & 1u) * 4 - 1);
@@ -1450,10 +1681,15 @@ fn slice_paint(@builtin(position) at: vec4<f32>) -> Drawn {
 // Splats and walls take the same palette, the same step and a dissolve grain like the run's box. The smooth cells
 // move and shimmer as the voxel cells do.
 
-EV.SOFT = EV.PRELUDE + EV.RENDER_BINDINGS + `
+EV.SOFT =
+  EV.PRELUDE +
+  EV.RENDER_BINDINGS +
+  `
 @group(0) @binding(4) var<storage, read> run_leaf: array<u32>;
 @group(0) @binding(5) var<storage, read> compact: array<u32>;
-` + EV.RENDER_COMMON + `
+` +
+  EV.RENDER_COMMON +
+  `
 struct SoftOut {
   @builtin(position) place: vec4<f32>,
   @location(0) local: vec2<f32>,
@@ -1809,7 +2045,9 @@ fn wall_soft_fragment(input: SoftOut) -> WallDrawn {
   return WallDrawn(input.cell, input.color, select(1.0, input.place.z + (1.0 - falloff) * 0.00025, falloff > 0.0));
 }`;
 
-EV.SOFT_COMPOSITE = EV.PRELUDE + `
+EV.SOFT_COMPOSITE =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var accumulated: texture_2d<f32>;
 @group(0) @binding(1) var revealed: texture_2d<f32>;
 @group(0) @binding(2) var wall_ids: texture_2d<u32>;
@@ -1920,18 +2158,18 @@ fn compose(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
 //
 // A run is two words, its first voxel in the frame and its length. The version of the header is 2.
 
-EV.MAGIC = 0x314F4256;
+EV.MAGIC = 0x314f4256;
 EV.VERSION = 2;
-EV.INDEX_MAGIC = 0x314F4249;
+EV.INDEX_MAGIC = 0x314f4249;
 EV.STATUS_NAMES = ["correct", "branched", "wrong", "no link", "missed"];
-EV.NONE = 0xFFFFFFFF;
+EV.NONE = 0xffffffff;
 
 EV.grouped = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 // numerator / denominator to a number of places, rounded half up, by integers.
 EV.decimal = (numerator, denominator, places) => {
   const scale = 10 ** places;
-  const negative = (numerator < 0) !== (denominator < 0);
+  const negative = numerator < 0 !== denominator < 0;
   const top = Math.abs(numerator) * scale * 2 + Math.abs(denominator);
   const scaled = Math.floor(top / (2 * Math.abs(denominator)));
   const whole = Math.floor(scaled / scale);
@@ -1942,9 +2180,21 @@ EV.decimal = (numerator, denominator, places) => {
 EV.readHeader = (bytes) => {
   const words = new Uint32Array(bytes.buffer, bytes.byteOffset, 16);
   const header = {
-    magic: words[0], version: words[1], frames: words[2], depth: words[3], height: words[4], width: words[5],
-    leaf_total: words[6], run_total: words[7], cell_total: words[8], link_total: words[9], edge_total: words[10],
-    aberrant_leaves: words[11], aberrant_voxels: words[12], wide_sums: words[13], cfg_bytes: words[14],
+    magic: words[0],
+    version: words[1],
+    frames: words[2],
+    depth: words[3],
+    height: words[4],
+    width: words[5],
+    leaf_total: words[6],
+    run_total: words[7],
+    cell_total: words[8],
+    link_total: words[9],
+    edge_total: words[10],
+    aberrant_leaves: words[11],
+    aberrant_voxels: words[12],
+    wide_sums: words[13],
+    cfg_bytes: words[14],
   };
   header.frames_at = 16;
   header.leaves_at = header.frames_at + 10 * header.frames;
@@ -2025,8 +2275,11 @@ EV.indexObject = (header, mapped) => {
     if (!size) {
       return null;
     }
-    return [Math.floor((2 * x + size) / size) - header.width, Math.floor((2 * y + size) / size) - header.height,
-            Math.floor((2 * z + size) / size)];
+    return [
+      Math.floor((2 * x + size) / size) - header.width,
+      Math.floor((2 * y + size) / size) - header.height,
+      Math.floor((2 * z + size) / size),
+    ];
   };
 
   // Eight per cell: step to its children's joint centroid, step in from its parents', lineage root, children.
@@ -2042,8 +2295,10 @@ EV.indexObject = (header, mapped) => {
       object.motion[at + 3 + axis] = parents ? own[axis] - parents[axis] : 0;
     }
     // Cells come in frame order and every link steps one frame on. A parent's root is already known.
-    const firstParent = object.backward.start[cell] < object.backward.start[cell + 1]
-      ? object.backward.other[object.backward.start[cell]] : cell;
+    const firstParent =
+      object.backward.start[cell] < object.backward.start[cell + 1]
+        ? object.backward.other[object.backward.start[cell]]
+        : cell;
     object.root[cell] = firstParent === cell ? cell : object.root[firstParent];
     object.motion[at + 6] = object.root[cell];
     object.motion[at + 7] = object.forward.start[cell + 1] - object.forward.start[cell];
@@ -2100,20 +2355,30 @@ EV.cellShapes = (header, all, cells) => {
     }
   }
   const shape = new Int32Array(total * 6);
-  const pairs = [[3, 0, 0], [4, 1, 1], [5, 2, 2], [6, 0, 1], [7, 0, 2], [8, 1, 2]];
+  const pairs = [
+    [3, 0, 0],
+    [4, 1, 1],
+    [5, 2, 2],
+    [6, 0, 1],
+    [7, 0, 2],
+    [8, 1, 2],
+  ];
   for (let cell = 0; cell < total; cell += 1) {
     const n = BigInt(Math.max(cells[4 * cell], 1));
     const at = 9 * cell;
     pairs.forEach(([second, left, right], slot) => {
-      const spread = (n * BigInt(sums[at + second]) - BigInt(sums[at + left]) * BigInt(sums[at + right])) * 256n / (n * n);
+      const spread =
+        ((n * BigInt(sums[at + second]) - BigInt(sums[at + left]) * BigInt(sums[at + right])) * 256n) / (n * n);
       shape[6 * cell + slot] = Number(spread) + (slot < 3 ? 21 : 0);
     });
   }
   return shape;
 };
 
-EV.childrenOf = (object, cell) => Array.from(object.forward.other.subarray(object.forward.start[cell], object.forward.start[cell + 1]));
-EV.parentsOf = (object, cell) => Array.from(object.backward.other.subarray(object.backward.start[cell], object.backward.start[cell + 1]));
+EV.childrenOf = (object, cell) =>
+  Array.from(object.forward.other.subarray(object.forward.start[cell], object.forward.start[cell + 1]));
+EV.parentsOf = (object, cell) =>
+  Array.from(object.backward.other.subarray(object.backward.start[cell], object.backward.start[cell + 1]));
 
 // Every cell linked to a cell through any chain of links, in both directions, ascending.
 EV.lineage = (object, seeds) => {
@@ -2140,7 +2405,12 @@ EV.reviewList = (object) => {
   const header = object.header;
   const items = [];
   if (header.aberrant_leaves || header.aberrant_voxels || header.wide_sums) {
-    items.push({ type: "control", frame: 0, cells: [], text: `control: ${header.aberrant_leaves} leaves, ${header.aberrant_voxels} voxels, ${header.wide_sums} wide sums` });
+    items.push({
+      type: "control",
+      frame: 0,
+      cells: [],
+      text: `control: ${header.aberrant_leaves} leaves, ${header.aberrant_voxels} voxels, ${header.wide_sums} wide sums`,
+    });
   }
   for (let edge = 0; edge < header.edge_total; edge += 1) {
     const status = object.edges[3 * edge + 2];
@@ -2155,7 +2425,10 @@ EV.reviewList = (object) => {
   const byDegree = [];
   const bySize = [];
   for (let cell = 0; cell < header.cell_total; cell += 1) {
-    const degree = (object.forward.start[cell + 1] - object.forward.start[cell]) + (object.backward.start[cell + 1] - object.backward.start[cell]);
+    const degree =
+      object.forward.start[cell + 1] -
+      object.forward.start[cell] +
+      (object.backward.start[cell + 1] - object.backward.start[cell]);
     byDegree.push([degree, cell]);
     bySize.push([object.cells[4 * cell], cell]);
   }
@@ -2204,42 +2477,89 @@ EV.startGpu = async (canvas) => {
   const { device, context, format, adapter } = await EV.openDevice(canvas, "[engine view]");
 
   const began = performance.now();
-  const compute = (code) => device.createComputePipelineAsync({
-    layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" },
-  });
+  const compute = (code) =>
+    device.createComputePipelineAsync({
+      layout: "auto",
+      compute: { module: device.createShaderModule({ code }), entryPoint: "main" },
+    });
   const renderModule = device.createShaderModule({ code: EV.RENDER });
   const linesModule = device.createShaderModule({ code: EV.LINES });
   const compositeModule = device.createShaderModule({ code: EV.SLICE_COMPOSITE });
   const targets = [{ format }, { format: "r32uint" }];
   const solid = { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" };
   const above = { format: "depth24plus", depthWriteEnabled: false, depthCompare: "always" };
-  const draw = (module, vertex, fragment, topology, depthStencil, lineTargets) => device.createRenderPipelineAsync({
-    layout: "auto",
-    vertex: { module, entryPoint: vertex },
-    fragment: { module, entryPoint: fragment, targets: lineTargets || targets },
-    primitive: { topology, cullMode: "none" },
-    depthStencil,
-  });
+  const draw = (module, vertex, fragment, topology, depthStencil, lineTargets) =>
+    device.createRenderPipelineAsync({
+      layout: "auto",
+      vertex: { module, entryPoint: vertex },
+      fragment: { module, entryPoint: fragment, targets: lineTargets || targets },
+      primitive: { topology, cullMode: "none" },
+      depthStencil,
+    });
   const quiet = [{ format }, { format: "r32uint", writeMask: 0 }];
   const softModule = device.createShaderModule({ code: EV.SOFT });
   const composeModule = device.createShaderModule({ code: EV.SOFT_COMPOSITE });
-  const adding = { color: { srcFactor: "one", dstFactor: "one", operation: "add" }, alpha: { srcFactor: "one", dstFactor: "one", operation: "add" } };
-  const clearing = { color: { srcFactor: "zero", dstFactor: "one-minus-src", operation: "add" }, alpha: { srcFactor: "zero", dstFactor: "one-minus-src", operation: "add" } };
-  const over = { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" } };
-  const splatTargets = [{ format: "rgba16float", blend: adding }, { format: "r8unorm", blend: clearing }];
-  const [resolve, retain, level, scatter, count, box, blob, link, edge, mapIds, mapPaint, sliceComposite, soft, softCompose, boxPick, wall, body] = await Promise.all([
-    compute(EV.RESOLVE), compute(EV.RETAIN), compute(EV.LEVEL), compute(EV.SCATTER), compute(EV.COUNT),
+  const adding = {
+    color: { srcFactor: "one", dstFactor: "one", operation: "add" },
+    alpha: { srcFactor: "one", dstFactor: "one", operation: "add" },
+  };
+  const clearing = {
+    color: { srcFactor: "zero", dstFactor: "one-minus-src", operation: "add" },
+    alpha: { srcFactor: "zero", dstFactor: "one-minus-src", operation: "add" },
+  };
+  const over = {
+    color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
+    alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+  };
+  const splatTargets = [
+    { format: "rgba16float", blend: adding },
+    { format: "r8unorm", blend: clearing },
+  ];
+  const [
+    resolve,
+    retain,
+    level,
+    scatter,
+    count,
+    box,
+    blob,
+    link,
+    edge,
+    mapIds,
+    mapPaint,
+    sliceComposite,
+    soft,
+    softCompose,
+    boxPick,
+    wall,
+    body,
+  ] = await Promise.all([
+    compute(EV.RESOLVE),
+    compute(EV.RETAIN),
+    compute(EV.LEVEL),
+    compute(EV.SCATTER),
+    compute(EV.COUNT),
     draw(renderModule, "box", "paint_fragment", "triangle-list", solid),
     draw(renderModule, "blob", "paint_fragment", "triangle-list", solid),
-    draw(linesModule, "link", "paint_fragment", "line-list", { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" }, quiet),
+    draw(
+      linesModule,
+      "link",
+      "paint_fragment",
+      "line-list",
+      { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+      quiet,
+    ),
     draw(linesModule, "edge", "paint_fragment", "line-list", above, quiet),
     draw(softModule, "map_cell", "map_cell_fragment", "triangle-list", solid, [{ format: "r32uint" }]),
     // The color of the plane: no depth at all, and each cell adds into what is already there.
     device.createRenderPipelineAsync({
       layout: "auto",
       vertex: { module: softModule, entryPoint: "map_cell" },
-      fragment: { module: softModule, entryPoint: "map_paint_fragment",
-                  targets: [{ format: "rgba16float", blend: adding }] },
+      fragment: {
+        module: softModule,
+        entryPoint: "map_paint_fragment",
+        targets: [{ format: "rgba16float", blend: adding }],
+      },
       primitive: { topology: "triangle-list", cullMode: "none" },
     }),
     draw(compositeModule, "slice_cover", "slice_paint", "triangle-list", above),
@@ -2252,12 +2572,25 @@ EV.startGpu = async (canvas) => {
     device.createRenderPipelineAsync({
       layout: "auto",
       vertex: { module: composeModule, entryPoint: "cover" },
-      fragment: { module: composeModule, entryPoint: "compose", targets: [{ format, blend: over }, { format: "r32uint", writeMask: 0 }] },
+      fragment: {
+        module: composeModule,
+        entryPoint: "compose",
+        targets: [
+          { format, blend: over },
+          { format: "r32uint", writeMask: 0 },
+        ],
+      },
       primitive: { topology: "triangle-list", cullMode: "none" },
       depthStencil: above,
     }),
-    draw(renderModule, "box", "paint_fragment", "triangle-list", solid, [{ format, writeMask: 0 }, { format: "r32uint" }]),
-    draw(softModule, "wall_cell", "wall_soft_fragment", "triangle-list", solid, [{ format: "r32uint" }, { format: "rgba8unorm" }]),
+    draw(renderModule, "box", "paint_fragment", "triangle-list", solid, [
+      { format, writeMask: 0 },
+      { format: "r32uint" },
+    ]),
+    draw(softModule, "wall_cell", "wall_soft_fragment", "triangle-list", solid, [
+      { format: "r32uint" },
+      { format: "rgba8unorm" },
+    ]),
     device.createRenderPipelineAsync({
       layout: "auto",
       vertex: { module: softModule, entryPoint: "body_cell" },
@@ -2266,12 +2599,40 @@ EV.startGpu = async (canvas) => {
     }),
   ]);
   const gpu = {
-    adapter, device, context, format, canvas,
-    pipelines: { resolve, retain, level, scatter, count, box, blob, link, edge, mapIds, mapPaint, sliceComposite, soft, softCompose, boxPick, wall, body },
+    adapter,
+    device,
+    context,
+    format,
+    canvas,
+    pipelines: {
+      resolve,
+      retain,
+      level,
+      scatter,
+      count,
+      box,
+      blob,
+      link,
+      edge,
+      mapIds,
+      mapPaint,
+      sliceComposite,
+      soft,
+      softCompose,
+      boxPick,
+      wall,
+      body,
+    },
     compileMs: Math.round(performance.now() - began),
     layoutBytes: new ArrayBuffer(EV.LAYOUT_WORDS * 4),
-    layoutBuffer: device.createBuffer({ size: EV.LAYOUT_WORDS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
-    drawn: device.createBuffer({ size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC }),
+    layoutBuffer: device.createBuffer({
+      size: EV.LAYOUT_WORDS * 4,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    }),
+    drawn: device.createBuffer({
+      size: 32,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC,
+    }),
     drawnRead: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
     pickRead: device.createBuffer({ size: 256, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
     levels: [],
@@ -2301,8 +2662,16 @@ EV.fit = (gpu) => {
   gpu.canvas.height = height;
   gpu.depth?.destroy();
   gpu.pick?.destroy();
-  gpu.depth = gpu.device.createTexture({ size: [width, height], format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT });
-  gpu.pick = gpu.device.createTexture({ size: [width, height], format: "r32uint", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  gpu.depth = gpu.device.createTexture({
+    size: [width, height],
+    format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  gpu.pick = gpu.device.createTexture({
+    size: [width, height],
+    format: "r32uint",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
   for (const name of ["accumulated", "revealed", "wallIds", "wallTones", "wallDepth"]) {
     gpu[name]?.destroy();
   }
@@ -2311,12 +2680,18 @@ EV.fit = (gpu) => {
   gpu.revealed = gpu.device.createTexture({ size: [width, height], format: "r8unorm", usage: blended });
   gpu.wallIds = gpu.device.createTexture({ size: [width, height], format: "r32uint", usage: blended });
   gpu.wallTones = gpu.device.createTexture({ size: [width, height], format: "rgba8unorm", usage: blended });
-  gpu.wallDepth = gpu.device.createTexture({ size: [width, height], format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  gpu.wallDepth = gpu.device.createTexture({
+    size: [width, height],
+    format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
   gpu.composeGroup = gpu.device.createBindGroup({
     layout: gpu.pipelines.softCompose.getBindGroupLayout(0),
     entries: [
-      { binding: 0, resource: gpu.accumulated.createView() }, { binding: 1, resource: gpu.revealed.createView() },
-      { binding: 2, resource: gpu.wallIds.createView() }, { binding: 3, resource: gpu.wallTones.createView() },
+      { binding: 0, resource: gpu.accumulated.createView() },
+      { binding: 1, resource: gpu.revealed.createView() },
+      { binding: 2, resource: gpu.wallIds.createView() },
+      { binding: 3, resource: gpu.wallTones.createView() },
       { binding: 4, resource: { buffer: gpu.layoutBuffer } },
       { binding: 5, resource: gpu.rawTexture.createView() },
     ],
@@ -2328,10 +2703,18 @@ EV.fit = (gpu) => {
 EV.setRaw = (gpu, voxels, width, height, depth) => {
   gpu.rawTexture?.destroy();
   gpu.rawTexture = gpu.device.createTexture({
-    size: [width, height, depth], dimension: "3d", format: "r16uint", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    size: [width, height, depth],
+    dimension: "3d",
+    format: "r16uint",
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
   if (voxels) {
-    gpu.device.queue.writeTexture({ texture: gpu.rawTexture }, voxels, { bytesPerRow: width * 2, rowsPerImage: height }, { width, height, depthOrArrayLayers: depth });
+    gpu.device.queue.writeTexture(
+      { texture: gpu.rawTexture },
+      voxels,
+      { bytesPerRow: width * 2, rowsPerImage: height },
+      { width, height, depthOrArrayLayers: depth },
+    );
   }
   gpu.rawOn = voxels ? 1 : 0;
   gpu.compositeGroup = null;
@@ -2341,8 +2724,10 @@ EV.setRaw = (gpu, voxels, width, height, depth) => {
     gpu.composeGroup = gpu.device.createBindGroup({
       layout: gpu.pipelines.softCompose.getBindGroupLayout(0),
       entries: [
-        { binding: 0, resource: gpu.accumulated.createView() }, { binding: 1, resource: gpu.revealed.createView() },
-        { binding: 2, resource: gpu.wallIds.createView() }, { binding: 3, resource: gpu.wallTones.createView() },
+        { binding: 0, resource: gpu.accumulated.createView() },
+        { binding: 1, resource: gpu.revealed.createView() },
+        { binding: 2, resource: gpu.wallIds.createView() },
+        { binding: 3, resource: gpu.wallTones.createView() },
         { binding: 4, resource: { buffer: gpu.layoutBuffer } },
         { binding: 5, resource: gpu.rawTexture.createView() },
       ],
@@ -2373,8 +2758,12 @@ EV.loadObject = async (gpu, sources) => {
   const indexHead = await EV.readHead(index, 16);
   const header = EV.readHeader(vertexHead.subarray(0, 64).slice());
   const indexWords = new Uint32Array(indexHead.subarray(0, 16).slice().buffer);
-  if ((header.magic !== EV.MAGIC) || (indexWords[0] !== EV.INDEX_MAGIC) || (indexWords[2] !== header.link_total)
-      || (indexWords[3] !== header.edge_total)) {
+  if (
+    header.magic !== EV.MAGIC ||
+    indexWords[0] !== EV.INDEX_MAGIC ||
+    indexWords[2] !== header.link_total ||
+    indexWords[3] !== header.edge_total
+  ) {
     throw new Error("not a .vbo and its .ibo");
   }
   if (header.version !== EV.VERSION) {
@@ -2401,11 +2790,22 @@ EV.loadObject = async (gpu, sources) => {
     chosen: storage(EV.words((header.cell_total >>> 5) + 1)),
     motion: storage(EV.words(header.cell_total * 8)),
     shape: storage(EV.words(header.cell_total * 6)),
-    ids: device.createTexture({ size: [EV.MAP_SIZE, EV.MAP_SIZE], format: "r32uint", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
-    idsDepth: device.createTexture({ size: [EV.MAP_SIZE, EV.MAP_SIZE], format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT }),
+    ids: device.createTexture({
+      size: [EV.MAP_SIZE, EV.MAP_SIZE],
+      format: "r32uint",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    }),
+    idsDepth: device.createTexture({
+      size: [EV.MAP_SIZE, EV.MAP_SIZE],
+      format: "depth24plus",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    }),
     // The plane's own color: every cell of the volume added into it, with no depth located between them.
-    painted: device.createTexture({ size: [EV.MAP_SIZE, EV.MAP_SIZE], format: "rgba16float",
-                                    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
+    painted: device.createTexture({
+      size: [EV.MAP_SIZE, EV.MAP_SIZE],
+      format: "rgba16float",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    }),
   };
   device.queue.writeBuffer(held.motion, 0, object.motion);
   device.queue.writeBuffer(held.shape, 0, object.shape);
@@ -2422,13 +2822,37 @@ EV.loadObject = async (gpu, sources) => {
     box: group(p.box, [buffer, position, held.chosen, held.motion, held.runLeaf, held.compact]),
     boxPick: group(p.boxPick, [buffer, position, held.chosen, held.motion, held.runLeaf, held.compact]),
     soft: group(p.soft, [buffer, position, held.chosen, held.motion, held.runLeaf, held.compact]),
-    wall: numbered(p.wall, [[0, buffer], [1, position], [2, held.chosen], [3, held.motion], [6, held.shape]]),
-    body: numbered(p.body, [[0, buffer], [1, position], [2, held.chosen], [3, held.motion], [6, held.shape]]),
+    wall: numbered(p.wall, [
+      [0, buffer],
+      [1, position],
+      [2, held.chosen],
+      [3, held.motion],
+      [6, held.shape],
+    ]),
+    body: numbered(p.body, [
+      [0, buffer],
+      [1, position],
+      [2, held.chosen],
+      [3, held.motion],
+      [6, held.shape],
+    ]),
     blob: group(p.blob, [buffer, position, held.chosen, held.motion]),
     link: group(p.link, [buffer, position, held.chosen, held.motion]),
     edge: group(p.edge, [buffer, position]),
-    mapIds: numbered(p.mapIds, [[0, buffer], [1, position], [2, held.chosen], [3, held.motion], [6, held.shape]]),
-    mapPaint: numbered(p.mapPaint, [[0, buffer], [1, position], [2, held.chosen], [3, held.motion], [6, held.shape]]),
+    mapIds: numbered(p.mapIds, [
+      [0, buffer],
+      [1, position],
+      [2, held.chosen],
+      [3, held.motion],
+      [6, held.shape],
+    ]),
+    mapPaint: numbered(p.mapPaint, [
+      [0, buffer],
+      [1, position],
+      [2, held.chosen],
+      [3, held.motion],
+      [6, held.shape],
+    ]),
   };
   gpu.held = held;
   gpu.object = object;
@@ -2487,7 +2911,7 @@ EV.compact = async (gpu, leafSpan, runSpan) => {
   pass.setBindGroup(0, groups.retain);
   pass.dispatchWorkgroups(...EV.workgroups(pow2));
   pass.setPipeline(p.level);
-  for (let bit = 0; (1 << bit) < pow2; bit += 1) {
+  for (let bit = 0; 1 << bit < pow2; bit += 1) {
     pass.setBindGroup(0, groups.levels[bit]);
     pass.dispatchWorkgroups(...EV.workgroups(pow2 >>> 1));
   }
@@ -2514,8 +2938,15 @@ EV.render = (gpu, plan) => {
   const encoder = device.createCommandEncoder();
   if (plan.slice) {
     const ids = encoder.beginRenderPass({
-      colorAttachments: [{ view: held.ids.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" }],
-      depthStencilAttachment: { view: held.idsDepth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
+      colorAttachments: [
+        { view: held.ids.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
+      ],
+      depthStencilAttachment: {
+        view: held.idsDepth.createView(),
+        depthClearValue: 1,
+        depthLoadOp: "clear",
+        depthStoreOp: "store",
+      },
     });
     ids.setPipeline(p.mapIds);
     ids.setBindGroup(0, held.groups.mapIds);
@@ -2524,8 +2955,9 @@ EV.render = (gpu, plan) => {
     // The same cells again with no depth between them, and they add their colors into the plane. The plane holds
     // the full volume, and not the face of it nearest the camera.
     const painted = encoder.beginRenderPass({
-      colorAttachments: [{ view: held.painted.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 },
-                           loadOp: "clear", storeOp: "store" }],
+      colorAttachments: [
+        { view: held.painted.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
+      ],
     });
     painted.setPipeline(p.mapPaint);
     painted.setBindGroup(0, held.groups.mapPaint);
@@ -2536,7 +2968,12 @@ EV.render = (gpu, plan) => {
   if (plan.body === 1) {
     const splats = encoder.beginRenderPass({
       colorAttachments: [
-        { view: gpu.accumulated.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
+        {
+          view: gpu.accumulated.createView(),
+          clearValue: { r: 0, g: 0, b: 0, a: 0 },
+          loadOp: "clear",
+          storeOp: "store",
+        },
         { view: gpu.revealed.createView(), clearValue: { r: 1, g: 1, b: 1, a: 1 }, loadOp: "clear", storeOp: "store" },
       ],
     });
@@ -2553,7 +2990,12 @@ EV.render = (gpu, plan) => {
         { view: gpu.wallIds.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
         { view: gpu.wallTones.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
       ],
-      depthStencilAttachment: { view: gpu.wallDepth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
+      depthStencilAttachment: {
+        view: gpu.wallDepth.createView(),
+        depthClearValue: 1,
+        depthLoadOp: "clear",
+        depthStoreOp: "store",
+      },
     });
     if (plan.wall) {
       walls.setViewport(x, y, width, height, 0, 1);
@@ -2565,10 +3007,20 @@ EV.render = (gpu, plan) => {
   }
   const pass = encoder.beginRenderPass({
     colorAttachments: [
-      { view: gpu.context.getCurrentTexture().createView(), clearValue: plan.background, loadOp: "clear", storeOp: "store" },
+      {
+        view: gpu.context.getCurrentTexture().createView(),
+        clearValue: plan.background,
+        loadOp: "clear",
+        storeOp: "store",
+      },
       { view: gpu.pick.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
     ],
-    depthStencilAttachment: { view: gpu.depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
+    depthStencilAttachment: {
+      view: gpu.depth.createView(),
+      depthClearValue: 1,
+      depthLoadOp: "clear",
+      depthStoreOp: "store",
+    },
   });
   pass.setViewport(x, y, width, height, 0, 1);
   pass.setScissorRect(x, y, width, height);
@@ -2608,7 +3060,8 @@ EV.render = (gpu, plan) => {
           // and no motion of one: the bindings it takes are the ones its own code still names.
           { binding: 1, resource: { buffer: gpu.layoutBuffer } },
           { binding: 2, resource: { buffer: held.chosen } },
-          { binding: 4, resource: held.ids.createView() }, { binding: 5, resource: gpu.rawTexture.createView() },
+          { binding: 4, resource: held.ids.createView() },
+          { binding: 5, resource: gpu.rawTexture.createView() },
           { binding: 7, resource: held.painted.createView() },
         ],
       });
@@ -2658,7 +3111,13 @@ EV.VIEW_SCHEME = {
   palette: { type: "word", words: ["lineage", "okabe_ito", "cell", "volume"], fallback: "okabe_ito" },
   min_voxels: { type: "integer", low: 0, high: 65536, fallback: 0 },
   light: { type: "switch", fallback: true },
-  lights: { type: "lights", fallback: [{ turn: 300, tilt: 50, strength: 210 }, { turn: 130, tilt: 20, strength: 90 }] },
+  lights: {
+    type: "lights",
+    fallback: [
+      { turn: 300, tilt: 50, strength: 210 },
+      { turn: 130, tilt: 20, strength: 90 },
+    ],
+  },
   body_opacity: { type: "integer", low: 0, high: 255, fallback: 160 },
   // Nothing of the microscope at 0, all of it at 255, and the two of them together anywhere between.
   slide: { type: "integer", low: 0, high: 255, fallback: 0 },
@@ -2696,7 +3155,14 @@ EV.cfgText = (objectCfgText, view) => {
   } catch (error) {
     base = {};
   }
-  const cfg = { scheme: "cell_tracking.cfg", version: 1, track: base.track || {}, input: base.input || {}, output: base.output || {}, view };
+  const cfg = {
+    scheme: "cell_tracking.cfg",
+    version: 1,
+    track: base.track || {},
+    input: base.input || {},
+    output: base.output || {},
+    view,
+  };
   return JSON.stringify(cfg, null, 2) + "\n";
 };
 
@@ -2705,12 +3171,15 @@ EV.cfgText = (objectCfgText, view) => {
 EV.specimen = (cfgText) => {
   let input = {};
   try {
-    input = (JSON.parse(cfgText || "{}").input) || {};
+    input = JSON.parse(cfgText || "{}").input || {};
   } catch (error) {
     input = {};
   }
   const whole = (value) => Number.isInteger(value) && value >= 0;
-  const voxel = Array.isArray(input.voxel_pm) && input.voxel_pm.length === 3 && input.voxel_pm.every(whole) ? input.voxel_pm : [0, 0, 0];
+  const voxel =
+    Array.isArray(input.voxel_pm) && input.voxel_pm.length === 3 && input.voxel_pm.every(whole)
+      ? input.voxel_pm
+      : [0, 0, 0];
   return {
     species: typeof input.species === "string" ? input.species : "",
     voxel_pm: voxel,
@@ -2755,13 +3224,27 @@ EV.parseCfg = (text) => {
 EV.$ = (id) => document.getElementById(id);
 
 EV.app = {
-  gpu: null, object: null, samples: [], sample: null,
+  gpu: null,
+  object: null,
+  samples: [],
+  sample: null,
   view: EV.defaultView(),
   live: { turn: 30 * 16, tilt: 35 * 16, zoom: 64, spread: 0, panX: 0, panY: 0, chosenWeight: 0, lights: [] },
-  frame: 0, progress: 0, heading: 0, playing: false,
-  chosen: new Set(), hover: 0,
-  compacted: "", compacting: false, drawn: 0, compactMs: 0,
-  dirty: true, workMs: [], resolveMs: [], lastTick: 0, turns: 0,
+  frame: 0,
+  progress: 0,
+  heading: 0,
+  playing: false,
+  chosen: new Set(),
+  hover: 0,
+  compacted: "",
+  compacting: false,
+  drawn: 0,
+  compactMs: 0,
+  dirty: true,
+  workMs: [],
+  resolveMs: [],
+  lastTick: 0,
+  turns: 0,
 };
 
 EV.frameRange = (app) => {
@@ -2770,11 +3253,16 @@ EV.frameRange = (app) => {
   const first = Math.max(0, app.frame - app.view.ghosts);
   const last = Math.min(header.frames - 1, app.frame + 1);
   return {
-    first, last,
-    leafFirst: table[10 * first + 1], leafPast: table[10 * last + 1] + table[10 * last + 2],
-    runFirst: table[10 * first + 3], runPast: table[10 * last + 3] + table[10 * last + 4],
-    cellFirst: table[10 * first + 5], cellPast: table[10 * last + 5] + table[10 * last + 6],
-    linkFirst: table[10 * first + 7], linkPast: table[10 * app.frame + 7] + table[10 * app.frame + 8],
+    first,
+    last,
+    leafFirst: table[10 * first + 1],
+    leafPast: table[10 * last + 1] + table[10 * last + 2],
+    runFirst: table[10 * first + 3],
+    runPast: table[10 * last + 3] + table[10 * last + 4],
+    cellFirst: table[10 * first + 5],
+    cellPast: table[10 * last + 5] + table[10 * last + 6],
+    linkFirst: table[10 * first + 7],
+    linkPast: table[10 * app.frame + 7] + table[10 * app.frame + 8],
   };
 };
 
@@ -2794,8 +3282,11 @@ EV.regions = (app) => {
   const sliceY = canvas.height - sliceHeight - Math.floor(70 * ratio);
   // The cells sit below what the page writes over them: the menu, and the copyright line under it.
   const under = Math.floor(64 * ratio);
-  return { view: [0, under, canvas.width, Math.max(1, canvas.height - under)],
-           slice: showSlice ? [sliceX, sliceY, sliceWidth, sliceHeight] : null, scale };
+  return {
+    view: [0, under, canvas.width, Math.max(1, canvas.height - under)],
+    slice: showSlice ? [sliceX, sliceY, sliceWidth, sliceHeight] : null,
+    scale,
+  };
 };
 
 EV.layoutValues = (app, range, regions) => {
@@ -2807,35 +3298,93 @@ EV.layoutValues = (app, range, regions) => {
   const first = lights[0] || { world: [0, 0, 256], view: [0, 0, 256], strength: 0 };
   const sliceZ = view.slice_z < 0 ? header.depth >> 1 : Math.min(view.slice_z, header.depth - 1);
   return {
-    frames_at: header.frames_at, leaves_at: header.leaves_at, cells_at: header.cells_at, runs_at: header.runs_at,
-    links_at: header.links_at, edges_at: header.edges_at, depth: header.depth, height: header.height, width: header.width,
-    plane: header.plane, frame_total: header.frames, leaf_total: header.leaf_total,
-    leaf_first: range.leafFirst, leaf_span: leafSpan, pow2: EV.nextPower(Math.max(1, leafSpan)), only_chosen: view.only_chosen ? 1 : 0,
-    run_first: range.runFirst, run_past: range.runPast, run_total: header.run_total, cell_total: header.cell_total,
-    yaw_cos: EV.cosine16(live.turn), yaw_sin: EV.sine16(live.turn), pitch_cos: EV.cosine16(live.tilt), pitch_sin: EV.sine16(live.tilt),
-    zoom: live.zoom, pan_x: live.panX, pan_y: live.panY, half_w: regions.view[2] >> 1, half_h: regions.view[3] >> 1,
-    spread: live.spread, frame_now: app.frame, progress: app.progress, z_scale: view.z_scale, min_voxels: view.min_voxels,
+    frames_at: header.frames_at,
+    leaves_at: header.leaves_at,
+    cells_at: header.cells_at,
+    runs_at: header.runs_at,
+    links_at: header.links_at,
+    edges_at: header.edges_at,
+    depth: header.depth,
+    height: header.height,
+    width: header.width,
+    plane: header.plane,
+    frame_total: header.frames,
+    leaf_total: header.leaf_total,
+    leaf_first: range.leafFirst,
+    leaf_span: leafSpan,
+    pow2: EV.nextPower(Math.max(1, leafSpan)),
+    only_chosen: view.only_chosen ? 1 : 0,
+    run_first: range.runFirst,
+    run_past: range.runPast,
+    run_total: header.run_total,
+    cell_total: header.cell_total,
+    yaw_cos: EV.cosine16(live.turn),
+    yaw_sin: EV.sine16(live.turn),
+    pitch_cos: EV.cosine16(live.tilt),
+    pitch_sin: EV.sine16(live.tilt),
+    zoom: live.zoom,
+    pan_x: live.panX,
+    pan_y: live.panY,
+    half_w: regions.view[2] >> 1,
+    half_h: regions.view[3] >> 1,
+    spread: live.spread,
+    frame_now: app.frame,
+    progress: app.progress,
+    z_scale: view.z_scale,
+    min_voxels: view.min_voxels,
     shade_on: view.light ? 1 : 0,
-    light_x: first.world[0], light_y: first.world[1], light_z: first.world[2],
-    light_count: lights.length, body_alpha: view.body_opacity, typical_voxels: app.object.frameMedian[app.frame],
+    light_x: first.world[0],
+    light_y: first.world[1],
+    light_z: first.world[2],
+    light_count: lights.length,
+    body_alpha: view.body_opacity,
+    typical_voxels: app.object.frameMedian[app.frame],
     slide: view.slide,
-    map_reach: Math.max(1, Math.floor(Math.sqrt(header.width * header.width + header.height * header.height
-      + ((header.depth * view.z_scale) >> 1) * ((header.depth * view.z_scale) >> 1)))),
-    ...Object.fromEntries(lights.flatMap((light, slot) => [
-      [`light${slot}_x`, light.view[0]], [`light${slot}_y`, light.view[1]], [`light${slot}_z`, light.view[2]],
-      [`light${slot}_strength`, light.strength],
-    ])),
-    chosen_weight: live.chosenWeight, glow: view.glow ? 1 : 0,
+    map_reach: Math.max(
+      1,
+      Math.floor(
+        Math.sqrt(
+          header.width * header.width +
+            header.height * header.height +
+            ((header.depth * view.z_scale) >> 1) * ((header.depth * view.z_scale) >> 1),
+        ),
+      ),
+    ),
+    ...Object.fromEntries(
+      lights.flatMap((light, slot) => [
+        [`light${slot}_x`, light.view[0]],
+        [`light${slot}_y`, light.view[1]],
+        [`light${slot}_z`, light.view[2]],
+        [`light${slot}_strength`, light.strength],
+      ]),
+    ),
+    chosen_weight: live.chosenWeight,
+    glow: view.glow ? 1 : 0,
     status_mask: (view.correct ? 1 : 0) | (view.branched ? 2 : 0) | (view.wrong ? 4 : 0) | (view.no_link ? 8 : 0) | 16,
-    palette: { cell: 0, lineage: 1, volume: 2, okabe_ito: 3 }[view.palette], ghost_frames: view.ghosts, ghost_fade: view.ghost_fade,
-    slice_z: sliceZ, slice_on: regions.slice ? 1 : 0, window_low: view.window_low, window_high: view.window_high,
-    hover_cell: app.hover, body: { voxels: 0, smooth: 1, centroids: 2 }[view.body],
-    soft_radius: view.smooth_radius, soft_alpha: view.smooth_opacity,
-    wall_inset: app.wallInset || 0, wall_tone: view.wall_tone, wall_alpha: view.wall_opacity, wall_on: view.walls ? 1 : 0,
-    slice_w: regions.slice ? regions.slice[2] : 0, slice_h: regions.slice ? regions.slice[3] : 0,
-    slice_follow: view.slice_follow ? 1 : 0, map_projection: view.map === "projection" ? 1 : 0,
-    slice_x0: regions.slice ? regions.slice[0] : 0, slice_y0: regions.slice ? regions.slice[1] : 0, slice_scale: regions.scale,
-    raw_on: app.gpu.rawOn, link_frames: view.tracks ? 1 : 0,
+    palette: { cell: 0, lineage: 1, volume: 2, okabe_ito: 3 }[view.palette],
+    ghost_frames: view.ghosts,
+    ghost_fade: view.ghost_fade,
+    slice_z: sliceZ,
+    slice_on: regions.slice ? 1 : 0,
+    window_low: view.window_low,
+    window_high: view.window_high,
+    hover_cell: app.hover,
+    body: { voxels: 0, smooth: 1, centroids: 2 }[view.body],
+    soft_radius: view.smooth_radius,
+    soft_alpha: view.smooth_opacity,
+    wall_inset: app.wallInset || 0,
+    wall_tone: view.wall_tone,
+    wall_alpha: view.wall_opacity,
+    wall_on: view.walls ? 1 : 0,
+    slice_w: regions.slice ? regions.slice[2] : 0,
+    slice_h: regions.slice ? regions.slice[3] : 0,
+    slice_follow: view.slice_follow ? 1 : 0,
+    map_projection: view.map === "projection" ? 1 : 0,
+    slice_x0: regions.slice ? regions.slice[0] : 0,
+    slice_y0: regions.slice ? regions.slice[1] : 0,
+    slice_scale: regions.scale,
+    raw_on: app.gpu.rawOn,
+    link_frames: view.tracks ? 1 : 0,
   };
 };
 
@@ -2858,7 +3407,12 @@ EV.lightVectors = (app) => {
     const y1 = (ys * x + yc * y) >> 14;
     const y2 = (pc * y1 - ps * z) >> 14;
     const z2 = (ps * y1 + pc * z) >> 14;
-    return { world: [x >> 6, y >> 6, z >> 6], view: [x1 >> 6, z2 >> 6, -(y2 >> 6)], strength: light.strength, screen: [x1, z2] };
+    return {
+      world: [x >> 6, y >> 6, z >> 6],
+      view: [x1 >> 6, z2 >> 6, -(y2 >> 6)],
+      strength: light.strength,
+      screen: [x1, z2],
+    };
   });
 };
 
@@ -2878,8 +3432,8 @@ EV.tick = (app, now) => {
   const before = JSON.stringify(live) + app.progress + app.frame;
   // The turn takes the short way round.
   const turnTarget = view.turn * 16;
-  const around = ((turnTarget - live.turn) % 5760 + 8640) % 5760 - 2880;
-  live.turn = ((EV.approach(0, around) + live.turn) % 5760 + 5760) % 5760;
+  const around = ((((turnTarget - live.turn) % 5760) + 8640) % 5760) - 2880;
+  live.turn = (((EV.approach(0, around) + live.turn) % 5760) + 5760) % 5760;
   live.tilt = EV.approach(live.tilt, view.tilt * 16);
   live.zoom = EV.approach(live.zoom, view.zoom || EV.fitZoom(app));
   live.spread = EV.approach(live.spread, view.spread);
@@ -2887,8 +3441,11 @@ EV.tick = (app, now) => {
   live.panY = EV.approach(live.panY, view.pan_y);
   live.lights = view.lights.map((light, slot) => {
     const was = live.lights[slot] || { turn: light.turn * 16, tilt: light.tilt * 16 };
-    const around = ((light.turn * 16 - was.turn) % 5760 + 8640) % 5760 - 2880;
-    return { turn: ((was.turn + EV.approach(0, around)) % 5760 + 5760) % 5760, tilt: EV.approach(was.tilt, light.tilt * 16) };
+    const around = ((((light.turn * 16 - was.turn) % 5760) + 8640) % 5760) - 2880;
+    return {
+      turn: (((was.turn + EV.approach(0, around)) % 5760) + 5760) % 5760,
+      tilt: EV.approach(was.tilt, light.tilt * 16),
+    };
   });
   live.chosenWeight = EV.approach(live.chosenWeight, app.chosen.size ? 160 : 0);
 
@@ -2957,7 +3514,13 @@ EV.stepFrames = (app, count) => {
 
 EV.compactKey = (app) => {
   const range = EV.frameRange(app);
-  return [range.leafFirst, range.leafPast, app.view.only_chosen, app.view.min_voxels, app.view.only_chosen ? [...app.chosen].join(",") : ""].join("|");
+  return [
+    range.leafFirst,
+    range.leafPast,
+    app.view.only_chosen,
+    app.view.min_voxels,
+    app.view.only_chosen ? [...app.chosen].join(",") : "",
+  ].join("|");
 };
 
 EV.frameLoop = (app, now) => {
@@ -2987,13 +3550,23 @@ EV.frameLoop = (app, now) => {
       const table = app.object.frames;
       const sliceFrame = app.progress >= 2048 ? Math.min(app.frame + 1, range.last) : app.frame;
       EV.render(gpu, {
-        region: regions.view, sliceRegion: regions.slice, slice: !!regions.slice,
-        sliceFirstRun: table[10 * sliceFrame + 3], sliceRuns: table[10 * sliceFrame + 4],
-        body: values.body, wall: app.view.walls, cellFirst: range.cellFirst, cellCount: range.cellPast - range.cellFirst,
-        links: app.view.links, linkFirst: app.view.tracks ? 0 : range.linkFirst,
+        region: regions.view,
+        sliceRegion: regions.slice,
+        slice: !!regions.slice,
+        sliceFirstRun: table[10 * sliceFrame + 3],
+        sliceRuns: table[10 * sliceFrame + 4],
+        body: values.body,
+        wall: app.view.walls,
+        cellFirst: range.cellFirst,
+        cellCount: range.cellPast - range.cellFirst,
+        links: app.view.links,
+        linkFirst: app.view.tracks ? 0 : range.linkFirst,
         linkCount: app.view.tracks ? app.object.header.link_total : range.linkPast - range.linkFirst,
         edges: app.view.edges,
-        background: document.documentElement.dataset.theme === "light" ? { r: 0.93, g: 0.945, b: 0.96, a: 1 } : { r: 0.027, g: 0.031, b: 0.039, a: 1 },
+        background:
+          document.documentElement.dataset.theme === "light"
+            ? { r: 0.93, g: 0.945, b: 0.96, a: 1 }
+            : { r: 0.027, g: 0.031, b: 0.039, a: 1 },
       });
       app.dirty = false;
       app.workMs.push(performance.now() - began);
@@ -3010,17 +3583,21 @@ EV.frameLoop = (app, now) => {
 // never grows.
 EV.startLoop = (app) => {
   app.meter = EV.rateMeter();
-  EV.watchLoop("engine view", (now) => {
-    if (!app.view.vsync) {
-      app.dirty = true;
-    }
-    const asked = app.dirty;
-    EV.frameLoop(app, now);
-    // The meter counts the turns that drew.
-    if (asked && !app.dirty) {
-      app.fps = app.meter.tick(now);
-    }
-  }, { vsync: () => app.view.vsync || !app.gpu, settle: () => app.gpu.device.queue.onSubmittedWorkDone() }).wake();
+  EV.watchLoop(
+    "engine view",
+    (now) => {
+      if (!app.view.vsync) {
+        app.dirty = true;
+      }
+      const asked = app.dirty;
+      EV.frameLoop(app, now);
+      // The meter counts the turns that drew.
+      if (asked && !app.dirty) {
+        app.fps = app.meter.tick(now);
+      }
+    },
+    { vsync: () => app.view.vsync || !app.gpu, settle: () => app.gpu.device.queue.onSubmittedWorkDone() },
+  ).wake();
 };
 
 // ---- panels.js ----
@@ -3078,16 +3655,18 @@ EV.centroidText = (object, cell, places) => {
 };
 
 EV.table = (element, rows) => {
-  element.replaceChildren(...rows.map(([name, value, type]) => {
-    const row = document.createElement("tr");
-    const left = document.createElement("td");
-    const right = document.createElement("td");
-    left.textContent = name;
-    right.className = "num" + (type ? ` ${type}` : "");
-    right.textContent = value;
-    row.append(left, right);
-    return row;
-  }));
+  element.replaceChildren(
+    ...rows.map(([name, value, type]) => {
+      const row = document.createElement("tr");
+      const left = document.createElement("td");
+      const right = document.createElement("td");
+      left.textContent = name;
+      right.className = "num" + (type ? ` ${type}` : "");
+      right.textContent = value;
+      row.append(left, right);
+      return row;
+    }),
+  );
 };
 
 EV.human = () => document.documentElement.dataset.face === "human";
@@ -3154,25 +3733,39 @@ EV.paintDims = (app) => {
     const parents = EV.parentsOf(object, cell);
     const children = EV.childrenOf(object, cell);
     const frame = object.cellFrame[cell];
-    EV.table(EV.$("dimTable"), human ? [
-      ["cell", `#${cell}`],
-      ["frame", `${frame + 1}`],
-      ["volume, voxels", EV.grouped(size)],
-      ["center z, y, x", EV.centroidText(object, cell, 1)],
-      ["came from", parents.length ? parents.map((one) => `#${one}`).join(", ") : "no earlier cell"],
-      ["becomes", children.length ? children.map((one) => `#${one}`).join(", ") : "no later cell"],
-      ["lineage starts at", `#${object.root[cell]}`],
-    ] : [
-      ["cell / frame", `${cell} / ${frame}`],
-      ["n", size],
-      ["sum z, y, x", `${object.cells[4 * cell + 1]}, ${object.cells[4 * cell + 2]}, ${object.cells[4 * cell + 3]}`],
-      ["centroid", EV.centroidText(object, cell, 3)],
-      ["doubled center", `${object.center[3 * cell]}, ${object.center[3 * cell + 1]}, ${object.center[3 * cell + 2]}`],
-      ["step to children", `${object.motion[8 * cell]}, ${object.motion[8 * cell + 1]}, ${object.motion[8 * cell + 2]}`],
-      ["parents", parents.join(", ") || "none"],
-      ["children", children.join(", ") || "none"],
-      ["root", object.root[cell]],
-    ]);
+    EV.table(
+      EV.$("dimTable"),
+      human
+        ? [
+            ["cell", `#${cell}`],
+            ["frame", `${frame + 1}`],
+            ["volume, voxels", EV.grouped(size)],
+            ["center z, y, x", EV.centroidText(object, cell, 1)],
+            ["came from", parents.length ? parents.map((one) => `#${one}`).join(", ") : "no earlier cell"],
+            ["becomes", children.length ? children.map((one) => `#${one}`).join(", ") : "no later cell"],
+            ["lineage starts at", `#${object.root[cell]}`],
+          ]
+        : [
+            ["cell / frame", `${cell} / ${frame}`],
+            ["n", size],
+            [
+              "sum z, y, x",
+              `${object.cells[4 * cell + 1]}, ${object.cells[4 * cell + 2]}, ${object.cells[4 * cell + 3]}`,
+            ],
+            ["centroid", EV.centroidText(object, cell, 3)],
+            [
+              "doubled center",
+              `${object.center[3 * cell]}, ${object.center[3 * cell + 1]}, ${object.center[3 * cell + 2]}`,
+            ],
+            [
+              "step to children",
+              `${object.motion[8 * cell]}, ${object.motion[8 * cell + 1]}, ${object.motion[8 * cell + 2]}`,
+            ],
+            ["parents", parents.join(", ") || "none"],
+            ["children", children.join(", ") || "none"],
+            ["root", object.root[cell]],
+          ],
+    );
   }
   // Volumes of the frame's cells by power of two: bin b holds sizes from 2^b to 2^(b+1) - 1.
   const table = object.frames;
@@ -3219,17 +3812,22 @@ EV.paintLineage = (app) => {
     byFrame.set(frame, [...(byFrame.get(frame) || []), one]);
   }
   const displayedPerFrame = 12;
-  const rows = [...byFrame.entries()].sort((left, right) => left[0] - right[0]).map(([frame, members]) => {
-    const more = members.length - displayedPerFrame;
-    const words = members.slice(0, displayedPerFrame).map((one) => {
-      const children = object.forward.start[one + 1] - object.forward.start[one];
-      const onward = object.frames[10 * frame + 8] > 0;
-      const mark = children >= 2 ? (human ? " divides" : " /2+") : onward && children === 0 ? (human ? " ends" : " end") : "";
-      return human ? `#${one} (${EV.grouped(object.cells[4 * one])})${mark}` : `${one}:${object.cells[4 * one]}${mark}`;
+  const rows = [...byFrame.entries()]
+    .sort((left, right) => left[0] - right[0])
+    .map(([frame, members]) => {
+      const more = members.length - displayedPerFrame;
+      const words = members.slice(0, displayedPerFrame).map((one) => {
+        const children = object.forward.start[one + 1] - object.forward.start[one];
+        const onward = object.frames[10 * frame + 8] > 0;
+        const mark =
+          children >= 2 ? (human ? " divides" : " /2+") : onward && children === 0 ? (human ? " ends" : " end") : "";
+        return human
+          ? `#${one} (${EV.grouped(object.cells[4 * one])})${mark}`
+          : `${one}:${object.cells[4 * one]}${mark}`;
+      });
+      const rest = more > 0 ? (human ? `, and ${more} more` : `, +${more}`) : "";
+      return [human ? `frame ${frame + 1}` : `f${frame}`, words.join(", ") + rest];
     });
-    const rest = more > 0 ? (human ? `, and ${more} more` : `, +${more}`) : "";
-    return [human ? `frame ${frame + 1}` : `f${frame}`, words.join(", ") + rest];
-  });
   EV.table(EV.$("lineageTable"), rows);
   note.textContent = human
     ? `${family.length} cells in this lineage across ${byFrame.size} frames. Numbers in brackets are volumes in voxels.`
@@ -3238,7 +3836,8 @@ EV.paintLineage = (app) => {
 
 EV.paintLegend = (app) => {
   const human = EV.human();
-  const swatch = (color, text) => `<div class="row"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${color}"></span><span>${text}</span></div>`;
+  const swatch = (color, text) =>
+    `<div class="row"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${color}"></span><span>${text}</span></div>`;
   const palette = {
     lineage: "Each lineage has its own color, retained from frame to frame.",
     okabe_ito: "Each lineage has one of eight colors chosen to stay distinct under color blindness.",
@@ -3251,9 +3850,11 @@ EV.paintLegend = (app) => {
     swatch("#E69F00", human ? "the right cell, among several the tracker retained" : "edge status 1 branched"),
     swatch("#D55E00", human ? "answer key link the tracker got wrong" : "edge status 2 wrong"),
     swatch("#CC79A7", human ? "answer key link the tracker did not make" : "edge status 3 no link"),
-    `<p class="note">${human
-      ? "Between frames each cell slides toward what it becomes while the next frame fades in. A cell that divides slides toward the middle of its two daughters."
-      : "transition: runs of frame t move by the step to their children's joint centroid and dissolve by a run hash against the eased progress; frame t+1 enters the same way from its parents"}</p>`,
+    `<p class="note">${
+      human
+        ? "Between frames each cell slides toward what it becomes while the next frame fades in. A cell that divides slides toward the middle of its two daughters."
+        : "transition: runs of frame t move by the step to their children's joint centroid and dissolve by a run hash against the eased progress; frame t+1 enters the same way from its parents"
+    }</p>`,
   ].join("");
 };
 
@@ -3264,31 +3865,47 @@ EV.paintReview = (app) => {
   EV.$("reviewNote").textContent = human
     ? "Links the answer key marks wrong or missing, then the max linked and the largest cells, which can be several cells counted as one. Click an item to go to it."
     : "status 2 and 3 edges, then top 12 by degree and by n";
-  list.replaceChildren(...object.review.slice(0, 80).map((item) => {
-    const entry = document.createElement("li");
-    const cells = item.cells.map((one) => `#${one}`).join(" to ");
-    entry.textContent = item.text || (item.type === "max linked"
-      ? `${cells}, ${item.degree} links, frame ${item.frame + (human ? 1 : 0)}`
-      : item.type === "largest"
-        ? `${cells}, ${EV.grouped(item.voxels)} voxels, frame ${item.frame + (human ? 1 : 0)}`
-        : `${item.type}: ${cells}, frame ${item.frame + (human ? 1 : 0)}`);
-    entry.className = item.type === "wrong" || item.type === "no link" || item.type === "control" ? "bad" : "";
-    entry.addEventListener("click", () => {
-      EV.goTo(app, item.frame);
-      EV.choose(app, item.cells, "set");
-    });
-    return entry;
-  }));
+  list.replaceChildren(
+    ...object.review.slice(0, 80).map((item) => {
+      const entry = document.createElement("li");
+      const cells = item.cells.map((one) => `#${one}`).join(" to ");
+      entry.textContent =
+        item.text ||
+        (item.type === "max linked"
+          ? `${cells}, ${item.degree} links, frame ${item.frame + (human ? 1 : 0)}`
+          : item.type === "largest"
+            ? `${cells}, ${EV.grouped(item.voxels)} voxels, frame ${item.frame + (human ? 1 : 0)}`
+            : `${item.type}: ${cells}, frame ${item.frame + (human ? 1 : 0)}`);
+      entry.className = item.type === "wrong" || item.type === "no link" || item.type === "control" ? "bad" : "";
+      entry.addEventListener("click", () => {
+        EV.goTo(app, item.frame);
+        EV.choose(app, item.cells, "set");
+      });
+      return entry;
+    }),
+  );
 };
 
 EV.stateJson = (app) => {
   const object = app.object;
   return {
-    sample: app.sample, frame: app.frame, progress: app.progress, playing: app.playing,
-    chosen: [...app.chosen], hover: app.hover ? app.hover - 1 : null, drawn: app.drawn,
+    sample: app.sample,
+    frame: app.frame,
+    progress: app.progress,
+    playing: app.playing,
+    chosen: [...app.chosen],
+    hover: app.hover ? app.hover - 1 : null,
+    drawn: app.drawn,
     view: app.view,
     header: object ? object.header : null,
-    timings: object ? { compile_ms: app.gpu.compileMs, stream_ms: object.streamMs, resolve_ms: app.resolveMs, compact_ms: app.compactMs } : null,
+    timings: object
+      ? {
+          compile_ms: app.gpu.compileMs,
+          stream_ms: object.streamMs,
+          resolve_ms: app.resolveMs,
+          compact_ms: app.compactMs,
+        }
+      : null,
   };
 };
 
@@ -3298,11 +3915,12 @@ EV.paintMachine = (app) => {
   EV.$("engine-state").textContent = text;
 };
 
-EV.helpText = () => EV.human()
-  ? `<b>Reading the view</b><p class="note">Each colored shape is one cell as the tracker found it, built from the microscope's voxels. Press play or the arrow keys to move through time; cells slide to where they go next. The square at the lower right is one slice through the volume, like a single microscope image, with each cell outlined.</p>
+EV.helpText = () =>
+  EV.human()
+    ? `<b>Reading the view</b><p class="note">Each colored shape is one cell as the tracker found it, built from the microscope's voxels. Press play or the arrow keys to move through time; cells slide to where they go next. The square at the lower right is one slice through the volume, like a single microscope image, with each cell outlined.</p>
      <p class="note">Drag with either mouse button to move the camera around the volume, scroll to zoom, hold Shift and drag (or drag with the middle button) to slide the picture. Click a cell to choose it; Shift-click adds more. Press L to choose its whole lineage.</p>
      <p class="note">Keys: arrows frame, Space play, [ ] slice depth, R quarter turn, 0 fit, L lineage, W answer-key problems, F only chosen, B smooth, voxels or centroids, C colors, M machine face, Esc clear.</p>`
-  : `<b>engine view, machine face</b><p class="note">window.engineView: state(), cfg(), apply(view or .cfg text), load(sample), open(file), frame(n), play(on), choose(cells, mode), cells(frame), cell(id), lineage(id), review(), pick(x, y), snapshot(), csv(), sections(). The page's state is also JSON in script#engine-state and window.__loopHealth reports the frame loop.</p>
+    : `<b>engine view, machine face</b><p class="note">window.engineView: state(), cfg(), apply(view or .cfg text), load(sample), open(file), frame(n), play(on), choose(cells, mode), cells(frame), cell(id), lineage(id), review(), pick(x, y), snapshot(), csv(), sections(). The page's state is also JSON in script#engine-state and window.__loopHealth reports the frame loop.</p>
      <p class="note">keys: arrows frame, shift+arrows ghosts, space play, [ ] slice z, r turn 90, t tilt, 0 fit, + - zoom, l lineage, w failing, f only chosen, k links, e edges, b body, c palette, g glow, m human face, s snapshot, esc clear</p>`;
 
 EV.paintPanels = (app) => {
@@ -3338,18 +3956,24 @@ EV.paintTags = (app) => {
     return;
   }
   app.pins = app.pins || new Map();
-  const displayed = [...app.chosen].filter((cell) => {
-    const frame = object.cellFrame[cell];
-    return frame === app.frame || (frame === app.frame + 1 && app.progress >= 2048);
-  }).slice(0, 24);
+  const displayed = [...app.chosen]
+    .filter((cell) => {
+      const frame = object.cellFrame[cell];
+      return frame === app.frame || (frame === app.frame + 1 && app.progress >= 2048);
+    })
+    .slice(0, 24);
   const human = EV.human();
-  const targets = displayed.map((cell) => ({ cell, at: EV.screenOf(app, cell) })).sort((left, right) => left.at[0] - right.at[0]);
+  const targets = displayed
+    .map((cell) => ({ cell, at: EV.screenOf(app, cell) }))
+    .sort((left, right) => left.at[0] - right.at[0]);
   const panel = EV.$("panel").getBoundingClientRect();
   let x = Math.max(panel.right + 12, 12);
   const width = window.innerWidth;
   let y = 64;
   for (const target of targets) {
-    const text = human ? `#${target.cell} · ${EV.grouped(object.cells[4 * target.cell])} voxels` : `${target.cell} n=${object.cells[4 * target.cell]}`;
+    const text = human
+      ? `#${target.cell} · ${EV.grouped(object.cells[4 * target.cell])} voxels`
+      : `${target.cell} n=${object.cells[4 * target.cell]}`;
     target.text = text;
     const guess = text.length * 7 + 14;
     if (app.view.ride) {
@@ -3375,45 +3999,51 @@ EV.paintTags = (app) => {
       }
     }
   }
-  tags.replaceChildren(...targets.map((target) => {
-    const tag = document.createElement("div");
-    tag.className = "tag";
-    tag.textContent = target.text;
-    tag.style.left = `${target.place[0]}px`;
-    tag.style.top = `${target.place[1]}px`;
-    tag.addEventListener("pointerdown", (event) => {
-      event.stopPropagation();
-      tag.setPointerCapture(event.pointerId);
-      const start = [event.clientX - target.place[0], event.clientY - target.place[1]];
-      tag.onpointermove = (move) => {
-        app.pins.set(target.cell, [move.clientX - start[0], move.clientY - start[1]]);
+  tags.replaceChildren(
+    ...targets.map((target) => {
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.textContent = target.text;
+      tag.style.left = `${target.place[0]}px`;
+      tag.style.top = `${target.place[1]}px`;
+      tag.addEventListener("pointerdown", (event) => {
+        event.stopPropagation();
+        tag.setPointerCapture(event.pointerId);
+        const start = [event.clientX - target.place[0], event.clientY - target.place[1]];
+        tag.onpointermove = (move) => {
+          app.pins.set(target.cell, [move.clientX - start[0], move.clientY - start[1]]);
+          EV.paintTags(app);
+        };
+        tag.onpointerup = () => {
+          tag.onpointermove = null;
+        };
+      });
+      tag.addEventListener("dblclick", () => {
+        app.pins.delete(target.cell);
         EV.paintTags(app);
-      };
-      tag.onpointerup = () => { tag.onpointermove = null; };
-    });
-    tag.addEventListener("dblclick", () => {
-      app.pins.delete(target.cell);
-      EV.paintTags(app);
-    });
-    return tag;
-  }));
+      });
+      return tag;
+    }),
+  );
   const svg = "http://www.w3.org/2000/svg";
-  leads.replaceChildren(...targets.flatMap((target) => {
-    const line = document.createElementNS(svg, "line");
-    line.setAttribute("x1", target.place[0] + 10);
-    line.setAttribute("y1", target.place[1] + 20);
-    line.setAttribute("x2", target.at[0]);
-    line.setAttribute("y2", target.at[1]);
-    line.setAttribute("stroke", "#56b4e9");
-    line.setAttribute("stroke-width", "1.2");
-    const ring = document.createElementNS(svg, "circle");
-    ring.setAttribute("cx", target.at[0]);
-    ring.setAttribute("cy", target.at[1]);
-    ring.setAttribute("r", "6");
-    ring.setAttribute("fill", "none");
-    ring.setAttribute("stroke", "#56b4e9");
-    return [line, ring];
-  }));
+  leads.replaceChildren(
+    ...targets.flatMap((target) => {
+      const line = document.createElementNS(svg, "line");
+      line.setAttribute("x1", target.place[0] + 10);
+      line.setAttribute("y1", target.place[1] + 20);
+      line.setAttribute("x2", target.at[0]);
+      line.setAttribute("y2", target.at[1]);
+      line.setAttribute("stroke", "#56b4e9");
+      line.setAttribute("stroke-width", "1.2");
+      const ring = document.createElementNS(svg, "circle");
+      ring.setAttribute("cx", target.at[0]);
+      ring.setAttribute("cy", target.at[1]);
+      ring.setAttribute("r", "6");
+      ring.setAttribute("fill", "none");
+      ring.setAttribute("stroke", "#56b4e9");
+      return [line, ring];
+    }),
+  );
 };
 
 EV.paintLines = (app) => {
@@ -3421,12 +4051,18 @@ EV.paintLines = (app) => {
   const human = EV.human();
   const sliceZ = app.view.slice_z < 0 ? header.depth >> 1 : Math.min(app.view.slice_z, header.depth - 1);
   EV.$("where").textContent = human
-    ? `frame ${app.frame + 1} of ${header.frames}`
-      + (app.view.slice ? (app.view.map === "projection" ? " · map: the whole volume from above" : ` · map: layer ${sliceZ + 1} of ${header.depth}`) : "")
-      + ` · ${app.chosen.size} chosen` + (app.view.vsync ? "" : ` · ${app.fps || 0} frames/s`)
+    ? `frame ${app.frame + 1} of ${header.frames}` +
+      (app.view.slice
+        ? app.view.map === "projection"
+          ? " · map: the whole volume from above"
+          : ` · map: layer ${sliceZ + 1} of ${header.depth}`
+        : "") +
+      ` · ${app.chosen.size} chosen` +
+      (app.view.vsync ? "" : ` · ${app.fps || 0} frames/s`)
     : `F=${app.frame} p=${app.progress} turn=${app.live.turn >> 4} tilt=${app.live.tilt >> 4} zoom=${app.live.zoom} spread=${app.live.spread} z=${sliceZ} drawn=${app.drawn}`;
   const work = app.workMs.length ? app.workMs.reduce((sum, one) => sum + one, 0) / app.workMs.length : 0;
-  EV.$("rate").textContent = `work ${work.toFixed(1)} ms mean of ${app.workMs.length} · compact ${app.compactMs} ms · resolve ${app.resolveMs.join("/")} ms\nstream ${app.object.streamMs} ms · compile ${app.gpu.compileMs} ms · drawn ${EV.grouped(app.drawn)} · ${app.fps || 0} frames/s, vsync ${app.view.vsync ? "on" : "off"}`;
+  EV.$("rate").textContent =
+    `work ${work.toFixed(1)} ms mean of ${app.workMs.length} · compact ${app.compactMs} ms · resolve ${app.resolveMs.join("/")} ms\nstream ${app.object.streamMs} ms · compile ${app.gpu.compileMs} ms · drawn ${EV.grouped(app.drawn)} · ${app.fps || 0} frames/s, vsync ${app.view.vsync ? "on" : "off"}`;
   EV.$("transportOf").textContent = human ? `of ${header.frames}` : `of ${header.frames} (0-based)`;
   const frameBox = EV.$("frameBox");
   if (document.activeElement !== frameBox) {
@@ -3464,12 +4100,29 @@ EV.afterRender = (app, regions) => {
 // The controls, emitted as one toolbar in the top left corner. Each id matches EV.CONTROLS, and each range and
 // fallback matches the scheme.
 
-EV.lightsRow = () => EV.element("div", { className: "inline" }, [
-  EV.element("button", { type: "button", id: "lightFewer", className: "icon", title: "one fewer light", textContent: "−" }),
-  EV.element("output", { id: "lightCount", textContent: "2", style: "min-width: 14px; text-align: center; font-variant-numeric: tabular-nums;" }),
-  EV.element("button", { type: "button", id: "lightMore", className: "icon", title: "one more light", textContent: "+" }),
-  EV.element("select", { id: "lightPick" }),
-]);
+EV.lightsRow = () =>
+  EV.element("div", { className: "inline" }, [
+    EV.element("button", {
+      type: "button",
+      id: "lightFewer",
+      className: "icon",
+      title: "one fewer light",
+      textContent: "−",
+    }),
+    EV.element("output", {
+      id: "lightCount",
+      textContent: "2",
+      style: "min-width: 14px; text-align: center; font-variant-numeric: tabular-nums;",
+    }),
+    EV.element("button", {
+      type: "button",
+      id: "lightMore",
+      className: "icon",
+      title: "one more light",
+      textContent: "+",
+    }),
+    EV.element("select", { id: "lightPick" }),
+  ]);
 
 EV.controlBar = EV.toolbar({
   id: "panel",
@@ -3477,62 +4130,137 @@ EV.controlBar = EV.toolbar({
   corner: "top-left",
   sections: [
     { title: "object", rows: [{ select: "sample", label: "sample" }] },
-    { title: "view", rows: [
-      { range: "yaw", label: "turn", min: 0, max: 359, value: 30 },
-      { range: "pitch", label: "tilt", min: -89, max: 89, value: 35 },
-      { range: "zoom", label: "zoom", min: 1, max: 1024, value: 64 },
-      { range: "zScale", label: "z scale", min: 2, max: 16, step: 2, value: 8 },
-      { range: "spread", label: "spread", min: 0, max: 2048, step: 16, value: 0 },
-    ] },
-    { title: "cells", rows: [
-      { select: "body", label: "draw as", options: [[0, "smooth"], [1, "voxels"], [2, "centroids"]] },
-      { range: "smoothRadius", label: "smooth reach", min: 1, max: 8, value: 3 },
-      { range: "smoothOpacity", label: "smooth opacity", min: 1, max: 255, value: 16 },
-      { switches: [{ id: "walls", label: "cell walls", checked: true }] },
-      { range: "wallTone", label: "wall lightness", min: 0, max: 255, value: 110 },
-      { range: "wallOpacity", label: "wall opacity", min: 1, max: 255, value: 220 },
-      { select: "palette", label: "color", options: [[1, "by lineage"], [3, "lineage, color-blind safe"], [0, "by cell"], [2, "by volume"]] },
-      { range: "ghosts", label: "earlier frames", min: 0, max: 8, value: 0 },
-      { range: "ghostFade", label: "their fade", min: 0, max: 224, value: 48 },
-      { range: "minVoxels", label: "smallest", min: 0, max: 16, value: 0 },
-      { switches: [{ id: "shadeOn", label: "light", checked: true }] },
-      { range: "bodyOpacity", label: "body opacity", min: 0, max: 255, value: 160 },
-      { range: "slide", label: "slide", min: 0, max: 255, value: 0, title: "fade between the microscope's own voxels and what the engine made of them" },
-    ] },
-    { title: "lights", rows: [
-      { node: EV.lightsRow(), label: "sources" },
-      { range: "lightTurnBox", label: "turn", min: 0, max: 359, value: 300 },
-      { range: "lightTiltBox", label: "tilt", min: -89, max: 89, value: 50 },
-      { range: "lightStrength", label: "strength", min: 0, max: 255, value: 210 },
-      { note: "", text: "Drag a light's marker on the view to move it." },
-    ] },
-    { title: "show", rows: [
-      { switches: [
-        { id: "links", label: "links", checked: true }, { id: "tracks", label: "whole tracks" },
-        { id: "edges", label: "answer key", checked: true }, { id: "onlyChosen", label: "only chosen" },
-        { id: "glow", label: "glow chosen", checked: true }, { id: "ride", label: "labels ride" },
-        { id: "labels", label: "labels", checked: true },
-      ] },
-      { switches: [
-        { id: "status0", label: "correct", checked: true, tone: "good" }, { id: "status1", label: "branched", checked: true, tone: "warn" },
-        { id: "status2", label: "wrong", checked: true, tone: "bad" }, { id: "status3", label: "no link", checked: true, tone: "none" },
-      ] },
-    ] },
-    { title: "map", rows: [
-      { switches: [{ id: "slice", label: "show the map", checked: true }] },
-      { select: "mapMode", label: "shows", options: [["projection", "the whole volume from above"], ["slice", "one layer"]] },
-      { switches: [{ id: "sliceFollow", label: "cells turn with the camera", checked: true }] },
-      { range: "sliceZ", label: "depth z", min: 0, max: 63, value: 32 },
-      { range: "windowLow", label: "black at", min: 0, max: 65535, value: 0 },
-      { range: "windowHigh", label: "white at", min: 1, max: 65535, value: 1024 },
-      { note: "rawNote" },
-    ] },
-    { title: "page", open: false, rows: [
-      { range: "sheer", label: "panel opacity", min: 20, max: 100, value: 90 },
-      { range: "textSize", label: "text size", min: 80, max: 200, step: 10, value: 100 },
-      { select: "theme", label: "theme", options: [["dark", "dark"], ["light", "light"]] },
-      { switches: [{ id: "vsync", label: "vsync", checked: true, title: "draw once per display refresh; off, draw as fast as the card finishes" }] },
-    ] },
+    {
+      title: "view",
+      rows: [
+        { range: "yaw", label: "turn", min: 0, max: 359, value: 30 },
+        { range: "pitch", label: "tilt", min: -89, max: 89, value: 35 },
+        { range: "zoom", label: "zoom", min: 1, max: 1024, value: 64 },
+        { range: "zScale", label: "z scale", min: 2, max: 16, step: 2, value: 8 },
+        { range: "spread", label: "spread", min: 0, max: 2048, step: 16, value: 0 },
+      ],
+    },
+    {
+      title: "cells",
+      rows: [
+        {
+          select: "body",
+          label: "draw as",
+          options: [
+            [0, "smooth"],
+            [1, "voxels"],
+            [2, "centroids"],
+          ],
+        },
+        { range: "smoothRadius", label: "smooth reach", min: 1, max: 8, value: 3 },
+        { range: "smoothOpacity", label: "smooth opacity", min: 1, max: 255, value: 16 },
+        { switches: [{ id: "walls", label: "cell walls", checked: true }] },
+        { range: "wallTone", label: "wall lightness", min: 0, max: 255, value: 110 },
+        { range: "wallOpacity", label: "wall opacity", min: 1, max: 255, value: 220 },
+        {
+          select: "palette",
+          label: "color",
+          options: [
+            [1, "by lineage"],
+            [3, "lineage, color-blind safe"],
+            [0, "by cell"],
+            [2, "by volume"],
+          ],
+        },
+        { range: "ghosts", label: "earlier frames", min: 0, max: 8, value: 0 },
+        { range: "ghostFade", label: "their fade", min: 0, max: 224, value: 48 },
+        { range: "minVoxels", label: "smallest", min: 0, max: 16, value: 0 },
+        { switches: [{ id: "shadeOn", label: "light", checked: true }] },
+        { range: "bodyOpacity", label: "body opacity", min: 0, max: 255, value: 160 },
+        {
+          range: "slide",
+          label: "slide",
+          min: 0,
+          max: 255,
+          value: 0,
+          title: "fade between the microscope's own voxels and what the engine made of them",
+        },
+      ],
+    },
+    {
+      title: "lights",
+      rows: [
+        { node: EV.lightsRow(), label: "sources" },
+        { range: "lightTurnBox", label: "turn", min: 0, max: 359, value: 300 },
+        { range: "lightTiltBox", label: "tilt", min: -89, max: 89, value: 50 },
+        { range: "lightStrength", label: "strength", min: 0, max: 255, value: 210 },
+        { note: "", text: "Drag a light's marker on the view to move it." },
+      ],
+    },
+    {
+      title: "show",
+      rows: [
+        {
+          switches: [
+            { id: "links", label: "links", checked: true },
+            { id: "tracks", label: "whole tracks" },
+            { id: "edges", label: "answer key", checked: true },
+            { id: "onlyChosen", label: "only chosen" },
+            { id: "glow", label: "glow chosen", checked: true },
+            { id: "ride", label: "labels ride" },
+            { id: "labels", label: "labels", checked: true },
+          ],
+        },
+        {
+          switches: [
+            { id: "status0", label: "correct", checked: true, tone: "good" },
+            { id: "status1", label: "branched", checked: true, tone: "warn" },
+            { id: "status2", label: "wrong", checked: true, tone: "bad" },
+            { id: "status3", label: "no link", checked: true, tone: "none" },
+          ],
+        },
+      ],
+    },
+    {
+      title: "map",
+      rows: [
+        { switches: [{ id: "slice", label: "show the map", checked: true }] },
+        {
+          select: "mapMode",
+          label: "shows",
+          options: [
+            ["projection", "the whole volume from above"],
+            ["slice", "one layer"],
+          ],
+        },
+        { switches: [{ id: "sliceFollow", label: "cells turn with the camera", checked: true }] },
+        { range: "sliceZ", label: "depth z", min: 0, max: 63, value: 32 },
+        { range: "windowLow", label: "black at", min: 0, max: 65535, value: 0 },
+        { range: "windowHigh", label: "white at", min: 1, max: 65535, value: 1024 },
+        { note: "rawNote" },
+      ],
+    },
+    {
+      title: "page",
+      open: false,
+      rows: [
+        { range: "sheer", label: "panel opacity", min: 20, max: 100, value: 90 },
+        { range: "textSize", label: "text size", min: 80, max: 200, step: 10, value: 100 },
+        {
+          select: "theme",
+          label: "theme",
+          options: [
+            ["dark", "dark"],
+            ["light", "light"],
+          ],
+        },
+        {
+          switches: [
+            {
+              id: "vsync",
+              label: "vsync",
+              checked: true,
+              title: "draw once per display refresh; off, draw as fast as the card finishes",
+            },
+          ],
+        },
+      ],
+    },
   ],
 });
 
@@ -3544,19 +4272,48 @@ EV.controlBar = EV.toolbar({
 
 // Each control by element id: the view setting it writes, and how its value reads.
 EV.CONTROLS = [
-  ["yaw", "turn", "integer"], ["pitch", "tilt", "integer"], ["zoom", "zoom", "integer"], ["zScale", "z_scale", "integer"],
-  ["spread", "spread", "integer"], ["body", "body", "body"], ["smoothRadius", "smooth_radius", "integer"],
-  ["smoothOpacity", "smooth_opacity", "integer"], ["walls", "walls", "switch"],
-  ["wallTone", "wall_tone", "integer"], ["wallOpacity", "wall_opacity", "integer"], ["sliceFollow", "slice_follow", "switch"], ["mapMode", "map", "word"],
-  ["palette", "palette", "palette"], ["ghosts", "ghosts", "integer"],
-  ["ghostFade", "ghost_fade", "integer"], ["minVoxels", "min_voxels", "power"], ["shadeOn", "light", "switch"],
-  ["bodyOpacity", "body_opacity", "integer"], ["slide", "slide", "integer"], ["links", "links", "switch"],
-  ["tracks", "tracks", "switch"], ["edges", "edges", "switch"], ["onlyChosen", "only_chosen", "switch"], ["glow", "glow", "switch"],
-  ["ride", "ride", "switch"], ["labels", "labels", "switch"], ["status0", "correct", "switch"], ["status1", "branched", "switch"],
-  ["status2", "wrong", "switch"], ["status3", "no_link", "switch"], ["slice", "slice", "switch"], ["sliceZ", "slice_z", "integer"],
-  ["windowLow", "window_low", "integer"], ["windowHigh", "window_high", "integer"], ["sheer", "sheer", "integer"],
-  ["textSize", "text_size", "integer"], ["theme", "theme", "word"], ["rateBox", "rate", "integer"], ["stepBox", "step", "integer"],
-  ["loop", "loop", "switch"], ["vsync", "vsync", "switch"],
+  ["yaw", "turn", "integer"],
+  ["pitch", "tilt", "integer"],
+  ["zoom", "zoom", "integer"],
+  ["zScale", "z_scale", "integer"],
+  ["spread", "spread", "integer"],
+  ["body", "body", "body"],
+  ["smoothRadius", "smooth_radius", "integer"],
+  ["smoothOpacity", "smooth_opacity", "integer"],
+  ["walls", "walls", "switch"],
+  ["wallTone", "wall_tone", "integer"],
+  ["wallOpacity", "wall_opacity", "integer"],
+  ["sliceFollow", "slice_follow", "switch"],
+  ["mapMode", "map", "word"],
+  ["palette", "palette", "palette"],
+  ["ghosts", "ghosts", "integer"],
+  ["ghostFade", "ghost_fade", "integer"],
+  ["minVoxels", "min_voxels", "power"],
+  ["shadeOn", "light", "switch"],
+  ["bodyOpacity", "body_opacity", "integer"],
+  ["slide", "slide", "integer"],
+  ["links", "links", "switch"],
+  ["tracks", "tracks", "switch"],
+  ["edges", "edges", "switch"],
+  ["onlyChosen", "only_chosen", "switch"],
+  ["glow", "glow", "switch"],
+  ["ride", "ride", "switch"],
+  ["labels", "labels", "switch"],
+  ["status0", "correct", "switch"],
+  ["status1", "branched", "switch"],
+  ["status2", "wrong", "switch"],
+  ["status3", "no_link", "switch"],
+  ["slice", "slice", "switch"],
+  ["sliceZ", "slice_z", "integer"],
+  ["windowLow", "window_low", "integer"],
+  ["windowHigh", "window_high", "integer"],
+  ["sheer", "sheer", "integer"],
+  ["textSize", "text_size", "integer"],
+  ["theme", "theme", "word"],
+  ["rateBox", "rate", "integer"],
+  ["stepBox", "step", "integer"],
+  ["loop", "loop", "switch"],
+  ["vsync", "vsync", "switch"],
 ];
 
 EV.BODY_WORDS = ["smooth", "voxels", "centroids"];
@@ -3610,11 +4367,20 @@ EV.showView = (app) => {
 
 EV.readControl = (app, id, name, type) => {
   const element = EV.$(id);
-  const value = type === "switch" ? element.checked
-    : type === "body" ? EV.BODY_WORDS[Number(element.value)]
-      : type === "palette" ? EV.PALETTE_WORDS[element.value]
-        : type === "power" ? (Number(element.value) ? 2 ** (Number(element.value) - 1) : 0)
-          : type === "word" ? element.value : Math.trunc(Number(element.value));
+  const value =
+    type === "switch"
+      ? element.checked
+      : type === "body"
+        ? EV.BODY_WORDS[Number(element.value)]
+        : type === "palette"
+          ? EV.PALETTE_WORDS[element.value]
+          : type === "power"
+            ? Number(element.value)
+              ? 2 ** (Number(element.value) - 1)
+              : 0
+            : type === "word"
+              ? element.value
+              : Math.trunc(Number(element.value));
   const error = EV.errorValue(EV.VIEW_SCHEME[name], value);
   if (!error) {
     app.view[name] = value;
@@ -3633,10 +4399,18 @@ EV.showLights = (app) => {
   EV.$("lightFewer").disabled = lights.length === 0;
   EV.$("lightMore").disabled = lights.length >= 4;
   const pick = EV.$("lightPick");
-  pick.replaceChildren(...lights.map((unused, slot) => Object.assign(document.createElement("option"), { value: String(slot), textContent: `light ${slot + 1}` })));
+  pick.replaceChildren(
+    ...lights.map((unused, slot) =>
+      Object.assign(document.createElement("option"), { value: String(slot), textContent: `light ${slot + 1}` }),
+    ),
+  );
   pick.value = String(app.lightPick);
   const light = lights[app.lightPick];
-  for (const [id, key] of [["lightTurnBox", "turn"], ["lightTiltBox", "tilt"], ["lightStrength", "strength"]]) {
+  for (const [id, key] of [
+    ["lightTurnBox", "turn"],
+    ["lightTiltBox", "tilt"],
+    ["lightStrength", "strength"],
+  ]) {
     EV.$(id).disabled = !light;
     EV.$(id).value = light ? String(light[key]) : "0";
     EV.$(`${id}Out`).textContent = light ? String(light[key]) : "";
@@ -3644,16 +4418,30 @@ EV.showLights = (app) => {
 };
 
 EV.bindLights = (app) => {
-  EV.$("lightFewer").addEventListener("click", () => { app.view.lights.pop(); EV.showView(app); });
+  EV.$("lightFewer").addEventListener("click", () => {
+    app.view.lights.pop();
+    EV.showView(app);
+  });
   EV.$("lightMore").addEventListener("click", () => {
     const count = app.view.lights.length;
     // A new light goes a golden angle round from the last, halfway up.
-    app.view.lights.push({ turn: ((count ? app.view.lights[count - 1].turn : 0) + 137) % 360, tilt: 45, strength: 160 });
+    app.view.lights.push({
+      turn: ((count ? app.view.lights[count - 1].turn : 0) + 137) % 360,
+      tilt: 45,
+      strength: 160,
+    });
     app.lightPick = count;
     EV.showView(app);
   });
-  EV.$("lightPick").addEventListener("change", (event) => { app.lightPick = Number(event.target.value); EV.showView(app); });
-  for (const [id, key] of [["lightTurnBox", "turn"], ["lightTiltBox", "tilt"], ["lightStrength", "strength"]]) {
+  EV.$("lightPick").addEventListener("change", (event) => {
+    app.lightPick = Number(event.target.value);
+    EV.showView(app);
+  });
+  for (const [id, key] of [
+    ["lightTurnBox", "turn"],
+    ["lightTiltBox", "tilt"],
+    ["lightStrength", "strength"],
+  ]) {
     EV.$(id).addEventListener("input", (event) => {
       const light = app.view.lights[app.lightPick];
       if (light) {
@@ -3697,7 +4485,9 @@ EV.paintLightHandles = (app) => {
         last = [move.clientX, move.clientY];
         EV.showView(app);
       };
-      handle.onpointerup = () => { handle.onpointermove = null; };
+      handle.onpointerup = () => {
+        handle.onpointermove = null;
+      };
     });
     layer.appendChild(handle);
   }
@@ -3706,8 +4496,12 @@ EV.paintLightHandles = (app) => {
   }
   lights.forEach((light, slot) => {
     const handle = layer.children[slot];
-    const px = (canvas.width >> 1) + Math.floor(((light.screen[0] * reach) / 16384) * app.live.zoom / 256 + app.live.panX / 256);
-    const py = (canvas.height >> 1) - Math.floor(((light.screen[1] * reach) / 16384) * app.live.zoom / 256 + app.live.panY / 256);
+    const px =
+      (canvas.width >> 1) +
+      Math.floor((((light.screen[0] * reach) / 16384) * app.live.zoom) / 256 + app.live.panX / 256);
+    const py =
+      (canvas.height >> 1) -
+      Math.floor((((light.screen[1] * reach) / 16384) * app.live.zoom) / 256 + app.live.panY / 256);
     handle.style.left = `${px / ratio}px`;
     handle.style.top = `${py / ratio}px`;
     handle.classList.toggle("picked", slot === app.lightPick);
@@ -3740,7 +4534,9 @@ EV.fetchRaw = async (app) => {
   const header = app.object && app.object.header;
   const note = EV.$("rawNote");
   if (!header || !app.sample || !app.view.slice || app.fromFile) {
-    note.textContent = app.fromFile ? "The microscope image needs the page served beside the stacks; cells are drawn without it." : "";
+    note.textContent = app.fromFile
+      ? "The microscope image needs the page served beside the stacks; cells are drawn without it."
+      : "";
     return;
   }
   // The code fetches the full frame once. The projection reads each layer, and a slice reads one without a new fetch.
@@ -3768,7 +4564,16 @@ EV.fetchRaw = async (app) => {
 
 EV.remember = (app) => {
   try {
-    localStorage.setItem("engine_view", JSON.stringify({ face: app.view.face, theme: app.view.theme, text_size: app.view.text_size, sheer: app.view.sheer, pinned: EV.controlBar.isOpen() }));
+    localStorage.setItem(
+      "engine_view",
+      JSON.stringify({
+        face: app.view.face,
+        theme: app.view.theme,
+        text_size: app.view.text_size,
+        sheer: app.view.sheer,
+        pinned: EV.controlBar.isOpen(),
+      }),
+    );
   } catch (error) {
     // Storage can error; the page works without it.
   }
@@ -3777,7 +4582,12 @@ EV.remember = (app) => {
 EV.recall = (app) => {
   try {
     const retained = JSON.parse(localStorage.getItem("engine_view") || "{}");
-    EV.applyView(app.view, { face: retained.face, theme: retained.theme, text_size: retained.text_size, sheer: retained.sheer });
+    EV.applyView(app.view, {
+      face: retained.face,
+      theme: retained.theme,
+      text_size: retained.text_size,
+      sheer: retained.sheer,
+    });
     EV.controlBar.setOpen(!!retained.pinned);
   } catch (error) {
     // Nothing remembered.
@@ -3839,7 +4649,11 @@ EV.openSource = async (app, sources, sample, fromFile) => {
   EV.fit(gpu);
   EV.writeLayout(gpu, EV.layoutValues(app, EV.frameRange(app), EV.regions(app)));
   app.resolveMs = await EV.resolveRuns(gpu);
-  EV.choose(app, app.view.chosen.filter((cell) => cell < object.header.cell_total), "set");
+  EV.choose(
+    app,
+    app.view.chosen.filter((cell) => cell < object.header.cell_total),
+    "set",
+  );
   app.live.zoom = app.view.zoom || EV.fitZoom(app);
   EV.$("sliceZ").max = String(object.header.depth - 1);
   EV.showView(app);
@@ -3861,22 +4675,41 @@ EV.download = (name, blob) => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
-EV.snapshot = (app) => new Promise((resolve) => {
-  app.dirty = true;
-  EV.frameLoop(app, performance.now());
-  app.gpu.canvas.toBlob((blob) => resolve(blob), "image/png");
-});
+EV.snapshot = (app) =>
+  new Promise((resolve) => {
+    app.dirty = true;
+    EV.frameLoop(app, performance.now());
+    app.gpu.canvas.toBlob((blob) => resolve(blob), "image/png");
+  });
 
 EV.csv = (app) => {
   const object = app.object;
-  const cells = app.chosen.size ? [...app.chosen].sort((left, right) => left - right) : Array.from({ length: object.header.cell_total }, (unused, cell) => cell);
-  const lines = ["cell,frame,t,voxels,sum_z,sum_y,sum_x,centroid_z,centroid_y,centroid_x,parents,children,lineage_root"];
+  const cells = app.chosen.size
+    ? [...app.chosen].sort((left, right) => left - right)
+    : Array.from({ length: object.header.cell_total }, (unused, cell) => cell);
+  const lines = [
+    "cell,frame,t,voxels,sum_z,sum_y,sum_x,centroid_z,centroid_y,centroid_x,parents,children,lineage_root",
+  ];
   for (const cell of cells) {
     const frame = object.cellFrame[cell];
     const size = Math.max(object.cells[4 * cell], 1);
-    lines.push([cell, frame, object.frames[10 * frame], object.cells[4 * cell], object.cells[4 * cell + 1], object.cells[4 * cell + 2], object.cells[4 * cell + 3],
-      EV.decimal(object.cells[4 * cell + 1], size, 3), EV.decimal(object.cells[4 * cell + 2], size, 3), EV.decimal(object.cells[4 * cell + 3], size, 3),
-      EV.parentsOf(object, cell).join(";"), EV.childrenOf(object, cell).join(";"), object.root[cell]].join(","));
+    lines.push(
+      [
+        cell,
+        frame,
+        object.frames[10 * frame],
+        object.cells[4 * cell],
+        object.cells[4 * cell + 1],
+        object.cells[4 * cell + 2],
+        object.cells[4 * cell + 3],
+        EV.decimal(object.cells[4 * cell + 1], size, 3),
+        EV.decimal(object.cells[4 * cell + 2], size, 3),
+        EV.decimal(object.cells[4 * cell + 3], size, 3),
+        EV.parentsOf(object, cell).join(";"),
+        EV.childrenOf(object, cell).join(";"),
+        object.root[cell],
+      ].join(","),
+    );
   }
   return lines.join("\n") + "\n";
 };
@@ -3892,24 +4725,47 @@ EV.bindControls = (app) => {
   for (const button of document.querySelectorAll("#menu [data-show]")) {
     button.addEventListener("click", () => {
       const name = button.dataset.show;
-      const every = ["counts", "dims", "lineage", "legend", "review"].concat(app.view.face === "machine" ? ["machine"] : []);
-      app.view.panels = name === "all" ? every
-        : app.view.panels.includes(name) ? app.view.panels.filter((one) => one !== name) : [...app.view.panels, name];
+      const every = ["counts", "dims", "lineage", "legend", "review"].concat(
+        app.view.face === "machine" ? ["machine"] : [],
+      );
+      app.view.panels =
+        name === "all"
+          ? every
+          : app.view.panels.includes(name)
+            ? app.view.panels.filter((one) => one !== name)
+            : [...app.view.panels, name];
       EV.showView(app);
       EV.paintReview(app);
     });
   }
-  EV.$("faceHuman").addEventListener("click", () => { app.view.face = "human"; EV.showView(app); EV.paintReview(app); });
-  EV.$("faceMachine").addEventListener("click", () => { app.view.face = "machine"; EV.showView(app); EV.paintReview(app); });
+  EV.$("faceHuman").addEventListener("click", () => {
+    app.view.face = "human";
+    EV.showView(app);
+    EV.paintReview(app);
+  });
+  EV.$("faceMachine").addEventListener("click", () => {
+    app.view.face = "machine";
+    EV.showView(app);
+    EV.paintReview(app);
+  });
   EV.controlBar.button.addEventListener("click", () => EV.remember(app));
   EV.$("openFile").addEventListener("click", () => EV.$("fileInput").click());
   EV.$("fileInput").addEventListener("change", async (event) => EV.openFiles(app, event.target.files));
-  EV.$("snapshot").addEventListener("click", async () => EV.download(`engine_view_frame_${app.frame + 1}.png`, await EV.snapshot(app)));
-  EV.$("exportCsv").addEventListener("click", () => EV.download("engine_view_cells.csv", new Blob([EV.csv(app)], { type: "text/csv" })));
-  EV.$("play").addEventListener("click", () => { app.playing = !app.playing; app.heading = app.playing ? 1 : app.heading; });
+  EV.$("snapshot").addEventListener("click", async () =>
+    EV.download(`engine_view_frame_${app.frame + 1}.png`, await EV.snapshot(app)),
+  );
+  EV.$("exportCsv").addEventListener("click", () =>
+    EV.download("engine_view_cells.csv", new Blob([EV.csv(app)], { type: "text/csv" })),
+  );
+  EV.$("play").addEventListener("click", () => {
+    app.playing = !app.playing;
+    app.heading = app.playing ? 1 : app.heading;
+  });
   EV.$("forth").addEventListener("click", () => EV.stepFrames(app, app.view.step));
   EV.$("back").addEventListener("click", () => EV.stepFrames(app, -app.view.step));
-  EV.$("frameBox").addEventListener("change", (event) => EV.goTo(app, Number(event.target.value) - (EV.human() ? 1 : 0)));
+  EV.$("frameBox").addEventListener("change", (event) =>
+    EV.goTo(app, Number(event.target.value) - (EV.human() ? 1 : 0)),
+  );
   EV.$("clock").addEventListener("input", (event) => {
     const value = Number(event.target.value);
     app.playing = false;
@@ -3921,13 +4777,24 @@ EV.bindControls = (app) => {
 
   // The .cfg box.
   const said = EV.$("configSaid");
-  const readPage = () => { EV.$("configText").value = EV.cfgText(app.object ? app.object.cfgText : "", app.view); said.textContent = "Read from the page."; said.className = "note"; };
-  EV.$("configOpen").addEventListener("click", () => { const box = EV.$("configBox"); box.hidden = !box.hidden; if (!box.hidden) readPage(); });
-  EV.$("configClose").addEventListener("click", () => { EV.$("configBox").hidden = true; });
+  const readPage = () => {
+    EV.$("configText").value = EV.cfgText(app.object ? app.object.cfgText : "", app.view);
+    said.textContent = "Read from the page.";
+    said.className = "note";
+  };
+  EV.$("configOpen").addEventListener("click", () => {
+    const box = EV.$("configBox");
+    box.hidden = !box.hidden;
+    if (!box.hidden) readPage();
+  });
+  EV.$("configClose").addEventListener("click", () => {
+    EV.$("configBox").hidden = true;
+  });
   EV.$("configRead").addEventListener("click", readPage);
   EV.$("configApply").addEventListener("click", () => {
     const report = EV.apply(app, EV.$("configText").value);
-    said.textContent = `${report.applied.length} applied.` + (report.error.length ? ` Error: ${report.error.join("; ")}` : "");
+    said.textContent =
+      `${report.applied.length} applied.` + (report.error.length ? ` Error: ${report.error.join("; ")}` : "");
     said.className = report.error.length ? "note bad" : "note";
   });
   EV.$("configCopy").addEventListener("click", async () => {
@@ -3939,7 +4806,9 @@ EV.bindControls = (app) => {
       said.textContent = "The clipboard errored; the text is selected.";
     }
   });
-  EV.$("configSave").addEventListener("click", () => EV.download("engine_view.cfg", new Blob([EV.$("configText").value], { type: "application/json" })));
+  EV.$("configSave").addEventListener("click", () =>
+    EV.download("engine_view.cfg", new Blob([EV.$("configText").value], { type: "application/json" })),
+  );
   EV.$("configLoad").addEventListener("click", () => EV.$("configFile").click());
   EV.$("configFile").addEventListener("change", async (event) => {
     const file = event.target.files[0];
@@ -3953,9 +4822,15 @@ EV.bindControls = (app) => {
   // Help.
   const ask = EV.$("ask");
   const tile = EV.$("tile");
-  ask.addEventListener("mouseenter", () => { tile.hidden = false; });
-  ask.addEventListener("click", () => { tile.hidden = !tile.hidden; });
-  tile.addEventListener("mouseleave", () => { tile.hidden = true; });
+  ask.addEventListener("mouseenter", () => {
+    tile.hidden = false;
+  });
+  ask.addEventListener("click", () => {
+    tile.hidden = !tile.hidden;
+  });
+  tile.addEventListener("mouseleave", () => {
+    tile.hidden = true;
+  });
 
   // Boxes move by their titles.
   for (const title of document.querySelectorAll(".box h4")) {
@@ -3975,7 +4850,9 @@ EV.bindControls = (app) => {
         box.style.top = `${move.clientY - offset[1]}px`;
         box.style.right = "auto";
       };
-      title.onpointerup = () => { title.onpointermove = null; };
+      title.onpointerup = () => {
+        title.onpointermove = null;
+      };
     });
   }
 };
@@ -4064,26 +4941,39 @@ EV.bindPointer = (app) => {
   };
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
-  canvas.addEventListener("dblclick", () => { if (app.object && app.chosen.size) EV.choose(app, EV.lineage(app.object, [...app.chosen]), "set"); });
+  canvas.addEventListener("dblclick", () => {
+    if (app.object && app.chosen.size) EV.choose(app, EV.lineage(app.object, [...app.chosen]), "set");
+  });
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
-  canvas.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    const zoom = app.view.zoom || app.live.zoom;
-    const step = Math.max(1, zoom >> 3);
-    app.view.zoom = Math.max(1, Math.min(8192, zoom + (event.deltaY < 0 ? step : -step)));
-    EV.showView(app);
-  }, { passive: false });
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const zoom = app.view.zoom || app.live.zoom;
+      const step = Math.max(1, zoom >> 3);
+      app.view.zoom = Math.max(1, Math.min(8192, zoom + (event.deltaY < 0 ? step : -step)));
+      EV.showView(app);
+    },
+    { passive: false },
+  );
 
   // A drop of the .vbo and .ibo of a sample anywhere opens them.
   const drop = EV.$("drop");
-  window.addEventListener("dragover", (event) => { event.preventDefault(); drop.hidden = false; });
-  window.addEventListener("dragleave", (event) => { if (!event.relatedTarget) drop.hidden = true; });
+  window.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    drop.hidden = false;
+  });
+  window.addEventListener("dragleave", (event) => {
+    if (!event.relatedTarget) drop.hidden = true;
+  });
   window.addEventListener("drop", async (event) => {
     event.preventDefault();
     drop.hidden = true;
     await EV.openFiles(app, event.dataTransfer.files);
   });
-  window.addEventListener("resize", () => { app.dirty = true; });
+  window.addEventListener("resize", () => {
+    app.dirty = true;
+  });
 };
 
 EV.bindKeys = (app) => {
@@ -4099,27 +4989,75 @@ EV.bindKeys = (app) => {
       ArrowLeft: () => (event.shiftKey ? (view.ghosts = Math.max(0, view.ghosts - 1)) : EV.stepFrames(app, -view.step)),
       Home: () => EV.goTo(app, 0),
       End: () => EV.goTo(app, header.frames - 1),
-      " ": () => { app.playing = !app.playing; },
-      "[": () => { view.slice_z = Math.max(0, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) - 1); EV.fetchRaw(app); },
-      "]": () => { view.slice_z = Math.min(header.depth - 1, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) + 1); EV.fetchRaw(app); },
-      r: () => { view.turn = (view.turn + 90) % 360; },
-      t: () => { view.tilt = view.tilt > 45 ? 20 : 89; },
-      0: () => { view.zoom = 0; view.pan_x = 0; view.pan_y = 0; },
-      "=": () => { view.zoom = Math.min(8192, (view.zoom || app.live.zoom) + Math.max(1, (view.zoom || app.live.zoom) >> 3)); },
-      "+": () => { view.zoom = Math.min(8192, (view.zoom || app.live.zoom) + Math.max(1, (view.zoom || app.live.zoom) >> 3)); },
-      "-": () => { view.zoom = Math.max(1, (view.zoom || app.live.zoom) - Math.max(1, (view.zoom || app.live.zoom) >> 3)); },
+      " ": () => {
+        app.playing = !app.playing;
+      },
+      "[": () => {
+        view.slice_z = Math.max(0, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) - 1);
+        EV.fetchRaw(app);
+      },
+      "]": () => {
+        view.slice_z = Math.min(header.depth - 1, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) + 1);
+        EV.fetchRaw(app);
+      },
+      r: () => {
+        view.turn = (view.turn + 90) % 360;
+      },
+      t: () => {
+        view.tilt = view.tilt > 45 ? 20 : 89;
+      },
+      0: () => {
+        view.zoom = 0;
+        view.pan_x = 0;
+        view.pan_y = 0;
+      },
+      "=": () => {
+        view.zoom = Math.min(8192, (view.zoom || app.live.zoom) + Math.max(1, (view.zoom || app.live.zoom) >> 3));
+      },
+      "+": () => {
+        view.zoom = Math.min(8192, (view.zoom || app.live.zoom) + Math.max(1, (view.zoom || app.live.zoom) >> 3));
+      },
+      "-": () => {
+        view.zoom = Math.max(1, (view.zoom || app.live.zoom) - Math.max(1, (view.zoom || app.live.zoom) >> 3));
+      },
       l: () => EV.choose(app, EV.lineage(app.object, [...app.chosen]), "set"),
-      w: () => EV.choose(app, app.object.review.filter((item) => item.type === "wrong" || item.type === "no link").flatMap((item) => item.cells), "set"),
-      f: () => { view.only_chosen = !view.only_chosen; },
-      k: () => { view.links = !view.links; },
-      e: () => { view.edges = !view.edges; },
-      b: () => { const words = EV.VIEW_SCHEME.body.words; view.body = words[(words.indexOf(view.body) + 1) % words.length]; },
-      c: () => { const words = EV.VIEW_SCHEME.palette.words; view.palette = words[(words.indexOf(view.palette) + 1) % words.length]; },
-      g: () => { view.glow = !view.glow; },
-      m: () => { view.face = view.face === "human" ? "machine" : "human"; EV.paintReview(app); },
+      w: () =>
+        EV.choose(
+          app,
+          app.object.review
+            .filter((item) => item.type === "wrong" || item.type === "no link")
+            .flatMap((item) => item.cells),
+          "set",
+        ),
+      f: () => {
+        view.only_chosen = !view.only_chosen;
+      },
+      k: () => {
+        view.links = !view.links;
+      },
+      e: () => {
+        view.edges = !view.edges;
+      },
+      b: () => {
+        const words = EV.VIEW_SCHEME.body.words;
+        view.body = words[(words.indexOf(view.body) + 1) % words.length];
+      },
+      c: () => {
+        const words = EV.VIEW_SCHEME.palette.words;
+        view.palette = words[(words.indexOf(view.palette) + 1) % words.length];
+      },
+      g: () => {
+        view.glow = !view.glow;
+      },
+      m: () => {
+        view.face = view.face === "human" ? "machine" : "human";
+        EV.paintReview(app);
+      },
       s: async () => EV.download(`engine_view_frame_${app.frame + 1}.png`, await EV.snapshot(app)),
       Escape: () => EV.choose(app, [], "set"),
-      "?": () => { EV.$("tile").hidden = !EV.$("tile").hidden; },
+      "?": () => {
+        EV.$("tile").hidden = !EV.$("tile").hidden;
+      },
     };
     const action = actions[key];
     if (action) {
@@ -4136,7 +5074,11 @@ EV.apply = (app, input) => {
   const report = parsed.view ? EV.applyView(app.view, parsed.view) : { applied: [], error: [] };
   report.error = [...parsed.error, ...report.error];
   if (report.applied.includes("chosen") && app.object) {
-    EV.choose(app, app.view.chosen.filter((cell) => cell < app.object.header.cell_total), "set");
+    EV.choose(
+      app,
+      app.view.chosen.filter((cell) => cell < app.object.header.cell_total),
+      "set",
+    );
   }
   if (report.applied.includes("frame") && app.object) {
     EV.goTo(app, app.view.frame);
@@ -4155,9 +5097,19 @@ EV.exposeApi = (app) => {
     apply: (input) => EV.apply(app, input),
     load: async (sample) => EV.openSource(app, await EV.fetchSample(sample), sample, false),
     open: (files) => EV.openFiles(app, files),
-    frame: (frame) => { if (frame === undefined) return app.frame; EV.goTo(app, frame); return app.frame; },
-    play: (on) => { app.playing = !!on; return app.playing; },
-    choose: (cells, mode = "set") => { EV.choose(app, cells, mode); return [...app.chosen]; },
+    frame: (frame) => {
+      if (frame === undefined) return app.frame;
+      EV.goTo(app, frame);
+      return app.frame;
+    },
+    play: (on) => {
+      app.playing = !!on;
+      return app.playing;
+    },
+    choose: (cells, mode = "set") => {
+      EV.choose(app, cells, mode);
+      return [...app.chosen];
+    },
     cells: (frame = app.frame) => {
       const table = object().frames;
       const first = table[10 * frame + 5];
@@ -4167,10 +5119,15 @@ EV.exposeApi = (app) => {
       const found = object();
       const size = found.cells[4 * cell];
       return {
-        cell, frame: found.cellFrame[cell], t: found.frames[10 * found.cellFrame[cell]], voxels: size,
+        cell,
+        frame: found.cellFrame[cell],
+        t: found.frames[10 * found.cellFrame[cell]],
+        voxels: size,
         sums: [found.cells[4 * cell + 1], found.cells[4 * cell + 2], found.cells[4 * cell + 3]],
         centroid: [1, 2, 3].map((axis) => `${found.cells[4 * cell + axis]}/${size}`),
-        parents: EV.parentsOf(found, cell), children: EV.childrenOf(found, cell), root: found.root[cell],
+        parents: EV.parentsOf(found, cell),
+        children: EV.childrenOf(found, cell),
+        root: found.root[cell],
       };
     },
     lineage: (cell) => EV.lineage(object(), [cell]),
@@ -4182,7 +5139,11 @@ EV.exposeApi = (app) => {
     },
     snapshot: async () => {
       const blob = await EV.snapshot(app);
-      return new Promise((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
     },
     csv: () => EV.csv(app),
     sections: () => object().header,
@@ -4215,7 +5176,9 @@ EV.start = async () => {
     samples = [];
   }
   app.samples = samples;
-  EV.$("sample").replaceChildren(...samples.map((name) => Object.assign(document.createElement("option"), { value: name, textContent: name })));
+  EV.$("sample").replaceChildren(
+    ...samples.map((name) => Object.assign(document.createElement("option"), { value: name, textContent: name })),
+  );
   const asked = new URLSearchParams(location.search).get("sample");
   const sample = samples.includes(asked) ? asked : samples[0];
   if (sample) {

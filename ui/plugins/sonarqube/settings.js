@@ -78,7 +78,10 @@ orior.server.on("workspace/configuration", async ({ items }) => {
       return whole;
     }
     // a part of the section, as `sonarlint.output` names it
-    return item.section.replace(/^sonarlint\.?/, "").split(".").reduce((at, name) => at?.[name] ?? null, whole);
+    return item.section
+      .replace(/^sonarlint\.?/, "")
+      .split(".")
+      .reduce((at, name) => at?.[name] ?? null, whole);
   });
 });
 
@@ -92,7 +95,9 @@ function tokenKey(connection) {
   return region + connection.organizationKey;
 }
 
-orior.server.on("sonarlint/getTokenForServer", async (serverOrOrganization) => orior.secrets.read(String(serverOrOrganization)));
+orior.server.on("sonarlint/getTokenForServer", async (serverOrOrganization) =>
+  orior.secrets.read(String(serverOrOrganization)),
+);
 
 // The JVM's own arguments the settings give, each as the server is started with it.
 function machineArguments() {
@@ -107,7 +112,8 @@ async function drawSettings() {
   const settings = sonar.settings ?? (await settingsRead());
   const text = (name, label, value, about) =>
     `<label>${escaped(label)}<br><input name="${name}" value="${escaped(value ?? "")}" size="60"><br><span class="quiet">${escaped(about)}</span></label>`;
-  const check = (name, label, value) => `<label><input type="checkbox" name="${name}"${value ? " checked" : ""}> ${escaped(label)}</label>`;
+  const check = (name, label, value) =>
+    `<label><input type="checkbox" name="${name}"${value ? " checked" : ""}> ${escaped(label)}</label>`;
   await displayed(
     "settings",
     `<h1>SonarQube settings</h1><form>

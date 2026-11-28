@@ -64,7 +64,10 @@ const LOG_LINES = 5000;
 
 // `text` written so HTML shows it as it is.
 function escaped(text) {
-  return String(text ?? "").replace(/[&<>"']/g, (one) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[one]);
+  return String(text ?? "").replace(
+    /[&<>"']/g,
+    (one) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[one],
+  );
 }
 
 // The whole path a file URI names, its characters unescaped, a drive's path without the slash before it.
@@ -77,7 +80,10 @@ function pathOfUri(uri) {
 function uriOfPath(path) {
   const forward = String(path).replaceAll("\\", "/");
   const rooted = /^[A-Za-z]:/.test(forward) ? `/${forward}` : forward;
-  return `file://${rooted.split("/").map((part, at) => (at === 1 && /^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part))).join("/")}`;
+  return `file://${rooted
+    .split("/")
+    .map((part, at) => (at === 1 && /^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part)))
+    .join("/")}`;
 }
 
 // The tree's path of the file a URI names, null outside the tree.
@@ -133,7 +139,10 @@ function linked(label, command, value = "") {
 // A question displayed in a panel of its own: its text, and a button for each answer, each answer's
 // command run with the answer as it is pressed.
 async function asked(text, answers, command) {
-  await displayed("ask", `<p>${escaped(text)}</p><div class="row">${answers.map((answer) => button(answer, command, answer)).join("")}</div>`);
+  await displayed(
+    "ask",
+    `<p>${escaped(text)}</p><div class="row">${answers.map((answer) => button(answer, command, answer)).join("")}</div>`,
+  );
 }
 
 // What a command pressed in a panel runs, retained by the command's name.

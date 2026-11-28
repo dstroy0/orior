@@ -9,42 +9,89 @@ EV.startGpu = async (canvas) => {
   const { device, context, format, adapter } = await EV.openDevice(canvas, "[engine view]");
 
   const began = performance.now();
-  const compute = (code) => device.createComputePipelineAsync({
-    layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" },
-  });
+  const compute = (code) =>
+    device.createComputePipelineAsync({
+      layout: "auto",
+      compute: { module: device.createShaderModule({ code }), entryPoint: "main" },
+    });
   const renderModule = device.createShaderModule({ code: EV.RENDER });
   const linesModule = device.createShaderModule({ code: EV.LINES });
   const compositeModule = device.createShaderModule({ code: EV.SLICE_COMPOSITE });
   const targets = [{ format }, { format: "r32uint" }];
   const solid = { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" };
   const above = { format: "depth24plus", depthWriteEnabled: false, depthCompare: "always" };
-  const draw = (module, vertex, fragment, topology, depthStencil, lineTargets) => device.createRenderPipelineAsync({
-    layout: "auto",
-    vertex: { module, entryPoint: vertex },
-    fragment: { module, entryPoint: fragment, targets: lineTargets || targets },
-    primitive: { topology, cullMode: "none" },
-    depthStencil,
-  });
+  const draw = (module, vertex, fragment, topology, depthStencil, lineTargets) =>
+    device.createRenderPipelineAsync({
+      layout: "auto",
+      vertex: { module, entryPoint: vertex },
+      fragment: { module, entryPoint: fragment, targets: lineTargets || targets },
+      primitive: { topology, cullMode: "none" },
+      depthStencil,
+    });
   const quiet = [{ format }, { format: "r32uint", writeMask: 0 }];
   const softModule = device.createShaderModule({ code: EV.SOFT });
   const composeModule = device.createShaderModule({ code: EV.SOFT_COMPOSITE });
-  const adding = { color: { srcFactor: "one", dstFactor: "one", operation: "add" }, alpha: { srcFactor: "one", dstFactor: "one", operation: "add" } };
-  const clearing = { color: { srcFactor: "zero", dstFactor: "one-minus-src", operation: "add" }, alpha: { srcFactor: "zero", dstFactor: "one-minus-src", operation: "add" } };
-  const over = { color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" } };
-  const splatTargets = [{ format: "rgba16float", blend: adding }, { format: "r8unorm", blend: clearing }];
-  const [resolve, retain, level, scatter, count, box, blob, link, edge, mapIds, mapPaint, sliceComposite, soft, softCompose, boxPick, wall, body] = await Promise.all([
-    compute(EV.RESOLVE), compute(EV.RETAIN), compute(EV.LEVEL), compute(EV.SCATTER), compute(EV.COUNT),
+  const adding = {
+    color: { srcFactor: "one", dstFactor: "one", operation: "add" },
+    alpha: { srcFactor: "one", dstFactor: "one", operation: "add" },
+  };
+  const clearing = {
+    color: { srcFactor: "zero", dstFactor: "one-minus-src", operation: "add" },
+    alpha: { srcFactor: "zero", dstFactor: "one-minus-src", operation: "add" },
+  };
+  const over = {
+    color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
+    alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+  };
+  const splatTargets = [
+    { format: "rgba16float", blend: adding },
+    { format: "r8unorm", blend: clearing },
+  ];
+  const [
+    resolve,
+    retain,
+    level,
+    scatter,
+    count,
+    box,
+    blob,
+    link,
+    edge,
+    mapIds,
+    mapPaint,
+    sliceComposite,
+    soft,
+    softCompose,
+    boxPick,
+    wall,
+    body,
+  ] = await Promise.all([
+    compute(EV.RESOLVE),
+    compute(EV.RETAIN),
+    compute(EV.LEVEL),
+    compute(EV.SCATTER),
+    compute(EV.COUNT),
     draw(renderModule, "box", "paint_fragment", "triangle-list", solid),
     draw(renderModule, "blob", "paint_fragment", "triangle-list", solid),
-    draw(linesModule, "link", "paint_fragment", "line-list", { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" }, quiet),
+    draw(
+      linesModule,
+      "link",
+      "paint_fragment",
+      "line-list",
+      { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+      quiet,
+    ),
     draw(linesModule, "edge", "paint_fragment", "line-list", above, quiet),
     draw(softModule, "map_cell", "map_cell_fragment", "triangle-list", solid, [{ format: "r32uint" }]),
     // The color of the plane: no depth at all, and each cell adds into what is already there.
     device.createRenderPipelineAsync({
       layout: "auto",
       vertex: { module: softModule, entryPoint: "map_cell" },
-      fragment: { module: softModule, entryPoint: "map_paint_fragment",
-                  targets: [{ format: "rgba16float", blend: adding }] },
+      fragment: {
+        module: softModule,
+        entryPoint: "map_paint_fragment",
+        targets: [{ format: "rgba16float", blend: adding }],
+      },
       primitive: { topology: "triangle-list", cullMode: "none" },
     }),
     draw(compositeModule, "slice_cover", "slice_paint", "triangle-list", above),
@@ -57,12 +104,25 @@ EV.startGpu = async (canvas) => {
     device.createRenderPipelineAsync({
       layout: "auto",
       vertex: { module: composeModule, entryPoint: "cover" },
-      fragment: { module: composeModule, entryPoint: "compose", targets: [{ format, blend: over }, { format: "r32uint", writeMask: 0 }] },
+      fragment: {
+        module: composeModule,
+        entryPoint: "compose",
+        targets: [
+          { format, blend: over },
+          { format: "r32uint", writeMask: 0 },
+        ],
+      },
       primitive: { topology: "triangle-list", cullMode: "none" },
       depthStencil: above,
     }),
-    draw(renderModule, "box", "paint_fragment", "triangle-list", solid, [{ format, writeMask: 0 }, { format: "r32uint" }]),
-    draw(softModule, "wall_cell", "wall_soft_fragment", "triangle-list", solid, [{ format: "r32uint" }, { format: "rgba8unorm" }]),
+    draw(renderModule, "box", "paint_fragment", "triangle-list", solid, [
+      { format, writeMask: 0 },
+      { format: "r32uint" },
+    ]),
+    draw(softModule, "wall_cell", "wall_soft_fragment", "triangle-list", solid, [
+      { format: "r32uint" },
+      { format: "rgba8unorm" },
+    ]),
     device.createRenderPipelineAsync({
       layout: "auto",
       vertex: { module: softModule, entryPoint: "body_cell" },
@@ -71,12 +131,40 @@ EV.startGpu = async (canvas) => {
     }),
   ]);
   const gpu = {
-    adapter, device, context, format, canvas,
-    pipelines: { resolve, retain, level, scatter, count, box, blob, link, edge, mapIds, mapPaint, sliceComposite, soft, softCompose, boxPick, wall, body },
+    adapter,
+    device,
+    context,
+    format,
+    canvas,
+    pipelines: {
+      resolve,
+      retain,
+      level,
+      scatter,
+      count,
+      box,
+      blob,
+      link,
+      edge,
+      mapIds,
+      mapPaint,
+      sliceComposite,
+      soft,
+      softCompose,
+      boxPick,
+      wall,
+      body,
+    },
     compileMs: Math.round(performance.now() - began),
     layoutBytes: new ArrayBuffer(EV.LAYOUT_WORDS * 4),
-    layoutBuffer: device.createBuffer({ size: EV.LAYOUT_WORDS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
-    drawn: device.createBuffer({ size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC }),
+    layoutBuffer: device.createBuffer({
+      size: EV.LAYOUT_WORDS * 4,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    }),
+    drawn: device.createBuffer({
+      size: 32,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC,
+    }),
     drawnRead: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
     pickRead: device.createBuffer({ size: 256, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
     levels: [],
@@ -106,8 +194,16 @@ EV.fit = (gpu) => {
   gpu.canvas.height = height;
   gpu.depth?.destroy();
   gpu.pick?.destroy();
-  gpu.depth = gpu.device.createTexture({ size: [width, height], format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT });
-  gpu.pick = gpu.device.createTexture({ size: [width, height], format: "r32uint", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+  gpu.depth = gpu.device.createTexture({
+    size: [width, height],
+    format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  gpu.pick = gpu.device.createTexture({
+    size: [width, height],
+    format: "r32uint",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
   for (const name of ["accumulated", "revealed", "wallIds", "wallTones", "wallDepth"]) {
     gpu[name]?.destroy();
   }
@@ -116,12 +212,18 @@ EV.fit = (gpu) => {
   gpu.revealed = gpu.device.createTexture({ size: [width, height], format: "r8unorm", usage: blended });
   gpu.wallIds = gpu.device.createTexture({ size: [width, height], format: "r32uint", usage: blended });
   gpu.wallTones = gpu.device.createTexture({ size: [width, height], format: "rgba8unorm", usage: blended });
-  gpu.wallDepth = gpu.device.createTexture({ size: [width, height], format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT });
+  gpu.wallDepth = gpu.device.createTexture({
+    size: [width, height],
+    format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
   gpu.composeGroup = gpu.device.createBindGroup({
     layout: gpu.pipelines.softCompose.getBindGroupLayout(0),
     entries: [
-      { binding: 0, resource: gpu.accumulated.createView() }, { binding: 1, resource: gpu.revealed.createView() },
-      { binding: 2, resource: gpu.wallIds.createView() }, { binding: 3, resource: gpu.wallTones.createView() },
+      { binding: 0, resource: gpu.accumulated.createView() },
+      { binding: 1, resource: gpu.revealed.createView() },
+      { binding: 2, resource: gpu.wallIds.createView() },
+      { binding: 3, resource: gpu.wallTones.createView() },
       { binding: 4, resource: { buffer: gpu.layoutBuffer } },
       { binding: 5, resource: gpu.rawTexture.createView() },
     ],
@@ -133,10 +235,18 @@ EV.fit = (gpu) => {
 EV.setRaw = (gpu, voxels, width, height, depth) => {
   gpu.rawTexture?.destroy();
   gpu.rawTexture = gpu.device.createTexture({
-    size: [width, height, depth], dimension: "3d", format: "r16uint", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    size: [width, height, depth],
+    dimension: "3d",
+    format: "r16uint",
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
   if (voxels) {
-    gpu.device.queue.writeTexture({ texture: gpu.rawTexture }, voxels, { bytesPerRow: width * 2, rowsPerImage: height }, { width, height, depthOrArrayLayers: depth });
+    gpu.device.queue.writeTexture(
+      { texture: gpu.rawTexture },
+      voxels,
+      { bytesPerRow: width * 2, rowsPerImage: height },
+      { width, height, depthOrArrayLayers: depth },
+    );
   }
   gpu.rawOn = voxels ? 1 : 0;
   gpu.compositeGroup = null;
@@ -146,8 +256,10 @@ EV.setRaw = (gpu, voxels, width, height, depth) => {
     gpu.composeGroup = gpu.device.createBindGroup({
       layout: gpu.pipelines.softCompose.getBindGroupLayout(0),
       entries: [
-        { binding: 0, resource: gpu.accumulated.createView() }, { binding: 1, resource: gpu.revealed.createView() },
-        { binding: 2, resource: gpu.wallIds.createView() }, { binding: 3, resource: gpu.wallTones.createView() },
+        { binding: 0, resource: gpu.accumulated.createView() },
+        { binding: 1, resource: gpu.revealed.createView() },
+        { binding: 2, resource: gpu.wallIds.createView() },
+        { binding: 3, resource: gpu.wallTones.createView() },
         { binding: 4, resource: { buffer: gpu.layoutBuffer } },
         { binding: 5, resource: gpu.rawTexture.createView() },
       ],
@@ -178,8 +290,12 @@ EV.loadObject = async (gpu, sources) => {
   const indexHead = await EV.readHead(index, 16);
   const header = EV.readHeader(vertexHead.subarray(0, 64).slice());
   const indexWords = new Uint32Array(indexHead.subarray(0, 16).slice().buffer);
-  if ((header.magic !== EV.MAGIC) || (indexWords[0] !== EV.INDEX_MAGIC) || (indexWords[2] !== header.link_total)
-      || (indexWords[3] !== header.edge_total)) {
+  if (
+    header.magic !== EV.MAGIC ||
+    indexWords[0] !== EV.INDEX_MAGIC ||
+    indexWords[2] !== header.link_total ||
+    indexWords[3] !== header.edge_total
+  ) {
     throw new Error("not a .vbo and its .ibo");
   }
   if (header.version !== EV.VERSION) {
@@ -206,11 +322,22 @@ EV.loadObject = async (gpu, sources) => {
     chosen: storage(EV.words((header.cell_total >>> 5) + 1)),
     motion: storage(EV.words(header.cell_total * 8)),
     shape: storage(EV.words(header.cell_total * 6)),
-    ids: device.createTexture({ size: [EV.MAP_SIZE, EV.MAP_SIZE], format: "r32uint", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
-    idsDepth: device.createTexture({ size: [EV.MAP_SIZE, EV.MAP_SIZE], format: "depth24plus", usage: GPUTextureUsage.RENDER_ATTACHMENT }),
+    ids: device.createTexture({
+      size: [EV.MAP_SIZE, EV.MAP_SIZE],
+      format: "r32uint",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    }),
+    idsDepth: device.createTexture({
+      size: [EV.MAP_SIZE, EV.MAP_SIZE],
+      format: "depth24plus",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    }),
     // The plane's own color: every cell of the volume added into it, with no depth located between them.
-    painted: device.createTexture({ size: [EV.MAP_SIZE, EV.MAP_SIZE], format: "rgba16float",
-                                    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }),
+    painted: device.createTexture({
+      size: [EV.MAP_SIZE, EV.MAP_SIZE],
+      format: "rgba16float",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    }),
   };
   device.queue.writeBuffer(held.motion, 0, object.motion);
   device.queue.writeBuffer(held.shape, 0, object.shape);
@@ -227,13 +354,37 @@ EV.loadObject = async (gpu, sources) => {
     box: group(p.box, [buffer, position, held.chosen, held.motion, held.runLeaf, held.compact]),
     boxPick: group(p.boxPick, [buffer, position, held.chosen, held.motion, held.runLeaf, held.compact]),
     soft: group(p.soft, [buffer, position, held.chosen, held.motion, held.runLeaf, held.compact]),
-    wall: numbered(p.wall, [[0, buffer], [1, position], [2, held.chosen], [3, held.motion], [6, held.shape]]),
-    body: numbered(p.body, [[0, buffer], [1, position], [2, held.chosen], [3, held.motion], [6, held.shape]]),
+    wall: numbered(p.wall, [
+      [0, buffer],
+      [1, position],
+      [2, held.chosen],
+      [3, held.motion],
+      [6, held.shape],
+    ]),
+    body: numbered(p.body, [
+      [0, buffer],
+      [1, position],
+      [2, held.chosen],
+      [3, held.motion],
+      [6, held.shape],
+    ]),
     blob: group(p.blob, [buffer, position, held.chosen, held.motion]),
     link: group(p.link, [buffer, position, held.chosen, held.motion]),
     edge: group(p.edge, [buffer, position]),
-    mapIds: numbered(p.mapIds, [[0, buffer], [1, position], [2, held.chosen], [3, held.motion], [6, held.shape]]),
-    mapPaint: numbered(p.mapPaint, [[0, buffer], [1, position], [2, held.chosen], [3, held.motion], [6, held.shape]]),
+    mapIds: numbered(p.mapIds, [
+      [0, buffer],
+      [1, position],
+      [2, held.chosen],
+      [3, held.motion],
+      [6, held.shape],
+    ]),
+    mapPaint: numbered(p.mapPaint, [
+      [0, buffer],
+      [1, position],
+      [2, held.chosen],
+      [3, held.motion],
+      [6, held.shape],
+    ]),
   };
   gpu.held = held;
   gpu.object = object;
@@ -292,7 +443,7 @@ EV.compact = async (gpu, leafSpan, runSpan) => {
   pass.setBindGroup(0, groups.retain);
   pass.dispatchWorkgroups(...EV.workgroups(pow2));
   pass.setPipeline(p.level);
-  for (let bit = 0; (1 << bit) < pow2; bit += 1) {
+  for (let bit = 0; 1 << bit < pow2; bit += 1) {
     pass.setBindGroup(0, groups.levels[bit]);
     pass.dispatchWorkgroups(...EV.workgroups(pow2 >>> 1));
   }
@@ -319,8 +470,15 @@ EV.render = (gpu, plan) => {
   const encoder = device.createCommandEncoder();
   if (plan.slice) {
     const ids = encoder.beginRenderPass({
-      colorAttachments: [{ view: held.ids.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" }],
-      depthStencilAttachment: { view: held.idsDepth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
+      colorAttachments: [
+        { view: held.ids.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
+      ],
+      depthStencilAttachment: {
+        view: held.idsDepth.createView(),
+        depthClearValue: 1,
+        depthLoadOp: "clear",
+        depthStoreOp: "store",
+      },
     });
     ids.setPipeline(p.mapIds);
     ids.setBindGroup(0, held.groups.mapIds);
@@ -329,8 +487,9 @@ EV.render = (gpu, plan) => {
     // The same cells again with no depth between them, and they add their colors into the plane. The plane holds
     // the full volume, and not the face of it nearest the camera.
     const painted = encoder.beginRenderPass({
-      colorAttachments: [{ view: held.painted.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 },
-                           loadOp: "clear", storeOp: "store" }],
+      colorAttachments: [
+        { view: held.painted.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
+      ],
     });
     painted.setPipeline(p.mapPaint);
     painted.setBindGroup(0, held.groups.mapPaint);
@@ -341,7 +500,12 @@ EV.render = (gpu, plan) => {
   if (plan.body === 1) {
     const splats = encoder.beginRenderPass({
       colorAttachments: [
-        { view: gpu.accumulated.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
+        {
+          view: gpu.accumulated.createView(),
+          clearValue: { r: 0, g: 0, b: 0, a: 0 },
+          loadOp: "clear",
+          storeOp: "store",
+        },
         { view: gpu.revealed.createView(), clearValue: { r: 1, g: 1, b: 1, a: 1 }, loadOp: "clear", storeOp: "store" },
       ],
     });
@@ -358,7 +522,12 @@ EV.render = (gpu, plan) => {
         { view: gpu.wallIds.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
         { view: gpu.wallTones.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
       ],
-      depthStencilAttachment: { view: gpu.wallDepth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
+      depthStencilAttachment: {
+        view: gpu.wallDepth.createView(),
+        depthClearValue: 1,
+        depthLoadOp: "clear",
+        depthStoreOp: "store",
+      },
     });
     if (plan.wall) {
       walls.setViewport(x, y, width, height, 0, 1);
@@ -370,10 +539,20 @@ EV.render = (gpu, plan) => {
   }
   const pass = encoder.beginRenderPass({
     colorAttachments: [
-      { view: gpu.context.getCurrentTexture().createView(), clearValue: plan.background, loadOp: "clear", storeOp: "store" },
+      {
+        view: gpu.context.getCurrentTexture().createView(),
+        clearValue: plan.background,
+        loadOp: "clear",
+        storeOp: "store",
+      },
       { view: gpu.pick.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" },
     ],
-    depthStencilAttachment: { view: gpu.depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
+    depthStencilAttachment: {
+      view: gpu.depth.createView(),
+      depthClearValue: 1,
+      depthLoadOp: "clear",
+      depthStoreOp: "store",
+    },
   });
   pass.setViewport(x, y, width, height, 0, 1);
   pass.setScissorRect(x, y, width, height);
@@ -413,7 +592,8 @@ EV.render = (gpu, plan) => {
           // and no motion of one: the bindings it takes are the ones its own code still names.
           { binding: 1, resource: { buffer: gpu.layoutBuffer } },
           { binding: 2, resource: { buffer: held.chosen } },
-          { binding: 4, resource: held.ids.createView() }, { binding: 5, resource: gpu.rawTexture.createView() },
+          { binding: 4, resource: held.ids.createView() },
+          { binding: 5, resource: gpu.rawTexture.createView() },
           { binding: 7, resource: held.painted.createView() },
         ],
       });

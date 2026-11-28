@@ -31,7 +31,13 @@ EV.VIEW_SCHEME = {
   palette: { type: "word", words: ["lineage", "okabe_ito", "cell", "volume"], fallback: "okabe_ito" },
   min_voxels: { type: "integer", low: 0, high: 65536, fallback: 0 },
   light: { type: "switch", fallback: true },
-  lights: { type: "lights", fallback: [{ turn: 300, tilt: 50, strength: 210 }, { turn: 130, tilt: 20, strength: 90 }] },
+  lights: {
+    type: "lights",
+    fallback: [
+      { turn: 300, tilt: 50, strength: 210 },
+      { turn: 130, tilt: 20, strength: 90 },
+    ],
+  },
   body_opacity: { type: "integer", low: 0, high: 255, fallback: 160 },
   // Nothing of the microscope at 0, all of it at 255, and the two of them together anywhere between.
   slide: { type: "integer", low: 0, high: 255, fallback: 0 },
@@ -69,7 +75,14 @@ EV.cfgText = (objectCfgText, view) => {
   } catch (error) {
     base = {};
   }
-  const cfg = { scheme: "cell_tracking.cfg", version: 1, track: base.track || {}, input: base.input || {}, output: base.output || {}, view };
+  const cfg = {
+    scheme: "cell_tracking.cfg",
+    version: 1,
+    track: base.track || {},
+    input: base.input || {},
+    output: base.output || {},
+    view,
+  };
   return JSON.stringify(cfg, null, 2) + "\n";
 };
 
@@ -78,12 +91,15 @@ EV.cfgText = (objectCfgText, view) => {
 EV.specimen = (cfgText) => {
   let input = {};
   try {
-    input = (JSON.parse(cfgText || "{}").input) || {};
+    input = JSON.parse(cfgText || "{}").input || {};
   } catch (error) {
     input = {};
   }
   const whole = (value) => Number.isInteger(value) && value >= 0;
-  const voxel = Array.isArray(input.voxel_pm) && input.voxel_pm.length === 3 && input.voxel_pm.every(whole) ? input.voxel_pm : [0, 0, 0];
+  const voxel =
+    Array.isArray(input.voxel_pm) && input.voxel_pm.length === 3 && input.voxel_pm.every(whole)
+      ? input.voxel_pm
+      : [0, 0, 0];
   return {
     species: typeof input.species === "string" ? input.species : "",
     voxel_pm: voxel,

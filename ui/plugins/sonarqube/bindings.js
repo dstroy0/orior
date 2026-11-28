@@ -21,17 +21,30 @@ async function boundTo(connectionId, projectKey) {
 async function drawBinding(connectionId, message) {
   const all = connections();
   if (!all.length) {
-    await displayed("binding", `<h1>Binding</h1><p>No connection is made yet.</p>${button("Connect to SonarQube Server", "connection-new", "server")}${button("Connect to SonarQube Cloud", "connection-new", "cloud")}`);
+    await displayed(
+      "binding",
+      `<h1>Binding</h1><p>No connection is made yet.</p>${button("Connect to SonarQube Server", "connection-new", "server")}${button("Connect to SonarQube Cloud", "connection-new", "cloud")}`,
+    );
     return;
   }
   const chosenId = connectionId ?? sonar.settings.connectedMode.project?.connectionId ?? all[0].connectionId;
-  const pick = all.map((one) => button(one.connectionId === chosenId ? `${connectionName(one)} (chosen)` : connectionName(one), "binding-connection", one.connectionId)).join("");
+  const pick = all
+    .map((one) =>
+      button(
+        one.connectionId === chosenId ? `${connectionName(one)} (chosen)` : connectionName(one),
+        "binding-connection",
+        one.connectionId,
+      ),
+    )
+    .join("");
   let projects = "";
   if (await started()) {
-    const found = await orior.server.request("sonarlint/getRemoteProjectsForConnection", { connectionId: chosenId }).catch((error) => {
-      message = error.message;
-      return {};
-    });
+    const found = await orior.server
+      .request("sonarlint/getRemoteProjectsForConnection", { connectionId: chosenId })
+      .catch((error) => {
+        message = error.message;
+        return {};
+      });
     projects = Object.entries(found ?? {})
       .sort(([, one], [, other]) => String(one).localeCompare(String(other)))
       .map(([key, name]) => {
@@ -41,7 +54,9 @@ async function drawBinding(connectionId, message) {
       .join("");
   }
   const failed = message ? '<p class="fail">' + escaped(message) + "</p>" : "";
-  const table = projects ? "<table>" + projects + "</table>" : '<p class="quiet">No projects were found for this connection.</p>';
+  const table = projects
+    ? "<table>" + projects + "</table>"
+    : '<p class="quiet">No projects were found for this connection.</p>';
   await displayed(
     "binding",
     `<h1>Bind the tree to a project</h1>${failed}<div class="row">${pick}</div><form class="row"><input name="key" placeholder="Project key" size="40">${button("Bind by Key", "binding-key", chosenId)}</form>${table}`,
@@ -88,7 +103,10 @@ async function suggestionsOffered(suggestions) {
       return `<tr><td>${escaped(one.sonarProjectName || one.sonarProjectKey)}<br><span class="quiet">${escaped(one.sonarProjectKey)} | ${escaped(one.connectionId)}</span></td><td>${bind}</td></tr>`;
     })
     .join("");
-  await displayed("binding", `<h1>Suggested bindings</h1><table>${rows}</table>${button("Choose Manually", "binding-edit")}`);
+  await displayed(
+    "binding",
+    `<h1>Suggested bindings</h1><table>${rows}</table>${button("Choose Manually", "binding-edit")}`,
+  );
 }
 
 orior.server.on("sonarlint/suggestBinding", ({ suggestions }) => {
@@ -106,7 +124,11 @@ onPressed("binding-auto", async () => {
   const suggestions = {};
   // The server answers each connection on its own, so the requests go together.
   const answers = await Promise.all(
-    connections().map((one) => orior.server.request("sonarlint/getBindingSuggestion", { configScopeId: folder, connectionId: one.connectionId }).catch(() => null)),
+    connections().map((one) =>
+      orior.server
+        .request("sonarlint/getBindingSuggestion", { configScopeId: folder, connectionId: one.connectionId })
+        .catch(() => null),
+    ),
   );
   for (const found of answers) {
     for (const [scope, list] of Object.entries(found?.suggestions ?? {})) {
@@ -122,18 +144,28 @@ orior.server.on("sonarlint/suggestConnection", async ({ suggestionsByConfigScope
   const all = Object.values(suggestionsByConfigScopeId ?? {}).flat();
   for (const { connectionSuggestion } of all) {
     const cloud = connectionSuggestion.organization !== undefined && connectionSuggestion.organization !== null;
-    const where = cloud ? `SonarQube Cloud organization '${connectionSuggestion.organization}'` : `SonarQube Server '${connectionSuggestion.serverUrl}'`;
-    const answer = await chosen(`A Connected Mode configuration file is available to bind the tree to ${where}, project '${connectionSuggestion.projectKey}'. Do you want to use this configuration file to bind this project?`, ["Use Configuration"]);
+    const where = cloud
+      ? `SonarQube Cloud organization '${connectionSuggestion.organization}'`
+      : `SonarQube Server '${connectionSuggestion.serverUrl}'`;
+    const answer = await chosen(
+      `A Connected Mode configuration file is available to bind the tree to ${where}, project '${connectionSuggestion.projectKey}'. Do you want to use this configuration file to bind this project?`,
+      ["Use Configuration"],
+    );
     if (answer === 0) {
       sonar.suggested = connectionSuggestion;
-      await drawConnection(cloud, null, "Enter a token to make the suggested connection; the tree is bound as it is saved", {
-        cloud: cloud ? "1" : "",
-        serverUrl: connectionSuggestion.serverUrl ?? "",
-        organizationKey: connectionSuggestion.organization ?? "",
-        region: REGIONS[connectionSuggestion.region] ?? "EU",
-        notifications: true,
-        token: "",
-      });
+      await drawConnection(
+        cloud,
+        null,
+        "Enter a token to make the suggested connection; the tree is bound as it is saved",
+        {
+          cloud: cloud ? "1" : "",
+          serverUrl: connectionSuggestion.serverUrl ?? "",
+          organizationKey: connectionSuggestion.organization ?? "",
+          region: REGIONS[connectionSuggestion.region] ?? "EU",
+          notifications: true,
+          token: "",
+        },
+      );
     }
   }
 });
@@ -143,7 +175,9 @@ orior.server.on("sonarlint/suggestConnection", async ({ suggestionsByConfigScope
 orior.server.on("sonarlint/assistBinding", async ({ connectionId, projectKey }) => {
   const project = sonar.settings?.connectedMode?.project ?? {};
   if (project.connectionId !== connectionId || project.projectKey !== projectKey) {
-    const answer = await chosen(`Bind the tree to the project '${projectKey}' of the connection '${connectionId}'?`, ["Bind"]);
+    const answer = await chosen(`Bind the tree to the project '${projectKey}' of the connection '${connectionId}'?`, [
+      "Bind",
+    ]);
     if (answer !== 0) {
       throw new Error("Binding was cancelled by the user");
     }
@@ -157,17 +191,30 @@ onPressed("binding-share", async () => {
     return;
   }
   const folder = await folderUri();
-  const answer = await orior.server.request("sonarlint/getSharedConnectedModeFileContent", { configScopeId: folder }).catch((error) => {
-    logged(`Sharing Connected Mode configuration failed: ${error.message}`);
-    return null;
-  });
+  const answer = await orior.server
+    .request("sonarlint/getSharedConnectedModeFileContent", { configScopeId: folder })
+    .catch((error) => {
+      logged(`Sharing Connected Mode configuration failed: ${error.message}`);
+      return null;
+    });
   if (!answer?.jsonFileContent) {
     await displayed("ask", '<p class="fail">Failed to create SonarQube for IDE Connected Mode configuration file.</p>');
     return;
   }
-  const solutions = (await orior.tree.files().catch(() => [])).filter((path) => path.endsWith(".sln")).map((path) => path.split("/").pop().replace(/\.sln$/, ""));
+  const solutions = (await orior.tree.files().catch(() => []))
+    .filter((path) => path.endsWith(".sln"))
+    .map((path) =>
+      path
+        .split("/")
+        .pop()
+        .replace(/\.sln$/, ""),
+    );
   const name = solutions.length === 1 ? `${solutions[0]}.json` : "connectedMode.json";
-  if ((await chosen(`Share the Connected Mode configuration as .sonarlint/${name}, to be committed with the tree?`, ["Share"])) !== 0) {
+  if (
+    (await chosen(`Share the Connected Mode configuration as .sonarlint/${name}, to be committed with the tree?`, [
+      "Share",
+    ])) !== 0
+  ) {
     return;
   }
   await orior.files.write(`.sonarlint/${name}`, answer.jsonFileContent);

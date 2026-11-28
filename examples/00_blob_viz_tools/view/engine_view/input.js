@@ -5,19 +5,48 @@
 
 // Each control by element id: the view setting it writes, and how its value reads.
 EV.CONTROLS = [
-  ["yaw", "turn", "integer"], ["pitch", "tilt", "integer"], ["zoom", "zoom", "integer"], ["zScale", "z_scale", "integer"],
-  ["spread", "spread", "integer"], ["body", "body", "body"], ["smoothRadius", "smooth_radius", "integer"],
-  ["smoothOpacity", "smooth_opacity", "integer"], ["walls", "walls", "switch"],
-  ["wallTone", "wall_tone", "integer"], ["wallOpacity", "wall_opacity", "integer"], ["sliceFollow", "slice_follow", "switch"], ["mapMode", "map", "word"],
-  ["palette", "palette", "palette"], ["ghosts", "ghosts", "integer"],
-  ["ghostFade", "ghost_fade", "integer"], ["minVoxels", "min_voxels", "power"], ["shadeOn", "light", "switch"],
-  ["bodyOpacity", "body_opacity", "integer"], ["slide", "slide", "integer"], ["links", "links", "switch"],
-  ["tracks", "tracks", "switch"], ["edges", "edges", "switch"], ["onlyChosen", "only_chosen", "switch"], ["glow", "glow", "switch"],
-  ["ride", "ride", "switch"], ["labels", "labels", "switch"], ["status0", "correct", "switch"], ["status1", "branched", "switch"],
-  ["status2", "wrong", "switch"], ["status3", "no_link", "switch"], ["slice", "slice", "switch"], ["sliceZ", "slice_z", "integer"],
-  ["windowLow", "window_low", "integer"], ["windowHigh", "window_high", "integer"], ["sheer", "sheer", "integer"],
-  ["textSize", "text_size", "integer"], ["theme", "theme", "word"], ["rateBox", "rate", "integer"], ["stepBox", "step", "integer"],
-  ["loop", "loop", "switch"], ["vsync", "vsync", "switch"],
+  ["yaw", "turn", "integer"],
+  ["pitch", "tilt", "integer"],
+  ["zoom", "zoom", "integer"],
+  ["zScale", "z_scale", "integer"],
+  ["spread", "spread", "integer"],
+  ["body", "body", "body"],
+  ["smoothRadius", "smooth_radius", "integer"],
+  ["smoothOpacity", "smooth_opacity", "integer"],
+  ["walls", "walls", "switch"],
+  ["wallTone", "wall_tone", "integer"],
+  ["wallOpacity", "wall_opacity", "integer"],
+  ["sliceFollow", "slice_follow", "switch"],
+  ["mapMode", "map", "word"],
+  ["palette", "palette", "palette"],
+  ["ghosts", "ghosts", "integer"],
+  ["ghostFade", "ghost_fade", "integer"],
+  ["minVoxels", "min_voxels", "power"],
+  ["shadeOn", "light", "switch"],
+  ["bodyOpacity", "body_opacity", "integer"],
+  ["slide", "slide", "integer"],
+  ["links", "links", "switch"],
+  ["tracks", "tracks", "switch"],
+  ["edges", "edges", "switch"],
+  ["onlyChosen", "only_chosen", "switch"],
+  ["glow", "glow", "switch"],
+  ["ride", "ride", "switch"],
+  ["labels", "labels", "switch"],
+  ["status0", "correct", "switch"],
+  ["status1", "branched", "switch"],
+  ["status2", "wrong", "switch"],
+  ["status3", "no_link", "switch"],
+  ["slice", "slice", "switch"],
+  ["sliceZ", "slice_z", "integer"],
+  ["windowLow", "window_low", "integer"],
+  ["windowHigh", "window_high", "integer"],
+  ["sheer", "sheer", "integer"],
+  ["textSize", "text_size", "integer"],
+  ["theme", "theme", "word"],
+  ["rateBox", "rate", "integer"],
+  ["stepBox", "step", "integer"],
+  ["loop", "loop", "switch"],
+  ["vsync", "vsync", "switch"],
 ];
 
 EV.BODY_WORDS = ["smooth", "voxels", "centroids"];
@@ -71,11 +100,20 @@ EV.showView = (app) => {
 
 EV.readControl = (app, id, name, type) => {
   const element = EV.$(id);
-  const value = type === "switch" ? element.checked
-    : type === "body" ? EV.BODY_WORDS[Number(element.value)]
-      : type === "palette" ? EV.PALETTE_WORDS[element.value]
-        : type === "power" ? (Number(element.value) ? 2 ** (Number(element.value) - 1) : 0)
-          : type === "word" ? element.value : Math.trunc(Number(element.value));
+  const value =
+    type === "switch"
+      ? element.checked
+      : type === "body"
+        ? EV.BODY_WORDS[Number(element.value)]
+        : type === "palette"
+          ? EV.PALETTE_WORDS[element.value]
+          : type === "power"
+            ? Number(element.value)
+              ? 2 ** (Number(element.value) - 1)
+              : 0
+            : type === "word"
+              ? element.value
+              : Math.trunc(Number(element.value));
   const error = EV.errorValue(EV.VIEW_SCHEME[name], value);
   if (!error) {
     app.view[name] = value;
@@ -94,10 +132,18 @@ EV.showLights = (app) => {
   EV.$("lightFewer").disabled = lights.length === 0;
   EV.$("lightMore").disabled = lights.length >= 4;
   const pick = EV.$("lightPick");
-  pick.replaceChildren(...lights.map((unused, slot) => Object.assign(document.createElement("option"), { value: String(slot), textContent: `light ${slot + 1}` })));
+  pick.replaceChildren(
+    ...lights.map((unused, slot) =>
+      Object.assign(document.createElement("option"), { value: String(slot), textContent: `light ${slot + 1}` }),
+    ),
+  );
   pick.value = String(app.lightPick);
   const light = lights[app.lightPick];
-  for (const [id, key] of [["lightTurnBox", "turn"], ["lightTiltBox", "tilt"], ["lightStrength", "strength"]]) {
+  for (const [id, key] of [
+    ["lightTurnBox", "turn"],
+    ["lightTiltBox", "tilt"],
+    ["lightStrength", "strength"],
+  ]) {
     EV.$(id).disabled = !light;
     EV.$(id).value = light ? String(light[key]) : "0";
     EV.$(`${id}Out`).textContent = light ? String(light[key]) : "";
@@ -105,16 +151,30 @@ EV.showLights = (app) => {
 };
 
 EV.bindLights = (app) => {
-  EV.$("lightFewer").addEventListener("click", () => { app.view.lights.pop(); EV.showView(app); });
+  EV.$("lightFewer").addEventListener("click", () => {
+    app.view.lights.pop();
+    EV.showView(app);
+  });
   EV.$("lightMore").addEventListener("click", () => {
     const count = app.view.lights.length;
     // A new light goes a golden angle round from the last, halfway up.
-    app.view.lights.push({ turn: ((count ? app.view.lights[count - 1].turn : 0) + 137) % 360, tilt: 45, strength: 160 });
+    app.view.lights.push({
+      turn: ((count ? app.view.lights[count - 1].turn : 0) + 137) % 360,
+      tilt: 45,
+      strength: 160,
+    });
     app.lightPick = count;
     EV.showView(app);
   });
-  EV.$("lightPick").addEventListener("change", (event) => { app.lightPick = Number(event.target.value); EV.showView(app); });
-  for (const [id, key] of [["lightTurnBox", "turn"], ["lightTiltBox", "tilt"], ["lightStrength", "strength"]]) {
+  EV.$("lightPick").addEventListener("change", (event) => {
+    app.lightPick = Number(event.target.value);
+    EV.showView(app);
+  });
+  for (const [id, key] of [
+    ["lightTurnBox", "turn"],
+    ["lightTiltBox", "tilt"],
+    ["lightStrength", "strength"],
+  ]) {
     EV.$(id).addEventListener("input", (event) => {
       const light = app.view.lights[app.lightPick];
       if (light) {
@@ -158,7 +218,9 @@ EV.paintLightHandles = (app) => {
         last = [move.clientX, move.clientY];
         EV.showView(app);
       };
-      handle.onpointerup = () => { handle.onpointermove = null; };
+      handle.onpointerup = () => {
+        handle.onpointermove = null;
+      };
     });
     layer.appendChild(handle);
   }
@@ -167,8 +229,12 @@ EV.paintLightHandles = (app) => {
   }
   lights.forEach((light, slot) => {
     const handle = layer.children[slot];
-    const px = (canvas.width >> 1) + Math.floor(((light.screen[0] * reach) / 16384) * app.live.zoom / 256 + app.live.panX / 256);
-    const py = (canvas.height >> 1) - Math.floor(((light.screen[1] * reach) / 16384) * app.live.zoom / 256 + app.live.panY / 256);
+    const px =
+      (canvas.width >> 1) +
+      Math.floor((((light.screen[0] * reach) / 16384) * app.live.zoom) / 256 + app.live.panX / 256);
+    const py =
+      (canvas.height >> 1) -
+      Math.floor((((light.screen[1] * reach) / 16384) * app.live.zoom) / 256 + app.live.panY / 256);
     handle.style.left = `${px / ratio}px`;
     handle.style.top = `${py / ratio}px`;
     handle.classList.toggle("picked", slot === app.lightPick);
@@ -201,7 +267,9 @@ EV.fetchRaw = async (app) => {
   const header = app.object && app.object.header;
   const note = EV.$("rawNote");
   if (!header || !app.sample || !app.view.slice || app.fromFile) {
-    note.textContent = app.fromFile ? "The microscope image needs the page served beside the stacks; cells are drawn without it." : "";
+    note.textContent = app.fromFile
+      ? "The microscope image needs the page served beside the stacks; cells are drawn without it."
+      : "";
     return;
   }
   // The code fetches the full frame once. The projection reads each layer, and a slice reads one without a new fetch.
@@ -229,7 +297,16 @@ EV.fetchRaw = async (app) => {
 
 EV.remember = (app) => {
   try {
-    localStorage.setItem("engine_view", JSON.stringify({ face: app.view.face, theme: app.view.theme, text_size: app.view.text_size, sheer: app.view.sheer, pinned: EV.controlBar.isOpen() }));
+    localStorage.setItem(
+      "engine_view",
+      JSON.stringify({
+        face: app.view.face,
+        theme: app.view.theme,
+        text_size: app.view.text_size,
+        sheer: app.view.sheer,
+        pinned: EV.controlBar.isOpen(),
+      }),
+    );
   } catch (error) {
     // Storage can error; the page works without it.
   }
@@ -238,7 +315,12 @@ EV.remember = (app) => {
 EV.recall = (app) => {
   try {
     const retained = JSON.parse(localStorage.getItem("engine_view") || "{}");
-    EV.applyView(app.view, { face: retained.face, theme: retained.theme, text_size: retained.text_size, sheer: retained.sheer });
+    EV.applyView(app.view, {
+      face: retained.face,
+      theme: retained.theme,
+      text_size: retained.text_size,
+      sheer: retained.sheer,
+    });
     EV.controlBar.setOpen(!!retained.pinned);
   } catch (error) {
     // Nothing remembered.
@@ -300,7 +382,11 @@ EV.openSource = async (app, sources, sample, fromFile) => {
   EV.fit(gpu);
   EV.writeLayout(gpu, EV.layoutValues(app, EV.frameRange(app), EV.regions(app)));
   app.resolveMs = await EV.resolveRuns(gpu);
-  EV.choose(app, app.view.chosen.filter((cell) => cell < object.header.cell_total), "set");
+  EV.choose(
+    app,
+    app.view.chosen.filter((cell) => cell < object.header.cell_total),
+    "set",
+  );
   app.live.zoom = app.view.zoom || EV.fitZoom(app);
   EV.$("sliceZ").max = String(object.header.depth - 1);
   EV.showView(app);
@@ -322,22 +408,41 @@ EV.download = (name, blob) => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
-EV.snapshot = (app) => new Promise((resolve) => {
-  app.dirty = true;
-  EV.frameLoop(app, performance.now());
-  app.gpu.canvas.toBlob((blob) => resolve(blob), "image/png");
-});
+EV.snapshot = (app) =>
+  new Promise((resolve) => {
+    app.dirty = true;
+    EV.frameLoop(app, performance.now());
+    app.gpu.canvas.toBlob((blob) => resolve(blob), "image/png");
+  });
 
 EV.csv = (app) => {
   const object = app.object;
-  const cells = app.chosen.size ? [...app.chosen].sort((left, right) => left - right) : Array.from({ length: object.header.cell_total }, (unused, cell) => cell);
-  const lines = ["cell,frame,t,voxels,sum_z,sum_y,sum_x,centroid_z,centroid_y,centroid_x,parents,children,lineage_root"];
+  const cells = app.chosen.size
+    ? [...app.chosen].sort((left, right) => left - right)
+    : Array.from({ length: object.header.cell_total }, (unused, cell) => cell);
+  const lines = [
+    "cell,frame,t,voxels,sum_z,sum_y,sum_x,centroid_z,centroid_y,centroid_x,parents,children,lineage_root",
+  ];
   for (const cell of cells) {
     const frame = object.cellFrame[cell];
     const size = Math.max(object.cells[4 * cell], 1);
-    lines.push([cell, frame, object.frames[10 * frame], object.cells[4 * cell], object.cells[4 * cell + 1], object.cells[4 * cell + 2], object.cells[4 * cell + 3],
-      EV.decimal(object.cells[4 * cell + 1], size, 3), EV.decimal(object.cells[4 * cell + 2], size, 3), EV.decimal(object.cells[4 * cell + 3], size, 3),
-      EV.parentsOf(object, cell).join(";"), EV.childrenOf(object, cell).join(";"), object.root[cell]].join(","));
+    lines.push(
+      [
+        cell,
+        frame,
+        object.frames[10 * frame],
+        object.cells[4 * cell],
+        object.cells[4 * cell + 1],
+        object.cells[4 * cell + 2],
+        object.cells[4 * cell + 3],
+        EV.decimal(object.cells[4 * cell + 1], size, 3),
+        EV.decimal(object.cells[4 * cell + 2], size, 3),
+        EV.decimal(object.cells[4 * cell + 3], size, 3),
+        EV.parentsOf(object, cell).join(";"),
+        EV.childrenOf(object, cell).join(";"),
+        object.root[cell],
+      ].join(","),
+    );
   }
   return lines.join("\n") + "\n";
 };
@@ -353,24 +458,47 @@ EV.bindControls = (app) => {
   for (const button of document.querySelectorAll("#menu [data-show]")) {
     button.addEventListener("click", () => {
       const name = button.dataset.show;
-      const every = ["counts", "dims", "lineage", "legend", "review"].concat(app.view.face === "machine" ? ["machine"] : []);
-      app.view.panels = name === "all" ? every
-        : app.view.panels.includes(name) ? app.view.panels.filter((one) => one !== name) : [...app.view.panels, name];
+      const every = ["counts", "dims", "lineage", "legend", "review"].concat(
+        app.view.face === "machine" ? ["machine"] : [],
+      );
+      app.view.panels =
+        name === "all"
+          ? every
+          : app.view.panels.includes(name)
+            ? app.view.panels.filter((one) => one !== name)
+            : [...app.view.panels, name];
       EV.showView(app);
       EV.paintReview(app);
     });
   }
-  EV.$("faceHuman").addEventListener("click", () => { app.view.face = "human"; EV.showView(app); EV.paintReview(app); });
-  EV.$("faceMachine").addEventListener("click", () => { app.view.face = "machine"; EV.showView(app); EV.paintReview(app); });
+  EV.$("faceHuman").addEventListener("click", () => {
+    app.view.face = "human";
+    EV.showView(app);
+    EV.paintReview(app);
+  });
+  EV.$("faceMachine").addEventListener("click", () => {
+    app.view.face = "machine";
+    EV.showView(app);
+    EV.paintReview(app);
+  });
   EV.controlBar.button.addEventListener("click", () => EV.remember(app));
   EV.$("openFile").addEventListener("click", () => EV.$("fileInput").click());
   EV.$("fileInput").addEventListener("change", async (event) => EV.openFiles(app, event.target.files));
-  EV.$("snapshot").addEventListener("click", async () => EV.download(`engine_view_frame_${app.frame + 1}.png`, await EV.snapshot(app)));
-  EV.$("exportCsv").addEventListener("click", () => EV.download("engine_view_cells.csv", new Blob([EV.csv(app)], { type: "text/csv" })));
-  EV.$("play").addEventListener("click", () => { app.playing = !app.playing; app.heading = app.playing ? 1 : app.heading; });
+  EV.$("snapshot").addEventListener("click", async () =>
+    EV.download(`engine_view_frame_${app.frame + 1}.png`, await EV.snapshot(app)),
+  );
+  EV.$("exportCsv").addEventListener("click", () =>
+    EV.download("engine_view_cells.csv", new Blob([EV.csv(app)], { type: "text/csv" })),
+  );
+  EV.$("play").addEventListener("click", () => {
+    app.playing = !app.playing;
+    app.heading = app.playing ? 1 : app.heading;
+  });
   EV.$("forth").addEventListener("click", () => EV.stepFrames(app, app.view.step));
   EV.$("back").addEventListener("click", () => EV.stepFrames(app, -app.view.step));
-  EV.$("frameBox").addEventListener("change", (event) => EV.goTo(app, Number(event.target.value) - (EV.human() ? 1 : 0)));
+  EV.$("frameBox").addEventListener("change", (event) =>
+    EV.goTo(app, Number(event.target.value) - (EV.human() ? 1 : 0)),
+  );
   EV.$("clock").addEventListener("input", (event) => {
     const value = Number(event.target.value);
     app.playing = false;
@@ -382,13 +510,24 @@ EV.bindControls = (app) => {
 
   // The .cfg box.
   const said = EV.$("configSaid");
-  const readPage = () => { EV.$("configText").value = EV.cfgText(app.object ? app.object.cfgText : "", app.view); said.textContent = "Read from the page."; said.className = "note"; };
-  EV.$("configOpen").addEventListener("click", () => { const box = EV.$("configBox"); box.hidden = !box.hidden; if (!box.hidden) readPage(); });
-  EV.$("configClose").addEventListener("click", () => { EV.$("configBox").hidden = true; });
+  const readPage = () => {
+    EV.$("configText").value = EV.cfgText(app.object ? app.object.cfgText : "", app.view);
+    said.textContent = "Read from the page.";
+    said.className = "note";
+  };
+  EV.$("configOpen").addEventListener("click", () => {
+    const box = EV.$("configBox");
+    box.hidden = !box.hidden;
+    if (!box.hidden) readPage();
+  });
+  EV.$("configClose").addEventListener("click", () => {
+    EV.$("configBox").hidden = true;
+  });
   EV.$("configRead").addEventListener("click", readPage);
   EV.$("configApply").addEventListener("click", () => {
     const report = EV.apply(app, EV.$("configText").value);
-    said.textContent = `${report.applied.length} applied.` + (report.error.length ? ` Error: ${report.error.join("; ")}` : "");
+    said.textContent =
+      `${report.applied.length} applied.` + (report.error.length ? ` Error: ${report.error.join("; ")}` : "");
     said.className = report.error.length ? "note bad" : "note";
   });
   EV.$("configCopy").addEventListener("click", async () => {
@@ -400,7 +539,9 @@ EV.bindControls = (app) => {
       said.textContent = "The clipboard errored; the text is selected.";
     }
   });
-  EV.$("configSave").addEventListener("click", () => EV.download("engine_view.cfg", new Blob([EV.$("configText").value], { type: "application/json" })));
+  EV.$("configSave").addEventListener("click", () =>
+    EV.download("engine_view.cfg", new Blob([EV.$("configText").value], { type: "application/json" })),
+  );
   EV.$("configLoad").addEventListener("click", () => EV.$("configFile").click());
   EV.$("configFile").addEventListener("change", async (event) => {
     const file = event.target.files[0];
@@ -414,9 +555,15 @@ EV.bindControls = (app) => {
   // Help.
   const ask = EV.$("ask");
   const tile = EV.$("tile");
-  ask.addEventListener("mouseenter", () => { tile.hidden = false; });
-  ask.addEventListener("click", () => { tile.hidden = !tile.hidden; });
-  tile.addEventListener("mouseleave", () => { tile.hidden = true; });
+  ask.addEventListener("mouseenter", () => {
+    tile.hidden = false;
+  });
+  ask.addEventListener("click", () => {
+    tile.hidden = !tile.hidden;
+  });
+  tile.addEventListener("mouseleave", () => {
+    tile.hidden = true;
+  });
 
   // Boxes move by their titles.
   for (const title of document.querySelectorAll(".box h4")) {
@@ -436,7 +583,9 @@ EV.bindControls = (app) => {
         box.style.top = `${move.clientY - offset[1]}px`;
         box.style.right = "auto";
       };
-      title.onpointerup = () => { title.onpointermove = null; };
+      title.onpointerup = () => {
+        title.onpointermove = null;
+      };
     });
   }
 };
@@ -525,26 +674,39 @@ EV.bindPointer = (app) => {
   };
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
-  canvas.addEventListener("dblclick", () => { if (app.object && app.chosen.size) EV.choose(app, EV.lineage(app.object, [...app.chosen]), "set"); });
+  canvas.addEventListener("dblclick", () => {
+    if (app.object && app.chosen.size) EV.choose(app, EV.lineage(app.object, [...app.chosen]), "set");
+  });
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
-  canvas.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    const zoom = app.view.zoom || app.live.zoom;
-    const step = Math.max(1, zoom >> 3);
-    app.view.zoom = Math.max(1, Math.min(8192, zoom + (event.deltaY < 0 ? step : -step)));
-    EV.showView(app);
-  }, { passive: false });
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const zoom = app.view.zoom || app.live.zoom;
+      const step = Math.max(1, zoom >> 3);
+      app.view.zoom = Math.max(1, Math.min(8192, zoom + (event.deltaY < 0 ? step : -step)));
+      EV.showView(app);
+    },
+    { passive: false },
+  );
 
   // A drop of the .vbo and .ibo of a sample anywhere opens them.
   const drop = EV.$("drop");
-  window.addEventListener("dragover", (event) => { event.preventDefault(); drop.hidden = false; });
-  window.addEventListener("dragleave", (event) => { if (!event.relatedTarget) drop.hidden = true; });
+  window.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    drop.hidden = false;
+  });
+  window.addEventListener("dragleave", (event) => {
+    if (!event.relatedTarget) drop.hidden = true;
+  });
   window.addEventListener("drop", async (event) => {
     event.preventDefault();
     drop.hidden = true;
     await EV.openFiles(app, event.dataTransfer.files);
   });
-  window.addEventListener("resize", () => { app.dirty = true; });
+  window.addEventListener("resize", () => {
+    app.dirty = true;
+  });
 };
 
 EV.bindKeys = (app) => {
@@ -560,27 +722,75 @@ EV.bindKeys = (app) => {
       ArrowLeft: () => (event.shiftKey ? (view.ghosts = Math.max(0, view.ghosts - 1)) : EV.stepFrames(app, -view.step)),
       Home: () => EV.goTo(app, 0),
       End: () => EV.goTo(app, header.frames - 1),
-      " ": () => { app.playing = !app.playing; },
-      "[": () => { view.slice_z = Math.max(0, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) - 1); EV.fetchRaw(app); },
-      "]": () => { view.slice_z = Math.min(header.depth - 1, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) + 1); EV.fetchRaw(app); },
-      r: () => { view.turn = (view.turn + 90) % 360; },
-      t: () => { view.tilt = view.tilt > 45 ? 20 : 89; },
-      0: () => { view.zoom = 0; view.pan_x = 0; view.pan_y = 0; },
-      "=": () => { view.zoom = Math.min(8192, (view.zoom || app.live.zoom) + Math.max(1, (view.zoom || app.live.zoom) >> 3)); },
-      "+": () => { view.zoom = Math.min(8192, (view.zoom || app.live.zoom) + Math.max(1, (view.zoom || app.live.zoom) >> 3)); },
-      "-": () => { view.zoom = Math.max(1, (view.zoom || app.live.zoom) - Math.max(1, (view.zoom || app.live.zoom) >> 3)); },
+      " ": () => {
+        app.playing = !app.playing;
+      },
+      "[": () => {
+        view.slice_z = Math.max(0, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) - 1);
+        EV.fetchRaw(app);
+      },
+      "]": () => {
+        view.slice_z = Math.min(header.depth - 1, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) + 1);
+        EV.fetchRaw(app);
+      },
+      r: () => {
+        view.turn = (view.turn + 90) % 360;
+      },
+      t: () => {
+        view.tilt = view.tilt > 45 ? 20 : 89;
+      },
+      0: () => {
+        view.zoom = 0;
+        view.pan_x = 0;
+        view.pan_y = 0;
+      },
+      "=": () => {
+        view.zoom = Math.min(8192, (view.zoom || app.live.zoom) + Math.max(1, (view.zoom || app.live.zoom) >> 3));
+      },
+      "+": () => {
+        view.zoom = Math.min(8192, (view.zoom || app.live.zoom) + Math.max(1, (view.zoom || app.live.zoom) >> 3));
+      },
+      "-": () => {
+        view.zoom = Math.max(1, (view.zoom || app.live.zoom) - Math.max(1, (view.zoom || app.live.zoom) >> 3));
+      },
       l: () => EV.choose(app, EV.lineage(app.object, [...app.chosen]), "set"),
-      w: () => EV.choose(app, app.object.review.filter((item) => item.type === "wrong" || item.type === "no link").flatMap((item) => item.cells), "set"),
-      f: () => { view.only_chosen = !view.only_chosen; },
-      k: () => { view.links = !view.links; },
-      e: () => { view.edges = !view.edges; },
-      b: () => { const words = EV.VIEW_SCHEME.body.words; view.body = words[(words.indexOf(view.body) + 1) % words.length]; },
-      c: () => { const words = EV.VIEW_SCHEME.palette.words; view.palette = words[(words.indexOf(view.palette) + 1) % words.length]; },
-      g: () => { view.glow = !view.glow; },
-      m: () => { view.face = view.face === "human" ? "machine" : "human"; EV.paintReview(app); },
+      w: () =>
+        EV.choose(
+          app,
+          app.object.review
+            .filter((item) => item.type === "wrong" || item.type === "no link")
+            .flatMap((item) => item.cells),
+          "set",
+        ),
+      f: () => {
+        view.only_chosen = !view.only_chosen;
+      },
+      k: () => {
+        view.links = !view.links;
+      },
+      e: () => {
+        view.edges = !view.edges;
+      },
+      b: () => {
+        const words = EV.VIEW_SCHEME.body.words;
+        view.body = words[(words.indexOf(view.body) + 1) % words.length];
+      },
+      c: () => {
+        const words = EV.VIEW_SCHEME.palette.words;
+        view.palette = words[(words.indexOf(view.palette) + 1) % words.length];
+      },
+      g: () => {
+        view.glow = !view.glow;
+      },
+      m: () => {
+        view.face = view.face === "human" ? "machine" : "human";
+        EV.paintReview(app);
+      },
       s: async () => EV.download(`engine_view_frame_${app.frame + 1}.png`, await EV.snapshot(app)),
       Escape: () => EV.choose(app, [], "set"),
-      "?": () => { EV.$("tile").hidden = !EV.$("tile").hidden; },
+      "?": () => {
+        EV.$("tile").hidden = !EV.$("tile").hidden;
+      },
     };
     const action = actions[key];
     if (action) {
@@ -597,7 +807,11 @@ EV.apply = (app, input) => {
   const report = parsed.view ? EV.applyView(app.view, parsed.view) : { applied: [], error: [] };
   report.error = [...parsed.error, ...report.error];
   if (report.applied.includes("chosen") && app.object) {
-    EV.choose(app, app.view.chosen.filter((cell) => cell < app.object.header.cell_total), "set");
+    EV.choose(
+      app,
+      app.view.chosen.filter((cell) => cell < app.object.header.cell_total),
+      "set",
+    );
   }
   if (report.applied.includes("frame") && app.object) {
     EV.goTo(app, app.view.frame);
@@ -616,9 +830,19 @@ EV.exposeApi = (app) => {
     apply: (input) => EV.apply(app, input),
     load: async (sample) => EV.openSource(app, await EV.fetchSample(sample), sample, false),
     open: (files) => EV.openFiles(app, files),
-    frame: (frame) => { if (frame === undefined) return app.frame; EV.goTo(app, frame); return app.frame; },
-    play: (on) => { app.playing = !!on; return app.playing; },
-    choose: (cells, mode = "set") => { EV.choose(app, cells, mode); return [...app.chosen]; },
+    frame: (frame) => {
+      if (frame === undefined) return app.frame;
+      EV.goTo(app, frame);
+      return app.frame;
+    },
+    play: (on) => {
+      app.playing = !!on;
+      return app.playing;
+    },
+    choose: (cells, mode = "set") => {
+      EV.choose(app, cells, mode);
+      return [...app.chosen];
+    },
     cells: (frame = app.frame) => {
       const table = object().frames;
       const first = table[10 * frame + 5];
@@ -628,10 +852,15 @@ EV.exposeApi = (app) => {
       const found = object();
       const size = found.cells[4 * cell];
       return {
-        cell, frame: found.cellFrame[cell], t: found.frames[10 * found.cellFrame[cell]], voxels: size,
+        cell,
+        frame: found.cellFrame[cell],
+        t: found.frames[10 * found.cellFrame[cell]],
+        voxels: size,
         sums: [found.cells[4 * cell + 1], found.cells[4 * cell + 2], found.cells[4 * cell + 3]],
         centroid: [1, 2, 3].map((axis) => `${found.cells[4 * cell + axis]}/${size}`),
-        parents: EV.parentsOf(found, cell), children: EV.childrenOf(found, cell), root: found.root[cell],
+        parents: EV.parentsOf(found, cell),
+        children: EV.childrenOf(found, cell),
+        root: found.root[cell],
       };
     },
     lineage: (cell) => EV.lineage(object(), [cell]),
@@ -643,7 +872,11 @@ EV.exposeApi = (app) => {
     },
     snapshot: async () => {
       const blob = await EV.snapshot(app);
-      return new Promise((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
     },
     csv: () => EV.csv(app),
     sections: () => object().header,
@@ -676,7 +909,9 @@ EV.start = async () => {
     samples = [];
   }
   app.samples = samples;
-  EV.$("sample").replaceChildren(...samples.map((name) => Object.assign(document.createElement("option"), { value: name, textContent: name })));
+  EV.$("sample").replaceChildren(
+    ...samples.map((name) => Object.assign(document.createElement("option"), { value: name, textContent: name })),
+  );
   const asked = new URLSearchParams(location.search).get("sample");
   const sample = samples.includes(asked) ? asked : samples[0];
   if (sample) {

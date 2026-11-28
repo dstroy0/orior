@@ -3,7 +3,11 @@
 //
 // Links and edges as lines.
 
-EV.LINES = EV.PRELUDE + EV.RENDER_BINDINGS + EV.RENDER_COMMON + `
+EV.LINES =
+  EV.PRELUDE +
+  EV.RENDER_BINDINGS +
+  EV.RENDER_COMMON +
+  `
 @vertex
 fn link(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Out {
   let at = position.links_at + 2u * instance;

@@ -13,9 +13,17 @@ let changing = null;
 
 // The panel a status is chosen in: the statuses allowed, a comment where one is asked, and Change.
 async function drawStatus(title, statuses, comment, labels = {}) {
-  const options = statuses.map((one) => `<label><input type="radio" name="status" value="${escaped(one)}"> ${escaped(labels[one] ?? one)}</label>`).join("");
+  const options = statuses
+    .map(
+      (one) =>
+        `<label><input type="radio" name="status" value="${escaped(one)}"> ${escaped(labels[one] ?? one)}</label>`,
+    )
+    .join("");
   const asked = comment ? "<label>" + escaped(comment) + '<br><textarea name="comment"></textarea></label>' : "";
-  await displayed("status", `<h1>${escaped(title)}</h1><form>${options}${asked}${button("Change Status", "status-change")}</form>`);
+  await displayed(
+    "status",
+    `<h1>${escaped(title)}</h1><form>${options}${asked}${button("Change Status", "status-change")}</form>`,
+  );
 }
 
 // An issue resolved: the statuses the server allows for it chosen from, and a comment.
@@ -23,24 +31,35 @@ async function issueResolving(folder, issueKey, fileUri, isTaintIssue) {
   if (!(await started())) {
     return;
   }
-  const allowed = await orior.server.request("sonarlint/checkIssueStatusChangePermitted", { folderUri: folder, issueKey }).catch(() => null);
+  const allowed = await orior.server
+    .request("sonarlint/checkIssueStatusChangePermitted", { folderUri: folder, issueKey })
+    .catch(() => null);
   if (!allowed?.permitted) {
     logged(`Status change is not permitted: ${allowed?.notPermittedReason ?? "no answer"}`);
     await displayed("ask", `<p>Status change is not permitted: ${escaped(allowed?.notPermittedReason ?? "")}</p>`);
     return;
   }
   changing = { type: "issue", folder, key: issueKey, fileUri, isTaintIssue: Boolean(isTaintIssue) };
-  await drawStatus("Resolve Issue", allowed.allowedStatuses, "Consider providing a reason for muting the issue (leave empty for not adding a new comment)");
+  await drawStatus(
+    "Resolve Issue",
+    allowed.allowedStatuses,
+    "Consider providing a reason for muting the issue (leave empty for not adding a new comment)",
+  );
 }
 
 // A hotspot's status changed: the statuses the server allows for it chosen from.
 async function hotspotChanging(hotspotKey, fileUri) {
-  const allowed = await orior.server.request("sonarlint/getAllowedHotspotStatuses", { hotspotKey, folderUri: sonar.folder, fileUri }).catch(() => null);
+  const allowed = await orior.server
+    .request("sonarlint/getAllowedHotspotStatuses", { hotspotKey, folderUri: sonar.folder, fileUri })
+    .catch(() => null);
   if (!allowed) {
     return;
   }
   if (!allowed.permitted) {
-    await displayed("ask", `<p>Not permitted to change hotspot status. Reason: ${escaped(allowed.notPermittedReason)}</p>`);
+    await displayed(
+      "ask",
+      `<p>Not permitted to change hotspot status. Reason: ${escaped(allowed.notPermittedReason)}</p>`,
+    );
     return;
   }
   if (!allowed.allowedStatuses.length) {
@@ -53,14 +72,21 @@ async function hotspotChanging(hotspotKey, fileUri) {
 
 // A dependency risk's status changed: the transitions the server allows chosen from, and a reason.
 async function riskChanging(folder, riskKey) {
-  const answer = await orior.server.request("sonarlint/getDependencyRiskTransitions", { dependencyRiskId: riskKey }).catch(() => null);
+  const answer = await orior.server
+    .request("sonarlint/getDependencyRiskTransitions", { dependencyRiskId: riskKey })
+    .catch(() => null);
   const transitions = answer?.transitions ?? [];
   if (!transitions.length) {
     await displayed("ask", "<p>Status change is not permitted for this dependency risk.</p>");
     return;
   }
   changing = { type: "risk", folder, key: riskKey };
-  await drawStatus("Change Dependency Risk Status", transitions, "Provide a reason for changing the dependency risk status (required for 'Accept' and 'Safe' transitions)", RISK_TRANSITIONS);
+  await drawStatus(
+    "Change Dependency Risk Status",
+    transitions,
+    "Provide a reason for changing the dependency risk status (required for 'Accept' and 'Safe' transitions)",
+    RISK_TRANSITIONS,
+  );
 }
 
 onPressed("status-change", async (value, fields) => {
@@ -70,17 +96,38 @@ onPressed("status-change", async (value, fields) => {
     return;
   }
   const what = { issue: "issue", hotspot: "hotspot", risk: "dependency risk" }[changing.type];
-  if ((await chosen(`Are you sure you want to change the status of this ${what}? The status will be changed on the server.`, ["Yes"])) !== 0) {
+  if (
+    (await chosen(
+      `Are you sure you want to change the status of this ${what}? The status will be changed on the server.`,
+      ["Yes"],
+    )) !== 0
+  ) {
     return;
   }
   const one = changing;
   changing = null;
   if (one.type === "issue") {
-    await orior.server.notify("sonarlint/changeIssueStatus", { configurationScopeId: one.folder, issueId: one.key, newStatus: status, fileUri: one.fileUri, comment, isTaintIssue: one.isTaintIssue });
+    await orior.server.notify("sonarlint/changeIssueStatus", {
+      configurationScopeId: one.folder,
+      issueId: one.key,
+      newStatus: status,
+      fileUri: one.fileUri,
+      comment,
+      isTaintIssue: one.isTaintIssue,
+    });
   } else if (one.type === "hotspot") {
-    await orior.server.notify("sonarlint/changeHotspotStatus", { hotspotKey: one.key, newStatus: status, fileUri: one.fileUri });
+    await orior.server.notify("sonarlint/changeHotspotStatus", {
+      hotspotKey: one.key,
+      newStatus: status,
+      fileUri: one.fileUri,
+    });
   } else {
-    await orior.server.notify("sonarlint/changeDependencyRiskStatus", { configurationScopeId: one.folder, dependencyRiskKey: one.key, transition: status, comment });
+    await orior.server.notify("sonarlint/changeDependencyRiskStatus", {
+      configurationScopeId: one.folder,
+      dependencyRiskKey: one.key,
+      transition: status,
+      comment,
+    });
   }
   await orior.panels.hide("status");
 });
@@ -120,7 +167,10 @@ async function analysedNow() {
   }
   const text = await orior.editor.text(file.path).catch(() => null);
   if (text !== null) {
-    await orior.server.notify("sonarlint/analyseOpenFileIgnoringExcludes", { triggeredByUser: true, textDocument: { uri: file.uri, languageId: "", version: 1, text } });
+    await orior.server.notify("sonarlint/analyseOpenFileIgnoringExcludes", {
+      triggeredByUser: true,
+      textDocument: { uri: file.uri, languageId: "", version: 1, text },
+    });
   }
 }
 
@@ -135,7 +185,11 @@ async function changedAnalysed() {
 async function reopened() {
   const file = await activeFile();
   if (file && (await started())) {
-    await orior.server.notify("sonarlint/reopenResolvedLocalIssues", { configurationScopeId: sonar.folder, relativePath: file.path, fileUri: file.uri });
+    await orior.server.notify("sonarlint/reopenResolvedLocalIssues", {
+      configurationScopeId: sonar.folder,
+      relativePath: file.path,
+      fileUri: file.uri,
+    });
   }
 }
 
@@ -145,26 +199,46 @@ async function hotspotsScanned() {
   if (!(await started()) || !sonar.folder) {
     return;
   }
-  const supported = await orior.server.request("sonarlint/checkLocalDetectionSupported", { uri: sonar.folder }).catch(() => null);
+  const supported = await orior.server
+    .request("sonarlint/checkLocalDetectionSupported", { uri: sonar.folder })
+    .catch(() => null);
   if (!supported?.isSupported) {
-    await displayed("ask", `<p>The project is not compatible with local hotspot detection: ${escaped(supported?.reason ?? "")}</p>`);
+    await displayed(
+      "ask",
+      `<p>The project is not compatible with local hotspot detection: ${escaped(supported?.reason ?? "")}</p>`,
+    );
     return;
   }
-  const patterns = (await orior.server.request("sonarlint/listSupportedFilePatterns", { uri: sonar.folder }).catch(() => null))?.patterns ?? [];
+  const patterns =
+    (await orior.server.request("sonarlint/listSupportedFilePatterns", { uri: sonar.folder }).catch(() => null))
+      ?.patterns ?? [];
   const paths = await scannedFiles(patterns);
-  if (paths.length > SCAN_FILES_MAX && (await chosen(`There are ${paths.length} files to analyze for hotspots in the tree. This might affect performance.`, ["Analyze"])) !== 0) {
+  if (
+    paths.length > SCAN_FILES_MAX &&
+    (await chosen(
+      `There are ${paths.length} files to analyze for hotspots in the tree. This might affect performance.`,
+      ["Analyze"],
+    )) !== 0
+  ) {
     return;
   }
-  await orior.server.notify("sonarlint/scanFolderForHotspots", { folderUri: sonar.folder, documents: await scannedDocuments(paths) });
+  await orior.server.notify("sonarlint/scanFolderForHotspots", {
+    folderUri: sonar.folder,
+    documents: await scannedDocuments(paths),
+  });
   await drawFindings();
 }
 
 // The compilation database chosen: from those of the tree, or none.
 async function drawCompile(message) {
-  const found = (await orior.tree.files().catch(() => [])).filter((path) => path.split("/").pop() === "compile_commands.json");
+  const found = (await orior.tree.files().catch(() => [])).filter(
+    (path) => path.split("/").pop() === "compile_commands.json",
+  );
   const rows = found.map((path) => `<li>${button(path, "compile-choose", path)}</li>`).join("");
   const said = message ? "<p>" + escaped(message) + "</p>" : "";
-  const list = rows ? "<ul>" + rows + "</ul>" : '<p class="quiet">No compile_commands.json is in the tree: generate one with your build to analyze C and C++.</p>';
+  const list = rows
+    ? "<ul>" + rows + "</ul>"
+    : '<p class="quiet">No compile_commands.json is in the tree: generate one with your build to analyze C and C++.</p>';
   await displayed(
     "compile",
     `<h1>Compilation database</h1>${said}<p>Now: ${escaped(sonar.settings?.pathToCompileCommands ?? "none")}</p>${list}${button("Do Not Ask Again", "compile-quiet")}`,
@@ -172,7 +246,11 @@ async function drawCompile(message) {
 }
 
 orior.server.on("sonarlint/needCompilationDatabase", () =>
-  sonar.settings?.quietCompile ? null : drawCompile("SonarQube for IDE is unable to analyze C and C++ file(s) because there is no configured compilation database."),
+  sonar.settings?.quietCompile
+    ? null
+    : drawCompile(
+        "SonarQube for IDE is unable to analyze C and C++ file(s) because there is no configured compilation database.",
+      ),
 );
 
 onPressed("compile-choose", async (path) => {
@@ -192,7 +270,9 @@ onPressed("compile-quiet", async () => {
 // The analyzers the server holds, each with its language, how it is and where it came from.
 async function drawLanguages() {
   if (await started()) {
-    const answer = await orior.server.request("sonarlint/getPluginStatuses", { configurationScopeId: sonar.folder }).catch(() => null);
+    const answer = await orior.server
+      .request("sonarlint/getPluginStatuses", { configurationScopeId: sonar.folder })
+      .catch(() => null);
     sonar.statuses = answer?.pluginStatuses ?? sonar.statuses;
   }
   const rows = sonar.statuses
@@ -205,7 +285,9 @@ async function drawLanguages() {
     })
     .join("");
   const table = rows
-    ? "<table><tr><th>Language</th><th>Analyzer</th><th>State</th><th>Source</th><th>Version</th></tr>" + rows + "</table>"
+    ? "<table><tr><th>Language</th><th>Analyzer</th><th>State</th><th>Source</th><th>Version</th></tr>" +
+      rows +
+      "</table>"
     : '<p class="quiet">The server has not said yet.</p>';
   await displayed("languages", `<h1>Supported languages and analyzers</h1>${table}`);
 }

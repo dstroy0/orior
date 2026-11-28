@@ -18,10 +18,15 @@
 // Splats and walls take the same palette, the same step and a dissolve grain like the run's box. The smooth cells
 // move and shimmer as the voxel cells do.
 
-EV.SOFT = EV.PRELUDE + EV.RENDER_BINDINGS + `
+EV.SOFT =
+  EV.PRELUDE +
+  EV.RENDER_BINDINGS +
+  `
 @group(0) @binding(4) var<storage, read> run_leaf: array<u32>;
 @group(0) @binding(5) var<storage, read> compact: array<u32>;
-` + EV.RENDER_COMMON + `
+` +
+  EV.RENDER_COMMON +
+  `
 struct SoftOut {
   @builtin(position) place: vec4<f32>,
   @location(0) local: vec2<f32>,
@@ -377,7 +382,9 @@ fn wall_soft_fragment(input: SoftOut) -> WallDrawn {
   return WallDrawn(input.cell, input.color, select(1.0, input.place.z + (1.0 - falloff) * 0.00025, falloff > 0.0));
 }`;
 
-EV.SOFT_COMPOSITE = EV.PRELUDE + `
+EV.SOFT_COMPOSITE =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var accumulated: texture_2d<f32>;
 @group(0) @binding(1) var revealed: texture_2d<f32>;
 @group(0) @binding(2) var wall_ids: texture_2d<u32>;

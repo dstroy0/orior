@@ -16,12 +16,19 @@ window.BAR = (function () {
   // control's allowed range, the same shape cfg.js reports.
   function errorValue(rule, value) {
     if (rule.type === "int" || rule.type === "float") {
-      var number = rule.type === "int"
-        ? (typeof value === "number" && Number.isInteger(value))
-        : (typeof value === "number" && Number.isFinite(value));
-      if (!number) { return rule.type === "int" ? "a whole number" : "a number"; }
-      if (rule.low !== undefined && value < rule.low) { return "at least " + rule.low; }
-      if (rule.high !== undefined && value > rule.high) { return "at max " + rule.high; }
+      var number =
+        rule.type === "int"
+          ? typeof value === "number" && Number.isInteger(value)
+          : typeof value === "number" && Number.isFinite(value);
+      if (!number) {
+        return rule.type === "int" ? "a whole number" : "a number";
+      }
+      if (rule.low !== undefined && value < rule.low) {
+        return "at least " + rule.low;
+      }
+      if (rule.high !== undefined && value > rule.high) {
+        return "at max " + rule.high;
+      }
       return null;
     }
     if (rule.type === "switch") {
@@ -31,7 +38,7 @@ window.BAR = (function () {
       return rule.words.indexOf(value) >= 0 ? null : "one of " + rule.words.join(", ");
     }
     if (rule.type === "color") {
-      return (typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value)) ? null : "a color as #rrggbb";
+      return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? null : "a color as #rrggbb";
     }
     // text takes any string.
     return typeof value === "string" ? null : "any text";
@@ -40,7 +47,9 @@ window.BAR = (function () {
   // A view with every setting at its fallback.
   function defaultView(schema) {
     var view = {};
-    Object.keys(schema).forEach(function (name) { view[name] = schema[name].fallback; });
+    Object.keys(schema).forEach(function (name) {
+      view[name] = schema[name].fallback;
+    });
     return view;
   }
 
@@ -53,9 +62,15 @@ window.BAR = (function () {
     }
     Object.keys(section).forEach(function (name) {
       var rule = schema[name];
-      if (!rule) { error.push(name + ": the bar has no such setting"); return; }
+      if (!rule) {
+        error.push(name + ": the bar has no such setting");
+        return;
+      }
       var reason = errorValue(rule, section[name]);
-      if (reason) { error.push(name + ": " + reason); return; }
+      if (reason) {
+        error.push(name + ": " + reason);
+        return;
+      }
       view[name] = section[name];
       applied.push(name);
     });
@@ -81,24 +96,36 @@ window.BAR = (function () {
         field.appendChild(option);
       });
       field.value = view[name];
-      field.addEventListener("change", function () { report(name, field.value); });
+      field.addEventListener("change", function () {
+        report(name, field.value);
+      });
     } else if (rule.type === "switch") {
       field = document.createElement("input");
       field.type = "checkbox";
       field.checked = view[name] === true;
-      field.addEventListener("change", function () { report(name, field.checked); });
+      field.addEventListener("change", function () {
+        report(name, field.checked);
+      });
     } else if (rule.type === "color") {
       field = document.createElement("input");
       field.type = "color";
       field.value = /^#[0-9a-fA-F]{6}$/.test(view[name]) ? view[name] : "#000000";
-      field.addEventListener("input", function () { report(name, field.value); });
+      field.addEventListener("input", function () {
+        report(name, field.value);
+      });
     } else if (rule.type === "int" || rule.type === "float") {
       var bounded = rule.low !== undefined && rule.high !== undefined;
       field = document.createElement("input");
       field.type = bounded ? "range" : "number";
-      if (rule.low !== undefined) { field.min = rule.low; }
-      if (rule.high !== undefined) { field.max = rule.high; }
-      if (rule.type === "int") { field.step = 1; }
+      if (rule.low !== undefined) {
+        field.min = rule.low;
+      }
+      if (rule.high !== undefined) {
+        field.max = rule.high;
+      }
+      if (rule.type === "int") {
+        field.step = 1;
+      }
       field.value = view[name];
       var readout = null;
       if (bounded) {
@@ -109,17 +136,23 @@ window.BAR = (function () {
       field.addEventListener("input", function () {
         var text = field.value;
         var parsed = rule.type === "int" ? parseInt(text, 10) : parseFloat(text);
-        if (readout) { readout.textContent = field.value; }
+        if (readout) {
+          readout.textContent = field.value;
+        }
         report(name, Number.isNaN(parsed) ? text : parsed);
       });
       row.appendChild(field);
-      if (readout) { row.appendChild(readout); }
+      if (readout) {
+        row.appendChild(readout);
+      }
       return row;
     } else {
       field = document.createElement("input");
       field.type = "text";
       field.value = view[name];
-      field.addEventListener("input", function () { report(name, field.value); });
+      field.addEventListener("input", function () {
+        report(name, field.value);
+      });
     }
     row.appendChild(field);
     return row;

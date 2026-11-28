@@ -98,7 +98,10 @@ function chosen(text, actions) {
   const number = questions;
   const answered = new Promise((resolve) => waiting.set(number, resolve));
   const answers = actions.map((action, at) => button(action, "answer", number + ":" + at)).join("");
-  void displayed("ask", `<p>${escaped(text)}</p><div class="row">${answers}${button("Dismiss", "answer", number + ":-1")}</div>`);
+  void displayed(
+    "ask",
+    `<p>${escaped(text)}</p><div class="row">${answers}${button("Dismiss", "answer", number + ":-1")}</div>`,
+  );
   return answered;
 }
 
@@ -133,12 +136,17 @@ orior.server.on("sonarlint/browseTo", (address) => orior.browse(String(address))
 orior.server.on("sonarlint/showSonarLintOutput", () => drawOutput());
 
 orior.server.on("sonarlint/openJavaHomeSettings", () =>
-  displayed("ask", "<p>SonarQube for IDE runs on the Java its toolchain carries: File, Toolchains, SonarQube for IDE, names the folder it is found in.</p>"),
+  displayed(
+    "ask",
+    "<p>SonarQube for IDE runs on the Java its toolchain carries: File, Toolchains, SonarQube for IDE, names the folder it is found in.</p>",
+  ),
 );
 
 orior.server.on("sonarlint/openPathToNodeSettings", () => drawSettings());
 
-orior.server.on("sonarlint/canShowMissingRequirementsNotification", () => (sonar.settings?.quietRequirements ? "never_again" : "full"));
+orior.server.on("sonarlint/canShowMissingRequirementsNotification", () =>
+  sonar.settings?.quietRequirements ? "never_again" : "full",
+);
 
 orior.server.on("sonarlint/doNotShowMissingRequirementsMessageAgain", () =>
   settingsChanged((settings) => {
@@ -147,7 +155,10 @@ orior.server.on("sonarlint/doNotShowMissingRequirementsMessageAgain", () =>
 );
 
 orior.server.on("sonarlint/showNotificationForFirstSecretsIssue", () =>
-  displayed("ask", "<p>SonarQube for IDE detected some secrets in one of the open files. We strongly advise you to review those secrets and ensure they are not committed into repositories.</p>"),
+  displayed(
+    "ask",
+    "<p>SonarQube for IDE detected some secrets in one of the open files. We strongly advise you to review those secrets and ensure they are not committed into repositories.</p>",
+  ),
 );
 
 orior.server.on("sonarlint/showSoonUnsupportedVersionMessage", async ({ doNotShowAgainId, text }) => {
@@ -171,7 +182,12 @@ orior.server.on("sonarlint/askSslCertificateConfirmation", async (certificate) =
   ]
     .map(([name, value]) => `${name}: ${value}`)
     .join("; ");
-  return (await chosen(`SonarQube for IDE found an untrusted server certificate. ${rows}. Trust it?`, ["Trust", "Don't trust"])) === 0;
+  return (
+    (await chosen(`SonarQube for IDE found an untrusted server certificate. ${rows}. Trust it?`, [
+      "Trust",
+      "Don't trust",
+    ])) === 0
+  );
 });
 
 orior.server.on("sonarlint/getJavaConfig", () => null);
@@ -185,7 +201,10 @@ orior.server.on("sonarlint/didChangePluginStatuses", ({ pluginStatuses }) => {
 // The output: the server's log, its lines last first.
 async function drawOutput() {
   const lines = sonar.log.slice(-1000).reverse();
-  await displayed("output", `<h1>SonarQube output</h1>${button("Refresh", "output-refresh")}${button("Clear", "output-clear")}<pre>${escaped(lines.join("\n"))}</pre>`);
+  await displayed(
+    "output",
+    `<h1>SonarQube output</h1>${button("Refresh", "output-refresh")}${button("Clear", "output-clear")}<pre>${escaped(lines.join("\n"))}</pre>`,
+  );
 }
 
 onPressed("output-refresh", () => drawOutput());

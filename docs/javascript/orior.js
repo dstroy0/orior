@@ -38,21 +38,52 @@ function oriorFluidFilter() {
   };
   const svg = make("svg", { width: "0", height: "0", "aria-hidden": "true", focusable: "false" }, document.body);
   svg.style.position = "absolute";
-  const filter = make("filter", {
-    id: "orior-fluid",
-    x: "-30%", y: "-80%", width: "160%", height: "260%",
-    "color-interpolation-filters": "sRGB"
-  }, svg);
+  const filter = make(
+    "filter",
+    {
+      id: "orior-fluid",
+      x: "-30%",
+      y: "-80%",
+      width: "160%",
+      height: "260%",
+      "color-interpolation-filters": "sRGB",
+    },
+    svg,
+  );
   const parts = {
-    noise: make("feTurbulence", { type: "fractalNoise", baseFrequency: "0.02 0.05", numOctaves: "2", result: "noise" }, filter),
-    warp: make("feDisplacementMap", {
-      in: "SourceGraphic", in2: "noise", scale: "0", xChannelSelector: "R", yChannelSelector: "G", result: "warp"
-    }, filter),
+    noise: make(
+      "feTurbulence",
+      { type: "fractalNoise", baseFrequency: "0.02 0.05", numOctaves: "2", result: "noise" },
+      filter,
+    ),
+    warp: make(
+      "feDisplacementMap",
+      {
+        in: "SourceGraphic",
+        in2: "noise",
+        scale: "0",
+        xChannelSelector: "R",
+        yChannelSelector: "G",
+        result: "warp",
+      },
+      filter,
+    ),
     blur: make("feGaussianBlur", { in: "warp", stdDeviation: "0", result: "blur" }, filter),
-    cut: make("feColorMatrix", {
-      in: "blur", type: "matrix", values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8", result: "drops"
-    }, filter),
-    mix: make("feComposite", { in: "drops", in2: "SourceGraphic", operator: "arithmetic", k1: "0", k2: "1", k3: "0", k4: "0" }, filter)
+    cut: make(
+      "feColorMatrix",
+      {
+        in: "blur",
+        type: "matrix",
+        values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8",
+        result: "drops",
+      },
+      filter,
+    ),
+    mix: make(
+      "feComposite",
+      { in: "drops", in2: "SourceGraphic", operator: "arithmetic", k1: "0", k2: "1", k3: "0", k4: "0" },
+      filter,
+    ),
   };
   filter.oriorParts = parts;
   return parts;
@@ -78,7 +109,10 @@ function oriorPour(name, done) {
     const t = Math.min((now - start) / ORIOR_FLUID_MS, 1);
     const left = Math.pow(1 - t, 2);
     const drops = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
-    parts.noise.setAttribute("baseFrequency", `${(0.006 + 0.02 * left).toFixed(4)} ${(0.015 + 0.05 * left).toFixed(4)}`);
+    parts.noise.setAttribute(
+      "baseFrequency",
+      `${(0.006 + 0.02 * left).toFixed(4)} ${(0.015 + 0.05 * left).toFixed(4)}`,
+    );
     parts.warp.setAttribute("scale", (110 * left).toFixed(2));
     parts.blur.setAttribute("stdDeviation", (9 * left).toFixed(2));
     parts.mix.setAttribute("k2", drops.toFixed(3));
@@ -125,7 +159,10 @@ function oriorPile(line) {
   const em = parseFloat(getComputedStyle(line).fontSize);
   const lineBox = line.getBoundingClientRect();
   const heapX = lineBox.left + lineBox.width * 0.5;
-  const order = characters.map((box, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+  const order = characters
+    .map((box, i) => [Math.random(), i])
+    .sort((a, b) => a[0] - b[0])
+    .map(([, i]) => i);
   let row = 0;
   let width = Math.max(4, Math.ceil(characters.length * 0.4));
   let seat = 0;
@@ -173,9 +210,9 @@ function oriorAssemble(name, pile) {
     [
       { transform: "scaleX(0)", opacity: 1 },
       { transform: "scaleX(1)", opacity: 1, offset: 0.75 },
-      { transform: "scaleX(1)", opacity: 0 }
+      { transform: "scaleX(1)", opacity: 0 },
     ],
-    { duration: ORIOR_BEAM_MS / 0.75, easing: "linear", fill: "forwards" }
+    { duration: ORIOR_BEAM_MS / 0.75, easing: "linear", fill: "forwards" },
   );
   const ink = getComputedStyle(line).color;
   let last = 0;
@@ -187,16 +224,24 @@ function oriorAssemble(name, pile) {
       [
         { transform: box.oriorHeap, opacity: 0.55, color: ink, textShadow: "0 0 0 rgba(111, 220, 180, 0)" },
         { color: "#6fdcb4", textShadow: "0 0 0.6em rgba(111, 220, 180, 0.8)", opacity: 1, offset: 0.2 },
-        { transform: "translate(0, 0) rotate(0deg)", opacity: 1, color: ink, textShadow: "0 0 0 rgba(111, 220, 180, 0)" }
+        {
+          transform: "translate(0, 0) rotate(0deg)",
+          opacity: 1,
+          color: ink,
+          textShadow: "0 0 0 rgba(111, 220, 180, 0)",
+        },
       ],
-      { duration: ORIOR_PART_MS, delay, easing: "cubic-bezier(0.2, 1.3, 0.4, 1)", fill: "both" }
+      { duration: ORIOR_PART_MS, delay, easing: "cubic-bezier(0.2, 1.3, 0.4, 1)", fill: "both" },
     );
   }
-  window.setTimeout(() => {
-    line.textContent = text;
-    line.removeAttribute("aria-label");
-    beam.remove();
-  }, Math.max(last + ORIOR_PART_MS, ORIOR_BEAM_MS / 0.75) + 50);
+  window.setTimeout(
+    () => {
+      line.textContent = text;
+      line.removeAttribute("aria-label");
+      beam.remove();
+    },
+    Math.max(last + ORIOR_PART_MS, ORIOR_BEAM_MS / 0.75) + 50,
+  );
 }
 
 // The lattice behind the hero: a square grid of points, each moved off its place by an amount that
@@ -218,7 +263,7 @@ function oriorShade(loose) {
   const low = Math.min(Math.floor(along), ORIOR_LATTICE_STOPS.length - 2);
   const part = along - low;
   return ORIOR_LATTICE_STOPS[low].map((from, at) =>
-    Math.round(from + (ORIOR_LATTICE_STOPS[low + 1][at] - from) * part)
+    Math.round(from + (ORIOR_LATTICE_STOPS[low + 1][at] - from) * part),
   );
 }
 

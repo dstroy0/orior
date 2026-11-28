@@ -10,7 +10,9 @@
 EV.defaultView = () => {
   const view = {};
   for (const [name, rule] of Object.entries(EV.VIEW_SCHEME)) {
-    view[name] = Array.isArray(rule.fallback) ? rule.fallback.map((one) => (one && typeof one === "object" ? { ...one } : one)) : rule.fallback;
+    view[name] = Array.isArray(rule.fallback)
+      ? rule.fallback.map((one) => (one && typeof one === "object" ? { ...one } : one))
+      : rule.fallback;
   }
   return view;
 };
@@ -28,15 +30,27 @@ EV.errorValue = (rule, value) => {
     return rule.words.includes(value) ? null : `one of ${rule.words.join(", ")}`;
   }
   if (rule.type === "words") {
-    return Array.isArray(value) && value.every((one) => rule.words.includes(one)) ? null : `a list of ${rule.words.join(", ")}`;
+    return Array.isArray(value) && value.every((one) => rule.words.includes(one))
+      ? null
+      : `a list of ${rule.words.join(", ")}`;
   }
   if (rule.type === "lights") {
-    const light = (one) => one && typeof one === "object" && Object.keys(one).every((key) => ["turn", "tilt", "strength"].includes(key))
-      && Number.isInteger(one.turn) && one.turn >= 0 && one.turn <= 359
-      && Number.isInteger(one.tilt) && one.tilt >= -89 && one.tilt <= 89
-      && Number.isInteger(one.strength) && one.strength >= 0 && one.strength <= 255;
+    const light = (one) =>
+      one &&
+      typeof one === "object" &&
+      Object.keys(one).every((key) => ["turn", "tilt", "strength"].includes(key)) &&
+      Number.isInteger(one.turn) &&
+      one.turn >= 0 &&
+      one.turn <= 359 &&
+      Number.isInteger(one.tilt) &&
+      one.tilt >= -89 &&
+      one.tilt <= 89 &&
+      Number.isInteger(one.strength) &&
+      one.strength >= 0 &&
+      one.strength <= 255;
     return Array.isArray(value) && value.length <= 4 && value.every(light)
-      ? null : "up to four lights, each turn 0 to 359, tilt -89 to 89 and strength 0 to 255, in degrees and 255ths";
+      ? null
+      : "up to four lights, each turn 0 to 359, tilt -89 to 89 and strength 0 to 255, in degrees and 255ths";
   }
   return Array.isArray(value) && value.every(integer) ? null : "a list of cell numbers";
 };

@@ -11,7 +11,10 @@ const REGIONS = ["EU", "US"];
 // Every connection, each with whether it is a server's: `cloud` false for SonarQube Server.
 function connections() {
   const retained = sonar.settings?.connectedMode?.connections ?? { sonarqube: [], sonarcloud: [] };
-  return [...(retained.sonarqube ?? []).map((one) => ({ ...one, cloud: false })), ...(retained.sonarcloud ?? []).map((one) => ({ ...one, cloud: true }))];
+  return [
+    ...(retained.sonarqube ?? []).map((one) => ({ ...one, cloud: false })),
+    ...(retained.sonarcloud ?? []).map((one) => ({ ...one, cloud: true })),
+  ];
 }
 
 // A connection by its id, null where none has it.
@@ -55,7 +58,9 @@ async function drawConnections() {
   const rows = connections()
     .map((one) => {
       const state = checkState(sonar.checks.get(one.connectionId));
-      const where = one.cloud ? `SonarQube Cloud ${escaped(one.region ?? "EU")}: ${escaped(one.organizationKey)}` : `SonarQube Server: ${escaped(one.serverUrl)}`;
+      const where = one.cloud
+        ? `SonarQube Cloud ${escaped(one.region ?? "EU")}: ${escaped(one.organizationKey)}`
+        : `SonarQube Server: ${escaped(one.serverUrl)}`;
       return `<tr><td>${escaped(connectionName(one))}<br><span class="quiet">${where}</span></td><td>${state}</td><td>${button("Edit", "connection-edit", one.connectionId)}${button("Check", "connection-check", one.connectionId)}${button("Remove", "connection-remove", one.connectionId)}</td></tr>`;
     })
     .join("");
@@ -101,7 +106,9 @@ function placeFields(cloud, one) {
     return `<label>Server URL<br><input name="serverUrl" value="${escaped(one?.serverUrl ?? "http://localhost:9000")}" size="50"></label>`;
   }
   const chosenRegion = one?.region ?? "EU";
-  const options = REGIONS.map((region) => "<option" + (chosenRegion === region ? " selected" : "") + ">" + region + "</option>").join("");
+  const options = REGIONS.map(
+    (region) => "<option" + (chosenRegion === region ? " selected" : "") + ">" + region + "</option>",
+  ).join("");
   return `<label>Organization key<br><input name="organizationKey" value="${escaped(one?.organizationKey ?? "")}" size="40"></label><label>Region<br><select name="region">${options}</select></label>${button("List My Organizations", "connection-organizations")}`;
 }
 
@@ -131,7 +138,12 @@ function connectionFromFields(fields) {
   const base = { connectionId: String(fields.connectionId ?? "").trim(), disableNotifications: !fields.notifications };
   if (cloud) {
     const organizationKey = String(fields.organizationKey ?? "").trim();
-    return { ...base, connectionId: base.connectionId || organizationKey, organizationKey, region: REGIONS.includes(fields.region) ? fields.region : "EU" };
+    return {
+      ...base,
+      connectionId: base.connectionId || organizationKey,
+      organizationKey,
+      region: REGIONS.includes(fields.region) ? fields.region : "EU",
+    };
   }
   const serverUrl = withoutTrailingSlashes(String(fields.serverUrl ?? "").trim());
   return { ...base, connectionId: base.connectionId || serverUrl, serverUrl };
@@ -144,16 +156,24 @@ async function connectionSaved(one, token, previous) {
     return "The server did not start";
   }
   const cloud = one.organizationKey !== undefined;
-  const params = cloud ? { token, organization: one.organizationKey, region: one.region } : { token, serverUrl: one.serverUrl };
-  const check = await orior.server.request("sonarlint/checkConnection", params).catch((error) => ({ success: false, reason: error.message }));
+  const params = cloud
+    ? { token, organization: one.organizationKey, region: one.region }
+    : { token, serverUrl: one.serverUrl };
+  const check = await orior.server
+    .request("sonarlint/checkConnection", params)
+    .catch((error) => ({ success: false, reason: error.message }));
   if (!check?.success) {
     return check?.reason ?? "The connection could not be checked";
   }
   await orior.secrets.write(tokenKey(one), token);
   await settingsChanged((settings) => {
     const retained = settings.connectedMode.connections;
-    retained.sonarqube = (retained.sonarqube ?? []).filter((other) => other.connectionId !== previous && other.connectionId !== one.connectionId);
-    retained.sonarcloud = (retained.sonarcloud ?? []).filter((other) => other.connectionId !== previous && other.connectionId !== one.connectionId);
+    retained.sonarqube = (retained.sonarqube ?? []).filter(
+      (other) => other.connectionId !== previous && other.connectionId !== one.connectionId,
+    );
+    retained.sonarcloud = (retained.sonarcloud ?? []).filter(
+      (other) => other.connectionId !== previous && other.connectionId !== one.connectionId,
+    );
     (cloud ? retained.sonarcloud : retained.sonarqube).push(one);
   });
   await orior.server.notify("sonarlint/onTokenUpdate", { connectionId: one.connectionId, token });
@@ -172,7 +192,12 @@ onPressed("connection-save", async (value, fields) => {
   const one = connectionFromFields(fields);
   const token = String(fields.token ?? "");
   if (!(one.serverUrl || one.organizationKey) || !token) {
-    await drawConnection(Boolean(fields.cloud), fields.previous || null, "A connection needs its address or organization, and a token", fields);
+    await drawConnection(
+      Boolean(fields.cloud),
+      fields.previous || null,
+      "A connection needs its address or organization, and a token",
+      fields,
+    );
     return;
   }
   const failed = await connectionSaved(one, token, fields.previous || null);
@@ -207,14 +232,28 @@ onPressed("connection-token", async (value, fields) => {
 
 onPressed("connection-organizations", async (value, fields) => {
   const token = String(fields.token ?? "");
-  const found = token ? await orior.server.request("sonarlint/listUserOrganizations", { token, region: fields.region ?? "EU" }).catch(() => []) : [];
-  const rows = (found ?? []).map((one) => `<li><code>${escaped(one.key)}</code> ${escaped(one.name)} <span class="quiet">${escaped(one.description ?? "")}</span></li>`).join("");
-  await displayed("ask", rows ? `<h2>Your organizations</h2><ul>${rows}</ul>` : "<p>No organizations were found for this token.</p>");
+  const found = token
+    ? await orior.server
+        .request("sonarlint/listUserOrganizations", { token, region: fields.region ?? "EU" })
+        .catch(() => [])
+    : [];
+  const rows = (found ?? [])
+    .map(
+      (one) =>
+        `<li><code>${escaped(one.key)}</code> ${escaped(one.name)} <span class="quiet">${escaped(one.description ?? "")}</span></li>`,
+    )
+    .join("");
+  await displayed(
+    "ask",
+    rows ? `<h2>Your organizations</h2><ul>${rows}</ul>` : "<p>No organizations were found for this token.</p>",
+  );
 });
 
 onPressed("connection-check", async (id) => {
   if (await started()) {
-    const check = await orior.server.request("sonarlint/checkConnection", { connectionId: id }).catch((error) => ({ connectionId: id, success: false, reason: error.message }));
+    const check = await orior.server
+      .request("sonarlint/checkConnection", { connectionId: id })
+      .catch((error) => ({ connectionId: id, success: false, reason: error.message }));
     sonar.checks.set(id, check ?? { connectionId: id, success: false });
   }
   await drawConnections();
@@ -262,24 +301,41 @@ orior.server.on("sonarlint/openConnectionSettings", (cloud) => drawConnection(Bo
 
 // A connection the server asks to be made, as SonarQube opens an issue in the editor: made where the
 // reader trusts it, its id the answer.
-orior.server.on("sonarlint/assistCreatingConnection", async ({ isSonarCloud, serverUrlOrOrganisationKey, token, region }) => {
-  const type = isSonarCloud ? "SonarQube Cloud organization" : "SonarQube Server instance";
-  const warning = isSonarCloud ? "" : " Letting SonarQube for IDE connect to an untrusted SonarQube Server instance is potentially dangerous. If you don't trust this server, we recommend canceling this action and manually setting up Connected Mode.";
-  const answer = await chosen(`Do you trust this ${type}? Ensure that the requesting ${isSonarCloud ? "organization" : "server URL"} '${serverUrlOrOrganisationKey}' matches your ${type}.${warning}`, [`Connect to this ${type}`]);
-  if (answer !== 0) {
-    throw new Error("Automatic Connection setup was cancelled by the user");
-  }
-  const one = isSonarCloud
-    ? { connectionId: serverUrlOrOrganisationKey, disableNotifications: false, organizationKey: serverUrlOrOrganisationKey, region: REGIONS[region] ?? region ?? "EU" }
-    : { connectionId: serverUrlOrOrganisationKey, disableNotifications: false, serverUrl: serverUrlOrOrganisationKey };
-  const retained = token || (await orior.secrets.read(tokenKey(one)).catch(() => null));
-  if (!retained) {
-    await drawConnection(isSonarCloud, null, "Enter a token for this connection");
-    throw new Error("Automatic Connection setup cancelled; User will manually enter token");
-  }
-  const failed = await connectionSaved(one, retained, null);
-  if (failed) {
-    throw new Error(failed);
-  }
-  return { newConnectionId: one.connectionId };
-});
+orior.server.on(
+  "sonarlint/assistCreatingConnection",
+  async ({ isSonarCloud, serverUrlOrOrganisationKey, token, region }) => {
+    const type = isSonarCloud ? "SonarQube Cloud organization" : "SonarQube Server instance";
+    const warning = isSonarCloud
+      ? ""
+      : " Letting SonarQube for IDE connect to an untrusted SonarQube Server instance is potentially dangerous. If you don't trust this server, we recommend canceling this action and manually setting up Connected Mode.";
+    const answer = await chosen(
+      `Do you trust this ${type}? Ensure that the requesting ${isSonarCloud ? "organization" : "server URL"} '${serverUrlOrOrganisationKey}' matches your ${type}.${warning}`,
+      [`Connect to this ${type}`],
+    );
+    if (answer !== 0) {
+      throw new Error("Automatic Connection setup was cancelled by the user");
+    }
+    const one = isSonarCloud
+      ? {
+          connectionId: serverUrlOrOrganisationKey,
+          disableNotifications: false,
+          organizationKey: serverUrlOrOrganisationKey,
+          region: REGIONS[region] ?? region ?? "EU",
+        }
+      : {
+          connectionId: serverUrlOrOrganisationKey,
+          disableNotifications: false,
+          serverUrl: serverUrlOrOrganisationKey,
+        };
+    const retained = token || (await orior.secrets.read(tokenKey(one)).catch(() => null));
+    if (!retained) {
+      await drawConnection(isSonarCloud, null, "Enter a token for this connection");
+      throw new Error("Automatic Connection setup cancelled; User will manually enter token");
+    }
+    const failed = await connectionSaved(one, retained, null);
+    if (failed) {
+      throw new Error(failed);
+    }
+    return { newConnectionId: one.connectionId };
+  },
+);

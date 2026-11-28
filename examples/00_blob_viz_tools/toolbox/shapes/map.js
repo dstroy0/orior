@@ -18,11 +18,16 @@ EV.MAP_SIZE = 512;
 // This many steps lands within a voxel or two of every layer without reading the whole diagonal.
 EV.MAP_STEPS = 256;
 
-EV.SLICE_COMPOSITE = EV.PRELUDE + EV.RENDER_BINDINGS + `
+EV.SLICE_COMPOSITE =
+  EV.PRELUDE +
+  EV.RENDER_BINDINGS +
+  `
 @group(0) @binding(4) var ids: texture_2d<u32>;
 @group(0) @binding(5) var raw: texture_3d<u32>;
 @group(0) @binding(7) var painted: texture_2d<f32>;
-` + EV.RENDER_COMMON + `
+` +
+  EV.RENDER_COMMON +
+  `
 @vertex
 fn slice_cover(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4<f32> {
   let corner = vec2<i32>(i32(vertex & 1u) * 4 - 1, i32((vertex >> 1u) & 1u) * 4 - 1);

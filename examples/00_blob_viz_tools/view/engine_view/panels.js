@@ -52,16 +52,18 @@ EV.centroidText = (object, cell, places) => {
 };
 
 EV.table = (element, rows) => {
-  element.replaceChildren(...rows.map(([name, value, type]) => {
-    const row = document.createElement("tr");
-    const left = document.createElement("td");
-    const right = document.createElement("td");
-    left.textContent = name;
-    right.className = "num" + (type ? ` ${type}` : "");
-    right.textContent = value;
-    row.append(left, right);
-    return row;
-  }));
+  element.replaceChildren(
+    ...rows.map(([name, value, type]) => {
+      const row = document.createElement("tr");
+      const left = document.createElement("td");
+      const right = document.createElement("td");
+      left.textContent = name;
+      right.className = "num" + (type ? ` ${type}` : "");
+      right.textContent = value;
+      row.append(left, right);
+      return row;
+    }),
+  );
 };
 
 EV.human = () => document.documentElement.dataset.face === "human";
@@ -128,25 +130,39 @@ EV.paintDims = (app) => {
     const parents = EV.parentsOf(object, cell);
     const children = EV.childrenOf(object, cell);
     const frame = object.cellFrame[cell];
-    EV.table(EV.$("dimTable"), human ? [
-      ["cell", `#${cell}`],
-      ["frame", `${frame + 1}`],
-      ["volume, voxels", EV.grouped(size)],
-      ["center z, y, x", EV.centroidText(object, cell, 1)],
-      ["came from", parents.length ? parents.map((one) => `#${one}`).join(", ") : "no earlier cell"],
-      ["becomes", children.length ? children.map((one) => `#${one}`).join(", ") : "no later cell"],
-      ["lineage starts at", `#${object.root[cell]}`],
-    ] : [
-      ["cell / frame", `${cell} / ${frame}`],
-      ["n", size],
-      ["sum z, y, x", `${object.cells[4 * cell + 1]}, ${object.cells[4 * cell + 2]}, ${object.cells[4 * cell + 3]}`],
-      ["centroid", EV.centroidText(object, cell, 3)],
-      ["doubled center", `${object.center[3 * cell]}, ${object.center[3 * cell + 1]}, ${object.center[3 * cell + 2]}`],
-      ["step to children", `${object.motion[8 * cell]}, ${object.motion[8 * cell + 1]}, ${object.motion[8 * cell + 2]}`],
-      ["parents", parents.join(", ") || "none"],
-      ["children", children.join(", ") || "none"],
-      ["root", object.root[cell]],
-    ]);
+    EV.table(
+      EV.$("dimTable"),
+      human
+        ? [
+            ["cell", `#${cell}`],
+            ["frame", `${frame + 1}`],
+            ["volume, voxels", EV.grouped(size)],
+            ["center z, y, x", EV.centroidText(object, cell, 1)],
+            ["came from", parents.length ? parents.map((one) => `#${one}`).join(", ") : "no earlier cell"],
+            ["becomes", children.length ? children.map((one) => `#${one}`).join(", ") : "no later cell"],
+            ["lineage starts at", `#${object.root[cell]}`],
+          ]
+        : [
+            ["cell / frame", `${cell} / ${frame}`],
+            ["n", size],
+            [
+              "sum z, y, x",
+              `${object.cells[4 * cell + 1]}, ${object.cells[4 * cell + 2]}, ${object.cells[4 * cell + 3]}`,
+            ],
+            ["centroid", EV.centroidText(object, cell, 3)],
+            [
+              "doubled center",
+              `${object.center[3 * cell]}, ${object.center[3 * cell + 1]}, ${object.center[3 * cell + 2]}`,
+            ],
+            [
+              "step to children",
+              `${object.motion[8 * cell]}, ${object.motion[8 * cell + 1]}, ${object.motion[8 * cell + 2]}`,
+            ],
+            ["parents", parents.join(", ") || "none"],
+            ["children", children.join(", ") || "none"],
+            ["root", object.root[cell]],
+          ],
+    );
   }
   // Volumes of the frame's cells by power of two: bin b holds sizes from 2^b to 2^(b+1) - 1.
   const table = object.frames;
@@ -193,17 +209,22 @@ EV.paintLineage = (app) => {
     byFrame.set(frame, [...(byFrame.get(frame) || []), one]);
   }
   const displayedPerFrame = 12;
-  const rows = [...byFrame.entries()].sort((left, right) => left[0] - right[0]).map(([frame, members]) => {
-    const more = members.length - displayedPerFrame;
-    const words = members.slice(0, displayedPerFrame).map((one) => {
-      const children = object.forward.start[one + 1] - object.forward.start[one];
-      const onward = object.frames[10 * frame + 8] > 0;
-      const mark = children >= 2 ? (human ? " divides" : " /2+") : onward && children === 0 ? (human ? " ends" : " end") : "";
-      return human ? `#${one} (${EV.grouped(object.cells[4 * one])})${mark}` : `${one}:${object.cells[4 * one]}${mark}`;
+  const rows = [...byFrame.entries()]
+    .sort((left, right) => left[0] - right[0])
+    .map(([frame, members]) => {
+      const more = members.length - displayedPerFrame;
+      const words = members.slice(0, displayedPerFrame).map((one) => {
+        const children = object.forward.start[one + 1] - object.forward.start[one];
+        const onward = object.frames[10 * frame + 8] > 0;
+        const mark =
+          children >= 2 ? (human ? " divides" : " /2+") : onward && children === 0 ? (human ? " ends" : " end") : "";
+        return human
+          ? `#${one} (${EV.grouped(object.cells[4 * one])})${mark}`
+          : `${one}:${object.cells[4 * one]}${mark}`;
+      });
+      const rest = more > 0 ? (human ? `, and ${more} more` : `, +${more}`) : "";
+      return [human ? `frame ${frame + 1}` : `f${frame}`, words.join(", ") + rest];
     });
-    const rest = more > 0 ? (human ? `, and ${more} more` : `, +${more}`) : "";
-    return [human ? `frame ${frame + 1}` : `f${frame}`, words.join(", ") + rest];
-  });
   EV.table(EV.$("lineageTable"), rows);
   note.textContent = human
     ? `${family.length} cells in this lineage across ${byFrame.size} frames. Numbers in brackets are volumes in voxels.`
@@ -212,7 +233,8 @@ EV.paintLineage = (app) => {
 
 EV.paintLegend = (app) => {
   const human = EV.human();
-  const swatch = (color, text) => `<div class="row"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${color}"></span><span>${text}</span></div>`;
+  const swatch = (color, text) =>
+    `<div class="row"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${color}"></span><span>${text}</span></div>`;
   const palette = {
     lineage: "Each lineage has its own color, retained from frame to frame.",
     okabe_ito: "Each lineage has one of eight colors chosen to stay distinct under color blindness.",
@@ -225,9 +247,11 @@ EV.paintLegend = (app) => {
     swatch("#E69F00", human ? "the right cell, among several the tracker retained" : "edge status 1 branched"),
     swatch("#D55E00", human ? "answer key link the tracker got wrong" : "edge status 2 wrong"),
     swatch("#CC79A7", human ? "answer key link the tracker did not make" : "edge status 3 no link"),
-    `<p class="note">${human
-      ? "Between frames each cell slides toward what it becomes while the next frame fades in. A cell that divides slides toward the middle of its two daughters."
-      : "transition: runs of frame t move by the step to their children's joint centroid and dissolve by a run hash against the eased progress; frame t+1 enters the same way from its parents"}</p>`,
+    `<p class="note">${
+      human
+        ? "Between frames each cell slides toward what it becomes while the next frame fades in. A cell that divides slides toward the middle of its two daughters."
+        : "transition: runs of frame t move by the step to their children's joint centroid and dissolve by a run hash against the eased progress; frame t+1 enters the same way from its parents"
+    }</p>`,
   ].join("");
 };
 
@@ -238,31 +262,47 @@ EV.paintReview = (app) => {
   EV.$("reviewNote").textContent = human
     ? "Links the answer key marks wrong or missing, then the max linked and the largest cells, which can be several cells counted as one. Click an item to go to it."
     : "status 2 and 3 edges, then top 12 by degree and by n";
-  list.replaceChildren(...object.review.slice(0, 80).map((item) => {
-    const entry = document.createElement("li");
-    const cells = item.cells.map((one) => `#${one}`).join(" to ");
-    entry.textContent = item.text || (item.type === "max linked"
-      ? `${cells}, ${item.degree} links, frame ${item.frame + (human ? 1 : 0)}`
-      : item.type === "largest"
-        ? `${cells}, ${EV.grouped(item.voxels)} voxels, frame ${item.frame + (human ? 1 : 0)}`
-        : `${item.type}: ${cells}, frame ${item.frame + (human ? 1 : 0)}`);
-    entry.className = item.type === "wrong" || item.type === "no link" || item.type === "control" ? "bad" : "";
-    entry.addEventListener("click", () => {
-      EV.goTo(app, item.frame);
-      EV.choose(app, item.cells, "set");
-    });
-    return entry;
-  }));
+  list.replaceChildren(
+    ...object.review.slice(0, 80).map((item) => {
+      const entry = document.createElement("li");
+      const cells = item.cells.map((one) => `#${one}`).join(" to ");
+      entry.textContent =
+        item.text ||
+        (item.type === "max linked"
+          ? `${cells}, ${item.degree} links, frame ${item.frame + (human ? 1 : 0)}`
+          : item.type === "largest"
+            ? `${cells}, ${EV.grouped(item.voxels)} voxels, frame ${item.frame + (human ? 1 : 0)}`
+            : `${item.type}: ${cells}, frame ${item.frame + (human ? 1 : 0)}`);
+      entry.className = item.type === "wrong" || item.type === "no link" || item.type === "control" ? "bad" : "";
+      entry.addEventListener("click", () => {
+        EV.goTo(app, item.frame);
+        EV.choose(app, item.cells, "set");
+      });
+      return entry;
+    }),
+  );
 };
 
 EV.stateJson = (app) => {
   const object = app.object;
   return {
-    sample: app.sample, frame: app.frame, progress: app.progress, playing: app.playing,
-    chosen: [...app.chosen], hover: app.hover ? app.hover - 1 : null, drawn: app.drawn,
+    sample: app.sample,
+    frame: app.frame,
+    progress: app.progress,
+    playing: app.playing,
+    chosen: [...app.chosen],
+    hover: app.hover ? app.hover - 1 : null,
+    drawn: app.drawn,
     view: app.view,
     header: object ? object.header : null,
-    timings: object ? { compile_ms: app.gpu.compileMs, stream_ms: object.streamMs, resolve_ms: app.resolveMs, compact_ms: app.compactMs } : null,
+    timings: object
+      ? {
+          compile_ms: app.gpu.compileMs,
+          stream_ms: object.streamMs,
+          resolve_ms: app.resolveMs,
+          compact_ms: app.compactMs,
+        }
+      : null,
   };
 };
 
@@ -272,11 +312,12 @@ EV.paintMachine = (app) => {
   EV.$("engine-state").textContent = text;
 };
 
-EV.helpText = () => EV.human()
-  ? `<b>Reading the view</b><p class="note">Each colored shape is one cell as the tracker found it, built from the microscope's voxels. Press play or the arrow keys to move through time; cells slide to where they go next. The square at the lower right is one slice through the volume, like a single microscope image, with each cell outlined.</p>
+EV.helpText = () =>
+  EV.human()
+    ? `<b>Reading the view</b><p class="note">Each colored shape is one cell as the tracker found it, built from the microscope's voxels. Press play or the arrow keys to move through time; cells slide to where they go next. The square at the lower right is one slice through the volume, like a single microscope image, with each cell outlined.</p>
      <p class="note">Drag with either mouse button to move the camera around the volume, scroll to zoom, hold Shift and drag (or drag with the middle button) to slide the picture. Click a cell to choose it; Shift-click adds more. Press L to choose its whole lineage.</p>
      <p class="note">Keys: arrows frame, Space play, [ ] slice depth, R quarter turn, 0 fit, L lineage, W answer-key problems, F only chosen, B smooth, voxels or centroids, C colors, M machine face, Esc clear.</p>`
-  : `<b>engine view, machine face</b><p class="note">window.engineView: state(), cfg(), apply(view or .cfg text), load(sample), open(file), frame(n), play(on), choose(cells, mode), cells(frame), cell(id), lineage(id), review(), pick(x, y), snapshot(), csv(), sections(). The page's state is also JSON in script#engine-state and window.__loopHealth reports the frame loop.</p>
+    : `<b>engine view, machine face</b><p class="note">window.engineView: state(), cfg(), apply(view or .cfg text), load(sample), open(file), frame(n), play(on), choose(cells, mode), cells(frame), cell(id), lineage(id), review(), pick(x, y), snapshot(), csv(), sections(). The page's state is also JSON in script#engine-state and window.__loopHealth reports the frame loop.</p>
      <p class="note">keys: arrows frame, shift+arrows ghosts, space play, [ ] slice z, r turn 90, t tilt, 0 fit, + - zoom, l lineage, w failing, f only chosen, k links, e edges, b body, c palette, g glow, m human face, s snapshot, esc clear</p>`;
 
 EV.paintPanels = (app) => {
@@ -312,18 +353,24 @@ EV.paintTags = (app) => {
     return;
   }
   app.pins = app.pins || new Map();
-  const displayed = [...app.chosen].filter((cell) => {
-    const frame = object.cellFrame[cell];
-    return frame === app.frame || (frame === app.frame + 1 && app.progress >= 2048);
-  }).slice(0, 24);
+  const displayed = [...app.chosen]
+    .filter((cell) => {
+      const frame = object.cellFrame[cell];
+      return frame === app.frame || (frame === app.frame + 1 && app.progress >= 2048);
+    })
+    .slice(0, 24);
   const human = EV.human();
-  const targets = displayed.map((cell) => ({ cell, at: EV.screenOf(app, cell) })).sort((left, right) => left.at[0] - right.at[0]);
+  const targets = displayed
+    .map((cell) => ({ cell, at: EV.screenOf(app, cell) }))
+    .sort((left, right) => left.at[0] - right.at[0]);
   const panel = EV.$("panel").getBoundingClientRect();
   let x = Math.max(panel.right + 12, 12);
   const width = window.innerWidth;
   let y = 64;
   for (const target of targets) {
-    const text = human ? `#${target.cell} · ${EV.grouped(object.cells[4 * target.cell])} voxels` : `${target.cell} n=${object.cells[4 * target.cell]}`;
+    const text = human
+      ? `#${target.cell} · ${EV.grouped(object.cells[4 * target.cell])} voxels`
+      : `${target.cell} n=${object.cells[4 * target.cell]}`;
     target.text = text;
     const guess = text.length * 7 + 14;
     if (app.view.ride) {
@@ -349,45 +396,51 @@ EV.paintTags = (app) => {
       }
     }
   }
-  tags.replaceChildren(...targets.map((target) => {
-    const tag = document.createElement("div");
-    tag.className = "tag";
-    tag.textContent = target.text;
-    tag.style.left = `${target.place[0]}px`;
-    tag.style.top = `${target.place[1]}px`;
-    tag.addEventListener("pointerdown", (event) => {
-      event.stopPropagation();
-      tag.setPointerCapture(event.pointerId);
-      const start = [event.clientX - target.place[0], event.clientY - target.place[1]];
-      tag.onpointermove = (move) => {
-        app.pins.set(target.cell, [move.clientX - start[0], move.clientY - start[1]]);
+  tags.replaceChildren(
+    ...targets.map((target) => {
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.textContent = target.text;
+      tag.style.left = `${target.place[0]}px`;
+      tag.style.top = `${target.place[1]}px`;
+      tag.addEventListener("pointerdown", (event) => {
+        event.stopPropagation();
+        tag.setPointerCapture(event.pointerId);
+        const start = [event.clientX - target.place[0], event.clientY - target.place[1]];
+        tag.onpointermove = (move) => {
+          app.pins.set(target.cell, [move.clientX - start[0], move.clientY - start[1]]);
+          EV.paintTags(app);
+        };
+        tag.onpointerup = () => {
+          tag.onpointermove = null;
+        };
+      });
+      tag.addEventListener("dblclick", () => {
+        app.pins.delete(target.cell);
         EV.paintTags(app);
-      };
-      tag.onpointerup = () => { tag.onpointermove = null; };
-    });
-    tag.addEventListener("dblclick", () => {
-      app.pins.delete(target.cell);
-      EV.paintTags(app);
-    });
-    return tag;
-  }));
+      });
+      return tag;
+    }),
+  );
   const svg = "http://www.w3.org/2000/svg";
-  leads.replaceChildren(...targets.flatMap((target) => {
-    const line = document.createElementNS(svg, "line");
-    line.setAttribute("x1", target.place[0] + 10);
-    line.setAttribute("y1", target.place[1] + 20);
-    line.setAttribute("x2", target.at[0]);
-    line.setAttribute("y2", target.at[1]);
-    line.setAttribute("stroke", "#56b4e9");
-    line.setAttribute("stroke-width", "1.2");
-    const ring = document.createElementNS(svg, "circle");
-    ring.setAttribute("cx", target.at[0]);
-    ring.setAttribute("cy", target.at[1]);
-    ring.setAttribute("r", "6");
-    ring.setAttribute("fill", "none");
-    ring.setAttribute("stroke", "#56b4e9");
-    return [line, ring];
-  }));
+  leads.replaceChildren(
+    ...targets.flatMap((target) => {
+      const line = document.createElementNS(svg, "line");
+      line.setAttribute("x1", target.place[0] + 10);
+      line.setAttribute("y1", target.place[1] + 20);
+      line.setAttribute("x2", target.at[0]);
+      line.setAttribute("y2", target.at[1]);
+      line.setAttribute("stroke", "#56b4e9");
+      line.setAttribute("stroke-width", "1.2");
+      const ring = document.createElementNS(svg, "circle");
+      ring.setAttribute("cx", target.at[0]);
+      ring.setAttribute("cy", target.at[1]);
+      ring.setAttribute("r", "6");
+      ring.setAttribute("fill", "none");
+      ring.setAttribute("stroke", "#56b4e9");
+      return [line, ring];
+    }),
+  );
 };
 
 EV.paintLines = (app) => {
@@ -395,12 +448,18 @@ EV.paintLines = (app) => {
   const human = EV.human();
   const sliceZ = app.view.slice_z < 0 ? header.depth >> 1 : Math.min(app.view.slice_z, header.depth - 1);
   EV.$("where").textContent = human
-    ? `frame ${app.frame + 1} of ${header.frames}`
-      + (app.view.slice ? (app.view.map === "projection" ? " · map: the whole volume from above" : ` · map: layer ${sliceZ + 1} of ${header.depth}`) : "")
-      + ` · ${app.chosen.size} chosen` + (app.view.vsync ? "" : ` · ${app.fps || 0} frames/s`)
+    ? `frame ${app.frame + 1} of ${header.frames}` +
+      (app.view.slice
+        ? app.view.map === "projection"
+          ? " · map: the whole volume from above"
+          : ` · map: layer ${sliceZ + 1} of ${header.depth}`
+        : "") +
+      ` · ${app.chosen.size} chosen` +
+      (app.view.vsync ? "" : ` · ${app.fps || 0} frames/s`)
     : `F=${app.frame} p=${app.progress} turn=${app.live.turn >> 4} tilt=${app.live.tilt >> 4} zoom=${app.live.zoom} spread=${app.live.spread} z=${sliceZ} drawn=${app.drawn}`;
   const work = app.workMs.length ? app.workMs.reduce((sum, one) => sum + one, 0) / app.workMs.length : 0;
-  EV.$("rate").textContent = `work ${work.toFixed(1)} ms mean of ${app.workMs.length} · compact ${app.compactMs} ms · resolve ${app.resolveMs.join("/")} ms\nstream ${app.object.streamMs} ms · compile ${app.gpu.compileMs} ms · drawn ${EV.grouped(app.drawn)} · ${app.fps || 0} frames/s, vsync ${app.view.vsync ? "on" : "off"}`;
+  EV.$("rate").textContent =
+    `work ${work.toFixed(1)} ms mean of ${app.workMs.length} · compact ${app.compactMs} ms · resolve ${app.resolveMs.join("/")} ms\nstream ${app.object.streamMs} ms · compile ${app.gpu.compileMs} ms · drawn ${EV.grouped(app.drawn)} · ${app.fps || 0} frames/s, vsync ${app.view.vsync ? "on" : "off"}`;
   EV.$("transportOf").textContent = human ? `of ${header.frames}` : `of ${header.frames} (0-based)`;
   const frameBox = EV.$("frameBox");
   if (document.activeElement !== frameBox) {

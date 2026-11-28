@@ -19,7 +19,9 @@ pre[data-diff-type=noncompliant]{border-left:3px solid #c74e39}pre[data-diff-typ
 
 // A word as a capitalized label.
 function capitalized(word) {
-  const text = String(word ?? "").toLocaleLowerCase("en-us").replaceAll("_", " ");
+  const text = String(word ?? "")
+    .toLocaleLowerCase("en-us")
+    .replaceAll("_", " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -35,7 +37,9 @@ function taxonomy(rule) {
     );
     return `<div>${attribute}${each.join("")}</div>`;
   }
-  return details.type ? `<div><span class="capsule">${escaped(capitalized(details.type))} | ${escaped(capitalized(details.severity))}</span></div>` : "";
+  return details.type
+    ? `<div><span class="capsule">${escaped(capitalized(details.type))} | ${escaped(capitalized(details.severity))}</span></div>`
+    : "";
 }
 
 // A tab's contexts, each a choice, the default chosen first.
@@ -45,7 +49,8 @@ function contexts(tab, at) {
   const choices = tab.ruleDescriptionTabContextual
     .map((one, inner) => {
       const checked = String(one.contextKey) === chosenKey ? " checked" : "";
-      const heading = one.contextKey === "others" ? "" : "<h4>" + escaped(title) + " in " + escaped(one.displayName) + "</h4>";
+      const heading =
+        one.contextKey === "others" ? "" : "<h4>" + escaped(title) + " in " + escaped(one.displayName) + "</h4>";
       return `<input type="radio" name="contexts-${at}" id="context-${at}-${inner}"${checked}><label for="context-${at}-${inner}">${escaped(one.displayName)}</label><section>${heading}<div>${one.htmlContent}</div></section>`;
     })
     .join("");
@@ -61,7 +66,9 @@ function described(rule) {
   const choices = tabs
     .map((tab, at) => {
       const checked = at === 0 ? " checked" : "";
-      const body = tab.hasContextualInformation ? contexts(tab, at) : "<div>" + (tab.ruleDescriptionTabNonContextual?.htmlContent ?? "") + "</div>";
+      const body = tab.hasContextualInformation
+        ? contexts(tab, at)
+        : "<div>" + (tab.ruleDescriptionTabNonContextual?.htmlContent ?? "") + "</div>";
       return `<input type="radio" name="tabs" id="tab-${at}"${checked}><label for="tab-${at}">${escaped(tab.title)}</label><section>${body}</section>`;
     })
     .join("");
@@ -75,7 +82,10 @@ function parameters(rule) {
   }
   const set = sonar.settings?.rules?.[rule.key]?.parameters ?? {};
   const rows = rule.parameters
-    .map((one) => `<tr><td><code>${escaped(one.name)}</code><br><span class="quiet">${escaped(one.description)}</span></td><td>${escaped(set[one.name] ?? one.defaultValue ?? "")}${one.name in set ? "" : ' <span class="quiet">(default)</span>'}</td></tr>`)
+    .map(
+      (one) =>
+        `<tr><td><code>${escaped(one.name)}</code><br><span class="quiet">${escaped(one.description)}</span></td><td>${escaped(set[one.name] ?? one.defaultValue ?? "")}${one.name in set ? "" : ' <span class="quiet">(default)</span>'}</td></tr>`,
+    )
     .join("");
   return `<h2>Parameters</h2><p class="quiet">Following parameter values can be set in the rules of the SonarQube settings. In connected mode, server side configuration overrides local settings.</p><table>${rows}</table>`;
 }
@@ -85,9 +95,10 @@ async function drawRule(rule) {
   const taint = rule.isTaint
     ? '<p class="banner">This injection vulnerability was detected by the latest SonarQube (Server, Cloud) analysis. SonarQube for IDE fetches and reports it in your local code to help you investigate it and fix it, but cannot tell you whether you successfully fixed it. To verify your fix, please ensure the code containing your fix is analyzed by SonarQube (Server, Cloud).</p>'
     : "";
-  const hotspot = rule.isHotspot || /hotspot/i.test(rule.severityDetails?.type ?? rule.type ?? "")
-    ? '<p class="banner">A security hotspot highlights security-sensitive code that requires review: whether it is safe or must be fixed is for the reviewer to decide.</p>'
-    : "";
+  const hotspot =
+    rule.isHotspot || /hotspot/i.test(rule.severityDetails?.type ?? rule.type ?? "")
+      ? '<p class="banner">A security hotspot highlights security-sensitive code that requires review: whether it is safe or must be fixed is for the reviewer to decide.</p>'
+      : "";
   const level = ruleLevel(rule.key);
   await displayed(
     "rule",
@@ -130,7 +141,10 @@ function ruleDefault(key) {
 // A rule deactivated from an issue's action, and the reader offered to undo it.
 async function ruleDeactivated(key) {
   await ruleToggled(key, "off");
-  const answer = await chosen(`Sonar rule ${key} is now disabled in your local environment`, ["Undo", "Show All Rules"]);
+  const answer = await chosen(`Sonar rule ${key} is now disabled in your local environment`, [
+    "Undo",
+    "Show All Rules",
+  ]);
   if (answer === 0) {
     await ruleToggled(key, "on");
   } else if (answer === 1) {
@@ -152,7 +166,10 @@ async function drawRules(filter, key) {
     .map((language) => {
       const rows = sonar.rules[language]
         .map((rule) => ({ rule, on: (ruleLevel(rule.key) ?? (rule.activeByDefault ? "on" : "off")) === "on" }))
-        .filter(({ rule, on }) => (!wanted || rule.key.toUpperCase() === wanted) && (filter === null || (filter === "on") === on))
+        .filter(
+          ({ rule, on }) =>
+            (!wanted || rule.key.toUpperCase() === wanted) && (filter === null || (filter === "on") === on),
+        )
         .map(
           ({ rule, on }) =>
             `<tr><td>${linked(rule.key, "rule-describe", rule.key)}</td><td>${escaped(rule.name)}</td><td>${on ? "On" : "Off"}${ruleLevel(rule.key) ? "" : ' <span class="quiet">(default)</span>'}</td><td>${button(on ? "Deactivate" : "Activate", on ? "rule-off" : "rule-on", rule.key)}${ruleLevel(rule.key) ? button("Reset", "rule-reset", rule.key) : ""}</td></tr>`,
@@ -160,7 +177,11 @@ async function drawRules(filter, key) {
       return rows.length ? `<h2>${escaped(language)}</h2><table>${rows.join("")}</table>` : "";
     })
     .join("");
-  const filters = [button("All", "rules-filter", ""), button("Active", "rules-filter", "on"), button("Inactive", "rules-filter", "off")].join("");
+  const filters = [
+    button("All", "rules-filter", ""),
+    button("Active", "rules-filter", "on"),
+    button("Inactive", "rules-filter", "off"),
+  ].join("");
   await displayed(
     "rules",
     `<h1>Rules</h1><form class="row">${filters}<input name="key" placeholder="Rule key, as python:S1481" value="${escaped(key ?? "")}">${button("Find", "rules-find")}</form>${sections || '<p class="quiet">No rule matches.</p>'}`,
@@ -192,5 +213,7 @@ onPressed("rule-reset", async (key) => {
 
 // A rule of the list described: as its description is asked of the server through its command.
 onPressed("rule-describe", async (key) => {
-  await orior.server.request("workspace/executeCommand", { command: "SonarLint.OpenStandaloneRuleDesc", arguments: [key] }).catch((error) => logged(error.message));
+  await orior.server
+    .request("workspace/executeCommand", { command: "SonarLint.OpenStandaloneRuleDesc", arguments: [key] })
+    .catch((error) => logged(error.message));
 });

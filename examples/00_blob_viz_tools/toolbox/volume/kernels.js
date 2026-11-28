@@ -8,25 +8,132 @@
 EV.LAYOUT_WORDS = 88;
 
 EV.LAYOUT = [
-  "frames_at", "leaves_at", "cells_at", "runs_at", "links_at", "edges_at", "depth", "height",
-  "width", "plane", "frame_total", "leaf_total", "leaf_first", "leaf_span", "pow2", "only_chosen",
-  "run_first", "run_past", "run_total", "cell_total", "yaw_cos", "yaw_sin", "pitch_cos", "pitch_sin",
-  "zoom", "pan_x", "pan_y", "half_w", "half_h", "spread", "frame_now", "progress",
-  "z_scale", "min_voxels", "shade_on", "light_x", "light_y", "light_z", "chosen_weight", "glow",
-  "status_mask", "palette", "ghost_frames", "ghost_fade", "slice_z", "slice_on", "window_low", "window_high",
-  "hover_cell", "body", "slice_x0", "slice_y0", "slice_scale", "raw_on", "link_frames", "soft_radius",
-  "soft_alpha", "wall_inset", "wall_tone", "wall_alpha", "wall_on", "slice_w", "slice_h", "slice_follow",
-  "map_projection", "light_count", "body_alpha", "map_reach",
-  "light0_x", "light0_y", "light0_z", "light0_strength", "light1_x", "light1_y", "light1_z", "light1_strength",
-  "light2_x", "light2_y", "light2_z", "light2_strength", "light3_x", "light3_y", "light3_z", "light3_strength",
-  "typical_voxels", "slide", "spare86", "spare87",
+  "frames_at",
+  "leaves_at",
+  "cells_at",
+  "runs_at",
+  "links_at",
+  "edges_at",
+  "depth",
+  "height",
+  "width",
+  "plane",
+  "frame_total",
+  "leaf_total",
+  "leaf_first",
+  "leaf_span",
+  "pow2",
+  "only_chosen",
+  "run_first",
+  "run_past",
+  "run_total",
+  "cell_total",
+  "yaw_cos",
+  "yaw_sin",
+  "pitch_cos",
+  "pitch_sin",
+  "zoom",
+  "pan_x",
+  "pan_y",
+  "half_w",
+  "half_h",
+  "spread",
+  "frame_now",
+  "progress",
+  "z_scale",
+  "min_voxels",
+  "shade_on",
+  "light_x",
+  "light_y",
+  "light_z",
+  "chosen_weight",
+  "glow",
+  "status_mask",
+  "palette",
+  "ghost_frames",
+  "ghost_fade",
+  "slice_z",
+  "slice_on",
+  "window_low",
+  "window_high",
+  "hover_cell",
+  "body",
+  "slice_x0",
+  "slice_y0",
+  "slice_scale",
+  "raw_on",
+  "link_frames",
+  "soft_radius",
+  "soft_alpha",
+  "wall_inset",
+  "wall_tone",
+  "wall_alpha",
+  "wall_on",
+  "slice_w",
+  "slice_h",
+  "slice_follow",
+  "map_projection",
+  "light_count",
+  "body_alpha",
+  "map_reach",
+  "light0_x",
+  "light0_y",
+  "light0_z",
+  "light0_strength",
+  "light1_x",
+  "light1_y",
+  "light1_z",
+  "light1_strength",
+  "light2_x",
+  "light2_y",
+  "light2_z",
+  "light2_strength",
+  "light3_x",
+  "light3_y",
+  "light3_z",
+  "light3_strength",
+  "typical_voxels",
+  "slide",
+  "spare86",
+  "spare87",
 ];
 
 // Fields read as signed integers. Each other field reads as unsigned.
-EV.SIGNED = new Set(["yaw_cos", "yaw_sin", "pitch_cos", "pitch_sin", "zoom", "pan_x", "pan_y", "half_w", "half_h",
-  "spread", "z_scale", "light_x", "light_y", "light_z", "slice_x0", "slice_y0", "slice_scale", "soft_radius", "slice_w", "slice_h",
-  "light0_x", "light0_y", "light0_z", "light1_x", "light1_y", "light1_z", "light2_x", "light2_y", "light2_z",
-  "light3_x", "light3_y", "light3_z", "map_reach"]);
+EV.SIGNED = new Set([
+  "yaw_cos",
+  "yaw_sin",
+  "pitch_cos",
+  "pitch_sin",
+  "zoom",
+  "pan_x",
+  "pan_y",
+  "half_w",
+  "half_h",
+  "spread",
+  "z_scale",
+  "light_x",
+  "light_y",
+  "light_z",
+  "slice_x0",
+  "slice_y0",
+  "slice_scale",
+  "soft_radius",
+  "slice_w",
+  "slice_h",
+  "light0_x",
+  "light0_y",
+  "light0_z",
+  "light1_x",
+  "light1_y",
+  "light1_z",
+  "light2_x",
+  "light2_y",
+  "light2_z",
+  "light3_x",
+  "light3_y",
+  "light3_z",
+  "map_reach",
+]);
 
 EV.PRELUDE = `
 struct Layout {
@@ -37,7 +144,9 @@ const HIDDEN: vec4<f32> = vec4<f32>(4.0, 4.0, 4.0, 1.0);
 `;
 
 // Each run's leaf: the largest leaf whose first run is at or before the run, by 24 halvings.
-EV.RESOLVE = EV.PRELUDE + `
+EV.RESOLVE =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var<storage, read> obj: array<u32>;
 @group(0) @binding(1) var<uniform> position: Layout;
 @group(0) @binding(2) var<storage, read_write> run_leaf: array<u32>;
@@ -59,7 +168,9 @@ fn chosen_bit(cell: u32) -> u32 {
 }`;
 
 // Each leaf in range: its runs where it stays, else zero. Past the range, zero.
-EV.RETAIN = EV.PRELUDE + `
+EV.RETAIN =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var<storage, read> obj: array<u32>;
 @group(0) @binding(1) var<uniform> position: Layout;
 @group(0) @binding(2) var<storage, read> chosen: array<u32>;
@@ -76,7 +187,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 }`;
 
 // One Sklansky level: every element with the level's bit set adds the last element of the half block below it.
-EV.LEVEL = EV.PRELUDE + `
+EV.LEVEL =
+  EV.PRELUDE +
+  `
 struct Level { bit: u32, spare0: u32, spare1: u32, spare2: u32 }
 @group(0) @binding(0) var<uniform> level: Level;
 @group(0) @binding(1) var<uniform> position: Layout;
@@ -92,7 +205,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 }`;
 
 // Each run in range lands at its leaf's retained runs before it plus its place in its leaf; a run not retained lands in position 0.
-EV.SCATTER = EV.PRELUDE + `
+EV.SCATTER =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var<storage, read> obj: array<u32>;
 @group(0) @binding(1) var<uniform> position: Layout;
 @group(0) @binding(2) var<storage, read> chosen: array<u32>;
@@ -112,7 +227,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   compact[retained * (before + (run - obj[at + 2u]) + 1u)] = run;
 }`;
 
-EV.COUNT = EV.PRELUDE + `
+EV.COUNT =
+  EV.PRELUDE +
+  `
 @group(0) @binding(0) var<uniform> position: Layout;
 @group(0) @binding(1) var<storage, read> prefix: array<u32>;
 @group(0) @binding(2) var<storage, read_write> drawn: array<u32, 8>;
