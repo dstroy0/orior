@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// json_tree.h: JSON values as a tree the command line reads, changes and writes (json_tree.c, json_tree_write.c). An
-// object stores its members in the order they were put, one to a key: a key put again takes the place it had. Every
-// node and every text of a tree is stored in the storage its caller passes it, so a tree is made, read and written with
-// nothing allocated
+// json_tree.h: JSON values as a tree that the command line reads, changes and writes (json_tree.c, json_tree_write.c).
+// An object stores its members in the order of their puts, one to a key, and a key put again takes the place it had.
+// The call stores every node and every text of a tree in the storage that its caller passes it. Thus a make, a read and
+// a write of a tree take no allocation.
 #ifndef JSON_TREE_H
 #define JSON_TREE_H
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
@@ -43,9 +43,9 @@ typedef struct CliJsonTreeSizeCfg CliJsonTreeSizeCfg;
 // no node: a member or item not found, or a tree too full to make one
 #define CLI_JSON_NONE 0xffffffffu
 
-// One node: its type, as cfg_json names types; its key in the text where it is an object's member; its text, a
-// string's characters or a number as written, `length` bytes; its children from `first` to `last`, `count` of them, and
-// the node after it among its parent's
+// One node: its type, as cfg_json names types, and its key in the text where it is an object's member. Also its text, a
+// string's characters or a number as written, `length` bytes. Last, its children from `first` to `last`, `count` of
+// them, and the node after it among its parent's
 typedef struct
 {
     CfgJsonType type;
@@ -58,8 +58,8 @@ typedef struct
     unsigned int count;
 } CliJsonNode;
 
-// A tree: its nodes and its texts in the storage passed it, and 1 in `full` where a node or a text did not fit; a tree
-// taken stores both in one cell of its own
+// A tree: its nodes and its texts in the storage passed to it, and 1 in `full` where a node or a text did not fit. A
+// tree that takes a cell stores both in one cell of its own
 typedef struct
 {
     CliJsonNode *node;
@@ -77,24 +77,27 @@ void cli_json_begin(const CliJsonTreeNodeNodeCfg *args);
 // the JSON `size` bytes of `text` contain read into the tree, `tokens` sized for `tokens_max` of them: its root, or
 // CLI_JSON_NONE with why given
 unsigned int cli_json_read(const CliJsonTreeTextSizeTokensCfg *args);
-// the tokens cfg_json makes of `size` bytes of `text`, counted without making them: exact where the text is JSON, and
-// where it is not, a count the read then refuses (json_allocated.c)
+// the tokens that cfg_json makes of `size` bytes of `text`, counted without the make. The count is exact where the text
+// is JSON. Where it is not, the read then refuses the count (json_allocated.c)
 unsigned int cli_json_tokens_count(const CliJsonTreeTextCfg *args);
 // a tree made empty in a cell of the call's own, on the temporary tier, sized for `nodes_max` nodes and `text_max`
-// bytes of texts: 1, or 0 with the cell refused and reported and the tree containing nothing. Every take below counts
-// the tree's cell to `owner`, the tree is given back for the owner its cell counts to, and a tree that is past the
-// call is stored with cli_json_stored; capacity on the tree for `nodes` nodes and `text` bytes more: 1, or 0 with the
-// tree full; and a tree emptied, its capacity retained
+// bytes of texts. 1, or 0 with the cell refused and reported, and the tree with nothing in it.
+//
+// Every take below counts the tree's cell to `owner`. The tree goes back for the owner that its cell counts to. A tree
+// that outlives the call goes into the store with cli_json_stored
 int cli_json_reserve(const CliJsonTreeNodesMaxCfg *args);
+// room on the tree for `nodes` nodes and `text` bytes more. 1, or 0 with the tree full
 int cli_json_capacity(const CliJsonTreeNodesCfg *args);
+// a tree emptied, with its capacity kept
 void cli_json_clear(const CliJsonTreeCfg *args);
 // `size` bytes of `text` read into a tree in a cell of the call's own, sized to the tokens they contain and to their
-// bytes, with `nodes_more` nodes and `text_more` bytes over for what is made after: its root, or CLI_JSON_NONE with why
-// given; and the tree's cell given back, the tree left containing nothing, where it contains one or none
+// bytes. It keeps `nodes_more` nodes and `text_more` bytes over for what comes after. Its root, or CLI_JSON_NONE with
+// why
 unsigned int cli_json_alloc(const CliJsonTreeTextSizeErrMsgCfg *args);
 
-// A tree stored past the call that made it, in one movable cell its holder reaches by the cell's token: its nodes at
-// the cell's start and its texts after them, `nodes` of them and `used` bytes; `cell` NULL where none is stored
+// A tree stored past the call that made it, in one movable cell that its holder reaches by the cell's token. Its nodes
+// are at the cell's start and its texts after them, `nodes` of them and `used` bytes. `cell` is NULL where the store
+// holds none
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -103,22 +106,23 @@ typedef struct
     unsigned long long used;
 } CliJsonStored;
 
-// `json_read`'s nodes and texts written into a movable cell of `owner` as `stored`, the one stored there before given
-// back: 1, or 0 where the cell is refused; `stored_read` read into `json`, a tree in a cell of the call's own which
-// persistent_buf_release gives back, its capacity what is stored: 1, or 0 where the cell is refused; and a stored
-// tree's cell given back
+// the nodes and texts of `json_read`, written into a movable cell of `owner` as `stored`. The one stored there before
+// goes back. 1, or 0 where the cells refuse the cell
 int cli_json_stored(const CliJsonTreeStoredCfg *args);
+// `stored_read` read into `json`, a tree in a cell of the call's own that persistent_buf_release gives back. Its
+// capacity is what the store holds. 1, or 0 where the cells refuse the cell
 int cli_json_pinned(const CliJsonTreeStoredCfg *args);
 typedef struct
 {
     CliJsonStored *stored;
 } CliJsonStoredCfg;
+// a stored tree's cell given back
 void cli_json_stored_release(const CliJsonStoredCfg *args);
-// the nodes a node and all under it take, and the bytes of their texts and keys, added to `nodes` and `text`, the
-// capacity a copy of it takes in another tree
+// the nodes that a node and all under it take, and the bytes of their texts and keys, added to `nodes` and `text`. That
+// is the capacity that a copy of it takes in another tree
 void cli_json_extent(const CliJsonTreeNodeNodesCfg *args);
-// the file at `path` read mapped into a tree as cli_json_alloc reads one, the file let go as the read ends: its root,
-// or CLI_JSON_NONE with why given, the tree containing nothing where the file could not be read
+// the file at `path`, read mapped into a tree as cli_json_alloc reads one, and let go as the read ends. Its root, or
+// CLI_JSON_NONE with why, with the tree empty where the call could not read the file
 unsigned int cli_json_file_alloc(const CliJsonTreeErrMsgCfg *args);
 // a node made of `type` with no children; a string made of `length` bytes of `text`; a number made as `text` writes it
 unsigned int cli_json_init(const CliJsonTreeTypeCfg *args);
@@ -128,14 +132,16 @@ unsigned int cli_json_number_init(const CliJsonTreeTextLengthTypeCfg *args);
 // or the node is not of that type
 unsigned int cli_json_member(const CliJsonTreeObjectCfg *args);
 unsigned int cli_json_item(const CliJsonTreeArrayIndexCfg *args);
-// the characters of a string node, NULL where the node is none or no string; its length into `length` where it is given
+// the characters of a string node, NULL where the node is none or no string. Its length goes into `length` where the
+// caller gives it
 const char *cli_json_string(const CliJsonTreeNodeLengthCfg *args);
 // whether a node is of `type`, none never is
 int cli_json_is(const CliJsonTreeNodeTypeCfg *args);
-// `value` put as the member `name` of `object`, in the place of one it had, else after its last; the member `name`
-// taken out of `object`; `value` put after the last item of `array`
+// `value` put as the member `name` of `object`, in the place of one it had, else after its last
 void cli_json_set(const CliJsonTreeObjectNameCfg *args);
+// the member `name` taken out of `object`
 void cli_json_remove(const CliJsonTreeObjectNameCfg *args);
+// `value` put after the last item of `array`
 void cli_json_append(const CliJsonTreeArrayCfg *args);
 // the members of `object` put in the order of their keys, by their bytes
 void cli_json_sort(const CliJsonTreeObjectNameCfg *args);
@@ -145,31 +151,31 @@ unsigned int cli_json_copy(const CliJsonTreeCfg *args);
 unsigned int cli_json_copy_from(const CliJsonTreeNodeCfg *args);
 // whether two nodes contain the same value, an object's members compared by key whatever their order
 int cli_json_same(const CliJsonTreeOneCfg *args);
-// the node written as JSON into `out`: on one line, or as serde_json's pretty writer positions it out with `indent`
-// spaces to a level where `indent` is not 0; every object's keys in order where `sorted` is 1 (json_tree_write.c)
+// the node written as JSON into `out`. It goes on one line, or where `indent` is not 0, as serde_json's pretty writer
+// sets it out with `indent` spaces to a level. Every object's keys go in order where `sorted` is 1 (json_tree_write.c)
 void cli_json_write(const CliJsonTreeNodeOutCfg *args);
-// the max bytes any node of the tree writes to on one line, its 0 after them counted: a line of this capacity holds
-// what cli_json_write writes of it with no indent, and what is written from its strings as they are
+// the max bytes that any node of the tree writes to on one line, with its 0 after them counted. A line of this capacity
+// holds what cli_json_write writes of it with no indent, and what goes from its strings as they are
 unsigned long long cli_json_write_capacity(const CliJsonTreeNodeOutCfg *args);
 // the same with `indent` spaces to a level, for a tree no deeper than CLI_JSON_PRETTY_DEPTH
 unsigned long long cli_json_pretty_capacity(const CliJsonTreeNodeOutCfg *args);
 // `length` bytes of `text` written as a JSON string, quotes about them, as serde_json escapes it
 void cli_json_quote(const CliJsonTreeTextLengthCfg *args);
-// `length` bytes written as a JSON string as cli_json_quote writes them, each byte that starts no whole UTF-8 character
-// written as U+FFFD, as Rust's from_utf8_lossy reads it
+// `length` bytes written as a JSON string as cli_json_quote writes them. Each byte that starts no whole UTF-8 character
+// goes as U+FFFD, as Rust's from_utf8_lossy reads it
 void cli_json_quoted_lossy(const CliJsonTreeLengthOutCfg *args);
-// A JSON string being written into `out` from a line that passes it its bytes as it fills, and the bytes of a character
-// the last piece ended inside of
+// A JSON string in its write into `out` from a line that passes it its bytes as it fills. Also the bytes of a character
+// that the last piece ended inside of
 typedef struct
 {
     VerbaLinea *out;
     unsigned char pending[4];
     unsigned int count;
 } CliJsonQuoting;
-// the string opened in `out` and `line` made a line over `piece`, sized for `piece_size`, whose every byte goes into
-// the string escaped as cli_json_quoted_lossy escapes it; and what `line` contains passed on and the string closed
-// (json_quoting.c)
+// the string opened in `out`, and `line` made a line over `piece`, sized for `piece_size`. Every byte of the line goes
+// into the string, escaped as cli_json_quoted_lossy escapes it (json_quoting.c)
 void cli_json_quoting_begin(const CliJsonTreeOutCfg *args);
+// what `line` contains passed on, and the string closed
 void cli_json_quoting_end(const CliJsonTreeOutCfg *args);
 // the same written with no quotes about it, and texts read apart join in one string
 void cli_json_escaped_lossy(const CliJsonTreeLengthOutCfg *args);
@@ -181,8 +187,8 @@ unsigned long long cli_lossy_character(const CliJsonTreeLengthCfg *args);
 // `value` written as serde_json writes a 64-bit float: the fewest digits that read back as it, `100000.0`, `-0.62`,
 // `1e-7`, `1.5e300`, and `null` where it is not finite (json_number.c)
 void cli_json_double(const CliJsonTreeOutValueCfg *args);
-// `size` bytes of JSON written again into `out` as serde_json writes the Value it reads them as, on one line, with no
-// tree made: 1, or 0 with nothing written where serde_json reads them as no Value (json_compact.c)
+// `size` bytes of JSON written again into `out` as serde_json writes the Value that it reads them as, on one line, with
+// no tree made. 1, or 0 with nothing written where serde_json reads them as no Value (json_compact.c)
 int cli_json_compact(const CliJsonTreeTextCfg *args);
 // where the JSON value at `at` of `size` bytes of `text`, past the spaces before it, ends: past it, or `at` where no
 // whole value is there (json_compact.c)

@@ -1256,7 +1256,6 @@ ui/cli/src/text/json_number.c	14
 ui/cli/src/text/json_quoting.c	5
 ui/cli/src/text/json_taken.c	5
 ui/cli/src/text/json_tree.c	3
-ui/cli/src/text/json_tree.h	39
 ui/cli/src/text/json_tree_write.c	8
 ui/cli/src/text/keyed.c	6
 ui/cli/src/text/measured.h	3
