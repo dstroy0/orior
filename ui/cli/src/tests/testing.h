@@ -1,15 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// testing.h: a tree's tests as the window lists them. A tree's Python tests are found as pytest and unittest find
-// them, with no setup: each file named `test_*.py`, `*_test.py` or `test*.py`, and in it each function whose name
-// starts with `test`, each such method of a class whose name starts with `Test` and that sets no `__init__`, and each
-// such method of a class that inherits a `TestCase`. Where the tree gives pytest its own rules, in `pytest.ini`,
-// `pyproject.toml`'s `[tool.pytest.ini_options]`, `tox.ini` or `setup.cfg`, its `testpaths`, `python_files`,
-// `python_classes` and `python_functions` are read in place of these. The folders of environments, of what a build
-// writes and of caches are not searched, nor a file larger than 2 MiB or not UTF-8.
+// testing.h: a tree's tests as the window lists them. The call finds a tree's Python tests as pytest and unittest find
+// them, with no setup. It takes each file named `test_*.py`, `*_test.py` or `test*.py`, and in it each function whose
+// name starts with `test`. Also each such method of a class whose name starts with `Test` and that sets no `__init__`,
+// and each such method of a class that inherits a `TestCase`.
 //
-// A test is named as pytest names it, `path::Class::name`, and a Rust test as impero names one, its file first,
-// `src/files.rs::listing::name` (testing.c, testing_found.c)
+// The tree can give pytest its own rules, in `pytest.ini`, `pyproject.toml`'s `[tool.pytest.ini_options]`, `tox.ini` or
+// `setup.cfg`. Then the call reads its `testpaths`, `python_files`, `python_classes` and `python_functions` in place of
+// these. The call does not search the folders of environments, of a build's output and of caches. It also skips a file
+// larger than 2 MiB, or one that is not UTF-8.
+//
+// A test has the name that pytest gives it, `path::Class::name`. A Rust test has the name that impero gives one, with
+// its file first, `src/files.rs::listing::name` (testing.c, testing_found.c).
 #ifndef TESTING_H
 #define TESTING_H
 #include "../command_line/cli_internal.h"
@@ -24,8 +26,8 @@ typedef struct CliTestingRulesRuleCfg CliTestingRulesRuleCfg;
 typedef struct CliTestingRootCfg CliTestingRootCfg;
 typedef struct CliTestingCfg CliTestingCfg;
 
-// A test: its name as pytest gives it, its file in the tree, its class where it has one, NULL where it has none, its
-// own name, and the line its name is on, counted from 0
+// A test: its name as pytest gives it, its file in the tree, and its class where it has one, NULL where it has none.
+// Also its own name, and the line its name is on, counted from 0
 typedef struct
 {
     const char *id;
@@ -49,8 +51,8 @@ typedef struct
     unsigned int count;
 } CliTestRule;
 
-// The rules a tree gives pytest, or pytest's own where it gives none: the folders searched, none for every one, and
-// what a file's, a class's and a function's names start with or match
+// The rules that a tree gives pytest, or pytest's own where it gives none: the folders that the call searches, none for
+// every one. Also what a file's, a class's and a function's names start with or match
 typedef struct
 {
     CliTestRule paths;
@@ -61,17 +63,20 @@ typedef struct
     unsigned int used;
 } CliTestRules;
 
-// pytest's own rules into `rules`; a value of one of them; the rules of `size` bytes of a configuration file's text,
-// read from its `section`, as `[pytest]`: 1, or 0 where it has no such section; and the rules the tree at `root` gives,
-// from the first of its configuration files that contains them, as pytest reads them (testing.c)
+// pytest's own rules, into `rules`
 void cli_test_rules_own(const CliTestingRulesCfg *args);
+// a value of one of them
 const char *cli_test_rule_value(const CliTestingRulesRuleCfg *args);
+// the rules of `size` bytes of a configuration file's text, read from its `section`, as `[pytest]`. 1, or 0 where it
+// has no such section
 int cli_test_rules_in(const CliTestingRulesCfg *args);
+// the rules that the tree at `root` gives, from the first of its configuration files that contains them, as pytest
+// reads them (testing.c)
 void cli_test_rules_get(const CliTestingRulesCfg *args);
 
-// whether `size` bytes of `name` match the glob `pattern`, its `*` any run of characters and its `?` any one; and
-// whether they match one of the values of `rule`, a value with neither by starting with it
+// whether `size` bytes of `name` match the glob `pattern`, with its `*` any run of characters and its `?` any one
 int cli_test_glob(const CliTestingSizeCfg *args);
+// whether they match one of the values of `rule`. A value with neither matches where the name starts with it
 int cli_test_by_name(const CliTestingRulesRuleSizeCfg *args);
 
 typedef struct
@@ -86,9 +91,10 @@ typedef void (*CliTestEach)(const CliTestEachCfg *args);
 // the tests of one Python file, `size` bytes of its text, at `file` in the tree, each passed to `each` in the order of
 // their lines (testing_found.c)
 void cli_tests_in(const CliTestingRulesTextCfg *args);
-// the Python tests of the tree at `root`, file by file in the order of their paths; and its Python tests, then its
-// Rust tests as cargo_tests.h finds them, each passed to `each` under the finder's lock
+// the Python tests of the tree at `root`, file by file in the order of their paths, each passed to `each` under the
+// finder's lock
 void cli_tests_python_find(const CliTestingRootCfg *args);
+// its Python tests, then its Rust tests as cargo_tests.h finds them, each passed to `each` under the finder's lock
 void cli_tests_find(const CliTestingRootCfg *args);
 
 struct CliTestingRulesTextCfg
@@ -214,10 +220,12 @@ EMBED_TABLE_STORAGE CliTestingRootNs cli_testing_root EMBED_UNUSED = {
     .tests_find = cli_tests_find,
 };
 
-// The tests pane as the window lists it (tests_pane.c): the tree's tests by file, in rows, each test's last outcome as
-// a run reports it on a thread of the run's own, the run going and the summary of the last, and the coverage of the
-// last run that recorded it. A test a run reports that the finder did not list is not added.
-// a test's outcomes, in the order the worst of a file's tests is picked: running, failed, passed, skipped, not run
+// The tests pane as the window lists it (tests_pane.c). It holds the tree's tests by file, in rows. Each test has its
+// last outcome as a run reports it on a thread of the run's own. Also the current run, the summary of the last, and the
+// coverage of the last run that recorded it. The pane does not add a test that a run reports and that the finder did
+// not list.
+//
+// a test's outcomes, in the order that picks the worst of a file's tests: running, failed, passed, skipped, not run
 #define CLI_TESTS_NONE 0u
 #define CLI_TESTS_RUNNING 1u
 #define CLI_TESTS_FAILED 2u
@@ -239,12 +247,14 @@ EMBED_TABLE_STORAGE CliTestingRootNs cli_testing_root EMBED_UNUSED = {
 #define CLI_TESTS_SUMMARY 320u
 #define CLI_TESTS_ROW_TEXT CLI_ERR_MSG_MAX_LEN
 
-// A row of the pane: its type; the file's path in the tree; its name, a file's own, a test's label, a message's first
-// line or a coverage row's path, and the name's bytes; a file row's folder, the bytes of `path` before the name; the
-// outcome, a file's worst or a test's own; a file row's counts of passed, failed and skipped tests, a coverage row's
-// lines that ran in `passed` and missed in `failed`; whether a file row's tests show; a test row's time in
-// milliseconds, 0 where it has not run; the line a press opens at, a failed test's where it failed, else where it is
-// written, a coverage row's first line missed; and the row's own bytes its path and name are copied into
+// A row of the pane: its type, and the file's path in the tree. Also its name and the name's bytes. The name is a
+// file's own, a test's label, a message's first line, or a coverage row's path. Then a file row's folder, the bytes of
+// `path` before the name. Then the outcome, a file's worst or a test's own.
+//
+// Then a file row's counts of passed, failed and skipped tests. A coverage row has its lines that ran in `passed`, and
+// those it missed in `failed`. Then whether a file row's tests show, and a test row's time in milliseconds, 0 where it
+// did not run. Then the line that a press opens at: a failed test's where it failed, else where its text is. For a
+// coverage row, that is its first missed line. Last, the row's own bytes that take a copy of its path and name
 typedef struct
 {
     unsigned int type;
@@ -265,34 +275,39 @@ typedef struct
 
 typedef struct CliTestsPaneCfg CliTestsPaneCfg;
 
-// what wakes the window as a run reports, `woken`, from the run's thread; and the Parallel choice restored from the
-// saved `entries`, on where none is saved
+// what wakes the window as a run reports, `woken`, from the run's thread. Also the Parallel choice read back from the
+// saved `entries`, on where the store holds none
 void cli_tests_pane_begin(const CliTestsPaneCfg *args);
-// the tree's tests at `root` read anew, none where `root` is NULL, every outcome forgotten; not while a run goes; and
-// whether the tests have been read
+// the tree's tests at `root` read anew, none where `root` is NULL, with every outcome forgotten. Not while a run goes
+// on
 void cli_tests_pane_read(const CliTestsPaneCfg *args);
+// whether the call read the tests
 int cli_tests_pane_loaded(const CliTestsPaneCfg *args);
 // how many rows there are; the row `at` into `row`: 1, or 0 past the last; and the file row `at` closed or opened
 unsigned int cli_tests_pane_rows(const CliTestsPaneCfg *args);
 int cli_tests_pane_row(const CliTestsPaneCfg *args);
 void cli_tests_pane_toggle(const CliTestsPaneCfg *args);
-// every test of the tree at `root` run, the tests read anew first, with coverage recorded where `cover`, or where
-// `failed` the tests whose last outcome failed run again, spread over the cores where the Parallel choice is on: 1, or
-// 0 with why posted as a notice; the run going stopped; whether one goes; and whether any test's last outcome failed
+// every test of the tree at `root` run, with the tests read anew first, and coverage recorded where `cover`. Where
+// `failed`, the tests whose last outcome failed run again. They spread over the cores where the Parallel choice is on.
+// 1, or 0 with why posted as a notice
 int cli_tests_pane_run(const CliTestsPaneCfg *args);
+// the current run stopped
 void cli_tests_pane_stop(const CliTestsPaneCfg *args);
+// whether a run goes on
 int cli_tests_pane_running(const CliTestsPaneCfg *args);
+// whether any test's last outcome failed
 int cli_tests_pane_any_failed(const CliTestsPaneCfg *args);
-// what a run reports, as test_runs.h passes it: a run started marks the tests it was passed running; a result sets its
-// test's outcome, time and message; the coverage lists the files' lines; the end counts the run and leaves no test
-// running; each wakes the window
+// what a run reports, as test_runs.h passes it. A run's start marks as running the tests it got. A result sets its
+// test's outcome, time and message. The coverage lists the files' lines. The end counts the run, and leaves no test
+// running. Each wakes the window
 void cli_tests_pane_event(const CliEachJsonSizeCfg *args);
-// whether a report came since the last ask, which clears it; and whether a summary is, a run going or ended
+// whether a report came since the last ask, which clears it
 int cli_tests_pane_changed(const CliTestsPaneCfg *args);
+// whether there is a summary, of a run that goes on or that ended
 int cli_tests_pane_said(const CliTestsPaneCfg *args);
-// the summary into `text`, sized CLI_TESTS_SUMMARY: while a run goes the runner, its processes and the tests done,
-// after one its counts and seconds, or why no test ran: the bytes written, 0 where no run has gone, with `failed_out`
-// set where the run's end counted a failure
+// the summary into `text`, sized CLI_TESTS_SUMMARY. While a run goes on, it is the runner, its processes and the
+// finished tests. After one, it is its counts and seconds, or why no test ran. The call returns the written bytes, 0
+// where no run went. It sets `failed_out` where the run's end counted a failure
 unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args);
 // whether a run spreads its files over the cores, and the choice set `on` or off and saved in orior's folder
 int cli_tests_pane_parallel(const CliTestsPaneCfg *args);

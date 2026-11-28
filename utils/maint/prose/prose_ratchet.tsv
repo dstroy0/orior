@@ -1228,7 +1228,6 @@ ui/cli/src/tests/test_runs.h	8
 ui/cli/src/tests/test_runs_internal.h	27
 ui/cli/src/tests/test_unittest_report.c	2
 ui/cli/src/tests/testing.c	1
-ui/cli/src/tests/testing.h	29
 ui/cli/src/tests/testing_found.c	3
 ui/cli/src/text/base64.c	1
 ui/cli/src/text/base64.h	1
