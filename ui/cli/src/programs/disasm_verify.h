@@ -1,14 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// disasm_verify.h: `imp run disasm-verify <module.c> [--function <name>]...`, the sound hardware and compiler
-// analysis loop's verification of one C module of the tree: the tree's command line built with link-time optimization
-// through ui/cli/build.sh, the module's bitcode object lifted to IR with llvm-dis, the functions the IR defines listed,
-// their instructions in the linked program read with llvm-objdump and with Ghidra's headless analyzer running the
-// plugin ghidra's script, the program executed, and the two readings compared function by function on their
-// instructions' addresses and mnemonics (disasm_verify.c, disasm_verify_steps.c, disasm_verify_read.c). One row a
-// function to the output, the function, how many instructions each reader gave, and "same" or where they first differ,
-// each reader's index, address and mnemonic there; exit 0 where every function reads the same, 1 where one differs,
-// CLI_NO_CODE where a tool is missing or a step fails, which is reported to the errors
+// disasm_verify.h: `imp run disasm-verify <module.c> [--function <name>]...`. It is the verification of one C module of
+// the tree by the sound hardware and compiler analysis loop.
+//
+// The loop takes these steps (disasm_verify.c, disasm_verify_steps.c, disasm_verify_read.c):
+//
+// - It builds the tree's command line with link-time optimization through ui/cli/build.sh.
+// - It lifts the module's bitcode object to IR with llvm-dis, and lists the functions that the IR defines.
+// - It reads their instructions in the linked program with llvm-objdump, and with Ghidra's headless analyzer, which
+//   runs the plugin ghidra's script.
+// - It runs the program, and compares the two readings function by function on their instructions' addresses and
+//   mnemonics.
+//
+// The output has one row for each function: the function, and how many instructions each reader gave. Then "same", or
+// where they first differ, with each reader's index, address and mnemonic there. Exit 0 where every function reads the
+// same, and 1 where one differs. Exit CLI_NO_CODE where a tool is not there or a step fails, which goes to the errors.
 #ifndef DISASM_VERIFY_H
 #define DISASM_VERIFY_H
 #include "../command_line/cli_internal.h"
@@ -27,9 +33,9 @@ typedef struct CliDisasmVerifySizeTextCfg CliDisasmVerifySizeTextCfg;
 typedef struct CliDisasmVerifyCfg CliDisasmVerifyCfg;
 typedef struct CliDisasmVerifyWordsCfg CliDisasmVerifyWordsCfg;
 
-// the max functions of one module compared, the max units of one function read, the longest mnemonic, and the max
-// bytes of one unit: the longest instruction of the architecture, and the max bytes of one raw run the plugin's
-// script writes
+// the max functions of one module that the call compares, the max units of one function read, and the longest mnemonic.
+// Also the max bytes of one unit, the longest instruction of the architecture. Last, the max bytes of one raw run that
+// the plugin's script writes
 #define CLI_DISASM_FUNCTIONS 512u
 
 #define CLI_DISASM_INSTRUCTIONS 65536u
@@ -38,9 +44,9 @@ typedef struct CliDisasmVerifyWordsCfg CliDisasmVerifyWordsCfg;
 
 #define CLI_DISASM_BYTES 16u
 
-// One unit of a function as a reader gave it: its address in the program, its bytes, `length` of them, and its
-// mnemonic as the reader spells it; or, with an empty mnemonic, a run of bytes the reader did not disassemble, which
-// Ghidra's flow never reached and which the comparison reads byte for byte against the other reader's instructions
+// One unit of a function as a reader gave it: its address in the program, and its bytes, `length` of them. Also its
+// mnemonic as the reader writes it. With an empty mnemonic, it is a run of bytes that the reader did not disassemble.
+// Ghidra's flow never reached it, and the compare reads it byte for byte against the other reader's instructions
 typedef struct
 {
     unsigned long long address;
@@ -60,58 +66,61 @@ typedef struct
 // the command: its code to exit with
 int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args);
 
-// the functions the IR text `ir`, `size` bytes, defines, each `define` of a function that is no declaration, their
-// names into `names` up to `capacity`: how many, those past the capacity left out; with `names` NULL, every one
-// counted (disasm_verify_read.c)
+// the functions that the IR text `ir`, `size` bytes, defines: each `define` of a function that is no declaration. Their
+// names go into `names` up to `capacity`, and those past the capacity stay out. With `names` NULL, the call counts
+// every one. It returns how many (disasm_verify_read.c)
 unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args);
-// the symbol of `name` in the program's symbols as llvm-nm lists them, `text` of `size` bytes: `name` itself where the
-// program defines it, else `name` with the suffix link-time optimization gives a promoted local, as name.llvm.1234;
-// into `symbol`, sized for CLI_NAME_MAX_LEN: 1, or 0 where the program has no such symbol
+// the symbol of `name` in the program's symbols as llvm-nm lists them, `text` of `size` bytes. It is `name` itself
+// where the program defines it. Else it is `name` with the suffix that link-time optimization gives a promoted local,
+// as name.llvm.1234. It goes into `symbol`, sized for CLI_NAME_MAX_LEN. 1, or 0 where the program has no such symbol
 int cli_disasm_symbol_get(const CliDisasmVerifySizeTextCfg *args);
-// the instructions of the function `symbol` read from llvm-objdump's output with each instruction's bytes displayed,
-// `text` of `size` bytes, into `read_state`, whose cell is sized for CLI_DISASM_INSTRUCTIONS: 1, or 0 where the output
-// contains no such function
+// the instructions of the function `symbol`, read from llvm-objdump's output with each instruction's bytes shown,
+// `text` of `size` bytes. They go into `read_state`, whose cell has room for CLI_DISASM_INSTRUCTIONS. 1, or 0 where the
+// output contains no such function
 int cli_disasm_objdump_read(const CliDisasmVerifySizeCfg *args);
 // the units of the function from the file the plugin's script wrote, `text` of `size` bytes: its instructions, and the
 // runs of bytes Ghidra left raw
 int cli_disasm_ghidra_read(const CliDisasmVerifySizeCfg *args);
-// whether the reading `one`, llvm-objdump's, and `other`, Ghidra's, give the same function: the same addresses in the
-// same order and, at each, mnemonics that name the same instruction, the two readers' spellings of one instruction
-// taken as one, with the same length where both give one; and the bytes of each raw run Ghidra gives the same, byte
-// for byte, as the instructions llvm-objdump reads at those addresses, so that what Ghidra's flow never reached is
-// read all the same. Raw runs Ghidra gives past the end of llvm-objdump's reading are bytes that reading made no
-// claim on, and are passed over: 1, or 0 with the index of the first unit that differs in each reading into `at` and
-// `other_at`, a reading's count where it ends first
+// whether the reading `one`, llvm-objdump's, and `other`, Ghidra's, give the same function. That needs the same
+// addresses in the same order, and at each, mnemonics that name the same instruction. The two readers' names for one
+// instruction count as one, with the same length where both give one.
+//
+// Also the bytes of each raw run that Ghidra gives must match, byte for byte, the instructions that llvm-objdump reads
+// at those addresses. Thus the call reads what Ghidra's flow never reached all the same. The call passes over raw runs
+// that Ghidra gives past the end of llvm-objdump's reading, since that reading made no claim on those bytes. 1, or 0
+// with the index of the first unit that differs in each reading, into `at` and `other_at`. A reading that ends first
+// gives its count
 int cli_disasm_same(const CliDisasmVerifyOneCfg *args);
 
 // a path made of `parts`, each put after the one before, into `path`, sized for CLI_PATH_MAX_LEN: 1, or 0 where it
 // does not fit (disasm_verify.c)
 int cli_disasm_path(const CliDisasmVerifyCfg *args);
 
-// the steps, each a program run with the toolchains' PATH within its patience, and reported with its errors' first
-// bytes where it ends with a code other than 0 (disasm_verify_steps.c): the PATH read from the toolchains before the
-// first
+// the steps, each a program run with the toolchains' PATH within its patience. Where one ends with a code other than 0,
+// the call reports it with its errors' first bytes (disasm_verify_steps.c). The call reads the PATH from the toolchains
+// before the first
 void cli_disasm_steps_begin(void);
 // a program of `names` beside the compiler at `compiler`, into `path`: 1, or 0 with which given
 int cli_disasm_adjacent(const CliDisasmVerifyPathCfg *args);
 // the tree's command line built with link-time optimization for `target` by build.sh, run with `compiler` as its CC:
 // 1, or 0 with why given
 int cli_disasm_build(const CliDisasmVerifyCompilerCfg *args);
-// the object lifted with the lifter into the IR file: 1, or 0 with why given. With GNU's lifter, `gnu`, the list it
-// prints is written there as the IR's definitions
+// the object lifted with the lifter into the IR file. 1, or 0 with why. With GNU's lifter, `gnu`, the call writes the
+// list it prints there as the IR's definitions
 int cli_disasm_lifted(const CliDisasmVerifyIrCfg *args);
-// the module's functions read from the IR file the lift wrote, those it defines, into `names` up to `capacity`, or
-// counted alone with `names` NULL: how many; or 0 with why given
+// the module's functions that the IR file of the lift defines, read into `names` up to `capacity`, or counted alone
+// with `names` NULL. The call returns how many, or 0 with why
 unsigned int cli_disasm_functions(const CliDisasmVerifyIrCfg *args);
-// the functions' symbols in `program`, listed by `lister`, each of `names` into `symbols`, a function the program
-// does not contain left as an empty symbol: how many contain, or 0 with why given where the lister did not run
+// the functions' symbols in `program`, listed by `lister`, each of `names` into `symbols`. A function that the program
+// does not contain stays as an empty symbol. The call returns how many it contains, or 0 with why where the lister did
+// not run
 unsigned int cli_disasm_symbols(const CliDisasmVerifyCountErrMsgListerCfg *args);
-// the symbols' instructions read from `program` by `disassembler`, Intel's syntax with each instruction's bytes, as
-// text the readers take, written to `into`: what the run gave, or NULL with why given
+// the symbols' instructions read from `program` by `disassembler`, in Intel's syntax with each instruction's bytes, as
+// the text that the readers take. They go to `into`. The call returns what the run gave, or NULL with why
 CliRunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args);
-// Ghidra's analyzer run headless over `program`, loaded as `loader` specifies and analyzed by the script alone, in a
-// project under `folder`, the plugin's script read from the tree at `top` and run with the symbols' names, its lines
-// written to `into`: the file's bytes, `size` of them, or NULL with why given
+// Ghidra's analyzer run headless over `program`, loaded as `loader` says, and analyzed by the script alone, in a
+// project under `folder`. The plugin's script comes from the tree at `top`, and runs with the symbols' names. Its lines
+// go to `into`. The call returns the file's bytes, `size` of them, or NULL with why
 const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args);
 // the program executed, with `help`: 1 where it ends with 0, or 0 with why given
 int cli_disasm_execute(const CliDisasmVerifyCountErrMsgCfg *args);

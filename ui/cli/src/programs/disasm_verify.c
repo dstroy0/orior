@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// disasm_verify.c: `imp run disasm-verify <module.c> [--function <name>]... [--toolchain llvm|gcc|apple]
-// [--target <triple>]`: the loop of disasm_verify.h run over one module through the toolchain named, LLVM's where none
-// is, its steps those of disasm_verify_steps.c. Each program is found as the toolchains window finds it: Ghidra's
-// analyzer through the toolchain ghidra, the compiler through its own toolchain, and the lifter, the lister and the
-// disassembler beside the compiler, by each name the system gives them, the newest version first. The loop's files go
-// under build/harness/disasm_verify/<module> of the tree: the IR, the symbols, the two disassemblies and Ghidra's
-// project, which is deleted once read
+// disasm_verify.c:
+// `imp run disasm-verify <module.c> [--function <name>]... [--toolchain llvm|gcc|apple] [--target <triple>]`. It runs
+// the loop of disasm_verify.h over one module through the named toolchain, LLVM's where none is. Its steps are those of
+// disasm_verify_steps.c.
+//
+// The call finds each program as the toolchains window finds it. Ghidra's analyzer comes through the toolchain ghidra,
+// and the compiler through its own toolchain. The lifter, the lister and the disassembler come from beside the
+// compiler, by each name that the system gives them, the newest version first.
+//
+// The loop's files go under build/harness/disasm_verify/<module> of the tree: the IR, the symbols, the two
+// disassemblies and Ghidra's project. The call deletes the project once it reads it.
 #include "disasm_verify.h"
 #include "../command_line/command_line_internal.h"
 #include "../command_line/pool.h"
@@ -15,15 +19,17 @@
 #include "../toolchains/toolchains.h"
 #include "executables.h"
 
-// the max names a program is looked for under
+// the max names that the call looks for a program under
 #define CLI_DISASM_NAMES 8u
 
-// A toolchain the loop reads a program through: its id as the command names it, the toolchain and program of its
-// compiler, whether the compiler is GNU's, whose lifter lists the functions in place of the IR, the names the lifter of
-// a module's object to its IR, the lister of a program's symbols and the disassembler go by, the newest version first
-// where the system versions them, the compiler build.sh is given, and the words that instruct Ghidra's analyzer how to
-// load the program so that its addresses are the disassembler's: an ELF that is position independent loaded at 0, where
-// Ghidra would position it at its own base; a Mach-O at the base it names, and no words
+// A toolchain that the loop reads a program through: its id as the command names it, and the toolchain and program of
+// its compiler. Also whether the compiler is GNU's, whose lifter lists the functions in place of the IR. Then the names
+// that the lifter of a module's object to its IR, and the lister of a program's symbols, go by. Also the disassembler's
+// names, the newest version first where the system has versions, and the compiler that build.sh gets.
+//
+// Last, the words that tell Ghidra's analyzer how to load the program, so that its addresses are the disassembler's. A
+// position-independent ELF loads at 0, where Ghidra would put it at its own base. A Mach-O loads at the base it names,
+// with no words
 typedef struct
 {
     const char *id;
@@ -64,8 +70,8 @@ static const CliDisasmToolchain s_toolchains[] = {
      {NULL}},
 };
 
-// The command holds the names of the module's functions and their symbols in one cell of the call, sized to the
-// functions the lift counted, the symbols after the names
+// The command holds the names of the module's functions and their symbols in one cell of the call. Its size fits the
+// functions that the lift counted, with the symbols after the names
 typedef struct
 {
     const char *module;
@@ -105,8 +111,8 @@ typedef struct
     CliDisasmReadState *one;
     CliDisasmReadState *other;
 } DisasmVerifyCtx;
-// the module's path within the tree: `module` past the tree's top and its separator where it begins with them, else
-// `module` as given, taken as within the tree already
+// the module's path within the tree: `module` past the tree's top and its separator where it begins with them. Else it
+// is `module` as given, which the call takes as within the tree already
 EMBED_INLINE const char *verify_relative(const DisasmVerifyCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->top, .cap = CLI_PATH_MAX_LEN});
@@ -182,8 +188,8 @@ EMBED_INLINE void verify_object_by_name(const DisasmVerifyCtx *args)
                .set = "/\\", .with = "__");
 }
 
-// one function's row written to the output: its name, how many instructions each reader gave, and the verdict: same,
-// or where the readings differ, each reader's index, address and mnemonic there
+// one function's row written to the output: its name, how many instructions each reader gave, and the verdict. The
+// verdict is same, or where the readings differ, with each reader's index, address and mnemonic there
 EMBED_INLINE void verify_row(const DisasmVerifyCtx *args)
 {
     char out_text[CLI_ERR_MSG_MAX_LEN];
@@ -242,9 +248,10 @@ EMBED_INLINE const CliDisasmToolchain *verify_toolchain(const DisasmVerifyCtx *a
     return NULL;
 }
 
-// the command's `count` words read: the toolchain and the target their flags name into `toolchain_out` and
-// `target_out`, and each function a --function names into `required`, up to CLI_DISASM_FUNCTIONS of them, their count
-// into `requested_out`; the module, the last word no flag takes, or NULL where every word is a flag's
+// the command's `count` words read. The toolchain and the target that their flags name go into `toolchain_out` and
+// `target_out`. Each function that a --function names goes into `required`, up to CLI_DISASM_FUNCTIONS of them, with
+// their count into `requested_out`. The call returns the module, the last word that no flag takes, or NULL where every
+// word is a flag's
 EMBED_INLINE const char *verify_words_read(const DisasmVerifyCtx *args)
 {
     const char *module = NULL;
@@ -275,8 +282,8 @@ EMBED_INLINE const char *verify_words_read(const DisasmVerifyCtx *args)
     return module;
 }
 
-// the module's `functions` names in `names` narrowed, in their order, to those of the `requested` names in `required`,
-// every one where none is: how many are left
+// the module's `functions` names in `names`, narrowed, in their order, to those of the `requested` names in `required`.
+// Every one stays where none is. The call returns how many stay
 EMBED_INLINE unsigned int verify_requested_only(const DisasmVerifyCtx *args)
 {
     unsigned int named_count = 0u;
@@ -300,9 +307,9 @@ EMBED_INLINE unsigned int verify_requested_only(const DisasmVerifyCtx *args)
     return named_count;
 }
 
-// each of the `functions` with a symbol in `symbols` read from the disassembler's text and from Ghidra's into `one`
-// and `other`, the two readings compared and the function's row written: 1 where any function's readings differ,
-// else 0
+// each of the `functions` with a symbol in `symbols`, read from the disassembler's text and from Ghidra's into `one`
+// and `other`. The call compares the two readings, and writes the function's row. 1 where any function's readings
+// differ, else 0
 EMBED_INLINE int verify_readings_compared(const DisasmVerifyCtx *args)
 {
     int code = 0;
@@ -328,9 +335,9 @@ EMBED_INLINE int verify_readings_compared(const DisasmVerifyCtx *args)
     return code;
 }
 
-// the readings of the `functions` whose `symbols` the program holds: the disassembler's text and Ghidra's, read for
-// each function and compared, the rows written: 0 where every function reads the same, 1 where any differs, or
-// CLI_NO_CODE with why given where a reading could not be made
+// the readings of the `functions` whose `symbols` the program holds. The call reads the disassembler's text and
+// Ghidra's for each function, compares them, and writes the rows. 0 where every function reads the same, 1 where any
+// differs, or CLI_NO_CODE with why where the call could not make a reading
 EMBED_INLINE int verify_readings_run(const DisasmVerifyCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;

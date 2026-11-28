@@ -1139,8 +1139,6 @@ ui/cli/src/print/raster_write.c	3
 ui/cli/src/programs/binary.c	6
 ui/cli/src/programs/binary_elf.c	14
 ui/cli/src/programs/binary_ld.c	2
-ui/cli/src/programs/disasm_verify.c	16
-ui/cli/src/programs/disasm_verify.h	23
 ui/cli/src/programs/disasm_verify_read.c	25
 ui/cli/src/programs/disasm_verify_steps.c	4
 ui/cli/src/programs/executables.c	3
