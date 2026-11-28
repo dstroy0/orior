@@ -1282,7 +1282,6 @@ ui/cli/src/tests/testing_found.c	3
 ui/cli/src/tests/tests_pane.c	31
 ui/cli/src/text/base64.c	1
 ui/cli/src/text/base64.h	1
-ui/cli/src/text/diff.c	13
 ui/cli/src/text/digest.c	3
 ui/cli/src/text/digest.h	2
 ui/cli/src/text/edits.c	7

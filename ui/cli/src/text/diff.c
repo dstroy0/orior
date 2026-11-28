@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// diff.c: the lines of a text that differ from an older text of it, as the changes between the two, each passed to the
-// caller as it is found. The lines the two share at their start and end are set aside first, compared a block of units
-// at a time, and Myers' shortest edit runs on what is left, each line read as its hash, its runs of the same lines
-// found a block of hashes at a time and each line of a run checked against the other's, so that two lines that hash
-// alike and differ end the run. The edit's capacity, the hashes, the frontier's band and the steps, is one cell sized
-// to the two texts' lines for the one edit, and each round's band is traced in a cell of its own for the walk back;
-// both go as the edit ends. Past CLI_DIFF_MAX_EDITS rounds the texts read as too far apart
+// diff.c: the lines of a text that differ from an older text of it, as the changes between the two. The call passes
+// each change to the caller as it finds it.
+//
+// First the call sets aside the lines that the two share at their start and end. It compares them a block of units at a
+// time. Then Myers' shortest edit runs on the rest, with each line read as its hash. The call finds its runs of the
+// same lines a block of hashes at a time. It checks each line of a run against the other's. Thus two lines that hash
+// alike and differ end the run.
+//
+// The edit's capacity, the hashes, the frontier's band and the steps, is one cell. Its size fits the two texts' lines
+// for the one edit. The call traces each round's band in a cell of its own for the walk back, and both go as the edit
+// ends. Past CLI_DIFF_MAX_EDITS rounds, the texts read as too far apart.
 #include "../command_line/pool.h"
 #include "../editor/document.h"
 #include "memoria_operor/memoria_operor.h"
@@ -28,10 +32,10 @@ typedef struct
 #define CLI_DIFF_ROUNDS_FIRST 64LL
 #define CLI_DIFF_LINES (1u << 20u)
 
-// The edit's capacity, arranged in a cell sized to the two texts' lines, taken for the one edit and released as it
-// ends: the hashes of each side's lines, the furthest reach on each diagonal, and the steps found; and each round's
-// reaches, the trace, in a cell of its own at their max. Each edit has a capacity of its own, so edits on two
-// threads run beside each other
+// The edit's capacity, in a cell with the size of the two texts' lines. The call takes it for the one edit and releases
+// it as the edit ends. It holds the hashes of each side's lines, the furthest reach on each diagonal, and the steps
+// found. Also each round's reaches, the trace, in a cell of its own at their max. Each edit has a capacity of its own.
+// Thus edits on two threads run beside each other
 typedef struct
 {
     unsigned char *cell;
@@ -140,8 +144,8 @@ EMBED_INLINE int cli_same_line(const DiffCtx *args)
                                                          .bytes = length * sizeof(unsigned short)}) == 0));
 }
 
-// how many lines of `a` from `x` and of `b` from `y` are the same, one for one: as many as their hashes agree, a word
-// at a time, and each of those lines checked against the other's
+// how many lines of `a` from `x` and of `b` from `y` are the same, one for one. That is as many as their hashes agree,
+// a word at a time, with each of those lines checked against the other's
 EMBED_INLINE long long cli_run(const DiffCtx *args)
 {
     const unsigned long long *const then_hash = args->diff->hash_then + args->x;
@@ -196,8 +200,9 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
     }
     const long long max = ((n + m) < CLI_DIFF_MAX_EDITS) ? (n + m) : CLI_DIFF_MAX_EDITS;
     const long long middle = max + 1;
-    // every round's frontier in one cell of the square of the rounds it holds room for: CLI_DIFF_ROUNDS_FIRST rounds
-    // first, the room doubled as the rounds pass it, the frontiers moved into the larger cell
+// every round's frontier, in one cell of the square of the rounds that it holds room for. It holds
+// CLI_DIFF_ROUNDS_FIRST rounds first. The room doubles as the rounds pass it, and the frontiers move into the larger
+// cell
     long long rounds = (max < CLI_DIFF_ROUNDS_FIRST) ? (max + 1) : CLI_DIFF_ROUNDS_FIRST;
     args->diff->trace = g_platform_guard->temporary_buf_alloc((unsigned long long)(rounds * rounds) * sizeof(long long),
                                                               g_cli_text_owner);
@@ -287,7 +292,7 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
         y -= 1;
         EMBED_CALL(cli_step, DiffCtx, .diff = args->diff, .type = DIFF_STEP_EQUAL, .index = x);
     }
-    // the steps were found from the end
+// the walk found the steps from the end
     for (unsigned int at = 0u; at < (args->diff->steps / 2u); at += 1u)
     {
         const unsigned int other = args->diff->steps - 1u - at;
@@ -331,7 +336,8 @@ int cli_diff_line_changes(const CliDocumentOutThenCfg *args)
                           (long long)(args->then->lines - start - end),
                           (long long)(args->now->lines - start - end)};
     const int found = EMBED_CALL(cli_shortest, DiffCtx, .diff = &diff, .runs = &runs);
-    // the lines put in and taken out since the last line retained, passed on as one change as the next is retained
+// the lines put in and taken out since the last kept line. The call passes them on as one change when it keeps the next
+// line
     unsigned int line = start;
     unsigned int then_line = start;
     unsigned int puts = 0u;
