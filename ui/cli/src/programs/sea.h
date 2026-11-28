@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // sea.h: Node's single executable: a script built into a copy of node (sea.c, sea_build.c). From Node 25.5,
 // `node --build-sea` makes it. Before that, impero takes Node's documented steps itself, with no package fetched to
-// take them: `node --experimental-sea-config` makes the script's blob, node is copied, the copy's signature is taken
-// off, the blob is added to it as the resource NODE_SEA_BLOB on Windows or as the note of that name in a segment of its
-// own on Linux, and the fuse is turned from 0 to 1.
+// take them.
 //
-// The executable loads Node's own modules alone: a script that requires another file or a package is informed so before
-// the build, since only a bundler such as Bun or Deno takes those in.
+// The command `node --experimental-sea-config` makes the script's blob, and the call copies node and takes the copy's
+// signature off. It adds the blob to it as the resource NODE_SEA_BLOB on Windows. On Linux, it adds it as the note of
+// that name in a segment of its own. Last, it turns the fuse from 0 to 1.
+//
+// The executable loads Node's own modules alone. Only a bundler such as Bun or Deno takes in another file or a package.
+// Thus, before the build, the call tells the reader about a script that requires one.
 #ifndef SEA_H
 #define SEA_H
 #include "../command_line/cli_internal.h"
@@ -21,19 +23,22 @@ typedef struct CliSeaErrMsgProgramSizeCfg CliSeaErrMsgProgramSizeCfg;
 typedef struct CliSeaCfg CliSeaCfg;
 typedef struct CliSeaSystemCfg CliSeaSystemCfg;
 
-// the max program headers a Linux node's are read with, the two this adds among them
+// the max program headers that the call reads a Linux node's with, with the two that this adds among them
 #define CLI_SEA_HEADERS 4096u
 
-// the modules a script requires that Node does not contain itself, each named in a require(), an import or an import(),
-// other than a `node:` name or one of Node's own, into `found`, sized for `capacity`: their count
+// the modules that a script requires and that Node does not contain itself, into `found`, sized for `capacity`. A
+// require(), an import or an import() names each, other than a `node:` name or one of Node's own. The call returns
+// their count
 unsigned int cli_sea_outside(const CliSeaCfg *args);
-// the script at `main` built into the single executable `output` with `node`, `module` specifying the script is an ES
-// module, each step printed through `sink` as it goes: the executable's path into `made`, sized for CLI_PATH_MAX_LEN,
+// the script at `main` built into the single executable `output` with `node`. `module` tells whether the script is an
+// ES module. Each step prints through `sink` as it goes. The executable's path goes into `made`, sized for
+// CLI_PATH_MAX_LEN. 1, or 0 with why (sea_build.c)
 int cli_sea_build(const CliSeaNodeCfg *args);
 
-// What adding a note to a Linux node changes: the program headers as they become, `table` bytes of them; where the new
-// segment starts, past every segment the program loads, the table at its head; where the note starts in it; and the
-// note's head, its sizes, type and name, `head` bytes, before the blob, which is padded to four bytes after
+// What a note added to a Linux node changes: the program headers as they become, `table` bytes of them. Also where the
+// new segment starts, past every segment that the program loads, with the table at its head. Also where the note starts
+// in it. Last, the note's head, its sizes, type and name, `head` bytes, before the blob, which has padding to four
+// bytes after it
 typedef struct
 {
     unsigned char table[(CLI_SEA_HEADERS + 2u) * 56u];
@@ -44,12 +49,14 @@ typedef struct
     unsigned long long head_size;
 } CliSeaNote;
 
-// what the checks check, each on a program's bytes: the place of the fuse's 0, 1, or 0 with why given where the program
-// has no fuse or has it turned; a Windows program's signature: 1 with the place of the certificate table's entry to
-// empty and the length the file is cut to, 0 where it has none, -1 with why given where it is no Windows program; and
-// the note of `data_size` bytes a Linux program takes, 1, or 0 with why given
+// what the checks check, each on a program's bytes.
+//
+// the place of the fuse's 0. 1, or 0 with why where the program has no fuse or has it turned
 int cli_sea_fuse_at(const CliSeaErrMsgProgramSizeCfg *args);
+// a Windows program's signature. 1 with the place of the certificate table's entry to empty and the length of the cut
+// file. 0 where it has none, and -1 with why where it is no Windows program
 int cli_sea_signature(const CliSeaErrMsgProgramCfg *args);
+// the note of `data_size` bytes that a Linux program takes. 1, or 0 with why
 int cli_sea_note(const CliSeaErrMsgCfg *args);
 
 // What each system adds (windows_sea.c, posix_sea.c). First the extension a program's file takes here, or NULL where

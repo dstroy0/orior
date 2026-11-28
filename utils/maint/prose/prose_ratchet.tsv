@@ -1129,7 +1129,6 @@ ui/cli/src/preview/preview_markdown.c	61
 ui/cli/src/print/font_families.c	1
 ui/cli/src/print/font_families.h	4
 ui/cli/src/print/ipp.c	2
-ui/cli/src/print/ipp.h	12
 ui/cli/src/print/ipp_exchange.c	9
 ui/cli/src/print/ipp_jobs.c	4
 ui/cli/src/print/page.c	25
@@ -1159,7 +1158,6 @@ ui/cli/src/programs/executables_scan_more.c	2
 ui/cli/src/programs/executables_sign.c	2
 ui/cli/src/programs/executables_steps.c	3
 ui/cli/src/programs/sea.c	5
-ui/cli/src/programs/sea.h	16
 ui/cli/src/programs/sea_build.c	3
 ui/cli/src/requests/requests.h	38
 ui/cli/src/requests/requests_answer.c	4

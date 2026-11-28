@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ipp.h: the Internet Printing Protocol, as RFC 8010 and 8011 set it out, implemented by impero itself over HTTP/1.1
-// (ipp.c encodes, decodes and exchanges a message, ipp_jobs.c requests what printing needs): a printer's attributes
-// requested for, a job printed with its document, its state requested for and a job canceled, and the printers a CUPS
-// server shares listed. A printer is named by its ipp:// address; one that takes only ipps://, IPP over TLS, is
-// reported to be out of reach
+// ipp.h: IPP, as RFC 8010 and 8011 set it out, implemented by impero itself over HTTP/1.1. The file ipp.c encodes,
+// decodes and exchanges a message, and ipp_jobs.c requests what a print needs. They ask for a printer's attributes,
+// print a job with its document, and ask for its state. They also cancel a job, and list the printers that a CUPS
+// server shares. An ipp:// address names a printer. The call reports a printer that takes only ipps://, IPP over TLS,
+// as out of reach.
 #ifndef PRINT_IPP_H
 #define PRINT_IPP_H
 #include "embed_dispatch_layout.h"
@@ -88,8 +88,8 @@ typedef struct
     unsigned int count;
 } CliIppGroup;
 
-// A request or a response: the operation or status, its groups, attributes and values, the bytes they occupy, and the
-// document after them; 1 in `full` where one did not fit
+// A request or a response: the operation or status, its groups, attributes and values, and the bytes they occupy. Also
+// the document after them, and 1 in `full` where one did not fit
 typedef struct
 {
     unsigned int code;
@@ -111,28 +111,33 @@ typedef struct
     int full;
 } CliIppMessage;
 
-// the cells the messages' groups, attributes, values and bytes are stored in, counted; and a message's cells given
-// a message begun with no groups, the cells it occupied retained for its puts; a group begun; an attribute of `name`
-// written in the last group; and a value put after the last attribute's: a number or an enum, a truth, a range, a text
-// by its tag
+// a message begun with no groups. It keeps the cells it occupied for its puts
 void cli_ipp_begin(const CliIppMessageCodeCfg *args);
+// a group begun
 void cli_ipp_group(const CliIppMessageTagCfg *args);
+// an attribute of `name` written in the last group
 void cli_ipp_attribute(const CliIppCfg *args);
+// a number or an enum put after the last attribute's values
 void cli_ipp_number(const CliIppMessageTypeCfg *args);
+// a truth put after the last attribute's values
 void cli_ipp_truth(const CliIppMessageTypeCfg *args);
+// a range put after the last attribute's values
 void cli_ipp_range(const CliIppMessageLowCfg *args);
+// a text put after the last attribute's values, by its tag
 void cli_ipp_text(const CliIppMessageTagCfg *args);
 // `message` in IPP's encoding, version 2.0, its document left out; and the message `size` bytes contain read into
 // `message`: 1, or 0 with why given
 void cli_ipp_encode(const CliIppMessageOutVerbaLineaCfg *args);
 int cli_ipp_decode(const CliIppMessageCfg *args);
-// the first group of `tag`, NULL where none; the attribute `name` of a group, NULL where none; whether a value is a
-// text, written into `out`, sized for `capacity`; and the first text and the first number of an attribute: 1, or 0
-// where it has none
+// the first group of `tag`, NULL where none
 const CliIppGroup *cli_ipp_group_get(const CliIppTagCfg *args);
+// the attribute `name` of a group, NULL where none
 const CliIppAttribute *cli_ipp_get(const CliIppNameCfg *args);
+// whether a value is a text, written into `out`, sized for `capacity`
 int cli_ipp_value_text(const CliIppMessageValueCfg *args);
+// the first text of an attribute. 1, or 0 where it has none
 int cli_ipp_first_text(const CliIppNameCfg *args);
+// the first number of an attribute. It answers as cli_ipp_first_text does
 int cli_ipp_first_number(const CliIppNameCfg *args);
 // where an ipp:// address reaches: its host, its port and its path, each host and path sized for CLI_PATH_MAX_LEN: 1,
 // or 0 with why given
@@ -144,7 +149,7 @@ int cli_ipp_exchange(const CliIppSizeCfg *args);
 // the max texts of one attribute read
 #define CLI_IPP_LISTING 64u
 
-// How a job is printed: its name, its document's format, and the job's own settings
+// How the printer prints a job: its name, its document's format, and the job's own settings
 typedef struct
 {
     const char *name;
@@ -165,11 +170,12 @@ typedef struct
 
 // what an IPP status means, in words into `err_msg`, and whether it is success (ipp_jobs.c)
 int cli_ipp_status(const CliIppCodeCfg *args);
-// the attributes of the printer at `uri` that printing needs; `document`, `size` bytes, printed on it, the job's id
-// into `id`; a job's state, its RFC 8011 `job-state` number, 3 to 9, and why, as the
-// printer words it, joined by `, `; and a job canceled. Each 1, or 0 with why given
+// `document`, `size` bytes, printed on the printer at `uri`, with the job's id into `id`. 1, or 0 with why
 int cli_ipp_print(const CliIppSizeErrMsgCfg *args);
+// a job's state, its RFC 8011 `job-state` number, 3 to 9, and why, as the printer words it, joined by `, `. It answers
+// as cli_ipp_print does
 int cli_ipp_job_state(const CliIppErrMsgUriCfg *args);
+// a job canceled. It answers as cli_ipp_print does
 int cli_ipp_cancel(const CliIppErrMsgUriCfg *args);
 // the printers the CUPS server at host:port shares, into `shared`, sized for `capacity`: their count, or -1 with why
 // given
