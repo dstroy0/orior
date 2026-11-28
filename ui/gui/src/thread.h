@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// thread.h: the view's thread, which is the command line's. The window is a pump and a blit: its thread passes every
-// event the system gives it to the view's ring, does each order the view writes back, and shows the rasters the orders
-// hand it; it draws nothing, computes nothing and asks for no memory. All that is drawn is drawn on this thread, in
-// memory the command line owns. Each ring has one writer and one reader, and the map of what a pixel is on is
-// passed over in three buffers, one of them the writer's, one the reader's and one on its way, so neither side waits
-// for the other (thread.c)
+// thread.h: the view's thread, the command line's own. The window is a pump and a blit. Its thread passes every event
+// that the system gives it to the view's ring. It does each order that the view writes back, and shows the rasters that
+// the orders hand it. It draws nothing, computes nothing and asks for no memory.
+//
+// All drawing happens on this thread, in memory that the command line owns. Each ring has one writer and one reader.
+// The map of what a pixel is on goes over in three buffers: the writer's, the reader's, and one on its way. Thus
+// neither side waits for the other (thread.c).
 #ifndef CLI_VIEW_H
 #define CLI_VIEW_H
 #include "../../../includes/raster/raster.h"
@@ -16,9 +17,9 @@
 #include "input_event.h"
 #include "memoria_anularis/memoria_anularis.h"
 
-// what a pixel of the main window is on, as the window positions it; a key sent while the name's pane is names the
-// wordmark, no view taking it. In the terminal: its pane, a tab, a tab's ×, New Terminal, Split, and the panel on none
-// of these. On the status bar: the notice it shows, the Silence beside it, and Focus. In the side's pane: a row, and an
+// what a pixel of the main window is on, as the window sets it out. A key sent on the name's pane names the wordmark,
+// and no view takes it. In the terminal: its pane, a tab, a tab's ×, New Terminal, Split, and the panel on none of
+// these. On the status bar: the notice it shows, the Silence beside it, and Focus. In the side's pane: a row, and an
 // action of the pane's head
 #define CLI_HIT_NONE 0u
 #define CLI_HIT_MENU_TITLE 1u
@@ -82,7 +83,7 @@ typedef struct
     unsigned int height;
 } CliWindowArea;
 
-// the least size the window is dragged to, and a place saved is read back at, in pixels at a scale of one
+// the least size that a drag gives the window, and that a saved place reads back at, in pixels at a scale of one
 #define CLI_POSITION_MIN_WIDTH 960u
 #define CLI_POSITION_MIN_HEIGHT 600u
 
@@ -92,8 +93,8 @@ typedef struct
 #define CLI_VIEW_DIALOG 2u
 #define CLI_VIEW_SURFACES 3u
 
-// where the pointer is: the client, the caption the system drags the window by, the borders and corners the system
-// resizes it by, and the three controls
+// where the pointer is: the client, and the caption that the system drags the window by. Also the borders and corners
+// that the system resizes it by, and the three controls
 #define GUI_HIT_CLIENT 0u
 #define GUI_HIT_CAPTION 1u
 #define GUI_HIT_LEFT 2u
@@ -123,10 +124,17 @@ typedef struct
 #define GUI_ICON_SMALL 32u
 #define GUI_ICON_LARGE 128u
 
-// what the system's thread passes the view: a surface's client sized, with the scale the system draws it at and the
-// milliseconds of one refresh of its monitor; an input; Preferences' window asked closed by the system; the window gone
-// off the screen or back on it, `flag` 1 on; the system's wish for less motion, `flag` 1 for less; a raster the view
-// ordered displayed; Preferences' window refused by the system; and a pointer's picture the view ordered, copied
+// what the system's thread passes the view:
+//
+// - a surface's client sized, with the scale that the system draws it at and the milliseconds of one refresh of its
+//   monitor.
+// - an input.
+// - a request from the system to close Preferences' window.
+// - the window off the screen or back on it, `flag` 1 on.
+// - the system's wish for less motion, `flag` 1 for less.
+// - a raster that the view ordered shown.
+// - a refusal by the system of Preferences' window.
+// - a pointer's picture that the view ordered, copied.
 #define CLI_VIEW_EVENT_SIZED 0u
 #define CLI_VIEW_EVENT_INPUT 1u
 #define CLI_VIEW_EVENT_CLOSING 2u
@@ -150,12 +158,18 @@ typedef struct
     unsigned int pointer;
 } CliViewEvent;
 
-// what the view orders of the system's thread: a raster displayed on a surface, whole or the rows of `part`; the window
-// minimized, maximized or closed; Preferences' window opened at `width` by `height` over the main one, or closed; the
-// two icons given to the system, which copies them; the dialog's window opened at `width` by `height`, modal over
-// the surface `owner`, or closed. Last, the pointer surface `pointer` moved: the picture's top left at x, y of `part`
-// in the client of `surface`, the picture `part`'s width by its height. A raster's pixels that are not NULL are a new
-// picture, which the system copies and tells as taken. A `shown` of 0 takes the surface off the screen
+// what the view orders of the system's thread:
+//
+// - a raster shown on a surface, whole, or the rows of `part`.
+// - the window minimized, maximized or closed.
+// - Preferences' window opened at `width` by `height` over the main one, or closed.
+// - the two icons given to the system, which copies them.
+// - the dialog's window opened at `width` by `height`, modal over the surface `owner`, or closed.
+// - the pointer surface `pointer` moved. The picture's top left goes to x, y of `part` in the client of `surface`, and
+//   the picture is `part`'s width by its height.
+//
+// A raster's pixels that are not NULL are a new picture. The system copies it, and tells the view that it took it. A
+// `shown` of 0 takes the surface off the screen
 #define CLI_VIEW_ORDER_PRESENT 0u
 #define CLI_VIEW_ORDER_PRESENT_PART 1u
 #define CLI_VIEW_ORDER_ACT 2u
@@ -181,9 +195,9 @@ typedef struct
     int shown;
 } CliViewOrder;
 
-// What a pixel of a surface is on, as the view last positioned it: the client's size and the resize border's width; the
-// three controls, empty on a surface with none; the rectangles the caption gives way to; and the caption. A surface of
-// no width is the client everywhere
+// What a pixel of a surface is on, as the view last set it out: the client's size and the resize border's width. Also
+// the three controls, empty on a surface with none, the rectangles that the caption gives way to, and the caption. A
+// surface of no width is the client everywhere
 typedef struct
 {
     unsigned int width;
@@ -197,9 +211,9 @@ typedef struct
     GuiRect caption;
 } CliViewHits;
 
-// the events and the orders the rings hold, each a power of two, the bytes of the events' names and text on their way,
-// the bytes one event's name or text may take, the buffers a surface's map is passed over in and the rectangles a map
-// holds at max
+// the events that the ring holds, a power of two, and the bytes of an event's segment. Also the bytes of the events'
+// names and text on their way, and the bytes that one event's name or text may take. Last, the orders that the ring
+// holds, a power of two, and the bytes of an order's segment
 #define CLI_VIEW_EVENTS 256u
 #define CLI_VIEW_EVENT_SEGMENT 128u
 #define CLI_VIEW_EVENT_BYTES 4096u
@@ -209,9 +223,9 @@ typedef struct
 // the maps of a surface on their way over at once, a power of two
 #define CLI_VIEW_HITS_SHIFT 2u
 #define CLI_VIEW_HITS_SLOTS (1u << CLI_VIEW_HITS_SHIFT)
-// the bytes the view's rings and maps take with `clients` rectangles a map: the events ring, the event bytes ring,
-// the orders ring, each surface's maps, one a slot of its ring and one the system's thread retains, and each surface's
-// map ring's slots; the view's part of the rings block
+// the bytes that the view's rings and maps take with `clients` rectangles a map. They are the events ring, the event
+// bytes ring and the orders ring. Also each surface's maps: one for each slot of its ring, and one that the system's
+// thread keeps. Last, each surface's map ring's slots. This is the view's part of the rings block
 #define CLI_VIEW_RING_BYTES(clients_)                                                                                  \
     (((unsigned long long)CLI_VIEW_EVENTS * CLI_VIEW_EVENT_SEGMENT) + CLI_VIEW_EVENT_BYTES +                           \
      ((unsigned long long)CLI_VIEW_ORDERS * CLI_VIEW_ORDER_SEGMENT) +                                                  \
@@ -232,16 +246,15 @@ typedef struct
     VerbaLinea *err_msg;
 } CliViewBeginCfg;
 
-// the view's window and the tree begun, the window started on the tree and the view's thread started: 1, or 0 with the
-// reason written and nothing left located; and ended, the thread let end, the tree's servers and processes ended and
-// every cell of the view released, after the system's window has closed
+// the view's window and the tree begun, the window started on the tree, and the view's thread started. 1, or 0 with the
+// reason written and nothing left in place
 int cli_view_begin(const CliViewBeginCfg *args);
+// the view ended, after the system's window closed. The thread ends, the tree's servers and processes end, and the call
+// releases every cell of the view
 void cli_view_end(void);
-// from the system's thread alone: one event written, its input's name or text with it, dropped where the ring cannot
-// hold it; the next order taken: 1, or 0 where none waits; and where a pixel of `surface` is as the view last
-// positioned it, one of the places above the view thread: an `event` put, an `order` taken, a hit at `x`, `y` on
-// `surface` or among `hits`, and the window's `place` on the tree `root` read back from the `areas`, `count` of them,
-// or stored
+// the fields of a call from the system's thread: an `event` to put, and an `order` to take. Also a hit at `x`, `y` on
+// `surface` or among `hits`. Last, the window's `place` on the tree `root`, read back from the `areas`, `count` of
+// them, or stored
 typedef struct
 {
     const CliViewEvent *event;
@@ -255,16 +268,24 @@ typedef struct
     unsigned int count;
     CliWindowPosition *place;
 } CliViewThreadCfg;
+// one event written from the system's thread alone, with its input's name or text. The call drops it where the ring
+// cannot hold it
 void cli_view_event(const CliViewThreadCfg *args);
+// the next order taken, from the system's thread alone. 1, or 0 where none waits
 int cli_view_order(const CliViewThreadCfg *args);
+// where a pixel of `surface` is, as the view last set it out, from the system's thread alone. It is one of the places
+// above
 unsigned int cli_view_hit(const CliViewThreadCfg *args);
 // where a pixel is on `hits`, on any thread
 unsigned int cli_view_hit_of(const CliViewThreadCfg *args);
-// the window's place for each tree, saved in the file `places` in orior's home as the window closes, one record for
-// each tree (place.c): the place saved for the tree `root`, fitted to the monitors `areas`, `count` of them, the
-// system's main one first, into `place`: 1, or 0 where none is saved, it is below the least size or there is no
-// monitor; and `place` saved for `root`, beside the places of the other trees, nothing saved where `root` is NULL
+// the window's place for each tree. The window saves it in the file `places` in orior's home as it closes, one record
+// for each tree (place.c).
+//
+// the place saved for the tree `root`, fitted to the monitors `areas`, `count` of them, with the system's main one
+// first, into `place`. 1, or 0 where the file holds none, where it is below the least size, or where there is no
+// monitor
 int cli_view_place_saved(const CliViewThreadCfg *args);
+// `place` saved for `root`, beside the places of the other trees. The call saves nothing where `root` is NULL
 void cli_view_place_store(const CliViewThreadCfg *args);
 
 #endif

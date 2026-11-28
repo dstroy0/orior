@@ -1382,7 +1382,7 @@ ui/gui/src/tests.h	4
 ui/gui/src/themes.c	8
 ui/gui/src/themes.h	15
 ui/gui/src/thread.c	63
-ui/gui/src/thread.h	25
+ui/gui/src/thread.h	2
 ui/gui/src/window.c	2
 ui/gui/src/window.h	1
 ui/gui/src/window_dialog.c	2
