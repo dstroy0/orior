@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_lldb.c: orior's script in lldb. Where a watchpoint of orior's sees its bytes change, the program carries on,
-// with a breakpoint of one stop at each place the instruction it is at can go next, and the first reached stops it
-// and takes the others away. A step from Python into C sets a breakpoint of one stop on every line of the tree's own
-// files, and of the files they name by `#line`, as Cython's do, in the native modules of the tree the process loaded
+// debug_lldb.c: orior's script in lldb. A watchpoint of orior's can see its bytes change. Then the program carries on,
+// with a breakpoint of one stop at each place that its instruction can go next. The first one reached stops it and
+// takes the others away.
+//
+// A step from Python into C sets a breakpoint of one stop on every line of the tree's own files. Also on the files that
+// they name by `#line`, as Cython's do. The breakpoints go in the native modules of the tree that the process loaded
 #include "debug_internal.h"
 
 const char g_cli_debug_lldb_script[] =

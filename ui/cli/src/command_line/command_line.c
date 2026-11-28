@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line.c: what the command line's parts share: a line written to the output or the errors; the terminal's
-// width; a text cut to it and broken into lines at it; a word quoted for the runner's shell words; the tree's jobs read
-// and a job found by the word that names it; the values a run's words give a job; and a stage job's subject
+// command_line.c: what the command line's parts share. That is a line written to the output or the errors, and the
+// terminal's width. Also a text cut to it and broken into lines at it, and a word quoted for the runner's shell words.
+// Then the tree's jobs read, and a job found by the word that names it. Last, the values that a run's words give a job,
+// and a stage job's subject
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -51,7 +52,7 @@ unsigned int cli_width(void)
                        .size = cellul.len(&(CatenaFinitaCfg){.src = columns, .cap = CLI_POOL_BYTES}), .end = NULL);
         width = (read < 100000ULL) ? read : 100ULL;
     }
-    // the width is under 100000 here, as checked as it was read
+    // the width is under 100000 here, as the read checked it
     return (width >= 40ULL) ? (unsigned int)width : 100u;
 }
 

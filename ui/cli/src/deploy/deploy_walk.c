@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// deploy_walk.c: the folder a deployment sends walked: each file it sends with its mode and the hash of its bytes,
-// and each file and folder its patterns leave out with the pattern that leaves it out, each list sorted by path
+// deploy_walk.c: a walk of the folder that a deployment sends. It finds each file that it sends, with its mode and the
+// hash of its bytes. Also each file and folder that its patterns leave out, with the pattern that leaves it out. The
+// call sorts each list by path
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/digest.h"
@@ -24,9 +25,9 @@ typedef struct CliDeploySentNodeStruct
     CliDeploySent sent;
 } CliDeploySentNode;
 
-// the folder sent and its path in the tree, its `.` parts taken out; the walk's pool; the folders under it still to
-// read, by their paths under it, and the files sent and left out found, each stored in that pool; and the patterns that
-// end in `/`, which leave out folders
+// the folder sent and its path in the tree, with its `.` parts taken out, and the walk's pool. Also the folders under
+// it to read, by their paths under it. Then the found files sent and left out, each stored in that pool. Last, the
+// patterns that end in `/`, which leave out folders
 static char s_top[CLI_PATH_MAX_LEN];
 static char s_from[CLI_PATH_MAX_LEN];
 static CliDeployPool s_pool;

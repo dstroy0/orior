@@ -232,7 +232,7 @@ static int cli_codes(const ArchiveDeflateCtx *args)
     }
 }
 
-// the tables a block's codes are read through, made again for each block
+// the tables that a block's codes go through, made again for each block
 static CliHuffman s_literals;
 static CliHuffman s_distances;
 static CliHuffman s_lengths_code;
@@ -287,8 +287,8 @@ static int cli_block_fixed(const ArchiveDeflateCtx *args)
                       .size = args->size, .literals = &s_literals, .distances = &s_distances, .err_msg = args->err_msg);
 }
 
-// what one symbol of the code lengths' table says into `value` and `times`, the lengths before it being `lengths_out`
-// up to `count`: 1, or 0 with why given
+// what one symbol of the code lengths' table says, into `value` and `times`. The lengths before it are `lengths_out` up
+// to `count`. 1, or 0 with why
 EMBED_INLINE int cli_length_symbol(const ArchiveDeflateCtx *args)
 {
     unsigned int symbol = 0u;

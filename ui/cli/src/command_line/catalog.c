@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// catalog.c: a catalog's jobs made, found, copied and written, and the values a job is run with
+// catalog.c: a catalog's jobs made, found, copied and written, and the values that a job runs with
 #include "catalog.h"
 #include "../text/json_tree.h"
 
@@ -455,7 +455,7 @@ void cli_values_append(const CliCatalogKeyValuesCfg *args)
         args->values_out->count[at] = 0u;
         args->values_out->keys += 1u;
     }
-    // a key's values are together: those of the keys after it are moved one along
+    // a key's values are together. The call moves those of the keys after it one along
     const unsigned int place = args->values_out->first[at] + args->values_out->count[at];
     for (unsigned int item = args->values_out->items; item > place; item -= 1u)
     {

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_resolve.c: where a schema's reference leads and which schema a file names: a `$ref` resolved by its document
-// and its fragment, a JSON pointer with its `%XX` escapes read or an anchor, a reference read beside its base, a URL's
-// or a file's; and a file's schema found by its `$schema` or by the name it is known by
+// schema_resolve.c: where a schema's reference leads, and which schema a file names. A `$ref` resolves by its document
+// and its fragment: a JSON pointer with its `%XX` escapes read, or an anchor. A reference reads beside its base, a
+// URL's or a file's. Also a file's schema, found by its `$schema` or by the name that it goes by
 #include "schema_internal.h"
 
 #include "../text/text.h"

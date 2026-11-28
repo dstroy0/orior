@@ -7,8 +7,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 
-// the tree deploy.json is read into for the catalog, apart from a run's, given back once the jobs are listed, and its
-// lock
+// the tree that the call reads deploy.json into for the catalog, apart from a run's, and gives back once it lists the
+// jobs. Also its lock
 static CliDeployTree s_tree;
 
 int cli_deploy_act_get(const CliDeployCfg *args)

@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_offer.c: what completes the word before the cursor in a JSON file, from the schemas that apply where it
-// is: at a key, each key they give the object that it does not contain yet, inside a string the rest of its name
-// and outside one its name written with what its type opens; at a value, each value their `enum`, `const`, `default`
-// and `examples` allow and the booleans and null their types take, inside a string only the strings
+// schema_offer.c: what completes the word before the cursor in a JSON file, from the schemas that apply where it is. At
+// a key, it is each key that they give the object and that it does not contain yet. Inside a string that is the rest of
+// its name, and outside one its name written with what its type opens. At a value, it is each value that their `enum`,
+// `const`, `default` and `examples` allow. Also the booleans and null that their types take, and inside a string only
+// the strings
 #include "../command_line/callback_cfg.h"
 #include "schema_internal.h"
 
@@ -165,8 +166,8 @@ typedef struct
 
 static CliSchemaOffered s_values;
 
-// a value offered, a string's characters inside a string and its JSON outside one, with `detail`, where it is not
-// offered
+// a value to offer, as a string's characters inside a string and as its JSON outside one, with `detail`. The call skips
+// a value that it offered already
 static void offer_value(const SchemaOfferCtx *args)
 {
     const CliJson *json = args->json;
