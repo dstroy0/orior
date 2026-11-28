@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // recording_request.c: the adapter that records a Python program's run and steps through it, served a request at a
-// time: the capabilities, the launch, the breakpoints, the run started as configuration is done, the recording taken as
-// the run ends, and the run ended where the client lets the adapter go. One replay is open at a time: an adapter begun
-// lets go of the replay before it and ends the run that replay was recording
+// time. It serves the capabilities, the launch, and the breakpoints. It starts the run as the configuration ends, and
+// takes the record as the run ends. It ends the run where the client lets the adapter go.
+//
+// One replay is open at a time. A new adapter lets go of the replay before it, and ends the run that the replay
+// recorded.
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "recording_internal.h"
@@ -13,7 +15,7 @@
 #define CLI_RECORDING_ERR_MSG_MAX_LEN 4096u
 #define CLI_RECORDING_BODY (8ULL << 20u)
 
-// the request served, read into a tree taken to its size and given back as it is answered; and the replies sent
+// the served request, read into a tree with its size, and given back as the call answers it. Also the sent replies
 static CliJson s_json;
 static unsigned long long s_seq;
 
@@ -46,8 +48,8 @@ EMBED_INLINE void request_raw(const RecordingRequestCtx *args)
     }
 }
 
-// the reply to request `message` sent, written into a cell of the max it holds: the body the line `body` holds where
-// it succeeded, why it failed where it did not
+// the reply to request `message` sent, written into a cell of the max that it holds. It is the body that the line
+// `body` holds where the request succeeded, and why it failed where it did not
 EMBED_INLINE void request_answer(const RecordingRequestCtx *args)
 {
     CliDap *dap = args->dap;
@@ -91,8 +93,8 @@ EMBED_INLINE void request_answer(const RecordingRequestCtx *args)
     g_platform_guard->persistent_buf_release(sent, g_cli_debug_owner);
 }
 
-// the breakpoints of one file set, each line once, its place among the files the one its path's key had, or a new
-// one; and each reported as placed and verified at the line the client requested
+// the breakpoints of one file set, each line once. It keeps the place among the files that its path's key had, or takes
+// a new one. The call reports each as placed and verified at the line that the client asked for
 EMBED_INLINE void request_breakpoints(const RecordingRequestCtx *args)
 {
     const unsigned int source = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
@@ -138,7 +140,7 @@ EMBED_INLINE void request_breakpoints(const RecordingRequestCtx *args)
         unsigned long long line = 0ULL;
         const int whole = EMBED_CALL(cli_recording_json_internal.replay_integer, CliRecordingJsonCtx, .json = &s_json,
                                      .id = line_node, .value = &line);
-        // a line past 32 bits retains its low 32, the width of the line numbers the recording stores
+// a line past 32 bits keeps its low 32, the width of the line numbers in the record
         const unsigned int narrow = (unsigned int)(line & 0xffffffffULL);
         unsigned int count = 0u;
         while (fits && whole && (count < g_cli_replay->break_count[file]) &&
@@ -183,7 +185,7 @@ EMBED_INLINE int request_on_raise(const RecordingRequestCtx *args)
     return 0;
 }
 
-// the replay is fixed outside the pool, one for the process, where it punches no hole in the persistent tier
+// the replay stays fixed outside the pool, one for the process, where it punches no hole in the persistent tier
 static CliReplay s_replay;
 
 int cli_replay_lock(void)
@@ -217,7 +219,7 @@ void *cli_recording_begin(const CliRecordingCfg *args)
     return g_cli_replay;
 }
 
-// the request served, read into a tree of its size: 1, or 0 where the adapter is let go
+// the served request, read into a tree of its size. 1, or 0 where the client lets the adapter go
 static int request_served(const CliDapServeCfg *args)
 {
     CliDap *dap = args->dap;
@@ -252,7 +254,7 @@ static int request_served(const CliDapServeCfg *args)
     EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = command, .text = named, .otherwise = "");
     const unsigned int arguments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                               .json_read = &s_json, .object = message, .name = "arguments");
-    // the answer's body on a line grown to it, ended once the reply is sent
+// the answer's body on a line grown to it, with its end once the reply goes
     PlatformText body_grown;
     platform_text_begun(&body_grown, CLI_RECORDING_BODY, platform_place_g_cli_debug_owner, PLATFORM_TIER_TEMPORARY);
     VerbaLinea *const body_line = &body_grown.line;
