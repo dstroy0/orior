@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notices.c: the notices, as statusbar.js shows them. A notice that answers what the reader did, a press or a key that
-// gives a command within CLI_NOTICES_ANSWERS_MS, shows at once; any other needs nothing done and waits for a break in
-// the work: a save, or the keys at rest CLI_NOTICES_REST_MS, where every one waiting but the last goes to the list and
-// the last shows. Focus stops every notice until it ends. A notice's type is its first line with each run of digits
-// read as any count; a type put away shows no more, the list still taking it. Every notice displayed or set aside is
-// in the list the bell opens, the newest last, CLI_NOTICES_LISTED at max. A notice's text and the types put away
-// are movable cells, each read by a copy into a temporary cell; the two rings are MMgr's, each in one fixed cell
+// notices.c: the notices, as the status bar shows them. A notice that answers what the reader did, a press or a key
+// that gives a command within CLI_NOTICES_ANSWERS_MS, shows at once. Any other needs nothing done, and waits for a
+// break in the work. A break is a save, or the keys at rest for CLI_NOTICES_REST_MS. Then every notice that waits but
+// the last goes to the list, and the last shows. Focus stops every notice until it ends.
+//
+// A notice's type is its first line, with each run of digits read as any count. A type put away shows no more, and the
+// list still takes it. Every notice that showed or went aside is in the list that the bell opens, the newest last,
+// CLI_NOTICES_LISTED at max.
+//
+// A notice's text and the types put away are movable cells, each read by a copy into a temporary cell. The two rings
+// are MMgr's, each in one fixed cell.
 #include "command_line.h"
 
 #include "../machine/state.h"
@@ -27,12 +31,15 @@ typedef struct
     CliNotice *notice;
 } CliNoticesRing;
 
-// The notices: the list, a ring, NULL until the first notice, and how many came since the bell was opened; those
-// waiting for a break, a ring, NULL until the first; the notice displayed, its cell in the list, NULL for none, its
-// first line and its type copied out, and whether it is a failure's; when it goes; whether Focus is on and how many
-// wait on it; when the reader last commanded and last gave any input; and the types put away, a line each: in a movable
-// cell of the notices' own with its bytes where `away_owned` is 1, else read in place where orior's folder was read,
-// NULL for none
+// The notices: the list, a ring, NULL until the first notice, and how many came since the bell last opened. Also those
+// that wait for a break, a ring, NULL until the first.
+//
+// Then the notice on show: its cell in the list, NULL for none, and its first line and its type copied out. Also
+// whether it is a failure's. Also when it goes, whether Focus is on, and how many wait on it. Then when the reader last
+// gave a command, and last gave any input.
+//
+// Last, the types put away, a line each. They are in a movable cell of the notices' own with its bytes where
+// `away_owned` is 1. Else the call reads them in place, where it read orior's folder. NULL for none
 typedef struct
 {
     CliNoticesRing *list;
@@ -68,8 +75,9 @@ typedef struct
     unsigned int at;
 } CliNoticesCtx;
 
-// the ring `at` positioned where none is: the list's ring at 0 and the waiting ring at 1, each ring's notices its
-// own CLI_NOTICES_RING_BYTES of the rings block's part, so neither punches a hole in the persistent tier
+// the ring `at` set in place where none is: the list's ring at 0, and the ring of notices that wait at 1. Each ring's
+// notices are its own CLI_NOTICES_RING_BYTES of the rings block's part. Thus neither punches a hole in the persistent
+// tier
 EMBED_INLINE CliNoticesRing *notices_ring_taken(const CliNoticesCtx *args)
 {
     static CliNoticesRing s_rings[CLI_NOTICES_RINGS];
@@ -112,8 +120,8 @@ EMBED_INLINE void notices_put(const CliNoticesCtx *args)
     anularis.seg_publish(&(AnularisCfg){.ring = &args->ring->ring});
 }
 
-// a notice's text copied into a temporary cell: its first line at the start, the lines after it at `rest_at` and its
-// type at `type_at`; NULL where the cell could not be taken; the caller gives the copy back
+// a notice's text copied into a temporary cell. Its first line is at the start, the lines after it at `rest_at`, and
+// its type at `type_at`. NULL where the call could not take the cell. The caller gives the copy back
 EMBED_INLINE char *notices_text_copy(const CliNoticesCtx *args)
 {
     char *const copy = g_platform_guard->temporary_buf_alloc(args->notice_read->size, g_cli_command_line_owner);
@@ -125,8 +133,8 @@ EMBED_INLINE char *notices_text_copy(const CliNoticesCtx *args)
     return copy;
 }
 
-// the types put away copied into a temporary cell with their NUL, NULL where none are or the cell could not be taken;
-// the caller gives the copy back
+// the types put away, copied into a temporary cell with their NUL. NULL where there are none, or where the call could
+// not take the cell. The caller gives the copy back
 EMBED_INLINE char *notices_away_copy(const CliNoticesCtx *args)
 {
     (void)args;
@@ -162,9 +170,9 @@ EMBED_INLINE unsigned long long notices_first_line(const CliNoticesCtx *args)
                       .size = size, .set = "\n");
 }
 
-// `text`, the caller's and gone once it returns, written once as a notice in a movable cell of its own: its first line
-// and a NUL, the lines after it and a NUL, then its type, its first line each run of digits written as '#'; 1, or 0
-// where the cells cannot meet it
+// `text`, the caller's and gone once it returns, written once as a notice in a movable cell of its own. The cell holds
+// its first line and a NUL, and the lines after it and a NUL. Then comes its type: its first line with each run of
+// digits written as '#'. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int notices_built(const CliNoticesCtx *args)
 {
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
@@ -220,8 +228,8 @@ EMBED_INLINE void notices_released(const CliNoticesCtx *args)
     (void)g_platform_guard->movable_buf_release(args->notice_read->cell, g_cli_command_line_owner);
 }
 
-// the notice put last in the list, the oldest let go where the list is full, counted unseen where it is not `seen`: 1,
-// or 0 where no list could be taken and the notice is let go
+// the notice put last in the list, with the oldest let go where the list is full. The call counts it as unseen where it
+// is not `seen`. 1, or 0 where the call could take no list and lets the notice go
 EMBED_INLINE int notices_listed(const CliNoticesCtx *args)
 {
     s_notices.list = EMBED_CALL(notices_ring_taken, CliNoticesCtx, .ring = s_notices.list, .at = 0u);
@@ -241,8 +249,8 @@ EMBED_INLINE int notices_listed(const CliNoticesCtx *args)
     return 1;
 }
 
-// the notice put in the list and displayed on the status bar, its first line and its type copied out of its cell,
-// located until its time is out
+// the notice put in the list and shown on the status bar. Its first line and its type, copied out of its cell, stay
+// until its time is out
 EMBED_INLINE void notices_displayed(const CliNoticesCtx *args)
 {
     const CliNotice notice = *args->notice_read;
@@ -268,7 +276,7 @@ EMBED_INLINE void notices_displayed(const CliNoticesCtx *args)
         cli_clock_milliseconds() + (notice.failed ? CLI_NOTICES_FAILED_MS : CLI_NOTICES_DISPLAYED_MS);
 }
 
-// whether the type `type` is put away
+// whether the reader put away the type `type`
 EMBED_INLINE int notices_away(const CliNoticesCtx *args)
 {
     char *const away = notices_away_copy(args);
@@ -316,8 +324,8 @@ EMBED_INLINE void notices_away_set(const CliNoticesCtx *args)
     }
 }
 
-// the notices waiting for a break taken: every one but the last into the list, the last displayed; none while Focus is
-// on
+// the notices that wait for a break, taken: every one but the last goes into the list, and the last shows. None while
+// Focus is on
 EMBED_INLINE void notices_break(const CliNoticesCtx *args)
 {
     (void)args;
@@ -332,7 +340,7 @@ EMBED_INLINE void notices_break(const CliNoticesCtx *args)
         (void)EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &waiting, .seen = 0);
     }
     const CliNotice last = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = count - 1u);
-    // the waiting ring emptied, each segment released
+// the ring of notices that wait, emptied, with each segment released
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         anularis.seg_release(&(AnularisCfg){.ring = &s_notices.waiting->ring});
@@ -368,7 +376,7 @@ void cli_notice_post(const CliNoticesCfg *args)
         (void)EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &notice, .seen = 0);
         return;
     }
-    // the waiting full, the oldest of them goes to the list
+// with the ring of notices that wait full, the oldest of them goes to the list
     if (EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.waiting) == CLI_NOTICES_LISTED)
     {
         const CliNotice oldest = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = 0u);

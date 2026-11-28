@@ -835,7 +835,6 @@ ui/cli/src/command_line/command_line_tools.c	1
 ui/cli/src/command_line/commands.c	30
 ui/cli/src/command_line/commands.h	34
 ui/cli/src/command_line/file_writing.c	6
-ui/cli/src/command_line/notices.c	25
 ui/cli/src/command_line/notices_internal.h	3
 ui/cli/src/command_line/pool.c	9
 ui/cli/src/command_line/pool.h	5
