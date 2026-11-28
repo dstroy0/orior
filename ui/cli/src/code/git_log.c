@@ -1,14 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_log.c: the Git pane's rows. The query, the authors setting and the repository chosen are here; a change marks
-// the rest's start, and the step that finds the rest passed, or the watch's mark that the graph is stale, lists the
-// tree's repositories and reads the chosen one's graph through git_graph.c into cells of the listing, then writes the
-// repositories and the graph's commits and strokes into movable cells that are until the next listing, every row
-// read out of them by copy. The label `name: branch` and the commits' count as text are written once a listing into
-// the pane's own bytes, and each commit's day into a movable cell sized to them, read into a row as it is asked for. A
-// commit opened has the files it changed read once through git_lists.c into a movable cell of its own with their paths
-// under the tree, read a record at a time, and is found again by its id as the graph is listed again; the opened
-// commits' records are in a movable cell of their count
+// git_log.c: the Git pane's rows. The query, the authors setting and the chosen repository are here. A change marks the
+// start of the rest. The step that finds the rest passed, or the watch's mark that the graph is stale, starts a list.
+// The list gets the tree's repositories, and reads the chosen one's graph through git_graph.c into cells of the list.
+// Then it writes the repositories and the graph's commits and strokes into movable cells that stay until the next list.
+//
+// The call reads every row out of them by copy. It writes the label `name: branch` and the commits' count as text once
+// a list into the pane's own bytes. It writes each commit's day into a movable cell with their size, and reads it into
+// a row as the row asks for it.
+//
+// For an opened commit, the call reads the files that it changed once, through git_lists.c. They go into a movable cell
+// of its own, with their paths under the tree. The call reads that cell a record at a time. It finds the commit again
+// by its id as the graph lists again. The opened commits' records are in a movable cell of their count.
 #include "git.h"
 
 #include "../command_line/commands.h"
@@ -18,8 +21,8 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_atomic.h"
 
-// the key the authors setting is saved under in orior's folder, the branch row's text where the repository is on no
-// branch, the notice under a commit that changed no file under the tree, and the words of the commits' count
+// the key in orior's folder that holds the authors setting, and the branch row's text where the repository is on no
+// branch. Also the notice under a commit that changed no file under the tree, and the words of the commits' count
 #define GIT_LOG_AUTHORS_KEY "git.authors"
 #define GIT_LOG_NO_BRANCH "no branch"
 #define GIT_LOG_NONE "No file under the tree changed."
@@ -29,8 +32,8 @@
 #define GIT_LOG_LABEL ((2u * CLI_NAME_MAX_LEN) + 3u)
 #define GIT_LOG_COUNT 64u
 
-// A file a commit changed: the place of its path under the tree in the commit's text, the place of its name in that
-// path, and its state character
+// A file that a commit changed: the place of its path under the tree in the commit's text. Also the place of its name
+// in that path, and its state character
 typedef struct
 {
     unsigned int path;
@@ -38,10 +41,10 @@ typedef struct
     char state;
 } GitLogFile;
 
-// A commit whose files were read: the first sixteen hex digits of its id as a number, which finds it again as the graph
-// is listed again; its place in the graph, CLI_GIT_GRAPH where the graph no longer lists it; its first row; whether its
-// files show; how many files; and its movable cell, a GitLogFile a file with their paths' text after them, NULL where
-// it changed none
+// A commit whose files the call read: the first sixteen hex digits of its id as a number. That number finds it again as
+// the graph lists again. Also its place in the graph, CLI_GIT_GRAPH where the graph no longer lists it, and its first
+// row. Then whether its files show, and how many files. Last, its movable cell, a GitLogFile for each file with their
+// paths' text after them, NULL where it changed none
 typedef struct
 {
     unsigned long long id;
@@ -52,12 +55,14 @@ typedef struct
     const CarcerMovableEntry *cell;
 } GitLogOpened;
 
-// The pane's data: the query, whether a change waits and since when, the authors setting, whether rows are; the
-// repositories as git lists them in a movable cell, a CliRepository each, how many, their texts and the one chosen;
-// the graph's commits as git_graph.c positions them in a movable cell, a CliDrawn each then every stroke of four words,
-// how many of each, and their texts; the label `name: branch` and the commits' count as text with their bytes, the days
-// in a movable cell, CLI_GIT_LOG_DAY bytes a commit, the rows counted, and the commits whose files were read, records
-// in a movable cell of their count, in the graph's order
+// The pane's data: the query, whether a change waits and since when, the authors setting, and whether rows are there.
+// Also the repositories as git lists them in a movable cell, a CliRepository each, how many, their texts, and the
+// chosen one. Then the graph's commits as git_graph.c sets them out in a movable cell, a CliDrawn each, then every
+// stroke of four words. With them go how many of each, and their texts.
+//
+// Then the label `name: branch` and the commits' count as text, with their bytes. Then the days in a movable cell,
+// CLI_GIT_LOG_DAY bytes a commit, and the rows counted. Last, the commits whose files the call read: records in a
+// movable cell of their count, in the graph's order
 typedef struct
 {
     CliTyped query;
@@ -87,9 +92,9 @@ static GitLog s_log;
 static void (*s_woken)(void);
 static embed_atomic_u32 s_stale;
 
-// the place of the opened commit `at`'s record in the records' cell, of the file `at`'s record in a commit's cell, of
-// the repository `at`'s record in the repositories' cell, and of the commit `at`'s record and of the stroke `at` in
-// the graph's cell, the strokes after every commit
+// the place of the record of the opened commit `at` in the records' cell, and of the file `at`'s record in a commit's
+// cell. Also the place of the repository `at`'s record in the repositories' cell. Last, the place of the commit `at`'s
+// record, and of the stroke `at`, in the graph's cell, with the strokes after every commit
 #define GIT_LOG_OPENED_AT(at_) ((unsigned long long)(at_) * sizeof(GitLogOpened))
 #define GIT_LOG_FILE_AT(at_) ((unsigned long long)(at_) * sizeof(GitLogFile))
 #define GIT_LOG_REPOSITORY_AT(at_) ((unsigned long long)(at_) * sizeof(CliRepository))
@@ -114,8 +119,6 @@ typedef struct
     CliDrawn *drawn_out;
 } GitLogCtx;
 
-// the repository `at`'s record read out of the repositories' cell into `repository_out`, and the commit `at`'s record
-// read out of the graph's cell into `drawn_out`
 // the first sixteen hexadecimal digits of the id `text` as a number
 EMBED_INLINE unsigned long long id_number(const GitLogCtx *args)
 {
@@ -185,7 +188,6 @@ EMBED_INLINE const char *commit_id(const GitLogCtx *args)
                       .dst = args->out, .capacity = CLI_GIT_LOG_ID);
 }
 
-// the record of the opened commit `at` read out of the records' cell into `record_out`
 // the place of the opened commit's record at the graph's place `which`: the pane's `opens` where none is there
 EMBED_INLINE unsigned int opened_at(const GitLogCtx *args)
 {
@@ -207,9 +209,9 @@ EMBED_INLINE unsigned int opened_at(const GitLogCtx *args)
     return s_log.opens;
 }
 
-// the records in the graph's order, each record's first row, and the rows counted: the branch's row, a row a commit,
-// and under one whose files show a row each file, or the notice's row where it has none. The records are read whole
-// into the temporary tier, ordered there and written back
+// the records in the graph's order, each record's first row, and the rows counted. The rows are the branch's row and a
+// row for each commit. Under a commit whose files show, there is a row for each file, or the notice's row where it has
+// none. The call reads the records whole into the temporary tier, orders them there, and writes them back
 EMBED_INLINE void rows_index(const GitLogCtx *args)
 {
     (void)args;
@@ -251,9 +253,9 @@ EMBED_INLINE void rows_index(const GitLogCtx *args)
     log->rows = log->listed ? 1u + log->commits + extra : 0u;
 }
 
-// the commit whose rows the row `at` is in, the row's place under the commit's own row into `under_out` and, where
-// its files were read, its record into `record_out` with `opened_out` 1, else 0: the commit, or CLI_GIT_GRAPH where
-// the row is the branch's or is past the commits
+// the commit whose rows the row `at` is in. The row's place under the commit's own row goes into `under_out`. Where the
+// call read its files, its record goes into `record_out` with `opened_out` 1, else 0. The call returns the commit, or
+// CLI_GIT_GRAPH where the row is the branch's or is past the commits
 EMBED_INLINE unsigned int commit_of(const GitLogCtx *args)
 {
     const GitLog *const log = &s_log;
@@ -292,9 +294,9 @@ EMBED_INLINE unsigned int commit_of(const GitLogCtx *args)
     return record.commit + 1u + (args->at - (record.row + block));
 }
 
-// the files the commit at the graph's place `which`, whose id is `text` and `id` as a number, changed, read from the
-// chosen repository under the tree at `root` into a cell of their own, each path under the tree with the repository's
-// folder before git's path, and the commit's record appended with its files showing
+// the files that the commit at the graph's place `which` changed, whose id is `text`, and `id` as a number. The call
+// reads them from the chosen repository under the tree at `root`, into a cell of their own. Each path is under the
+// tree, with the repository's folder before git's path. The call appends the commit's record with its files on show
 EMBED_INLINE void files_read(const GitLogCtx *args)
 {
     GitLog *const log = &s_log;
@@ -327,8 +329,8 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
     (void)EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &log->repositories_text,
                      .at = chosen.path, .dst = folder, .capacity = sizeof(folder));
     const unsigned long long folder_length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_PATH_MAX_LEN});
-    // the record's cell, positioned in the temporary tier first: a GitLogFile a file, then each path under the tree
-    // with its end; and the records' cell grown by one, the records before read into it
+// the record's cell, set out in the temporary tier first: a GitLogFile for each file, then each path under the tree
+// with its end. Also the records' cell grown by one, with the records before read into it
     const unsigned long long files_bytes = GIT_LOG_FILE_AT(touched->count);
     const unsigned long long text_bytes =
         touched->text.used + ((unsigned long long)touched->count * (folder_length + 1ULL));
@@ -400,8 +402,8 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
     g_platform_guard->persistent_buf_release(touched, g_cli_git_log_owner);
 }
 
-// the opened commits found again in the graph by their ids; one the graph does not list now, a query leaving it out,
-// is at CLI_GIT_GRAPH with its files until a listing has it again
+// the opened commits found again in the graph by their ids. A query can leave one out, and the graph then does not list
+// it. It is at CLI_GIT_GRAPH with its files until a list has it again
 EMBED_INLINE void opened_found(const GitLogCtx *args)
 {
     (void)args;
@@ -459,8 +461,9 @@ EMBED_INLINE void lists_released(const GitLogCtx *args)
     log->strokes = 0u;
 }
 
-// the repositories `text` and the graph `out` read by git for the listing written into movable cells sized to them,
-// the repositories a record each, the graph its commits then its strokes: 1, or 0 where the cells cannot meet them
+// the repositories `text` and the graph `out` that git read for the list, written into movable cells with their size.
+// The repositories are a record each, and the graph is its commits then its strokes. 1, or 0 where the cells cannot
+// meet them
 EMBED_INLINE int lists_stored(const GitLogCtx *args)
 {
     GitLog *const log = &s_log;
@@ -502,16 +505,16 @@ EMBED_INLINE int lists_stored(const GitLogCtx *args)
     return 1;
 }
 
-// the listing read for the tree at `root`: the repositories and the graph read anew, the listing's texts, the label
-// `name: branch` and the commits' count in the pane's bytes and each commit's day in a movable cell sized to them,
-// every opened commit found again and the rows indexed: 1, or 0 where the cells cannot meet it
+// the list read for the tree at `root`. The call reads the repositories and the graph anew, and the list's texts. It
+// writes the label `name: branch` and the commits' count in the pane's bytes, and each commit's day in a movable cell
+// with their size. It finds every opened commit again, and indexes the rows. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int listing_read(const GitLogCtx *args)
 {
     GitLog *const log = &s_log;
     EMBED_CALL(listing_released, GitLogCtx, .at = 0u);
     EMBED_CALL(lists_released, GitLogCtx, .at = 0u);
-    // the lists' texts located between the frames, released before each listing; the lists themselves read into
-    // cells of the listing alone, then written into their movable cells
+// the lists' texts stay between the frames, and the call releases them before each list. The call reads the lists into
+// cells of the list alone, then writes them into their movable cells
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &log->repositories_text);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &log->graph_text);
     log->repositories_text.located = 1;
@@ -621,9 +624,9 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     return 1;
 }
 
-// the graph listed anew for the tree at `root`, the stale mark cleared and the rest ended; where there is no tree or
-// the listing cannot be read, the listing's cells released, the texts, the repositories, the graph and every opened
-// commit's files, no rows located
+// the graph listed anew for the tree at `root`, with the stale mark cleared and the rest ended. Where there is no tree,
+// or the call cannot read the list, it releases the list's cells. They are the texts, the repositories, the graph and
+// every opened commit's files. No rows stay in place
 EMBED_INLINE void list(const GitLogCtx *args)
 {
     GitLog *const log = &s_log;
@@ -716,7 +719,7 @@ void cli_git_log_option(const CliGitLogCfg *args)
 void cli_git_log_authors_set(const CliGitLogCfg *args)
 {
     s_log.authors = args->on;
-    // the folder it is saved in and the error line, for the save alone
+// the folder that the setting goes into and the error line, for the save alone
     char *const folder =
         g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN, g_cli_git_log_owner);
     if (folder != NULL)

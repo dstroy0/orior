@@ -746,7 +746,6 @@ ui/cli/src/code/git_head.c	5
 ui/cli/src/code/git_internal.h	21
 ui/cli/src/code/git_lines.c	6
 ui/cli/src/code/git_lists.c	6
-ui/cli/src/code/git_log.c	33
 ui/cli/src/code/git_repositories.c	5
 ui/cli/src/code/git_run.c	6
 ui/cli/src/code/git_written.c	1
