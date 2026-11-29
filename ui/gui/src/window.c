@@ -29,6 +29,7 @@
 #include "../../cli/src/remote/remote_views.h"
 #include "../../cli/src/comms/macro.h"
 #include "../../cli/src/comms/sessions.h"
+#include "../../cli/src/databases/db_pane.h"
 #include "../../cli/src/debug/debug_pane.h"
 #include "../../cli/src/editor/document.h"
 #include "../../cli/src/editor/files.h"
@@ -5885,6 +5886,12 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
                    .now_ms = cli_clock_milliseconds());
         window->pending = 1;
     }
+    else if (EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = name, .words = args->words,
+                        .count = args->count, .root = cli_command_line_root()))
+    {
+        // the Database pane's own commands: db-choose, db-copy-name, db-first-rows and db-read-again
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_quick_is, GuiWindowCtx, .name = name))
     {
         // the quick open for the command, with the command's word typed after what it reads
@@ -7077,6 +7084,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_job_runs_woken.begin, CliJobRunsWokenCfg, .woken = args->woken);
     EMBED_CALL(cli_debug_pane_view.begin, CliDebugPaneViewCfg, .root = root, .woken = args->woken);
     EMBED_CALL(cli_comms_pane.begin, CliCommsPaneCfg, .woken = args->woken);
+    EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
     EMBED_CALL(window_settings_read, GuiWindowCtx, .window = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window = window, .entries = entries);
@@ -7244,6 +7252,8 @@ static void window_step_called(const GuiWindowCfg *args)
         window->pending;
     // the quick open's rows asked for again while the read of the tree runs
     window->pending = EMBED_CALL(cli_quick.again, CliQuickCfg, .now_ms = now_ms) || window->pending;
+    // a statement that the Database pane ran on its thread adopted as it ends
+    window->pending = EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .now_ms = now_ms) || window->pending;
     // Line History follows the displayed view
     EMBED_CALL(window_line_history_step, GuiWindowCtx, .window = window);
     window->pending = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = cli_command_line_root(), .now_ms = now_ms,
@@ -8514,7 +8524,8 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
                                     : EMBED_CALL(window_pane, GuiWindowCtx, .window = window),
                        .pane_read = foot ? EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window)
                                          : EMBED_CALL(window_pane, GuiWindowCtx, .window = window),
-                       .x = hit->x, .root = cli_command_line_root(), .open_out = &open))
+                       .x = hit->x, .y = hit->y, .glyphs = &window->glyphs, .root = cli_command_line_root(),
+                       .open_out = &open))
         {
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
                        .place = open.placed ? &open.place : NULL);
