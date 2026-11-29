@@ -370,7 +370,7 @@
     {
       "title": "Terminal",
       "items": [
-        { "label": "New Terminal", "command": "new", "keys": "Ctrl+Shift+`" },
+        { "label": "New Terminal", "command": "new", "keys": "Ctrl+Shift+`", "args": "[folder]" },
         { "label": "Toggle Terminal", "command": "toggle" },
         { "label": "Split Terminal", "command": "split", "keys": "Ctrl+Shift+5", "checks": "terminal-split" },
         "-",

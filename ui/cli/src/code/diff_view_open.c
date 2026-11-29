@@ -255,9 +255,7 @@ EMBED_INLINE void sentences_written(const DiffViewCtx *args)
         mmgr_line_put(out, DIFF_VIEW_SAME);
         break;
     case CLI_DIFF_VIEW_FILES:
-        mmgr_line_put(out, args->path);
-        mmgr_line_put(out, ", then ");
-        mmgr_line_put(out, source->other_path);
+        // the label names the two files in their order already, and the sides sentence is empty
         mmgr_line_ch(out, '\0');
         mmgr_line_put(out, DIFF_VIEW_SAME);
         break;

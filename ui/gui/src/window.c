@@ -5322,6 +5322,29 @@ EMBED_INLINE void window_clipboard_put(const GuiWindowCtx *args)
         .size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}), .text = args->name});
 }
 
+// The folder under the tree of the row `name`, into `value_out`, sized for CLI_PATH_MAX_LEN. That is the row itself
+// where it is a folder. A file's folder is its path up to its last slash, and the tree's top where it has none. 1, or 0
+// where no tree is open
+EMBED_INLINE int window_row_folder(const GuiWindowCtx *args)
+{
+    const char *const root = cli_command_line_root();
+    if (root == NULL)
+    {
+        return 0;
+    }
+    char full[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = args->name, .joined = full);
+    VerbaLinea folder = {args->value_out, CLI_PATH_MAX_LEN, 0ULL};
+    const int is_folder = EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full);
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->name, .cap = length, .byte = '/'});
+    // the slash lies in the name
+    mmgr_line_put_n(&folder, args->name,
+                    is_folder ? length : ((slash != NULL) ? (unsigned long long)(slash - args->name) : 0ULL));
+    (void)mmgr_line_finish(&folder);
+    return mmgr_line_ok(&folder);
+}
+
 // The path under the tree that Cut or Copy kept, empty for none, and whether a paste moves it
 static char s_files_kept[CLI_PATH_MAX_LEN];
 static int s_files_kept_moves;
@@ -5336,22 +5359,11 @@ EMBED_INLINE void window_files_pasted(const GuiWindowCtx *args)
         return;
     }
     const char *const root = cli_command_line_root();
-    if (root == NULL)
+    char into[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(window_row_folder, GuiWindowCtx, .name = args->name, .value_out = into))
     {
         return;
     }
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = args->name, .joined = full);
-    // a file's folder is its path up to its last slash, the tree's top where it has none
-    char into[CLI_PATH_MAX_LEN];
-    VerbaLinea folder = {into, sizeof(into), 0ULL};
-    const int is_folder = EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});
-    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->name, .cap = length, .byte = '/'});
-    // the slash lies in the name
-    mmgr_line_put_n(&folder, args->name, is_folder ? length : ((slash != NULL) ? (unsigned long long)(slash - args->name)
-                                                                               : 0ULL));
-    (void)mmgr_line_finish(&folder);
     const char *const from[1] = {s_files_kept};
     char pairs[(2u * CLI_PATH_MAX_LEN) + 64u];
     VerbaLinea out = {pairs, sizeof(pairs), 0ULL};
@@ -5367,6 +5379,32 @@ EMBED_INLINE void window_files_pasted(const GuiWindowCtx *args)
     s_files_kept[0] = s_files_kept_moves ? '\0' : s_files_kept[0];
     cli_files_explorer_refresh();
     args->window->pending = 1;
+}
+
+// the file under the tree that Select for Compare kept, empty for none
+static char s_files_compared[CLI_PATH_MAX_LEN];
+
+// The diff view opened over the editor with the file `value` on the left and the file `name` on the right, both under
+// the tree. A notice tells why it did not open
+EMBED_INLINE void window_files_compared(const GuiWindowCtx *args)
+{
+    if ((args->value == NULL) || (args->value[0] == '\0'))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Select a file for compare first.", .failed = 1});
+        return;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = cli_command_line_root(),
+                   .source = CLI_DIFF_VIEW_FILES, .path = args->value, .other_path = args->name, .err_msg = &err_msg))
+    {
+        EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &s_work, .table = &gui_diffview_table,
+                   .frame = &args->window->frame);
+        args->window->pending = 1;
+        return;
+    }
+    cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The compare failed.",
+                                     .failed = 1});
 }
 
 // The commands the parts' menus run with their rows' `words`, `count` of them. A path opens, or a folder of the tree
@@ -5426,6 +5464,38 @@ EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-paste"))
     {
         EMBED_CALL(window_files_pasted, GuiWindowCtx, .window = window, .name = first);
+        return 1;
+    }
+    // a terminal opened in the row's folder
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-terminal"))
+    {
+        char folder[CLI_PATH_MAX_LEN];
+        char whole[CLI_PATH_MAX_LEN];
+        if (EMBED_CALL(window_row_folder, GuiWindowCtx, .name = first, .value_out = folder))
+        {
+            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = cli_command_line_root(), .relative = folder,
+                       .joined = whole);
+            const char *const words[1] = {whole};
+            (void)cli_terminal_tabs_command(&(CliTerminalTabsCfg){.name = "new", .words = words, .count = 1u});
+            EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
+        }
+        return 1;
+    }
+    // Select for Compare keeps the row's file, and Compare with Selected shows it beside the row's file
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-select-compare"))
+    {
+        VerbaLinea kept = {s_files_compared, sizeof(s_files_compared), 0ULL};
+        mmgr_line_put(&kept, first);
+        if (mmgr_line_finish(&kept) == 0ULL)
+        {
+            s_files_compared[0] = '\0';
+        }
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-compare"))
+    {
+        EMBED_CALL(window_files_compared, GuiWindowCtx, .window = window, .name = first,
+                   .value = (args->count > 1u) ? args->words[1] : s_files_compared);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "explorer-refresh"))
