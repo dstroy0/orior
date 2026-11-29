@@ -13,7 +13,6 @@ typedef struct
     char text[CLI_VALUE_MAX_LEN];
     int set;
 } CliValue;
-// the lock taken while the call stores the files' bytes and a pattern's characters
 
 // the max folders above a file. The call reads each `.editorconfig` into a cell of the temporary tier sized to it
 #define CLI_EDITORCONFIG_FOLDERS 256u

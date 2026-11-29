@@ -1,12 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_pane.c: the Debug pane's sink and step. The sink stores each event, its name and body as texts of one store,
-// under a lock taken by exchange. Then it wakes the view's thread. The step takes the store whole under the lock and
-// reads each event on the view's thread. Output goes into the console, and a stop into the frames and variables with
+// debug_pane.c: the Debug pane's sink and step. The sink puts each event, its name and body, in a movable cell of its
+// own, and pushes the cell on a ticket ring. Then it wakes the view's thread. The step pops each event in order and
+// reads it on the view's thread. Output goes into the console, and a stop into the frames and variables with
 // the status line. A continue, an exit and an end go into the rows and the status line.
 //
 // Here too are the stores' cells, the status line's, and the shown view
-#include "../command_line/serial.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
@@ -35,9 +34,26 @@ typedef struct
 // the views' labels, in the order of CLI_DEBUG_VIEW_FRAMES and the rest
 static const char *const s_labels[CLI_DEBUG_VIEWS] = {"Frames", "Variables", "Console"};
 
-// The sink's store of events is the state of one owner (serial.h). The thread of an adapter stores each event on it,
-// and the thread of the view takes every event on it
-static CliSerial s_pane_owner = CLI_SERIAL_INIT(s_pane_owner);
+// the places of the ring of the events as a shift, also the max events in flight
+#define PANE_EVENTS_SHIFT 10u
+
+// The events of the sink: a ticket ring of embedded_types over its places, behind its turnstiles. The thread of an
+// adapter pushes each event's cell under the next ticket, and the step pops them in order. The wake moves at each pop.
+// The step alone reads and writes the next ticket that it pops
+static EmbedTicketRingSlot s_event_slots[1u << PANE_EVENTS_SHIFT];
+static EmbedTicketRing s_events = {.mask = (1u << PANE_EVENTS_SHIFT) - 1u, .slots = s_event_slots};
+static EmbedTurnstiles s_event_turnstiles;
+static embed_atomic_u32 s_event_ticket;
+static embed_u32 s_event_taken;
+static CliWake s_event_wake = CLI_WAKE_INIT;
+
+// One event's cell: its session, the bytes of its name and of its body, then the name and the body, each with a 0
+typedef struct
+{
+    unsigned long long session;
+    unsigned long long name_length;
+    unsigned long long body_length;
+} PaneEventHead;
 
 // a movable cell of `size` bytes, taken with the first `length` bytes of `text`'s cell copied in through a cell of this
 // call. The code releases the old cell. The new cell, or NULL where the cells cannot meet it, with the old left as it
@@ -510,65 +526,99 @@ EMBED_INLINE int pane_event(const DebugPaneCtx *args)
     return changed;
 }
 
-// an event that a session's adapter reports, stored on the thread of the owner of the sink
-static void pane_emitted_owned(void *context)
-{
-    // Explicit cast reads the context as the event that the adapter gave
-    const CliDebugEventCfg *const args = (const CliDebugEventCfg *)context;
-    CliDebugPaneStore *const events = &g_cli_debug_pane.events;
-    const unsigned int at = EMBED_CALL(cli_debug_pane_internal.entry_put, CliDebugPaneCtx, .store = events);
-    const char *const event = (args->event != NULL) ? args->event : "";
-    const unsigned long long name =
-        (at != CLI_DEBUG_PANE_NO_ENTRY)
-            ? EMBED_CALL(cli_debug_pane_internal.text_put, CliDebugPaneCtx, .store = events, .text = event,
-                         .length = cellul.len(&(CatenaFinitaCfg){.src = event, .cap = 64ULL}))
-            : CLI_DEBUG_PANE_NONE;
-    const unsigned long long body = (name != CLI_DEBUG_PANE_NONE)
-                                        ? EMBED_CALL(cli_debug_pane_internal.text_put, CliDebugPaneCtx, .store = events,
-                                                     .text = (args->body != NULL) ? args->body : "",
-                                                     .length = (args->body != NULL) ? args->size : 0ULL)
-                                        : CLI_DEBUG_PANE_NONE;
-    if (body == CLI_DEBUG_PANE_NONE)
-    {
-        // the code passes over an event that the cells cannot meet, whole
-        events->count -= (at != CLI_DEBUG_PANE_NO_ENTRY) ? 1u : 0u;
-    }
-    else
-    {
-        // the session's number is far inside what a signed reference counts
-        CliDebugPaneEntry entry = {0};
-        entry.reference = (long long)args->session;
-        entry.text = name;
-        entry.text_length = cellul.len(&(CatenaFinitaCfg){.src = event, .cap = 64ULL});
-        entry.second = body;
-        entry.second_length = (args->body != NULL) ? args->size : 0ULL;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = events->entry,
-                                                                      .offset = CLI_DEBUG_PANE_ENTRY_AT(at),
-                                                                      .src = &entry,
-                                                                      .bytes = sizeof(CliDebugPaneEntry)});
-    }
-    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 1u);
-}
-
-// an event that a session's adapter reports, stored from the adapter's thread, and the view's thread woken
+// An event that a session's adapter reports, in a movable cell of its own. The adapter's thread pushes it on the ring
+// under the next ticket. The adapter waits while the place of the ticket holds the ticket of one lap before. Then
+// the view's thread wakes. The code passes over an event that the cells cannot meet, whole
 static void pane_emitted(const CliDebugEventCfg *args)
 {
-    // Explicit cast drops the qualifier of the event for the context of the call, which only reads it
-    cli_serial_run(&s_pane_owner, pane_emitted_owned, (void *)(uintptr_t)args);
+    const char *const event = (args->event != NULL) ? args->event : "";
+    const PaneEventHead head = {args->session, cellul.len(&(CatenaFinitaCfg){.src = event, .cap = 64ULL}),
+                                (args->body != NULL) ? args->size : 0ULL};
+    const unsigned long long bytes = sizeof(head) + head.name_length + 1ULL + head.body_length + 1ULL;
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_debug_pane_owner);
+    static const char s_end = '\0';
+    const int written =
+        (cell != NULL) &&
+        g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) &&
+        g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = sizeof(head), .src = event, .bytes = head.name_length}) &&
+        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = cell, .offset = sizeof(head) + head.name_length, .src = &s_end, .bytes = sizeof(s_end)}) &&
+        ((head.body_length == 0ULL) ||
+         g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell,
+                                                                 .offset = sizeof(head) + head.name_length + 1ULL,
+                                                                 .src = args->body,
+                                                                 .bytes = head.body_length})) &&
+        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = sizeof(s_end)});
+    if (!written)
+    {
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_debug_pane_owner);
+        return;
+    }
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_event_ticket, 1u);
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_event_wake);
+        if (cli_ticket_room(&s_events, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_event_wake, .seen = seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_event_turnstiles, address,
+                     &s_events, stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_event_turnstiles, address, &s_events,
+                     stamp, (void *)(embed_word)cell, &found);
+    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 1u);
     if (g_cli_debug_pane.woken != NULL)
     {
         g_cli_debug_pane.woken();
     }
 }
 
+// The cell of the next event on the ring, which the step pops, and its place released. The cell, or NULL where no
+// event waits. The caller gives the cell back
+static const CarcerMovableEntry *pane_event_taken(void)
+{
+    embed_word stamp = 0u;
+    if (!cli_ticket_pushed(&s_events, s_event_taken, &stamp))
+    {
+        return NULL;
+    }
+    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+    void *popped = NULL;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_event_turnstiles, address, &s_events,
+                     stamp, &popped, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_event_turnstiles, &s_events,
+                     stamp, &found);
+    s_event_taken += 1u;
+    // the adapter that waits for the room of its place
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_event_wake);
+    // Explicit cast reads the job of the place as the token of the cell that the adapter pushed
+    return (const CarcerMovableEntry *)popped;
+}
+
 void cli_debug_pane_begin(const CliDebugPaneViewCfg *args)
 {
-    CliDebugPaneStore *const stores[6] = {&g_cli_debug_pane.frames,  &g_cli_debug_pane.variables,
+    CliDebugPaneStore *const stores[5] = {&g_cli_debug_pane.frames, &g_cli_debug_pane.variables,
                                           &g_cli_debug_pane.console, &g_cli_debug_pane.watches,
-                                          &g_cli_debug_pane.flipped, &g_cli_debug_pane.events};
-    for (unsigned int at = 0u; at < 6u; at += 1u)
+                                          &g_cli_debug_pane.flipped};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         EMBED_CALL(cli_debug_pane_internal.store_empty, CliDebugPaneCtx, .store = stores[at]);
+    }
+    // the events of a session before this one go back unread
+    for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
+    {
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_debug_pane_owner);
     }
     EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &g_cli_debug_pane.watch_typed, .owner = g_cli_debug_pane_owner);
     EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &g_cli_debug_pane.console_typed,
@@ -593,16 +643,6 @@ void cli_debug_pane_begin(const CliDebugPaneViewCfg *args)
     EMBED_CALL(cli_debug_pane_internal.bar_settle, CliDebugPaneCtx, .root = args->root);
 }
 
-// every stored event taken into the store of the context, on the thread of the owner of the sink
-static void pane_events_taken_owned(void *context)
-{
-    // Explicit cast reads the context as the store of the caller
-    CliDebugPaneStore *const events = (CliDebugPaneStore *)context;
-    *events = g_cli_debug_pane.events;
-    g_cli_debug_pane.events = (CliDebugPaneStore){0};
-    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 0u);
-}
-
 CliDebugSink cli_debug_pane_sink(const CliDebugPaneViewCfg *args)
 {
     (void)args;
@@ -615,33 +655,29 @@ int cli_debug_pane_step(const CliDebugPaneViewCfg *args)
     {
         return 0;
     }
-    // the stored events taken whole on the owner of the sink, and the sink stores anew into an empty store
-    CliDebugPaneStore events = {0};
-    cli_serial_run(&s_pane_owner, pane_events_taken_owned, &events);
+    // a push after this store sets the mark again, and the next step reads its event
+    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 0u);
     int changed = 0;
-    // every event's texts read into one cell of this call, the events read off it
-    char *const texts =
-        (events.used != 0ULL) ? g_platform_guard->temporary_buf_alloc(events.used, g_cli_debug_pane_owner) : NULL;
-    if (texts != NULL)
+    for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
     {
+        // the event's head read first, then the cell whole into one cell of this call, its name and body with their ends
+        PaneEventHead head = {0ULL, 0ULL, 0ULL};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = events.text, .offset = 0ULL, .dst = texts, .bytes = events.used});
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+        const unsigned long long bytes = sizeof(head) + head.name_length + 1ULL + head.body_length + 1ULL;
+        char *const read = g_platform_guard->temporary_buf_alloc(bytes, g_cli_debug_pane_owner);
+        if ((read != NULL) &&
+            g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
+        {
+            changed = EMBED_CALL(pane_event, DebugPaneCtx, .session = head.session, .event = read + sizeof(head),
+                                 .body = read + sizeof(head) + head.name_length + 1ULL, .size = head.body_length,
+                                 .root = args->root) ||
+                      changed;
+        }
+        g_platform_guard->persistent_buf_release(read, g_cli_debug_pane_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_debug_pane_owner);
     }
-    for (unsigned int at = 0u; (texts != NULL) && (at < events.count); at += 1u)
-    {
-        CliDebugPaneEntry entry;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = events.entry,
-                                                                     .offset = CLI_DEBUG_PANE_ENTRY_AT(at),
-                                                                     .dst = &entry,
-                                                                     .bytes = sizeof(CliDebugPaneEntry)});
-        // a session's number stored is not negative
-        changed = EMBED_CALL(pane_event, DebugPaneCtx, .session = (unsigned long long)entry.reference,
-                             .event = texts + entry.text, .body = texts + entry.second, .size = entry.second_length,
-                             .root = args->root) ||
-                  changed;
-    }
-    g_platform_guard->persistent_buf_release(texts, g_cli_debug_pane_owner);
-    EMBED_CALL(cli_debug_pane_internal.store_empty, CliDebugPaneCtx, .store = &events);
     return changed;
 }
 

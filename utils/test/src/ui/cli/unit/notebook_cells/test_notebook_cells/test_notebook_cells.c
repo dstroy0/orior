@@ -228,18 +228,16 @@ void test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared(void)
     mmgr_line_put(&line, "\"}");
     (void)mmgr_line_finish(&line);
     received(model, "status", "", "{\"execution_state\":\"busy\"}");
-    const unsigned long long small = model->ring_capacity;
     received(model, "stream", "nobody", s_long);
-    TEST_ASSERT_TRUE(model->ring_capacity > small);
-    TEST_ASSERT_TRUE(model->ring_used <= model->ring_capacity);
-    TEST_ASSERT_TRUE(model->ring_used > CLI_NOTEBOOK_RING_LEAST);
-    const unsigned long long pending = model->ring_used;
+    // the two messages wait on the ring of the kernel's messages, and the retained cell stays untaken until the step
+    TEST_ASSERT_NULL(model->ring_cell);
     (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_KERNEL_BUSY, model->state);
-    // the status message applied; the stream message, bound to no run, put back to be in the retained cell
-    TEST_ASSERT_TRUE(model->ring_used < pending);
-    TEST_ASSERT_TRUE(model->ring_used != 0ULL);
+    // the status message applied; the stream message, bound to no run, grows the retained cell to its bytes
     TEST_ASSERT_NOT_NULL(model->ring_cell);
+    TEST_ASSERT_TRUE(model->ring_capacity > CLI_NOTEBOOK_RING_LEAST);
+    TEST_ASSERT_TRUE(model->ring_used <= model->ring_capacity);
+    TEST_ASSERT_TRUE(model->ring_used > CLI_NOTEBOOK_RING_LEAST);
     cli_notebook_model_ring_cleared(&(CliNotebookModelCtx){.model = model});
     TEST_ASSERT_NULL(model->ring_cell);
     TEST_ASSERT_EQUAL_UINT64(0ULL, model->ring_capacity);

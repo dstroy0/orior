@@ -3,8 +3,8 @@
 // remote_programs.c: the programs of the remote mode. The near end hands each caller the ends of pipes of this process
 // and moves the bytes between them and the link. The far host runs each program and moves its bytes between it and the
 // link (remote_programs.h)
-#include "../command_line/serial.h"
 #include "remote_programs.h"
+#include "remote_mode.h"
 #include "remote_internal.h"
 
 // The kinds of message of the channel: a start, input, the end of input, output, and the end of a program. Then come
@@ -27,14 +27,29 @@
 #define PROGRAMS_SETTINGS_MAX 64u
 #define PROGRAMS_PIECE (32u << 10u)
 
-// One program of the near end. It holds its key, its end, and the ends of its pipes, the caller's and its own. Then
-// come the output that its pipes kept back, by stream, the credit that went to the far host, and the input's credit
+// The states of a near program's record. A start holds the record in `NEAR_STARTING`. A record whose caller closed it,
+// with its close on the way, is in `NEAR_CLOSING`. The thread that frees a record holds it in `NEAR_FREEING`
+#define NEAR_FREE 0u
+#define NEAR_STARTING 1u
+#define NEAR_RUNNING 2u
+#define NEAR_CLOSING 3u
+#define NEAR_FREEING 4u
+
+// One program of the near end. It holds the state of its record, its key, whether the far host ended it, and whether
+// its end and its writes are whole. Then its code, whether its start went, and the ends of its pipes, the caller's
+// and its own. Then come the output that its pipes kept back, by stream, the credit that went to the far host, and
+// the input's credit.
+//
+// The start writes the record before the store of `NEAR_RUNNING`. Then the mode's thread alone reads and writes its
+// pipes, its kept output and its credits
 typedef struct
 {
-    int used;
-    unsigned int key;
-    int ended;
+    embed_atomic_u32 state;
+    embed_atomic_u32 key;
+    embed_atomic_u32 ended;
+    embed_atomic_u32 finished;
     long long code;
+    int start_sent;
     int has_err;
     int has_in;
     unsigned long long out_read;
@@ -51,46 +66,48 @@ typedef struct
     unsigned long long input_credit;
 } RemoteNearProgram;
 
-// The near end: its link, the next key, and its programs. The owner of the remote mode alone reads and writes them
+// The near end: its link, as the integer of its address, the next key, and its programs. Then the turnstiles that
+// every find and use of a record passes through
 static struct
 {
-    CliRemoteLink *link;
-    unsigned int next_key;
+    embed_atomic_word link;
+    embed_atomic_u32 next_key;
     RemoteNearProgram programs[CLI_REMOTE_PROGRAMS_MAX];
-} s_near = {NULL, 1u, {{0}}};
+    EmbedTurnstiles turnstiles;
+} s_near;
 
-static CliSerial s_remote_owner = CLI_SERIAL_INIT(s_remote_owner);
-
-CliSerial *cli_remote_owner(void)
+// the pass of this thread through the turnstiles of the records begun, at the address of a local of its caller
+static unsigned int near_entered(const void *address)
 {
-    return &s_remote_owner;
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    return EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_near.turnstiles,
+                      (embed_atomic_uptr_value)(embed_word)address);
 }
 
-// One call on the near end, given to the owner: the call, the program that it names, and its answer
-typedef struct
+// the pass at `place` through the turnstiles of the records ended
+static void near_left(unsigned int place)
 {
-    const CliRemoteProgramsCfg *args;
-    const PlatformProgram *program;
-    int result;
-} RemoteNearCall;
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_near.turnstiles, place);
+}
 
-// the link of the near end set, on the thread of the owner
-static void near_linked_owned(void *context)
+// the link of the near end, NULL where the mode has none
+static CliRemoteLink *near_link(void)
 {
-    // Explicit cast reads the context as the call that the caller gave
-    const RemoteNearCall *const own = (const RemoteNearCall *)context;
-    s_near.link = own->args->link;
+    // the atomic word holds the integer of the link's address
+    return (CliRemoteLink *)(embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                   .word = &s_near.link);
 }
 
 void cli_remote_programs_linked(const CliRemoteProgramsCfg *args)
 {
-    RemoteNearCall own = {args, NULL, 0};
-    cli_serial_run(&s_remote_owner, near_linked_owned, &own);
+    // the atomic word holds the integer of the link's address
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_near.link,
+               .value = (embed_atomic_word_value)(embed_word)args->link);
 }
 
 int cli_remote_programs_on(void)
 {
-    return s_near.link != NULL;
+    return near_link() != NULL;
 }
 
 int cli_remote_program_is(const PlatformProgram *program)
@@ -98,21 +115,30 @@ int cli_remote_program_is(const PlatformProgram *program)
     return (program->id & CLI_REMOTE_PROGRAM_MARK) != 0ULL;
 }
 
-// the program of the near end with `key`, or NULL where none has it
-static RemoteNearProgram *near_found(unsigned int key)
+// the program of the near end with `key` whose record is in the state `state`, or NULL where none is
+static RemoteNearProgram *near_found(unsigned int key, embed_u32 state)
 {
     for (unsigned int at = 0u; at < CLI_REMOTE_PROGRAMS_MAX; at += 1u)
     {
-        if (s_near.programs[at].used && (s_near.programs[at].key == key))
+        RemoteNearProgram *const program = &s_near.programs[at];
+        if ((EMBED_ATOMIC_LOAD(&program->state) == state) && (EMBED_ATOMIC_LOAD(&program->key) == key))
         {
-            return &s_near.programs[at];
+            return program;
         }
     }
     return NULL;
 }
 
+// the program of `key` that the mode's thread steps: running or closing, with its start sent. NULL where none is
+static RemoteNearProgram *near_stepped(unsigned int key)
+{
+    RemoteNearProgram *const running = near_found(key, NEAR_RUNNING);
+    RemoteNearProgram *const program = (running != NULL) ? running : near_found(key, NEAR_CLOSING);
+    return ((program != NULL) && program->start_sent) ? program : NULL;
+}
+
 // The message of `kind` for the program `key` sent with the `size` bytes of `fields`: 1, or 0 where the link takes it
-// not now. The owner alone makes the call
+// not now. The mode's thread alone sends into the link
 static int message_sent(CliRemoteLink *link, unsigned int kind, unsigned int key, const unsigned char *fields,
                         unsigned long long size)
 {
@@ -132,7 +158,7 @@ static int message_sent(CliRemoteLink *link, unsigned int kind, unsigned int key
 }
 
 // The message of `kind` for the program `key`, its head and then `size` bytes of `bytes`, built in `room` and sent: 1,
-// or 0 where the link takes it not now
+// or 0 where the link takes it not now. The mode's thread alone makes the call, and so it alone reads `room`
 static int message_bytes_sent(CliRemoteLink *link, unsigned int kind, unsigned int key, unsigned int stream,
                               const unsigned char *bytes, unsigned long long size)
 {
@@ -159,9 +185,11 @@ static void start_text_put(VerbaLinea *line, const char *text)
     mmgr_line_ch(line, '\0');
 }
 
-// the program's pipes and its cell of kept output given back, and its place freed. The owner alone makes the call
+// The program's pipes and its cell of kept output given back, and its place freed. The caller took the record into
+// `NEAR_FREEING`, or holds it in `NEAR_STARTING`, outside any pass. The passes that may use it drain first
 static void near_freed(RemoteNearProgram *program)
 {
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_near.turnstiles);
     const unsigned long long ends[6] = {program->out_read, program->out_write, program->err_read,
                                         program->err_write, program->in_read,  program->in_write};
     for (unsigned int at = 0u; at < 6u; at += 1u)
@@ -172,47 +200,65 @@ static void near_freed(RemoteNearProgram *program)
         }
     }
     g_platform_guard->persistent_buf_release(program->held, g_cli_remote_owner);
-    memor.set(&(MemoriaCfg){.dst = program, .val = 0, .bytes = sizeof(*program)});
+    // every member after the state is zero, and the store of free gives the record back last
+    memor.set(&(MemoriaCfg){.dst = (unsigned char *)program + offsetof(RemoteNearProgram, key),
+                            .val = 0,
+                            .bytes = sizeof(*program) - offsetof(RemoteNearProgram, key)});
+    EMBED_ATOMIC_STORE(&program->state, NEAR_FREE);
 }
 
-// the start of a program of the far host, on the thread of the owner
-static void near_started_owned(void *context)
+// the record `program` freed where the caller's compare-and-swap from closing takes it, so that one thread alone frees
+static void near_close_freed(RemoteNearProgram *program)
 {
-    // Explicit cast reads the context as the start that the caller gave
-    RemoteNearCall *const own = (RemoteNearCall *)context;
-    const CliRemoteProgramsCfg *const args = own->args;
+    embed_u32 closing = NEAR_CLOSING;
+    if (EMBED_ATOMIC_CAS_32(&program->state, &closing, NEAR_FREEING))
+    {
+        near_freed(program);
+    }
+}
+
+int cli_remote_program_started(const CliRemoteProgramsCfg *args)
+{
     const PlatformStart *const start = args->start;
-    // the message of the start: its flags, its size, its folder, its words and its settings
-    static char s_message[CLI_REMOTE_SMALL];
+    // a free record taken with one compare-and-swap from free
     RemoteNearProgram *program = NULL;
     for (unsigned int at = 0u; (program == NULL) && (at < CLI_REMOTE_PROGRAMS_MAX); at += 1u)
     {
-        program = s_near.programs[at].used ? NULL : &s_near.programs[at];
+        embed_u32 free_state = NEAR_FREE;
+        program = EMBED_ATOMIC_CAS_32(&s_near.programs[at].state, &free_state, NEAR_STARTING) ? &s_near.programs[at]
+                                                                                           : NULL;
     }
-    if ((program == NULL) || (s_near.link == NULL))
+    if ((program == NULL) || (near_link() == NULL))
     {
+        if (program != NULL)
+        {
+            near_freed(program);
+        }
         mmgr_line_put(args->err_msg, (program == NULL) ? "the far host runs no more programs at once"
                                                        : "the remote mode has no link to its far host");
-        own->result = 0;
-        return;
+        return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = program, .val = 0, .bytes = sizeof(*program)});
-    program->used = 1;
-    program->key = s_near.next_key;
-    s_near.next_key = (s_near.next_key + 1u) & 0x7FFFFFFFu;
+    // the message of the start, in a cell of the call's own: its flags, its size, its folder, its words and settings
+    char *const s_message = g_platform_guard->temporary_buf_alloc(CLI_REMOTE_SMALL, g_cli_remote_owner);
+    // the key of the next start, below 2^31
+    EMBED_ATOMIC_STORE(&program->key, EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg,
+                                                 .word = &s_near.next_key, .value = 1u) &
+                                          0x7FFFFFFFu);
+    const unsigned int key = EMBED_ATOMIC_LOAD(&program->key);
     program->has_err = !args->terminal;
     program->has_in = args->terminal || start->input_piped;
     program->input_credit = CLI_REMOTE_INPUT_HELD;
     // the kept output lives with the program, two streams of it
     program->held = g_platform_guard->persistent_buf_alloc(2ULL * CLI_REMOTE_HELD_OUTPUT, g_cli_remote_owner);
-    int made = (program->held != NULL) && platform_pipe_pair(&program->out_read, &program->out_write, 1);
+    int made = (s_message != NULL) && (program->held != NULL) &&
+               platform_pipe_pair(&program->out_read, &program->out_write, 1);
     made = made && (!program->has_err || platform_pipe_pair(&program->err_read, &program->err_write, 1));
     made = made && (!program->has_in || platform_pipe_pair(&program->in_read, &program->in_write, 0));
-    VerbaLinea line = {s_message, sizeof(s_message), 0ULL};
+    VerbaLinea line = {s_message, (s_message != NULL) ? CLI_REMOTE_SMALL : 0ULL, 0ULL};
     mmgr_line_ch(&line, (char)PROGRAMS_START);
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        mmgr_line_ch(&line, (char)((program->key >> (8u * at)) & 0xFFu));
+        mmgr_line_ch(&line, (char)((key >> (8u * at)) & 0xFFu));
     }
     // the flags: the input piped, then the terminal; and the terminal's columns and rows in two bytes each
     mmgr_line_ch(&line, (char)((start->input_piped ? 1u : 0u) | (args->terminal ? 2u : 0u)));
@@ -244,44 +290,74 @@ static void near_started_owned(void *context)
     char why[128];
     VerbaLinea refused = {why, sizeof(why), 0ULL};
     const int whole = mmgr_line_ok(&line) && (words < PROGRAMS_WORDS_MAX);
+    PlatformProgram *const out = args->program;
+    memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
+    if (made && whole)
+    {
+        out->id = CLI_REMOTE_PROGRAM_MARK | key;
+        out->out = program->out_read;
+        out->err = program->err_read;
+        out->in = program->in_write;
+        // the caller owns its ends from now on, and the program keeps only its own
+        program->out_read = 0ULL;
+        program->err_read = 0ULL;
+        program->in_write = 0ULL;
+        // the record runs before its start goes on the ring, so that the mode's thread finds it as the start goes
+        EMBED_ATOMIC_STORE(&program->state, NEAR_RUNNING);
+    }
     const int sent = made && whole &&
-                     (EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = s_near.link, .channel = CLI_REMOTE_PROGRAMS,
-                                 .bytes = (const unsigned char *)s_message, .size = line.at,
-                                 .err_msg = &refused) == CLI_REMOTE_QUEUED);
+                     (cli_remote_mode_sent(CLI_REMOTE_PROGRAMS, (const unsigned char *)s_message, line.at, &refused) ==
+                      CLI_REMOTE_QUEUED);
+    g_platform_guard->persistent_buf_release(s_message, g_cli_remote_owner);
     if (!sent)
     {
+        // no start went, and so the mode's thread touches none of the record
+        const unsigned long long ends[3] = {out->out, out->err, out->in};
+        for (unsigned int at = 0u; at < 3u; at += 1u)
+        {
+            if (ends[at] != 0ULL)
+            {
+                platform_pipe_closed(ends[at]);
+            }
+        }
+        memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
         near_freed(program);
         mmgr_line_put(args->err_msg, !made    ? "the pipes of a program of the far host could not be made"
                                      : !whole ? "the start of a program of the far host passes its bound"
                                               : "the link to the far host takes no start now");
-        own->result = 0;
+        return 0;
+    }
+    return 1;
+}
+
+void cli_remote_programs_went(const unsigned char *bytes, unsigned long long size)
+{
+    if (size < PROGRAMS_HEAD)
+    {
         return;
     }
-    PlatformProgram *const out = args->program;
-    memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
-    out->id = CLI_REMOTE_PROGRAM_MARK | program->key;
-    out->out = program->out_read;
-    out->err = program->err_read;
-    out->in = program->in_write;
-    // the caller owns its ends from now on, and the program keeps only its own
-    program->out_read = 0ULL;
-    program->err_read = 0ULL;
-    program->in_write = 0ULL;
-    own->result = 1;
+    // a key of four bytes
+    const unsigned int key = (unsigned int)remote_number_read(&bytes[1], 4u);
+    const unsigned int place = near_entered(&key);
+    RemoteNearProgram *const started = (bytes[0] == PROGRAMS_START) ? near_found(key, NEAR_RUNNING) : NULL;
+    if (started != NULL)
+    {
+        started->start_sent = 1;
+    }
+    RemoteNearProgram *const closed = (bytes[0] == PROGRAMS_CLOSE) ? near_found(key, NEAR_CLOSING) : NULL;
+    near_left(place);
+    // the free comes after the pass, as its drain waits out every pass
+    if (closed != NULL)
+    {
+        near_close_freed(closed);
+    }
 }
 
-int cli_remote_program_started(const CliRemoteProgramsCfg *args)
-{
-    RemoteNearCall own = {args, NULL, 0};
-    cli_serial_run(&s_remote_owner, near_started_owned, &own);
-    return own.result;
-}
-
-// the program's own write ends closed, once the far host ended it and its pipes took every kept byte. The caller then
-// reads the ends of its pipes
+// The program's own write ends closed, once the far host ended it and its pipes took every kept byte. The caller then
+// reads the ends of its pipes. The store of the finish comes after the code and the close
 static void near_writes_closed(RemoteNearProgram *program)
 {
-    if (!program->ended || program->writes_closed || (program->held_size[0] != 0ULL) ||
+    if ((EMBED_ATOMIC_LOAD(&program->ended) == 0u) || program->writes_closed || (program->held_size[0] != 0ULL) ||
         (program->held_size[1] != 0ULL))
     {
         return;
@@ -294,6 +370,7 @@ static void near_writes_closed(RemoteNearProgram *program)
         program->err_write = 0ULL;
     }
     program->writes_closed = 1;
+    EMBED_ATOMIC_STORE(&program->finished, 1u);
 }
 
 // The kept output of `stream` given to its pipe, as far as the pipe takes it now. A pipe whose reader closed it takes
@@ -322,12 +399,10 @@ void cli_remote_programs_taken(const unsigned char *bytes, unsigned long long si
         return;
     }
     // a key of four bytes
-    RemoteNearProgram *const program = near_found((unsigned int)remote_number_read(&bytes[1], 4u));
-    if (program == NULL)
-    {
-        return;
-    }
-    const unsigned int kind = bytes[0];
+    const unsigned int key = (unsigned int)remote_number_read(&bytes[1], 4u);
+    const unsigned int place = near_entered(&key);
+    RemoteNearProgram *const program = near_stepped(key);
+    const unsigned int kind = (program != NULL) ? bytes[0] : 0u;
     if ((kind == PROGRAMS_OUTPUT) && (size > PROGRAMS_HEAD))
     {
         const unsigned int stream = (bytes[PROGRAMS_HEAD] == 2u) ? 1u : 0u;
@@ -345,34 +420,45 @@ void cli_remote_programs_taken(const unsigned char *bytes, unsigned long long si
         // the code of an end, which the far host sent as eight bytes of a long long
         const long long code = (long long)remote_number_read(&bytes[PROGRAMS_HEAD + 1u], 8u);
         program->code = signaled ? -1LL : code;
-        program->ended = 1;
+        EMBED_ATOMIC_STORE(&program->ended, 1u);
         near_writes_closed(program);
     }
     else if ((kind == PROGRAMS_INPUT_CREDIT) && (size >= (PROGRAMS_HEAD + 4ULL)))
     {
         program->input_credit += remote_number_read(&bytes[PROGRAMS_HEAD], 4u);
     }
+    near_left(place);
 }
 
 void cli_remote_programs_fresh(void)
 {
+    // A program whose start went ends with -1, its kept output let go. The call frees a program whose caller closed
+    // it, as its close goes to no far host. The mode's thread calls this, or the end of the mode once its thread ended
     for (unsigned int at = 0u; at < CLI_REMOTE_PROGRAMS_MAX; at += 1u)
     {
         RemoteNearProgram *const program = &s_near.programs[at];
-        if (program->used && !program->ended)
+        const unsigned int place = near_entered(&at);
+        const embed_u32 state = EMBED_ATOMIC_LOAD(&program->state);
+        if ((state == NEAR_RUNNING) && program->start_sent && (EMBED_ATOMIC_LOAD(&program->ended) == 0u))
         {
-            program->ended = 1;
             program->code = -1LL;
+            EMBED_ATOMIC_STORE(&program->ended, 1u);
             program->held_size[0] = 0ULL;
             program->held_size[1] = 0ULL;
             near_writes_closed(program);
+        }
+        near_left(place);
+        // the free comes after the pass, as its drain waits out every pass
+        if (state == NEAR_CLOSING)
+        {
+            near_close_freed(program);
         }
     }
 }
 
 int cli_remote_programs_step(void)
 {
-    CliRemoteLink *const link = s_near.link;
+    CliRemoteLink *const link = near_link();
     if (link == NULL)
     {
         return 0;
@@ -382,8 +468,12 @@ int cli_remote_programs_step(void)
     for (unsigned int at = 0u; at < CLI_REMOTE_PROGRAMS_MAX; at += 1u)
     {
         RemoteNearProgram *const program = &s_near.programs[at];
-        if (!program->used)
+        // each step on a record runs inside a pass, which a free of the record drains
+        const unsigned int place = near_entered(&at);
+        const embed_u32 state = EMBED_ATOMIC_LOAD(&program->state);
+        if (((state != NEAR_RUNNING) && (state != NEAR_CLOSING)) || !program->start_sent)
         {
+            near_left(place);
             continue;
         }
         const unsigned long long given = near_held_given(program, 0u) + near_held_given(program, 1u);
@@ -391,8 +481,9 @@ int cli_remote_programs_step(void)
         worked = worked || (given > 0ULL);
         unsigned char credit[4];
         remote_number_put(credit, program->taken_since_credit, 4u);
-        if ((program->taken_since_credit >= (CLI_REMOTE_HELD_OUTPUT / 4u)) &&
-            message_sent(link, PROGRAMS_OUTPUT_CREDIT, program->key, credit, 4ULL))
+        const unsigned int key = EMBED_ATOMIC_LOAD(&program->key);
+        if ((state == NEAR_RUNNING) && (program->taken_since_credit >= (CLI_REMOTE_HELD_OUTPUT / 4u)) &&
+            message_sent(link, PROGRAMS_OUTPUT_CREDIT, key, credit, 4ULL))
         {
             program->taken_since_credit = 0ULL;
         }
@@ -400,55 +491,63 @@ int cli_remote_programs_step(void)
         // the caller's input, as far as the far host's credit and the link's room reach
         const unsigned long long room = EMBED_CALL(cli_remote.room, CliRemoteCfg, .link = link);
         const unsigned long long reach = (program->input_credit < room) ? program->input_credit : room;
-        if (program->has_in && !program->input_ended && (reach > (PROGRAMS_HEAD + 1ULL)))
+        if ((state == NEAR_RUNNING) && program->has_in && !program->input_ended && (reach > (PROGRAMS_HEAD + 1ULL)))
         {
             const unsigned long long capacity = reach - PROGRAMS_HEAD - 1ULL;
             int ended = 0;
             const unsigned long long got = platform_program_read_ready(
                 program->in_read, s_piece, (capacity < sizeof(s_piece)) ? capacity : sizeof(s_piece), &ended);
-            if ((got > 0ULL) && message_bytes_sent(link, PROGRAMS_INPUT, program->key, 0u, s_piece, got))
+            if ((got > 0ULL) && message_bytes_sent(link, PROGRAMS_INPUT, key, 0u, s_piece, got))
             {
                 program->input_credit -= got;
                 worked = 1;
             }
-            if (ended && (got == 0ULL) && message_sent(link, PROGRAMS_INPUT_END, program->key, NULL, 0ULL))
+            if (ended && (got == 0ULL) && message_sent(link, PROGRAMS_INPUT_END, key, NULL, 0ULL))
             {
                 program->input_ended = 1;
                 worked = 1;
             }
         }
+        near_left(place);
     }
     return worked;
 }
 
-// the near program of `program`, or NULL where none is. The owner alone calls this
+// the running near program of the caller's `program`, or NULL where none is
 static RemoteNearProgram *near_of(const PlatformProgram *program)
 {
     // a key of a remote program, below 2^31
-    return near_found((unsigned int)(program->id & 0x7FFFFFFFULL));
+    return near_found((unsigned int)(program->id & 0x7FFFFFFFULL), NEAR_RUNNING);
 }
 
-// whether the program ended, its code into the call, on the thread of the owner
-static void near_polled_owned(void *context)
+// The message of `kind` for the program `key` with the `size` bytes of `fields`, pushed on the outbound ring. It goes
+// from the caller's thread: 1, or 0 where the mode does not take it
+static int message_given(unsigned int kind, unsigned int key, const unsigned char *fields, unsigned long long size)
 {
-    // Explicit cast reads the context as the call that the caller gave
-    RemoteNearCall *const own = (RemoteNearCall *)context;
-    RemoteNearProgram *const program = near_of(own->args->program_read);
-    if (program == NULL)
+    unsigned char head[PROGRAMS_HEAD + 16u];
+    if (size > 16ULL)
     {
-        *own->args->code = -1LL;
-        own->result = 1;
-        return;
+        return 0;
     }
-    own->result = program->ended && program->writes_closed;
-    *own->args->code = program->code;
+    // a kind of message, below 256
+    head[0] = (unsigned char)kind;
+    remote_number_put(&head[1], key, 4u);
+    memor.cpy(&(MemoriaCfg){.dst = &head[PROGRAMS_HEAD], .src = fields, .bytes = size});
+    char why[128];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    return cli_remote_mode_sent(CLI_REMOTE_PROGRAMS, head, PROGRAMS_HEAD + size, &err_msg) == CLI_REMOTE_QUEUED;
 }
 
 int cli_remote_program_polled(const CliRemoteProgramsCfg *args)
 {
-    RemoteNearCall own = {args, NULL, 0};
-    cli_serial_run(&s_remote_owner, near_polled_owned, &own);
-    return own.result;
+    // the code goes before the store of the finish. Thus the read of a finish gives the code. One pass holds the find
+    // and the read
+    const unsigned int place = near_entered(&args);
+    const RemoteNearProgram *const program = near_of(args->program_read);
+    const int finished = (program == NULL) || (EMBED_ATOMIC_LOAD(&program->finished) != 0u);
+    *args->code = (program == NULL) ? -1LL : (finished ? program->code : 0LL);
+    near_left(place);
+    return finished;
 }
 
 long long cli_remote_program_waited(const CliRemoteProgramsCfg *args)
@@ -462,44 +561,33 @@ long long cli_remote_program_waited(const CliRemoteProgramsCfg *args)
     return code;
 }
 
-// the signal of the call sent to the far host, on the thread of the owner
-static void near_signalled_owned(void *context)
-{
-    // Explicit cast reads the context as the call that the caller gave
-    const RemoteNearCall *const own = (const RemoteNearCall *)context;
-    RemoteNearProgram *const program = near_of(own->args->program_read);
-    // a signal of the protocol, below 256
-    const unsigned char signal = (unsigned char)own->args->signal;
-    if ((program != NULL) && !program->ended && (s_near.link != NULL))
-    {
-        (void)message_sent(s_near.link, PROGRAMS_SIGNAL, program->key, &signal, 1ULL);
-    }
-}
-
 void cli_remote_program_signalled(const CliRemoteProgramsCfg *args)
 {
-    RemoteNearCall own = {args, NULL, 0};
-    cli_serial_run(&s_remote_owner, near_signalled_owned, &own);
-}
-
-// the size of the call's terminal sent to the far host, on the thread of the owner: 1 into the call where it went
-static void near_sized_owned(void *context)
-{
-    // Explicit cast reads the context as the call that the caller gave
-    RemoteNearCall *const own = (RemoteNearCall *)context;
-    RemoteNearProgram *const program = near_of(own->args->program_read);
-    unsigned char sizes[4];
-    remote_number_put(sizes, own->args->cols, 2u);
-    remote_number_put(&sizes[2], own->args->rows, 2u);
-    own->result = (program != NULL) && (s_near.link != NULL) &&
-                  message_sent(s_near.link, PROGRAMS_SIZE, program->key, sizes, 4ULL);
+    // the find and the reads of the record run inside one pass, and the message goes after it
+    const unsigned int place = near_entered(&args);
+    const RemoteNearProgram *const program = near_of(args->program_read);
+    const int running = (program != NULL) && (EMBED_ATOMIC_LOAD(&program->ended) == 0u);
+    const unsigned int key = (program != NULL) ? EMBED_ATOMIC_LOAD(&program->key) : 0u;
+    near_left(place);
+    // a signal of the protocol, below 256
+    const unsigned char signal = (unsigned char)args->signal;
+    if (running)
+    {
+        (void)message_given(PROGRAMS_SIGNAL, key, &signal, 1ULL);
+    }
 }
 
 int cli_remote_program_sized(const CliRemoteProgramsCfg *args)
 {
-    RemoteNearCall own = {args, NULL, 0};
-    cli_serial_run(&s_remote_owner, near_sized_owned, &own);
-    return own.result;
+    // the find and the read of the key run inside one pass, and the message goes after it
+    const unsigned int place = near_entered(&args);
+    const RemoteNearProgram *const program = near_of(args->program_read);
+    const unsigned int key = (program != NULL) ? EMBED_ATOMIC_LOAD(&program->key) : 0u;
+    near_left(place);
+    unsigned char sizes[4];
+    remote_number_put(sizes, args->cols, 2u);
+    remote_number_put(&sizes[2], args->rows, 2u);
+    return (program != NULL) && message_given(PROGRAMS_SIZE, key, sizes, 4ULL);
 }
 
 void cli_remote_program_input_closed(const CliRemoteProgramsCfg *args)
@@ -513,23 +601,6 @@ void cli_remote_program_input_closed(const CliRemoteProgramsCfg *args)
     }
 }
 
-// the close of the program sent to the far host and its near record given back, on the thread of the owner
-static void near_closed_owned(void *context)
-{
-    // Explicit cast reads the context as the call that the caller gave
-    const RemoteNearCall *const own = (const RemoteNearCall *)context;
-    RemoteNearProgram *const program = near_of(own->program);
-    if (program == NULL)
-    {
-        return;
-    }
-    if (s_near.link != NULL)
-    {
-        (void)message_sent(s_near.link, PROGRAMS_CLOSE, program->key, NULL, 0ULL);
-    }
-    near_freed(program);
-}
-
 void cli_remote_program_closed(const CliRemoteProgramsCfg *args)
 {
     PlatformProgram *const out = args->program;
@@ -541,8 +612,19 @@ void cli_remote_program_closed(const CliRemoteProgramsCfg *args)
             platform_pipe_closed(ends[at]);
         }
     }
-    RemoteNearCall own = {args, out, 0};
-    cli_serial_run(&s_remote_owner, near_closed_owned, &own);
+    // The record moves from running to closing with one compare-and-swap, and its close goes on the ring. The mode's
+    // thread frees it as the close goes. Where the mode takes no close, this thread frees it. The find and the
+    // compare-and-swap run inside one pass, and the free, where one follows, after it
+    const unsigned int place = near_entered(&args);
+    RemoteNearProgram *const program = near_of(out);
+    embed_u32 running = NEAR_RUNNING;
+    const int closing = (program != NULL) && EMBED_ATOMIC_CAS_32(&program->state, &running, NEAR_CLOSING);
+    const unsigned int key = closing ? EMBED_ATOMIC_LOAD(&program->key) : 0u;
+    near_left(place);
+    if (closing && !message_given(PROGRAMS_CLOSE, key, NULL, 0ULL))
+    {
+        near_close_freed(program);
+    }
     memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
 }
 

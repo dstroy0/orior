@@ -68,13 +68,13 @@ typedef struct
 
 // The pane: the stores of the frames, the variables, the console's lines as a ring, and the watches' expressions. Also
 // the open set's keys sorted by their bytes, with a key kept where its row's open state is the reverse of its first
-// one. Then the events that the sink stored since the last step, and the field's text in Variables and in Console. Also
+// one. Then the field's text in Variables and in Console. Also
 // the shown view, and the followed session and whether there is one. Its name, tool and language go as offsets into its
 // own movable text cell. Then whether it steps back, whether it stopped, its thread and whether the code knows one, and
 // the chosen frame.
 //
 // Also the status line in its own bytes with its end, and whether it reports a failure. Then the bar's flags, set as
-// the state changes, where the wake goes, and the requests' table. Last, the sink's lock and whether events wait
+// the state changes, where the wake goes, and the requests' table. Last, whether events wait on the ring of the sink
 typedef struct
 {
     CliDebugPaneStore frames;
@@ -82,7 +82,6 @@ typedef struct
     CliDebugPaneStore console;
     CliDebugPaneStore watches;
     CliDebugPaneStore flipped;
-    CliDebugPaneStore events;
     CliTyped watch_typed;
     CliTyped console_typed;
     unsigned int view;

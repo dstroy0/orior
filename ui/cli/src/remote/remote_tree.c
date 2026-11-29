@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_tree.c: the far host's tree in the remote mode. The far end lists and sends it, and the near end keeps it and
 // gives the children of a folder from it (remote_tree.h)
-#include "../command_line/serial.h"
 #include "remote_tree.h"
 #include "../code/symbols.h"
 #include "../editor/files.h"
@@ -17,14 +16,29 @@
 // the bytes before the paths of a tree: its kind and its count
 #define TREE_HEAD 5ULL
 
-// The tree that came last. Its movable cell holds the offset of each path in eight bytes, then the paths, each with its
-// 0. Then come the count of the paths and the bytes of the cell. Each read and write runs on the owner of the mode
-static struct
+// The head of a tree's cell: the count of its paths, and the bytes after the head
+typedef struct
 {
-    const CarcerMovableEntry *cell;
-    unsigned int count;
+    unsigned long long count;
     unsigned long long bytes;
-} s_tree;
+} RemoteTreeHead;
+
+// The token of the tree that came last, 0 for none. Its movable cell holds its head, then the offset of each path in
+// eight bytes, then the paths, each with its 0. The atomic word holds the integer of the token's address. A reader
+// copies the tree out inside a pass of these turnstiles, and no call writes a tree after its swap
+static embed_atomic_word s_tree;
+static EmbedTurnstiles s_tree_turnstiles;
+
+// the tree `cell` put in place of the one before it, the passes drained, and the one before given back
+static void tree_placed(const CarcerMovableEntry *cell)
+{
+    // the atomic word holds the integer of the token's address
+    const CarcerMovableEntry *const before = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+        embed_atomic_word_table.exchange, EmbedAtomicWordExchangeCfg, .word = &s_tree,
+        .value = (embed_atomic_word_value)(embed_word)cell);
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_tree_turnstiles);
+    (void)g_platform_guard->movable_buf_release(before, g_cli_remote_owner);
+}
 
 int cli_remote_tree_asked(CliRemoteLink *link)
 {
@@ -37,11 +51,7 @@ int cli_remote_tree_asked(CliRemoteLink *link)
 
 void cli_remote_tree_ended(void)
 {
-    if (s_tree.cell != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(s_tree.cell, g_cli_remote_owner);
-    }
-    memor.set(&(MemoriaCfg){.dst = &s_tree, .val = 0, .bytes = sizeof(s_tree)});
+    tree_placed(NULL);
 }
 
 void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size)
@@ -54,7 +64,9 @@ void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size)
     const unsigned int count = (unsigned int)remote_number_read(&bytes[1], 4u);
     const unsigned long long text = size - TREE_HEAD;
     const unsigned long long index = (unsigned long long)count * sizeof(unsigned long long);
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(index + text, g_cli_remote_owner);
+    const RemoteTreeHead head = {count, index + text};
+    const CarcerMovableEntry *const cell =
+        g_platform_guard->movable_buf_alloc(sizeof(head) + index + text, g_cli_remote_owner);
     if (cell == NULL)
     {
         return;
@@ -65,8 +77,11 @@ void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size)
     unsigned int found = 0u;
     while ((found < count) && (at < text))
     {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = (unsigned long long)found * sizeof(at), .src = &at, .bytes = sizeof(at)});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell,
+                                                                      .offset = sizeof(head) +
+                                                                                ((unsigned long long)found * sizeof(at)),
+                                                                      .src = &at,
+                                                                      .bytes = sizeof(at)});
         at += cellul.len(&(CatenaFinitaCfg){.src = paths + at, .cap = text - at}) + 1ULL;
         found += 1u;
     }
@@ -76,65 +91,41 @@ void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size)
         return;
     }
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = index, .src = paths, .bytes = text});
-    cli_remote_tree_ended();
-    s_tree.cell = cell;
-    s_tree.count = count;
-    s_tree.bytes = index + text;
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = cell, .offset = sizeof(head) + index, .src = paths, .bytes = text});
+    tree_placed(cell);
     cli_files_explorer_stale();
-}
-
-// One read of the tree, given to the owner: its count and its bytes as the owner holds them. Then the copy of the
-// caller, which the owner fills where the tree still holds that many bytes
-typedef struct
-{
-    unsigned int count;
-    unsigned long long bytes;
-    unsigned char *copy;
-    int whole;
-} RemoteTreeRead;
-
-// The count and the bytes of the tree, on the thread of the owner. The owner reads the tree into the caller's copy
-// where it holds the bytes that the copy has room for
-static void tree_read_owned(void *context)
-{
-    // Explicit cast reads the context as the read that the caller gave
-    RemoteTreeRead *const read = (RemoteTreeRead *)context;
-    read->whole = (read->copy != NULL) && (s_tree.cell != NULL) && (s_tree.bytes == read->bytes) &&
-                  (s_tree.count == read->count);
-    if (read->whole)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_tree.cell, .offset = 0ULL, .dst = read->copy, .bytes = s_tree.bytes});
-        read->copy[s_tree.bytes] = 0u;
-    }
-    read->count = s_tree.count;
-    read->bytes = (s_tree.cell != NULL) ? s_tree.bytes : 0ULL;
 }
 
 int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *context)
 {
-    // The copy is the call's own, taken on its own thread at the size that the owner gives. The owner fills it where
-    // the tree still has that size, and a tree that changed between the two reads takes a new copy
-    RemoteTreeRead read = {0u, 0ULL, NULL, 0};
-    cli_serial_run(cli_remote_owner(), tree_read_owned, &read);
-    unsigned char *copy = NULL;
-    while (read.bytes != 0ULL)
+    // the tree copied out after its head into a cell of the call's own, with a 0 after it, inside one pass
+    RemoteTreeHead head = {0ULL, 0ULL};
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_tree_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&head);
+    // the atomic word holds the integer of the token's address
+    const CarcerMovableEntry *const tree = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+        embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_tree);
+    if (tree != NULL)
     {
-        copy = g_platform_guard->temporary_buf_alloc(read.bytes + 1ULL, g_cli_remote_owner);
-        read.copy = copy;
-        cli_serial_run(cli_remote_owner(), tree_read_owned, &read);
-        if (read.whole || (copy == NULL))
-        {
-            break;
-        }
-        g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
-        copy = NULL;
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = tree, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
     }
-    const unsigned int count = read.count;
-    if ((copy == NULL) || !read.whole)
+    unsigned char *const copy =
+        (head.bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(head.bytes + 1ULL, g_cli_remote_owner) : NULL;
+    if (copy != NULL)
     {
-        g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = tree, .offset = sizeof(head), .dst = copy, .bytes = head.bytes});
+        copy[head.bytes] = 0u;
+    }
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_tree_turnstiles, place);
+    // a count of four bytes fits an unsigned int
+    const unsigned int count = (unsigned int)head.count;
+    if (copy == NULL)
+    {
         return 0;
     }
     const unsigned long long *const offsets = (const unsigned long long *)(void *)copy;

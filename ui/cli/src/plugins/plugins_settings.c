@@ -3,7 +3,6 @@
 // plugins_settings.c: the settings of each plugin, its plugin.json read once into a tree and kept in memory. Every
 // reader of a plugin gets the kept tree, and a dotted key reaches a setting. A change of a setting changes the kept
 // tree in place (plugins.h)
-#include "../command_line/serial.h"
 #include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
@@ -56,11 +55,10 @@ typedef struct
 } PluginsSettingsCtx;
 
 // The token of the table's cell, the integer of its address. A reader copies one plugin out inside a pass of the
-// turnstiles, and never reads the plugin there. Every writer runs on one owner (serial.h). A writer swaps the token,
-// drains the passes that began before the swap, and only then gives back what the old token led to
+// turnstiles, and never reads the plugin there. A writer swaps the token, drains the passes that began before the
+// swap, and only then gives back what the old token led to
 static embed_atomic_word s_kept;
 static EmbedTurnstiles s_kept_turnstiles;
-static CliSerial s_kept_owner = CLI_SERIAL_INIT(s_kept_owner);
 
 // each plugin of the files counted
 static void plugins_count(const CliEachPluginCfg *args)
@@ -218,7 +216,7 @@ EMBED_INLINE void plugins_table_release(const CarcerMovableEntry *table)
     }
 }
 
-// the token of the table, inside a pass or on the owner. NULL after the end of the settings
+// the token of the table, inside a pass. NULL before the first build and after the end of the settings
 EMBED_INLINE const CarcerMovableEntry *plugins_table_held(void)
 {
     // the token goes through the atomic word as the integer of its address
@@ -226,39 +224,36 @@ EMBED_INLINE const CarcerMovableEntry *plugins_table_held(void)
                                                               .word = &s_kept);
 }
 
-// the first build of the table, on the owner, where no call built it before
-static void plugins_table_built_owned(void *context)
-{
-    (void)context;
-    if (EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, .word = &s_kept) == 0u)
-    {
-        // the token goes through the atomic word as the integer of its address
-        EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, .word = &s_kept,
-                   .value = (embed_atomic_word_value)(embed_word)plugins_kept_build());
-    }
-}
-
-// the table built where no call built it before, by the owner, before a reader enters its pass
+// The table built where no call built it before, before a reader enters its pass. One compare-and-swap from 0 puts
+// the first table in. A build that finds a table there first gives its own back, which no reader saw
 EMBED_INLINE void plugins_table_ready(void)
 {
-    if (EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, .word = &s_kept) == 0u)
+    if (EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, .word = &s_kept) != 0u)
     {
-        cli_serial_run(&s_kept_owner, plugins_table_built_owned, NULL);
+        return;
+    }
+    const CarcerMovableEntry *const built = plugins_kept_build();
+    embed_atomic_word_value none = 0u;
+    // the token goes through the atomic word as the integer of its address
+    if (!EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_kept, .expected = &none,
+                    .value = (embed_atomic_word_value)(embed_word)built))
+    {
+        plugins_table_release(built);
     }
 }
 
-// the token swapped for `table` on the owner, the passes before the swap drained, and the old table given back whole
-static void plugins_table_swapped_owned(void *context)
+// the token exchanged for `table`, the passes before the exchange drained, and the old table given back whole
+static void plugins_table_swapped(const CarcerMovableEntry *table)
 {
     // the token goes through the atomic word as the integer of its address
     const CarcerMovableEntry *const before = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
         embed_atomic_word_exchange, EmbedAtomicWordExchangeCfg, .word = &s_kept,
-        .value = (embed_atomic_word_value)(embed_word)context);
+        .value = (embed_atomic_word_value)(embed_word)table);
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_kept_turnstiles);
     plugins_table_release(before);
 }
 
-// The plugin `at` of the table copied out, inside a pass or on the owner. Its record goes into `kept`, and its tree into `json`, a
+// The plugin `at` of the table copied out, inside a pass. Its record goes into `kept`, and its tree into `json`, a
 // tree in a cell of the call's own. The reader's text goes into a cell of the call's own at `text_out`. 1, or 0 where
 // the table has no plugin `at` or the pool refuses a cell
 EMBED_INLINE int plugins_kept_copy(const PluginsSettingsCtx *args)
@@ -430,10 +425,18 @@ unsigned int cli_plugins_setting(const CliPluginsSettingCfg *args)
     return node;
 }
 
-// The change of one setting, on the owner. The call copies the plugin's tree into a tree with room for the new value
-// and puts the value. It copies the table, puts the new tree in the copy, and swaps the copy in. The passes before
-// the swap drain, and then the old table's own cell and the old tree go back. 1, or 0 where a step fails
-EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args)
+// What a change of one setting leaves to give back after its drain: the old table's own cell and the old tree
+typedef struct
+{
+    const CarcerMovableEntry *table;
+    CliJsonStored tree;
+} PluginsSettingOld;
+
+// The change of one setting, inside the caller's pass. The call copies the plugin's tree into a tree with room for the
+// new value and puts the value. It copies the table, puts the new tree in the copy, and swaps the copy in with one
+// compare-and-swap from the table it read. 1 where the swap landed, with what to give back in `old`. 0 where a step
+// failed, and -1 where another writer swapped first. Each of the two gives back what it took
+EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, PluginsSettingOld *old)
 {
     const CarcerMovableEntry *const table = plugins_table_held();
     const unsigned int at = EMBED_CALL(plugins_kept_last, PluginsSettingsCtx, .table = table, .id = args->id);
@@ -509,47 +512,50 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args)
         return 0;
     }
     // the token goes through the atomic word as the integer of its address
-    (void)EMBED_CALL(embed_atomic_word_exchange, EmbedAtomicWordExchangeCfg, .word = &s_kept,
-                     .value = (embed_atomic_word_value)(embed_word)copy);
-    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_kept_turnstiles);
+    embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)table;
+    if (!EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_kept, .expected = &expected,
+                    .value = (embed_atomic_word_value)(embed_word)copy))
+    {
+        cli_json_stored_release(&(CliJsonStoredCfg){.stored = &kept.tree});
+        (void)g_platform_guard->movable_buf_release(copy, g_cli_plugins_owner);
+        return -1;
+    }
     // the old table shares every other plugin's cells with the copy, and so only its own cell goes back
-    (void)g_platform_guard->movable_buf_release(table, g_cli_plugins_owner);
-    cli_json_stored_release(&(CliJsonStoredCfg){.stored = &old_tree});
+    old->table = table;
+    old->tree = old_tree;
     return 1;
-}
-
-// one change of a setting given to the owner: the change, and whether it went in
-typedef struct
-{
-    const CliPluginsSettingSetCfg *args;
-    int put;
-} PluginsSettingChange;
-
-// the change, on the thread of the owner
-static void plugins_setting_put_owned(void *context)
-{
-    // Explicit cast reads the context as the change that the caller gave
-    PluginsSettingChange *const change = (PluginsSettingChange *)context;
-    plugins_table_built_owned(NULL);
-    change->put = plugins_setting_put(change->args);
 }
 
 int cli_plugins_setting_set(const CliPluginsSettingSetCfg *args)
 {
-    PluginsSettingChange change = {args, 0};
-    cli_serial_run(&s_kept_owner, plugins_setting_put_owned, &change);
-    return change.put;
+    plugins_table_ready();
+    PluginsSettingOld old = {NULL, {0}};
+    int put = -1;
+    while (put < 0)
+    {
+        // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+        const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_kept_turnstiles,
+                                              (embed_atomic_uptr_value)(embed_word)&old);
+        put = plugins_setting_put(args, &old);
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_kept_turnstiles, place);
+    }
+    if (put == 1)
+    {
+        // the passes that began before the swap end before the old table's own cell and the old tree go back
+        EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_kept_turnstiles);
+        (void)g_platform_guard->movable_buf_release(old.table, g_cli_plugins_owner);
+        cli_json_stored_release(&(CliJsonStoredCfg){.stored = &old.tree});
+    }
+    return put == 1;
 }
 
 void cli_plugins_settings_changed(void)
 {
-    // the build reads the files on the thread of the caller, and only the swap of the token runs on the owner
-    const CarcerMovableEntry *const table = plugins_kept_build();
-    // Explicit cast drops the qualifier of the table for the context of the swap, which only stores its address
-    cli_serial_run(&s_kept_owner, plugins_table_swapped_owned, (void *)(uintptr_t)table);
+    // the build reads the files on the thread of the caller, and the exchange puts the new table in whole
+    plugins_table_swapped(plugins_kept_build());
 }
 
 void cli_plugins_settings_end(void)
 {
-    cli_serial_run(&s_kept_owner, plugins_table_swapped_owned, NULL);
+    plugins_table_swapped(NULL);
 }

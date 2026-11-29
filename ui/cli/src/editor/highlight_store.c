@@ -3,10 +3,10 @@
 // highlight_store.c: the stored grammars, each a movable cell of its own under its key. The call gives a cell back when
 // another grammar takes its place. Also a grammar read, and lines colored by the grammar stored under a key.
 //
-// The call takes the lock to find the grammar and to store one, and never as it colors lines. A coloring copies the
-// grammar it reads into a temporary cell of its own. It works in a work state that it claims by a mark. Thus as many
-// colorings run at once as threads ask for them. The cells are the one cellblock's, counted to the grammars' own mark,
-// which their report gives.
+// The stored grammars are one published table. A reader finds a grammar and copies it inside a pass of the table's
+// turnstiles, and colors lines with the copy after the pass. A store swaps a new table in, drains the passes, and only
+// then gives back what the old table led to. Thus as many colorings run at once as threads ask for them. The cells are
+// the one cellblock's, counted to the grammars' own mark, which their report gives.
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "highlight_internal.h"
@@ -43,14 +43,32 @@ typedef struct
     unsigned int name_serial;
 } CliGrammarEntry;
 
-// the stored grammars, in a movable cell of the entries it fits, and how many it fits. Also the read grammar, and the
-// lock that the store and the read of the grammars take. Last, what the grammars and the work states occupy in the
-// cellblock
-static const CarcerMovableEntry *s_grammars;
-static unsigned int s_grammar_capacity;
-static CliGrammar s_read;
-// the serial of the last names table's build, 0 before the first
-static unsigned int s_name_serial;
+// The token of the stored grammars' table, a movable cell of CLI_GRAMMARS_MAX entries, and 0 before the first store.
+// The atomic word holds the integer of the token's address. A reader reads the table inside a pass of these
+// turnstiles, and no call writes a table after its swap
+static embed_atomic_word s_grammars;
+static EmbedTurnstiles s_grammars_turnstiles;
+// the serial of the last names table's build, 0 before the first. Each build takes the next by one fetch-add
+static embed_atomic_u32 s_name_serial;
+
+// the table of the stored grammars as the word holds it now, NULL before the first store. The caller is in a pass
+static const CarcerMovableEntry *cli_grammars_table(void)
+{
+    // the atomic word holds the integer of the token's address
+    return (const CarcerMovableEntry *)(embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                              .word = &s_grammars);
+}
+
+// the entry at `at` of `table` read into `entry_out`, an empty entry where `table` is NULL
+static void cli_grammars_entry_read(const CarcerMovableEntry *table, unsigned int at, CliGrammarEntry *entry_out)
+{
+    memor.set(&(MemoriaCfg){.dst = entry_out, .val = 0, .bytes = sizeof(*entry_out)});
+    if (table != NULL)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = table, .offset = (embed_word)at * sizeof(*entry_out), .dst = entry_out, .bytes = sizeof(*entry_out)});
+    }
+}
 
 // The names that a grammar's tokens take, as the call counts and lays them out. They are how many and their bytes so
 // far, and the table that holds them, NULL in the count. Last, the offset in it where the names' bytes start
@@ -188,31 +206,6 @@ EMBED_INLINE void cli_copy(const HighlightStoreCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = copy->text, .src = args->read->text, .bytes = args->read->text_size});
 }
 
-// the list of the stored grammars, taken once at CLI_GRAMMARS_MAX entries with every place empty, where none is. 1, or
-// 0 where the cellblock cannot meet it. The call runs under the lock
-static int cli_grammars_taken(void)
-{
-    if (s_grammars != NULL)
-    {
-        return 1;
-    }
-    const unsigned long long bytes = (unsigned long long)CLI_GRAMMARS_MAX * sizeof(CliGrammarEntry);
-    unsigned char *const zeroes = g_platform_guard->temporary_buf_alloc(bytes, g_cli_grammars_owner);
-    const CarcerMovableEntry *const cell =
-        (zeroes != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_grammars_owner) : NULL;
-    if (cell == NULL)
-    {
-        g_platform_guard->persistent_buf_release(zeroes, g_cli_grammars_owner);
-        return 0;
-    }
-    memor.set(&(MemoriaCfg){.dst = zeroes, .val = 0, .bytes = (embed_word)bytes});
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = zeroes, .bytes = bytes});
-    g_platform_guard->persistent_buf_release(zeroes, g_cli_grammars_owner);
-    s_grammars = cell;
-    s_grammar_capacity = CLI_GRAMMARS_MAX;
-    return 1;
-}
-
 // one name counted or laid out, a '.' and `depth` after it where it is a depth's
 EMBED_INLINE void cli_grammar_name_lay(const HighlightStoreCtx *args)
 {
@@ -290,75 +283,114 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
         CliGrammarNamesLaid laid = {0u, 0ULL, table, text_at};
         EMBED_CALL(cli_grammar_names_lay, HighlightStoreCtx, .read = args->read, .laid = &laid);
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = table, .bytes = bytes});
-        s_name_serial += 1u;
         args->entry_out->name_table = cell;
         args->entry_out->name_count = laid.count;
-        args->entry_out->name_serial = s_name_serial;
+        args->entry_out->name_serial =
+            EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_name_serial,
+                       .value = 1u) +
+            1u;
     }
     g_platform_guard->persistent_buf_release(table, g_cli_grammars_owner);
     return cell != NULL;
 }
 
-// the grammar at `def`, read into `capacity` and stored under `key` in a cell of its own. The call first takes out of
-// its place one that the store held there before. 1, or 0 with why
+// The grammar `grammar` put into the published table, in the place of one under its key or in a free place. One pass
+// holds the read of the table, the new table and the compare-and-swap of the word. Thus no store's drain gives the
+// table back while the swap compares against it. A swap that lands drains the passes before it. Then it gives back the
+// old table and the cells of the grammar that it took the place of. A swap that fails reads the new table again.
+// 1, or 0 where the table is full or the cellblock cannot meet it
+static int cli_grammar_published(const CliGrammarEntry *grammar)
+{
+    const unsigned long long bytes = (unsigned long long)CLI_GRAMMARS_MAX * sizeof(CliGrammarEntry);
+    // Explicit cast reads the temporary cell as the entries of the table that the store makes
+    CliGrammarEntry *const entries =
+        (CliGrammarEntry *)g_platform_guard->temporary_buf_alloc(bytes, g_cli_grammars_owner);
+    if (entries == NULL)
+    {
+        return 0;
+    }
+    int published = 0;
+    int full = 0;
+    while (!published && !full)
+    {
+        // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+        const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
+                                              (embed_atomic_uptr_value)(embed_word)&published);
+        const CarcerMovableEntry *const old = cli_grammars_table();
+        if (old != NULL)
+        {
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = old, .dst = entries, .bytes = bytes});
+        }
+        else
+        {
+            memor.set(&(MemoriaCfg){.dst = entries, .val = 0, .bytes = (embed_word)bytes});
+        }
+        unsigned int entry_at = CLI_GRAMMARS_MAX;
+        unsigned int free_at = CLI_GRAMMARS_MAX;
+        for (unsigned int at = 0u; at < CLI_GRAMMARS_MAX; at += 1u)
+        {
+            entry_at = (entries[at].used && (entry_at == CLI_GRAMMARS_MAX) &&
+                        cellul.eq(&(CatenaFinitaCfg){
+                            .src = entries[at].key, .other = grammar->key, .cap = CLI_NAME_MAX_LEN}))
+                           ? at
+                           : entry_at;
+            free_at = (!entries[at].used && (free_at == CLI_GRAMMARS_MAX)) ? at : free_at;
+        }
+        const unsigned int to = (entry_at != CLI_GRAMMARS_MAX) ? entry_at : free_at;
+        full = to == CLI_GRAMMARS_MAX;
+        const CliGrammarEntry replaced = full ? (CliGrammarEntry){0} : entries[to];
+        const CarcerMovableEntry *table = NULL;
+        if (!full)
+        {
+            entries[to] = *grammar;
+            table = g_platform_guard->movable_buf_alloc(bytes, g_cli_grammars_owner);
+            full = (table == NULL) ||
+                   !g_platform_guard->movable_buf_write(
+                       &(CarcerMovableCfg){.cell = table, .offset = 0ULL, .src = entries, .bytes = bytes});
+        }
+        // the atomic word holds the integer of the token's address
+        embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)old;
+        published = !full && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg,
+                                        .word = &s_grammars, .expected = &expected,
+                                        .value = (embed_atomic_word_value)(embed_word)table);
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
+        if (!published)
+        {
+            (void)g_platform_guard->movable_buf_release(table, g_cli_grammars_owner);
+            continue;
+        }
+        // the passes that began before the swap end before the old table and the old grammar go back
+        EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_grammars_turnstiles);
+        (void)g_platform_guard->movable_buf_release(old, g_cli_grammars_owner);
+        if (replaced.used)
+        {
+            (void)g_platform_guard->movable_buf_release(replaced.region, g_cli_grammars_owner);
+            (void)g_platform_guard->movable_buf_release(replaced.name_table, g_cli_grammars_owner);
+        }
+    }
+    g_platform_guard->persistent_buf_release(entries, g_cli_grammars_owner);
+    return published;
+}
+
+// The grammar at `def`, read into `capacity` and stored under `key` in a cell of its own. It takes the place of one that
+// the store kept under that key before. 1, or 0 with why
 EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
 {
     const CliJson *json = args->json;
     unsigned int def = args->def;
     CliGrammarWorkState *work_state = args->work_state;
     VerbaLinea *err_msg = args->err_msg;
+    CliGrammar read;
     if (!EMBED_CALL(cli_highlight_json_internal.read, CliHighlightJsonCtx, .json = json, .def = def,
-                    .grammar_work_state_pointer = work_state, .grammar_out = &s_read, .err_msg = err_msg))
+                    .grammar_work_state_pointer = work_state, .grammar_out = &read, .err_msg = err_msg))
     {
         return 0;
     }
-    CliGrammar positioned = s_read;
+    CliGrammar positioned = read;
     const unsigned long long size = EMBED_CALL(cli_layout, HighlightStoreCtx, .grammar = &positioned, .region = NULL);
-    if (!cli_grammars_taken())
-    {
-        mmgr_line_put(err_msg, "the grammars stored take more than impero supports");
-        return 0;
-    }
-    unsigned int entry_at = s_grammar_capacity;
-    unsigned int free_at = s_grammar_capacity;
-    for (unsigned int at = 0u; at < s_grammar_capacity; at += 1u)
-    {
-        CliGrammarEntry listed = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_grammars, .offset = (embed_word)at * sizeof(listed), .dst = &listed, .bytes = sizeof(listed)});
-        entry_at = (listed.used &&
-                    (cellul.eq(&(CatenaFinitaCfg){.src = listed.key, .other = args->key, .cap = CLI_POOL_BYTES})))
-                       ? at
-                       : entry_at;
-        free_at = (!listed.used && (free_at == s_grammar_capacity)) ? at : free_at;
-    }
-    if (entry_at != s_grammar_capacity)
-    {
-        CliGrammarEntry listed = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_grammars,
-                                                                     .offset = (embed_word)entry_at * sizeof(listed),
-                                                                     .dst = &listed,
-                                                                     .bytes = sizeof(listed)});
-        (void)g_platform_guard->movable_buf_release(listed.region, g_cli_grammars_owner);
-        (void)g_platform_guard->movable_buf_release(listed.name_table, g_cli_grammars_owner);
-        listed.name_table = NULL;
-        listed.used = 0;
-        listed.region = NULL;
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_grammars,
-                                .offset = (embed_word)entry_at * sizeof(CliGrammarEntry),
-                                .src = &listed,
-                                .bytes = sizeof(CliGrammarEntry)});
-        free_at = entry_at;
-    }
     if (cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}) >= CLI_NAME_MAX_LEN)
     {
         mmgr_line_put(err_msg, "a grammar's key is longer than impero supports");
-        return 0;
-    }
-    if (free_at == s_grammar_capacity)
-    {
-        mmgr_line_put(err_msg, "the grammars stored take more than impero supports");
         return 0;
     }
     // the parts arranged in a temporary cell, then written whole into a movable cell sized to them
@@ -378,24 +410,26 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}) + 1u});
     grammar.region = region;
     grammar.size = size;
-    if (!EMBED_CALL(cli_grammar_names_build, HighlightStoreCtx, .read = &s_read, .entry_out = &grammar))
+    if (!EMBED_CALL(cli_grammar_names_build, HighlightStoreCtx, .read = &read, .entry_out = &grammar))
     {
         (void)g_platform_guard->movable_buf_release(region, g_cli_grammars_owner);
         g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
         mmgr_line_put(err_msg, "the grammars stored take more than impero supports");
         return 0;
     }
-    EMBED_CALL(cli_copy, HighlightStoreCtx, .read = &s_read, .region = arranged, .copy = &grammar.grammar);
+    EMBED_CALL(cli_copy, HighlightStoreCtx, .read = &read, .region = arranged, .copy = &grammar.grammar);
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = region, .src = arranged, .bytes = size});
     g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
     // the entry retains the parts' counts; a reader positions the pointers out over its own copy
     grammar.grammar = positioned;
     grammar.used = 1;
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_grammars,
-                            .offset = (embed_word)free_at * sizeof(CliGrammarEntry),
-                            .src = &grammar,
-                            .bytes = sizeof(CliGrammarEntry)});
+    if (!cli_grammar_published(&grammar))
+    {
+        (void)g_platform_guard->movable_buf_release(grammar.region, g_cli_grammars_owner);
+        (void)g_platform_guard->movable_buf_release(grammar.name_table, g_cli_grammars_owner);
+        mmgr_line_put(err_msg, "the grammars stored take more than impero supports");
+        return 0;
+    }
     return 1;
 }
 
@@ -605,45 +639,40 @@ int cli_highlight_store(const CliHighlightKeyJsonCfg *args)
     return stored;
 }
 
-// the place of the grammar stored under `key`, s_grammar_capacity where none is; under the lock
-EMBED_INLINE unsigned int cli_grammar_entry_get(const HighlightStoreCtx *args)
+// The entry of the grammar stored under `key` read into `entry_out`. 1, or 0 where the table holds none. The caller is
+// in a pass, and reads the entry's cells only within it
+EMBED_INLINE int cli_grammar_entry_get(const HighlightStoreCtx *args)
 {
-    unsigned int entry_at = 0u;
-    while (entry_at < s_grammar_capacity)
+    const CarcerMovableEntry *const table = cli_grammars_table();
+    for (unsigned int at = 0u; (table != NULL) && (at < CLI_GRAMMARS_MAX); at += 1u)
     {
-        CliGrammarEntry listed = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_grammars,
-                                                                     .offset = (embed_word)entry_at * sizeof(listed),
-                                                                     .dst = &listed,
-                                                                     .bytes = sizeof(listed)});
-        if (listed.used &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = listed.key, .other = args->key, .cap = CLI_POOL_BYTES})))
+        cli_grammars_entry_read(table, at, args->entry_out);
+        if (args->entry_out->used &&
+            cellul.eq(&(CatenaFinitaCfg){.src = args->entry_out->key, .other = args->key, .cap = CLI_POOL_BYTES}))
         {
-            break;
+            return 1;
         }
-        entry_at += 1u;
     }
-    return entry_at;
+    return 0;
 }
 
-// the lines colored with the grammar stored under `key`, as `colored` says where they go. The call takes the lock to
-// find the grammar and copy it into a temporary cell. It colors the lines in a work state that it claims with no lock.
-// 1, or 0 with why
+// the lines colored with the grammar stored under `key`, as `colored` says where they go. The call finds the grammar
+// and copies it into a temporary cell inside a pass. It colors the lines with the copy after the pass, in a work state
+// of its own. 1, or 0 with why
 static int cli_color(const HighlightStoreCtx *args)
 {
-    const unsigned int entry_at = cli_grammar_entry_get(args);
-    const int has_entry = entry_at != s_grammar_capacity;
+    CliGrammarEntry listed;
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&listed);
+    const int has_entry = EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key, .entry_out = &listed);
     unsigned char *region = NULL;
     CliGrammar grammar;
     if (has_entry)
     {
-        CliGrammarEntry listed = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_grammars,
-                                                                     .offset = (embed_word)entry_at * sizeof(listed),
-                                                                     .dst = &listed,
-                                                                     .bytes = sizeof(listed)});
         region = EMBED_CALL(cli_grammar_copied, HighlightStoreCtx, .listed = &listed, .grammar = &grammar);
     }
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
     if (!has_entry)
     {
         mmgr_line_put(args->err_msg, "no grammar is stored under ");
@@ -698,17 +727,16 @@ int cli_highlight_leaves(const CliHighlightKeyCfg *args)
 
 unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args)
 {
-    const unsigned int entry_at = EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key);
-    if (entry_at == s_grammar_capacity)
-    {
-        return 0u;
-    }
-    CliGrammarEntry listed = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_grammars, .offset = (embed_word)entry_at * sizeof(listed), .dst = &listed, .bytes = sizeof(listed)});
+    CliGrammarEntry listed;
     CliGrammar grammar;
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&listed);
     unsigned char *const region =
-        EMBED_CALL(cli_grammar_copied, HighlightStoreCtx, .listed = &listed, .grammar = &grammar);
+        EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key, .entry_out = &listed)
+            ? EMBED_CALL(cli_grammar_copied, HighlightStoreCtx, .listed = &listed, .grammar = &grammar)
+            : NULL;
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
     if (region == NULL)
     {
         return 0u;
@@ -723,26 +751,21 @@ unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args)
 }
 
 // the entry of the grammar stored under `key`, read into `entry_out`. 1, or 0 where the store holds no grammar with a
-// names table there
+// names table there. The caller is in a pass, and reads the names table only within it
 EMBED_INLINE int cli_grammar_listed(const HighlightStoreCtx *args)
 {
-    const unsigned int entry_at = EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key);
-    if (entry_at == s_grammar_capacity)
-    {
-        return 0;
-    }
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_grammars,
-                            .offset = (embed_word)entry_at * sizeof(CliGrammarEntry),
-                            .dst = args->entry_out,
-                            .bytes = sizeof(CliGrammarEntry)});
-    return args->entry_out->name_table != NULL;
+    return EMBED_CALL(cli_grammar_entry_get, HighlightStoreCtx, .key = args->key, .entry_out = args->entry_out) &&
+           (args->entry_out->name_table != NULL);
 }
 
 unsigned int cli_highlight_names_count(const CliHighlightNamesCfg *args)
 {
     CliGrammarEntry listed = {0};
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&listed);
     const int stored = EMBED_CALL(cli_grammar_listed, HighlightStoreCtx, .key = args->key, .entry_out = &listed);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
     if (args->serial != NULL)
     {
         *args->serial = stored ? listed.name_serial : 0u;
@@ -750,25 +773,22 @@ unsigned int cli_highlight_names_count(const CliHighlightNamesCfg *args)
     return stored ? listed.name_count : 1u;
 }
 
-int cli_highlight_name_read(const CliHighlightNamesCfg *args)
+// the name at `name` of the entry `listed` put after `out`. The caller is in a pass. 1, or 0 where the table has no
+// name there
+static int cli_grammar_name_put(const CliHighlightNamesCfg *args, const CliGrammarEntry *listed)
 {
-    CliGrammarEntry listed = {0};
-    if (!EMBED_CALL(cli_grammar_listed, HighlightStoreCtx, .key = args->key, .entry_out = &listed))
-    {
-        return args->name == 0u;
-    }
-    if (args->name >= listed.name_count)
+    if (args->name >= listed->name_count)
     {
         return 0;
     }
     unsigned int place = 0u;
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = listed.name_table,
+        &(CarcerMovableCfg){.cell = listed->name_table,
                             .offset = (unsigned long long)args->name * sizeof(place),
                             .dst = &place,
                             .bytes = sizeof(place)});
     const unsigned long long length =
-        g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = listed.name_table, .offset = place});
+        g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = listed->name_table, .offset = place});
     // the name put after `out` a part at a time through this call's own bytes
     char part[64];
     unsigned long long done = 0ULL;
@@ -776,35 +796,58 @@ int cli_highlight_name_read(const CliHighlightNamesCfg *args)
     {
         const unsigned long long taken = ((length - done) < sizeof(part)) ? (length - done) : sizeof(part);
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = listed.name_table, .offset = place + done, .dst = part, .bytes = taken});
+            &(CarcerMovableCfg){.cell = listed->name_table, .offset = place + done, .dst = part, .bytes = taken});
         mmgr_line_put_n(args->out, part, taken);
         done += taken;
     }
     return 1;
 }
 
-unsigned int cli_highlight_name_place(const CliHighlightNamesCfg *args)
+int cli_highlight_name_read(const CliHighlightNamesCfg *args)
 {
     CliGrammarEntry listed = {0};
-    if (!EMBED_CALL(cli_grammar_listed, HighlightStoreCtx, .key = args->key, .entry_out = &listed))
-    {
-        return (args->text[0] == '\0') ? 0u : 1u;
-    }
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&listed);
+    const int answer = EMBED_CALL(cli_grammar_listed, HighlightStoreCtx, .key = args->key, .entry_out = &listed)
+                           ? cli_grammar_name_put(args, &listed)
+                           : (args->name == 0u);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
+    return answer;
+}
+
+// the place of the name `text` among those of the entry `listed`, its count where it holds none. The caller is in a
+// pass
+static unsigned int cli_grammar_name_found(const CliHighlightNamesCfg *args, const CliGrammarEntry *listed)
+{
     const unsigned long long bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) + 1ULL;
-    for (unsigned int at = 0u; at < listed.name_count; at += 1u)
+    for (unsigned int at = 0u; at < listed->name_count; at += 1u)
     {
         unsigned int place = 0u;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = listed.name_table,
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = listed->name_table,
                                                                      .offset = (unsigned long long)at * sizeof(place),
                                                                      .dst = &place,
                                                                      .bytes = sizeof(place)});
         if (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
-                .cell = listed.name_table, .offset = place, .src = args->text, .bytes = bytes}) == 0)
+                .cell = listed->name_table, .offset = place, .src = args->text, .bytes = bytes}) == 0)
         {
             return at;
         }
     }
-    return listed.name_count;
+    return listed->name_count;
+}
+
+unsigned int cli_highlight_name_place(const CliHighlightNamesCfg *args)
+{
+    CliGrammarEntry listed = {0};
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_grammars_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&listed);
+    const unsigned int found = EMBED_CALL(cli_grammar_listed, HighlightStoreCtx, .key = args->key, .entry_out = &listed)
+                                   ? cli_grammar_name_found(args, &listed)
+                                   : ((args->text[0] == '\0') ? 0u : 1u);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
+    return found;
 }
 
 void cli_highlight_runs_write(const CliHighlightCfg *args)

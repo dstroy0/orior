@@ -4,7 +4,6 @@
 #ifndef DOCUMENT_INTERNAL_H
 #define DOCUMENT_INTERNAL_H
 #include "../command_line/pool.h"
-#include "../command_line/serial.h"
 #include "document.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
@@ -69,9 +68,8 @@ typedef struct
 // A text stored. It takes a cell of its own as the store first stores it, and gives the cell back as its holder lets it
 // go. The store holds as many texts as the cells meet.
 //
-// The walk colors the lines of a text off the owner of the texts. A coloring claims lines on the owner, and colors
-// them on the thread of its caller. It then puts what it found in on the owner again. For that the text saves the serial that its
-// lines and states are at. A paged text is a branch that the walk reads through the pages, and the pages hold the text
+// The walk colors the lines of a text inside its jobs of the store. A coloring claims lines, colors copies of them, and
+// puts what it found in, all in one job. For that the text saves the serial that its lines and states are at. A paged text is a branch that the walk reads through the pages, and the pages hold the text
 // under the same key
 typedef struct CliStoredText
 {
@@ -147,7 +145,7 @@ typedef struct CliStoredText
     unsigned long long serial;
     // A count that moves each time the colorer puts colors into the text, or the store puts the file of the last commit
     // beside it. A reader that saw the same count sees the same colors and the same marks against the last commit. The
-    // thread of the view reads it off the owner of the texts. Thus it is atomic. It wraps, and a reader tests it for a change
+    // thread of the view reads it outside the jobs of the store. Thus it is atomic. It wraps, and a reader tests it for a change
     // alone
     embed_atomic_u32 colors_serial;
     // How many colorings and walks hold it across the coloring that they give back to their callers. Then whether its
@@ -171,11 +169,13 @@ typedef struct CliStoredText
 #define CLI_DOC_RANK_AT 16u
 #define CLI_DOC_RANKS 0xfffeu
 
-// The owner of the texts (serial.h): each entry of document.h runs its whole call on it, and the walk runs each step
-// on it. The step gives the coloring of a bundle back to the thread of its caller (document_store.c)
-CliSerial *cli_document_owner(void);
+// `run` called with `context` as a job of the store, in the order of its ticket, and the call returns once `run`
+// returned. The caller whose claim of the store lands runs the jobs on its own thread until none waits. A call from the
+// thread that runs the jobs runs at once. Each entry of document.h runs its whole call this way, and so does each step
+// of the walk, its coloring with it. A job runs to its end before the next one runs (document_store.c)
+void cli_document_run(void (*run)(void *context), void *context);
 
-// One call on the owner of the texts: its parameters, and its answer as a number, a count or an address
+// One call as a job of the store: its parameters, and its answer as a number, a count or an address
 typedef struct
 {
     const void *args;
@@ -184,20 +184,20 @@ typedef struct
     const void *pointer;
 } CliDocumentCall;
 
-// the first of the texts stored, on the owner (document_store.c)
+// the first of the texts stored, as a job of the store (document_store.c)
 CliStoredText *cli_document_texts(void);
-// the text stored under `key`, or NULL, on the owner of the texts (document_store.c)
+// the text stored under `key`, or NULL, as a job of the store (document_store.c)
 CliStoredText *cli_document_on_store(const CliDocumentKeyCtx *args);
 // the lines of a paged text, counted again as far as the index of the pages reads. Each line that the call did not
-// count before has no colors. The return is 1, or 0 where the cells cannot meet their states. The call runs on the
-// owner of the texts (document_store.c)
+// count before has no colors. The return is 1, or 0 where the cells cannot meet their states. The call runs as a job
+// of the store (document_store.c)
 int cli_document_paged_count(const CliDocumentCtx *args);
-// the serial of `one` taken anew, a number that no text took before. The call runs on the owner of the texts
+// the serial of `one` taken anew, a number that no text took before. The call runs as a job of the store
 // (document_store.c)
 void cli_document_serial_move(const CliDocumentCtx *args);
-// `one` saved across the coloring given back to the caller, on the owner of the texts (document_store.c)
+// `one` saved across the coloring given back to the caller, as a job of the store (document_store.c)
 void cli_document_holder_add(const CliDocumentCtx *args);
-// `one` let go of, on the owner of the texts. Its cells go back where its holder let it go while a hold saved it, and
+// `one` let go of, as a job of the store. Its cells go back where its holder let it go while a hold saved it, and
 // this hold was the last (document_store.c)
 void cli_document_holder_end(const CliDocumentCtx *args);
 // the states' cells of `one` given back and their count cleared, their identities' cell and the index as they are
@@ -205,7 +205,7 @@ void cli_document_holder_end(const CliDocumentCtx *args);
 void cli_document_states_released(const CliDocumentCtx *args);
 // the walk of the colors of the texts woken for `one`, which moved. The call starts a walker on a thread of its own
 // where the walk runs on threads. It does this only where a text that no walker walks has lines to color. Fewer walkers
-// must walk than the machine has spare processors. The call runs on the owner of the texts (document_branch.c)
+// must walk than the machine has spare processors. The call runs as a job of the store (document_branch.c)
 void cli_document_wake(const CliDocumentCtx *args);
 // The function colors_to names, called from any thread. The frame and the map follow a text's lines again, as when
 // the walk colors lines. A worker that brings a view an answer calls it (document_branch.c)

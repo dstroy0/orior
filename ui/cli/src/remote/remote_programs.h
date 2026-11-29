@@ -14,7 +14,6 @@
 // The near end sends input only as far as the far host's credit of CLI_REMOTE_INPUT_HELD reaches (remote_programs.c)
 #ifndef REMOTE_PROGRAMS_H
 #define REMOTE_PROGRAMS_H
-#include "../command_line/serial.h"
 #include "remote.h"
 
 typedef struct CliRemoteProgramsCfg CliRemoteProgramsCfg;
@@ -35,7 +34,7 @@ typedef struct CliRemoteProgramsCfg CliRemoteProgramsCfg;
 #define CLI_REMOTE_HANG_UP 5u
 
 // The link of the near end given to the programs, or NULL where the mode ends. Every call here and every step of the
-// link runs on the owner of the remote mode
+// link runs on the mode's thread
 void cli_remote_programs_linked(const CliRemoteProgramsCfg *args);
 // 1 where the near end has a link for its starts
 int cli_remote_programs_on(void);
@@ -56,15 +55,16 @@ int cli_remote_program_sized(const CliRemoteProgramsCfg *args);
 void cli_remote_program_input_closed(const CliRemoteProgramsCfg *args);
 // the program let go: its ends closed, and the far host told to end it where it runs
 void cli_remote_program_closed(const CliRemoteProgramsCfg *args);
-// one step of the near end's programs, on the owner: input sent and output given to the pipes. 1 where it did work
+// one step of the near end's programs, on the mode's thread: input sent and output given to the pipes. 1 where it did work
 int cli_remote_programs_step(void);
-// a message of the channel that came to the near end, on the owner, in the link's step
+// a message of the channel that came to the near end, on the mode's thread, in the link's step
 void cli_remote_programs_taken(const unsigned char *bytes, unsigned long long size);
-// every program of the near end ended with -1, on the owner, as the far host began a new session without them
+// Every program of the near end ended with -1, as the far host began a new session without them. It runs on the
+// mode's thread, or at the end of the mode
 void cli_remote_programs_fresh(void);
-// The owner of the remote mode's state (serial.h): the link, the near programs, the tree and the views. The turn of
-// the mode's thread runs on it, and so does each read and write of the state from another thread
-CliSerial *cli_remote_owner(void);
+// The message `bytes` of `size` bytes on the channel of the programs, which the mode's thread sent into the link or
+// that the link refused. The program of a start may then take its input, and a closed program's record goes back
+void cli_remote_programs_went(const unsigned char *bytes, unsigned long long size);
 
 // The far host's programs of one session: each program's key, its program and whether its end went. Where the session
 // ends, each program ends (remote_programs.c)

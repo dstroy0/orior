@@ -155,6 +155,20 @@ void cli_document_release(const CliDocumentCfg *args);
 int cli_document_crlf(const CliDocumentCfg *args);
 // whether the store holds a text under `key`, with its shape into `shape`
 int cli_document_shape(const CliDocumentTextCfg *args);
+
+// The marks of a stored text: its lines, and whether it is a paged text. Then the serial of its lines and states, the
+// count of its states, and the count of its colors
+typedef struct
+{
+    unsigned long long lines;
+    int paged;
+    unsigned long long serial;
+    unsigned int states;
+    unsigned int colors;
+} CliDocumentMarks;
+// The marks of the text stored under `key` read into `marks` as one job of the store. 1, or 0 with the marks zero where
+// the store holds no text under the key (document_store.c)
+int cli_document_marks(const char *key, CliDocumentMarks *marks);
 // the changes that `changes` writes, `count` of them, with the edits of each, `edits[at]` of them. No two of them
 // overlap. Each goes against the text as it was before any. The call writes them from the last to the first, as a view
 // writes them. The return is 1 with the shape. It is 0 with the reason written where the store holds no text or an edit
