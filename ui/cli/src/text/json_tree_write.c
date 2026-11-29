@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// json_tree_write.c: a JSON tree written as serde_json writes it: on one line, or arranged a member or item to a line
-// with a number of spaces to each level, every object's keys in order where requested
+// json_tree_write.c: a JSON tree written as serde_json writes it. That is on one line, or a member or item to a line
+// with a number of spaces to each level. Every object's keys go in order where the caller requests it
 #include "json_tree.h"
 #include "text.h"
 
@@ -81,8 +81,8 @@ EMBED_INLINE int json_character_escape(const JsonTreeWriteCtx *args)
 void cli_json_quote(const CliJsonTreeTextLengthCfg *args)
 {
     mmgr_line_ch(args->out, '"');
-    // each run of bytes that are unchanged is written in one piece; the quote, the backslash and the controls
-    // are the bytes escaped, each found by the class scan a word at a time
+    // the call writes each run of bytes that stay as they are in one piece. It escapes the quote, the backslash and the
+    // controls, and the class scan finds each a word at a time
     unsigned long long run = 0ULL;
     unsigned long long at = EMBED_CALL(cli_text_at_size_classes.to_class, CliTextAtSizeClassesCfg, .text = args->text,
                                        .at = 0ULL, .size = args->length, .classes = CLI_TEXT_CONTROLS, .set = "\"\\");
@@ -162,11 +162,11 @@ unsigned long long cli_lossy_character(const CliJsonTreeLengthCfg *args)
     return bytes;
 }
 
-// the whole characters of `text` from `from` to before `to` put on `out` together where they fit or the line passes its
-// bytes on; else as many whole characters as fit and the line filled, as a character at a time leaves it
+// the whole characters of `text` from `from` to before `to`, put on `out` together where they fit or the line passes
+// its bytes on. Else as many whole characters as fit, with the line filled, as a character at a time leaves it
 EMBED_INLINE void cli_lossy_run_append(const JsonTreeWriteCtx *args)
 {
-    // a byte of the line is saved back for the terminator
+    // the call saves a byte of the line for the terminator
     const unsigned long long capacity =
         (args->out->at < args->out->capacity) ? (args->out->capacity - args->out->at - 1ULL) : 0ULL;
     unsigned long long fits = args->to;
@@ -182,7 +182,7 @@ EMBED_INLINE void cli_lossy_run_append(const JsonTreeWriteCtx *args)
     mmgr_line_put_n(args->out, (const char *)(args->text + args->from), fits - args->from);
     if (fits < args->to)
     {
-        // the line is full and its text ends on the last whole character: no part of the next is written
+        // the line is full, and its text ends on the last whole character: the call writes no part of the next
         if (args->out->at < args->out->capacity)
         {
             args->out->out[args->out->at] = '\0';
@@ -367,7 +367,7 @@ void cli_json_write(const CliJsonTreeNodeOutCfg *args)
 
 unsigned long long cli_json_write_capacity(const CliJsonTreeNodeOutCfg *args)
 {
-    // a text's byte is escaped to at max 6, and a node adds at max its quotes, its key's colon, its comma and a
+    // the call escapes a text's byte to at max 6. A node adds at max its quotes, its key's colon, its comma and a
     // literal
     return (args->json_read->used * 6ULL) + ((unsigned long long)args->json_read->nodes * 16ULL) + 16ULL;
 }

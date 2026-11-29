@@ -47,7 +47,7 @@ EMBED_INLINE int cli_for_here(const ToolchainsCtx *args)
 
 unsigned int cli_toolchains_manifest(const CliToolchainsJsonNodesMoreCfg *args)
 {
-    // the program's own bytes are toolchains.json's text, and the reader's file is read mapped
+    // the program's own bytes are toolchains.json's text, and the call maps the reader's file to read it
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json_out,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const char *const bundled_text = (const char *)g_cli_toolchains_json;
@@ -213,8 +213,8 @@ int cli_toolchains_tool_program_in(const CliToolchainsJsonDirCfg *args)
                       .count = count, .path = args->path);
 }
 
-// A folder as written in toolchains.json, its variables filled in: %NAME% on Windows, and ~ and $NAME elsewhere, into
-// `out`, sized for CLI_PATH_MAX_LEN. A variable that is not set leaves the folder out: 0
+// A folder as toolchains.json writes it, with its variables filled in: %NAME% on Windows, and ~ and $NAME elsewhere. It
+// goes into `out`, sized for CLI_PATH_MAX_LEN. A variable that the environment does not set leaves the folder out: 0
 EMBED_INLINE int cli_expand(const ToolchainsCtx *args)
 {
     const char *text = args->text;
@@ -364,8 +364,8 @@ EMBED_INLINE const char *cli_natural_run(const ToolchainsCtx *args)
                              .size = size, .set = "0123456789");
 }
 
-// two runs of digits, `a` to `a_end` and `b` to `b_end`, ordered by the numbers they write, their leading zeros passed
-// over: below 0 where `a`'s comes first, 0 where they are equal
+// two runs of digits, `a` to `a_end` and `b` to `b_end`, ordered by the numbers that they write, with their leading
+// zeros passed over. Below 0 where `a`'s comes first, 0 where they are equal
 EMBED_INLINE embed_iword cli_natural_numbers(const ToolchainsCtx *args)
 {
     const char *const a =
@@ -502,9 +502,9 @@ EMBED_INLINE int cli_folder_joined(const ToolchainsCtx *args)
            cli_toolchains_paths_add(&(CliToolchainsPathsCfg){.paths = args->found_into, .path = out});
 }
 
-// each path so far in `found_from` followed by the part `text` and `separator`, added to `found_into`, emptied
-// first: the part as it is, or where it holds a *, each folder in the path whose name matches it, the newest
-// first, `names` holding them as they are read
+// each path so far in `found_from`, followed by the part `text` and `separator`, added to `found_into`, emptied first.
+// That is the part as it is, or where it holds a *, each folder in the path whose name matches it, the newest first.
+// The cell `names` holds them as the call reads them
 EMBED_INLINE void cli_folders_expanded(const ToolchainsCtx *args)
 {
     const int pattern = cellul.chr(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES, .byte = '*'}) != NULL;
@@ -601,8 +601,8 @@ unsigned int cli_toolchains_folders_get(const CliToolchainsCountCfg *args)
     {
         return paths->count;
     }
-    // the paths found so far and the paths the next part makes of them, in turn, and a level's names as they are
-    // read, each in a cell of this call grown as the parts expand
+    // the paths found so far and the paths that the next part makes of them, in turn. Also a level's names as the call
+    // reads them. Each is in a cell of this call that grows as the parts expand
     CliToolchainsPaths found[2] = {{NULL, 0u, 0u}, {NULL, 0u, 0u}};
     CliToolchainsPaths names = {NULL, 0u, 0u};
     unsigned int now = 0u;

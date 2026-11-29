@@ -17,8 +17,8 @@ typedef struct CliCheckersTextCtx CliCheckersTextCtx;
 #define CLI_CHECK_FINDINGS 65536u
 #define CLI_CHECK_TEXT (1u << 24u)
 
-// The findings of one check: the files they name, each by its path and its key, its path with forward slashes in
-// lower case; and each finding's file and its diagnostic, written as JSON, in the texts
+// The findings of one check: the files that they name, each by its path and its key, its path with forward slashes in
+// lower case. Also each finding's file and its diagnostic, written as JSON, in the texts
 typedef struct
 {
     char path[CLI_CHECK_FILES][CLI_PATH_MAX_LEN];
@@ -32,15 +32,16 @@ typedef struct
     unsigned int used;
 } CliFindings;
 
-// the findings a checker named `name` that reads `reads` wrote, `out_size` bytes of output and `err_size` of errors,
-// read into `findings` by file: `path`, where it is given, is for a file named `-`, `<stdin>` or `stdin`, and a
-// relative path is read from `root`; and the file at `path` among the findings: its place, put first where it is not
-// there and `first` is set (checkers_read.c)
+// the findings that a checker named `name` that reads `reads` wrote, read into `findings` by file. That is `out_size`
+// bytes of output and `err_size` of errors. Where the caller gives `path`, it stands for a file named `-`, `<stdin>` or
+// `stdin`. The call reads a relative path from `root` (checkers_read.c)
 void cli_checkers_read(const CliCheckersNameCtx *args);
+// the place of the file at `path` among the findings. The call puts it first where it is not there and the caller sets
+// `first`
 unsigned int cli_checkers_file(const CliCheckersPathCtx *args);
 
-// A finding as the protocol's diagnostic: where it starts, counted from one, where it ends where it is given, its
-// severity, its message and code, each as bytes that may not be UTF-8, and its fixes as JSON
+// A finding as the protocol's diagnostic: where it starts, counted from one, and where it ends, where the checker gives
+// it. Also its severity, its message and code, each as bytes that can be other than UTF-8, and its fixes as JSON
 typedef struct
 {
     unsigned long long line;
@@ -56,12 +57,13 @@ typedef struct
     const char *fixes;
 } CliFinding;
 
-// a finding put among the findings of the file `file`; the file a finding names, `length` bytes of `name`: the one
-// checked where it names `-`, `<stdin>` or `stdin` and one was, else the name read from the tree's top where it is
-// relative, its place among the findings (checkers_read.c); and the findings `size` bytes of `text` write a line
-// each, put among the findings (checkers_lines.c)
+// a finding put among the findings of the file `file` (checkers_read.c)
 void cli_checkers_finding_append(const CliCheckersFileCtx *args);
+// the file that a finding names, `length` bytes of `name`: its place among the findings. Where it names `-`, `<stdin>`
+// or `stdin`, it is the checked one, where there was one. Else it is the name read from the tree's top where it is
+// relative
 unsigned int cli_checkers_file_get(const CliCheckersCtx *args);
+// the findings that `size` bytes of `text` write a line each, put among the findings (checkers_lines.c)
 void cli_checkers_lines_read(const CliCheckersTextCtx *args);
 
 struct CliCheckersNameCtx

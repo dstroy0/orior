@@ -14,15 +14,15 @@ typedef struct
     char path[CLI_PATH_MAX_LEN];
     unsigned int depth;
 } CliEnvFolder;
-// An environment found: its type, its place in the tree, and where its requirements are read
+// An environment found: its type, its place in the tree, and where the call reads its requirements
 typedef struct
 {
     const char *type;
     char place[CLI_PATH_MAX_LEN];
     char requires_from[CLI_PATH_MAX_LEN];
 } CliFoundEnv;
-// The search: the folders to look in, the folder whose folders are being read and its depth, what it found, the order
-// it is written in, and the names an environment's folder requires
+// The search: the folders to look in, and the folder whose folders the call reads now and its depth. Also what it
+// found, the order that the call writes it in, and the names that an environment's folder requires
 typedef struct
 {
     CliEnvFolder *pending;
@@ -36,8 +36,8 @@ typedef struct
     unsigned int *order;
     CliRequired required;
 } CliEnvSearch;
-// how many folders below the top a search for environments goes, the max folders it queues to look in, and the max
-// environments found; and the folders and the environments their capacities are taken with
+// how many folders below the top a search for environments goes, the max folders that it queues to look in, and the max
+// environments found. Also the folders and the environments that the call takes their capacities with
 #define CLI_ENVS_DEPTH 5u
 #define CLI_ENVS_PENDING 4096u
 #define CLI_ENVS_MAX 1024u

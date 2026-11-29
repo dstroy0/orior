@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// quick.h: the quick open's box near the top of the work, over every part: its field with the text typed and the
-// caret, and under it the rows as the CLI lists them (editor/quick.h), a row's label with the characters that matched
-// marked, its detail quieter after it and a command's keys at its right end, a heading quiet and bold, a sentence
-// quiet, the chosen row on the idle selection's ground and the pointed on the line's. Every key, text, press and wheel
-// goes to it first while it is open, and the keys of its commands open it (quick.c)
+// quick.h: the quick open's box near the top of the work, over every part. That is its field with the typed text and
+// the caret. Under it go the rows as the CLI lists them (editor/quick.h). A row has its label with the matched
+// characters marked, its detail quieter after it, and a command's keys at its right end. A heading is quiet and bold,
+// and a sentence quiet. The chosen row goes on the idle selection's ground, and the pointed one on the line's.
+//
+// Every key, text, press and wheel goes to it first while it is open, and the keys of its commands open it (quick.c)
 #ifndef GUI_WINDOW_QUICK_H
 #define GUI_WINDOW_QUICK_H
 #include "../../../includes/window/frame.h"
@@ -16,10 +17,10 @@
 
 typedef struct GuiQuickCfg GuiQuickCfg;
 
-// the sizes in the page's pixels: the box's max width, its gap under the work's top, its least margin at either
-// side, the field's row, a row, the max rows displayed, the padding inside the box and the field, the gap between a
-// label and its detail, the corners' radius, the caret's width, the text sizes of the field, a label, a detail and
-// keys, and the rows PageUp and PageDown step
+// the sizes in unscaled pixels: the box's max width, its gap under the work's top, and its least margin at either side.
+// Also the field's row, a row, the max rows shown, and the padding inside the box and the field. Then the gap between a
+// label and its detail, the corners' radius, and the caret's width. Also the text sizes of the field, a label, a detail
+// and keys. Last, the rows that PageUp and PageDown step
 #define GUI_QUICK_WIDTH 640
 #define GUI_QUICK_TOP 8
 #define GUI_QUICK_MARGIN 16
@@ -36,25 +37,26 @@ typedef struct GuiQuickCfg GuiQuickCfg;
 #define GUI_QUICK_KEYS_SIZE 11u
 #define GUI_QUICK_PAGE 10
 
-// the box's rectangle in `frame` for the rows the CLI lists, empty while the quick open is closed; and how many rows
-// the box shows at max in the frame
+// the box's rectangle in `frame` for the rows that the CLI lists, empty while the quick open is not open
 GuiRect gui_quick_box(const GuiQuickCfg *args);
+// how many rows the box shows at max in the frame
 unsigned int gui_quick_displayed(const GuiQuickCfg *args);
 // the box drawn into `raster` with `glyphs` in `palette`'s colors, the row `pointed` on the line's ground, none where
 // it is negative
 void gui_quick_draw(const GuiQuickCfg *args);
-// what the pixel at x, y is on while the box is open, the row's place into `index_out`: CLI_HIT_QUICK_ROW,
-// CLI_HIT_QUICK_BOX, CLI_HIT_QUICK_OUTSIDE, or CLI_HIT_NONE while it is closed
+// what the pixel at x, y is on while the box is open, with the row's place into `index_out`. That is CLI_HIT_QUICK_ROW,
+// CLI_HIT_QUICK_BOX or CLI_HIT_QUICK_OUTSIDE, or CLI_HIT_NONE while it is not open
 unsigned int gui_quick_hit(const GuiQuickCfg *args);
-// the key `name` for the tree at `root` and the view displayed under `key` at `now_ms`: while open, Up and Down step
-// the chosen row, PageUp and PageDown GUI_QUICK_PAGE rows, Enter chooses it into `choice_out`, Escape closes the box,
-// and every other key goes to the typed text; while closed, the keys of a command of the quick open open it: 1 where
-// the key was taken. `length` bytes of `text` typed while open: 1 where they were. The row `at` pressed, chosen into
-// `choice_out`: 1 where it opens something. And the wheel turned `rows` rows over the open box, the rows scrolled: 1
-// where it was open
+// the key `name` for the tree at `root` and the shown view under `key` at `now_ms`. While the box is open, Up and Down
+// step the chosen row, and PageUp and PageDown step GUI_QUICK_PAGE rows. Enter chooses it into `choice_out`, Escape
+// closes the box, and every other key goes to the typed text. While the box is not open, the keys of a command of the
+// quick open open it. 1 where the box took the key
 int gui_quick_key(const GuiQuickCfg *args);
+// `length` bytes of `text` typed while the box is open. 1 where the box took them
 int gui_quick_text(const GuiQuickCfg *args);
+// the row `at` pressed, chosen into `choice_out`. 1 where it opens something
 int gui_quick_press(const GuiQuickCfg *args);
+// the wheel turned `rows` rows over the open box, with the rows scrolled. 1 where the box was open
 int gui_quick_wheel(const GuiQuickCfg *args);
 struct GuiQuickCfg
 {

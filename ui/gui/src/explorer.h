@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// explorer.h: the explorer's side pane table: the pane of the tree's files headed by the tree's name, its rows the
-// folders and files, a folder at a time as each is opened, read where the explorer's listing is
-// (editor/files.h); a row is a line down from each folder above it, the folder's arrow, the folder's icon or the
-// file's mark, and the name; a folder's row pressed opens or closes it and a file's opens the file. The mark of a
-// file's name, which the other panes draw before a file, is read here too (explorer.c)
+// explorer.h: the explorer's side pane table: the pane of the tree's files, headed by the tree's name. Its rows are the
+// folders and files, a folder at a time as the reader opens each. The call reads them where the explorer's listing is
+// (editor/files.h). A row is a line down from each folder above it, the folder's arrow, the folder's icon or the file's
+// mark, and the name. A pressed folder's row opens or closes it, and a file's opens the file. The call also reads here
+// the mark of a file's name, which the other panes draw before a file (explorer.c)
 #ifndef GUI_WINDOW_EXPLORER_H
 #define GUI_WINDOW_EXPLORER_H
 #include "../../cli/src/editor/files.h"
@@ -14,9 +14,9 @@
 
 typedef struct GuiExplorerMarkCfg GuiExplorerMarkCfg;
 
-// the sizes in the page's pixels: the arrow's box, the icon's box and the gap after it, a mark's text size, the gap
-// before a file's folder and the folder's text size; and the max bytes of a file's mark text with its end, and of the
-// name it is read from
+// the sizes in unscaled pixels: the arrow's box, the icon's box and the gap after it, and a mark's text size. Also the
+// gap before a file's folder, and the folder's text size. Last, the max bytes of a file's mark text with its end, and
+// of the name that the call reads it from
 #define GUI_EXPLORER_TWISTY 16
 #define GUI_EXPLORER_ICON 16
 #define GUI_EXPLORER_ICON_GAP 8
@@ -27,9 +27,9 @@ typedef struct GuiExplorerMarkCfg GuiExplorerMarkCfg;
 
 typedef struct GuiExplorerFileCfg GuiExplorerFileCfg;
 
-// a file drawn in the pane's row from x: its mark centered in the icon's box in the mark's color, its name after the
-// icon's gap in `color`, and where `folder_length` is not 0 its folder after the where gap in the quieter color at the
-// where size, each cut to `clip`: the x after what was drawn
+// a file drawn in the pane's row from x: its mark centered in the icon's box in the mark's color. Its name goes after
+// the icon's gap in `color`. Where `folder_length` is not 0, its folder goes after the where gap in the quieter color
+// at the where size. The call cuts each to `clip`. The x after what the call drew
 float gui_explorer_file_draw(const GuiExplorerFileCfg *args);
 struct GuiExplorerFileCfg
 {
@@ -55,10 +55,10 @@ EMBED_TABLE_STORAGE GuiExplorerFileNs gui_explorer_file EMBED_UNUSED = {
 // the explorer's pane table
 extern const GuiPaneTable gui_explorer_table;
 
-// the mark of the file `name`, `length` bytes, as the page's icons draw a file's type: its text into `text`, sized
-// GUI_EXPLORER_MARK_MAX, and which of the palette's mark colors it takes, counted from 1, 0 for the quieter one, or
-// GUI_EXPLORER_MARK_OWN with the mark's own color into `color_out` where the theme's icon names one, a color of
-// `palette` by name or a hex value
+// the mark of the file `name`, `length` bytes, as the icons draw a file's type. That is its text into `text`, sized
+// GUI_EXPLORER_MARK_MAX, and which of the palette's mark colors it takes, counted from 1, 0 for the quieter one. It can
+// also be GUI_EXPLORER_MARK_OWN, with the mark's own color into `color_out`, where the theme's icon names one. That is
+// a color of `palette` by name, or a hex value
 #define GUI_EXPLORER_MARK_OWN (GUI_MARKS + 1u)
 unsigned int gui_explorer_mark(const GuiExplorerMarkCfg *args);
 struct GuiExplorerMarkCfg
