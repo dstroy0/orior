@@ -83,13 +83,14 @@
 #define GUI_WINDOW_KEYS_KEY "keys."
 #define GUI_WINDOW_WORDMARK_KEY "wordmark.session"
 #define GUI_WINDOW_GROUP_KEY "panes.group"
-// the View menu's switches as settings: the sticky rows, the eased scroll, the whitespace marks and the claim. Then the
-// Go menu's switch of Go to File's match, and the Selection menu's Column Selection Mode
+// the View menu's switches as settings: the sticky rows, the eased scroll, the whitespace marks, the formatter's line
+// width and the claim. Then the Go menu's switch of Go to File's match, and the Selection menu's Column Selection Mode
 #define GUI_WINDOW_STICKY_KEY "sticky"
 #define GUI_WINDOW_FUZZY_KEY "fuzzy-files"
 #define GUI_WINDOW_COLUMN_KEY "column-mode"
 #define GUI_WINDOW_SMOOTH_KEY "smooth-scroll"
 #define GUI_WINDOW_WHITESPACE_KEY "whitespace"
+#define GUI_WINDOW_MARGIN_KEY "margin"
 #define GUI_WINDOW_PANES_AUTO_KEY "panes.auto"
 // the File menu's auto save as a setting
 #define GUI_WINDOW_AUTOSAVE_KEY "autosave"
@@ -2937,6 +2938,10 @@ EMBED_INLINE void window_setting_apply(const GuiWindowCtx *args)
     {
         window->editor.whitespace = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_MARGIN_KEY))
+    {
+        window->editor.margin_line = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PANES_AUTO_KEY))
     {
         window->autohide_wanted = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
@@ -3558,8 +3563,9 @@ EMBED_INLINE int window_switch_next(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 EMBED_INLINE int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {"sticky-scroll", "smooth-scroll",   "whitespace",    "auto-collapse",
-                                                  "profile-view",  "containers-view", "database-view", "comms-view"};
+    static const char *const s_view_switches[] = {"sticky-scroll",   "smooth-scroll", "whitespace", "auto-collapse",
+                                                  "margin-line",     "profile-view",  "containers-view",
+                                                  "database-view",   "comms-view"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -3592,6 +3598,14 @@ EMBED_INLINE int window_view_run(const GuiWindowCtx *args)
                                                .count = args->count, .on = window->editor.whitespace);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_WHITESPACE_KEY,
                    .value = window->editor.whitespace ? "true" : "false");
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "margin-line"))
+    {
+        window->editor.margin_line = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                                .count = args->count, .on = window->editor.margin_line);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_MARGIN_KEY,
+                   .value = window->editor.margin_line ? "true" : "false");
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "auto-collapse"))
@@ -4040,6 +4054,40 @@ static void window_line_history_text(const CliEachTextLengthCfg *args)
     {
         cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
     }
+}
+
+// The formatter's line width of the editor's file read again where the file is not the one it is for. The file's
+// language comes from its extension, and the width from the project's settings for that language's formatter. A file
+// with no formatter, or no file, has no width
+EMBED_INLINE void window_margin_step(const GuiWindowCtx *args)
+{
+    static char s_margin_path[CLI_PATH_MAX_LEN];
+    GuiEditor *const editor = &args->window->editor;
+    const char *const path = (editor->path != NULL) ? editor->path : "";
+    if (cellul.eq(&(CatenaFinitaCfg){.src = s_margin_path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+    {
+        return;
+    }
+    VerbaLinea kept = {s_margin_path, sizeof(s_margin_path), 0ULL};
+    mmgr_line_put(&kept, path);
+    (void)mmgr_line_finish(&kept);
+    editor->margin = 0u;
+    const char *const root = cli_command_line_root();
+    if ((path[0] == '\0') || (root == NULL))
+    {
+        return;
+    }
+    char full[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = path, .joined = full);
+    char language[CLI_NAME_MAX_LEN];
+    unsigned int width = 0u;
+    if (EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = full, .id = language) &&
+        EMBED_CALL(cli_format_path_language.width, CliFormatPathLanguageCfg, .path = full, .language = language,
+                   .width = &width))
+    {
+        editor->margin = width;
+    }
+    args->window->pending = 1;
 }
 
 // Line History's history read again where the displayed view is not the one it is for
@@ -6081,6 +6129,10 @@ static int window_item_checked(const CliItem *item)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "whitespace"))
     {
         return (s_window != NULL) && s_window->editor.whitespace;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "margin-line"))
+    {
+        return (s_window != NULL) && s_window->editor.margin_line;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "auto-collapse"))
     {
@@ -8149,6 +8201,7 @@ static void window_step_called(const GuiWindowCfg *args)
                                      .value_out = s_editor_path, .row_out = &editor_row)
                               ? s_editor_path
                               : NULL;
+    EMBED_CALL(window_margin_step, GuiWindowCtx, .window = window);
     window->pending = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = cli_command_line_root(), .now_ms = now_ms,
                                  .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                   .table_read = &gui_git_table)) ||

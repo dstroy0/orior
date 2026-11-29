@@ -100,6 +100,10 @@ typedef struct
     // whether Column Selection Mode is on. A selection across lines then shows as a block, on each of its lines the
     // span between the anchor's and the cursor's units
     int column;
+    // Whether the formatter's line width shows, and that width in cells, 0 for none. Where it shows, a line runs down
+    // the text at the cell column of the width
+    int margin_line;
+    unsigned int margin;
 } GuiEditor;
 
 // an editor that shows nothing
