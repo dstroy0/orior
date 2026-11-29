@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// course.c: the course: the whole protocol as one job and one run, its steps run in order. The course opens the run
-// and names it to every step, each step joining it as a member as every module does, its own buffer passed to the
-// run's one writer. The course reports its steps before the first, each step as it begins, where it stops and that it
-// ended, through its own buffer into the run, which the window's panel reads to draw the line and walk the fire along
+// course.c: the course: the whole protocol as one job and one run, its steps run in order. The course opens the run and
+// names it to every step. Each step joins it as a member, as every module does, and passes its own buffer to the run's
+// one writer. The course reports its steps before the first, each step as it begins, where it stops, and that it ended.
+// These go through its own buffer into the run, which the window's panel reads to draw the line and walk the fire along
 // it
 #include "../query_loops.h"
 
-// the folder the course's runs are stored in, a path from the top of the tree
+// the folder that holds the course's runs, a path from the top of the tree
 #define QUERY_COURSE_FOLDER "build/engine/course/qry"
 
 // One step of the course: its name on the line, the loop it runs and the word it gives it
@@ -18,10 +18,10 @@ typedef struct
     const char *word_text;
 } QueryStep;
 
-// The steps in order: the part's tables are pulled off the vendor's disassembler, the widening discovers forms at the
-// place, their turns and register runs classify them, the ruleset is written from them, the engine's stick is built
-// from the ruleset, the pairs check the stick's chains against the part and query how far a container's code reaches,
-// the forms are timed, and the ruleset is written again with the costs
+// The steps in order. The code pulls the part's tables off the vendor's disassembler, and the widening discovers forms
+// at the place. Their turns and register runs classify them, and the code writes the ruleset from them. It builds the
+// engine's stick from the ruleset. The pairs check the stick's chains against the part, and query how far a container's
+// code reaches. The code times the forms, and writes the ruleset again with the costs
 static const QueryStep s_steps[10] = {
     {"vendor tables", query_tables_run, "sm_86"}, {"discover", query_learn_run, "discover"},
     {"turns", query_learn_run, "turns"},          {"registers", query_learn_run, "registers"},
@@ -44,8 +44,8 @@ void query_names_join(const QueryLoopsCfg *args)
     }
 }
 
-// The index of the step `--from` names in `words`, the first where none is named; a name no step has, or a flag with
-// no name after it, refused. A name shared by two steps names the first. 1, or 0 with why given
+// The index of the step that `--from` names in `words`, the first where it names none. The code refuses a name that no
+// step has, or a flag with no name after it. A name that two steps share names the first. 1, or 0 with why given
 int query_course_from(const QueryLoopsErrMsgWordsCountCfg *args)
 {
     unsigned int *first = args->first;

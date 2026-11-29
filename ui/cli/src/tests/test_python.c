@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_python.c: a run's Python tests: the Python they run with and whether it has pytest, the shares the tests are
-// spread over, and a process of pytest or unittest to each share, read on a thread of its own
+// test_python.c: a run's Python tests. That is the Python that they run with and whether it has pytest, and the shares
+// that the code spreads the tests over. Also a process of pytest or unittest to each share, read on a thread of its own
 #include "../command_line/pool.h"
 #include "test_runs_internal.h"
 
@@ -74,9 +74,9 @@ int cli_test_has_pytest(const CliTestRunsPythonCtx *args)
     return has;
 }
 
-// The files of a run's supplied tests, tables in one cell of the temporary tier sized to the run's tests: the file each
-// test is of, each file's first test and how many tests it has, the files in the order the shares take them, and the
-// share each file goes to
+// The files of a run's supplied tests, tables in one cell of the temporary tier sized to the run's tests. That is the
+// file that each test is of, and each file's first test and how many tests it has. Also the files in the order that the
+// shares take them, and the share that each file goes to
 typedef struct
 {
     unsigned int *file_of;
@@ -124,8 +124,8 @@ EMBED_INLINE unsigned long long test_file_length(const TestPythonCtx *args)
                           : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES});
 }
 
-// the `count` supplied tests of `run` grouped by the file their names begin with, into the tables' file of each,
-// each file's first and size, the files in the order their first tests come: how many files
+// the `count` supplied tests of `run`, grouped by the file that their names begin with, into the tables' file of each.
+// Also each file's first and size, and the files in the order that their first tests come. How many files
 EMBED_INLINE unsigned int test_files_grouped(const TestPythonCtx *args)
 {
     unsigned int files = 0u;
@@ -154,8 +154,8 @@ EMBED_INLINE unsigned int test_files_grouped(const TestPythonCtx *args)
     return files;
 }
 
-// whether the file `file` of `run`'s tests comes ahead of the file `before`: it has more tests, or as many and a name
-// that sorts ahead of the other's
+// whether the file `file` of `run`'s tests comes ahead of the file `before`. That is where it has more tests, or as
+// many and a name that sorts ahead of the other's
 EMBED_INLINE int test_file_ahead(const TestPythonCtx *args)
 {
     const char *const before_name = args->run->supplied[args->file_tables->file_first[args->before]];
@@ -188,7 +188,7 @@ EMBED_INLINE void test_files_sorted(const TestPythonCtx *args)
 }
 
 // the tests of each of the `files` that the tables' shares give the share `share`, file after file in their order by
-// size, positioned in `run_out`'s order from `positioned`: the place after the last
+// size. The code lays them out in `run_out`'s order from `positioned`. The place after the last
 EMBED_INLINE unsigned int test_share_positioned(const TestPythonCtx *args)
 {
     unsigned int positioned = args->positioned;
@@ -208,9 +208,9 @@ EMBED_INLINE unsigned int test_share_positioned(const TestPythonCtx *args)
     return positioned;
 }
 
-// the `count` tests of `run_out` positioned in its order share by share: each of the `shares` that `sizes` gives a
-// test, its first place and size, its tests those of the `files` the tables' shares give it, file after file in their
-// order by size
+// the `count` tests of `run_out`, laid out in its order share by share. That is each of the `shares` that `sizes` gives
+// a test, and its first place and size. Its tests are those of the `files` that the tables' shares give it, file after
+// file in their order by size
 EMBED_INLINE void test_shares_positioned(const TestPythonCtx *args)
 {
     CliTestRun *const run = args->run_out;
@@ -235,7 +235,7 @@ void cli_test_shares(const CliTestRunsRunCountCtx *args)
 {
     CliTestRun *const run = args->run;
     run->shares = 0u;
-    // the tables in one cell of the call, each sized to the tests, given back as the shares are positioned
+    // the tables in one cell of the call, each sized to the tests, given back once the code lays out the shares
     const unsigned long long counted = (args->count != 0u) ? args->count : 1u;
     unsigned int *const cells =
         g_platform_guard->temporary_buf_alloc(CLI_TEST_TABLES * counted * sizeof(unsigned int), g_cli_tests_owner);
@@ -307,8 +307,8 @@ static void python_line(const CliWorkerTextSizeCfg *args)
     }
 }
 
-// the last three lines a process wrote that are not blank, of its output then its errors, joined by "\n", given as why
-// it ran no test
+// the last three lines that a process wrote that are not blank, of its output then its errors, joined by "\n". The code
+// gives them as why it ran no test
 EMBED_INLINE void python_tail_message(const TestPythonCtx *args)
 {
     const char *starts[3];
@@ -353,8 +353,8 @@ EMBED_INLINE void python_tail_message(const TestPythonCtx *args)
                .text = message_buf, .length = mmgr_line_ok(&line) ? line.at : sizeof(message_buf));
 }
 
-// a Python process read until it ends: each result reported as it is printed, then unittest's report of its errors, or
-// pytest's report in JUnit's form, each failure's message and line reported
+// a Python process read until it ends. The code reports each result as the process prints it, then unittest's report of
+// its errors. Or it reads pytest's report in JUnit's form, and reports each failure's message and line
 static void python_worker(void *context)
 {
     CliTestWorker *const worker = (CliTestWorker *)context;
@@ -481,8 +481,9 @@ int cli_python_workers_start(const CliTestRunsRunCtx *args)
                 EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
                            .word_text = args->cover ? head[at] : module[at]);
             }
-            // the process starts in the run's root, and pytest is bound to it as its rootdir: the ids its lines and
-            // its report give are the ids the run was given though a folder above contains a configuration of its own
+            // the process starts in the run's root, and the code binds pytest to it as its rootdir. Thus the ids that
+            // its lines and its report give are the ids that the run got. That holds though a folder above contains a
+            // configuration of its own
             const char *const words[8] = {
                 "-v", "-p", "no:cacheprovider", "--tb=short", "-o", "junit_family=xunit1", "--rootdir=.", junit};
             for (unsigned int at = 0u; at < 8u; at += 1u)

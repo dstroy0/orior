@@ -701,7 +701,7 @@ ui/cli/src/code/python_paths.c	1
 ui/cli/src/code/python_paths_internal.h	25
 ui/cli/src/code/references.c	17
 ui/cli/src/code/schema.c	1
-ui/cli/src/code/schema.h	13
+ui/cli/src/code/schema.h	1
 ui/cli/src/code/schema_complete.c	18
 ui/cli/src/code/schema_internal.h	31
 ui/cli/src/code/shape.c	1
@@ -709,10 +709,8 @@ ui/cli/src/code/structure.h	1
 ui/cli/src/code/symbols.c	37
 ui/cli/src/code/symbols_effect.c	70
 ui/cli/src/code/symbols_effect_value.c	24
-ui/cli/src/code/symbols_heads.c	13
 ui/cli/src/code/symbols_internal.h	62
 ui/cli/src/code/symbols_outline.c	15
-ui/cli/src/code/symbols_signature.c	13
 ui/cli/src/code/symbols_tree.h	14
 ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog.h	41
@@ -838,7 +836,6 @@ ui/cli/src/terminal/xterm.c	53
 ui/cli/src/tests/cargo_report.h	1
 ui/cli/src/tests/cargo_run.c	18
 ui/cli/src/tests/cargo_tests.h	18
-ui/cli/src/tests/test_python.c	12
 ui/cli/src/tests/test_runs_internal.h	27
 ui/cli/src/text/json_number.c	14
 ui/cli/src/text/json_tree.c	2
@@ -850,9 +847,8 @@ ui/cli/src/toolchains/toolchains.h	50
 ui/cli/src/toolchains/toolchains_chosen.c	25
 ui/cli/src/toolchains/toolchains_find.c	15
 ui/cli/src/toolchains/toolchains_internal.h	14
-ui/cli/src/toolchains/toolchains_path.c	13
+ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/changes.c	22
-ui/gui/src/diffview.c	12
 ui/gui/src/editor.c	33
 ui/gui/src/orior.rc	2
 ui/gui/src/pane.h	18
@@ -868,7 +864,6 @@ ui/plugins/sonarqube/base.js	13
 ui/plugins/sonarqube/bindings.js	1
 ui/plugins/sonarqube/files.js	1
 ui/plugins/sonarqube/status.js	3
-ui/query/src/learn/course.c	12
 ui/query/src/learn/learn_steps.c	13
 ui/query/src/learn/tables_internal.h	1
 ui/query/src/query.h	16

@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// diffview.c: the compare drawn over the editor from the CLI's rows and sentences, the rows in the window of the scroll
-// alone, each found by the row height; and its presses, wheel and keys passed to the CLI's steps and options
+// diffview.c: the compare drawn over the editor from the CLI's rows and sentences. The code draws the rows in the
+// window of the scroll alone, and finds each by the row height. Also its presses, wheel and keys, passed to the CLI's
+// steps and options
 #include "diffview.h"
 
 #include "../../cli/src/code/diff_view.h"
@@ -71,7 +72,7 @@ EMBED_INLINE unsigned int diffview_displayed(const DiffviewCtx *args)
 {
     const GuiRect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = args->work);
     const int row = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_ROW);
-    // a height and a row's both are positive where they are divided
+    // a height and a row's both are positive where the code divides by them
     return ((row > 0) && (body.height > 0)) ? (unsigned int)(body.height / row) : 0u;
 }
 
@@ -175,8 +176,8 @@ EMBED_INLINE void diffview_box_draw(const DiffviewCtx *args)
         .clip = area);
 }
 
-// the bar drawn: the label, the sides sentence and the where sentence from its left, cut before the boxes; the boxes
-// as the CLI answers their options; the tools; and the line under it
+// the bar drawn: the label, the sides sentence and the where sentence from its left, cut before the boxes. Then the
+// boxes as the CLI answers their options, the tools, and the line under it
 EMBED_INLINE void diffview_bar_draw(const DiffviewCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -225,9 +226,9 @@ EMBED_INLINE void diffview_bar_draw(const DiffviewCtx *args)
     }
 }
 
-// the tint of a half, `right` the right one, by what the row `row_read` is: a changed row's in the third mark's, a line
-// put in the second's on the right, a line taken out the first's on the left, each at the tint's alpha; none for a
-// row both share
+// the tint of a half, `right` the right one, by what the row `row_read` is. A changed row's is in the third mark's. A
+// line put in is in the second's on the right. A line taken out is in the first's on the left. Each is at the tint's
+// alpha. None for a row that both share
 EMBED_INLINE GuiColor diffview_tint(const DiffviewCtx *args)
 {
     const GuiPalette *const palette = args->work->palette;
@@ -239,8 +240,8 @@ EMBED_INLINE GuiColor diffview_tint(const DiffviewCtx *args)
     return (mark != 0u) ? ((mark & 0x00ffffffu) | (GUI_DIFFVIEW_TINT << 24u)) : 0u;
 }
 
-// a half of the row `row_read` drawn in `rect`, `right` the right one: a gap where the side has no line, else its tint,
-// its number counted from 1 and its line's units as UTF-8, as many as the half shows
+// a half of the row `row_read` drawn in `rect`, `right` the right one. A gap where the side has no line, else its tint
+// and its number counted from 1. Also its line's units as UTF-8, as many as the half shows
 EMBED_INLINE void diffview_half_draw(const DiffviewCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -278,8 +279,8 @@ EMBED_INLINE void diffview_half_draw(const DiffviewCtx *args)
                      .rect = half, .clip = (GuiRect){half.x + number, half.y, half.width - number, half.height});
 }
 
-// the body drawn: the CLI's sentence in place of rows where it answers one, else the rows from the one scrolled to,
-// as many as the body shows, each in two halves
+// the body drawn: the CLI's sentence in place of rows where it answers one. Else the rows from the one scrolled to, as
+// many as the body shows, each in two halves
 EMBED_INLINE void diffview_body_draw(const DiffviewCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -356,8 +357,8 @@ static int diffview_hit(const GuiWorkCfg *args)
     return 1;
 }
 
-// the scroll moved by `rows` rows, no further than the last row fills the body, and the last change whose first row is
-// in view or above it stepped to, where `on`, for the where sentence to follow the rows in view
+// the scroll moved by `rows` rows, no further than the last row fills the body. Where `on`, the code also steps to the
+// last change whose first row is in view or above it. Thus the where sentence follows the rows in view
 EMBED_INLINE void diffview_scrolled(const DiffviewCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -387,7 +388,7 @@ EMBED_INLINE void diffview_centered(const DiffviewCtx *args)
     EMBED_CALL(diffview_scrolled, DiffviewCtx, .work = work, .rows = (int)top, .on = 0);
 }
 
-// the change stepped to in `direction`, the scroll following
+// the change stepped to in `direction`, with the scroll after it
 EMBED_INLINE void diffview_stepped(const DiffviewCtx *args)
 {
     const unsigned int row = EMBED_CALL(cli_diff_view_at_row_length.step, CliDiffViewAtRowLengthCfg,
@@ -422,7 +423,7 @@ static unsigned int diffview_press(const GuiWorkCfg *args)
     }
 }
 
-// a turn of rows scrolls them, the where sentence following; a turn of none brings the first change into sight
+// a turn of rows scrolls them, and the where sentence follows. A turn of none brings the first change into sight
 static unsigned int diffview_wheel(const GuiWorkCfg *args)
 {
     if (args->rows == 0)
@@ -436,8 +437,9 @@ static unsigned int diffview_wheel(const GuiWorkCfg *args)
     return GUI_WORK_TAKEN;
 }
 
-// F7 steps to the next change and Shift+F7 to the one before; the arrows, the pages, Home and End scroll; the keys that
-// edit a text are taken and do nothing, the editor under the view located as it is; any other passes on
+// F7 steps to the next change, and Shift+F7 to the one before. The arrows, the pages, Home and End scroll. The view
+// takes the keys that edit a text and does nothing, with the editor under the view kept where it is. Any other key
+// passes on
 static unsigned int diffview_key(const GuiWorkCfg *args)
 {
     static const char *const s_scrolls[6] = {"Up", "Down", "PageUp", "PageDown", "Home", "End"};
@@ -469,7 +471,7 @@ static unsigned int diffview_key(const GuiWorkCfg *args)
     return GUI_WORK_PASSED;
 }
 
-// text typed is taken and does nothing, the editor under the view located as it is
+// the view takes typed text and does nothing, with the editor under the view kept where it is
 static unsigned int diffview_text_typed(const GuiWorkCfg *args)
 {
     (void)args;

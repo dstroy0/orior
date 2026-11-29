@@ -1,21 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains_path.c: the tree whose own tools come first, its environment, the PATH's folders as impero reads them,
-// the PATH every step runs with, and a folder added to the reader's own PATH
+// toolchains_path.c: the tree whose own tools come first, and its environment. Also the PATH's folders as impero reads
+// them, the PATH that every step runs with, and a folder added to the reader's own PATH
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
-// how long the login shell is given to report its PATH, in milliseconds
+// how long the login shell gets to report its PATH, in milliseconds
 #define CLI_SHELL_PATIENCE 10000ULL
 
 // the byte between the folders of a PATH on this system
 #define CLI_SEPARATOR (g_cli_system_facts.list_separator)
 
-// the tree open, its environment, and the PATH the reader's login shell sets, read once on a thread of its own the
-// first time the PATH's folders are requested and none until it is read: a program opened from the desktop starts with
-// less of a PATH than a terminal gives, and a slow shell profile blocks nothing
+// the open tree, its environment, and the PATH that the reader's login shell sets. The code reads it once, on a thread
+// of its own, when a caller first requests the PATH's folders, and gives none until then. A program opened from the
+// desktop starts with less of a PATH than a terminal gives. A slow shell profile blocks nothing
 static char s_tree[CLI_PATH_MAX_LEN];
 static int s_has_tree;
 static CliTreeEnvironment s_environment;
@@ -157,7 +157,7 @@ typedef struct
     unsigned long long *bytes;
     unsigned long long needed;
 } ToolchainsPathCtx;
-// the login shell's PATH into `path`: 1 once it has been read, its reading begun the first time it is requested
+// the login shell's PATH into `path`. 1 once the code read it. The read begins the first time that a caller requests it
 EMBED_INLINE int cli_shell_path(const ToolchainsPathCtx *args)
 {
     // a login shell sets the PATH only where the reader's shell profiles hold it
@@ -404,7 +404,7 @@ static void cli_chosen_each(const CliEachIdFolderCfg *args)
     }
 }
 
-// `count` folders of `from` put after the folders, `list_entries` of them, which are sized for `capacity`: the count
+// `count` folders of `from` put after the folders, `list_entries` of them, which have room for `capacity`. The count
 // after
 EMBED_INLINE unsigned int cli_folders_append(const ToolchainsPathCtx *args)
 {
@@ -499,8 +499,8 @@ void cli_toolchains_run_path(const CliToolchainsCountPathCfg *args)
                .path = args->path, .size = args->size);
 }
 
-// The folders of the PATH every step runs with and of the PATH a program gets on its own: each list in a movable cell
-// the process holds, its bytes beside it, grown as the folders outgrow it
+// The folders of the PATH that every step runs with, and of the PATH that a program gets on its own. Each list is in a
+// movable cell that the process holds, with its bytes beside it, and grows as the folders outgrow it
 static const CarcerMovableEntry *s_run_cell;
 static unsigned long long s_run_bytes;
 static const CarcerMovableEntry *s_system_cell;
@@ -555,8 +555,8 @@ EMBED_INLINE unsigned int cli_cell_split(const ToolchainsPathCtx *args)
 CliToolchainsFolders cli_toolchains_run_folders(void)
 {
     CliToolchainsFolders folders = {NULL, 0u};
-    // the PATH's text in a cell of the temporary tier for the call, its folders into the process's cell, one slot for
-    // each separator and one more
+    // the PATH's text in a cell of the temporary tier for the call, and its folders into the process's cell. That is
+    // one slot for each separator and one more
     char *const text = g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_toolchains_owner);
     if (text == NULL)
     {
@@ -579,8 +579,8 @@ CliToolchainsFolders cli_toolchains_run_folders(void)
 CliToolchainsFolders cli_toolchains_system_folders(void)
 {
     CliToolchainsFolders folders = {NULL, 0u};
-    // the system's folders read at their bound into a cell of the temporary tier for the call, then written into the
-    // process's cell at their count
+    // the system's folders, read at their bound into a cell of the temporary tier for the call. The code then writes
+    // them into the process's cell at their count
     char (*const scratch)[CLI_PATH_MAX_LEN] = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)CLI_PATH_FOLDERS * CLI_PATH_MAX_LEN, g_cli_toolchains_owner);
     if (scratch == NULL)

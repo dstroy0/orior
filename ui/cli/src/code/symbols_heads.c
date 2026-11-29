@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_heads.c: types and heads read off leaves: a declaration's type from the leaves about its name, whether an
-// argument's type fits a parameter's, and a declaration's head from its own file, each parameter's span and type. No
-// language is read here but by its plugin's grammar
+// symbols_heads.c: types and heads read off leaves. That is a declaration's type from the leaves about its name, and
+// whether an argument's type fits a parameter's. Also a declaration's head from its own file, with each parameter's
+// span and type. This file reads no language but by its plugin's grammar
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "symbols_internal.h"
@@ -27,8 +27,8 @@ typedef struct
     unsigned long long length;
 } SymbolsHeadsCtx;
 
-// whether the leaf is a bracket within a type, as its grammar names it: one that opens, 1, one that closes, -1, or
-// neither, 0; a region's bracket and a parameter list's are none
+// whether the leaf is a bracket within a type, as its grammar names it. One that opens is 1, one that closes is -1, and
+// neither is 0. A region's bracket and a parameter list's are none
 EMBED_INLINE int cli_type_bracket(const SymbolsHeadsCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -51,8 +51,8 @@ EMBED_INLINE int cli_type_bracket(const SymbolsHeadsCtx *args)
     return 0;
 }
 
-// whether the leaf bounds a type at the depth it starts at, as its grammar names it: a separator, a statement's end,
-// an assignment, a region's bracket or a parameter list's
+// whether the leaf bounds a type at the depth that it starts at, as its grammar names it. That is a separator, a
+// statement's end, an assignment, a region's bracket or a parameter list's
 EMBED_INLINE int cli_type_bind(const SymbolsHeadsCtx *args)
 {
     const unsigned long long bounds = CLI_LEAF_SEPARATOR | CLI_LEAF_STATEMENT | CLI_LEAF_ASSIGN | CLI_LEAF_REGION;
@@ -84,8 +84,8 @@ EMBED_INLINE void cli_type_append(const SymbolsHeadsCtx *args)
     args->type->is |= read->leaf[leaf].is & (CLI_LEAF_OF_NUMBER | CLI_LEAF_OF_STRING | CLI_LEAF_MEMORY);
 }
 
-// the type of the leaves from `from` to before `to`, the leaf `name` passed over: those that name a type or a pointer,
-// and the brackets and separators within a type's own brackets
+// the type of the leaves from `from` to before `to`, with the leaf `name` passed over. That is those that name a type
+// or a pointer, and the brackets and separators within a type's own brackets
 EMBED_INLINE void cli_type_between(const SymbolsHeadsCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -122,8 +122,9 @@ EMBED_INLINE void cli_type_between(const SymbolsHeadsCtx *args)
     }
 }
 
-// the literal of the leaves from `from` on its line to a bracket, a separator, a statement's end or the line's end,
-// past one assignment first: every leaf of it a number's or every one a string's, as `type`
+// the literal of the leaves from `from` on its line to a bracket, a separator, a statement's end or the line's end. The
+// code passes one assignment first. That holds where every leaf of it is a number's or every one is a string's, as
+// `type`
 EMBED_INLINE void cli_type_literal(const SymbolsHeadsCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -267,10 +268,10 @@ int cli_symbols_type_fits(const CliSymbolsArgumentCtx *args)
     return EMBED_CALL(cli_types_same, SymbolsHeadsCtx, .one = args->argument->text, .other = args->parameter->text);
 }
 
-// the parameter of the leaves from `first` to before `end` put after the head's others: its span, from its first
-// leaf's first byte to its last leaf's last, its name's span, the leaf its grammar names a parameter, and its type.
-// One holding a leaf its grammar names `rest` takes more after the others and is not counted; one of no name and no
-// type is none
+// the parameter of the leaves from `first` to before `end`, put after the head's others. That is its span, from its
+// first leaf's first byte to its last leaf's last, and its name's span. Also the leaf that its grammar names a
+// parameter, and its type. One that holds a leaf that its grammar names `rest` takes more after the others, and the
+// count leaves it out. One of no name and no type is none
 EMBED_INLINE void cli_head_param(const SymbolsHeadsCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -317,7 +318,7 @@ EMBED_INLINE void cli_head_param(const SymbolsHeadsCtx *args)
     {
         return;
     }
-    // a head is read from no more than CLI_SYMBOLS_HEAD_LINES lines, far under 4 GiB
+    // the code reads a head from no more than CLI_SYMBOLS_HEAD_LINES lines, far under 4 GiB
     args->head->span[args->head->params][0] = (unsigned int)read->leaf[first].from;
     args->head->span[args->head->params][1] = (unsigned int)read->leaf[last - 1u].to;
     args->head->named[args->head->params][0] =
@@ -327,9 +328,9 @@ EMBED_INLINE void cli_head_param(const SymbolsHeadsCtx *args)
     args->head->params += 1u;
 }
 
-// the head's label from its first line's first character to the end of the bracket at `close`, each line break and the
-// white space after it one space, and each parameter's span and its name's, stored as their bytes, made the label's in
-// UTF-16 units
+// the head's label, from its first line's first character to the end of the bracket at `close`. Each line break and the
+// white space after it become one space. The code stores each parameter's span and its name's as their bytes, and makes
+// them the label's in UTF-16 units
 EMBED_INLINE void cli_head_label(const SymbolsHeadsCtx *args)
 {
     unsigned int bytes[CLI_SYMBOLS_PARAMS][2];
@@ -404,10 +405,11 @@ EMBED_INLINE void cli_head_label(const SymbolsHeadsCtx *args)
     }
 }
 
-// the head of the declaration of `name`, `length` bytes, on the first line of the leaves read: its parameters, each
-// the leaves between separators at its bracket's depth, to the bracket that closes it, and its label: 1, or 0 where no
-// leaf on that line declares it or no bracket opens after it before a region's bracket, a statement's end or an
-// assignment, or its bracket is not closed; each as its grammar names it
+// the head of the declaration of `name`, `length` bytes, on the first line of the read leaves. That is its parameters,
+// each the leaves between separators at its bracket's depth, to the bracket that closes it, and its label. 1, or 0
+// where it fails. It fails where no leaf on that line declares it. It also fails where no bracket opens after it before
+// a region's bracket, a statement's end or an assignment, or where its bracket stays open. Each is as its grammar names
+// it
 EMBED_INLINE int cli_head_params(const SymbolsHeadsCtx *args)
 {
     const CliLeafRead *read = args->read;

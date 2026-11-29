@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_signature.c: the signature of the call the cursor is in, from the tree: the call found off the leaves of the
-// lines the page passes, its arguments and each one's type, every declaration of its name in the tree with its head
-// read off its own file's leaves, each checked against the arguments, the best fit first. No language is read here but
-// by its plugin's grammar
+// symbols_signature.c: the signature of the call that the cursor is in, from the tree. The code finds the call off the
+// leaves of the lines that the page passes, with its arguments and each one's type. It finds every declaration of its
+// name in the tree, and reads its head off its own file's leaves. It checks each against the arguments, the best fit
+// first. This file reads no language but by its plugin's grammar
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -11,8 +11,8 @@
 #include "symbols_tree.h"
 
 #define CLI_SYMBOLS_ARGUMENTS 32u
-// The call the cursor is in: its name's leaf, its bracket's, the argument the cursor is in, and each argument's
-// first leaf, the leaf after its last, and its type
+// The call that the cursor is in: its name's leaf, its bracket's, and the argument that the cursor is in. Also each
+// argument's first leaf, the leaf after its last, and its type
 typedef struct
 {
     unsigned int name;
@@ -23,9 +23,9 @@ typedef struct
     unsigned int end[CLI_SYMBOLS_ARGUMENTS];
     CliSymbolType type[CLI_SYMBOLS_ARGUMENTS];
 } CliSymbolCall;
-// A signature worked out, in a cell of its own: the call, the heads of its name's declarations, how many, the places
-// of those read in order of fit, how many, the tree's top, the path and line of a name's declaration sought, and the
-// id of the language the call is read in
+// A signature worked out, in a cell of its own: the call, the heads of its name's declarations, and how many. Also the
+// places of those read in order of fit, how many, and the tree's top. Then the path and line of a name's sought
+// declaration, and the id of the language that the code reads the call in
 typedef struct
 {
     CliSymbolCall call;
@@ -38,8 +38,8 @@ typedef struct
     unsigned int needle_line;
     char language[CLI_NAME_MAX_LEN];
 } CliSymbolSignature;
-// how many lines above the cursor's the call may have opened on, the max arguments read, and the max bytes of an
-// argument's text written
+// how many lines above the cursor's the call can open on, and the max arguments read. Also the max bytes of an
+// argument's written text
 #define CLI_SYMBOLS_CALL_LINES 24u
 #define CLI_SYMBOLS_ARGUMENT_TEXT 80ULL
 
@@ -67,7 +67,7 @@ typedef struct
     const CellOwner *owner;
     CliSignatureStore *store;
 } SymbolsSignatureCtx;
-// whether the file at `path` opens in the language the call is read in
+// whether the file at `path` opens in the language that the code reads the call in
 EMBED_INLINE int cli_signature_language_is(const SymbolsSignatureCtx *args)
 {
     const char *path = args->path;
@@ -104,10 +104,10 @@ EMBED_INLINE unsigned long long cli_signature_cursor(const SymbolsSignatureCtx *
                               .size = end - start, .col = col, .byte = &byte, .at = &units);
 }
 
-// the call the cursor at byte `cursor` of line `line` is in, walked back over the leaves before it, each as its
-// grammar names it: its bracket the first that opens at depth 0, a name named a call right before it, the separators at
-// that depth counted: 1, or 0 where a bracket opens at depth 0 with no call before it, a statement ends at depth 0, or
-// the lines' reach comes first
+// the call that the cursor at byte `cursor` of line `line` is in, walked back over the leaves before it, each as its
+// grammar names it. Its bracket is the first that opens at depth 0, with a name named a call right before it. The code
+// counts the separators at that depth. 1, or 0 where it fails. It fails where a bracket opens at depth 0 with no call
+// before it, a statement ends at depth 0, or the lines' reach comes first
 EMBED_INLINE int cli_signature_call(const SymbolsSignatureCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -190,8 +190,8 @@ EMBED_INLINE void cli_signature_argument_append(const SymbolsSignatureCtx *args)
     }
 }
 
-// the call's arguments from its bracket on, each the leaves between separators at its depth, to the bracket that closes
-// it or the last leaf of the cursor's line
+// the call's arguments from its bracket on, each the leaves between separators at its depth. That goes to the bracket
+// that closes it or the last leaf of the cursor's line
 EMBED_INLINE void cli_signature_arguments(const SymbolsSignatureCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -334,9 +334,9 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_code_owner);
 }
 
-// the type of the argument at `argument`: a literal's where every leaf of it is a number's or every one a string's,
-// and for one name its declaration's, the last parameter or local of that name before the call among the leaves
-// passed, else the tree's; none for any other
+// the type of the argument at `argument`: a literal's where every leaf of it is a number's or every one a string's. For
+// one name, its declaration's: the last parameter or local of that name before the call among the passed leaves, else
+// the tree's. None for any other
 EMBED_INLINE void cli_signature_type(const SymbolsSignatureCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -383,8 +383,8 @@ EMBED_INLINE void cli_signature_type(const SymbolsSignatureCtx *args)
 }
 
 // the heads of every declaration of the call's name, `length` bytes, in the tree's files of the call's language,
-// CLI_SYMBOLS_HEADS at max, each matched against the call's arguments, and the places of those read put in order of
-// fit: those whose count fits first, then those with fewer arguments that differ
+// CLI_SYMBOLS_HEADS at max. The code matches each against the call's arguments, and puts the places of those read in
+// order of fit. Those whose count fits come first, then those with fewer arguments that differ
 EMBED_INLINE void cli_signature_heads(const SymbolsSignatureCtx *args)
 {
     const char *name = args->name;
@@ -465,8 +465,9 @@ EMBED_INLINE void cli_signature_heads(const SymbolsSignatureCtx *args)
     }
 }
 
-// the first declaration the call may be of written into `store` as a panel, with the call's parameter and those the
-// arguments differ from, the parameters cut to the store's: 1, or 0 where no declaration is known
+// the first declaration that the call can be of, written into `store` as a panel, with the call's parameter and those
+// that the arguments differ from. The code cuts the parameters to the store's. 1, or 0 where the code knows no
+// declaration
 EMBED_INLINE int cli_signature_store_written(const SymbolsSignatureCtx *args)
 {
     if (args->signature_read->ordered == 0u)
