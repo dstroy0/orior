@@ -13,6 +13,7 @@
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/code/git.h"
+#include "../../cli/src/debug/breakpoints.h"
 #include "../../cli/src/editor/view.h"
 #include "embed_dispatch_layout.h"
 
@@ -46,6 +47,9 @@ typedef struct GuiEditorCfg GuiEditorCfg;
 // the cells of Line History's column, and the bytes of an author's name it shows at most
 #define GUI_EDITOR_HISTORY_CELLS 24u
 #define GUI_EDITOR_HISTORY_AUTHOR 12u
+// a breakpoint's dot, its side and its gap before the line's number
+#define GUI_EDITOR_BREAKPOINT 8
+#define GUI_EDITOR_BREAKPOINT_GAP 4
 
 // the find bar's field in the page's pixels, its gap from the editor's right edge, its padding, a toggle's width and
 // the count's
@@ -90,6 +94,9 @@ typedef struct
     // The commit that last changed each line of the displayed file, NULL while Line History is off. Each row then shows
     // its commit's author and day in a column of GUI_EDITOR_HISTORY_CELLS cells before its number
     const CliLineHistory *history;
+    // the displayed file's path under the tree, NULL for none. A row of a line with a breakpoint shows a dot before its
+    // number
+    const char *path;
 } GuiEditor;
 
 // an editor that shows nothing

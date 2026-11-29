@@ -990,6 +990,20 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     EMBED_CALL(editor_history_draw, EditorCtx, .editor = args->editor, .raster = raster, .glyphs = args->glyphs,
                .palette = args->palette, .line = line, .size = args->size, .cell = args->cell, .y = args->y,
                .scale = args->scale, .place = args->place);
+    // a breakpoint's dot before the number, in the error's color
+    if ((args->editor->path != NULL) &&
+        EMBED_CALL(cli_breakpoints.has, CliBreakpointsCfg, .path = args->editor->path, .line = (unsigned int)line))
+    {
+        const int side =
+            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT, .scale = args->scale);
+        const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT_GAP,
+                                   .scale = args->scale);
+        const GuiRect dot = {args->numbers_right - (int)(number_width + 0.5f) - gap - side,
+                             args->row_rect.y + ((args->line_height - side) / 2), side, side};
+        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster,
+                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = dot, .other = args->place),
+                   .radius = (unsigned int)(side / 2), .color = args->palette->error);
+    }
     if (folded)
     {
         EMBED_CALL(editor_fold_mark, EditorCtx, .raster = raster,

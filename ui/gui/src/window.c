@@ -31,6 +31,7 @@
 #include "../../cli/src/comms/sessions.h"
 #include "../../cli/src/databases/db_grid.h"
 #include "../../cli/src/databases/db_pane.h"
+#include "../../cli/src/debug/breakpoints.h"
 #include "../../cli/src/debug/debug_pane.h"
 #include "../../cli/src/editor/document.h"
 #include "../../cli/src/editor/files.h"
@@ -117,6 +118,8 @@
 static const char *const s_view_commands[] = {"sort-ascending", "sort-descending", "unique-lines",  "upper-case",
                                               "lower-case",     "title-case",      "fill-paragraph"};
 static const char *const s_own_commands[] = {"exit",
+                                             "breakpoint",
+                                             "debug",
                                              "definition",
                                              "usages",
                                              "rename",
@@ -293,6 +296,7 @@ typedef struct
     unsigned int count;
     unsigned int at;
     const CliPosition *place;
+    unsigned long long *row_out;
     const CliQuickChoice *choice;
     const CliStateEntries *entries;
     unsigned int *percent_out;
@@ -3591,6 +3595,243 @@ EMBED_INLINE int window_view_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// The displayed view's file under the tree into `value_out`, sized for CLI_PATH_MAX_LEN, and its cursor's line from 0
+// into `row`. 1, or 0 where the window shows no file's view
+EMBED_INLINE int window_displayed_place(const GuiWindowCtx *args)
+{
+    const int displayed = cli_view_displayed();
+    const CliViewFrame *const frame = args->window_read->editor.frame;
+    // the view displayed is among the views where it is not negative
+    if ((displayed < 0) || (frame == NULL) ||
+        !cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = args->value_out}))
+    {
+        return 0;
+    }
+    *args->row_out = frame->cursor.line;
+    return 1;
+}
+
+// The breakpoints' JSON written to the tree's file `name` where `on`, else read from it in place of the table's. 1, or
+// 0 with why into `value_out`, sized for CLI_ERR_MSG_MAX_LEN. The text is in a cell of the temporary tier for this
+// call alone
+EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
+{
+    VerbaLinea err_msg = {args->value_out, CLI_ERR_MSG_MAX_LEN, 0ULL};
+    const char *const root = cli_command_line_root();
+    char full[CLI_PATH_MAX_LEN];
+    if ((root == NULL) || !EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = root, .relative = args->name,
+                                      .joined = full, .err_msg = &err_msg))
+    {
+        (void)mmgr_line_finish(&err_msg);
+        return 0;
+    }
+    if (args->on)
+    {
+        // a quote can double each text, and each breakpoint and file has its own marks
+        const unsigned long long one =
+            (2ULL * (CLI_PATH_MAX_LEN + CLI_BREAKPOINT_CONDITION + CLI_BREAKPOINT_HITS + CLI_BREAKPOINT_LOG)) + 96ULL;
+        const unsigned long long bytes = ((unsigned long long)cli_breakpoints_count() * one) + 16ULL;
+        char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_view_owner);
+        VerbaLinea json = {text, bytes, 0ULL};
+        if (text != NULL)
+        {
+            EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &json);
+        }
+        const unsigned long long length = (text != NULL) ? mmgr_line_finish(&json) : 0ULL;
+        const int written = (length != 0ULL) && EMBED_CALL(query_path_bytes_size_internal.file_write,
+                                                           QueryPathBytesSizeCtx, .path = full, .bytes = text,
+                                                           .size = length);
+        g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+        if (!written)
+        {
+            mmgr_line_put(&err_msg, args->name);
+            mmgr_line_put(&err_msg, ": it could not be written");
+            (void)mmgr_line_finish(&err_msg);
+        }
+        return written;
+    }
+    unsigned long long size = 0ULL;
+    // the file's bytes read as its text
+    char *const text = (char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
+                                          .size_pointer = &size, .owner = g_cli_view_owner);
+    const int read = (text != NULL) && EMBED_CALL(cli_breakpoints.read, CliBreakpointsCfg, .text = text,
+                                                  .size = size, .err_msg = &err_msg);
+    if ((text == NULL) && (err_msg.at == 0ULL))
+    {
+        mmgr_line_put(&err_msg, args->name);
+        mmgr_line_put(&err_msg, ": it could not be read");
+    }
+    (void)mmgr_line_finish(&err_msg);
+    g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+    return read;
+}
+
+// The breakpoint commands with their `words`, `count` of them. Toggle Breakpoint turns one at the cursor's line. Edit
+// Breakpoint and Add Message Breakpoint set one at a file's line, counted from 1, with its condition, hit count and
+// message. Remove Breakpoint takes one out. Export and Import Breakpoints write and read their JSON at a file of the
+// tree, breakpoints.json at its top where the words name none. 1 where `name` is one of them
+EMBED_INLINE int window_breakpoint_run(const GuiWindowCtx *args)
+{
+    const char *const name = args->name;
+    const char *const *const words = args->words;
+    const unsigned int count = args->count;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int done = 1;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint"))
+    {
+        char path[CLI_PATH_MAX_LEN];
+        unsigned long long row = 0ULL;
+        if (!EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window, .value_out = path,
+                        .row_out = &row))
+        {
+            return 1;
+        }
+        // a line of a file is far inside what an unsigned int counts
+        done = EMBED_CALL(cli_breakpoints.toggle, CliBreakpointsCfg, .path = path, .line = (unsigned int)row,
+                          .err_msg = &err_msg) >= 0;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-edit") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-message") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-remove"))
+    {
+        const char *stop = NULL;
+        const unsigned long long line =
+            (count >= 2u) ? cellul.to_ulong(&(TransfiguroCfg){.src = words[1], .end = &stop}) : 0ULL;
+        const int placed = (stop != NULL) && (stop != words[1]) && (line > 0ULL);
+        if (!placed)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "Name the file and its line, counted from 1.", .failed = 1});
+            return 1;
+        }
+        // the words' line counts from 1, and a line of a file is far inside what an unsigned int counts
+        const unsigned int at = (unsigned int)(line - 1ULL);
+        const int message = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-message");
+        if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-remove"))
+        {
+            // a line with no breakpoint has none to take out, and that is no failure
+            (void)EMBED_CALL(cli_breakpoints.remove, CliBreakpointsCfg, .path = words[0], .line = at,
+                             .err_msg = &err_msg);
+        }
+        else
+        {
+            done = EMBED_CALL(cli_breakpoints.set, CliBreakpointsCfg, .path = words[0], .line = at,
+                              .condition = (!message && (count > 2u)) ? words[2] : "",
+                              .hits = (!message && (count > 3u)) ? words[3] : "",
+                              .log = message ? ((count > 2u) ? words[2] : "") : ((count > 4u) ? words[4] : ""),
+                              .err_msg = &err_msg);
+        }
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "export-breakpoints") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "import-breakpoints"))
+    {
+        done = EMBED_CALL(window_breakpoints_filed, GuiWindowCtx, .name = (count != 0u) ? words[0] : "breakpoints.json",
+                          .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "export-breakpoints"),
+                          .value_out = why);
+        err_msg.at = done ? 0ULL : cellul.len(&(CatenaFinitaCfg){.src = why, .cap = sizeof(why)});
+    }
+    else
+    {
+        return 0;
+    }
+    if (!done)
+    {
+        cli_notice_post(
+            &(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The breakpoint was refused.",
+                             .failed = 1});
+    }
+    args->window->pending = 1;
+    return 1;
+}
+
+// The file `name` of the tree, or the displayed view's where it is NULL, debugged in a session of its language. The
+// session stops at the tree's breakpoints, and its events go to the Debug pane, which shows. A notice tells why a
+// session did not start. The request's JSON is in a cell of the temporary tier for this call alone
+EMBED_INLINE void window_debug_started(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    VerbaLinea named = {path, sizeof(path), 0ULL};
+    if (args->name != NULL)
+    {
+        mmgr_line_put(&named, args->name);
+    }
+    if (((args->name != NULL) && (mmgr_line_finish(&named) == 0ULL)) ||
+        ((args->name == NULL) &&
+         !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &row)))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Open a file to debug.", .failed = 1});
+        return;
+    }
+    char language[CLI_NAME_MAX_LEN];
+    if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+                    .id_out = language))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "The file is in no language a plugin reads.", .failed = 1});
+        return;
+    }
+    // the breakpoints' JSON and the request around it: a quote can double each text
+    const unsigned long long one =
+        (2ULL * (CLI_PATH_MAX_LEN + CLI_BREAKPOINT_CONDITION + CLI_BREAKPOINT_HITS + CLI_BREAKPOINT_LOG)) + 96ULL;
+    const unsigned long long bytes =
+        ((unsigned long long)cli_breakpoints_count() * one) + (2ULL * CLI_PATH_MAX_LEN) + 256ULL;
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_view_owner);
+    if (text == NULL)
+    {
+        return;
+    }
+    VerbaLinea request = {text, bytes, 0ULL};
+    mmgr_line_put(&request, "{\"start\":{\"type\":\"file\",\"path\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &request, .text = path,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}));
+    mmgr_line_put(&request, ",\"language\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &request, .text = language,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = language, .cap = sizeof(language)}));
+    mmgr_line_put(&request, "},\"options\":{\"breakpoints\":");
+    EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &request);
+    mmgr_line_put(&request, "}}");
+    const unsigned long long length = mmgr_line_finish(&request);
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    char started[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea out = {started, sizeof(started), 0ULL};
+    CliJson json;
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    const unsigned int root =
+        (length != 0ULL)
+            ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
+                         .text = text, .size = length, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
+                         .owner = g_cli_view_owner)
+            : CLI_JSON_NONE;
+    const int begun =
+        (root != CLI_JSON_NONE) &&
+        EMBED_CALL(cli_debug_root.start, CliDebugRootCfg, .root = cli_command_line_root(), .json = &json,
+                   .start = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                                       .object = root, .name = "start"),
+                   .options = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                                         .object = root, .name = "options"),
+                   .sink = EMBED_CALL(cli_debug_pane_view.sink, CliDebugPaneViewCfg, .root = cli_command_line_root()),
+                   .out = &out, .err_msg = &err_msg);
+    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+    if (!begun)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The session did not start.",
+                                         .failed = 1});
+        return;
+    }
+    // the Debug pane shown at the work's foot where it is not
+    const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "debug");
+    // the tools are fewer than an int counts
+    if ((tool < g_gui_tools_count) && (window->side_menu.foot != (int)tool))
+    {
+        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
+    }
+    window->pending = 1;
+}
+
 // whether `name` is a command that the quick open reads, each with the box it opens
 EMBED_INLINE int window_quick_is(const GuiWindowCtx *args)
 {
@@ -5896,6 +6137,16 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
         // the Database pane's own commands: db-choose, db-copy-name, db-first-rows and db-read-again
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_breakpoint_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                        .count = args->count))
+    {
+        // a breakpoint command ran
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "debug"))
+    {
+        EMBED_CALL(window_debug_started, GuiWindowCtx, .window = window,
+                   .name = (args->count != 0u) ? args->words[0] : NULL);
+    }
     else if (EMBED_CALL(window_quick_is, GuiWindowCtx, .name = name))
     {
         // the quick open for the command, with the command's word typed after what it reads
@@ -7089,6 +7340,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_debug_pane_view.begin, CliDebugPaneViewCfg, .root = root, .woken = args->woken);
     EMBED_CALL(cli_comms_pane.begin, CliCommsPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
+    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
     EMBED_CALL(window_settings_read, GuiWindowCtx, .window = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window = window, .entries = entries);
@@ -7270,6 +7522,13 @@ static void window_step_called(const GuiWindowCfg *args)
     window->pending = EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = now_ms) || window->pending;
     // Line History follows the displayed view
     EMBED_CALL(window_line_history_step, GuiWindowCtx, .window = window);
+    // the displayed file's path, which the editor's rows read their breakpoints by
+    static char s_editor_path[CLI_PATH_MAX_LEN];
+    unsigned long long editor_row = 0ULL;
+    window->editor.path = EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window,
+                                     .value_out = s_editor_path, .row_out = &editor_row)
+                              ? s_editor_path
+                              : NULL;
     window->pending = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = cli_command_line_root(), .now_ms = now_ms,
                                  .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                   .table_read = &gui_git_table)) ||
