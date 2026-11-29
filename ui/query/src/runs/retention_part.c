@@ -58,8 +58,8 @@ int query_on_the_part(const QueryRetentionRootCtx *args)
     {
         return 0;
     }
-    // the lines as the root is written, in a cell of their size: where it is refused the answer is that a program
-    // is there, which saves a run from being taken for one the part has let go
+    // the lines as the call writes the root, in a cell of their size. Where the pool refuses the cell, the answer is
+    // that a program is there. Thus no run passes for one that the part let go
     const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->apps, .cap = CLI_POOL_BYTES});
     char *const plain = g_platform_guard->temporary_buf_alloc(size + 1u, g_query_owner);
     if (plain == NULL)
@@ -112,8 +112,8 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
         mmgr_line_put(args->err_msg, "a process of the tree is on the part");
         return 0;
     }
-    // the part's allowed use in percent, as QRY_PART_USED gives it, 10 where it is not set or is no number; a negative
-    // bound bounds the part used whatever it reads
+    // the part's allowed use in percent, as QRY_PART_USED gives it, 10 where the environment does not set it or it is
+    // no number. A negative bound bounds the part used whatever it reads
     char supplied[32];
     const long long max =
         EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx,

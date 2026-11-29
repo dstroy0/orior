@@ -21,16 +21,16 @@ typedef struct QueryPairsPartNameCtx QueryPairsPartNameCtx;
 typedef struct QueryPairsWordsCtx QueryPairsWordsCtx;
 typedef struct QueryPairsCtx QueryPairsCtx;
 
-// the stick's folder, the vendor's reading of it and, under `engine/`, the engine's; the identity's working folder;
-// and the run folder where no trace folder is named
+// the stick's folder, and the vendor's reading of it and, under `engine/`, the engine's. Also the identity's working
+// folder, and the run folder where the words name no trace folder
 #define QUERY_PAIRS_STICK "build/measuring_stick"
 
 #define QUERY_PAIRS_WORK "build/engine/identity"
 
 #define QUERY_PAIRS_FOLDER "build/engine/qry"
 
-// What a pairs' words request: the mode, its own words, the part and the language, dry or not, the seed the links'
-// order is drawn from, and the folder the run goes in
+// What a pairs' words request: the mode, its own words, the part and the language, and dry or not. Also the seed that
+// the links' order comes from, and the folder that the run goes in
 typedef struct
 {
     const char *mode;
@@ -45,8 +45,8 @@ typedef struct
 
 // the part's name as the vendor's reader takes it: `sm_86` is `SM86`, into `name`, sized for `capacity`
 void query_part_read(const QueryPairsPartNameCtx *args);
-// the carrier's words with the tools built and the vendor's reader found, added to `words`: the airlock every round
-// passes before the part, the pop and the cross, and the carrier stopped before the driver where `dry`
+// the carrier's words, with the tools built and the vendor's reader found, added to `words`. That is the airlock that
+// every round passes before the part, the pop and the cross. Where `dry`, the carrier stops before the driver
 int query_pairs_tools_words(const QueryPairsPartContextDryCtx *args);
 // the part's files, the bridge, the rulesets and the stick's manifest read into the run
 int query_pairs_configs(const QueryPairsPartContextCtx *args);
@@ -58,20 +58,22 @@ int query_host_answer(const QueryPairsContextCtx *args);
 void query_pairs_in(const QueryPairsFolderCtx *args);
 void query_part_file(const QueryPairsPartPathCtx *args);
 int query_identity_run(const QueryPairsContextErrMsgRunCtx *args);
-// the modes (pairs_modes.c, pairs_judged.c): every identity between texts in `Lstar.klq`; the modes over the stick's
-// questions and the host's answers; and the stick's questions sliced into identities
+// every identity between texts in `Lstar.klq` (pairs_modes.c, pairs_judged.c)
 int query_text_identity(const QueryPairsContextErrMsgCtx *args);
+// the modes over the stick's questions and the host's answers
 int query_judged(const QueryPairsContextErrMsgCtx *args);
+// the stick's questions, sliced into identities
 int query_stick_slice(const QueryPairsContextErrMsgCtx *args);
 
-// what the pairs' checks reach: a pairs' words read into `mode`: 1, or 0 with why given (pairs.c); the carrier's
-// words for a pairs' pass, its dry flags first where `dry` as it reads them (pairs.c); the words a mode's program
-// is given after its folder; whether a mode opens with the kernel the system accepted; and the vendor's writer's
-// words after its program that hand the run that kernel (pairs_judged.c)
+// a pairs' words read into `mode`. 1, or 0 with why given (pairs.c)
 int query_pairs_read(const QueryPairsErrMsgCtx *args);
+// the carrier's words for a pairs' pass, its dry flags first where `dry`, as it reads them (pairs.c)
 void query_pairs_words_add(const QueryPairsPartDryCtx *args);
+// the words that a mode's program gets after its folder (pairs_judged.c)
 void query_targets(const QueryPairsWordsCtx *args);
+// whether a mode opens with the kernel that the system accepted
 int query_kernel_dispatch(const QueryPairsCtx *args);
+// the vendor's writer's words after its program that hand the run that kernel
 void query_kernel_words(const QueryPairsPartCtx *args);
 
 struct QueryPairsPartDryCtx

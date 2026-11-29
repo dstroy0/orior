@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // shape_match.c: the match of a pattern's parts against the code's tokens. A word matches a token of its type and its
-// text, a statement's end any statement's end; a placeholder bound already matches the same tokens again, and one not
-// bound tries each end it may reach, in order, until the rest matches, its brackets and its statements' ends read by
-// the roles the tokens' grammar names. A match from one place takes at max
-// CLI_SHAPE_STEPS steps before it is given up. The ends tried are stored on the matcher's stack, CLI_SHAPE_ENDS at the
-// max, those past it not tried
+// text, and a statement's end any statement's end. A placeholder bound already matches the same tokens again. One not
+// bound tries each end that it can reach, in order, until the rest matches. It reads its brackets and its statements'
+// ends by the roles that the tokens' grammar names. A match from one place takes at max CLI_SHAPE_STEPS steps before
+// the call gives it up.
+//
+// The call stores the ends that it tries on the matcher's stack, CLI_SHAPE_ENDS at max, and does not try those past it
 #include "shape_internal.h"
 
-// the max steps a match from one place may take, the max ends stored to be tried at once, and the ends the stack is
-// taken with
+// the max steps that a match from one place can take, and the max ends that the stack holds to try at once. Also the
+// ends that the call takes the stack with
 #define CLI_SHAPE_STEPS 20000u
 #define CLI_SHAPE_ENDS (1u << 20u)
 
@@ -55,8 +56,9 @@ EMBED_INLINE int match_ends_statement(const ShapeMatchCtx *args)
            ((args->matcher->tokens->role[args->at] & CLI_SHAPE_STATEMENT) != 0u);
 }
 
-// an end put on the stack where it fits: the stack one cell, taken as its first end is put, of a token's end for each
-// part of the pattern at max, the end not put where it is full or the cellblock cannot meet it
+// an end put on the stack where it fits. The stack is one cell, taken as the call puts its first end, of a token's end
+// for each part of the pattern at max. The call does not put the end where the stack is full or the cellblock cannot
+// meet it
 EMBED_INLINE void match_end_append(const ShapeMatchCtx *args)
 {
     if (args->matcher_out->ends_capacity == 0u)
@@ -75,7 +77,7 @@ EMBED_INLINE void match_end_append(const ShapeMatchCtx *args)
     }
 }
 
-// the ends after `at` a placeholder of `hole` may reach, in the order they are tried, put on the stack
+// the ends after `at` that a placeholder of `hole` can reach, in the order that the call tries them, put on the stack
 EMBED_INLINE void match_ends(const ShapeMatchCtx *args)
 {
     const unsigned int first = args->matcher_out->ends_top;

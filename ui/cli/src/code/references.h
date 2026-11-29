@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// references.h: the definition, the references and the rename of the name at a place in the editor, each answered from
-// the tree the CLI has read, a file's text the editor's where it holds one. The table of references is one, the view's
-// thread's alone, and holds the last references found until the next are or it ends (references.c)
+// references.h: the definition, the references and the rename of the name at a place in the editor. The call answers
+// each from the tree that the CLI read, and a file's text from the editor where it holds one. The table of references
+// is one, the view's thread's alone. It holds the last references found until the next ones come or it ends
+// (references.c)
 #ifndef CLI_REFERENCES_H
 #define CLI_REFERENCES_H
 #include "../command_line/cli_internal.h"
@@ -11,10 +12,10 @@
 #define CLI_REFERENCES_ROW_TEXT 1024u
 #define CLI_REFERENCES_ROW_FILE 0u
 #define CLI_REFERENCES_ROW_PLACE 1u
-// A row of the table: its type; the file's path from the top of the tree; a file row's name with its bytes and the
-// bytes of its folder before the name, its count of references and whether they show; a reference row's line from 0,
-// its span `col` to `to` in UTF-16 units, its line's text with the text's bytes, and the name's place and bytes in the
-// text; the text and the path copied into the row's own bytes
+// A row of the table: its type, and the file's path from the top of the tree. A file row has its name with its bytes,
+// the bytes of its folder before the name, its count of references, and whether they show. A reference row has its line
+// from 0, its span `col` to `to` in UTF-16 units, and its line's text with the text's bytes. It also has the name's
+// place and bytes in the text. The text and the path go into the row's own bytes
 typedef struct
 {
     unsigned int type;
@@ -35,22 +36,19 @@ typedef struct
     char path_copied[CLI_PATH_MAX_LEN];
 } CliReferenceRow;
 typedef struct CliReferencesPlaceCfg CliReferencesPlaceCfg;
-// the declaration the hover shows first for the word `name` at `line` of the view `key` on the tree `root`'s file at
-// `path`, a parameter or a local of the function the line is in, else the tree's declaration of the word in the file's
-// language (servers_panels.c): 1 with its file's path into `path_out`, sized for CLI_PATH_MAX_LEN, and its place into
-// `line_out` and `col_out`, or 0 where none is
+// the declaration that the hover shows first for the word `name` at `line` of the view `key`, on the tree `root`'s file
+// at `path` (servers_panels.c). That is a parameter or a local of the function that the line is in. Else it is the
+// tree's declaration of the word in the file's language. 1 with its file's path into `path_out`, sized for
+// CLI_PATH_MAX_LEN, and its place into `line_out` and `col_out`. Or 0 where none is
 int cli_references_definition(const CliReferencesPlaceCfg *args);
-// every reference to the name at `line`, `col` in the tree's files found into the table: 1, 0 where the tree knows no
-// name there, or -1 with why given; and the name renamed to `name` at every reference, each file's view edited, a file
-// no view holds opened as one in the tree `root` at `rows` and `columns` first, the references of a file written from
-// its last to its first: how many were written, with the files into `files_out`, 0 where the tree knows no name there
-// or `name` is no name, or -1 with why given
+// every reference to the name at `line`, `col` in the tree's files, found into the table. 1, 0 where the tree knows no
+// name there, or -1 with why given
 int cli_references_find(const CliReferencesPlaceCfg *args);
+// the name renamed to `name` at every reference, with each file's view edited. The call first opens a file that no view
+// holds as one in the tree `root`, at `rows` and `columns`. It writes the references of a file from its last to its
+// first. How many it wrote, with the files into `files_out`. 0 where the tree knows no name there or `name` is no name,
+// or -1 with why given
 int cli_references_rename(const CliReferencesPlaceCfg *args);
-// the table: how many rows; the row `at` into `row`: 1, or 0 past them; a press on the row `at`, a file's rows closed
-// or opened, or a reference's row into `row`: 1 where it was a reference's, its file to be opened at its place; the
-// report, the references and files counted with the name, or that none were found, with its bytes into `length_out`;
-// and the table released
 // the row `at`, read or pressed, and the report's bytes
 typedef struct
 {
@@ -61,10 +59,17 @@ typedef struct
 {
     unsigned long long *length_out;
 } CliReferencesLengthCfg;
+// how many rows the table has
 unsigned int cli_references_rows(void);
+// the row `at`, into `row`. 1, or 0 past them
 int cli_references_row(const CliReferencesAtRowCfg *args);
+// a press on the row `at`: a file's rows closed or opened, or a reference's row into `row`. 1 where it was a
+// reference's, with its file to open at its place
 int cli_references_press(const CliReferencesAtRowCfg *args);
+// the report: the counted references and files with the name, or that the call found none, with its bytes into
+// `length_out`
 const char *cli_references_report(const CliReferencesLengthCfg *args);
+// the table released
 void cli_references_end(void);
 struct CliReferencesPlaceCfg
 {

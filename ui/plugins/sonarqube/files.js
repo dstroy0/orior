@@ -1,20 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// The files the server asks about: which the editor holds open, which git ignores, which the
-// settings exclude from analysis, and the files of the tree it binds a folder by.
+// The files that the server asks about: which the editor holds open, which git ignores, and which the settings exclude
+// from analysis. Also the files of the tree that it binds a folder by.
 
-// The names of the files a folder's binding to a project is found from.
+// The names of the files that the plugin finds a folder's binding to a project from.
 const SCANNER_PROPERTIES = "sonar-project.properties";
 const AUTOSCAN_PROPERTIES = ".sonarcloud.properties";
 
-// The max files a scan for hotspots takes without asking, and the largest file it reads.
+// The max files that a scan for hotspots takes before it asks the reader, and the largest file that it reads.
 const SCAN_FILES_MAX = 1000;
 const SCAN_FILE_BYTES = 500000;
 
-// A glob of the settings as a pattern: `**` any folders, `*` any characters but `/`, `?` any character.
-// The pattern of the run of stars at `at` in the glob, and the place after the run and after the slash that a `**`
-// folder takes with it.
+// A glob of the settings as a pattern: `**` any folders, `*` any characters but `/`, `?` any character. The pattern of
+// the run of stars at `at` in the glob. Also the place after the run, and after the slash that a `**` folder takes with
+// it.
 function starsPattern(glob, at) {
   const before = glob[at - 1];
   let end = at + 1;
@@ -55,7 +55,7 @@ function globPattern(glob) {
   return `^${pattern}$`;
 }
 
-// Whether a URI's path is matched by any of the globs, case aside; none matches where there are none.
+// Whether any of the globs matches a URI's path, case aside. None matches where there are none.
 function globbed(uri, globs) {
   const retained = globs.map((one) => one.trim()).filter(Boolean);
   if (!retained.length) {
@@ -130,8 +130,8 @@ orior.server.on("sonarlint/listFilesInFolder", async ({ folderUri }) => {
   return { foundFiles: found };
 });
 
-// The files of the tree a scan for hotspots analyses, as the server is passed them: those the server
-// reads by the patterns it gives, git does not ignore and the settings do not exclude.
+// The files of the tree that a scan for hotspots analyses, as the plugin passes them to the server. That is those that
+// the server reads by the patterns that it gives, that git does not ignore, and that the settings do not exclude.
 async function scannedFiles(patterns) {
   const files = await orior.tree.files().catch(() => []);
   const excluded = excludedGlobs();
@@ -143,8 +143,8 @@ async function scannedFiles(patterns) {
   return read.filter((path, at) => !ignored[at]);
 }
 
-// The documents a scan for hotspots passes the server: each file's text as the editor holds it or the
-// disk does, a file past the largest size left out.
+// The documents that a scan for hotspots passes the server: each file's text as the editor or the disk holds it. The
+// scan leaves out a file past the largest size.
 async function scannedDocuments(paths) {
   const texts = await Promise.all(
     paths.map((path) => (sonar.open.has(path) ? orior.editor.text(path) : orior.files.read(path)).catch(() => null)),

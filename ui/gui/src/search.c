@@ -52,7 +52,7 @@ EMBED_INLINE int search_sets_listed(const SearchCtx *args)
     return count != 0u;
 }
 
-// the field's row, the set's row where sets are listed, and the report's row
+// the field's row, the set's row where the pane lists sets, and the report's row
 static int search_head(const GuiPaneCfg *args)
 {
     (void)args;
@@ -66,8 +66,8 @@ EMBED_INLINE GuiRect search_field_rect(const SearchCtx *args)
     return EMBED_CALL(gui_pane_field.field_rect, GuiPaneFieldCfg, .pane = args->pane, .y = args->pane->rect.y);
 }
 
-// the rectangle of the choice `which` inside the field, the choices located from the field's right edge inward in
-// their order, each its label's width with its padding
+// the rectangle of the choice `which` inside the field. The call lays out the choices from the field's right edge
+// inward in their order, each its label's width with its padding
 EMBED_INLINE GuiRect search_option_rect(const SearchCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -94,7 +94,7 @@ EMBED_INLINE GuiRect search_option_rect(const SearchCtx *args)
     return (GuiRect){0, 0, 0, 0};
 }
 
-// the set's row, under the field, where sets are listed; and the report's row under that
+// the set's row, under the field, where the pane lists sets. Also the report's row under that
 EMBED_INLINE GuiRect search_set_rect(const SearchCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -112,8 +112,8 @@ EMBED_INLINE GuiRect search_report_rect(const SearchCtx *args)
                      EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_SEARCH_REPORT)};
 }
 
-// the head drawn: the choices at the field's right each lit where on and on the line's ground where pointed, the field
-// with the query cut before them, the set chosen under the field where sets are listed, and the report
+// the head drawn: the choices at the field's right, each lit where on and on the line's ground where pointed. Also the
+// field with the query cut before them, the chosen set under the field where the pane lists sets, and the report
 static void search_head_draw(const GuiPaneCfg *args)
 {
     const GuiPalette *const palette = args->palette;
@@ -194,7 +194,8 @@ static unsigned int search_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// an action taken: the field takes the keys; a choice flips, or the set moves on, and the tree is searched again
+// an action taken: the field takes the keys, or a choice flips, or the set moves on, and the call searches the tree
+// again
 static void search_action(const GuiPaneCfg *args)
 {
     if (args->which == CLI_SEARCH_FIELD)
@@ -227,8 +228,8 @@ static int search_key(const GuiPaneCfg *args)
     return EMBED_CALL(cli_search_pane.key, CliSearchPaneCfg, .name = args->name, .now_ms = cli_clock_milliseconds());
 }
 
-// a row drawn: a file's arrow, mark, name, folder and its count in a pill at the right; a line's guide and its text
-// from a little before the match, the match in signal
+// a row drawn: a file's arrow, mark, name, folder, and its count in a pill at the right. Or a line's guide and its text
+// from a little before the match, with the match in signal
 static void search_row_draw(const GuiPaneCfg *args)
 {
     GuiRaster *raster = args->raster;
@@ -281,8 +282,8 @@ static void search_row_draw(const GuiPaneCfg *args)
     }
     const int x = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = raster, .palette = palette, .frame = frame,
                              .rect = rect, .clip = args->clip, .depth = 1u);
-    // the line from a little before the match where the match is past the lead, its blanks before the lead
-    // passed over, the match in signal, and what follows the match
+    // the line from a little before the match, where the match is past the lead, with its blanks before the lead passed
+    // over. The match goes in signal, then what follows the match
     unsigned long long from = (row.match_at > GUI_SEARCH_LEAD_PAST) ? row.match_at - GUI_SEARCH_LEAD : 0ULL;
     from += (from < row.match_at)
                 ? cellul.span(&(CatenaFinitaCfg){.src = &row.text[from], .cap = row.match_at - from, .other = " \t"})
