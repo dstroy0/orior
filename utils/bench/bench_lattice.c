@@ -4,7 +4,6 @@
 #include "../../includes/platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <complex.h>
 
 #define PATTERN_POINTS 8u
 
@@ -373,7 +372,7 @@ static void fill_field(void)
         const double real = arith_root((double)(2u + (level * 3u)));
         const double imaginary = arith_root((double)(5u + (level * 7u)));
 
-        alphabet[level] = real + (imaginary * I);
+        alphabet[level] = __builtin_complex(real, imaginary);
     }
 
     draw_bytes(picks, sizeof picks, 0x5EEDu);

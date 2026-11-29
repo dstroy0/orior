@@ -4,6 +4,7 @@
 // kept settings of the plugin of that id. The reader's plugin takes the place of one that comes with orior. The tree's
 // tables make the grammar whole, and the file stores it again only where the whole grammar changed. A language
 // `<id>:<name>` is the language of the plugin `<id>` for the folder `<name>`
+#include "../command_line/serial.h"
 #include "../command_line/pool.h"
 #include "../editor/highlight.h"
 #include "../text/text.h"
@@ -171,18 +172,32 @@ EMBED_INLINE int cli_grammar_resolved_store(const PluginsGrammarCtx *args)
     return stored;
 }
 
-// One store at a time: the stores' tables, the highlighter's read scratch and the grammars stored are one writer's,
-// behind this gate
-static CliGate s_store_gate = CLI_GATE_INIT;
+// One store at a time. The stores' tables, the highlighter's read scratch and the grammars stored are the state of one
+// owner (serial.h). Every store runs on its thread
+static CliSerial s_store_owner = CLI_SERIAL_INIT(s_store_owner);
 
 static int plugins_grammar_stored(const CliPluginsIdKeyCfg *args);
 
+// one store given to the owner: what it stores, and whether it stored
+typedef struct
+{
+    const CliPluginsIdKeyCfg *args;
+    int stored;
+} PluginsGrammarStore;
+
+// the store, on the thread of the owner
+static void plugins_grammar_store_owned(void *context)
+{
+    // Explicit cast reads the context as the store that the caller gave
+    PluginsGrammarStore *const store = (PluginsGrammarStore *)context;
+    store->stored = plugins_grammar_stored(store->args);
+}
+
 int cli_plugins_grammar_store(const CliPluginsIdKeyCfg *args)
 {
-    cli_gate_shut(&s_store_gate);
-    const int stored = plugins_grammar_stored(args);
-    cli_gate_opened(&s_store_gate);
-    return stored;
+    PluginsGrammarStore store = {args, 0};
+    cli_serial_run(&s_store_owner, plugins_grammar_store_owned, &store);
+    return store.stored;
 }
 
 // the store itself, with the stores closed to every other thread

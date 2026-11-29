@@ -92,7 +92,7 @@ extern "C" int engine_program_directory(char *out, size_t capacity)
     const DWORD written = GetModuleFileNameA(NULL, out, (DWORD)capacity);
     const size_t length = (size_t)written;
 #else
-    const ssize_t written = readlink("/proc/self/exe", out, capacity - 1u);
+    const kernel_ssize written = kernel_readlink("/proc/self/exe", out, capacity - 1u);
     // a failed read is -1, which the record takes as no length at all
     const size_t length = (written > 0) ? (size_t)written : 0u;
 #endif
@@ -425,8 +425,8 @@ int entry_exists(const char *path)
 #ifdef _WIN32
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
 #else
-    struct stat status;
-    return stat(path, &status) == 0;
+    KernelFacts status;
+    return kernel_stat(path, &status) == 0;
 #endif
 }
 
@@ -436,8 +436,8 @@ int entry_is_file(const char *path)
     const DWORD attributes = GetFileAttributesA(path);
     return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0u);
 #else
-    struct stat status;
-    return (stat(path, &status) == 0) && S_ISREG(status.st_mode);
+    KernelFacts status;
+    return (kernel_stat(path, &status) == 0) && KERNEL_S_ISREG(status.st_mode);
 #endif
 }
 

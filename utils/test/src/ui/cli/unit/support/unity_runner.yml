@@ -2,9 +2,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Unity's generator options for every suite's runner. A runner includes a suite's local headers and no system header, since the
 # generator reads includes without regard to #if and a suite's <windows.h> or <unistd.h> is inside one.
-# A runner is the program of the platform: the platform owns the entry and calls program_main with the words of
-# the command line
 :unity:
-  :main_name: program_main
-  :cmdline_args: true
   :use_system_files: false

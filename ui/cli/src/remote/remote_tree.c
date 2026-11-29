@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_tree.c: the far host's tree in the remote mode. The far end lists and sends it, and the near end keeps it and
 // gives the children of a folder from it (remote_tree.h)
+#include "../command_line/serial.h"
 #include "remote_tree.h"
 #include "../code/symbols.h"
 #include "../editor/files.h"
@@ -17,7 +18,7 @@
 #define TREE_HEAD 5ULL
 
 // The tree that came last. Its movable cell holds the offset of each path in eight bytes, then the paths, each with its
-// 0. Then come the count of the paths and the bytes of the cell. The gate of the mode holds each read and write
+// 0. Then come the count of the paths and the bytes of the cell. Each read and write runs on the owner of the mode
 static struct
 {
     const CarcerMovableEntry *cell;
@@ -83,24 +84,57 @@ void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size)
     cli_files_explorer_stale();
 }
 
-int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *context)
+// One read of the tree, given to the owner: its count and its bytes as the owner holds them. Then the copy of the
+// caller, which the owner fills where the tree still holds that many bytes
+typedef struct
 {
-    CliGate *const gate = cli_remote_programs_gate();
-    cli_gate_shut(gate);
-    const unsigned int count = s_tree.count;
-    // the copy is the call's own, read whole while the gate holds the tree
-    unsigned char *const copy = (s_tree.cell != NULL)
-                                    ? g_platform_guard->temporary_buf_alloc(s_tree.bytes + 1ULL, g_cli_remote_owner)
-                                    : NULL;
-    if (copy != NULL)
+    unsigned int count;
+    unsigned long long bytes;
+    unsigned char *copy;
+    int whole;
+} RemoteTreeRead;
+
+// The count and the bytes of the tree, on the thread of the owner. The owner reads the tree into the caller's copy
+// where it holds the bytes that the copy has room for
+static void tree_read_owned(void *context)
+{
+    // Explicit cast reads the context as the read that the caller gave
+    RemoteTreeRead *const read = (RemoteTreeRead *)context;
+    read->whole = (read->copy != NULL) && (s_tree.cell != NULL) && (s_tree.bytes == read->bytes) &&
+                  (s_tree.count == read->count);
+    if (read->whole)
     {
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_tree.cell, .offset = 0ULL, .dst = copy, .bytes = s_tree.bytes});
-        copy[s_tree.bytes] = 0u;
+            &(CarcerMovableCfg){.cell = s_tree.cell, .offset = 0ULL, .dst = read->copy, .bytes = s_tree.bytes});
+        read->copy[s_tree.bytes] = 0u;
     }
-    cli_gate_opened(gate);
-    if (copy == NULL)
+    read->count = s_tree.count;
+    read->bytes = (s_tree.cell != NULL) ? s_tree.bytes : 0ULL;
+}
+
+int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *context)
+{
+    // The copy is the call's own, taken on its own thread at the size that the owner gives. The owner fills it where
+    // the tree still has that size, and a tree that changed between the two reads takes a new copy
+    RemoteTreeRead read = {0u, 0ULL, NULL, 0};
+    cli_serial_run(cli_remote_owner(), tree_read_owned, &read);
+    unsigned char *copy = NULL;
+    while (read.bytes != 0ULL)
     {
+        copy = g_platform_guard->temporary_buf_alloc(read.bytes + 1ULL, g_cli_remote_owner);
+        read.copy = copy;
+        cli_serial_run(cli_remote_owner(), tree_read_owned, &read);
+        if (read.whole || (copy == NULL))
+        {
+            break;
+        }
+        g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
+        copy = NULL;
+    }
+    const unsigned int count = read.count;
+    if ((copy == NULL) || !read.whole)
+    {
+        g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
         return 0;
     }
     const unsigned long long *const offsets = (const unsigned long long *)(void *)copy;

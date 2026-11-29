@@ -64,7 +64,7 @@ MINGW* | MSYS* | CYGWIN*)
         exit 1
     fi
     HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
-    VECTOR_FLAGS=(-Xcompiler "/O2 /arch:AVX2 /EHs-c-")
+    VECTOR_FLAGS=(-Xcompiler "/O2 /arch:AVX2 /EHsc")
     CORE_FLAGS=(-Xcompiler /arch:AVX2)
     SOCKET=(-lws2_32)
     ;;
@@ -81,17 +81,12 @@ EXACT_TYPES_EXTRA=("${CORE_FLAGS[@]}" -I "$HERE/core")
 exact_types_compile "$HERE/core/sha256_core.c" || exit 1
 CORE_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
 EXACT_TYPES_EXTRA=()
+exact_types_platform_link || exit 1
 BINARY="$OUT/$NAME$SUFFIX"
 rm -f "$BINARY"
 # the harness and the known answer tests run on the CPU alone, and so they link no device arm
 DEVICE_SOURCES=("$DEVICE/cuda_miner.cu")
 { [ "$VERSION" = harness ] || [ "$VERSION" = kat ]; } && DEVICE_SOURCES=()
-# a device arm reaches the device through the platform of the device, which the link takes with the platform
-if [ "${#DEVICE_SOURCES[@]}" -gt 0 ]; then
-    exact_types_device_platform_link || exit 1
-else
-    exact_types_platform_link || exit 1
-fi
 EXACT_TYPES_PROGRAM_FLAGS=("${VECTOR_FLAGS[@]}" "${EXACT_TYPES_FLAGS[@]}" -I "$HERE/core" -I "$DEVICE" -I "$HERE/format")
 exact_types_split_link "$BINARY" "$HOST_SOURCE" "${DEVICE_SOURCES[@]}" "${CORE_OBJECTS[@]}" "${PLATFORM_LINK[@]}" "${SOCKET[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $NAME"; exit 1; }

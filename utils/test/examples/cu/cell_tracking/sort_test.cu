@@ -32,13 +32,6 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-#if defined(_WIN32)
-#include <direct.h>
-#define SORT_TEST_MKDIR(path_) _mkdir(path_)
-#else
-#include <sys/stat.h>
-#define SORT_TEST_MKDIR(path_) mkdir((path_), 0755)
-#endif
 
 #define SORT_TEST_POINTS_MAX 6031u
 
@@ -950,7 +943,7 @@ static int sort_test_file(const char *set, const char *sample, const char *suffi
 static int sort_test_directory(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
-    (void)SORT_TEST_MKDIR(set);
+    (void)platform_folder_made(set);
     VerbaLinea formed_line_2 = mmgr_line_over(path, sizeof(path));
     mmgr_line_put(&formed_line_2, set);
     mmgr_line_put(&formed_line_2, "/");
@@ -962,7 +955,7 @@ static int sort_test_directory(const char *set, const char *sample)
     {
         return 0;
     }
-    (void)SORT_TEST_MKDIR(path);
+    (void)platform_folder_made(path);
     return 1;
 }
 

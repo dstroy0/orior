@@ -84,6 +84,9 @@ static const char *const s_cxx17[] = {"-std=c++17", "-O2", "-Wall", "-Wextra", "
 
 static const char *const s_cxx17_plain[] = {"-std=c++17", "-O2", "-Wall", NULL};
 
+// the seal of the tessera daemon, which builds as C++20 on the host
+static const char *const s_cxx20[] = {"-std=c++20", "-O2", "-Wall", "-Wno-missing-field-initializers", NULL};
+
 static const char *const s_none[] = {NULL};
 
 static const char *const s_engine[] = {"src/cu/engine", NULL};
@@ -104,6 +107,22 @@ static const char *const s_qry_writer[] = {
     "includes/file_defs/ksg/ksg_writing.c",        NULL};
 
 static const char *const s_protocol[] = {"src/cu/transpiler/lstar/protocol", NULL};
+
+// The client of the tessera daemon that a program of the part links, and its seal that hashes the signum of a job.
+// Then the programs of the platform that start the daemon where none runs
+static const char *const s_tessera_client[] = {"src/cu/engine/runtime/daemon/tessera_client_socket.c",
+                                               "src/cu/engine/runtime/daemon/tessera_client_jobs.c",
+                                               "src/cu/engine/runtime/daemon/tessera_paths.c",
+                                               "src/cu/engine/runtime/daemon/tessera_frame.c",
+                                               "src/cu/engine/runtime/daemon/tessera_self.c",
+                                               "includes/platform/windows/platform_windows_programs.c",
+                                               "includes/platform/posix/platform_posix_programs.c",
+                                               "includes/platform/posix/linux/platform_linux_programs.c",
+                                               "includes/platform/posix/macos/platform_macos_programs.c",
+                                               NULL};
+
+static const char *const s_tessera_seal[] = {"src/cu/engine/runtime/obsignatio/obsignatio_hash.cu",
+                                             "src/cu/engine/runtime/obsignatio/obsignatio_seal.cu", NULL};
 
 static const char *const s_cubin_run[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/*.c",
@@ -287,7 +306,17 @@ const QueryTool g_query_tools[] = {
      s_none,
      s_bus_clock_headers},
     {"orior_qry_writer", {s_qry_writer, NULL}, {NULL}, s_none, 0, s_none, s_none, s_c11, s_none, s_none, s_protocol},
-    {"orior_cubin_run", {s_cubin_run, NULL}, {NULL}, s_none, 1, s_none, s_none, s_c11_plain, s_none, s_none, s_none},
+    {"orior_cubin_run",
+     {s_cubin_run, s_tessera_client, NULL},
+     {s_tessera_seal, NULL},
+     s_none,
+     1,
+     s_none,
+     s_none,
+     s_c11_plain,
+     s_cxx20,
+     s_none,
+     s_none},
     {"orior_cubin_listing",
      {s_cubin_listing, s_interface, NULL},
      {NULL},

@@ -35,7 +35,7 @@ static unsigned int image_bytes(unsigned int size)
     return ICON_BITMAP_HEADER + size * size * 4u + mask_row * size;
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

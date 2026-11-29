@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #if !defined(_WIN32)
 // nanosleep is POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
 #endif
 // A probe for the interface test: one question a process, named by its first word, posed to the host part and its
 // system. Built with no optimization: each question reaches the part as written. The operands are volatile: no compiler

@@ -15,20 +15,14 @@
 #define CLI_DOC_UNITS (1u << 22u)
 #define CLI_DOC_LINES (1u << 18u)
 
-// the gate the texts are read and written under; the first of the texts stored, and the last serial a text took, both
-// under the gate
-static CliGate s_texts_gate = CLI_GATE_INIT;
+// the owner of the texts; the first of the texts stored, and the last serial a text took, both the owner's own
+static CliSerial s_texts_owner = CLI_SERIAL_INIT(s_texts_owner);
 static CliStoredText *s_stored;
 static unsigned long long s_serial;
 
-void cli_document_lock_take(void)
+CliSerial *cli_document_owner(void)
 {
-    cli_gate_shut(&s_texts_gate);
-}
-
-void cli_document_lock_give(void)
-{
-    cli_gate_opened(&s_texts_gate);
+    return &s_texts_owner;
 }
 
 CliStoredText *cli_document_texts(void)
@@ -494,12 +488,21 @@ static int page_locked(const CliDocumentKeyFromCfg *args)
     return grown;
 }
 
+// page, on the thread of the owner of the texts
+static void page_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = page_locked((const CliDocumentKeyFromCfg *)call->args);
+}
+
 int cli_document_page(const CliDocumentKeyFromCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = page_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), page_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 // the words of a paged text's lines carried through one edit the pages wrote, in the work `lines`: the lines from its
@@ -626,12 +629,21 @@ static int paged_edit_locked(const CliDocumentOutCfg *args)
     return written;
 }
 
+// paged edit, on the thread of the owner of the texts
+static void paged_edit_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = paged_edit_locked((const CliDocumentOutCfg *)call->args);
+}
+
 int cli_document_paged_edit(const CliDocumentOutCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = paged_edit_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), paged_edit_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 static int store_locked(const CliDocumentTextCfg *args)
@@ -642,12 +654,21 @@ static int store_locked(const CliDocumentTextCfg *args)
     return stored_ok;
 }
 
+// store, on the thread of the owner of the texts
+static void store_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = store_locked((const CliDocumentTextCfg *)call->args);
+}
+
 int cli_document_store(const CliDocumentTextCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = store_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), store_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 static void release_locked(const CliDocumentCfg *args)
@@ -659,11 +680,19 @@ static void release_locked(const CliDocumentCfg *args)
     }
 }
 
+// release, on the thread of the owner of the texts
+static void release_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    release_locked((const CliDocumentCfg *)call->args);
+}
+
 void cli_document_release(const CliDocumentCfg *args)
 {
-    cli_document_lock_take();
-    release_locked(args);
-    cli_document_lock_give();
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), release_owned, &call);
 }
 
 static int crlf_locked(const CliDocumentCfg *args)
@@ -672,12 +701,21 @@ static int crlf_locked(const CliDocumentCfg *args)
     return (one != NULL) && one->lines.crlf;
 }
 
+// crlf, on the thread of the owner of the texts
+static void crlf_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = crlf_locked((const CliDocumentCfg *)call->args);
+}
+
 int cli_document_crlf(const CliDocumentCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = crlf_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), crlf_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 static int shape_locked(const CliDocumentTextCfg *args)
@@ -690,12 +728,21 @@ static int shape_locked(const CliDocumentTextCfg *args)
     return one != NULL;
 }
 
+// shape, on the thread of the owner of the texts
+static void shape_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = shape_locked((const CliDocumentTextCfg *)call->args);
+}
+
 int cli_document_shape(const CliDocumentTextCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = shape_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), shape_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 // the units of the line `line` of `stored` from its unit `from` on copied into `dst`, `capacity` of them at max: the
@@ -740,12 +787,20 @@ static unsigned long long line_units_locked(const CliDocumentLineUnitsCfg *args)
     return ((one != NULL) && (args->line < one->lines.lines)) ? 1ULL : 0ULL;
 }
 
+// line units, on the thread of the owner of the texts
+static void line_units_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->count = line_units_locked((const CliDocumentLineUnitsCfg *)call->args);
+}
+
 unsigned long long cli_document_line_units(const CliDocumentLineUnitsCfg *args)
 {
-    cli_document_lock_take();
-    const unsigned long long answer = line_units_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), line_units_owned, &call);
+    return call.count;
 }
 
 static unsigned long long head_line_units_locked(const CliDocumentLineUnitsCfg *args)
@@ -760,12 +815,20 @@ static unsigned long long head_line_units_locked(const CliDocumentLineUnitsCfg *
     return (has && (args->line < one->head.lines)) ? 1ULL : 0ULL;
 }
 
+// head line units, on the thread of the owner of the texts
+static void head_line_units_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->count = head_line_units_locked((const CliDocumentLineUnitsCfg *)call->args);
+}
+
 unsigned long long cli_document_head_line_units(const CliDocumentLineUnitsCfg *args)
 {
-    cli_document_lock_take();
-    const unsigned long long answer = head_line_units_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), head_line_units_owned, &call);
+    return call.count;
 }
 
 // `count` of a text's units moved from `from` to `to`, the way the move needs where the two overlap
@@ -994,12 +1057,21 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
     return 1;
 }
 
+// edit, on the thread of the owner of the texts
+static void edit_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = edit_locked((const CliDocumentErrMsgCfg *)call->args);
+}
+
 int cli_document_edit(const CliDocumentErrMsgCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = edit_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), edit_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 static int has_head_locked(const CliDocumentCfg *args)
@@ -1008,12 +1080,21 @@ static int has_head_locked(const CliDocumentCfg *args)
     return (one != NULL) && one->head_known;
 }
 
+// has head, on the thread of the owner of the texts
+static void has_head_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = has_head_locked((const CliDocumentCfg *)call->args);
+}
+
 int cli_document_has_head(const CliDocumentCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = has_head_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), has_head_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 // The changes the diff passes on as they are positioned for the save: the reader they are passed on to with its
@@ -1157,12 +1238,21 @@ static int changes_locked(const CliDocumentOutKeyHeadInputCfg *args)
     return EMBED_CALL(hunks_found, DocumentStoreCtx, .one = one, .each = args->each, .context = args->context);
 }
 
+// changes, on the thread of the owner of the texts
+static void changes_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = changes_locked((const CliDocumentOutKeyHeadInputCfg *)call->args);
+}
+
 int cli_document_changes(const CliDocumentOutKeyHeadInputCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = changes_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), changes_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 static int find_locked(const CliDocumentOutNeedleCfg *args)
@@ -1186,10 +1276,19 @@ static int find_locked(const CliDocumentOutNeedleCfg *args)
     return found;
 }
 
+// find, on the thread of the owner of the texts
+static void find_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = find_locked((const CliDocumentOutNeedleCfg *)call->args);
+}
+
 int cli_document_find(const CliDocumentOutNeedleCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = find_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), find_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }

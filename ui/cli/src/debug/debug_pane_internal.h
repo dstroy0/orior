@@ -106,7 +106,6 @@ typedef struct
     unsigned char displayed[CLI_DEBUG_STEPS];
     void (*woken)(void);
     const CliDebugPaneRequestsNs *requests;
-    CliGate lock;
     embed_atomic_u32 waiting;
 } CliDebugPaneState;
 

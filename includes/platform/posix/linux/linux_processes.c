@@ -5,17 +5,13 @@
 // out; and a process's memory and its program's name from /proc
 #if defined(__linux__)
 // O_CLOEXEC is POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
-#define _DEFAULT_SOURCE
 #endif
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../ui/cli/src/text/json_tree.h"
 #include "../../../../ui/cli/src/text/text.h"
 
 #if defined(__linux__)
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
+#include "../posix_kernel.h"
 
 typedef struct
 {
@@ -39,7 +35,7 @@ static char s_line[CLI_PROCESS_TEXT];
 // the file at `path` read into `out`, which has room for `capacity`: the bytes read, -1 where the call cannot open it
 EMBED_INLINE long long processes_read(const PosixProcessesCtx *args)
 {
-    const int file = open(args->path, O_RDONLY | O_CLOEXEC);
+    const int file = kernel_open(args->path, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (file < 0)
     {
         return -1LL;
@@ -47,14 +43,14 @@ EMBED_INLINE long long processes_read(const PosixProcessesCtx *args)
     unsigned long long used = 0ULL;
     for (;;)
     {
-        const ssize_t count = read(file, args->out + used, args->capacity - used);
+        const kernel_ssize count = kernel_read(file, args->out + used, args->capacity - used);
         if (count <= 0)
         {
             break;
         }
         used += (unsigned long long)count;
     }
-    close(file);
+    kernel_close(file);
     return (long long)used;
 }
 
@@ -197,8 +193,8 @@ EMBED_INLINE unsigned long long processes_processor_us(const char *stat)
             }
         }
     }
-    const long per_second = sysconf(_SC_CLK_TCK);
-    // the ticks a second is a small positive number where the system says it
+    // the ticks of /proc, which Linux counts at USER_HZ, 100 a second on every architecture
+    const long per_second = 100L;
     return (per_second > 0L) ? ((ticks * 1000000ULL) / (unsigned long long)per_second) : 0ULL;
 }
 

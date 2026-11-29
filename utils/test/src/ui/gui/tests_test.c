@@ -47,7 +47,7 @@ static int row_is(unsigned int at, unsigned int type, const char *name, CliTests
            (memor.cmp(&(MemoriaCfg){.src = row->name, .other = name, .bytes = row->name_length}) == 0);
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

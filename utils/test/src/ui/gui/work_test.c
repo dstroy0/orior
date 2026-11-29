@@ -118,7 +118,7 @@ static int rect_touched(const GuiRaster *raster, GuiRect rect, GuiColor ground)
     return 0;
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

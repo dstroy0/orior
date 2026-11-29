@@ -3,6 +3,7 @@
 // remote_programs.c: the programs of the remote mode. The near end hands each caller the ends of pipes of this process
 // and moves the bytes between them and the link. The far host runs each program and moves its bytes between it and the
 // link (remote_programs.h)
+#include "../command_line/serial.h"
 #include "remote_programs.h"
 #include "remote_internal.h"
 
@@ -50,25 +51,41 @@ typedef struct
     unsigned long long input_credit;
 } RemoteNearProgram;
 
-// The near end: its gate, its link, the next key, and its programs
+// The near end: its link, the next key, and its programs. The owner of the remote mode alone reads and writes them
 static struct
 {
-    CliGate gate;
     CliRemoteLink *link;
     unsigned int next_key;
     RemoteNearProgram programs[CLI_REMOTE_PROGRAMS_MAX];
-} s_near = {CLI_GATE_INIT, NULL, 1u, {{0}}};
+} s_near = {NULL, 1u, {{0}}};
 
-CliGate *cli_remote_programs_gate(void)
+static CliSerial s_remote_owner = CLI_SERIAL_INIT(s_remote_owner);
+
+CliSerial *cli_remote_owner(void)
 {
-    return &s_near.gate;
+    return &s_remote_owner;
+}
+
+// One call on the near end, given to the owner: the call, the program that it names, and its answer
+typedef struct
+{
+    const CliRemoteProgramsCfg *args;
+    const PlatformProgram *program;
+    int result;
+} RemoteNearCall;
+
+// the link of the near end set, on the thread of the owner
+static void near_linked_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    const RemoteNearCall *const own = (const RemoteNearCall *)context;
+    s_near.link = own->args->link;
 }
 
 void cli_remote_programs_linked(const CliRemoteProgramsCfg *args)
 {
-    cli_gate_shut(&s_near.gate);
-    s_near.link = args->link;
-    cli_gate_opened(&s_near.gate);
+    RemoteNearCall own = {args, NULL, 0};
+    cli_serial_run(&s_remote_owner, near_linked_owned, &own);
 }
 
 int cli_remote_programs_on(void)
@@ -95,7 +112,7 @@ static RemoteNearProgram *near_found(unsigned int key)
 }
 
 // The message of `kind` for the program `key` sent with the `size` bytes of `fields`: 1, or 0 where the link takes it
-// not now. The gate holds the call
+// not now. The owner alone makes the call
 static int message_sent(CliRemoteLink *link, unsigned int kind, unsigned int key, const unsigned char *fields,
                         unsigned long long size)
 {
@@ -142,7 +159,7 @@ static void start_text_put(VerbaLinea *line, const char *text)
     mmgr_line_ch(line, '\0');
 }
 
-// the program's pipes and its cell of kept output given back, and its place freed. The gate holds the call
+// the program's pipes and its cell of kept output given back, and its place freed. The owner alone makes the call
 static void near_freed(RemoteNearProgram *program)
 {
     const unsigned long long ends[6] = {program->out_read, program->out_write, program->err_read,
@@ -158,12 +175,15 @@ static void near_freed(RemoteNearProgram *program)
     memor.set(&(MemoriaCfg){.dst = program, .val = 0, .bytes = sizeof(*program)});
 }
 
-int cli_remote_program_started(const CliRemoteProgramsCfg *args)
+// the start of a program of the far host, on the thread of the owner
+static void near_started_owned(void *context)
 {
+    // Explicit cast reads the context as the start that the caller gave
+    RemoteNearCall *const own = (RemoteNearCall *)context;
+    const CliRemoteProgramsCfg *const args = own->args;
     const PlatformStart *const start = args->start;
     // the message of the start: its flags, its size, its folder, its words and its settings
     static char s_message[CLI_REMOTE_SMALL];
-    cli_gate_shut(&s_near.gate);
     RemoteNearProgram *program = NULL;
     for (unsigned int at = 0u; (program == NULL) && (at < CLI_REMOTE_PROGRAMS_MAX); at += 1u)
     {
@@ -171,10 +191,10 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
     }
     if ((program == NULL) || (s_near.link == NULL))
     {
-        cli_gate_opened(&s_near.gate);
         mmgr_line_put(args->err_msg, (program == NULL) ? "the far host runs no more programs at once"
                                                        : "the remote mode has no link to its far host");
-        return 0;
+        own->result = 0;
+        return;
     }
     memor.set(&(MemoriaCfg){.dst = program, .val = 0, .bytes = sizeof(*program)});
     program->used = 1;
@@ -231,11 +251,11 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
     if (!sent)
     {
         near_freed(program);
-        cli_gate_opened(&s_near.gate);
         mmgr_line_put(args->err_msg, !made    ? "the pipes of a program of the far host could not be made"
                                      : !whole ? "the start of a program of the far host passes its bound"
                                               : "the link to the far host takes no start now");
-        return 0;
+        own->result = 0;
+        return;
     }
     PlatformProgram *const out = args->program;
     memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
@@ -247,8 +267,14 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
     program->out_read = 0ULL;
     program->err_read = 0ULL;
     program->in_write = 0ULL;
-    cli_gate_opened(&s_near.gate);
-    return 1;
+    own->result = 1;
+}
+
+int cli_remote_program_started(const CliRemoteProgramsCfg *args)
+{
+    RemoteNearCall own = {args, NULL, 0};
+    cli_serial_run(&s_remote_owner, near_started_owned, &own);
+    return own.result;
 }
 
 // the program's own write ends closed, once the far host ended it and its pipes took every kept byte. The caller then
@@ -395,31 +421,34 @@ int cli_remote_programs_step(void)
     return worked;
 }
 
-// the near program of `program`, the gate shut, or NULL with the gate open where none is
+// the near program of `program`, or NULL where none is. The owner alone calls this
 static RemoteNearProgram *near_of(const PlatformProgram *program)
 {
-    cli_gate_shut(&s_near.gate);
     // a key of a remote program, below 2^31
-    RemoteNearProgram *const found = near_found((unsigned int)(program->id & 0x7FFFFFFFULL));
-    if (found == NULL)
+    return near_found((unsigned int)(program->id & 0x7FFFFFFFULL));
+}
+
+// whether the program ended, its code into the call, on the thread of the owner
+static void near_polled_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    RemoteNearCall *const own = (RemoteNearCall *)context;
+    RemoteNearProgram *const program = near_of(own->args->program_read);
+    if (program == NULL)
     {
-        cli_gate_opened(&s_near.gate);
+        *own->args->code = -1LL;
+        own->result = 1;
+        return;
     }
-    return found;
+    own->result = program->ended && program->writes_closed;
+    *own->args->code = program->code;
 }
 
 int cli_remote_program_polled(const CliRemoteProgramsCfg *args)
 {
-    RemoteNearProgram *const program = near_of(args->program_read);
-    if (program == NULL)
-    {
-        *args->code = -1LL;
-        return 1;
-    }
-    const int ended = program->ended && program->writes_closed;
-    *args->code = program->code;
-    cli_gate_opened(&s_near.gate);
-    return ended;
+    RemoteNearCall own = {args, NULL, 0};
+    cli_serial_run(&s_remote_owner, near_polled_owned, &own);
+    return own.result;
 }
 
 long long cli_remote_program_waited(const CliRemoteProgramsCfg *args)
@@ -433,35 +462,44 @@ long long cli_remote_program_waited(const CliRemoteProgramsCfg *args)
     return code;
 }
 
-void cli_remote_program_signalled(const CliRemoteProgramsCfg *args)
+// the signal of the call sent to the far host, on the thread of the owner
+static void near_signalled_owned(void *context)
 {
-    RemoteNearProgram *const program = near_of(args->program_read);
-    if (program == NULL)
-    {
-        return;
-    }
+    // Explicit cast reads the context as the call that the caller gave
+    const RemoteNearCall *const own = (const RemoteNearCall *)context;
+    RemoteNearProgram *const program = near_of(own->args->program_read);
     // a signal of the protocol, below 256
-    const unsigned char signal = (unsigned char)args->signal;
-    if (!program->ended && (s_near.link != NULL))
+    const unsigned char signal = (unsigned char)own->args->signal;
+    if ((program != NULL) && !program->ended && (s_near.link != NULL))
     {
         (void)message_sent(s_near.link, PROGRAMS_SIGNAL, program->key, &signal, 1ULL);
     }
-    cli_gate_opened(&s_near.gate);
+}
+
+void cli_remote_program_signalled(const CliRemoteProgramsCfg *args)
+{
+    RemoteNearCall own = {args, NULL, 0};
+    cli_serial_run(&s_remote_owner, near_signalled_owned, &own);
+}
+
+// the size of the call's terminal sent to the far host, on the thread of the owner: 1 into the call where it went
+static void near_sized_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    RemoteNearCall *const own = (RemoteNearCall *)context;
+    RemoteNearProgram *const program = near_of(own->args->program_read);
+    unsigned char sizes[4];
+    remote_number_put(sizes, own->args->cols, 2u);
+    remote_number_put(&sizes[2], own->args->rows, 2u);
+    own->result = (program != NULL) && (s_near.link != NULL) &&
+                  message_sent(s_near.link, PROGRAMS_SIZE, program->key, sizes, 4ULL);
 }
 
 int cli_remote_program_sized(const CliRemoteProgramsCfg *args)
 {
-    RemoteNearProgram *const program = near_of(args->program_read);
-    if (program == NULL)
-    {
-        return 0;
-    }
-    unsigned char sizes[4];
-    remote_number_put(sizes, args->cols, 2u);
-    remote_number_put(&sizes[2], args->rows, 2u);
-    const int sent = (s_near.link != NULL) && message_sent(s_near.link, PROGRAMS_SIZE, program->key, sizes, 4ULL);
-    cli_gate_opened(&s_near.gate);
-    return sent;
+    RemoteNearCall own = {args, NULL, 0};
+    cli_serial_run(&s_remote_owner, near_sized_owned, &own);
+    return own.result;
 }
 
 void cli_remote_program_input_closed(const CliRemoteProgramsCfg *args)
@@ -475,6 +513,23 @@ void cli_remote_program_input_closed(const CliRemoteProgramsCfg *args)
     }
 }
 
+// the close of the program sent to the far host and its near record given back, on the thread of the owner
+static void near_closed_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    const RemoteNearCall *const own = (const RemoteNearCall *)context;
+    RemoteNearProgram *const program = near_of(own->program);
+    if (program == NULL)
+    {
+        return;
+    }
+    if (s_near.link != NULL)
+    {
+        (void)message_sent(s_near.link, PROGRAMS_CLOSE, program->key, NULL, 0ULL);
+    }
+    near_freed(program);
+}
+
 void cli_remote_program_closed(const CliRemoteProgramsCfg *args)
 {
     PlatformProgram *const out = args->program;
@@ -486,16 +541,8 @@ void cli_remote_program_closed(const CliRemoteProgramsCfg *args)
             platform_pipe_closed(ends[at]);
         }
     }
-    RemoteNearProgram *const program = near_of(out);
-    if (program != NULL)
-    {
-        if (s_near.link != NULL)
-        {
-            (void)message_sent(s_near.link, PROGRAMS_CLOSE, program->key, NULL, 0ULL);
-        }
-        near_freed(program);
-        cli_gate_opened(&s_near.gate);
-    }
+    RemoteNearCall own = {args, out, 0};
+    cli_serial_run(&s_remote_owner, near_closed_owned, &own);
     memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
 }
 

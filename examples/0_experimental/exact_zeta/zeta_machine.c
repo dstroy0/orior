@@ -246,7 +246,7 @@ static embed_i64 root_ceiling(ZetaRational value, int k)
 {
     const double start = arith_pow(rational_to_double(&value), 1.0 / (double)k);
     // The roots in these bounds are below 2^53, where a double holds an integer.
-    embed_i64 r = (embed_i64)nearbyint(start) - 2;
+    embed_i64 r = (embed_i64)arith_round_even(start) - 2;
     r = (r > 0) ? r : 0;
     while (qlt(qpow(qn(r, 1), k), value))
     {

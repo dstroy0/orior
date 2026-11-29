@@ -131,7 +131,7 @@ static void posted(HWND window, const WPARAM *modifiers, unsigned int count, WPA
     }
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
@@ -334,7 +334,7 @@ int program_main(int word_count, char **words)
     return cli_on_check();
 }
 #else
-int program_main(int count, char **arguments)
+int main(int count, char **arguments)
 {
     (void)count;
     (void)arguments;

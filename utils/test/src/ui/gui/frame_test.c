@@ -25,7 +25,7 @@ static int same(GuiRect rect, int x, int y, int width, int height)
     return (rect.x == x) && (rect.y == y) && (rect.width == width) && (rect.height == height);
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

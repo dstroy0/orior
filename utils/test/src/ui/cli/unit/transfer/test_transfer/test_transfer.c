@@ -4,7 +4,6 @@
 // is refused, a region shared on Windows reads and cannot be written, and a region on Linux is sealed against every
 // change
 #if !defined(_WIN32)
-#define _POSIX_C_SOURCE 200809L
 #endif
 #include "embed_types.h"
 #include "ui/cli/src/comms/transfer.h"
@@ -13,7 +12,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include <unistd.h>
+#include "../../../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 #define REGION_BYTES (CLI_TRANSFER_SMALL * 3u + 7u)
@@ -43,7 +42,7 @@ static int region_opened(unsigned long long length)
 #else
     // the region's descriptor is stored in its section, an int's worth
     return EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = &s_opened,
-                      .handle = (unsigned long long)dup((int)s_region.section), .length = length,
+                      .handle = (unsigned long long)kernel_dup((int)s_region.section), .length = length,
                       .err_msg = &s_err_msg);
 #endif
 }
@@ -127,7 +126,7 @@ void test_linux_a_sealed_region_cannot_shrink(void)
 {
 #if defined(__linux__)
     // the region's descriptor is stored in its section, an int's worth
-    TEST_ASSERT_NOT_EQUAL(0, ftruncate((int)s_region.section, 10));
+    TEST_ASSERT_NOT_EQUAL(0, kernel_ftruncate((int)s_region.section, 10));
 #else
     TEST_IGNORE_MESSAGE("a Linux memfd seal");
 #endif
@@ -137,7 +136,7 @@ void test_linux_a_sealed_region_cannot_grow(void)
 {
 #if defined(__linux__)
     // the region's descriptor is stored in its section, an int's worth
-    TEST_ASSERT_NOT_EQUAL(0, ftruncate((int)s_region.section, (off_t)REGION_BYTES + 4096));
+    TEST_ASSERT_NOT_EQUAL(0, kernel_ftruncate((int)s_region.section, (kernel_offset)REGION_BYTES + 4096));
 #else
     TEST_IGNORE_MESSAGE("a Linux memfd seal");
 #endif
@@ -147,7 +146,7 @@ void test_linux_a_sealed_region_cannot_be_written(void)
 {
 #if defined(__linux__)
     // the region's descriptor is stored in its section, an int's worth
-    TEST_ASSERT_EQUAL_INT(-1, (int)pwrite((int)s_region.section, s_bytes, 1u, 0));
+    TEST_ASSERT_EQUAL_INT(-1, (int)kernel_pwrite((int)s_region.section, s_bytes, 1u, 0));
 #else
     TEST_IGNORE_MESSAGE("a Linux memfd seal");
 #endif

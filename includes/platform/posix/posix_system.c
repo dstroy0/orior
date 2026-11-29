@@ -4,41 +4,31 @@
 // /dev/urandom, the folder TMPDIR or XDG_RUNTIME_DIR names, else one of the reader's own, and the tables that their
 // facts share; an event a started process inherits is Windows' alone. When the machine started, the reader's log in,
 // the folders of the fonts and the facts are the system's (linux/linux_system.c, macos/macos_system.c)
-#if !defined(_WIN32)
-// O_CLOEXEC is POSIX and MAP_ANONYMOUS is the C library's own, both outside strict C11
-#define _GNU_SOURCE
-#define _DARWIN_C_SOURCE
-#endif
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../ui/cli/src/text/text.h"
 #include "posix_systems.h"
 
 #if !defined(_WIN32)
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <time.h>
-#include <unistd.h>
+#include "posix_kernel.h"
 
 void cli_clock_civil(const CliClockCivilCtx *args)
 {
     CliCivil *const civil = args->civil_out;
     *civil = (CliCivil){1970u, 1u, 1u, 0u, 0u};
     // a reading before 1970 counts as 1970; the system's time counts the seconds from 1970 as the reading does
-    const time_t since = (time_t)((args->seconds > 0LL) ? args->seconds : 0LL);
-    struct tm local;
-    if (localtime_r(&since, &local) == NULL)
+    const kernel_time since = (kernel_time)((args->seconds > 0LL) ? args->seconds : 0LL);
+    // the year, the month, the day, the hour, the minute and the second of the zone of the system
+    unsigned int local[6];
+    if (kernel_local_time(since, local) != 0)
     {
         return;
     }
-    // the calendar's fields are not negative: the year counts from 1900 and the month from 0
-    *civil = (CliCivil){(unsigned int)(local.tm_year + 1900), (unsigned int)(local.tm_mon + 1),
-                        (unsigned int)local.tm_mday, (unsigned int)local.tm_hour, (unsigned int)local.tm_min};
+    *civil = (CliCivil){local[0], local[1], local[2], local[3], local[4]};
 }
 
 int cli_random_bytes(const CliSizeBytesCtx *args)
 {
-    const int source = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    const int source = kernel_open("/dev/urandom", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (source < 0)
     {
         return 0;
@@ -47,15 +37,15 @@ int cli_random_bytes(const CliSizeBytesCtx *args)
     unsigned long long supplied = 0ULL;
     while (supplied < args->size)
     {
-        const ssize_t read_now = read(source, into + supplied, (embed_word)(args->size - supplied));
+        const kernel_ssize read_now = kernel_read(source, into + supplied, (embed_word)(args->size - supplied));
         if (read_now <= 0)
         {
-            close(source);
+            kernel_close(source);
             return 0;
         }
         supplied += (unsigned long long)read_now;
     }
-    close(source);
+    kernel_close(source);
     return 1;
 }
 
@@ -83,7 +73,7 @@ void cli_temp_folder(const CliFolderCtx *args)
         mmgr_line_put(&line, "/temp");
         if ((mmgr_line_finish(&line) == 0ULL) ||
             !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->folder_out) ||
-            (chmod(args->folder_out, 0700) != 0))
+            (kernel_chmod(args->folder_out, 0700) != 0))
         {
             args->folder_out[0] = '.';
             args->folder_out[1] = '\0';
@@ -115,12 +105,13 @@ void cli_event_close(const CliEventCtx *args)
 int cli_private_folder_init(const CliWordsErrMsgCtx *args)
 {
     return EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->folder) &&
-           (chmod(args->folder, 0700) == 0);
+           (kernel_chmod(args->folder, 0700) == 0);
 }
 
 int cli_private_file_write(const CliPathBytesCtx *args)
 {
-    const int file = open(args->path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    const int file =
+        kernel_open(args->path, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC | KERNEL_O_CLOEXEC, 0600);
     if (file < 0)
     {
         return 0;
@@ -129,14 +120,14 @@ int cli_private_file_write(const CliPathBytesCtx *args)
     unsigned long long written = 0ULL;
     while (written < args->size)
     {
-        const ssize_t wrote = write(file, from + written, (embed_word)(args->size - written));
+        const kernel_ssize wrote = kernel_write(file, from + written, (embed_word)(args->size - written));
         if (wrote <= 0)
         {
             break;
         }
         written += (unsigned long long)wrote;
     }
-    return (close(file) == 0) && (written == args->size);
+    return (kernel_close(file) == 0) && (written == args->size);
 }
 
 // the ending that a name on the PATH answers to, none

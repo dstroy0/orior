@@ -8,8 +8,6 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-#include <signal.h>
-#include <stdlib.h>
 
 // The pool. Its bytes come from the system at the process stage, outside the image of the program, and the record of
 // the cellblock lies over them. Minimum security: a release leaves the bytes of a cell as they are

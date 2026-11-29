@@ -5,19 +5,12 @@
 // signal of the request it names
 #if defined(__linux__)
 // sockets, poll and getuid are POSIX, outside strict C11
-#define _GNU_SOURCE
 #endif
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../../ui/cli/src/text/text.h"
 
 #if defined(__linux__)
-#include <errno.h>
-#include <fcntl.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-#include <sys/un.h>
-#include <unistd.h>
+#include "../posix_kernel.h"
 
 // A message that the call writes: its bytes, how many, and whether every one fit
 typedef struct
@@ -100,8 +93,8 @@ EMBED_INLINE int dbus_send(const PosixPickerCtx *args)
     const unsigned char *at = (const unsigned char *)args->bytes_bytess;
     while (size > 0ULL)
     {
-        const ssize_t wrote = write(args->socket, at, (embed_word)size);
-        if ((wrote < 0) && (errno == EINTR))
+        const kernel_ssize wrote = kernel_write(args->socket, at, (embed_word)size);
+        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
@@ -124,8 +117,8 @@ EMBED_INLINE int dbus_receive(const PosixPickerCtx *args)
     unsigned char *at = (unsigned char *)args->bytes_bytess_other;
     while (size > 0ULL)
     {
-        const ssize_t got = read(args->socket, at, (embed_word)size);
-        if ((got < 0) && (errno == EINTR))
+        const kernel_ssize got = kernel_read(args->socket, at, (embed_word)size);
+        if ((got < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
@@ -551,31 +544,31 @@ static int dbus_connect(void)
         mmgr_line_put(&named, "/bus");
     }
     const unsigned long long length = mmgr_line_finish(&named);
-    struct sockaddr_un socket_address;
+    KernelAddressLocal socket_address;
     memor.set(&(MemoriaCfg){.dst = &socket_address, .val = 0, .bytes = sizeof(socket_address)});
-    socket_address.sun_family = AF_UNIX;
+    socket_address.sun_family = KERNEL_AF_UNIX;
     const unsigned long long offset = abstract ? 1ULL : 0ULL;
     if ((length == 0ULL) || (length + offset >= sizeof(socket_address.sun_path)))
     {
         return -1;
     }
     memor.cpy(&(MemoriaCfg){.dst = socket_address.sun_path + offset, .src = path, .bytes = length});
-    const int bus = socket(AF_UNIX, SOCK_STREAM, 0);
-    // an address's length is far below what a socklen_t counts
-    const socklen_t size = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + offset + length);
-    if ((bus < 0) || (connect(bus, (const struct sockaddr *)&socket_address, size) != 0))
+    const int bus = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
+    // an address's length is far below what a kernel_socklen counts
+    const kernel_socklen size = (kernel_socklen)(offsetof(KernelAddressLocal, sun_path) + offset + length);
+    if ((bus < 0) || (kernel_connect(bus, (const struct sockaddr *)&socket_address, size) != 0))
     {
         if (bus >= 0)
         {
-            close(bus);
+            kernel_close(bus);
         }
         return -1;
     }
-    (void)fcntl(bus, F_SETFD, FD_CLOEXEC);
+    (void)kernel_fcntl(bus, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
     // the reader's id, its decimal digits each written as two hexadecimal ones, as EXTERNAL authentication names it
     char id[24];
     VerbaLinea id_line = {id, sizeof(id), 0ULL};
-    mmgr_line_decimal(&id_line, getuid(), 1u);
+    mmgr_line_decimal(&id_line, kernel_getuid(), 1u);
     (void)mmgr_line_finish(&id_line);
     char line[128];
     VerbaLinea auth = {line, sizeof(line), 0ULL};
@@ -601,7 +594,7 @@ static int dbus_connect(void)
                  EMBED_CALL(dbus_send, PosixPickerCtx, .socket = bus, .bytes_bytess = "BEGIN\r\n", .size = 7ULL);
     if (!authorized)
     {
-        close(bus);
+        kernel_close(bus);
         return -1;
     }
     return bus;
@@ -760,7 +753,7 @@ int cli_file_pick(const CliPathCapacityCtx *args)
     }
     if (bus >= 0)
     {
-        close(bus);
+        kernel_close(bus);
     }
     return chosen;
 }

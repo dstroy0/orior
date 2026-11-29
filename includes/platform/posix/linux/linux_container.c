@@ -5,7 +5,6 @@
 // pkexec
 #if defined(__linux__)
 // O_CLOEXEC and readlink are POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
 #endif
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../ui/cli/src/comms/container.h"
@@ -15,8 +14,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 #if defined(__linux__)
-#include <fcntl.h>
-#include <unistd.h>
+#include "../posix_kernel.h"
 
 // what the walk over /proc records: the processes found, their count and capacity
 typedef struct
@@ -91,7 +89,7 @@ int cli_program_own(const CliPathCapacityCtx *args)
 {
     // readlink ends nothing with a 0, and the capacity's last byte stays the 0 written here
     memor.set(&(MemoriaCfg){.dst = args->path_out, .val = 0, .bytes = args->capacity_bytes});
-    return readlink("/proc/self/exe", args->path_out, args->capacity_bytes - 1u) > 0;
+    return kernel_readlink("/proc/self/exe", args->path_out, args->capacity_bytes - 1u) > 0;
 }
 
 // the max bytes of the words that this program started with, read where its main gives none
@@ -101,12 +99,12 @@ unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
 {
     unsigned int reserved = 0u;
     static char s_text[CLI_ARGUMENTS_TEXT];
-    const int file = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+    const int file = kernel_open("/proc/self/cmdline", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     unsigned long long used = 0ULL;
     while ((file >= 0) && (used + 1ULL < sizeof(s_text)))
     {
         const unsigned long long capacity = sizeof(s_text) - 1u - used;
-        const ssize_t count = read(file, s_text + used, (embed_word)capacity);
+        const kernel_ssize count = kernel_read(file, s_text + used, (embed_word)capacity);
         // a count that is positive fits an unsigned long long
         if ((count <= 0) || ((unsigned long long)count > capacity))
         {
@@ -116,7 +114,7 @@ unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
     }
     if (file >= 0)
     {
-        close(file);
+        kernel_close(file);
     }
     s_text[used] = '\0';
     // the program's own name first, passed over

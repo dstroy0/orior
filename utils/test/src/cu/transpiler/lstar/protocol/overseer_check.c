@@ -37,7 +37,6 @@
 // critical hand returns once the writer has it on disk
 #if !defined(_WIN32)
 // setenv and unsetenv are POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
 #endif
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"

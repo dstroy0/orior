@@ -29,79 +29,16 @@ _Alignas(8) static const
     char s_daemon_history_unsaved[] = "  tessera daemon: the history could not be sealed and saved in ";
 
 TesseraDaemon g_daemon;
-#if (defined(_WIN32))
-static SRWLOCK s_daemon_lock = SRWLOCK_INIT;
-CONDITION_VARIABLE g_daemon_changed = CONDITION_VARIABLE_INIT;
-#endif
-#if !(defined(_WIN32))
-static pthread_mutex_t s_daemon_lock = PTHREAD_MUTEX_INITIALIZER;
-pthread_cond_t g_daemon_changed;
-#endif
-
-void daemon_lock(void)
-{
-#if defined(_WIN32)
-    AcquireSRWLockExclusive(&s_daemon_lock);
-#else
-    pthread_mutex_lock(&s_daemon_lock);
-#endif
-}
-
-void daemon_unlock(void)
-{
-#if defined(_WIN32)
-    ReleaseSRWLockExclusive(&s_daemon_lock);
-#else
-    pthread_mutex_unlock(&s_daemon_lock);
-#endif
-}
-
-void daemon_signal_changed(void)
-{
-#if defined(_WIN32)
-    WakeAllConditionVariable(&g_daemon_changed);
-#else
-    pthread_cond_broadcast(&g_daemon_changed);
-#endif
-}
 
 unsigned long long daemon_now(void)
 {
-    // the platform's monotonic clock, which the timed wait of the daemon counts on too (daemon_wait_until)
+    // the platform's monotonic clock, which the sleep of the daemon's thread counts on too
     return platform_clock_ns() / 1000ULL;
 }
 
 unsigned long long daemon_wall(void)
 {
     return platform_epoch_microseconds();
-}
-
-void daemon_wait_until(unsigned long long when)
-{
-#if defined(_WIN32)
-    DWORD milliseconds = INFINITE;
-    if (when != TESSERA_DAEMON_FOREVER)
-    {
-        const unsigned long long now = daemon_now();
-        const unsigned long long remaining = (when > now) ? (when - now) : 0ULL;
-        const unsigned long long wait_milliseconds = (remaining + 999ULL) / 1000ULL;
-        // a wait below INFINITE fits a DWORD
-        milliseconds = (wait_milliseconds < (unsigned long long)INFINITE) ? (DWORD)wait_milliseconds : (INFINITE - 1u);
-    }
-    SleepConditionVariableSRW(&g_daemon_changed, &s_daemon_lock, milliseconds, 0u);
-#else
-    if (when == TESSERA_DAEMON_FOREVER)
-    {
-        pthread_cond_wait(&g_daemon_changed, &s_daemon_lock);
-        return;
-    }
-    struct timespec until;
-    // a monotonic time in seconds fits a time_t
-    until.tv_sec = (time_t)(when / TESSERA_DAEMON_MILLION);
-    // a remainder below a million microseconds is below a billion nanoseconds
-    until.tv_nsec = (long)((when % TESSERA_DAEMON_MILLION) * 1000ULL);
-    pthread_cond_timedwait(&g_daemon_changed, &s_daemon_lock, &until);
-#endif
 }
 
 int daemon_state_file(const char *name, char *path)

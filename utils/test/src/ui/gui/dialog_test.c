@@ -13,7 +13,7 @@ static unsigned int brightness(GuiColor color)
     return GUI_RED_OF(color) + GUI_GREEN_OF(color) + GUI_BLUE_OF(color);
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

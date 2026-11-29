@@ -11,8 +11,7 @@
 #define NOMINMAX
 #include <windows.h>
 #else
-#include <sys/wait.h>
-#include <unistd.h>
+#include "../../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 #define MEASURE_TEST_BYTES (256ull << 20u)
@@ -23,7 +22,7 @@ static unsigned long long measure_test_self(void)
     return GetCurrentProcessId();
 #else
     // a pid is positive, which fits in an unsigned long long
-    return (unsigned long long)getpid();
+    return (unsigned long long)kernel_getpid();
 #endif
 }
 
@@ -57,21 +56,21 @@ static int measure_test_child_ends(unsigned long long *failed)
         *failed += 1ull;
         return 1;
     }
-    const pid_t child = fork();
+    const kernel_pid child = kernel_fork();
     if (child == 0)
     {
         char wait_byte = 0;
-        close(ready[1]);
-        const ssize_t read_bytes = read(ready[0], &wait_byte, 1u);
-        _exit((read_bytes >= 0) ? 0 : 1);
+        kernel_close(ready[1]);
+        const kernel_ssize read_bytes = kernel_read(ready[0], &wait_byte, 1u);
+        kernel_exit((read_bytes >= 0) ? 0 : 1);
     }
-    close(ready[0]);
+    kernel_close(ready[0]);
     // a pid is positive, which fits in an unsigned long long
     TesseraProcess *const process = tessera_process_open((unsigned long long)child);
     const int lived = (process != NULL) && tessera_process_lives(process);
-    close(ready[1]);
+    kernel_close(ready[1]);
     int status = 0;
-    waitpid(child, &status, 0);
+    kernel_waitpid(child, &status, 0);
     const int ended = (process != NULL) && !tessera_process_lives(process);
     tessera_process_release(process);
 #endif

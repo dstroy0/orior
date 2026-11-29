@@ -34,13 +34,9 @@
 #include <arm_sve.h>
 
 #if defined(__linux__)
-#include <sys/auxv.h>
+#include "../../platform/posix/posix_kernel.h"
 /** @brief Set where this translation unit can query the kernel about SVE. */
 #define ORIOR_SVE_CAN_DETECT 1
-#ifndef HWCAP_SVE
-/** @brief The SVE bit in AT_HWCAP, defined here where the running headers predate it. */
-#define HWCAP_SVE (1 << 22)
-#endif
 #else
 #define ORIOR_SVE_CAN_DETECT 0
 #endif
@@ -53,7 +49,7 @@
 static int sve_present(void)
 {
 #if ORIOR_SVE_CAN_DETECT
-    return ((getauxval(AT_HWCAP) & (unsigned long)HWCAP_SVE) != 0UL) ? 1 : 0;
+    return ((kernel_hardware_caps() & KERNEL_HARDWARE_SVE) != 0UL) ? 1 : 0;
 #else
     return 0;
 #endif

@@ -86,7 +86,7 @@ static void merge_report_flush(void)
     s_report_at = 0u;
 }
 
-int program_main(int count, char **word)
+int main(int count, char **word)
 {
     if (count < 4)
     {

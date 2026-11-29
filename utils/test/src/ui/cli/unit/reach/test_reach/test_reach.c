@@ -9,7 +9,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #if !defined(_WIN32)
-#include <sys/stat.h>
+#include "../../../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 static const char *const s_on[1] = {"on"};
@@ -171,10 +171,10 @@ void test_posix_the_stored_file_is_readable_only_by_its_owner(void)
     TEST_IGNORE_MESSAGE("POSIX file modes");
 #else
     char path[CLI_PATH_MAX_LEN];
-    struct stat file;
+    KernelFacts file;
     (void)EMBED_CALL(cli_reach.store_in, CliReachCfg, .home = s_home, .process = 3u, .root = NULL, .address = "a", .key = "k", .err_msg = &s_err_msg);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_home, .relative = "windows/3.window", .joined = path);
-    TEST_ASSERT_EQUAL_INT(0, stat(path, &file));
+    TEST_ASSERT_EQUAL_INT(0, kernel_stat(path, &file));
     TEST_ASSERT_EQUAL_UINT(0600u, file.st_mode & 0777u);
 #endif
 }
@@ -185,10 +185,10 @@ void test_posix_the_stored_folder_is_readable_only_by_its_owner(void)
     TEST_IGNORE_MESSAGE("POSIX file modes");
 #else
     char path[CLI_PATH_MAX_LEN];
-    struct stat folder;
+    KernelFacts folder;
     (void)EMBED_CALL(cli_reach.store_in, CliReachCfg, .home = s_home, .process = 3u, .root = NULL, .address = "a", .key = "k", .err_msg = &s_err_msg);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_home, .relative = "windows", .joined = path);
-    TEST_ASSERT_EQUAL_INT(0, stat(path, &folder));
+    TEST_ASSERT_EQUAL_INT(0, kernel_stat(path, &folder));
     TEST_ASSERT_EQUAL_UINT(0700u, folder.st_mode & 0777u);
 #endif
 }

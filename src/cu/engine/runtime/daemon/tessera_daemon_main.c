@@ -122,13 +122,9 @@ int program_main(int count, char **arguments)
         return 0;
     }
 #else
-    pthread_condattr_t attributes;
-    pthread_condattr_init(&attributes);
-    pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
-    pthread_cond_init(&g_daemon_changed, &attributes);
     char lock_path[ENGINE_PATH_CAPACITY];
-    const int lock = daemon_state_file(s_daemon_lock_file, lock_path) ? open(lock_path, O_RDWR | O_CREAT, 0600) : -1;
-    if ((lock < 0) || (flock(lock, LOCK_EX | LOCK_NB) != 0))
+    const int lock = daemon_state_file(s_daemon_lock_file, lock_path) ? kernel_open(lock_path, KERNEL_O_RDWR | KERNEL_O_CREAT, 0600) : -1;
+    if ((lock < 0) || (kernel_flock(lock, KERNEL_LOCK_EX | KERNEL_LOCK_NB) != 0))
     {
         return 0;
     }
@@ -136,9 +132,9 @@ int program_main(int count, char **arguments)
     int listening = 3;
     if (!g_daemon.socket_activated)
     {
-        struct sockaddr_un address;
+        KernelAddressLocal address;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = sizeof(address), .val = 0);
-        address.sun_family = AF_UNIX;
+        address.sun_family = KERNEL_AF_UNIX;
         if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = g_daemon.endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
             sizeof(address.sun_path))
         {
@@ -157,11 +153,11 @@ int program_main(int count, char **arguments)
                                        .cap = PLATFORM_TEXT_TO_TERMINATOR) +
                             1u);
         // a daemon that answers at the system's socket, or systemd's socket, may occupy the path
-        const int probe = socket(AF_UNIX, SOCK_STREAM, 0);
-        const int answered = (probe >= 0) && (connect(probe, (const struct sockaddr *)&address, sizeof(address)) == 0);
+        const int probe = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
+        const int answered = (probe >= 0) && (kernel_connect(probe, (const void *)&address, sizeof(address)) == 0);
         if (probe >= 0)
         {
-            close(probe);
+            kernel_close(probe);
         }
         if (answered)
         {
@@ -175,11 +171,11 @@ int program_main(int count, char **arguments)
             }
             return 1;
         }
-        unlink(g_daemon.endpoint);
-        listening = socket(AF_UNIX, SOCK_STREAM, 0);
-        struct stat endpoint;
-        if ((listening < 0) || (bind(listening, (const struct sockaddr *)&address, sizeof(address)) != 0) ||
-            (listen(listening, SOMAXCONN) != 0) || (stat(g_daemon.endpoint, &endpoint) != 0))
+        kernel_unlink(g_daemon.endpoint);
+        listening = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
+        KernelFacts endpoint;
+        if ((listening < 0) || (kernel_bind(listening, (const void *)&address, sizeof(address)) != 0) ||
+            (kernel_listen(listening, KERNEL_SOMAXCONN) != 0) || (kernel_stat(g_daemon.endpoint, &endpoint) != 0))
         {
             {
                 EngineNote engine_note;
@@ -208,12 +204,12 @@ int program_main(int count, char **arguments)
     daemon_devices_read();
     g_daemon.living = 1;
 #if defined(_WIN32)
-    const HANDLE timer = CreateThread(NULL, 0u, daemon_timer, NULL, 0u, NULL);
-    if (timer == NULL)
+    // the daemon's thread lasts as long as the process, and no call joins it
+    static PlatformWorker s_daemon_thread;
+    if (!platform_worker_started(&s_daemon_thread, daemon_thread_run, NULL))
     {
         return 1;
     }
-    CloseHandle(timer);
     for (;;)
     {
         OVERLAPPED connecting;
@@ -259,36 +255,36 @@ int program_main(int count, char **arguments)
         }
     }
 #else
-    pthread_t timer;
-    if (pthread_create(&timer, NULL, daemon_timer, NULL) != 0)
+    // the daemon's thread lasts as long as the process, and no call joins it
+    static PlatformWorker s_daemon_thread;
+    if (!platform_worker_started(&s_daemon_thread, daemon_thread_run, NULL))
     {
         return 1;
     }
-    pthread_detach(timer);
     for (;;)
     {
-        const int accepted = accept(listening, NULL, NULL);
+        const int accepted = kernel_accept(listening, NULL, NULL);
         if (accepted < 0)
         {
             continue;
         }
-        struct ucred credentials;
-        socklen_t length = sizeof(credentials);
+        KernelCredentials credentials;
+        kernel_socklen length = sizeof(credentials);
         TesseraPeer *const peer =
             (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer), platform_place_g_program_owner, 0);
         const int named = (peer != NULL) &&
-                          (getsockopt(accepted, SOL_SOCKET, SO_PEERCRED, &credentials, &length) == 0) &&
-                          (pipe(peer->wake) == 0);
+                          (kernel_getsockopt(accepted, KERNEL_SOL_SOCKET, KERNEL_SO_PEERCRED, &credentials, &length) == 0) &&
+                          (kernel_pipe2(peer->wake, 0) == 0);
         if (named)
         {
             peer->socket_descriptor = accepted;
-            fcntl(peer->wake[0], F_SETFL, O_NONBLOCK);
-            fcntl(peer->wake[1], F_SETFL, O_NONBLOCK);
+            kernel_fcntl(peer->wake[0], KERNEL_F_SETFL, KERNEL_O_NONBLOCK);
+            kernel_fcntl(peer->wake[1], KERNEL_F_SETFL, KERNEL_O_NONBLOCK);
         }
         // a peer's pid is positive, which fits in an unsigned long long
         if (!named || !daemon_peer_start(peer, (unsigned long long)credentials.pid))
         {
-            close(accepted);
+            kernel_close(accepted);
             platform_cell_released(peer, platform_place_g_program_owner);
         }
     }

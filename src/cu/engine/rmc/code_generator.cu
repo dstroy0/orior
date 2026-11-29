@@ -462,47 +462,76 @@ void CodeGenerator::operator delete(void *cell)
 // the most code generators a process retains, one a ruleset file
 #define CODE_GENERATORS_MAX 64u
 
-// the code generators a process retains, each where its maker put it, and the lock the makers take in turn
-static CodeGenerator *s_code_generators[CODE_GENERATORS_MAX];
+// The code generators that a process retains, one a ruleset file, each in a place of its own. A maker fills the first
+// empty place with one compare-and-swap. A maker that loses the swap reads the place again. It takes the generator of
+// the winner where the ruleset file is the same, and gives its own back
+static embed_atomic_word s_code_generators[CODE_GENERATORS_MAX];
 
-static unsigned int s_code_generator_count;
+// the code generator of the place `at`, where it reads the ruleset file `file`, else NULL
+static CodeGenerator *code_generator_at(unsigned int at, const char *file)
+{
+    // Explicit cast reads the word of the place as the address of its generator
+    CodeGenerator *const generator = (CodeGenerator *)(uintptr_t)EMBED_CALL(
+        embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_code_generators[at]);
+    const RulesetSchema *const schema = (generator != NULL) ? generator->schema() : NULL;
+    return ((schema != NULL) && (code_generator_text_order(schema->file, file, PLATFORM_TEXT_TO_TERMINATOR) == 0))
+               ? generator
+               : NULL;
+}
 
-static embed_atomic_u32 s_code_generators_lock = EMBED_ATOMIC_INIT(0u);
+// a code generator that lost its place to a generator of the same file, given back to the pool
+static void code_generator_given(CodeGenerator *generator)
+{
+    generator->~CodeGenerator();
+    platform_cell_released(generator, platform_place_g_program_owner);
+}
 
 CodeGenerator &code_generator(const char *file)
 {
-    const EmbedAtomicU32ExchangeCfg take = {&s_code_generators_lock, 1u};
-    while (embed_atomic_u32_exchange(&take) != 0u)
+    CodeGenerator *made = NULL;
+    unsigned int at = 0u;
+    while (at < CODE_GENERATORS_MAX)
     {
-    }
-    CodeGenerator *generator = NULL;
-    for (unsigned int at = 0u; (generator == NULL) && (at < s_code_generator_count); at += 1u)
-    {
-        const RulesetSchema *const schema = s_code_generators[at]->schema();
-        generator =
-            ((schema != NULL) && (code_generator_text_order(schema->file, file, PLATFORM_TEXT_TO_TERMINATOR) == 0))
-                ? s_code_generators[at]
-                : NULL;
-    }
-    if (generator == NULL)
-    {
-        void *const cell = platform_cell_cleared(1ULL, sizeof(CodeGenerator), platform_place_g_program_owner, 0);
-        generator = (cell != NULL) ? new (cell) CodeGenerator(file) : NULL;
-        if ((generator != NULL) && (s_code_generator_count < CODE_GENERATORS_MAX))
+        CodeGenerator *const found = code_generator_at(at, file);
+        if (found != NULL)
         {
-            s_code_generators[s_code_generator_count] = generator;
-            s_code_generator_count += 1u;
+            if (made != NULL)
+            {
+                code_generator_given(made);
+            }
+            return *found;
         }
+        embed_atomic_word_value empty = 0u;
+        if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_code_generators[at]) != empty)
+        {
+            at += 1u;
+            continue;
+        }
+        if (made == NULL)
+        {
+            void *const cell = platform_cell_cleared(1ULL, sizeof(CodeGenerator), platform_place_g_program_owner, 0);
+            made = (cell != NULL) ? new (cell) CodeGenerator(file) : NULL;
+            if (made == NULL)
+            {
+                break;
+            }
+        }
+        // Explicit cast carries the address of the generator as the word of the place
+        if (EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_code_generators[at],
+                       .expected = &empty, .value = (embed_atomic_word_value)(uintptr_t)made))
+        {
+            return *made;
+        }
+        // another maker filled the place first, and the loop reads it again
     }
-    const EmbedAtomicU32StoreCfg give = {&s_code_generators_lock, 0u};
-    embed_atomic_u32_store(&give);
-    if (generator == NULL)
+    if (made != NULL)
     {
-        // a code generator of no ruleset reads none and writes no lane, where the pool cannot meet a code generator
-        static CodeGenerator s_refused("");
-        return s_refused;
+        // every place holds a generator of another file: this one serves its caller and stays out of the table
+        return *made;
     }
-    return *generator;
+    // a code generator of no ruleset reads none and writes no lane, where the pool cannot meet a code generator
+    static CodeGenerator s_refused("");
+    return s_refused;
 }
 
 // the memory writes that the text of the ruleset makes in one state, its line write_ports. SCHEDULE_UNBOUNDED stands

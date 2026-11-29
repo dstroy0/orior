@@ -105,13 +105,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#if defined(_WIN32)
-#include <direct.h>
-#define OUTPUT_TEST_MKDIR(path_) _mkdir(path_)
-#else
-#include <sys/stat.h>
-#define OUTPUT_TEST_MKDIR(path_) mkdir((path_), 0755)
-#endif
 
 #define OUTPUT_TEST_WORDS 1024u
 
@@ -189,12 +182,12 @@ static int output_test_path(char *path, size_t capacity, const char *set, const 
 static int output_test_directory(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
-    (void)OUTPUT_TEST_MKDIR(set);
+    (void)platform_folder_made(set);
     if (output_test_path(path, sizeof(path), set, sample) == 0)
     {
         return 0;
     }
-    (void)OUTPUT_TEST_MKDIR(path);
+    (void)platform_folder_made(path);
     return 1;
 }
 

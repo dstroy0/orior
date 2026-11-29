@@ -1,8 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tools.c: a tool built where its binary is absent, or a source or a header of a folder that it reads is newer. The
-// call compiles as many objects at once as the launch queue lets. It links the file definitions into every program that
-// names them
+// call compiles every object at once. It links the file definitions into every program that names them
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "tools_internal.h"
 

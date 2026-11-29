@@ -434,7 +434,6 @@ includes/compositor/compositor.h	7
 includes/coverage/coverage.c	5
 includes/coverage/coverage.h	2
 includes/exact_types/integers/exact_integer_hash.c	2
-includes/file_defs/file_defs.sh	1
 includes/file_defs/kernel_blob/forms_blob.h	1
 includes/file_defs/kernel_blob/kernel_blob.h	1
 includes/file_defs/kfile_lines/kfile_lines.h	1
@@ -519,7 +518,7 @@ includes/platform/posix/macos/macos_transfer.c	1
 includes/platform/posix/macos/macos_watch.c	1
 includes/platform/posix/macos/platform_macos.c	2
 includes/platform/posix/macos/platform_macos_programs.c	4
-includes/platform/posix/platform_posix_programs.c	8
+includes/platform/posix/platform_posix_programs.c	1
 includes/platform/posix/posix_clipboard.c	1
 includes/platform/posix/posix_connect.c	2
 includes/platform/posix/posix_container.c	1
@@ -527,7 +526,6 @@ includes/platform/posix/posix_descriptors.c	3
 includes/platform/posix/posix_executables.c	1
 includes/platform/posix/posix_interface.c	1
 includes/platform/posix/posix_keychain.c	1
-includes/platform/posix/posix_probe.c	1
 includes/platform/posix/posix_qry_run.c	2
 includes/platform/posix/posix_query.c	1
 includes/platform/posix/posix_registry.c	2
@@ -542,7 +540,6 @@ includes/platform/windows/windows_executables.c	1
 includes/platform/windows/windows_interface.c	4
 includes/platform/windows/windows_keychain.c	1
 includes/platform/windows/windows_picker.c	1
-includes/platform/windows/windows_probe.c	1
 includes/platform/windows/windows_processes.c	3
 includes/platform/windows/windows_qry_run.c	2
 includes/platform/windows/windows_query.c	1
@@ -708,7 +705,7 @@ ui/cli/src/code/symbols_internal.h	62
 ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog.h	41
 ui/cli/src/command_line/catalog_internal.h	1
-ui/cli/src/command_line/cli_internal.h	5
+ui/cli/src/command_line/cli_internal.h	3
 ui/cli/src/command_line/command_line_internal.h	26
 ui/cli/src/command_line/commands.c	30
 ui/cli/src/command_line/commands.h	34
@@ -739,7 +736,7 @@ ui/cli/src/debug/recording_serve.c	20
 ui/cli/src/deploy/deploy_internal.h	31
 ui/cli/src/editor/archive_internal.h	1
 ui/cli/src/editor/document.h	1
-ui/cli/src/editor/document_store.c	38
+ui/cli/src/editor/document_store.c	36
 ui/cli/src/editor/editorconfig_names.c	1
 ui/cli/src/editor/files_fuzzy.c	1
 ui/cli/src/editor/files_search_pane.c	1
@@ -757,8 +754,8 @@ ui/cli/src/machine/reach.h	5
 ui/cli/src/machine/trust.h	22
 ui/cli/src/notebooks/jupyter.h	23
 ui/cli/src/notebooks/jupyter_internal.h	28
-ui/cli/src/notebooks/notebook_cells.c	30
-ui/cli/src/notebooks/notebook_cells_internal.h	29
+ui/cli/src/notebooks/notebook_cells.c	26
+ui/cli/src/notebooks/notebook_cells_internal.h	27
 ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate_internal.h	1
 ui/cli/src/preview/preview_markdown.c	1
@@ -776,7 +773,6 @@ ui/cli/src/runs/job_runs_internal.h	2
 ui/cli/src/runs/qry.h	53
 ui/cli/src/runs/runner.c	2
 ui/cli/src/runs/runner_run.c	21
-ui/cli/src/scripts/scripts.c	2
 ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/servers_check_one.c	1
 ui/cli/src/servers/servers_check_room.c	2
@@ -1281,7 +1277,6 @@ utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_streams.cu	2
 utils/test/src/cu/transpiler/lstar/interface/interface_probe.c	4
 utils/test/src/cu/transpiler/lstar/interface/interface_test.c	10
 utils/test/src/cu/transpiler/lstar/interface/interface_test.sh	4
-utils/test/src/cu/transpiler/lstar/interface/launch_queue_check.c	2
 utils/test/src/cu/transpiler/lstar/parser/frame_relation_check.c	2
 utils/test/src/cu/transpiler/lstar/parser/standing_check.c	9
 utils/test/src/cu/transpiler/lstar/parser/turning_check.c	14

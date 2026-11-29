@@ -334,12 +334,13 @@ int program_main(int count, char **words)
     pool.addressed = addressed;
     const unsigned int processors = msq_processors();
     const unsigned int threads = (aside_count < processors) ? (unsigned int)aside_count : processors;
-    pthread_t *const started =
-        (pthread_t *)platform_cell_cleared((size_t)threads + 1u, sizeof(pthread_t), platform_place_g_program_owner, 0);
+    // Explicit cast reads the cleared cell as the workers of the readers
+    PlatformWorker *const started = (PlatformWorker *)platform_cell_cleared(
+        (size_t)threads + 1u, sizeof(PlatformWorker), platform_place_g_program_owner, 0);
     unsigned int readers = 0u;
     for (unsigned int thread = 0u; whole && (started != NULL) && (thread < threads); thread += 1u)
     {
-        if (pthread_create(&started[thread], NULL, msq_pool_worker, &pool) != 0)
+        if (!platform_worker_started(&started[thread], msq_pool_worker, &pool))
         {
             pool.why = "a reader thread could not be started";
             EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &pool.failed, 1);
@@ -349,7 +350,7 @@ int program_main(int count, char **words)
     }
     for (unsigned int thread = 0u; thread < readers; thread += 1u)
     {
-        pthread_join(started[thread], NULL);
+        platform_worker_joined(&started[thread]);
     }
     platform_cell_released(started, platform_place_g_program_owner);
     whole = whole && (started != NULL) && !EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &pool.failed);

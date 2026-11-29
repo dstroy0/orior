@@ -5573,7 +5573,6 @@ orior	utils/test/includes/file_defs/ksg/ksg_check.sh	4854	0e97757da08c3000dd5460
 orior	utils/test/src/cu/transpiler/lstar/interface/interface_probe.c	4575	036a8fe30609e1cd29da6d2e53e68028094181fadc79ed2dc7403ce19ca68b6a
 orior	utils/test/src/cu/transpiler/lstar/interface/interface_test.c	15096	63d620c24a037529ea3befaffe977b4f82924b31e0bba1994106159baa607c29
 orior	utils/test/src/cu/transpiler/lstar/interface/interface_test.sh	2791	8ab4d2437844358e6d30e870d65ff29cf91198caee40c572ded9c05071039662
-orior	utils/test/src/cu/transpiler/lstar/interface/launch_queue_check.c	5031	e7b228a965ed231f58f4b3b3cfd48a7f8a88f0d71b813542fa149e0122b37d3d
 orior	utils/test/src/cu/transpiler/lstar/parser/frame_relation_check.c	6410	540d31dcd2846d1bbec6b789db20cc34aa408c2ec07f5c95374c5e59d7f98fb3
 orior	utils/test/src/cu/transpiler/lstar/parser/located_check.c	7041	be0092205f0742b6d72329d8090337abdd5fd6e57fc10f29667fec19857fadd4
 orior	utils/test/src/cu/transpiler/lstar/parser/turning_check.c	9180	747ac810fe20cae4846029fd19db8689f72b9e95e4f3408732a7166a8ac91941

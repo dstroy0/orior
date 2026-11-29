@@ -108,9 +108,6 @@ void platform_process_exited(int code);
 // The array ends with NULL. A system whose entry gives the words answers NULL
 char **platform_arguments_read(int *count);
 
-// the initializers of C++ of the image, each run once, before program_main
-void platform_initializers_run(void);
-
 EMBED_END_DECLS
 
 #endif

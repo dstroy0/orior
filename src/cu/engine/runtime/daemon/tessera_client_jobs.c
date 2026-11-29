@@ -23,31 +23,29 @@ static int tessera_self_report(TesseraClient *client)
     return tessera_send(client, &frame);
 }
 
-static void *tessera_self_run(void *argument)
+static void tessera_self_run(void *argument)
 {
     TesseraClient *const client = (TesseraClient *)argument;
-    int stop = 0;
-    while (!stop)
+    for (;;)
     {
         tessera_self_report(client);
-        struct timespec until;
-        clock_gettime(CLOCK_REALTIME, &until);
-        const unsigned long long nanoseconds =
-            ((unsigned long long)until.tv_nsec) + (client->sweep_microseconds * 1000ULL);
-        // whole seconds of a sweep fit a time_t, and the remainder is below a billion nanoseconds
-        until.tv_sec += (time_t)(nanoseconds / 1000000000ULL);
-        // the remainder is below a billion, which a long represents
-        until.tv_nsec = (long)(nanoseconds % 1000000000ULL);
-        pthread_mutex_lock(&client->watch);
-        int waited = 0;
-        while (!client->stopping && (waited == 0))
+        const unsigned long long until = platform_clock_ns() + (client->sweep_microseconds * 1000ULL);
+        for (;;)
         {
-            waited = pthread_cond_timedwait(&client->woken, &client->watch, &until);
+            if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &client->stopping) != 0u)
+            {
+                return;
+            }
+            const unsigned long long now = platform_clock_ns();
+            if (now >= until)
+            {
+                break;
+            }
+            // Explicit cast carries a span below the sweep as the nanoseconds of the wait
+            (void)EMBED_CALL(embed_word_wait, EmbedWordWaitCfg, .word = &client->stopping, .old_value = 0u,
+                             .nanoseconds = (embed_word)(until - now));
         }
-        stop = client->stopping;
-        pthread_mutex_unlock(&client->watch);
     }
-    return NULL;
 }
 #endif
 
@@ -62,8 +60,8 @@ static void tessera_self_begin(TesseraClient *client, const TesseraTicket *ticke
     if ((ticket->over_budget == 0u) && (ticket->lost == 0u) && !client->measuring &&
         !tessera_device_names_host(client->device) && tessera_self_paravirtual())
     {
-        client->stopping = 0;
-        client->measuring = pthread_create(&client->measurer, NULL, tessera_self_run, client) == 0;
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &client->stopping, .value = 0u);
+        client->measuring = platform_worker_started(&client->measurer, tessera_self_run, client);
     }
 #endif
 }
@@ -77,11 +75,9 @@ static void tessera_self_end(TesseraClient *client)
     {
         return;
     }
-    pthread_mutex_lock(&client->watch);
-    client->stopping = 1;
-    pthread_cond_signal(&client->woken);
-    pthread_mutex_unlock(&client->watch);
-    pthread_join(client->measurer, NULL);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &client->stopping, .value = 1u);
+    EMBED_CALL(embed_word_wake, EmbedWordWakeCfg, .word = &client->stopping);
+    platform_worker_joined(&client->measurer);
     client->measuring = 0;
     // the last reading goes in before the release: the peak tracked covers the whole run
     tessera_self_report(client);
@@ -103,11 +99,8 @@ static void tessera_client_end(TesseraClient *client)
 #else
     if (client->socket_descriptor >= 0)
     {
-        close(client->socket_descriptor);
+        kernel_close(client->socket_descriptor);
     }
-    pthread_cond_destroy(&client->woken);
-    pthread_mutex_destroy(&client->watch);
-    pthread_mutex_destroy(&client->sending);
 #endif
     platform_cell_released(client, platform_place_g_program_owner);
 }
@@ -180,9 +173,6 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
     made->pipe = INVALID_HANDLE_VALUE;
 #else
     made->socket_descriptor = -1;
-    pthread_mutex_init(&made->sending, NULL);
-    pthread_mutex_init(&made->watch, NULL);
-    pthread_cond_init(&made->woken, NULL);
 #endif
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = made->device, .src = submit->device, .bytes = TESSERA_DEVICE_BYTES);
     made->luid = submit->luid;
@@ -296,11 +286,11 @@ static int tessera_waiting(TesseraClient *client)
     DWORD available = 0u;
     return PeekNamedPipe(client->pipe, NULL, 0u, NULL, &available, NULL) && (available >= TESSERA_FRAME_BYTES);
 #else
-    struct pollfd watch;
+    KernelWait watch;
     watch.fd = client->socket_descriptor;
-    watch.events = POLLIN;
+    watch.events = KERNEL_POLLIN;
     watch.revents = 0;
-    return poll(&watch, 1u, 0) > 0;
+    return kernel_poll(&watch, 1u, 0) > 0;
 #endif
 }
 

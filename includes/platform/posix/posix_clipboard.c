@@ -3,25 +3,12 @@
 // posix_clipboard.c: the system's clipboard on the POSIX systems: the pages of the UTF-16 units that a copy takes and
 // a paste opens, and the text as UTF-8 that the system's clipboard takes made after them. The clipboard itself is the
 // system's (linux/linux_clipboard.c, macos/macos_clipboard.c)
-#if !defined(_WIN32)
-// sockets, poll, gethostname and the descriptor flags are POSIX, outside strict C11
-#define _GNU_SOURCE
-#define _DARWIN_C_SOURCE
-#endif
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../ui/cli/src/text/text.h"
 #include "posix_systems.h"
 
 #if !defined(_WIN32)
-#include <errno.h>
-#include <fcntl.h>
-#include <netdb.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-#include <sys/un.h>
-#include <unistd.h>
 
 // The pages that units_take takes from the system, NULL where none are out. They hold the UTF-16 units read into
 // them, how many they hold and how many a write put in. After the units comes the same text as UTF-8, the form the

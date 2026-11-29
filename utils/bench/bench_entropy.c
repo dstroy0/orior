@@ -219,7 +219,7 @@ static double estimate_min_entropy(const embed_u32 *counts, size_t length)
     const double bound = share + (2.576 * arith_root((share * (1.0 - share)) / ((double)length - 1.0)));
     const double capped = (bound > 1.0) ? 1.0 : bound;
 
-    return -log2(capped);
+    return -arith_log2(capped);
 }
 
 #define MAX_ORDER 5u
@@ -232,7 +232,7 @@ static double true_renyi(const Source *source, unsigned order)
     {
         total += arith_pow(source->weight[symbol], (double)order);
     }
-    return log2(total) / (1.0 - (double)order);
+    return arith_log2(total) / (1.0 - (double)order);
 }
 
 static double plug_in_power(const embed_u32 *counts, size_t length, unsigned order)
@@ -289,8 +289,8 @@ static void score_ladder(const Source *source, size_t length)
             tally(corpus, length, counts);
 
             const double scale = 1.0 / (1.0 - (double)order);
-            const double plug = log2(plug_in_power(counts, length, order)) * scale;
-            const double freed = log2(unbiased_power(counts, length, order)) * scale;
+            const double plug = arith_log2(plug_in_power(counts, length, order)) * scale;
+            const double freed = arith_log2(unbiased_power(counts, length, order)) * scale;
 
             plug_bias += plug - truth;
             free_bias += freed - truth;
@@ -326,7 +326,7 @@ static void score(const Source *source, size_t length)
     static embed_u8 corpus[MAX_CORPUS];
     embed_u32 counts[ALPHABET];
 
-    const double truth = -log2(true_collision(source));
+    const double truth = -arith_log2(true_collision(source));
 
     double bias[4] = {0.0, 0.0, 0.0, 0.0};
     double squares[4] = {0.0, 0.0, 0.0, 0.0};
@@ -338,10 +338,10 @@ static void score(const Source *source, size_t length)
         tally(corpus, length, counts);
 
         const double estimate[4] = {
-            -log2(estimate_plug_in(counts, length)),
-            -log2(estimate_unbiased(counts, length)),
-            -log2(estimate_probe_with_self(corpus, length, PROBE_SAMPLES)),
-            -log2(estimate_probe_without_self(corpus, length, PROBE_SAMPLES)),
+            -arith_log2(estimate_plug_in(counts, length)),
+            -arith_log2(estimate_unbiased(counts, length)),
+            -arith_log2(estimate_probe_with_self(corpus, length, PROBE_SAMPLES)),
+            -arith_log2(estimate_probe_without_self(corpus, length, PROBE_SAMPLES)),
         };
 
         for (unsigned which = 0u; which < 4u; which++)

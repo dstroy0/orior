@@ -3,17 +3,11 @@
 // posix_install.c: orior's install on Linux and macOS. The default folder is .local/orior under the reader's home, and
 // a copied program's mode lets its owner alone run it. A name reaches the PATH as a link in ~/.local/bin, or as an
 // alias in the reader's shell profiles
-#if !defined(_WIN32)
-// symlink and chmod are POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
-#define _DARWIN_C_SOURCE
-#endif
 #include "../../../ui/cli/src/machine/install_internal.h"
 #include "../../../ui/cli/src/toolchains/toolchains.h"
 
 #if !defined(_WIN32)
-#include <sys/stat.h>
-#include <unistd.h>
+#include "posix_kernel.h"
 
 int cli_install_default_folder(const CliInstallCfg *args)
 {
@@ -41,7 +35,7 @@ int cli_install_default_found(const CliInstallCfg *args)
 int cli_install_runnable(const InstallCtx *args)
 {
     // the program's owner alone reads, writes and runs it
-    return chmod(args->path, 0700) == 0;
+    return kernel_chmod(args->path, 0700) == 0;
 }
 
 // the link ~/.local/bin/`name` to the program, or with --aliases the alias line in the reader's shell profiles
@@ -83,8 +77,8 @@ int cli_install_place(InstallCtx *args)
         return 0;
     }
     EMBED_CALL(cli_install_shared.joined, InstallCtx, .line = &path_line, .folder = links, .name = args->name);
-    (void)unlink(path);
-    if (symlink(target, path) != 0)
+    (void)kernel_unlink(path);
+    if (kernel_symlink(target, path) != 0)
     {
         EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .text = path,
                    .other = " could not be made: run the program from ", .path = args->into);

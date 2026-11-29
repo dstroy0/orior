@@ -43,7 +43,7 @@ static void lane_interpret(int interpret)
 #if defined(_WIN32)
     _putenv_s("CYCLE_RECORD_INTERPRET", (interpret != 0) ? "1" : "0");
 #else
-    setenv("CYCLE_RECORD_INTERPRET", (interpret != 0) ? "1" : "0", 1);
+    kernel_setenv("CYCLE_RECORD_INTERPRET", (interpret != 0) ? "1" : "0", 1);
 #endif
 }
 

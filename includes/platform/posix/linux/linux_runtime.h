@@ -1,0 +1,55 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// linux_runtime.h: the state of the start of a static program of Linux, and the thread storage of its threads
+#ifndef LINUX_RUNTIME_H
+#define LINUX_RUNTIME_H
+
+#if defined(__linux__)
+
+#include "embed_types.h"
+
+// the bytes of the block of a thread that the storage of each thread holds beside its own
+#define LINUX_THREAD_BLOCK_BYTES 64u
+
+// What the entry read from the stack of the start and from the headers of the image
+typedef struct
+{
+    int count;                   // The count of the words of the command line.
+    char **words;                // The words, NULL after the last [BORROWS].
+    char **environment;          // The environment, each "name=value", NULL after the last [BORROWS].
+    const void *segments;        // The headers of the program of the image [BORROWS].
+    unsigned long segment_count; // Their count.
+    unsigned long page_bytes;    // The bytes of a page.
+    unsigned long hardware_caps; // The bits of the features of the processor that the kernel gave.
+    const unsigned long *vector; // The vector of the kernel, a kind and a value in each entry [BORROWS].
+    const unsigned char *random; // The 16 random bytes that the kernel gave [BORROWS].
+    const void *vdso;            // The image of the kernel in the process, or NULL [BORROWS].
+    const void *template_bytes;  // The template of thread storage [BORROWS].
+    size_t template_file;        // Its bytes in the image, which each storage copies.
+    size_t template_memory;      // The bytes of each storage, zero past those of the image.
+    size_t template_align;       // The alignment of each storage, 16 at the fewest.
+} LinuxStart;
+
+extern LinuxStart g_linux_start;
+
+// the bytes of a block of thread storage, the block of the thread in it
+size_t linux_storage_bytes(void);
+
+// The storage of a thread laid in `area` of linux_storage_bytes bytes. The pointer of the thread for it, which a new
+// thread takes through the setting of its storage at its start
+void *linux_storage_laid(void *area);
+
+// the pointer of the thread that calls, set
+void linux_thread_pointer_set(void *pointer);
+
+// The answer of the kernel as POSIX gives it: the answer where it is no error, else -1. The thread keeps the number of
+// the error, which kernel_error_last reads. The second narrows an answer of a descriptor or a code to int
+long linux_answered(long answer);
+int linux_answered_int(long answer);
+
+// The process stage and program_main, which the platform runs: the code of the process
+int linux_program_run(int count, char **words);
+
+#endif
+
+#endif

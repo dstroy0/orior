@@ -6,6 +6,7 @@
 // the status line. A continue, an exit and an end go into the rows and the status line.
 //
 // Here too are the stores' cells, the status line's, and the shown view
+#include "../command_line/serial.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
@@ -34,18 +35,9 @@ typedef struct
 // the views' labels, in the order of CLI_DEBUG_VIEW_FRAMES and the rest
 static const char *const s_labels[CLI_DEBUG_VIEWS] = {"Frames", "Variables", "Console"};
 
-// the sink's gate shut, a thread asleep while another holds it, and opened
-EMBED_INLINE void pane_locked(const DebugPaneCtx *args)
-{
-    (void)args;
-    cli_gate_shut(&g_cli_debug_pane.lock);
-}
-
-EMBED_INLINE void pane_unlocked(const DebugPaneCtx *args)
-{
-    (void)args;
-    cli_gate_opened(&g_cli_debug_pane.lock);
-}
+// The sink's store of events is the state of one owner (serial.h). The thread of an adapter stores each event on it,
+// and the thread of the view takes every event on it
+static CliSerial s_pane_owner = CLI_SERIAL_INIT(s_pane_owner);
 
 // a movable cell of `size` bytes, taken with the first `length` bytes of `text`'s cell copied in through a cell of this
 // call. The code releases the old cell. The new cell, or NULL where the cells cannot meet it, with the old left as it
@@ -518,10 +510,11 @@ EMBED_INLINE int pane_event(const DebugPaneCtx *args)
     return changed;
 }
 
-// an event a session's adapter reports, stored under the lock from the adapter's thread, the view's thread woken
-static void pane_emitted(const CliDebugEventCfg *args)
+// an event that a session's adapter reports, stored on the thread of the owner of the sink
+static void pane_emitted_owned(void *context)
 {
-    EMBED_CALL(pane_locked, DebugPaneCtx, .session = args->session);
+    // Explicit cast reads the context as the event that the adapter gave
+    const CliDebugEventCfg *const args = (const CliDebugEventCfg *)context;
     CliDebugPaneStore *const events = &g_cli_debug_pane.events;
     const unsigned int at = EMBED_CALL(cli_debug_pane_internal.entry_put, CliDebugPaneCtx, .store = events);
     const char *const event = (args->event != NULL) ? args->event : "";
@@ -555,7 +548,13 @@ static void pane_emitted(const CliDebugEventCfg *args)
                                                                       .bytes = sizeof(CliDebugPaneEntry)});
     }
     EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 1u);
-    EMBED_CALL(pane_unlocked, DebugPaneCtx, .session = args->session);
+}
+
+// an event that a session's adapter reports, stored from the adapter's thread, and the view's thread woken
+static void pane_emitted(const CliDebugEventCfg *args)
+{
+    // Explicit cast drops the qualifier of the event for the context of the call, which only reads it
+    cli_serial_run(&s_pane_owner, pane_emitted_owned, (void *)(uintptr_t)args);
     if (g_cli_debug_pane.woken != NULL)
     {
         g_cli_debug_pane.woken();
@@ -588,11 +587,20 @@ void cli_debug_pane_begin(const CliDebugPaneViewCfg *args)
     g_cli_debug_pane.woken = args->woken;
     g_cli_debug_pane.requests = (args->requests != NULL) ? args->requests : &cli_debug_pane_requests;
     EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 0u);
-    g_cli_debug_pane.lock = (CliGate)CLI_GATE_INIT;
     EMBED_CALL(cli_debug_pane_internal.status_set, CliDebugPaneCtx, .text = PANE_OPENING,
                .length = sizeof(PANE_OPENING) - 1ULL);
     EMBED_CALL(cli_debug_pane_internal.variables_read, CliDebugPaneCtx, .root = args->root);
     EMBED_CALL(cli_debug_pane_internal.bar_settle, CliDebugPaneCtx, .root = args->root);
+}
+
+// every stored event taken into the store of the context, on the thread of the owner of the sink
+static void pane_events_taken_owned(void *context)
+{
+    // Explicit cast reads the context as the store of the caller
+    CliDebugPaneStore *const events = (CliDebugPaneStore *)context;
+    *events = g_cli_debug_pane.events;
+    g_cli_debug_pane.events = (CliDebugPaneStore){0};
+    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 0u);
 }
 
 CliDebugSink cli_debug_pane_sink(const CliDebugPaneViewCfg *args)
@@ -607,12 +615,9 @@ int cli_debug_pane_step(const CliDebugPaneViewCfg *args)
     {
         return 0;
     }
-    // the stored events taken whole under the lock, and the sink stores anew into an empty store
-    EMBED_CALL(pane_locked, DebugPaneCtx, .root = args->root);
-    CliDebugPaneStore events = g_cli_debug_pane.events;
-    g_cli_debug_pane.events = (CliDebugPaneStore){0};
-    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 0u);
-    EMBED_CALL(pane_unlocked, DebugPaneCtx, .root = args->root);
+    // the stored events taken whole on the owner of the sink, and the sink stores anew into an empty store
+    CliDebugPaneStore events = {0};
+    cli_serial_run(&s_pane_owner, pane_events_taken_owned, &events);
     int changed = 0;
     // every event's texts read into one cell of this call, the events read off it
     char *const texts =

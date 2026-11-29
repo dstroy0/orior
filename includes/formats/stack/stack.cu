@@ -8,10 +8,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include "../../platform/posix/posix_kernel.h"
 #endif
 
 #define STACK_UNCACHED_BLOCK (64ULL << 20u)
@@ -71,8 +68,8 @@ extern "C" long long stack_file_size(const char *path)
     return (long long)(((unsigned long long)attributes.nFileSizeHigh << 32u) |
                        (unsigned long long)attributes.nFileSizeLow);
 #else
-    struct stat status;
-    if ((path == NULL) || (stat(path, &status) != 0) || !S_ISREG(status.st_mode))
+    KernelFacts status;
+    if ((path == NULL) || (kernel_stat(path, &status) != 0) || !KERNEL_S_ISREG(status.st_mode))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -102,18 +99,18 @@ extern "C" long long stack_file_read(const EngineFileRange *range)
     int ok =
         (file != INVALID_HANDLE_VALUE) && (buffer != NULL) && (SetFilePointerEx(file, seek, NULL, FILE_BEGIN) != 0);
 #else
-    int descriptor = open(range->path, O_RDONLY | O_DIRECT);
+    int descriptor = kernel_open(range->path, KERNEL_O_RDONLY | O_DIRECT, 0u);
     if (descriptor < 0)
     {
-        descriptor = open(range->path, O_RDONLY);
+        descriptor = kernel_open(range->path, KERNEL_O_RDONLY, 0u);
         if (descriptor >= 0)
         {
             (void)posix_fadvise(descriptor, 0, 0, POSIX_FADV_DONTNEED);
         }
     }
     // pages of the system, as VirtualAlloc gives them on Windows: a page start meets the alignment of a direct read
-    void *const pages = mmap(NULL, (size_t)block, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    int ok = (descriptor >= 0) && (pages != MAP_FAILED);
+    void *const pages = kernel_mmap(NULL, (size_t)block, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    int ok = (descriptor >= 0) && (pages != KERNEL_MAP_FAILED);
     unsigned char *const buffer = (unsigned char *)pages;
 #endif
     unsigned long long copied = 0ULL;
@@ -126,7 +123,7 @@ extern "C" long long stack_file_read(const EngineFileRange *range)
         ok = (ReadFile(file, buffer, (DWORD)block, &read, NULL) != 0);
         got = read;
 #else
-        const ssize_t read = pread(descriptor, buffer, (size_t)block, (off_t)offset);
+        const kernel_ssize read = kernel_pread(descriptor, buffer, (size_t)block, (kernel_offset)offset);
         ok = (read >= 0);
         got = ok ? (unsigned long long)read : 0ULL;
 #endif
@@ -150,13 +147,13 @@ extern "C" long long stack_file_read(const EngineFileRange *range)
         CloseHandle(file);
     }
 #else
-    if (pages != MAP_FAILED)
+    if (pages != KERNEL_MAP_FAILED)
     {
-        (void)munmap(pages, (size_t)block);
+        (void)kernel_munmap(pages, (size_t)block);
     }
     if (descriptor >= 0)
     {
-        close(descriptor);
+        kernel_close(descriptor);
     }
 #endif
     return ok ? (long long)copied : ENGINE_BYTES_ERROR;
@@ -176,20 +173,20 @@ extern "C" int stack_read_uncached(const char *path, unsigned long long lanes, u
     int ok = (file != INVALID_HANDLE_VALUE) && (buffer != NULL) && (GetFileSizeEx(file, &size) != 0) &&
              ((unsigned long long)size.QuadPart == last);
 #else
-    int descriptor = open(path, O_RDONLY | O_DIRECT);
+    int descriptor = kernel_open(path, KERNEL_O_RDONLY | O_DIRECT, 0u);
     if (descriptor < 0)
     {
-        descriptor = open(path, O_RDONLY);
+        descriptor = kernel_open(path, KERNEL_O_RDONLY, 0u);
         if (descriptor >= 0)
         {
             (void)posix_fadvise(descriptor, 0, 0, POSIX_FADV_DONTNEED);
         }
     }
-    struct stat status;
+    KernelFacts status;
     // pages of the system, as VirtualAlloc gives them on Windows: a page start meets the alignment of a direct read
     void *const pages =
-        mmap(NULL, (size_t)STACK_UNCACHED_BLOCK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    int ok = (descriptor >= 0) && (pages != MAP_FAILED) && (fstat(descriptor, &status) == 0) &&
+        kernel_mmap(NULL, (size_t)STACK_UNCACHED_BLOCK, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    int ok = (descriptor >= 0) && (pages != KERNEL_MAP_FAILED) && (kernel_fstat(descriptor, &status) == 0) &&
              ((unsigned long long)status.st_size == last);
     unsigned char *const buffer = (unsigned char *)pages;
 #endif
@@ -201,7 +198,7 @@ extern "C" int stack_read_uncached(const char *path, unsigned long long lanes, u
         ok = (ReadFile(file, buffer, (DWORD)STACK_UNCACHED_BLOCK, &read, NULL) != 0);
         got = read;
 #else
-        const ssize_t read = pread(descriptor, buffer, (size_t)STACK_UNCACHED_BLOCK, (off_t)offset);
+        const kernel_ssize read = kernel_pread(descriptor, buffer, (size_t)STACK_UNCACHED_BLOCK, (kernel_offset)offset);
         ok = (read >= 0);
         got = ok ? (unsigned long long)read : 0ULL;
 #endif
@@ -224,13 +221,13 @@ extern "C" int stack_read_uncached(const char *path, unsigned long long lanes, u
         CloseHandle(file);
     }
 #else
-    if (pages != MAP_FAILED)
+    if (pages != KERNEL_MAP_FAILED)
     {
-        (void)munmap(pages, (size_t)STACK_UNCACHED_BLOCK);
+        (void)kernel_munmap(pages, (size_t)STACK_UNCACHED_BLOCK);
     }
     if (descriptor >= 0)
     {
-        close(descriptor);
+        kernel_close(descriptor);
     }
 #endif
     return ok;

@@ -49,6 +49,13 @@ double arith_ceil(double value);
 double arith_round(double value);
 long long arith_round_whole(double value);
 
+// the whole value nearest `value`, with a half to the even one of the two
+double arith_round_even(double value);
+
+// The error of the product of `one` and `other`: the exact product less the double nearest it. The value is exact
+// where each factor is below 2^996 in magnitude and the error is a normal double
+double arith_product_error(double one, double other);
+
 // the smaller of two values, and the larger
 double arith_min(double one, double other);
 double arith_max(double one, double other);

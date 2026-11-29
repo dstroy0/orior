@@ -14,54 +14,12 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
-#include <unistd.h>
+#include "../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 #define SIM_JOB_RUNNING_MICROSECONDS 2000000ULL
 #define SIM_JOB_SWEEP_MICROSECONDS 20000ULL
 #define SIM_JOB_IDLE_MICROSECONDS 5000000ULL
-
-static int sim_job_daemon(char *path, size_t capacity)
-{
-    // $TESSERA_DAEMON names the daemon; otherwise it is the tessera_daemon beside this program
-    char named_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const named =
-        (platform_environment("TESSERA_DAEMON", named_text, sizeof(named_text)) != 0ULL) ? named_text : NULL;
-    if ((named != NULL) && (named[0] != '\0'))
-    {
-        VerbaLinea formed_line_1 = mmgr_line_over(path, capacity);
-        mmgr_line_put(&formed_line_1, named);
-        (void)mmgr_line_finish(&formed_line_1);
-        const int written = (int)formed_line_1.at;
-        // the call compares a length that is not negative whole against the capacity
-        return (written > 0) && ((size_t)written < capacity);
-    }
-#if defined(_WIN32)
-    // the capacity is a buffer size this file defines, which a DWORD counts on every Windows target
-    const size_t length = (size_t)GetModuleFileNameA(NULL, path, (DWORD)capacity);
-    const char *const daemon = "tessera_daemon.exe";
-#else
-    const ssize_t read = readlink("/proc/self/exe", path, capacity - 1u);
-    // a failed read is -1, which the call takes as no length at all
-    const size_t length = (read > 0) ? (size_t)read : 0u;
-    const char *const daemon = "tessera_daemon";
-#endif
-    size_t directory_length = (length < capacity) ? length : 0u;
-    while ((directory_length != 0u) && (path[directory_length - 1u] != '/') && (path[directory_length - 1u] != '\\'))
-    {
-        directory_length -= 1u;
-    }
-    if ((directory_length == 0u) ||
-        ((directory_length +
-          EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u) > capacity))
-    {
-        return 0;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + directory_length, .src = daemon,
-               .bytes =
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
-    return 1;
-}
 
 int sim_job_submit(SimResults *results, const char *name, int count, char *const *arguments,
                    unsigned long long declared)
@@ -84,7 +42,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
         (unsigned long long)((size_t)bytes), (unsigned int)platform_place_g_program_owner, 0);
     // the call makes the context before the job requests. The daemon measures it with the process, and counts it beside
     // the declaration
-    int ok = (request != NULL) && (declared != 0ULL) && sim_job_daemon(daemon, sizeof(daemon)) &&
+    int ok = (request != NULL) && (declared != 0ULL) && tessera_path_daemon(daemon, sizeof(daemon)) &&
              platform_device_identity_read(&properties) && (platform_device_storage_taken());
     if (ok)
     {

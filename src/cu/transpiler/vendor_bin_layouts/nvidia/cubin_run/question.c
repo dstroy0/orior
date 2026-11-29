@@ -435,7 +435,7 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
         s_driver_opened = 1;
     }
     unsigned long long nanoseconds = 0ULL;
-    const CubinRunStatus status = cubin_run_launch(kernel, &shape, launches, &nanoseconds);
+    const CubinRunStatus status = cubin_run_launch(kernel, size, &shape, launches, &nanoseconds);
     if (status != 0)
     {
         const char *name = NULL;

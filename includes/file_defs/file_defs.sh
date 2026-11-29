@@ -53,42 +53,6 @@ case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*)
     FILE_DEFS_LTO_NVCC=(-Xcompiler -GL)
     FILE_DEFS_LTO_NVCC_LINK=(-Xlinker -LTCG)
-    # No C runtime. cl reads CL before the words of each compile, and link reads LINK before those of each link. A
-    # compile calls no check of the cookie of the stack and no guard of a static of C++. It takes no type of the run of
-    # C++ and no unwind of an exception of C++, which no code of the tree throws. A link takes no library of the C
-    # runtime, whose objects name them. The platform gives the entry, the thread storage, the probe of the stack, the
-    # calls of memory and the hooks of C++
-    export CL="-GS- -Zc:threadSafeInit- -GR- -EHs-c-"
-    # The environment of MSVC comes from vcvars64.bat once for the build. nvcc then takes it as set up. It runs no
-    # vcvars64.bat for each of the compiles that run at once, whose runs of it fail at times
-    if [ -z "${INCLUDE:-}" ]; then
-        FILE_DEFS_VCVARS="$(ls -d "/c/Program Files (x86)/Microsoft Visual Studio/2022/"*/VC/Auxiliary/Build/vcvars64.bat \
-            2> /dev/null | head -1)"
-        if [ -n "$FILE_DEFS_VCVARS" ]; then
-            while IFS='=' read -r FILE_DEFS_NAME FILE_DEFS_VALUE; do
-                case "$FILE_DEFS_NAME" in
-                INCLUDE | LIB | LIBPATH) export "$FILE_DEFS_NAME=${FILE_DEFS_VALUE%$'\r'}" ;;
-                *) ;;
-                esac
-            done < <(cmd //c "$(cygpath -w "$FILE_DEFS_SOURCE/../../utils/maint/engine/msvc_environment.cmd")" \
-                "$(cygpath -w "$FILE_DEFS_VCVARS")" 2> /dev/null)
-        fi
-    fi
-    [ -n "${INCLUDE:-}" ] && export NVCC_APPEND_FLAGS="${NVCC_APPEND_FLAGS:+$NVCC_APPEND_FLAGS }--use-local-env"
-    # The tools of the SDK of Windows that a link runs, the tool of manifests among them. vcvars64.bat put them on PATH
-    # where nvcc ran it
-    if ! command -v mt.exe > /dev/null 2>&1; then
-        FILE_DEFS_SDK_TOOLS="$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64 2> /dev/null | tail -1)"
-        [ -n "$FILE_DEFS_SDK_TOOLS" ] && export PATH="$PATH:$FILE_DEFS_SDK_TOOLS"
-    fi
-    # The entry of the platform runs the initializers of C++ of the image. The note of the linker on their section is no
-    # finding. A program of the platform runs in a console, where its link names no other subsystem. lld-link reads
-    # LINK too
-    LINK="-IGNORE:4210 -SUBSYSTEM:CONSOLE"
-    while read -r FILE_DEFS_RUNTIME; do
-        LINK="$LINK -NODEFAULTLIB:$FILE_DEFS_RUNTIME.lib"
-    done < "$FILE_DEFS_SOURCE/../platform/windows/c_runtimes.txt"
-    export LINK
     ;;
 *)
     FILE_DEFS_LTO_NVCC=(-Xcompiler -flto)

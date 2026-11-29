@@ -17,45 +17,6 @@ static QueryPaths s_found;
 static char s_header[1u << 16u];
 static char s_error[1024];
 
-// the number the interface's header defines under `name`, read from its `#define` line; the test failed where it has
-// none
-static unsigned long long interface_number(const char *name)
-{
-    char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root,
-               .relative = "src/cu/transpiler/lstar/interface/interface.h", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_header, sizeof(s_header) - 1u);
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
-    s_header[size] = '\0';
-    const unsigned long long length = CLI_UNITY_LENGTH(name);
-    for (const char *line = s_header; line[0] != '\0';)
-    {
-        if (cellul.starts(&(CatenaFinitaCfg){.src = line, .other = "#define ", .cap = CLI_POOL_BYTES}) &&
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = line + 8, .other_pointer = name,
-                       .size = length) &&
-            ((line[8u + length] == ' ') || (line[8u + length] == '\t')))
-        {
-            const char *digit = line + 8u + length;
-            while ((digit[0] == ' ') || (digit[0] == '\t'))
-            {
-                digit += 1;
-            }
-            unsigned long long value = 0ull;
-            // Explicit cast reads the byte as its code point
-            while (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digit[0]}))
-            {
-                value = (value * 10ull) + (unsigned long long)(digit[0] - '0');
-                digit += 1;
-            }
-            return value;
-        }
-        const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES, .byte = '\n'});
-        line = (end != NULL) ? (end + 1) : (line + CLI_UNITY_LENGTH(line));
-    }
-    TEST_FAIL_MESSAGE(name);
-    return 0ull;
-}
-
 // one pattern names a file under the tree
 static void assert_reaches(const char *pattern)
 {
@@ -137,17 +98,6 @@ void setUp(void)
 
 void tearDown(void)
 {
-}
-
-void test_the_compiles_run_as_many_at_once_as_the_interfaces_queue(void)
-{
-    TEST_ASSERT_EQUAL_UINT64(interface_number("INTERFACE_LAUNCHES_AT_ONCE"), QUERY_LAUNCHES_AT_ONCE);
-}
-
-void test_the_compiles_run_as_far_apart_as_the_interfaces_queue(void)
-{
-    TEST_ASSERT_EQUAL_UINT64(interface_number("INTERFACE_LAUNCH_SPACING_MILLISECONDS"),
-                             QUERY_LAUNCH_SPACING_MILLISECONDS);
 }
 
 void test_every_pattern_of_every_tool_reaches_a_file_of_the_tree(void)

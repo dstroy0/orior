@@ -88,7 +88,7 @@ static long long reach_summed(const GuiBeadAtlas *atlas, unsigned int frame)
     return summed;
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

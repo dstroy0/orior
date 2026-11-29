@@ -10,6 +10,7 @@
 // `process.close` closes its input, and `process.kill` ends its group. A program of a host that ends ends with it.
 //
 // Each program starts confined in its box (cli_box_made), and each child of it runs in the same box
+#include "../command_line/serial.h"
 #include "../command_line/pool.h"
 #include "../servers/lsp.h"
 #include "../text/base64.h"
@@ -31,14 +32,13 @@ typedef struct
     unsigned int errors;
 } ScriptsStream;
 
-// One program that runs for a plugin. It holds whether it holds its place and whether it ended, under the lock of the
-// record. Then it holds the plugin, the host that it reports to and the host's key of it, and the program itself.
-// Last come its two readers, their streams, and how many readers still read
+// One program that runs for a plugin. It holds whether it holds its place and whether it ended. Then it holds the
+// plugin, the host that it reports to and the host's key of it, and the program itself. Last come its two readers,
+// their streams, and how many readers still read
 struct ScriptsProcess
 {
     int used;
     int ended;
-    CliGate gate;
     char id[CLI_NAME_MAX_LEN];
     CliLsp *host;
     unsigned long long key;
@@ -48,8 +48,10 @@ struct ScriptsProcess
     unsigned int reading;
 };
 
+// The programs, the state of one owner (serial.h). Each read and write of the table, of a program's end and of its
+// program runs on the owner's thread. A reader reads its stream on its own thread, and calls the owner at its end
 static ScriptsProcess s_processes[CLI_SCRIPTS_PROCESSES];
-static CliGate s_processes_gate = CLI_GATE_INIT;
+static CliSerial s_processes_owner = CLI_SERIAL_INIT(s_processes_owner);
 
 typedef struct
 {
@@ -94,29 +96,128 @@ static int processes_key(const ScriptsProcessesCtx *args, unsigned long long *ke
     return number && (end == text + args->json->node[node].length);
 }
 
-// The program of the host `host` under the key `key`, its lock taken, NULL where none runs. The caller opens the
-// lock of a program that the call gives
+// The program of the host `host` under the key `key` that has not ended, NULL where none runs. The owner alone calls
+// this
 EMBED_INLINE ScriptsProcess *processes_found(const ScriptsProcessesCtx *args)
 {
     ScriptsProcess *found = NULL;
-    cli_gate_shut(&s_processes_gate);
     for (unsigned int at = 0u; (found == NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
     {
         found = (s_processes[at].used && (s_processes[at].host == args->host) && (s_processes[at].key == args->key))
                     ? &s_processes[at]
                     : NULL;
     }
-    if (found != NULL)
+    return ((found != NULL) && found->ended) ? NULL : found;
+}
+
+// One read or write of the programs, given to the owner: the host and the key that it names, and the program. Then
+// the bytes of a write, whether to kill, and what the call found
+typedef struct
+{
+    const CliLsp *host;
+    unsigned long long key;
+    ScriptsProcess *process;
+    const unsigned char *bytes;
+    unsigned long long size;
+    int kill;
+    int done;
+} ScriptsProcessesOwn;
+
+// the first free place claimed for a new program, on the thread of the owner
+static void processes_claimed_owned(void *context)
+{
+    // Explicit cast reads the context as the claim that the caller gave
+    ScriptsProcessesOwn *const own = (ScriptsProcessesOwn *)context;
+    ScriptsProcess *process = NULL;
+    for (unsigned int at = 0u; (process == NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
     {
-        cli_gate_shut(&found->gate);
+        process = s_processes[at].used ? NULL : &s_processes[at];
     }
-    cli_gate_opened(&s_processes_gate);
-    if ((found != NULL) && found->ended)
+    if (process != NULL)
     {
-        cli_gate_opened(&found->gate);
-        found = NULL;
+        process->used = 1;
+        process->ended = 0;
     }
-    return found;
+    own->process = process;
+}
+
+// the place of a program given back, on the thread of the owner
+static void processes_unclaimed_owned(void *context)
+{
+    // Explicit cast reads the context as the program that the caller gave
+    ScriptsProcessesOwn *const own = (ScriptsProcessesOwn *)context;
+    own->process->used = 0;
+}
+
+// one reader of a program ended, on the thread of the owner: 1 into `done` where it was the last
+static void processes_reader_ended_owned(void *context)
+{
+    // Explicit cast reads the context as the program that the caller gave
+    ScriptsProcessesOwn *const own = (ScriptsProcessesOwn *)context;
+    own->process->reading -= 1u;
+    own->done = own->process->reading == 0u;
+}
+
+// a program marked as ended and let go, on the thread of the owner
+static void processes_closed_owned(void *context)
+{
+    // Explicit cast reads the context as the program that the caller gave
+    ScriptsProcessesOwn *const own = (ScriptsProcessesOwn *)context;
+    own->process->ended = 1;
+    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &own->process->spawned);
+}
+
+// The bytes of a write given to the program of the host and the key, on the thread of the owner. 1 into `done` where
+// the program took them
+static void processes_written_owned(void *context)
+{
+    // Explicit cast reads the context as the write that the caller gave
+    ScriptsProcessesOwn *const own = (ScriptsProcessesOwn *)context;
+    // Explicit cast drops the qualifier of the host, which the search only compares
+    ScriptsProcess *const process =
+        EMBED_CALL(processes_found, ScriptsProcessesCtx, .host = (CliLsp *)(uintptr_t)own->host, .key = own->key);
+    own->done = (process != NULL) && EMBED_CALL(cli_pipe_handle_internal.spawn_write, CliPipeHandleCtx,
+                                                .pipe_handle = process->spawned.in, .bytes = own->bytes,
+                                                .size = own->size);
+}
+
+// the program of the host and the key, its input closed or its group ended, on the thread of the owner: 1 into `done`
+// where it runs
+static void processes_handled_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    ScriptsProcessesOwn *const own = (ScriptsProcessesOwn *)context;
+    // Explicit cast drops the qualifier of the host, which the search only compares
+    ScriptsProcess *const process =
+        EMBED_CALL(processes_found, ScriptsProcessesCtx, .host = (CliLsp *)(uintptr_t)own->host, .key = own->key);
+    own->done = process != NULL;
+    if (process == NULL)
+    {
+        return;
+    }
+    if (own->kill)
+    {
+        EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &process->spawned);
+    }
+    else
+    {
+        EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &process->spawned);
+    }
+}
+
+// every program of the host that has not ended, its group ended, on the thread of the owner
+static void processes_host_ended_owned(void *context)
+{
+    // Explicit cast reads the context as the host that the caller gave
+    const ScriptsProcessesOwn *const own = (const ScriptsProcessesOwn *)context;
+    for (unsigned int at = 0u; at < CLI_SCRIPTS_PROCESSES; at += 1u)
+    {
+        ScriptsProcess *const process = &s_processes[at];
+        if (process->used && (process->host == own->host) && !process->ended)
+        {
+            EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &process->spawned);
+        }
+    }
 }
 
 // one notification `orior/process` to the program's host, `text` its params
@@ -155,14 +256,10 @@ static void processes_ended(ScriptsProcess *process)
     {
         EMBED_CALL(processes_told, ScriptsProcessesCtx, .process = process, .text = text);
     }
-    cli_gate_shut(&process->gate);
-    process->ended = 1;
-    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &process->spawned);
-    cli_gate_opened(&process->gate);
+    ScriptsProcessesOwn own = {.process = process};
+    cli_serial_run(&s_processes_owner, processes_closed_owned, &own);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = process->host);
-    cli_gate_shut(&s_processes_gate);
-    process->used = 0;
-    cli_gate_opened(&s_processes_gate);
+    cli_serial_run(&s_processes_owner, processes_unclaimed_owned, &own);
 }
 
 // One reader of a program: each piece of its stream sent to the host in base64 as it comes, until the stream ends.
@@ -199,11 +296,9 @@ static void processes_read(void *context)
     }
     g_platform_guard->persistent_buf_release(text, g_cli_scripts_owner);
     g_platform_guard->persistent_buf_release(piece, g_cli_scripts_owner);
-    cli_gate_shut(&process->gate);
-    process->reading -= 1u;
-    const int last = process->reading == 0u;
-    cli_gate_opened(&process->gate);
-    if (last)
+    ScriptsProcessesOwn own = {.process = process};
+    cli_serial_run(&s_processes_owner, processes_reader_ended_owned, &own);
+    if (own.done)
     {
         processes_ended(process);
     }
@@ -252,19 +347,9 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         return;
     }
     words[count] = NULL;
-    ScriptsProcess *process = NULL;
-    cli_gate_shut(&s_processes_gate);
-    for (unsigned int at = 0u; (process == NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
-    {
-        process = s_processes[at].used ? NULL : &s_processes[at];
-    }
-    if (process != NULL)
-    {
-        process->used = 1;
-        process->ended = 0;
-        process->gate = (CliGate)CLI_GATE_INIT;
-    }
-    cli_gate_opened(&s_processes_gate);
+    ScriptsProcessesOwn claim = {0};
+    cli_serial_run(&s_processes_owner, processes_claimed_owned, &claim);
+    ScriptsProcess *const process = claim.process;
     if (process == NULL)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
@@ -295,9 +380,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     g_platform_guard->persistent_buf_release(box, g_cli_scripts_owner);
     if (!spawned)
     {
-        cli_gate_shut(&s_processes_gate);
-        process->used = 0;
-        cli_gate_opened(&s_processes_gate);
+        cli_serial_run(&s_processes_owner, processes_unclaimed_owned, &claim);
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer, .text = why);
         return;
@@ -312,11 +395,9 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         {
             // a stream with no reader ends the program, and the reader that started ends it in turn
             EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &process->spawned);
-            cli_gate_shut(&process->gate);
-            process->reading -= 1u;
-            const int last = process->reading == 0u;
-            cli_gate_opened(&process->gate);
-            if (last)
+            ScriptsProcessesOwn own = {.process = process};
+            cli_serial_run(&s_processes_owner, processes_reader_ended_owned, &own);
+            if (own.done)
             {
                 processes_ended(process);
             }
@@ -345,15 +426,12 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
     const int decoded = (bytes != NULL) && EMBED_CALL(cli_base64_text.unbase64, CliBase64TextCfg, .text = data,
                                                       .length = length, .out_bytes = bytes, .capacity = capacity,
                                                       .size_pointer = &size);
-    ScriptsProcess *const process =
-        decoded ? EMBED_CALL(processes_found, ScriptsProcessesCtx, .host = args->lsp, .key = key) : NULL;
-    const int written =
-        (process != NULL) && EMBED_CALL(cli_pipe_handle_internal.spawn_write, CliPipeHandleCtx,
-                                        .pipe_handle = process->spawned.in, .bytes = bytes, .size = size);
-    if (process != NULL)
+    ScriptsProcessesOwn own = {.host = args->lsp, .key = key, .bytes = bytes, .size = size};
+    if (decoded)
     {
-        cli_gate_opened(&process->gate);
+        cli_serial_run(&s_processes_owner, processes_written_owned, &own);
     }
+    const int written = own.done;
     g_platform_guard->persistent_buf_release(bytes, g_cli_scripts_owner);
     if (written)
     {
@@ -368,24 +446,17 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
 static void processes_handled(const CliScriptsProcessCtx *args, int kill)
 {
     unsigned long long key = 0ULL;
-    ScriptsProcess *const process =
-        processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args}, &key)
-            ? EMBED_CALL(processes_found, ScriptsProcessesCtx, .host = args->lsp, .key = key)
-            : NULL;
-    if (process == NULL)
+    ScriptsProcessesOwn own = {.host = args->lsp, .kill = kill};
+    if (processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args}, &key))
+    {
+        own.key = key;
+        cli_serial_run(&s_processes_owner, processes_handled_owned, &own);
+    }
+    if (!own.done)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer, .text = "no such program runs");
         return;
     }
-    if (kill)
-    {
-        EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &process->spawned);
-    }
-    else
-    {
-        EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &process->spawned);
-    }
-    cli_gate_opened(&process->gate);
     mmgr_line_put(args->answer, "null");
 }
 
@@ -401,23 +472,6 @@ void cli_scripts_process_kill(const CliScriptsProcessCtx *args)
 
 void cli_scripts_processes_end(const CliLsp *host)
 {
-    for (unsigned int at = 0u; at < CLI_SCRIPTS_PROCESSES; at += 1u)
-    {
-        cli_gate_shut(&s_processes_gate);
-        ScriptsProcess *const process =
-            (s_processes[at].used && (s_processes[at].host == host)) ? &s_processes[at] : NULL;
-        if (process != NULL)
-        {
-            cli_gate_shut(&process->gate);
-        }
-        cli_gate_opened(&s_processes_gate);
-        if (process != NULL)
-        {
-            if (!process->ended)
-            {
-                EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &process->spawned);
-            }
-            cli_gate_opened(&process->gate);
-        }
-    }
+    ScriptsProcessesOwn own = {.host = host};
+    cli_serial_run(&s_processes_owner, processes_host_ended_owned, &own);
 }

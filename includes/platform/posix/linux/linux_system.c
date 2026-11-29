@@ -4,15 +4,13 @@
 // in, each from /proc, the folders of its fonts, and its facts
 #if defined(__linux__)
 // O_CLOEXEC is POSIX, outside strict C11
-#define _GNU_SOURCE
 #endif
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../../ui/cli/src/text/text.h"
 #include "../posix_systems.h"
 
 #if defined(__linux__)
-#include <fcntl.h>
-#include <unistd.h>
+#include "../posix_kernel.h"
 
 typedef struct
 {
@@ -28,12 +26,12 @@ typedef struct
 // fails
 EMBED_INLINE unsigned long long system_read(const PosixSystemCtx *args)
 {
-    const int file = open(args->path, O_RDONLY | O_CLOEXEC);
+    const int file = kernel_open(args->path, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     unsigned long long used = 0ULL;
     while ((file >= 0) && (used + 1ULL < args->capacity))
     {
         const unsigned long long capacity = args->capacity - 1ULL - used;
-        const ssize_t count = read(file, args->out + used, (embed_word)capacity);
+        const kernel_ssize count = kernel_read(file, args->out + used, (embed_word)capacity);
         // a count that is positive fits an unsigned long long
         if ((count <= 0) || ((unsigned long long)count > capacity))
         {
@@ -43,7 +41,7 @@ EMBED_INLINE unsigned long long system_read(const PosixSystemCtx *args)
     }
     if (file >= 0)
     {
-        close(file);
+        kernel_close(file);
     }
     args->out[used] = '\0';
     return used;

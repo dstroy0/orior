@@ -3,26 +3,14 @@
 // platform_linux.c: the platform's calls that Linux alone has (../platform_posix.h). The pages give up their bytes at
 // once, an address wait is a futex, a thread has an id and a nice value of its own, and an idle thread takes the idle
 // policy
-#if defined(__linux__)
-// the futex call, the thread's id and the idle policy are the system's, outside strict C11
-#define _GNU_SOURCE
-#endif
 #include "../platform_posix.h"
 
 #if defined(__linux__)
-#include <limits.h>
-#include <linux/futex.h>
-#include <sched.h>
-#include <sys/mman.h>
-#include <sys/resource.h>
-#include <sys/socket.h>
-#include <sys/syscall.h>
-#include <time.h>
-#include <unistd.h>
+#include "../posix_kernel.h"
 
-const int g_platform_pages_discard = MADV_DONTNEED;
+const int g_platform_pages_discard = KERNEL_MADV_DONTNEED;
 
-unsigned long long platform_stat_changed_milliseconds(const struct stat *found)
+unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)
 {
     // a file's change since 1970 is not negative here
     return ((unsigned long long)found->st_mtim.tv_sec * 1000ULL) +
@@ -31,9 +19,9 @@ unsigned long long platform_stat_changed_milliseconds(const struct stat *found)
 
 int platform_socket_peer(int fd, unsigned int *peer)
 {
-    struct ucred credentials;
-    socklen_t length = sizeof(credentials);
-    const int read_well = (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credentials, &length) == 0);
+    KernelCredentials credentials;
+    kernel_socklen length = sizeof(credentials);
+    const int read_well = (kernel_getsockopt(fd, KERNEL_SOL_SOCKET, KERNEL_SO_PEERCRED, &credentials, &length) == 0);
     // a process number that the system reports is positive, which an unsigned int holds
     *peer = read_well ? (unsigned int)credentials.pid : 0u;
     return read_well;
@@ -41,25 +29,28 @@ int platform_socket_peer(int fd, unsigned int *peer)
 
 void platform_word_slept(embed_atomic_word *word, embed_atomic_word_value old_value, embed_word nanoseconds)
 {
-    struct timespec span;
+    KernelTime span;
     // the seconds and the nanoseconds of the limit, each in the range of its field
-    span.tv_sec = (time_t)((embed_u64)nanoseconds / 1000000000ULL);
+    span.tv_sec = (kernel_time)((embed_u64)nanoseconds / 1000000000ULL);
     span.tv_nsec = (long)((embed_u64)nanoseconds % 1000000000ULL);
     // The futex compares 32 bits: on this little-endian host the low half of the word, where the bits that a sleeper
-    // watches lie. The sleeper tests the whole word again after the wake
-    (void)syscall(SYS_futex, (void *)(uintptr_t)&word->value, FUTEX_WAIT_PRIVATE, (unsigned int)old_value,
-                  (nanoseconds == EMBED_WAIT_INFINITE) ? NULL : &span, NULL, 0);
+    // watches lie. The sleeper tests the whole word again after the wake. Explicit casts take the low half of the
+    // word and of its old value, and the nanoseconds of the limit as signed, below 2^63
+    (void)span;
+    (void)kernel_word_wait((volatile embed_u32 *)(uintptr_t)&word->value, (embed_u32)old_value,
+                           (nanoseconds == EMBED_WAIT_INFINITE) ? -1LL : (long long)nanoseconds);
 }
 
 void platform_word_woken(embed_atomic_word *word)
 {
-    (void)syscall(SYS_futex, (void *)(uintptr_t)&word->value, FUTEX_WAKE_PRIVATE, INT_MAX, NULL, NULL, 0);
+    // Explicit cast takes the low half of the word, where the futex lies, and every sleeper wakes
+    kernel_word_wake((volatile embed_u32 *)(uintptr_t)&word->value, 0x7FFFFFFFu);
 }
 
 embed_word platform_thread_id(void)
 {
     // the id of a thread on Linux is a small positive count
-    return (embed_word)syscall(SYS_gettid);
+    return (embed_word)kernel_thread_id();
 }
 
 // A thread on Linux has a nice value of its own, and an idle thread the idle policy. A thread of the run level keeps
@@ -71,12 +62,11 @@ void platform_thread_priority(unsigned int level)
         return;
     }
     // the thread's own id, which setpriority takes as a process's on Linux
-    const int self = (int)syscall(SYS_gettid);
-    (void)setpriority(PRIO_PROCESS, (id_t)self, (level == PLATFORM_PRIORITY_IDLE) ? 19 : 9);
+    const int self = (int)kernel_thread_id();
+    (void)kernel_setpriority(KERNEL_PRIO_PROCESS, (kernel_id)self, (level == PLATFORM_PRIORITY_IDLE) ? 19 : 9);
     if (level == PLATFORM_PRIORITY_IDLE)
     {
-        const struct sched_param none = {0};
-        (void)sched_setscheduler(0, SCHED_IDLE, &none);
+        (void)kernel_sched_policy(0L, KERNEL_SCHED_IDLE);
     }
 }
 #endif

@@ -89,24 +89,6 @@ extern "C"
     // output file that the interface could not make or read, and a started probe that it could not wait on
     long interface_probe_run(const InterfaceProbe *probe, InterfaceAnswer *answer, EngineError *error);
 
-    // The launch queue, shared by every process on the host that starts a child through the interface. At max
-    // INTERFACE_LAUNCHES_AT_ONCE children run at once, and INTERFACE_LAUNCH_SPACING_MILLISECONDS pass between one start
-    // and the next. The call interface_probe_run takes a place before it starts a probe. After the start, it signals
-    // it, which delays the next start for the spacing. It gives the place back when the probe ended. A program that
-    // starts a child of its own, such as the compilers that the query crate starts, paces itself by the same two
-    // numbers
-#define INTERFACE_LAUNCHES_AT_ONCE 4u
-#define INTERFACE_LAUNCH_SPACING_MILLISECONDS 50u
-
-    // a place in the queue taken, and the start under way: waits until both are free
-    void interface_launch_taken(void);
-
-    // the start made: the spacing passes, and the next start may go
-    void interface_launch_started(void);
-
-    // the place given back, after the child ended or where it never started
-    void interface_launch_given(void);
-
     // the ending's name, and the fault's
     const char *interface_ending_name(InterfaceEnding ending);
 

@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// remote_mode.c: the near end of the remote mode. Its thread steps the ssh, the link and the programs under one gate.
+// remote_mode.c: the near end of the remote mode. Its thread steps the ssh, the link and the programs on one owner.
 // It joins the far host again where a connection ends (remote_mode.h)
+#include "../command_line/serial.h"
 #include "remote_mode.h"
 #include "remote_programs.h"
 #include "remote_tree.h"
@@ -66,7 +67,7 @@ static int mode_joined(unsigned long long now_ms)
     return 1;
 }
 
-// One turn of the thread, under the gate: a join where none holds the link, then a step of each part. 1 where it did
+// One turn of the thread, on the owner: a join where none holds the link, then a step of each part. 1 where it did
 // work, and 0 where the mode ends
 static int mode_turn(int *worked)
 {
@@ -94,18 +95,48 @@ static int mode_turn(int *worked)
     return s_mode.running;
 }
 
-// the thread of the mode: a turn, then a rest where no work waited, until the mode ends
+// one turn of the mode given to the owner: whether it did work, and whether the mode goes on
+typedef struct
+{
+    int worked;
+    int going;
+} ModeTurn;
+
+// the turn, on the thread of the owner
+static void mode_turn_owned(void *context)
+{
+    // Explicit cast reads the context as the turn that the mode's thread gave
+    ModeTurn *const turn = (ModeTurn *)context;
+    turn->going = mode_turn(&turn->worked);
+}
+
+// the mode ends at the end of the turn under way, on the thread of the owner
+static void mode_stopped_owned(void *context)
+{
+    (void)context;
+    s_mode.running = 0;
+}
+
+// every part of the mode ended, on the thread of the owner, once the mode's thread ended
+static void mode_parts_ended_owned(void *context)
+{
+    (void)context;
+    cli_remote_programs_fresh();
+    cli_remote_tree_ended();
+    cli_remote_views_ended();
+}
+
+// the thread of the mode: a turn on the owner, then a rest where no work waited, until the mode ends
 static void mode_thread(void *context)
 {
     (void)context;
-    CliGate *const gate = cli_remote_programs_gate();
     int going = 1;
     while (going)
     {
-        int worked = 0;
-        cli_gate_shut(gate);
-        going = mode_turn(&worked);
-        cli_gate_opened(gate);
+        ModeTurn turn = {0, 0};
+        cli_serial_run(cli_remote_owner(), mode_turn_owned, &turn);
+        going = turn.going;
+        const int worked = turn.worked;
         if (!worked)
         {
             EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = CLI_REMOTE_MODE_REST_MS);
@@ -182,17 +213,10 @@ void cli_remote_mode_ended(void)
     {
         return;
     }
-    CliGate *const gate = cli_remote_programs_gate();
-    cli_gate_shut(gate);
-    s_mode.running = 0;
-    cli_gate_opened(gate);
+    cli_serial_run(cli_remote_owner(), mode_stopped_owned, NULL);
     platform_worker_joined(&s_mode.worker);
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
-    cli_gate_shut(gate);
-    cli_remote_programs_fresh();
-    cli_remote_tree_ended();
-    cli_remote_views_ended();
-    cli_gate_opened(gate);
+    cli_serial_run(cli_remote_owner(), mode_parts_ended_owned, NULL);
     EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
     EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
 }

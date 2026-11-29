@@ -80,6 +80,10 @@ _Static_assert(sizeof(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is
     // the one endpoint of the system's daemon, which gates the host's processors and every GPU
     int tessera_path_endpoint(char *path, unsigned int capacity);
 
+    // The program of the system's daemon into `path`: $TESSERA_DAEMON where it names one, else the tessera_daemon
+    // beside the program that calls. 1, or 0 where the path does not fit
+    int tessera_path_daemon(char *path, unsigned int capacity);
+
     // the folder of the system's daemon: its lock, and a folder of each device's history and tickets
     int tessera_path_root(char *path, unsigned int capacity);
 

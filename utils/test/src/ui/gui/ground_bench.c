@@ -112,7 +112,7 @@ static void rasters_compared(const GuiRaster *raster, unsigned long long *differ
     }
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

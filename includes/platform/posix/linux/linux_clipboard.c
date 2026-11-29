@@ -7,7 +7,6 @@
 // them, a list of file URIs, a cut said in GNOME's copied-files target
 #if defined(__linux__)
 // sockets, poll, gethostname and the descriptor flags are POSIX, outside strict C11
-#define _GNU_SOURCE
 #endif
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
@@ -16,14 +15,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 #if defined(__linux__)
-#include <errno.h>
-#include <fcntl.h>
-#include <netdb.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <sys/types.h>
-#include <sys/un.h>
-#include <unistd.h>
+#include "../posix_kernel.h"
 
 #define CLI_X11_NAMED 8u
 // One connection to the X server: its socket, and the window that it reads the clipboard into or owns the clipboard
@@ -254,8 +246,8 @@ EMBED_INLINE int x11_send(const PosixClipboardCtx *args)
     const unsigned char *at = (const unsigned char *)args->bytes;
     while (size > 0ULL)
     {
-        const ssize_t wrote = write(args->x11->socket, at, (embed_word)size);
-        if ((wrote < 0) && (errno == EINTR))
+        const kernel_ssize wrote = kernel_write(args->x11->socket, at, (embed_word)size);
+        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
@@ -278,14 +270,14 @@ EMBED_INLINE int x11_receive(const PosixClipboardCtx *args)
     unsigned char *at = (unsigned char *)args->bytes_out;
     while (size > 0ULL)
     {
-        struct pollfd ready = {args->x11->socket, POLLIN, 0};
-        const int polled = poll(&ready, 1u, args->wait);
-        if ((polled < 0) && (errno == EINTR))
+        KernelWait ready = {args->x11->socket, KERNEL_POLLIN, 0};
+        const int polled = kernel_poll(&ready, 1u, args->wait);
+        if ((polled < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
-        const ssize_t got = (polled > 0) ? read(args->x11->socket, at, (embed_word)size) : 0;
-        if ((got < 0) && (errno == EINTR))
+        const kernel_ssize got = (polled > 0) ? kernel_read(args->x11->socket, at, (embed_word)size) : 0;
+        if ((got < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
@@ -408,55 +400,44 @@ EMBED_INLINE int x11_socket(const PosixClipboardCtx *args)
     {
         for (unsigned int abstract = 0u; abstract < 2u; abstract += 1u)
         {
-            struct sockaddr_un address;
+            KernelAddressLocal address;
             memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = sizeof(address)});
-            address.sun_family = AF_UNIX;
+            address.sun_family = KERNEL_AF_UNIX;
             VerbaLinea path = {address.sun_path + abstract, sizeof(address.sun_path) - abstract, 0ULL};
             // the X server's socket is at this path on every system
             mmgr_line_put(&path, "/tmp/.X11-unix/X"); // NOSONAR
             mmgr_line_decimal(&path, args->number, 1u);
             const unsigned long long length = mmgr_line_finish(&path);
-            const int made = socket(AF_UNIX, SOCK_STREAM, 0);
-            // an address's length is far below what a socklen_t counts
-            const socklen_t size = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + abstract + length);
-            if ((made >= 0) && (length != 0ULL) && (connect(made, (const struct sockaddr *)&address, size) == 0))
+            const int made = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
+            // an address's length is far below what a kernel_socklen counts
+            const kernel_socklen size = (kernel_socklen)(offsetof(KernelAddressLocal, sun_path) + abstract + length);
+            if ((made >= 0) && (length != 0ULL) && (kernel_connect(made, (const struct sockaddr *)&address, size) == 0))
             {
-                (void)fcntl(made, F_SETFD, FD_CLOEXEC);
+                (void)kernel_fcntl(made, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
                 return made;
             }
             if (made >= 0)
             {
-                close(made);
+                kernel_close(made);
             }
         }
         return -1;
     }
-    char port[16];
-    VerbaLinea port_line = {port, sizeof(port), 0ULL};
-    mmgr_line_decimal(&port_line, 6000u + args->number, 1u);
-    (void)mmgr_line_finish(&port_line);
-    struct addrinfo hints;
-    memor.set(&(MemoriaCfg){.dst = &hints, .val = 0, .bytes = sizeof(hints)});
-    hints.ai_socktype = SOCK_STREAM;
-    struct addrinfo *found = NULL;
-    if (getaddrinfo(args->host, port, &hints, &found) != 0)
+    // the display of number N listens on the port 6000 and N
+    KernelAddressIp address;
+    if (kernel_host_address(args->host, 6000u + args->number, &address) != 0)
     {
         return -1;
     }
-    int made = -1;
-    for (const struct addrinfo *each = found; (made < 0) && (each != NULL); each = each->ai_next)
+    int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
+    if ((made >= 0) && (kernel_connect(made, &address, sizeof(address)) != 0))
     {
-        made = socket(each->ai_family, each->ai_socktype, each->ai_protocol);
-        if ((made >= 0) && (connect(made, each->ai_addr, each->ai_addrlen) != 0))
-        {
-            close(made);
-            made = -1;
-        }
+        kernel_close(made);
+        made = -1;
     }
-    freeaddrinfo(found);
     if (made >= 0)
     {
-        (void)fcntl(made, F_SETFD, FD_CLOEXEC);
+        (void)kernel_fcntl(made, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
     }
     return made;
 }
@@ -513,7 +494,7 @@ EMBED_INLINE int x11_cookie(const PosixClipboardCtx *args)
     }
     char own[256];
     own[0] = '\0';
-    (void)gethostname(own, sizeof(own) - 1u);
+    (void)kernel_gethostname(own, sizeof(own) - 1u);
     own[sizeof(own) - 1u] = '\0';
     char display[16];
     VerbaLinea display_line = {display, sizeof(display), 0ULL};
@@ -679,7 +660,7 @@ static int x11_connect(const PosixClipboardCtx *args)
     }
     if (!made)
     {
-        close(args->x11_out->socket);
+        kernel_close(args->x11_out->socket);
         args->x11_out->socket = -1;
     }
     return made;
@@ -690,7 +671,7 @@ EMBED_INLINE void x11_close(const PosixClipboardCtx *args)
 {
     if (args->x11_out->socket >= 0)
     {
-        close(args->x11_out->socket);
+        kernel_close(args->x11_out->socket);
     }
     args->x11_out->socket = -1;
 }
@@ -914,8 +895,8 @@ static void owner_contents_release(void)
 // whether the clipboard holds a content at `place`: its own cell, or for the text the pages units_put made
 static int owner_content_held(unsigned int place)
 {
-    return (place < 3u) &&
-           ((s_owner.content[place] != NULL) || ((place == CLI_X11_OWNER_TEXT) && (g_cli_clipboard_units_text != NULL)));
+    return (place < 3u) && ((s_owner.content[place] != NULL) ||
+                            ((place == CLI_X11_OWNER_TEXT) && (g_cli_clipboard_units_text != NULL)));
 }
 
 static CliWake s_started = CLI_WAKE_INIT;
@@ -1012,7 +993,8 @@ EMBED_INLINE void owner_request(const PosixClipboardCtx *args)
     {
         // the text that units_put made lies in the system's pages, and goes from there whole
         (void)EMBED_CALL(x11_property_append, PosixClipboardCtx, .x11 = x11, .window = requestor, .property = property,
-                         .property_type = type, .format = 8u, .bytes = g_cli_clipboard_units_text, .size = s_owner.size[place]);
+                         .property_type = type, .format = 8u, .bytes = g_cli_clipboard_units_text,
+                         .size = s_owner.size[place]);
         EMBED_CALL(owner_notify, PosixClipboardCtx, .request = args->request, .property = property);
         return;
     }

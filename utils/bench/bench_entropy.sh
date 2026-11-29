@@ -9,11 +9,9 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
-source "$TOP/includes/exact_types/exact_types.sh"
 OUT="$TOP/build/bench"
 mkdir -p "$OUT"
 
-cc "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/bench_entropy" \
-    "$HERE/bench_entropy.c" "$TOP/includes/codecs/sha256/sha256.c" "${EXACT_TYPES_ARITHMETIC[@]}" \
-    "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
+cc -std=c11 -O2 -Wall -Wextra -o "$OUT/bench_entropy" "$HERE/bench_entropy.c" \
+    "$TOP/includes/codecs/sha256/sha256.c" -lm || exit 1
 "$OUT/bench_entropy"

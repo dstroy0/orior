@@ -5,6 +5,7 @@
 #ifndef NOTEBOOK_CELLS_INTERNAL_H
 #define NOTEBOOK_CELLS_INTERNAL_H
 #include "../command_line/callback_cfg.h"
+#include "../command_line/cli_internal.h"
 #include "../text/json_tree.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
@@ -32,6 +33,9 @@ typedef struct CliNotebookModelCtx CliNotebookModelCtx;
 // rows its outputs take, its run count, CLI_NOTEBOOK_NONE before one, the clock of its last edit, of its first and of
 // its last run, 0 for none, whether it runs, failed and is out of date, and the id its run's messages answer, empty
 // for none
+// the places of the ring of the messages of a notebook's kernel as a shift, also the max messages in flight
+#define CLI_NOTEBOOK_MESSAGES_SHIFT 8u
+
 typedef struct
 {
     unsigned int serial;
@@ -94,8 +98,8 @@ typedef struct
 // serial, the clock its edits and runs count by; the top row, the rows the work shows; the cell being edited and the
 // cell its menu was built for, CLI_NOTEBOOK_NONE for none; whether it changed since it was saved; its kernel, the
 // kernel's state, and the kernel's name, display text and language each in the model's own bytes; the sentence last
-// asked of it in the model's own bytes with its bytes; and the ring its kernel's messages wait in, a word locking it,
-// its cell, the bytes the messages pending take and the bytes it has
+// asked of it in the model's own bytes with its bytes; and the ring its kernel's messages wait on, then the store of
+// the messages that the step keeps, its cell, the bytes the messages take and the bytes it has
 typedef struct
 {
     int reserved;
@@ -128,7 +132,16 @@ typedef struct
     char kernel_language[CLI_NAME_MAX_LEN];
     char sentence[CLI_NOTEBOOK_SENTENCE];
     unsigned long long sentence_length;
-    CliGate ring_lock;
+    // The messages of the kernel's receiver: a ticket ring of embedded_types over its places, behind its turnstiles.
+    // The receiver pushes each message's cell under the next ticket, and the step pops them in order. The wake
+    // moves at each pop. `ring_cell` holds the messages that the step keeps for a later step, which the step alone
+    // reads and writes
+    EmbedTicketRingSlot message_slots[1u << CLI_NOTEBOOK_MESSAGES_SHIFT];
+    EmbedTicketRing messages;
+    EmbedTurnstiles message_turnstiles;
+    embed_atomic_u32 message_ticket;
+    embed_u32 message_taken;
+    CliWake message_wake;
     const CarcerMovableEntry *ring_cell;
     unsigned long long ring_used;
     unsigned long long ring_capacity;
@@ -173,8 +186,8 @@ int cli_notebook_model_source_stored(const CliNotebookModelCtx *args);
 int cli_notebook_model_cells_positioned(const CliNotebookModelCtx *args);
 // the run `id` bound to the cell `cell`, its messages applied to it from the next step
 void cli_notebook_model_bound(const CliNotebookModelCtx *args);
-// what a kernel sent, copied into the ring of the model its context is, the ring taken anew larger where the message
-// does not fit, and the view's thread woken: the receiver every notebook's kernel is started with
+// What a kernel sent, pushed on the ring of the model that is its context, and the view's thread woken. Every kernel
+// of a notebook starts with this receiver
 void cli_notebook_model_received(const CliKernelRecvCfg *args);
 
 struct CliNotebookModelCtx

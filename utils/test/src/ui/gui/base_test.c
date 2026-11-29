@@ -54,7 +54,7 @@ static GuiColor sheet_at(const GuiPalette *palette, GuiColor background_fill, in
     return over(over(background_fill, palette->glass), GUI_RGBA(0xffu, 0xffu, 0xffu, grain_at(x, y)));
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

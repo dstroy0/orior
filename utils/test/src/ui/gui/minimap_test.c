@@ -27,7 +27,7 @@ static int all_colored(const GuiRaster *raster, GuiRect rect, GuiColor color)
     return 1;
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

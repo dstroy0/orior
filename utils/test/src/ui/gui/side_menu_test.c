@@ -22,7 +22,7 @@ static unsigned int tool_at(const char *name)
     return 0u;
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

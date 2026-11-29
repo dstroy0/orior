@@ -92,7 +92,7 @@ int cycle_cache_folder(char *folder, size_t bytes)
     const char *const above[2] = {home, "/.cache"};
     if (cycle_folder_joined(folder, bytes, above, 2u) != 0)
     {
-        mkdir(folder, 0755);
+        kernel_mkdir(folder, 0755);
     }
     const char *const parts[2] = {home, "/.cache/cycle"};
     return cycle_folder_joined(folder, bytes, parts, 2u);

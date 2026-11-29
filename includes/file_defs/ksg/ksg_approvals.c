@@ -7,7 +7,6 @@
 
 // POSIX 2008 gives O_CLOEXEC, which C11 alone hides. The setting comes before the first header, as each header reads it
 #if !defined(_WIN32)
-#define _POSIX_C_SOURCE 200809L
 #endif
 #include "../../platform/platform.h"
 #include "ksg_tool.h"
@@ -21,9 +20,7 @@
 
 #include <bcrypt.h>
 #else
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include "../../platform/posix/posix_kernel.h"
 #endif
 
 // The approvals of one seal as the list beside it contains them
@@ -69,7 +66,7 @@ static int ksg_random(unsigned char *bytes, unsigned long long size)
     // a seed is a few dozen bytes, which a ULONG counts
     return BCryptGenRandom(NULL, bytes, (ULONG)size, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
 #else
-    const int source = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    const int source = kernel_open("/dev/urandom", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (source < 0)
     {
         return 0;
@@ -77,16 +74,16 @@ static int ksg_random(unsigned char *bytes, unsigned long long size)
     unsigned long long got = 0ULL;
     while (got < size)
     {
-        const ssize_t read_now = read(source, bytes + got, (size_t)(size - got));
+        const kernel_ssize read_now = kernel_read(source, bytes + got, (size_t)(size - got));
         if (read_now <= 0)
         {
-            (void)close(source);
+            (void)kernel_close(source);
             return 0;
         }
         // a count read is positive here
         got += (unsigned long long)read_now;
     }
-    return close(source) == 0;
+    return kernel_close(source) == 0;
 #endif
 }
 
@@ -106,7 +103,7 @@ static int ksg_written(const char *path, const unsigned char *const *pieces, con
         return 0;
     }
 #if !defined(_WIN32)
-    int whole = !secret || (chmod(s_part, S_IRUSR | S_IWUSR) == 0);
+    int whole = !secret || (kernel_chmod(s_part, KERNEL_S_IRUSR | KERNEL_S_IWUSR) == 0);
 #else
     (void)secret;
     int whole = 1;

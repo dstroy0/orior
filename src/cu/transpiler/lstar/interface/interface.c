@@ -71,16 +71,13 @@ static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *
                                  .fault_silent = 1,
                                  .err_msg = &err_msg,
                                  .refusal = &refusal};
-    interface_launch_taken();
-    interface_starting_held();
+    // Each end that a start makes is close-on-exec at its make on Linux, or on the list of the child on Windows. So
+    // no start of another thread takes it, and two starts need no order
     const unsigned long long began = interface_now();
     PlatformProgram program;
     const int made = platform_program_started(&start, &program);
-    interface_starting_let_go();
-    interface_launch_started();
     if (!made)
     {
-        interface_launch_given();
         const void *const named = (probe->output_path != NULL) ? (const void *)probe->output_path : (const void *)probe;
         if (!INTERFACE_CHECK(refusal.stage != PLATFORM_REFUSED_ENDS, named, error, ENGINE_ERROR_RESOURCE))
         {
@@ -124,8 +121,6 @@ static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *
         interface_output_ended(answer, total);
     }
     platform_program_closed(&program);
-    // the probe ended, however it ended, and its place in the queue goes back
-    interface_launch_given();
     if (!INTERFACE_CHECK(waited, probe->output_path, error, ENGINE_ERROR_RESOURCE))
     {
         return -1L;

@@ -104,7 +104,7 @@ static void values_set(GuiPreferenceValues *values, const char *reduced)
     row_add(values, "Code font", "fonts.code", GUI_PREFERENCE_TYPE_TEXT, "");
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

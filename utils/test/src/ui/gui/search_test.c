@@ -54,7 +54,7 @@ static int report_is(const char *text)
         &(CatenaFinitaCfg){.src = report, .cap = CLI_POOL_BYTES, .other = text, .other_cap = CLI_POOL_BYTES});
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

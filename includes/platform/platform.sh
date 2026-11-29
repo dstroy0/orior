@@ -12,15 +12,7 @@ PLATFORM_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # on every system. They take no cell of the pool
 PLATFORM_SYSTEM=("$PLATFORM_TOP/windows/platform_windows.c" "$PLATFORM_TOP/posix/platform_posix.c"
     "$PLATFORM_TOP/posix/linux/platform_linux.c" "$PLATFORM_TOP/posix/macos/platform_macos.c"
-    "$PLATFORM_TOP/platform_shared.c" "$PLATFORM_TOP/windows/windows_runtime.c")
-
-# The probe of the stack and the four calls of memory on Windows, in MASM. No source of C can keep the registers that
-# the callers of the probe keep. None can give the calls of memory under /GL. The shared objects assemble the file
-# with ml64. It goes on the list of Windows alone
-case "$(uname -s)" in
-MINGW* | MSYS* | CYGWIN*) PLATFORM_SYSTEM+=("$PLATFORM_TOP/windows/windows_runtime.asm") ;;
-*) ;;
-esac
+    "$PLATFORM_TOP/platform_shared.c")
 
 # the run of the qry writer: its shared memory, its file and its clock
 PLATFORM_QRY_RUN=("$PLATFORM_TOP/windows/windows_qry_run.c" "$PLATFORM_TOP/posix/posix_qry_run.c")
@@ -29,7 +21,7 @@ PLATFORM_QRY_RUN=("$PLATFORM_TOP/windows/windows_qry_run.c" "$PLATFORM_TOP/posix
 PLATFORM_PROGRAMS=("$PLATFORM_TOP/windows/platform_windows_programs.c" "$PLATFORM_TOP/posix/platform_posix_programs.c"
     "$PLATFORM_TOP/posix/linux/platform_linux_programs.c" "$PLATFORM_TOP/posix/macos/platform_macos_programs.c")
 
-# the probe of the lstar interface: its fault rule and its launch queue, over the programs of the platform
+# the probe of the lstar interface: its fault rule, over the programs of the platform
 PLATFORM_PROBE=("$PLATFORM_TOP/windows/windows_probe.c" "$PLATFORM_TOP/posix/posix_probe.c" "${PLATFORM_PROGRAMS[@]}")
 
 # tessera_run: a job's records and its parent's life, over the programs of the platform. A build that links the tessera

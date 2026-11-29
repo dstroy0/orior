@@ -10,7 +10,7 @@
 #include "../../../../../includes/window/wordmark.h"
 #include "../cli/cli_check.h"
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

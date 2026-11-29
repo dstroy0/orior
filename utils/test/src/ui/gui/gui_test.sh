@@ -23,7 +23,7 @@ CC="${CC:-clang}"
 # the system's body for this machine joins the modules, with the libraries it links. The checks test the body too
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
-                          LIBRARIES=(-Wl,/ENTRY:platform_entry -Wl,/INCLUDE:_tls_index -Wl,/INCLUDE:_tls_used -Wl,/INCLUDE:_fltused -lkernel32 -lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid) ;;
+                          LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid) ;;
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY=""; LIBRARIES=(-lpthread -lm) ;;
     *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"; LIBRARIES=(-lpthread -ldl -lm -lrt -lX11) ;;
 esac
@@ -45,8 +45,6 @@ WINDOW_WORDS=('-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)')
 
 source "$HERE/../sanitized.sh"
 source "$TOP/ui/cli/lto_words.sh"
-# the words of a build of the platform: on Windows, the compile and the link with no C runtime
-source "$TOP/includes/file_defs/file_defs.sh"
 
 bash "$TOP/ui/cli/build.sh" library "$HOST" || { echo "test exit 1"; exit 1; }
 # the program too, from the same objects: the sessions check starts it as a session's far end

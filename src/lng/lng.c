@@ -13,8 +13,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include <dirent.h>
-#include <sys/stat.h>
+#include "../../includes/platform/posix/posix_kernel.h"
 #endif
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`

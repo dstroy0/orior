@@ -21,10 +21,10 @@
 // it opens on to the last line that the fold hides. For a paged text, they are those that meet the lines that the view
 // mirrors.
 //
-// The walk takes the lock only to claim lines and to put in what a coloring found. It claims each batch of lines under
-// it, and copies out its lines and the state that the first enters in. Then it reads and colors them with the lock
-// given back, in an own work of the coloring. It puts them in under the lock again where the text did not move in that
-// time.
+// The walk runs on the owner of the texts only to claim lines and to put in what a coloring found. It claims each batch
+// of lines there, and copies out its lines and the state that the first enters in. Then it gives their read and their
+// coloring back to the thread of the caller of the step, in an own work of the coloring. It puts them in on the owner
+// again where the text did not move in that time.
 //
 // Thus the walk, the views and the reads color at once, each on its own thread. No call that reads a text waits on
 // them. The walk runs on as many threads as the machine has processors to spare, each on one text at a time. Every
@@ -65,7 +65,7 @@ typedef struct
 // A walker:
 //
 // - `thread`: a thread of its own, which walks one text at a time
-// - `walking`: whether it walks, under the lock
+// - `walking`: whether it walks, on the owner of the texts
 typedef struct
 {
     CliThread thread;
@@ -127,7 +127,7 @@ typedef struct
     unsigned int place;
     int moved;
 } CliBranchScope;
-// A bundle of lines as the walk colors it, with no lock taken:
+// A bundle of lines as the walk colors it, on the thread of the caller of the step:
 //
 // - `named`, `found` and their capacities: the work that the walk writes it into
 // - `filled`: whether the work is full. The lines past the capacity go to the next bundle.
@@ -191,8 +191,7 @@ typedef struct
 
 // the max walkers. Then where the colors go, and whether walkers walk them out. Then how many can walk at once: the
 // processors of the machine but one, and one at the fewest. Then the walkers, and past them the walk that a caller
-// takes on its own thread. Last, the lock that the colors go on under, taken before the walk gives back the lock of the
-// texts. The colors go in the order that they went in
+// takes on its own thread. The colors go in the order that they went in
 #define CLI_DOC_WALKERS 8u
 static CliDocColored s_colored;
 static int s_threaded;
@@ -748,7 +747,7 @@ EMBED_INLINE void branch_lines_write(const DocumentBranchCtx *args)
 
 // the lines from `first` to `end` of a text read whole, `lines`, measured. The call puts into `read` the line after
 // the last that `bytes` of their units reach, one at the least. Then the bytes that they take as UTF-8, with each unit
-// written as three bytes at max, and the NUL of each line. This runs under the lock
+// written as three bytes at max, and the NUL of each line. This runs on the owner of the texts
 EMBED_INLINE unsigned long long branch_lines_measure(const DocumentBranchCtx *args)
 {
     unsigned int *read = args->read;
@@ -984,7 +983,7 @@ static void branch_role_read(const CliNameEachCfg *args)
 
 // every name of the grammar of `one`, with its roles read from its segments and saved among the roles of the text by
 // its place. Above them goes one more than how many names before it count the depth of a pair, once for the grammar.
-// A coloring copies them as it claims its lines. This runs under the lock
+// A coloring copies them as it claims its lines. This runs on the owner of the texts
 EMBED_INLINE void branch_roles_read(const DocumentBranchCtx *args)
 {
     const unsigned int names = (args->one->names != 0u) ? args->one->names : 1u;
@@ -1469,7 +1468,7 @@ EMBED_INLINE CliLeaves branch_uses_by_name(const DocumentBranchCtx *args)
     return named;
 }
 
-// the leaves of one line, colored with no lock taken. The call names its runs through the scope, and reads its regions.
+// the leaves of one line, colored on the thread of the caller of the step. The call names its runs through the scope, and reads its regions.
 // It writes the state that the colorer leaves it in, and the scope that it ends in, as a record of its own. That goes
 // after what the bundle found on the lines before it. It writes nothing where the cells refused the capacity for one
 // before it, or refuse it
@@ -1614,7 +1613,7 @@ EMBED_INLINE unsigned int branch_state_ended(const DocumentBranchCtx *args)
 //   names them
 //
 // Where `stopping` is 1, the call stops at the first line that the walk entered in the state that it entered it in
-// before, and sets `*stopped`. The return is the line after the last put. This runs under the lock
+// before, and sets `*stopped`. The return is the line after the last put. This runs on the owner of the texts
 EMBED_INLINE unsigned int branch_found_append(const DocumentBranchCtx *args)
 {
     unsigned int *entering = args->entering;
@@ -1776,15 +1775,44 @@ EMBED_INLINE unsigned int branch_lines_spent(const DocumentBranchCtx *args)
     return spend;
 }
 
+// One coloring of a bundle, given back to the thread of the caller of the step. It holds the grammar, the state that
+// the first line enters in, and the lines and their count. Then whether the last ends the text, and what the coloring
+// finds. Last are the state that it ends in, why it refused, and whether it colored
+typedef struct
+{
+    const char *grammar;
+    const char *state;
+    const char **lines;
+    unsigned int count;
+    int ends;
+    CliBranchFinding *finding;
+    VerbaLinea *ended;
+    VerbaLinea *err_msg;
+    int colored;
+} BranchColoring;
+
+// the lines of the bundle colored, on the thread of the caller of the step, from the copies that the step made
+static void branch_coloring_away(void *context)
+{
+    // Explicit cast reads the context as the coloring that the step gave
+    BranchColoring *const coloring = (BranchColoring *)context;
+    coloring->colored = EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = coloring->grammar,
+                                   .state = coloring->state, .lines = coloring->lines, .count = coloring->count,
+                                   .ends = coloring->ends, .each = branch_find, .context = coloring->finding,
+                                   .ended = coloring->ended, .err_msg = coloring->err_msg);
+}
+
 // one bundle of the lines from `first` to before `to` of `one`, colored from the state `*entering` that the walk enters
 // the first in. That is no more than CLI_DOC_BATCH lines where `stopping` is 1, else CLI_DOC_RUN, or CLI_DOC_STEP where
 // the bytes of the range reach no further. Of those, it is as many as its bytes reach, one at the least, with those
 // spent taken from them.
 //
-// The call claims the lines under the lock, reads and colors them in `work` with the lock given back, and puts them in
-// under it again. Its caller saves the text across it. Where the text moved meanwhile, the call puts none in, and marks
-// the range stale. Where the grammar or the cells refused them, it puts none in, and marks the text refused. The return
-// is the line after the last put. This runs under the lock
+// The call claims the lines on the owner, and gives their coloring in `work` back to the thread of the caller of the
+// step. Then it puts them in on the owner again. Its caller saves the text across it.
+//
+// Where the text moved meanwhile, the call puts none in, and marks the range stale. Where the grammar or the cells
+// refused them, it puts none in, and marks the text refused. The return is the line after the last put. This runs on
+// the owner of the texts
 EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
 {
     unsigned int to = args->to;
@@ -1794,7 +1822,7 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
         max = (args->range->bytes != CLI_DOC_ALL_BYTES) ? CLI_DOC_STEP : CLI_DOC_RUN;
     }
     const unsigned int end = ((to - args->first) > max) ? (args->first + max) : to;
-    // what the bundle reads with the lock given back, copied as the call claims its lines. It is the serial of the
+    // what the bundle reads off the owner, copied as the call claims its lines. It is the serial of the
     // text, its key, and the key of its grammar. Then whether it is a paged text, whether its last line ends it, and
     // how many lines it counts
     const unsigned long long serial = args->one->serial;
@@ -1888,14 +1916,12 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
         VerbaLinea last = {ended, sizeof(ended), 0ULL};
         char why[CLI_NAME_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        // the call colors the lines with the lock given back, thus the bundle reads only what it copied as it claimed
-        // them
-        cli_document_lock_give();
-        colored =
-            EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = grammar, .state = stated ? state : "root",
-                       .lines = line, .count = spend, .ends = ((args->first + spend) == count) && whole,
-                       .each = branch_find, .context = &finding, .ended = &last, .err_msg = &err_msg);
-        cli_document_lock_take();
+        // The coloring goes back to the thread of the caller of the step. Thus the bundle reads only what it copied as
+        // it claimed them, and the owner serves other calls meanwhile
+        BranchColoring coloring = {grammar, stated ? state : "root", line, spend,
+                                   ((args->first + spend) == count) && whole, &finding, &last, &err_msg, 0};
+        cli_serial_away(cli_document_owner(), branch_coloring_away, &coloring);
+        colored = coloring.colored;
     }
     g_platform_guard->persistent_buf_release(reserved, g_cli_editor_owner);
     EMBED_CALL(branch_claim_drop, DocumentBranchCtx, .one = args->one, .at = claim);
@@ -1928,8 +1954,9 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
 // past them, with those spent taken from them. It colors one bundle at a time, in a work claimed for them.
 //
 // The call passes on in it the runs of those that the range passes on. Those of each line go no further than the
-// columns of the range, where it names them. The return is the line after the last colored. This runs under the lock,
-// which it gives back as it colors each bundle. Its caller saves the text across it
+// columns of the range, where it names them. The return is the line after the last colored. This runs on the owner of
+// the texts, which gives the coloring of each bundle back to the caller of the step. Its caller saves the text across
+// it
 EMBED_INLINE unsigned int branch_color(const DocumentBranchCtx *args)
 {
     unsigned int word_2 = 0u;
@@ -2045,8 +2072,8 @@ EMBED_INLINE CliBranchRange branch_range_begin(const DocumentBranchCtx *args)
 // the last of the range. Where its columns are not 0, the call leaves the lines after them to the walk, unless `onward`
 // is 1. The own step of the walk colors them.
 //
-// This runs under the lock, which each bundle gives back as the call colors it. The call marks the range stale where
-// the text moved
+// This runs on the owner of the texts, which gives the coloring of each bundle back to the caller of the step. The call
+// marks the range stale where the text moved
 EMBED_INLINE void branch_range_color(const DocumentBranchCtx *args)
 {
     const unsigned int line = EMBED_CALL(branch_color, DocumentBranchCtx, .one = args->one, .from = args->first,
@@ -2140,7 +2167,7 @@ void cli_document_telemetry_off(void)
 // else 0.
 //
 // The call counts the lines of a paged text again first, and walks it across the lines that the view mirrors alone.
-// This runs under the lock, which it gives back as it colors. Its caller saves the text across it
+// This runs on the owner of the texts, which gives its coloring back to the caller. Its caller saves the text across it
 EMBED_INLINE int branch_step(const DocumentBranchCtx *args)
 {
     CliStoredText *one = args->one;
@@ -2247,7 +2274,7 @@ EMBED_INLINE unsigned int branch_fold_get(const DocumentBranchCtx *args)
 // the folds of `one` found, each passed to `each` with its first line and the last line that it hides. Then whether it
 // shows the line that it closes on after what it hides. Each fold is the widest of the regions that open on its first
 // line, in the order of their first lines. For a paged text, they are those of the lines that the view mirrors alone.
-// There are none where the cells cannot meet the capacity that the call finds them in. This runs under the lock of the
+// There are none where the cells cannot meet the capacity that the call finds them in. This runs on the owner of the
 // texts
 static void branch_folds_each(const DocumentBranchCtx *args)
 {
@@ -2335,12 +2362,21 @@ static int folds_each_locked(const CliDocumentContextCfg *args)
     return one != NULL;
 }
 
+// folds each, on the thread of the owner of the texts
+static void folds_each_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = folds_each_locked((const CliDocumentContextCfg *)call->args);
+}
+
 int cli_document_folds_each(const CliDocumentContextCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = folds_each_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), folds_each_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 static unsigned int openers_locked(const CliDocumentKeyLineCfg *args)
@@ -2403,12 +2439,21 @@ static unsigned int openers_locked(const CliDocumentKeyLineCfg *args)
     return count;
 }
 
+// openers, on the thread of the owner of the texts
+static void openers_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = openers_locked((const CliDocumentKeyLineCfg *)call->args);
+}
+
 unsigned int cli_document_openers(const CliDocumentKeyLineCfg *args)
 {
-    cli_document_lock_take();
-    const unsigned int answer = openers_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), openers_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (unsigned int)call.answer;
 }
 
 // the roles of the run that holds the unit `col` of the line `line` of the text under `key`. They are as the text saved
@@ -2448,12 +2493,21 @@ static unsigned int run_roles_locked(const CliDocumentKeyLineCfg *args)
     return roles & (CLI_DOC_ROLES_KNOWN - 1u);
 }
 
+// run roles, on the thread of the owner of the texts
+static void run_roles_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = run_roles_locked((const CliDocumentKeyLineCfg *)call->args);
+}
+
 unsigned int cli_document_run_roles(const CliDocumentKeyLineCfg *args)
 {
-    cli_document_lock_take();
-    const unsigned int answer = run_roles_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), run_roles_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (unsigned int)call.answer;
 }
 
 // whether the folds of `one` go on. That is where its regions moved since they last went, and the walk colored every
@@ -2466,17 +2520,23 @@ EMBED_INLINE int branch_folds_ready(const DocumentBranchCtx *args)
            !branch_claims_any(args);
 }
 
-// the walk taken by `walker` step by step, until no text that it can walk has a line to color. Each step is on a text
-// that no walker walks, and that the walk did not find colored whole since it last moved. The call tells whoever
-// `colored` names, once a step colored a line that a reader reads. This runs on the own thread of a walker where `own`
-// is 1, and the call marks it as one that walks no more as it ends
-static void branch_walk(const DocumentBranchCtx *args)
+// One step of a walk given to the owner of the texts: the walker, and whether it walks on its own thread. Then whether
+// the walk ended, whether the step passed runs on, and whom the step tells
+typedef struct
 {
-    for (;;)
+    CliBranchWalker *walker;
+    int own;
+    int ended;
+    int transferred;
+    CliDocColored colored;
+} BranchWalkStep;
+
+// one step of the walk, on the thread of the owner, which gives the coloring of each bundle back to the walker
+static void branch_walk_step_owned(void *context)
+{
+    // Explicit cast reads the context as the step that the walker gave
+    BranchWalkStep *const walk = (BranchWalkStep *)context;
     {
-        // each step runs under the lock of the texts, which the step gives back while the call colors the lines of a
-        // bundle
-        cli_document_lock_take();
         CliStoredText *one = cli_document_texts();
         while ((one != NULL) && (one->walked || one->resting))
         {
@@ -2484,8 +2544,8 @@ static void branch_walk(const DocumentBranchCtx *args)
         }
         if (one == NULL)
         {
-            args->walker->walking = args->own ? 0 : args->walker->walking;
-            cli_document_lock_give();
+            walk->walker->walking = walk->own ? 0 : walk->walker->walking;
+            walk->ended = 1;
             return;
         }
         int transferred = 0;
@@ -2503,11 +2563,28 @@ static void branch_walk(const DocumentBranchCtx *args)
         one->walked = 0;
         (void)EMBED_ATOMIC_ADD_32(&one->colors_serial, transferred ? 1u : 0u);
         EMBED_CALL(cli_document_internal.holder_end, CliDocumentCtx, .one = one);
-        const CliDocColored colored = s_colored;
-        cli_document_lock_give();
-        if (transferred && (colored != NULL))
+        walk->transferred = transferred;
+        walk->colored = s_colored;
+    }
+}
+
+// the walk taken by `walker` step by step, until no text that it can walk has a line to color. Each step is on a text
+// that no walker walks, and that the walk did not find colored whole since it last moved. The call tells whoever
+// `colored` names, once a step colored a line that a reader reads. This runs on the own thread of a walker where `own`
+// is 1. The call then marks the walker as one that walks no more as it ends
+static void branch_walk(const DocumentBranchCtx *args)
+{
+    for (;;)
+    {
+        BranchWalkStep walk = {args->walker, args->own, 0, 0, NULL};
+        cli_serial_run(cli_document_owner(), branch_walk_step_owned, &walk);
+        if (walk.ended)
         {
-            colored();
+            return;
+        }
+        if (walk.transferred && (walk.colored != NULL))
+        {
+            walk.colored();
         }
     }
 }
@@ -2578,22 +2655,31 @@ static void colors_to_locked(const CliDocumentColoredCfg *args)
     }
 }
 
-void cli_document_colors_to(const CliDocumentColoredCfg *args)
+// colors to, on the thread of the owner of the texts
+static void colors_to_owned(void *context)
 {
-    cli_document_lock_take();
-    colors_to_locked(args);
-    cli_document_lock_give();
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    colors_to_locked((const CliDocumentColoredCfg *)call->args);
 }
 
-int cli_document_colored_by(const CliDocumentKeyGrammarCfg *args)
+void cli_document_colors_to(const CliDocumentColoredCfg *args)
 {
-    // the call counts the names that the tokens of the grammar take before it takes the lock of the texts
-    const unsigned int names =
-        (args->grammar[0] != '\0')
-            ? EMBED_CALL(cli_highlight_key_context.names_each, CliHighlightKeyContextCfg, .key = args->grammar,
-                         .each_name_each = branch_name_pass, .context = NULL)
-            : 0u;
-    cli_document_lock_take();
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), colors_to_owned, &call);
+}
+
+// The grammar of a text set and its colors cleared, on the thread of the owner of the texts. The count of the names of
+// the grammar is in `count`, and the answer is 1 where the store holds the text
+static void colored_by_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    const CliDocumentKeyGrammarCfg *const args = (const CliDocumentKeyGrammarCfg *)call->args;
+    // Explicit cast narrows the count of the names, which an unsigned int counted
+    const unsigned int names = (unsigned int)call->count;
     CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->grammar, .cap = CLI_POOL_BYTES});
     if ((one != NULL) && (length < CLI_NAME_MAX_LEN))
@@ -2636,8 +2722,21 @@ int cli_document_colored_by(const CliDocumentKeyGrammarCfg *args)
         one->regions_moved = 1;
         EMBED_CALL(cli_document_internal.wake, CliDocumentCtx, .one = one);
     }
-    cli_document_lock_give();
-    return one != NULL;
+    call->answer = one != NULL;
+}
+
+int cli_document_colored_by(const CliDocumentKeyGrammarCfg *args)
+{
+    // the call counts the names that the tokens of the grammar take before it goes to the owner of the texts
+    const unsigned int names =
+        (args->grammar[0] != '\0')
+            ? EMBED_CALL(cli_highlight_key_context.names_each, CliHighlightKeyContextCfg, .key = args->grammar,
+                         .each_name_each = branch_name_pass, .context = NULL)
+            : 0u;
+    CliDocumentCall call = {args, 0LL, names, NULL};
+    cli_serial_run(cli_document_owner(), colored_by_owned, &call);
+    // Explicit cast narrows the answer, 0 or 1
+    return (int)call.answer;
 }
 
 // the lines that the view mirrors, moved to those from `from` to before `to`. The lines of a paged text that the view
@@ -2702,12 +2801,21 @@ static int cache_locked(const CliDocumentKeyFromCfg *args)
     return one != NULL;
 }
 
+// cache, on the thread of the owner of the texts
+static void cache_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = cache_locked((const CliDocumentKeyFromCfg *)call->args);
+}
+
 int cli_document_cache(const CliDocumentKeyFromCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = cache_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), cache_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 // the lines from `first` to before `end` of `one` walked where they save no runs that are, their columns cut at
@@ -2817,13 +2925,22 @@ static int runs_walk_locked(const CliDocumentRunsCfg *args)
     return 1;
 }
 
+// the walk of the runs, on the thread of the owner of the texts, which gives the coloring of a bundle to the caller
+static void runs_walk_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = runs_walk_locked((const CliDocumentRunsCfg *)call->args);
+}
+
 int cli_document_runs_walk(const CliDocumentRunsCfg *args)
 {
-    // the walk colors a bundle with the lock given back, thus it starts and ends under the lock
-    cli_document_lock_take();
-    const int walked = runs_walk_locked(args);
-    cli_document_lock_give();
-    return walked;
+    // the walk starts and ends on the owner, and the coloring of a bundle runs on the thread of this call
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), runs_walk_owned, &call);
+    // Explicit cast narrows the answer, 0 or 1
+    return (int)call.answer;
 }
 
 // the place of the record of runs the line `line` saves in the text's runs cell: CLI_DOC_NO_RUNS where it saves none
@@ -3061,12 +3178,21 @@ static const CarcerMovableEntry *map_alloc_locked(const CliDocumentMapCfg *args)
     return map;
 }
 
+// map alloc, on the thread of the owner of the texts
+static void map_alloc_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->pointer = map_alloc_locked((const CliDocumentMapCfg *)call->args);
+}
+
 const CarcerMovableEntry *cli_document_map_alloc(const CliDocumentMapCfg *args)
 {
-    cli_document_lock_take();
-    const CarcerMovableEntry *const answer = map_alloc_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), map_alloc_owned, &call);
+    // Explicit cast reads the address of the answer as the type that the section gave
+    return (const CarcerMovableEntry *)call.pointer;
 }
 
 // the order of two words, by their hash: below 0, 0 or above 0
@@ -3323,15 +3449,23 @@ static unsigned int walkers_locked(void)
     return walking;
 }
 
-unsigned int cli_document_walkers(void)
+// walkers, on the thread of the owner of the texts
+static void walkers_owned(void *context)
 {
-    cli_document_lock_take();
-    const unsigned int answer = walkers_locked();
-    cli_document_lock_give();
-    return answer;
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    call->answer = walkers_locked();
 }
 
-// A text read whole copied out of its cells under the lock, in three reads. Its lines' starts and lengths go into one
+unsigned int cli_document_walkers(void)
+{
+    CliDocumentCall call = {NULL, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), walkers_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (unsigned int)call.answer;
+}
+
+// A text read whole copied out of its cells on the owner of the texts, in three reads. Its lines' starts and lengths go into one
 // cell of the temporary tier, then all its units. The count of lines goes into `size_pointer`. Returns the cell, or
 // NULL where the key holds no text read whole or the cells cannot meet it
 static void *text_units_locked(const CliDocumentKeyCfg *args)
@@ -3396,15 +3530,25 @@ EMBED_INLINE char *text_from_units(const DocumentBranchCtx *args)
     return reserved;
 }
 
+// the copy of the cells of a text, on the thread of the owner of the texts
+static void text_units_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->pointer = text_units_locked((const CliDocumentKeyCfg *)call->args);
+}
+
 int cli_document_text_each(const CliDocumentKeyCfg *args)
 {
     unsigned long long size = 0ULL;
     unsigned long long lines = 0ULL;
-    // the lock spans the copy of the cells alone; the text comes from the copy after the lock goes
-    cli_document_lock_take();
-    void *const copy =
-        text_units_locked(&(CliDocumentKeyCfg){.key = args->key, .size_pointer = &lines, .owner = g_cli_editor_owner});
-    cli_document_lock_give();
+    // the owner makes the copy of the cells alone; the text comes from the copy on the thread of this call
+    const CliDocumentKeyCfg copied = {.key = args->key, .size_pointer = &lines, .owner = g_cli_editor_owner};
+    CliDocumentCall call = {&copied, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), text_units_owned, &call);
+    // Explicit cast drops the qualifier of the copy, which this call gives back
+    void *const copy = (void *)(uintptr_t)call.pointer;
     char *const text = (copy != NULL) ? EMBED_CALL(text_from_units, DocumentBranchCtx, .copy_read = copy,
                                                    .count_u64 = lines, .length_out = &size)
                                       : NULL;
@@ -3441,19 +3585,28 @@ static int file_put_locked(const CliDocumentOutCfg *args)
     return mmgr_line_ok(args->out);
 }
 
+// file put, on the thread of the owner of the texts
+static void file_put_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = file_put_locked((const CliDocumentOutCfg *)call->args);
+}
+
 int cli_document_file_put(const CliDocumentOutCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = file_put_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), file_put_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }
 
 // the lines asked of a stored text, `first_u64` to `last_u64` cut to the text, into `first_pointer` and `end_pointer`,
 // the last of them. The own state of the colorer that the walk enters the first in goes into `entered`, with the scope
 // after its mark left out. The call writes the lines into `out`, with a newline between each two. For a paged text, it
-// writes its key into `text_out`, CLI_NAME_MAX_LEN bytes. Then a reader reads its lines through the pages with the lock
-// given back
+// writes its key into `text_out`, CLI_NAME_MAX_LEN bytes. Then a reader reads its lines through the pages off the owner
+// of the texts
 EMBED_INLINE void branch_lines_stored(const DocumentBranchCtx *args)
 {
     const CliStoredText *const one = args->one_read;
@@ -3520,7 +3673,7 @@ static int lines_put_locked(const CliDocumentKeyCfg *args, VerbaLinea *text)
 {
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     VerbaLinea entered = {args->state, args->capacity, 0ULL};
-    // a paged text's lines, read through the pages with the lock given back: its key, and the lines asked
+    // a paged text's lines, read through the pages off the owner of the texts: its key, and the lines asked
     char paged[CLI_NAME_MAX_LEN];
     paged[0] = '\0';
     unsigned int from = 0u;
@@ -3542,12 +3695,21 @@ static int lines_put_locked(const CliDocumentKeyCfg *args, VerbaLinea *text)
     return one != NULL;
 }
 
+// the lines of the call put into its line, on the thread of the owner of the texts
+static void lines_read_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    const CliDocumentKeyCfg *const args = (const CliDocumentKeyCfg *)call->args;
+    call->answer = lines_put_locked(args, args->out);
+}
+
 int cli_document_lines_read(const CliDocumentKeyCfg *args)
 {
-    cli_document_lock_take();
-    const int found = lines_put_locked(args, args->out);
-    cli_document_lock_give();
-    return found && mmgr_line_ok(args->out);
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), lines_read_owned, &call);
+    return (call.answer != 0LL) && mmgr_line_ok(args->out);
 }
 
 static char *lines_alloc_locked(const CliDocumentKeyCfg *args)
@@ -3571,14 +3733,24 @@ static char *lines_alloc_locked(const CliDocumentKeyCfg *args)
     return reserved ? written.cell : NULL;
 }
 
+// the lines of the call copied into a cell for the caller, on the thread of the owner of the texts
+static void lines_alloc_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->pointer = lines_alloc_locked((const CliDocumentKeyCfg *)call->args);
+}
+
 int cli_document_lines_each(const CliDocumentKeyCfg *args)
 {
     unsigned long long size = 0ULL;
-    cli_document_lock_take();
-    char *const text = EMBED_CALL(lines_alloc_locked, CliDocumentKeyCfg, .key = args->key, .first = args->first,
-                                  .last = args->last, .size_pointer = &size, .state = args->state,
-                                  .capacity = args->capacity, .owner = g_cli_editor_owner);
-    cli_document_lock_give();
+    const CliDocumentKeyCfg alloc = {.key = args->key, .first = args->first, .last = args->last, .size_pointer = &size,
+                                     .state = args->state, .capacity = args->capacity, .owner = g_cli_editor_owner};
+    CliDocumentCall call = {&alloc, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), lines_alloc_owned, &call);
+    // Explicit cast drops the qualifier of the lines, which this call gives back
+    char *const text = (char *)(uintptr_t)call.pointer;
     // the lines go to the caller: the cell is this call's own
     if (text != NULL)
     {
@@ -3604,10 +3776,19 @@ static int bounds_locked(const CliDocumentKeyLowCfg *args)
     return one != NULL;
 }
 
+// bounds, on the thread of the owner of the texts
+static void bounds_owned(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    CliDocumentCall *const call = (CliDocumentCall *)context;
+    // Explicit cast reads the parameters of the call as the type that the entry took
+    call->answer = bounds_locked((const CliDocumentKeyLowCfg *)call->args);
+}
+
 int cli_document_bounds(const CliDocumentKeyLowCfg *args)
 {
-    cli_document_lock_take();
-    const int answer = bounds_locked(args);
-    cli_document_lock_give();
-    return answer;
+    CliDocumentCall call = {args, 0LL, 0ULL, NULL};
+    cli_serial_run(cli_document_owner(), bounds_owned, &call);
+    // Explicit cast narrows the answer to the type that the section gave, which it holds
+    return (int)call.answer;
 }

@@ -19,7 +19,7 @@ static int lit_at(const GuiRaster *raster, int x, int y, GuiColor ground)
     return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x] != ground;
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

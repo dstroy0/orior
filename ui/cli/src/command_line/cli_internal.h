@@ -331,46 +331,6 @@ typedef struct
 
 #define CLI_WAKE_INIT {EMBED_ATOMIC_INIT(0u)}
 
-// A gate one thread holds at a time: its word's held bit and its sleeper bit. A thread that finds the gate held sleeps
-// on the word with the turnstile's backoff until the holder opens it and wakes the word
-typedef struct
-{
-    embed_atomic_word state;
-} CliGate;
-
-#define CLI_GATE_INIT {EMBED_ATOMIC_INIT(0u)}
-#define CLI_GATE_HELD ((embed_atomic_word_value)1u)
-#define CLI_GATE_SLEEPER ((embed_atomic_word_value)2u)
-
-// the gate shut by this thread, after the holder before it opened it
-EMBED_INLINE void cli_gate_shut(CliGate *gate)
-{
-    EmbedTurnstileBackoff backoff;
-    embed_atomic_word_value was = EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg,
-                                             .word = &gate->state, .value = CLI_GATE_HELD);
-    EMBED_CALL(embed_turnstile_backoff_begin, EmbedTurnstileBackoffBeginCfg, &backoff);
-    while ((was & CLI_GATE_HELD) != 0u)
-    {
-        EMBED_CALL(embed_turnstile_backoff_step, EmbedTurnstileBackoffStepCfg, &gate->state, was, CLI_GATE_SLEEPER,
-                   &backoff, 1u);
-        was = EMBED_CALL(embed_atomic_word_table.fetch_or, EmbedAtomicWordFetchOrCfg, .word = &gate->state,
-                         .value = CLI_GATE_HELD);
-    }
-    EMBED_ATOMIC_ORDERED();
-}
-
-// the gate opened by its holder, and a thread asleep on it woken
-EMBED_INLINE void cli_gate_opened(CliGate *gate)
-{
-    EMBED_ATOMIC_ORDERED();
-    const embed_atomic_word_value was = EMBED_CALL(embed_atomic_word_table.fetch_and, EmbedAtomicWordFetchAndCfg,
-                                                   .word = &gate->state, .value = ~(CLI_GATE_HELD | CLI_GATE_SLEEPER));
-    if ((was & CLI_GATE_SLEEPER) != 0u)
-    {
-        EMBED_CALL(embed_word_wake, EmbedWordWakeCfg, .word = &gate->state);
-    }
-}
-
 // the epoch a ticket ring's stamp carries: the clock in steps of about a second, in the stamp's sixteen bits
 EMBED_INLINE embed_u16 cli_ticket_epoch(void)
 {

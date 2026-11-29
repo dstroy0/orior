@@ -43,8 +43,8 @@ import time
 SOURCES = (".cu", ".c", ".cpp")
 HEADERS = (".h", ".cuh", ".hpp")
 VALUED = {"-o", "-I", "-L", "-l", "-D", "-U", "-gencode", "-Xcompiler", "-Xlinker", "-Xptxas", "-Xnvlink", "-ccbin",
-          "-arch", "-code", "-include", "-isystem", "-std", "--output-file", "--compiler-bindir", "-cudart", "--cudart"}
-LINK_ONLY = {"-l", "-L", "-Xlinker", "-Xnvlink", "-cudart", "--cudart"}
+          "-arch", "-code", "-include", "-isystem", "-std", "--output-file", "--compiler-bindir"}
+LINK_ONLY = {"-l", "-L", "-Xlinker", "-Xnvlink"}
 FOLDERS = {"-I", "-isystem"}
 BYPASS = {"-E", "-M", "-MM", "-MD", "-MMD", "-x", "-dc", "-dlink", "-ptx", "-cubin", "-fatbin", "-lib", "-shared",
           "--shared", "--version", "-V", "--preprocess", "--device-c", "--device-link", "--lib", "-run", "--run",

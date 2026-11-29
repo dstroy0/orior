@@ -3,21 +3,11 @@
 // posix_interface.c: the interface on Linux and macOS: a socket in a folder only the reader can open, the process at
 // the other end of each connection as the system reports it, and each descriptor that comes with the bytes read queued
 // for the frame that names it
-#if !defined(_WIN32)
-// the socket's calls are POSIX and the systems' own, outside strict C11. Each system reads the macro of its own name
-#define _GNU_SOURCE
-#define _DARWIN_C_SOURCE
-#endif
 #include "../../../ui/cli/src/comms/interface_internal.h"
 #include "platform_posix.h"
 
 #if !defined(_WIN32)
-#include <errno.h>
-#include <fcntl.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/un.h>
-#include <unistd.h>
+#include "posix_kernel.h"
 
 typedef struct
 {
@@ -25,7 +15,7 @@ typedef struct
     VerbaLinea *err_msg;
     const char *what;
     const char *path;
-    struct sockaddr_un *address;
+    KernelAddressLocal *address;
     CliIpcEnd *end;
     int fd;
     unsigned int *peer;
@@ -35,7 +25,7 @@ typedef struct
 // what the system reported of the last call that failed, after `what`
 EMBED_INLINE void ipc_fail(const PosixInterfaceCtx *args)
 {
-    const int error = errno;
+    const int error = kernel_error_last();
     mmgr_line_put(args->err_msg, args->what);
     mmgr_line_put(args->err_msg, ": the system reported ");
     mmgr_line_decimal(args->err_msg, (unsigned long long)error, 1u);
@@ -45,7 +35,7 @@ EMBED_INLINE void ipc_fail(const PosixInterfaceCtx *args)
 EMBED_INLINE int ipc_address(const PosixInterfaceCtx *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->address, .val = 0, .bytes = sizeof(*args->address)});
-    args->address->sun_family = AF_UNIX;
+    args->address->sun_family = KERNEL_AF_UNIX;
     if (cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) >= sizeof(args->address->sun_path))
     {
         return 0;
@@ -59,11 +49,11 @@ EMBED_INLINE int ipc_address(const PosixInterfaceCtx *args)
 // an end made of the socket `fd`, marked to close as a program starts
 EMBED_INLINE void ipc_end_init(const PosixInterfaceCtx *args)
 {
-    (void)fcntl(args->fd, F_SETFD, FD_CLOEXEC);
-#if defined(SO_NOSIGPIPE)
+    (void)kernel_fcntl(args->fd, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
+#if defined(KERNEL_SO_NOSIGPIPE)
     // a write to an end the peer closed fails, and sends no signal, as MSG_NOSIGNAL has it for a system with no option
     const int on = 1;
-    (void)setsockopt(args->fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
+    (void)kernel_setsockopt(args->fd, KERNEL_SOL_SOCKET, KERNEL_SO_NOSIGPIPE, &on, sizeof(on));
 #endif
     memor.set(&(MemoriaCfg){.dst = args->end, .val = 0, .bytes = sizeof(*args->end)});
     args->end->handle = (unsigned long long)args->fd;
@@ -93,30 +83,30 @@ int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
     mmgr_line_finish(&named);
     EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = temporary, .relative = name, .joined = folder);
-    if (mkdir(folder, 0700) != 0)
+    if (kernel_mkdir(folder, 0700) != 0)
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = folder);
         return 0;
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "interface", .joined = args->address);
-    struct sockaddr_un bound;
+    KernelAddressLocal bound;
     if (!EMBED_CALL(ipc_address, PosixInterfaceCtx, .path = args->address, .address = &bound))
     {
         mmgr_line_put(args->err_msg, args->address);
         mmgr_line_put(args->err_msg, ": the path is longer than a socket's name fits");
         return 0;
     }
-    const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    const int fd = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
     if (fd < 0)
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = args->address);
         return 0;
     }
-    (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
-    if ((bind(fd, (const struct sockaddr *)&bound, sizeof(bound)) != 0) || (listen(fd, 128) != 0))
+    (void)kernel_fcntl(fd, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
+    if ((kernel_bind(fd, (const struct sockaddr *)&bound, sizeof(bound)) != 0) || (kernel_listen(fd, 128) != 0))
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = args->address);
-        close(fd);
+        kernel_close(fd);
         return 0;
     }
     // a descriptor that opened is not negative
@@ -138,8 +128,8 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
     int fd = -1;
     do
     {
-        fd = accept(socket_fd, NULL, NULL);
-    } while ((fd < 0) && (errno == EINTR));
+        fd = kernel_accept(socket_fd, NULL, NULL);
+    } while ((fd < 0) && (kernel_error_last() == KERNEL_EINTR));
     if (fd < 0)
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = "no process joined");
@@ -152,23 +142,23 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
 
 int cli_ipc_connect(const CliIpcCtx *args)
 {
-    struct sockaddr_un joined;
+    KernelAddressLocal joined;
     if (!EMBED_CALL(ipc_address, PosixInterfaceCtx, .path = args->address_read, .address = &joined))
     {
         mmgr_line_put(args->err_msg, args->address_read);
         mmgr_line_put(args->err_msg, ": the path is longer than a socket's name fits");
         return 0;
     }
-    const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    const int fd = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
     if (fd < 0)
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = args->address_read);
         return 0;
     }
-    if (connect(fd, (const struct sockaddr *)&joined, sizeof(joined)) != 0)
+    if (kernel_connect(fd, (const struct sockaddr *)&joined, sizeof(joined)) != 0)
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = args->address_read);
-        close(fd);
+        kernel_close(fd);
         return 0;
     }
     EMBED_CALL(ipc_end_init, PosixInterfaceCtx, .end = args->end, .fd = fd);
@@ -200,15 +190,15 @@ int cli_ipc_write(const CliIpcEndSizeCtx *args)
                           .frame = args->bytes_read, .size = args->size, .fd = (int)args->region->section);
     }
     const unsigned char *const from = (const unsigned char *)args->bytes_read;
-#if defined(MSG_NOSIGNAL)
-    const int flags = MSG_NOSIGNAL;
+#if defined(KERNEL_MSG_NOSIGNAL)
+    const int flags = KERNEL_MSG_NOSIGNAL;
 #else
     const int flags = 0;
 #endif
     for (unsigned long long at = 0ULL; at < args->size;)
     {
-        const ssize_t wrote = send((int)args->end->handle, from + at, (embed_word)(args->size - at), flags);
-        if ((wrote < 0) && (errno == EINTR))
+        const kernel_ssize wrote = kernel_send((int)args->end->handle, from + at, (embed_word)(args->size - at), flags);
+        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
@@ -230,7 +220,7 @@ void cli_ipc_shut(const CliIpcCtx *args)
 {
     if (args->end->open)
     {
-        (void)shutdown((int)args->end->handle, SHUT_RDWR);
+        (void)kernel_shutdown((int)args->end->handle, KERNEL_SHUT_RDWR);
     }
 }
 
@@ -238,7 +228,7 @@ void cli_ipc_close(const CliIpcCtx *args)
 {
     if (args->end->open)
     {
-        close((int)args->end->handle);
+        kernel_close((int)args->end->handle);
         EMBED_CALL(cli_descriptors_close, CliTransferSocketCfg, .pending = &args->end->pending);
     }
     args->end->open = 0;

@@ -38,9 +38,9 @@ TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint)
         }
     }
 #else
-    struct sockaddr_un address;
+    KernelAddressLocal address;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = sizeof(address), .val = 0);
-    address.sun_family = AF_UNIX;
+    address.sun_family = KERNEL_AF_UNIX;
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
         sizeof(address.sun_path))
     {
@@ -50,19 +50,19 @@ TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint)
                .bytes =
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
     // the connection closes on exec: a program this process starts never leaves its job open
-    client->socket_descriptor = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    client->socket_descriptor = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM | KERNEL_SOCK_CLOEXEC, 0);
     if (client->socket_descriptor < 0)
     {
         return TESSERA_CONNECT_FAILED;
     }
-    if (connect(client->socket_descriptor, (const struct sockaddr *)&address, sizeof(address)) == 0)
+    if (kernel_connect(client->socket_descriptor, (const void *)&address, sizeof(address)) == 0)
     {
         return TESSERA_CONNECT_MADE;
     }
-    const int failure = errno;
-    close(client->socket_descriptor);
+    const int failure = kernel_error_last();
+    kernel_close(client->socket_descriptor);
     client->socket_descriptor = -1;
-    return ((failure == ENOENT) || (failure == ECONNREFUSED)) ? TESSERA_CONNECT_ABSENT : TESSERA_CONNECT_FAILED;
+    return ((failure == KERNEL_ENOENT) || (failure == KERNEL_ECONNREFUSED)) ? TESSERA_CONNECT_ABSENT : TESSERA_CONNECT_FAILED;
 #endif
 }
 
@@ -81,13 +81,13 @@ static int tessera_daemon_owns_lock(void)
     {
         return 0;
     }
-    const int lock = open(lock_path, O_RDONLY);
+    const int lock = kernel_open(lock_path, KERNEL_O_RDONLY, 0u);
     if (lock < 0)
     {
         return 0;
     }
-    const int free_now = flock(lock, LOCK_SH | LOCK_NB) == 0;
-    close(lock);
+    const int free_now = kernel_flock(lock, KERNEL_LOCK_SH | KERNEL_LOCK_NB) == 0;
+    kernel_close(lock);
     return !free_now;
 }
 #endif
@@ -150,11 +150,9 @@ int tessera_send(TesseraClient *client, const TesseraFrame *frame)
     {
         return 0;
     }
+    // The thread that measures and the caller share the socket. A frame goes out in one write of 128 bytes, and the
+    // kernel queues one write of that size to a local socket whole. So the frames of the two threads never mix
     unsigned int sent = 0u;
-#if !defined(_WIN32)
-    // the thread that measures and the caller share the socket, and each frame goes out whole under the lock
-    pthread_mutex_lock(&client->sending);
-#endif
     int ok = 1;
     while (ok && (sent < TESSERA_FRAME_BYTES))
     {
@@ -162,8 +160,8 @@ int tessera_send(TesseraClient *client, const TesseraFrame *frame)
         DWORD moved = 0u;
         ok = WriteFile(client->pipe, bytes + sent, TESSERA_FRAME_BYTES - sent, &moved, NULL) && (moved != 0u);
 #else
-        const ssize_t moved = write(client->socket_descriptor, bytes + sent, TESSERA_FRAME_BYTES - sent);
-        if ((moved < 0) && (errno == EINTR))
+        const kernel_ssize moved = kernel_write(client->socket_descriptor, bytes + sent, TESSERA_FRAME_BYTES - sent);
+        if ((moved < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
@@ -172,9 +170,6 @@ int tessera_send(TesseraClient *client, const TesseraFrame *frame)
         // a count of bytes moved is positive and at max one frame
         sent += ok ? (unsigned int)moved : 0u;
     }
-#if !defined(_WIN32)
-    pthread_mutex_unlock(&client->sending);
-#endif
     return ok;
 }
 
@@ -191,8 +186,8 @@ int tessera_receive(TesseraClient *client, TesseraFrame *frame)
             return 0;
         }
 #else
-        const ssize_t moved = read(client->socket_descriptor, bytes + got, TESSERA_FRAME_BYTES - got);
-        if ((moved < 0) && (errno == EINTR))
+        const kernel_ssize moved = kernel_read(client->socket_descriptor, bytes + got, TESSERA_FRAME_BYTES - got);
+        if ((moved < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
@@ -243,10 +238,10 @@ int tessera_readable(TesseraClient *client, unsigned long long deadline)
             return 0;
         }
         const unsigned long long left = ((deadline - now) + 999ULL) / 1000ULL;
-        struct pollfd watched = {client->socket_descriptor, POLLIN, 0};
+        KernelWait watched = {client->socket_descriptor, KERNEL_POLLIN, 0};
         // the bound keeps the milliseconds left below 2^31 here, and they narrow to int exactly
-        const int ready = poll(&watched, 1u, (int)((left < 0x7FFFFFFFULL) ? left : 0x7FFFFFFFULL));
-        if ((ready < 0) && (errno == EINTR))
+        const int ready = kernel_poll(&watched, 1u, (int)((left < 0x7FFFFFFFULL) ? left : 0x7FFFFFFFULL));
+        if ((ready < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }

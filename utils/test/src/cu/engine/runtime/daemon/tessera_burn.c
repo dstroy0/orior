@@ -4,7 +4,6 @@
 // the priority it ran on, and exits with the code given; run.sh reads what tessera_run set on its command from these
 #if !defined(_WIN32)
 // threads, the affinity mask and the clock are outside strict C11
-#define _GNU_SOURCE
 #endif
 
 #include "../../../../../../../includes/platform/platform.h"
@@ -14,9 +13,7 @@
 #define NOMINMAX
 #include <windows.h>
 #else
-#include <pthread.h>
-#include <sched.h>
-#include <sys/resource.h>
+#include "../../../../../../../includes/platform/posix/posix_kernel.h"
 
 #endif
 
@@ -30,11 +27,7 @@ static unsigned long long burn_now(void)
 
 static unsigned long long s_burn_until;
 
-#if defined(_WIN32)
-static DWORD WINAPI burn_spin(LPVOID unused)
-#else
-static void *burn_spin(void *unused)
-#endif
+static void burn_spin(void *unused)
 {
     (void)unused;
     volatile unsigned long long turns = 0ull;
@@ -42,11 +35,6 @@ static void *burn_spin(void *unused)
     {
         turns = turns + 1ull;
     }
-#if defined(_WIN32)
-    return 0u;
-#else
-    return NULL;
-#endif
 }
 
 int program_main(int count, char **arguments)
@@ -78,14 +66,8 @@ int program_main(int count, char **arguments)
     mask = (unsigned long long)process_mask;
     below_normal = GetPriorityClass(GetCurrentProcess()) == BELOW_NORMAL_PRIORITY_CLASS;
 #else
-    cpu_set_t set;
-    CPU_ZERO(&set);
-    sched_getaffinity(0, sizeof(set), &set);
-    for (unsigned int processor = 0u; processor < 64u; processor += 1u)
-    {
-        mask |= CPU_ISSET(processor, &set) ? (1ull << processor) : 0ull;
-    }
-    below_normal = getpriority(PRIO_PROCESS, 0) > 0;
+    (void)kernel_affinity_read(&mask);
+    below_normal = kernel_getpriority(KERNEL_PRIO_PROCESS, 0) > 0;
 #endif
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -98,34 +80,18 @@ int program_main(int count, char **arguments)
     }
     platform_line_flushed();
     s_burn_until = burn_now() + milliseconds;
-#if defined(_WIN32)
-    HANDLE spinning[BURN_THREADS_MAX];
-    for (unsigned long long at = 0ull; at < threads; at += 1ull)
-    {
-        spinning[at] = CreateThread(NULL, 0u, burn_spin, NULL, 0u, NULL);
-    }
-    for (unsigned long long at = 0ull; at < threads; at += 1ull)
-    {
-        if (spinning[at] != NULL)
-        {
-            WaitForSingleObject(spinning[at], INFINITE);
-            CloseHandle(spinning[at]);
-        }
-    }
-#else
-    pthread_t spinning[BURN_THREADS_MAX];
+    PlatformWorker spinning[BURN_THREADS_MAX];
     int made[BURN_THREADS_MAX];
     for (unsigned long long at = 0ull; at < threads; at += 1ull)
     {
-        made[at] = pthread_create(&spinning[at], NULL, burn_spin, NULL) == 0;
+        made[at] = platform_worker_started(&spinning[at], burn_spin, NULL);
     }
     for (unsigned long long at = 0ull; at < threads; at += 1ull)
     {
         if (made[at])
         {
-            pthread_join(spinning[at], NULL);
+            platform_worker_joined(&spinning[at]);
         }
     }
-#endif
     return code;
 }

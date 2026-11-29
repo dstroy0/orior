@@ -17,8 +17,8 @@ typedef void (*CliRemoteTreeEach)(void *context, const char *name, const char *p
 
 // The near end's ask sent on `link`. 1 where the link queued it, else 0
 int cli_remote_tree_asked(CliRemoteLink *link);
-// A body of the channel that came to the near end, on the mode's thread under its gate. A tree takes the place of the
-// last one, and the explorer lists again
+// A body of the channel that came to the near end, on the owner of the mode. A tree takes the place of the last one,
+// and the explorer lists again
 void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size);
 // The children of the folder `dir` of the far tree, "" for its top, each passed to `each` with `context`. A folder
 // comes once. 1, or 0 where no tree came yet or the cells refuse the read

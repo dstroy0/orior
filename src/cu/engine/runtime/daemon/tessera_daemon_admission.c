@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tessera_daemon_admission.c: frames, admission, the handler and the timer
+// tessera_daemon_admission.c: frames, admission, the handler and the deadlines. Each runs on the daemon's thread
 // the internal header comes first, since it sets the macros of the system before any header
 #include "tessera_daemon_internal.h"
 
@@ -48,17 +48,6 @@ static unsigned int daemon_device_index(const TesseraDaemonDevice *device)
 }
 
 
-static void daemon_peer_wake(TesseraPeer *peer)
-{
-#if defined(_WIN32)
-    SetEvent(peer->wake);
-#else
-    const char byte = 1;
-    const ssize_t woken = write(peer->wake[1], &byte, 1u);
-    (void)woken;
-#endif
-}
-
 static void daemon_post(TesseraPeer *peer, unsigned int type, unsigned long long identity, unsigned long long bytes,
                         unsigned long long measured)
 {
@@ -67,7 +56,7 @@ static void daemon_post(TesseraPeer *peer, unsigned int type, unsigned long long
     peer->decisive.bytes = bytes;
     peer->decisive.measured = measured;
     peer->has_decisive = 1;
-    daemon_peer_wake(peer);
+    daemon_peer_delivered(peer);
 }
 
 static TesseraPeer *daemon_peer_of(unsigned long long identity)
@@ -132,7 +121,6 @@ static void daemon_admit(unsigned long long now)
         }
     }
     platform_cell_released(events, (unsigned int)platform_place_g_engine_owner);
-    daemon_signal_changed();
 }
 
 void daemon_job_dropped(TesseraPeer *peer, unsigned long long now, const char *reason)
@@ -238,7 +226,7 @@ void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
         {
             peer->grew_to = grew.measured;
             peer->has_grew = 1;
-            daemon_peer_wake(peer);
+            daemon_peer_delivered(peer);
         }
         daemon_admit(now);
         return;
@@ -261,13 +249,13 @@ static void daemon_fired(const TesseraEvent *event, unsigned long long now)
         {
             (void)daemon_history_save();
 #if !defined(_WIN32)
-            struct stat endpoint;
-            const int ours = !g_daemon.socket_activated && (stat(g_daemon.endpoint, &endpoint) == 0) &&
+            KernelFacts endpoint;
+            const int ours = !g_daemon.socket_activated && (kernel_stat(g_daemon.endpoint, &endpoint) == 0) &&
                              (endpoint.st_dev == g_daemon.endpoint_device) &&
                              (endpoint.st_ino == g_daemon.endpoint_inode);
             if (ours)
             {
-                unlink(g_daemon.endpoint);
+                kernel_unlink(g_daemon.endpoint);
             }
 #endif
             platform_process_ended(0);
@@ -304,41 +292,20 @@ static void daemon_fired(const TesseraEvent *event, unsigned long long now)
         {
             peer->grew_to = grew.measured;
             peer->has_grew = 1;
-            daemon_peer_wake(peer);
+            daemon_peer_delivered(peer);
         }
         daemon_admit(now);
     }
 }
 
-#if defined(_WIN32)
-DWORD WINAPI daemon_timer(LPVOID unused)
-#else
-void *daemon_timer(void *unused)
-#endif
+void daemon_deadlines_fired(unsigned long long *when)
 {
-    (void)unused;
-    daemon_lock();
-    // the daemon's life: the idle teardown in daemon_fired ends the process from inside this loop
-    while (g_daemon.living)
+    const unsigned long long now = daemon_now();
+    TesseraEvent event;
+    while (tessera_ledger_fire(&g_daemon.ledger, now, &event))
     {
-        TesseraDeadline root;
-        const int any = tessera_ledger_next(&g_daemon.ledger, &root);
-        const unsigned long long now = daemon_now();
-        if (!any || (root.when > now))
-        {
-            daemon_wait_until(any ? root.when : TESSERA_DAEMON_FOREVER);
-            continue;
-        }
-        TesseraEvent event;
-        while (tessera_ledger_fire(&g_daemon.ledger, now, &event))
-        {
-            daemon_fired(&event, now);
-        }
+        daemon_fired(&event, now);
     }
-    daemon_unlock();
-#if defined(_WIN32)
-    return 0u;
-#else
-    return NULL;
-#endif
+    TesseraDeadline root;
+    *when = tessera_ledger_next(&g_daemon.ledger, &root) ? root.when : TESSERA_DAEMON_FOREVER;
 }

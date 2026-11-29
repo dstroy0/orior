@@ -6,7 +6,6 @@
 
 #if !defined(_WIN32)
 // threads, their timed waits and the clock are outside strict C11
-#define _GNU_SOURCE
 #endif
 #include "tessera_text.h"
 
@@ -14,18 +13,10 @@
 #define NOMINMAX
 #include <windows.h>
 #else
-#include <errno.h>
-#include <fcntl.h>
-#include <poll.h>
-#include <pthread.h>
-#include <sched.h>
-#include <sys/file.h>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <sys/wait.h>
-#include <time.h>
-#include <unistd.h>
+#include "../../../../../includes/platform/posix/posix_kernel.h"
 #endif
+#include "../../../../../includes/platform/platform.h"
+#include "embed_turnstile.h"
 
 #define TESSERA_CHECK(condition_, evacaddr_, error_, type_)                                                            \
     engine_error_check((condition_), (type_), ENGINE_MODULE_TESSERA, (unsigned int)__LINE__,                           \
@@ -53,13 +44,11 @@ struct TesseraClient
     unsigned long long declared;
     unsigned long long sweep_microseconds;
 #if !defined(_WIN32)
-    // where no one measures a pid from outside (WSL), a thread reports the own bytes of this process at every sweep
-    pthread_mutex_t sending;
-    pthread_mutex_t watch;
-    pthread_cond_t woken;
-    pthread_t measurer;
+    // Where no one measures a pid from outside (WSL), a thread reports the own bytes of this process at every sweep.
+    // It sleeps on `stopping` between two sweeps, and ends where the word is 1
+    PlatformWorker measurer;
     int measuring;
-    int stopping;
+    embed_atomic_word stopping;
 #endif
 };
 

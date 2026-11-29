@@ -2,13 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_query.c: the query's calls on POSIX: files and folders removed, copied, renamed and written; a file's time; a
 // path made full; the terminal; and the engine's library of a link
-#if !defined(_WIN32)
-// folders, links, a file's time and utimensat are POSIX, outside strict C11, and realpath is an X/Open extension
-// that glibc declares under _DEFAULT_SOURCE
-#define _POSIX_C_SOURCE 200809L
-#define _DARWIN_C_SOURCE
-#define _DEFAULT_SOURCE
-#endif
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/query/src/query_internal.h"
 #include "../../../ui/query/src/query_loops.h"
@@ -16,13 +9,7 @@
 
 #if !defined(_WIN32)
 #include "../../../ui/cli/src/text/text.h"
-#include <fcntl.h>
-#include <limits.h>
-#include <stdlib.h>
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <time.h>
-#include <unistd.h>
+#include "posix_kernel.h"
 
 // what a folder's removal walks: the folder and whether every entry went
 typedef struct
@@ -46,43 +33,43 @@ static void query_entry_remove(const CliEachNameIsFolderCfg *args)
 
 int query_remove(const QueryPathSecondsCtx *args)
 {
-    struct stat st;
-    if (lstat(args->path, &st) != 0)
+    KernelFacts st;
+    if (kernel_lstat(args->path, &st) != 0)
     {
         return 1;
     }
-    if (!S_ISDIR(st.st_mode))
+    if (!KERNEL_S_ISDIR(st.st_mode))
     {
-        return unlink(args->path) == 0;
+        return kernel_unlink(args->path) == 0;
     }
     QueryRemoval removal = {args->path, 1};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->path,
                .each = query_entry_remove, .context_bytess = &removal);
-    return removal.whole && (rmdir(args->path) == 0);
+    return removal.whole && (kernel_rmdir(args->path) == 0);
 }
 
 int query_file_copy(const QueryFromCtx *args)
 {
-    const int source = open(args->from, O_RDONLY);
+    const int source = kernel_open(args->from, KERNEL_O_RDONLY, 0u);
     if (source < 0)
     {
         return 0;
     }
-    const int target = open(args->to, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+    const int target = kernel_open(args->to, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC, 0640);
     int whole = target >= 0;
     char piece[65536];
-    ssize_t got = whole ? read(source, piece, sizeof(piece)) : 0;
+    kernel_ssize got = whole ? kernel_read(source, piece, sizeof(piece)) : 0;
     while (whole && (got > 0))
     {
         // a read that gave bytes gave a positive count, which a write puts whole or fails. They are the bytes of a
         // file, and the call makes no path of them
-        whole = write(target, piece, (size_t)got) == got; // NOSONAR
-        got = read(source, piece, sizeof(piece));
+        whole = kernel_write(target, piece, (size_t)got) == got; // NOSONAR
+        got = kernel_read(source, piece, sizeof(piece));
     }
-    close(source);
+    kernel_close(source);
     if (target >= 0)
     {
-        close(target);
+        kernel_close(target);
     }
     return whole && (got == 0);
 }
@@ -90,13 +77,13 @@ int query_file_copy(const QueryFromCtx *args)
 int query_file_rename(const QueryFromCtx *args)
 {
     // the file there let go, the name linked to the file moved, and its old name let go
-    unlink(args->to);
-    return (link(args->from, args->to) == 0) && (unlink(args->from) == 0);
+    kernel_unlink(args->to);
+    return (kernel_link(args->from, args->to) == 0) && (kernel_unlink(args->from) == 0);
 }
 
 int query_file_write(const QueryPathBytesSizeCtx *args)
 {
-    const int file = open(args->path, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+    const int file = kernel_open(args->path, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC, 0640);
     if (file < 0)
     {
         return 0;
@@ -105,48 +92,49 @@ int query_file_write(const QueryPathBytesSizeCtx *args)
     int whole = 1;
     while (whole && (put < args->size))
     {
-        const ssize_t wrote = write(file, (const unsigned char *)args->bytes + put, (size_t)(args->size - put));
+        const kernel_ssize wrote =
+            kernel_write(file, (const unsigned char *)args->bytes + put, (size_t)(args->size - put));
         whole = wrote > 0;
         // a write that put bytes put a positive count
         put += whole ? (unsigned long long)wrote : 0ULL;
     }
-    return (close(file) == 0) && whole;
+    return (kernel_close(file) == 0) && whole;
 }
 
 int query_is_file(const QueryPathSecondsCtx *args)
 {
-    struct stat st;
-    return (stat(args->path, &st) == 0) && S_ISREG(st.st_mode);
+    KernelFacts st;
+    return (kernel_stat(args->path, &st) == 0) && KERNEL_S_ISREG(st.st_mode);
 }
 
 int query_modify(const QueryPathSecondsCtx *args)
 {
     unsigned long long *seconds = args->seconds;
-    struct stat st;
-    if (stat(args->path, &st) != 0)
+    KernelFacts st;
+    if (kernel_stat(args->path, &st) != 0)
     {
         return 0;
     }
     // a time a file changed is after 1970 here
-    *seconds = (st.st_mtime > 0) ? (unsigned long long)st.st_mtime : 0ULL;
+    *seconds = (st.st_mtim.tv_sec > 0) ? (unsigned long long)st.st_mtim.tv_sec : 0ULL;
     return 1;
 }
 
 int query_modified_set(const QueryPathSecondsTypeCtx *args)
 {
-    struct timespec times[2];
+    KernelTime times[2];
     times[0].tv_sec = 0;
-    times[0].tv_nsec = UTIME_OMIT;
-    // a time after 1970 that a time_t represents
-    times[1].tv_sec = (time_t)args->seconds_value;
+    times[0].tv_nsec = KERNEL_UTIME_OMIT;
+    // a time after 1970 that a kernel_time represents
+    times[1].tv_sec = (kernel_time)args->seconds_value;
     times[1].tv_nsec = 0;
-    return utimensat(AT_FDCWD, args->path, times, 0) == 0;
+    return kernel_utimensat(KERNEL_AT_FDCWD, args->path, times, 0) == 0;
 }
 
 int query_path_full(const QueryCapacityPathCtx *args)
 {
-    char resolved[PATH_MAX];
-    if (realpath(args->path, resolved) != NULL)
+    char resolved[KERNEL_PATH_BYTES];
+    if (kernel_realpath(args->path, resolved, sizeof(resolved)) != NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->full,
                                 .src = resolved,
@@ -162,8 +150,8 @@ int query_path_full(const QueryCapacityPathCtx *args)
                           .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
         return args->full[0] != '\0';
     }
-    char here[PATH_MAX];
-    if (getcwd(here, sizeof(here)) == NULL)
+    char here[KERNEL_PATH_BYTES];
+    if (kernel_getcwd(here, sizeof(here)) == NULL)
     {
         return 0;
     }
@@ -176,7 +164,7 @@ int query_path_full(const QueryCapacityPathCtx *args)
 
 int query_terminal_is(void)
 {
-    return isatty(0);
+    return kernel_isatty(0);
 }
 
 unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args)
@@ -188,7 +176,7 @@ unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args)
     while (going)
     {
         char character = '\0';
-        if (read(0, &character, 1u) != 1)
+        if (kernel_read(0, &character, 1u) != 1)
         {
             if (!read_any)
             {
@@ -222,7 +210,7 @@ void query_terminal_write(const QueryErrorsCtx *args)
     unsigned long long put = 0ULL;
     while (put < args->length)
     {
-        const ssize_t wrote = write(args->errors ? 2 : 1, args->text + put, (size_t)(args->length - put));
+        const kernel_ssize wrote = kernel_write(args->errors ? 2 : 1, args->text + put, (size_t)(args->length - put));
         if (wrote <= 0)
         {
             return;

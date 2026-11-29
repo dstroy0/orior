@@ -11,6 +11,7 @@ extern void test_the_menus_list_starts_empty(void);
 extern void test_the_hide_list_starts_empty(void);
 extern void test_the_toolbar_list_starts_empty(void);
 
+
 /*=======Mock Management=====*/
 static void CMock_Init(void)
 {
@@ -26,28 +27,26 @@ static void CMock_Destroy(void)
 void resetTest(void);
 void resetTest(void)
 {
-    tearDown();
-    CMock_Verify();
-    CMock_Destroy();
-    CMock_Init();
-    setUp();
+  tearDown();
+  CMock_Verify();
+  CMock_Destroy();
+  CMock_Init();
+  setUp();
 }
 void verifyTest(void);
 void verifyTest(void)
 {
-    CMock_Verify();
+  CMock_Verify();
 }
 
 /*=======Test Runner Used To Run Each Test=====*/
-static void run_test(UnityTestFunction func, const char *name, UNITY_LINE_TYPE line_num)
+static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE line_num)
 {
     Unity.CurrentTestName = name;
-    Unity.CurrentTestLineNumber = (UNITY_UINT)line_num;
+    Unity.CurrentTestLineNumber = (UNITY_UINT) line_num;
 #ifdef UNITY_USE_COMMAND_LINE_ARGS
     if (!UnityTestMatches())
-    {
         return;
-    }
 #endif
     Unity.NumberOfTests++;
     UNITY_CLR_DETAILS();
@@ -69,35 +68,13 @@ static void run_test(UnityTestFunction func, const char *name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int program_main(int argc, char **argv);
-int program_main(int argc, char **argv)
+int main(void)
 {
-#ifdef UNITY_USE_COMMAND_LINE_ARGS
-    int parse_status = UnityParseOptions(argc, argv);
-    if (parse_status != 0)
-    {
-        if (parse_status < 0)
-        {
-            UnityPrint("utils/test/src/ui/cli/unit/home/test_home/test_home.");
-            UNITY_PRINT_EOL();
-            UnityPrint("  test_the_menus_file_describes_hide");
-            UNITY_PRINT_EOL();
-            UnityPrint("  test_the_menus_list_starts_empty");
-            UNITY_PRINT_EOL();
-            UnityPrint("  test_the_hide_list_starts_empty");
-            UNITY_PRINT_EOL();
-            UnityPrint("  test_the_toolbar_list_starts_empty");
-            UNITY_PRINT_EOL();
-            return 0;
-        }
-        return parse_status;
-    }
-#endif
-    UnityBegin("utils/test/src/ui/cli/unit/home/test_home/test_home.c");
-    run_test(test_the_menus_file_describes_hide, "test_the_menus_file_describes_hide", 43);
-    run_test(test_the_menus_list_starts_empty, "test_the_menus_list_starts_empty", 50);
-    run_test(test_the_hide_list_starts_empty, "test_the_hide_list_starts_empty", 55);
-    run_test(test_the_toolbar_list_starts_empty, "test_the_toolbar_list_starts_empty", 60);
+  UnityBegin("utils/test/src/ui/cli/unit/home/test_home/test_home.c");
+  run_test(test_the_menus_file_describes_hide, "test_the_menus_file_describes_hide", 43);
+  run_test(test_the_menus_list_starts_empty, "test_the_menus_list_starts_empty", 50);
+  run_test(test_the_hide_list_starts_empty, "test_the_hide_list_starts_empty", 55);
+  run_test(test_the_toolbar_list_starts_empty, "test_the_toolbar_list_starts_empty", 60);
 
-    return UNITY_END();
+  return UNITY_END();
 }

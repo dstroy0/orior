@@ -60,7 +60,7 @@ static int same(const char *text, unsigned long long length, const char *require
            ((length == 0ULL) || (memor.cmp(&(MemoriaCfg){.src = text, .other = required, .bytes = length}) == 0));
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

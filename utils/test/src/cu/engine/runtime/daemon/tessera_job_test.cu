@@ -22,7 +22,7 @@
 #include <windows.h>
 #else
 
-#include <unistd.h>
+#include "../../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 #define JOB_TEST_DECLARED (64ull << 20u)

@@ -75,17 +75,6 @@ shared_objects_compiled()
     local source="$2"
     local part="$object.$$.part"
     shift 2
-    # a source of MASM assembles with ml64, beside the compiler, and depends on no header
-    if [[ "$source" == *.asm ]]; then
-        if "$(dirname "$(type -P cl)")/ml64.exe" -nologo -c "-Fo$(cygpath -w "$part")" "$(cygpath -w "$source")" \
-            > "$object.log" 2>&1 && : > "$object.d" && mv -f "$part" "$object"; then
-            rm -f "$object.log"
-        else
-            rm -f "$part"
-            echo "$source $object.log" >> "$SHARED_OBJECTS_FAILED"
-        fi
-        return 0
-    fi
     local depend=-MMD
     [ "$(basename "$1")" = nvcc ] && depend=-MD
     if "$@" "$depend" -MF "$part.d" -MT object "${SHARED_OBJECTS_PHASE:--c}" "$source" -o "$part" > "$object.log" 2>&1 &&
@@ -114,8 +103,7 @@ shared_objects_built()
     local compiler
     compiler="$(type -P "${shared_objects_words[0]}")"
     local key
-    # the words that cl reads from CL change an object as the words of the line do
-    read -r key _ < <(printf '%s\n' "$SHARED_OBJECTS_SYSTEM" "$compiler" "${CL:-}" "${shared_objects_words[@]}" | cksum)
+    read -r key _ < <(printf '%s\n' "$SHARED_OBJECTS_SYSTEM" "$compiler" "${shared_objects_words[@]}" | cksum)
     local folder="$SHARED_OBJECTS_ROOT/$key"
     [ -d "$folder" ] || mkdir -p "$folder"
     SHARED_OBJECTS_FAILED="$folder/failed.$$"

@@ -2,24 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_qry_run.c: the run on POSIX: the shared memory a named object whose pages the system gives as they are touched,
 // the .qry a file descriptor, the one clock the monotonic clock, and the pause a sleep
-#if !defined(_WIN32)
-// shared memory, the monotonic clock and nanosleep are POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
-#endif
 #include "../../file_defs/qry/writer/qry_writer_internal.h"
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
-#include <errno.h>
-#include <fcntl.h>
-#include <signal.h>
-#include <stdint.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <time.h>
-#include <unistd.h>
+#include "posix_kernel.h"
 
 // the object's name, `/qry-` and the hash of the .qry's path in hex
 static void qry_shared_named(const char *path, char *name)
@@ -45,27 +34,28 @@ static unsigned long long s_bytes;
 QryShared *qry_writer_shared_made(const char *path, unsigned long long bytes)
 {
     qry_shared_named(path, s_name);
-    const int memory = shm_open(s_name, O_CREAT | O_EXCL | O_RDWR, 0600);
+    const int memory = kernel_shm_open(s_name, KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_RDWR, 0600);
     // the code sizes the region whole, and its bytes are what the system allocates
-    if ((memory < 0) || (ftruncate(memory, (off_t)bytes) != 0))
+    if ((memory < 0) || (kernel_ftruncate(memory, (kernel_offset)bytes) != 0))
     {
         return NULL;
     }
-    void *const view = mmap(NULL, (size_t)bytes, PROT_READ | PROT_WRITE, MAP_SHARED, memory, 0);
-    close(memory);
+    void *const view =
+        kernel_mmap(NULL, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
+    kernel_close(memory);
     s_bytes = bytes;
-    return (view == MAP_FAILED) ? NULL : (QryShared *)view;
+    return (view == KERNEL_MAP_FAILED) ? NULL : (QryShared *)view;
 }
 
 void qry_writer_shared_released(QryShared *shared)
 {
-    munmap(shared, (size_t)s_bytes);
-    shm_unlink(s_name);
+    kernel_munmap(shared, (size_t)s_bytes);
+    kernel_shm_unlink(s_name);
 }
 
 long long qry_writer_file_made(const char *path)
 {
-    return (long long)open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0640);
+    return (long long)kernel_open(path, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC | KERNEL_O_CLOEXEC, 0640);
 }
 
 int qry_writer_file_put(long long file, const unsigned char *bytes, unsigned long long size)
@@ -76,8 +66,8 @@ int qry_writer_file_put(long long file, const unsigned char *bytes, unsigned lon
         // a write is at max QRY_WRITER_PIECE_BYTES, at max a gibibyte, which a size_t counts
         const unsigned long long piece =
             ((size - done) < QRY_WRITER_PIECE_BYTES) ? (size - done) : QRY_WRITER_PIECE_BYTES;
-        const ssize_t wrote = write((int)file, bytes + done, (size_t)piece);
-        if ((wrote < 0) && (errno == EINTR))
+        const kernel_ssize wrote = kernel_write((int)file, bytes + done, (size_t)piece);
+        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
         {
             continue;
         }
@@ -92,13 +82,13 @@ int qry_writer_file_put(long long file, const unsigned char *bytes, unsigned lon
 
 int qry_writer_file_durable(long long file)
 {
-    return fsync((int)file) == 0;
+    return kernel_fsync((int)file) == 0;
 }
 
 int qry_writer_file_closed(long long file)
 {
     const int flushed = qry_writer_file_durable(file);
-    return (close((int)file) == 0) && flushed;
+    return (kernel_close((int)file) == 0) && flushed;
 }
 
 // the folder `path` is in made sure of on the disk; a rename into it therefore is once the call returns
@@ -116,11 +106,11 @@ static void qry_writer_folder_synced(const char *path)
     const size_t folder_len = (cut == path) ? 1u : (size_t)(cut - path);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder, .src = path, .bytes = folder_len);
     folder[folder_len] = '\0';
-    const int opened = open(folder, O_RDONLY | O_CLOEXEC);
+    const int opened = kernel_open(folder, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (opened >= 0)
     {
-        (void)fsync(opened);
-        (void)close(opened);
+        (void)kernel_fsync(opened);
+        (void)kernel_close(opened);
     }
 }
 
@@ -131,7 +121,7 @@ int qry_writer_file_placed(const char *beside, const char *placed)
         qry_writer_folder_synced(placed);
         return 1;
     }
-    unlink(beside);
+    kernel_unlink(beside);
     return 0;
 }
 
@@ -146,38 +136,39 @@ void qry_writer_raised(void)
 // parent, runs as far as the writer can tell
 int qry_writer_process_ended(unsigned long long process)
 {
-    // a member's process number is a pid_t it stored widened
-    return (kill((pid_t)process, 0) != 0) && (errno == ESRCH);
+    // a member's process number is a kernel_pid it stored widened
+    return (kernel_kill((kernel_pid)process, 0) != 0) && (kernel_error_last() == KERNEL_ESRCH);
 }
 
 QryShared *qry_member_shared(const char *path)
 {
     char name[32];
     qry_shared_named(path, name);
-    const int memory = shm_open(name, O_RDWR, 0600);
+    const int memory = kernel_shm_open(name, KERNEL_O_RDWR, 0600);
     if (memory < 0)
     {
         return NULL;
     }
     // the writer sizes the object after it names it. One not yet sized, or whose whole the writer has not written yet,
     // is no run yet
-    struct stat st;
-    if ((fstat(memory, &st) != 0) || ((unsigned long long)st.st_size < sizeof(QryShared)))
+    KernelFacts st;
+    if ((kernel_fstat(memory, &st) != 0) || ((unsigned long long)st.st_size < sizeof(QryShared)))
     {
-        close(memory);
+        kernel_close(memory);
         return NULL;
     }
     // the region's bytes a size_t counts
-    void *const view = mmap(NULL, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, memory, 0);
-    close(memory);
-    if (view == MAP_FAILED)
+    void *const view =
+        kernel_mmap(NULL, (size_t)st.st_size, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, memory, 0);
+    kernel_close(memory);
+    if (view == KERNEL_MAP_FAILED)
     {
         return NULL;
     }
     QryShared *const shared = (QryShared *)view;
     if (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->whole) != (unsigned long long)st.st_size)
     {
-        munmap(view, (size_t)st.st_size);
+        kernel_munmap(view, (size_t)st.st_size);
         return NULL;
     }
     return shared;
@@ -198,7 +189,7 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
 void qry_member_unshared(QryShared *run)
 {
     // the region's bytes, which its head records, a size_t counts
-    munmap(run, (size_t)EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->whole));
+    kernel_munmap(run, (size_t)EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->whole));
 }
 
 unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long long room)
@@ -207,7 +198,7 @@ unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long lon
     for (;;)
     {
         // the rest of the room, which a size_t counts as it is in memory
-        const ssize_t got = read(0, bytes + size, (size_t)(room - size));
+        const kernel_ssize got = kernel_read(0, bytes + size, (size_t)(room - size));
         if (got < 0)
         {
             return QRY_MEMBER_UNREAD;
@@ -227,13 +218,13 @@ unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long lon
 const unsigned char *qry_member_file_mapped(const char *path, unsigned long long *size)
 {
     static const unsigned char s_none[1] = {0u};
-    const int file = open(path, O_RDONLY);
-    struct stat st;
-    if ((file < 0) || (fstat(file, &st) != 0))
+    const int file = kernel_open(path, KERNEL_O_RDONLY, 0u);
+    KernelFacts st;
+    if ((file < 0) || (kernel_fstat(file, &st) != 0))
     {
         if (file >= 0)
         {
-            close(file);
+            kernel_close(file);
         }
         return NULL;
     }
@@ -241,13 +232,13 @@ const unsigned char *qry_member_file_mapped(const char *path, unsigned long long
     *size = (unsigned long long)st.st_size;
     if (*size == 0ULL)
     {
-        close(file);
+        kernel_close(file);
         return s_none;
     }
     // a file mapped whole is in memory, whose bytes a size_t counts
-    const void *const view = mmap(NULL, (size_t)*size, PROT_READ, MAP_PRIVATE, file, 0);
-    close(file);
-    return (view == MAP_FAILED) ? NULL : (const unsigned char *)view;
+    const void *const view = kernel_mmap(NULL, (size_t)*size, KERNEL_PROT_READ, KERNEL_MAP_PRIVATE, file, 0);
+    kernel_close(file);
+    return (view == KERNEL_MAP_FAILED) ? NULL : (const unsigned char *)view;
 }
 
 void qry_member_file_unmapped(const unsigned char *bytes, unsigned long long size)
@@ -256,13 +247,13 @@ void qry_member_file_unmapped(const unsigned char *bytes, unsigned long long siz
     {
         // the map took the bytes whole, and a size_t counts their size. The call munmap writes nothing through the
         // address that it takes, which passes through an integer to reach its parameter
-        munmap((void *)(uintptr_t)bytes, (size_t)size);
+        kernel_munmap((void *)(uintptr_t)bytes, (size_t)size);
     }
 }
 
 int qry_member_program(char *path, size_t room)
 {
-    const ssize_t length = readlink("/proc/self/exe", path, room);
+    const kernel_ssize length = kernel_readlink("/proc/self/exe", path, room);
     if ((length <= 0) || ((size_t)length >= room))
     {
         return 0;

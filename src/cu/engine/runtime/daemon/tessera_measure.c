@@ -1,8 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #if !defined(_WIN32)
-// syscall and pid_t are outside strict C11
-#define _GNU_SOURCE
+// syscall and kernel_pid are outside strict C11
 #endif
 #include "tessera_measure.h"
 #include "../../../../../includes/platform/platform.h"
@@ -15,10 +14,7 @@
 #include <pdhmsg.h>
 #include <windows.h>
 #else
-#include <poll.h>
-#include <signal.h>
-#include <sys/syscall.h>
-#include <unistd.h>
+#include "../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 #define TESSERA_NVML_SUCCESS 0
@@ -469,8 +465,8 @@ TesseraProcess *tessera_process_open(unsigned long long pid)
     }
 #else
 #if defined(SYS_pidfd_open)
-    // a process id fits the pid_t the kernel gives it
-    process->descriptor = (int)syscall(SYS_pidfd_open, (pid_t)pid, 0u);
+    // a process id fits the kernel_pid the kernel gives it
+    process->descriptor = (int)syscall(SYS_pidfd_open, (kernel_pid)pid, 0u);
 #else
     process->descriptor = -1;
 #endif
@@ -491,11 +487,11 @@ int tessera_process_lives(const TesseraProcess *process)
 #else
     if (process->descriptor >= 0)
     {
-        struct pollfd watch;
+        KernelWait watch;
         watch.fd = process->descriptor;
-        watch.events = POLLIN;
+        watch.events = KERNEL_POLLIN;
         watch.revents = 0;
-        return poll(&watch, 1u, 0) == 0;
+        return kernel_poll(&watch, 1u, 0) == 0;
     }
     return tessera_started(process->pid) == process->started;
 #endif
@@ -512,7 +508,7 @@ void tessera_process_release(TesseraProcess *process)
 #else
     if (process->descriptor >= 0)
     {
-        close(process->descriptor);
+        kernel_close(process->descriptor);
     }
 #endif
     platform_cell_released(process, platform_place_g_program_owner);

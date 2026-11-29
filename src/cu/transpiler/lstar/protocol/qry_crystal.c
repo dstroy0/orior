@@ -19,13 +19,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#if defined(_WIN32)
-#include <direct.h>
-#define QRY_CRYSTAL_FOLDER_REMOVED(path_) _rmdir(path_)
-#else
-#include <unistd.h>
-#define QRY_CRYSTAL_FOLDER_REMOVED(path_) rmdir(path_)
-#endif
 
 // the max bytes of the .qry that one sample takes, which bounds what the device stores while it lifts one. That is two
 // bytes for each lane and four for each coefficient, with the blocks of the tower beside them
@@ -237,7 +230,7 @@ static int qry_crystal_written(const char *qry, const char *set)
         }
         (void)platform_file_removed(path);
     }
-    QRY_CRYSTAL_FOLDER_REMOVED(source);
+    platform_folder_removed(source);
     if (!whole || (differ != 0ULL))
     {
         {

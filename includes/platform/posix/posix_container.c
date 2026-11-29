@@ -5,11 +5,6 @@
 // requested first and made to after; this process's folder and words; and its sockets. The system's list of
 // processes, this program's path and words, and a copy with raised rights are the system's (linux/linux_container.c,
 // macos/macos_container.c)
-#if !defined(_WIN32)
-// the process calls, the clock and nanosleep are POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
-#define _DARWIN_C_SOURCE
-#endif
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/cli/src/comms/container.h"
 #include "../../parsers/line_read.h"
@@ -17,19 +12,7 @@
 
 #if !defined(_WIN32)
 #include "../../../ui/cli/src/text/text.h"
-#include <errno.h>
-#include <fcntl.h>
-#include <netdb.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <signal.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/time.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <time.h>
-#include <unistd.h>
+#include "posix_kernel.h"
 
 int cli_container_init(void)
 {
@@ -78,23 +61,23 @@ void cli_container_members_end(void)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         // kill takes any process id and signal number, and reports by its answer whether the process was there
-        kill((pid_t)s_ids[at], SIGTERM);
+        kernel_kill((kernel_pid)s_ids[at], KERNEL_SIGTERM);
     }
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 300u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        kill((pid_t)s_ids[at], SIGKILL);
+        kernel_kill((kernel_pid)s_ids[at], KERNEL_SIGKILL);
     }
 }
 
 int cli_errors_terminal(void)
 {
-    return isatty(2);
+    return kernel_isatty(2);
 }
 
 int cli_output_terminal(void)
 {
-    return isatty(1);
+    return kernel_isatty(1);
 }
 
 // a pipe handle is the descriptor and one, as the spawn entries read it
@@ -107,7 +90,7 @@ int cli_machine_name(VerbaLinea *out)
 {
     char own[256];
     own[0] = '\0';
-    if (gethostname(own, sizeof(own) - 1u) != 0)
+    if (kernel_gethostname(own, sizeof(own) - 1u) != 0)
     {
         return 0;
     }
@@ -143,27 +126,29 @@ void cli_console_let_go(void)
 
 int cli_folder_current(const CliPathCapacityCtx *args)
 {
-    return getcwd(args->path_out, args->capacity_bytes) != NULL;
+    return kernel_getcwd(args->path_out, args->capacity_bytes) != NULL;
 }
 
 int cli_file_runnable(const CliPathFileCtx *args)
 {
     // whoever may read the file may run it, and no one gains a read
-    struct stat st;
-    return (stat(args->path, &st) == 0) &&
-           (chmod(args->path, (st.st_mode & 07777u) | ((st.st_mode & (S_IRUSR | S_IRGRP | S_IROTH)) >> 2u)) == 0);
+    KernelFacts st;
+    return (kernel_stat(args->path, &st) == 0) &&
+           (kernel_chmod(args->path, (st.st_mode & 07777u) |
+                                         ((st.st_mode & (KERNEL_S_IRUSR | KERNEL_S_IRGRP | KERNEL_S_IROTH)) >> 2u)) ==
+            0);
 }
 
 int cli_file_runs(const CliPathFileCtx *args)
 {
-    struct stat st;
-    return (stat(args->path, &st) == 0) && ((st.st_mode & S_IXUSR) != 0u);
+    KernelFacts st;
+    return (kernel_stat(args->path, &st) == 0) && ((st.st_mode & KERNEL_S_IXUSR) != 0u);
 }
 
 int cli_is_link(const CliPathFileCtx *args)
 {
-    struct stat st;
-    return (lstat(args->path, &st) == 0) && S_ISLNK(st.st_mode);
+    KernelFacts st;
+    return (kernel_lstat(args->path, &st) == 0) && KERNEL_S_ISLNK(st.st_mode);
 }
 
 int cli_socket_connect(const CliErrMsgCtx *args)
@@ -173,12 +158,8 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     VerbaLinea service_line = {service, sizeof(service), 0ULL};
     mmgr_line_decimal(&service_line, args->port, 0u);
     mmgr_line_finish(&service_line);
-    struct addrinfo hints;
-    memor.set(&(MemoriaCfg){.dst = &hints, .val = 0, .bytes = sizeof(hints)});
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    struct addrinfo *found = NULL;
-    if (getaddrinfo(args->host, service, &hints, &found) != 0)
+    KernelAddressIp address;
+    if (kernel_host_address(args->host, args->port, &address) != 0)
     {
         mmgr_line_put(args->err_msg, args->host);
         mmgr_line_ch(args->err_msg, ':');
@@ -186,17 +167,12 @@ int cli_socket_connect(const CliErrMsgCtx *args)
         mmgr_line_put(args->err_msg, ": the name was not found");
         return 0;
     }
-    int made = -1;
-    for (struct addrinfo *at = found; (at != NULL) && (made < 0); at = at->ai_next)
+    int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
+    if ((made >= 0) && (kernel_connect(made, &address, sizeof(address)) != 0))
     {
-        made = socket(at->ai_family, at->ai_socktype, at->ai_protocol);
-        if ((made >= 0) && (connect(made, at->ai_addr, at->ai_addrlen) != 0))
-        {
-            close(made);
-            made = -1;
-        }
+        kernel_close(made);
+        made = -1;
     }
-    freeaddrinfo(found);
     if (made < 0)
     {
         mmgr_line_put(args->err_msg, args->host);
@@ -206,7 +182,7 @@ int cli_socket_connect(const CliErrMsgCtx *args)
         return 0;
     }
     const int no_delay = 1;
-    setsockopt(made, IPPROTO_TCP, TCP_NODELAY, &no_delay, sizeof(no_delay));
+    kernel_setsockopt(made, KERNEL_IPPROTO_TCP, KERNEL_TCP_NODELAY, &no_delay, sizeof(no_delay));
     // a descriptor is not negative; one past it so that 0 is for none
     args->sock_out->handle = (unsigned long long)made + 1ULL;
     return 1;
@@ -218,7 +194,7 @@ int cli_socket_write(const CliBytesSizeCtx *args)
     unsigned long long put = 0ULL;
     while (put < args->size)
     {
-        const ssize_t sent = send(fd, (const char *)args->bytes + put, (embed_word)(args->size - put), 0);
+        const kernel_ssize sent = kernel_send(fd, (const char *)args->bytes + put, (embed_word)(args->size - put), 0);
         if (sent <= 0)
         {
             return 0;
@@ -234,7 +210,7 @@ int cli_socket_read(const CliSizeBytesCtx *args)
     unsigned long long got = 0ULL;
     while (got < args->size)
     {
-        const ssize_t read = recv(fd, (char *)args->bytes_out + got, (embed_word)(args->size - got), 0);
+        const kernel_ssize read = kernel_recv(fd, (char *)args->bytes_out + got, (embed_word)(args->size - got), 0);
         if (read <= 0)
         {
             return 0;
@@ -246,7 +222,8 @@ int cli_socket_read(const CliSizeBytesCtx *args)
 
 long long cli_socket_some(const CliCapacityCtx *args)
 {
-    const ssize_t read = recv((int)(args->sock->handle - 1ULL), (char *)args->bytes_out, (embed_word)args->capacity, 0);
+    const kernel_ssize read =
+        kernel_recv((int)(args->sock->handle - 1ULL), (char *)args->bytes_out, (embed_word)args->capacity, 0);
     if (read > 0)
     {
         return (long long)read;
@@ -255,26 +232,27 @@ long long cli_socket_some(const CliCapacityCtx *args)
     {
         return CLI_SOCKET_CLOSED;
     }
-    return ((errno == EAGAIN) || (errno == EWOULDBLOCK)) ? CLI_SOCKET_WAITED : CLI_SOCKET_FAILED;
+    return ((kernel_error_last() == KERNEL_EAGAIN) || (kernel_error_last() == KERNEL_EWOULDBLOCK)) ? CLI_SOCKET_WAITED
+                                                                                                   : CLI_SOCKET_FAILED;
 }
 
 void cli_socket_wait(const CliSockCtx *args)
 {
-    struct timeval wait = {(time_t)(args->milliseconds / 1000u), (suseconds_t)((args->milliseconds % 1000u) * 1000u)};
-    setsockopt((int)(args->sock->handle - 1ULL), SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof(wait));
+    KernelSpan wait = {(kernel_time)(args->milliseconds / 1000u), (long)((args->milliseconds % 1000u) * 1000u)};
+    kernel_setsockopt((int)(args->sock->handle - 1ULL), KERNEL_SOL_SOCKET, KERNEL_SO_RCVTIMEO, &wait, sizeof(wait));
 }
 
 void cli_socket_write_wait(const CliSockCtx *args)
 {
-    struct timeval wait = {(time_t)(args->milliseconds / 1000u), (suseconds_t)((args->milliseconds % 1000u) * 1000u)};
-    setsockopt((int)(args->sock->handle - 1ULL), SOL_SOCKET, SO_SNDTIMEO, &wait, sizeof(wait));
+    KernelSpan wait = {(kernel_time)(args->milliseconds / 1000u), (long)((args->milliseconds % 1000u) * 1000u)};
+    kernel_setsockopt((int)(args->sock->handle - 1ULL), KERNEL_SOL_SOCKET, KERNEL_SO_SNDTIMEO, &wait, sizeof(wait));
 }
 
 void cli_socket_end(const CliSockCtx *args)
 {
     if (args->sock->handle != 0ULL)
     {
-        shutdown((int)(args->sock->handle - 1ULL), SHUT_RDWR);
+        kernel_shutdown((int)(args->sock->handle - 1ULL), KERNEL_SHUT_RDWR);
     }
 }
 
@@ -282,7 +260,7 @@ void cli_socket_close(const CliErrMsgCtx *args)
 {
     if (args->sock_out->handle != 0ULL)
     {
-        close((int)(args->sock_out->handle - 1ULL));
+        kernel_close((int)(args->sock_out->handle - 1ULL));
     }
     args->sock_out->handle = 0ULL;
 }
@@ -290,24 +268,24 @@ void cli_socket_close(const CliErrMsgCtx *args)
 int cli_port_free(const CliErrMsgPortCtx *args)
 {
     unsigned int *port = args->port_pointer;
-    const int made = socket(AF_INET, SOCK_STREAM, 0);
-    struct sockaddr_in address;
+    const int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
+    KernelAddressIp address;
     memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = sizeof(address)});
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    socklen_t size = (socklen_t)sizeof(address);
-    const int bound = (made >= 0) && (bind(made, (const struct sockaddr *)&address, size) == 0) &&
-                      (getsockname(made, (struct sockaddr *)&address, &size) == 0);
+    address.sin_family = KERNEL_AF_INET;
+    address.sin_addr.s_addr = kernel_htonl(KERNEL_INADDR_LOOPBACK);
+    kernel_socklen size = (kernel_socklen)sizeof(address);
+    const int bound = (made >= 0) && (kernel_bind(made, (const struct sockaddr *)&address, size) == 0) &&
+                      (kernel_getsockname(made, (struct sockaddr *)&address, &size) == 0);
     if (made >= 0)
     {
-        close(made);
+        kernel_close(made);
     }
     if (!bound)
     {
         mmgr_line_put(args->err_msg, "127.0.0.1: no port could be bound");
         return 0;
     }
-    *port = ntohs(address.sin_port);
+    *port = kernel_ntohs(address.sin_port);
     return 1;
 }
 

@@ -1060,7 +1060,6 @@ number	source
 0x0425	src/cu/transpiler/vendor_bin_layouts/nvidia/tables/tables_read.c
 0x0426	utils/test/includes/codecs/ed25519/ed25519_check.c
 0x0427	utils/test/includes/file_defs/ksg/ksg_check.c
-0x0428	utils/test/src/cu/transpiler/lstar/interface/launch_queue_check.c
 0x0429	utils/test/src/cu/transpiler/lstar/parser/frame_relation_check.c
 0x042a	utils/test/src/cu/transpiler/lstar/parser/standing_check.c
 0x042b	utils/test/src/cu/transpiler/lstar/parser/turning_check.c

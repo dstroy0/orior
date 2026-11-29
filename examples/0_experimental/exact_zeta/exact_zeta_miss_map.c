@@ -69,13 +69,9 @@
 #include "memoria_operor/memoria_operor.h"
 
 #ifdef _WIN32
-#include <direct.h>
-#include <fcntl.h>
-#include <io.h>
 /** @brief The separator that os.path.join of Python puts between a folder and a name. */
 #define PATH_JOIN "\\"
 #else
-#include <sys/stat.h>
 #define PATH_JOIN "/"
 #endif
 
@@ -286,7 +282,7 @@ static double py_floordiv(double dividend, double divisor)
 static embed_i64 py_round(double value)
 {
     // The values that the run rounds are counts and places, far below 2^63.
-    return (embed_i64)nearbyint(value);
+    return (embed_i64)arith_round_even(value);
 }
 
 /**
@@ -443,7 +439,7 @@ typedef struct
 static DoubleLength length_mul(double left, double right)
 {
     const double product = left * right;
-    const DoubleLength value = {product, fma(left, right, -product)};
+    const DoubleLength value = {product, arith_product_error(left, right)};
     return value;
 }
 

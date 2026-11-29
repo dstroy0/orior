@@ -83,7 +83,7 @@ static void view_input(const char *key, const CliViewInput *input)
               "the view takes the input");
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

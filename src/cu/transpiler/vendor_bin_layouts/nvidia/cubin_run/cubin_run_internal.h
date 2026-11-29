@@ -8,7 +8,6 @@
 
 #if !defined(_WIN32)
 // clock_gettime and the monotonic clock are POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
 #endif
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform_device.h"
@@ -21,8 +20,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include <dlfcn.h>
-#include <sched.h>
+#include "../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 // the max bytes a container and its code take, and the longest line of the cases
@@ -212,7 +210,15 @@ int cubin_run_member_written(VerbaLinea *line, const char *name, unsigned int pr
 int cubin_run_telemetry_open(void);
 void cubin_run_telemetry_drain(void);
 int cubin_run_telemetry_faulted(CubinRunStatus status);
-CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
+// The launch as a job on the tessera daemon of the part (job.c): 1 where the daemon admitted the job, else 0. The job
+// declares `declared` bytes, and its signum is the hash of `container_size` bytes of `container`. The release gives
+// the job of the launch back, and does nothing where no job is under way
+int cubin_run_job_admitted(const unsigned char *container, unsigned long long container_size,
+                           unsigned long long declared);
+void cubin_run_job_released(void);
+
+CubinRunStatus cubin_run_launch(const char *kernel, unsigned long long container_size, const CubinRunShape *shape,
+                                unsigned int launches,
                                 unsigned long long *nanoseconds);
 void cubin_run_container_out(const char *answers_path, const unsigned char *container, unsigned long long size);
 void cubin_run_dry_written(unsigned long long code_size, unsigned int registers, unsigned int launches,

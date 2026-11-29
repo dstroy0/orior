@@ -43,9 +43,7 @@
 #define NOMINMAX
 #include <windows.h>
 #else
-#include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include "../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 void engine_error_latch(const EngineError *error);

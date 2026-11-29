@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_views.c: the files of the far tree that the window edits in the remote mode. The near end asks for a file's
 // text and sends each input and save, and the far end opens, edits and saves the file (remote_views.h)
+#include "../command_line/serial.h"
 #include "remote_views.h"
 #include "remote_internal.h"
 #include "remote_mode.h"
@@ -107,60 +108,128 @@ static void views_wait_freed(RemoteViewWait *wait)
     memor.set(&(MemoriaCfg){.dst = wait, .val = 0, .bytes = sizeof(*wait)});
 }
 
-int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context, VerbaLinea *err_msg)
+// One read of the text of a far file, given to the owner: its path, the reason of a refusal, and the answer. Then the
+// cell of the text that came, with its bytes. The cell leaves the wait to the caller. The caller gives it back
+typedef struct
 {
-    CliGate *const gate = cli_remote_programs_gate();
-    cli_gate_shut(gate);
-    RemoteViewWait *const wait = views_wait_of(path, 1);
-    int answer = CLI_REMOTE_VIEW_WAITS;
+    const char *path;
+    VerbaLinea *err_msg;
+    int answer;
+    const CarcerMovableEntry *cell;
+    unsigned long long size;
+} RemoteViewRead;
+
+// the wait of the far file read, asked where none waits, on the thread of the owner
+static void views_text_owned(void *context)
+{
+    // Explicit cast reads the context as the read that the caller gave
+    RemoteViewRead *const read = (RemoteViewRead *)context;
+    RemoteViewWait *const wait = views_wait_of(read->path, 1);
+    read->answer = CLI_REMOTE_VIEW_WAITS;
     if (wait == NULL)
     {
-        mmgr_line_put(err_msg, "the near end waits on too many files of the far host");
-        answer = CLI_REMOTE_VIEW_REFUSED;
+        mmgr_line_put(read->err_msg, "the near end waits on too many files of the far host");
+        read->answer = CLI_REMOTE_VIEW_REFUSED;
     }
     else if (wait->state == VIEW_NONE)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = wait->path, .src = path, .cap = sizeof(wait->path)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = wait->path, .src = read->path, .cap = sizeof(wait->path)});
         wait->state = VIEW_ASKED;
-        if (!views_sent(cli_remote_mode_link(), VIEWS_OPEN, path, NULL, 0ULL))
+        if (!views_sent(cli_remote_mode_link(), VIEWS_OPEN, read->path, NULL, 0ULL))
         {
             views_wait_freed(wait);
-            mmgr_line_put(err_msg, "the link to the far host takes no open now");
-            answer = CLI_REMOTE_VIEW_REFUSED;
+            mmgr_line_put(read->err_msg, "the link to the far host takes no open now");
+            read->answer = CLI_REMOTE_VIEW_REFUSED;
         }
     }
     else if (wait->state == VIEW_REFUSED)
     {
-        mmgr_line_put(err_msg, wait->why);
+        mmgr_line_put(read->err_msg, wait->why);
         views_wait_freed(wait);
-        answer = CLI_REMOTE_VIEW_REFUSED;
+        read->answer = CLI_REMOTE_VIEW_REFUSED;
     }
-    // The call reads the text into a copy of its own, and passes the copy on outside the gate
-    char *copy = NULL;
-    unsigned long long size = 0ULL;
-    if ((wait != NULL) && (wait->state == VIEW_CAME))
+    else if (wait->state == VIEW_CAME)
     {
-        size = wait->size;
-        copy = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_remote_owner);
+        // the movable cell of the text goes to the caller, and the wait ends without it
+        read->cell = wait->cell;
+        read->size = wait->size;
+        wait->cell = NULL;
+        views_wait_freed(wait);
+        read->answer = CLI_REMOTE_VIEW_CAME;
+    }
+}
+
+int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context, VerbaLinea *err_msg)
+{
+    RemoteViewRead read = {path, err_msg, CLI_REMOTE_VIEW_WAITS, NULL, 0ULL};
+    cli_serial_run(cli_remote_owner(), views_text_owned, &read);
+    // the call reads the text into a copy of its own, on its own thread, and passes the copy on
+    char *copy = NULL;
+    if (read.cell != NULL)
+    {
+        copy = g_platform_guard->temporary_buf_alloc(read.size + 1ULL, g_cli_remote_owner);
         if (copy != NULL)
         {
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = wait->cell, .offset = 0ULL, .dst = copy, .bytes = size});
+                &(CarcerMovableCfg){.cell = read.cell, .offset = 0ULL, .dst = copy, .bytes = read.size});
         }
-        views_wait_freed(wait);
-        answer = (copy != NULL) ? CLI_REMOTE_VIEW_CAME : CLI_REMOTE_VIEW_REFUSED;
+        (void)g_platform_guard->movable_buf_release(read.cell, g_cli_remote_owner);
+        read.answer = (copy != NULL) ? CLI_REMOTE_VIEW_CAME : CLI_REMOTE_VIEW_REFUSED;
     }
-    cli_gate_opened(gate);
     if (copy != NULL)
     {
-        each(context, copy, size);
+        each(context, copy, read.size);
         g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
     }
-    else if ((answer == CLI_REMOTE_VIEW_REFUSED) && (err_msg->at == 0ULL))
+    else if ((read.answer == CLI_REMOTE_VIEW_REFUSED) && (err_msg->at == 0ULL))
     {
         mmgr_line_put(err_msg, "the cells cannot meet the text of the far file");
     }
-    return answer;
+    return read.answer;
+}
+
+// One message of the views given to the owner: its kind, its path, its field and its bytes. Then whether it went, and
+// the line that takes the reason of a refusal
+typedef struct
+{
+    unsigned int kind;
+    const char *path;
+    const unsigned char *field;
+    unsigned long long size;
+    int sent;
+    char *why;
+} RemoteViewSend;
+
+// the message sent to the far host, on the thread of the owner
+static void views_sent_owned(void *context)
+{
+    // Explicit cast reads the context as the message that the caller gave
+    RemoteViewSend *const send = (RemoteViewSend *)context;
+    send->sent = (send->path != NULL) &&
+                 views_sent(cli_remote_mode_link(), send->kind, send->path, send->field, send->size);
+}
+
+// whether a view changed since the last read, and the mark cleared, on the thread of the owner
+static void views_changed_owned(void *context)
+{
+    // Explicit cast reads the context as the answer of the caller
+    RemoteViewSend *const send = (RemoteViewSend *)context;
+    send->sent = s_views.changed;
+    s_views.changed = 0;
+}
+
+// whether the far host refused a view since the last read, its reason into the caller's line, on the thread of the
+// owner
+static void views_refused_owned(void *context)
+{
+    // Explicit cast reads the context as the answer of the caller
+    RemoteViewSend *const send = (RemoteViewSend *)context;
+    send->sent = s_views.refused;
+    if (s_views.refused)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = send->why, .src = s_views.refusal, .cap = CLI_ERR_MSG_MAX_LEN});
+    }
+    s_views.refused = 0;
 }
 
 void cli_remote_view_input(const char *key, const CliViewInput *input)
@@ -203,20 +272,17 @@ void cli_remote_view_input(const char *key, const CliViewInput *input)
     }
     memor.cpy(&(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL), .src = name, .bytes = name_bytes});
     memor.cpy(&(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL) + name_bytes, .src = input->text, .bytes = text_bytes});
-    CliGate *const gate = cli_remote_programs_gate();
-    cli_gate_shut(gate);
-    (void)views_sent(cli_remote_mode_link(), VIEWS_INPUT, path, field, size);
-    cli_gate_opened(gate);
+    RemoteViewSend send = {VIEWS_INPUT, path, field, size, 0, NULL};
+    cli_serial_run(cli_remote_owner(), views_sent_owned, &send);
     g_platform_guard->persistent_buf_release(field, g_cli_remote_owner);
 }
 
 int cli_remote_view_save(const char *key, VerbaLinea *err_msg)
 {
     const char *const path = views_path_of(key);
-    CliGate *const gate = cli_remote_programs_gate();
-    cli_gate_shut(gate);
-    const int sent = (path != NULL) && views_sent(cli_remote_mode_link(), VIEWS_SAVE, path, NULL, 0ULL);
-    cli_gate_opened(gate);
+    RemoteViewSend send = {VIEWS_SAVE, path, NULL, 0ULL, 0, NULL};
+    cli_serial_run(cli_remote_owner(), views_sent_owned, &send);
+    const int sent = send.sent;
     if (!sent)
     {
         mmgr_line_put(err_msg, "the link to the far host takes no save now");
@@ -226,26 +292,16 @@ int cli_remote_view_save(const char *key, VerbaLinea *err_msg)
 
 int cli_remote_views_changed(void)
 {
-    CliGate *const gate = cli_remote_programs_gate();
-    cli_gate_shut(gate);
-    const int changed = s_views.changed;
-    s_views.changed = 0;
-    cli_gate_opened(gate);
-    return changed;
+    RemoteViewSend read = {0u, NULL, NULL, 0ULL, 0, NULL};
+    cli_serial_run(cli_remote_owner(), views_changed_owned, &read);
+    return read.sent;
 }
 
 int cli_remote_views_refused(char *why)
 {
-    CliGate *const gate = cli_remote_programs_gate();
-    cli_gate_shut(gate);
-    const int refused = s_views.refused;
-    if (refused)
-    {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = why, .src = s_views.refusal, .cap = CLI_ERR_MSG_MAX_LEN});
-    }
-    s_views.refused = 0;
-    cli_gate_opened(gate);
-    return refused;
+    RemoteViewSend read = {0u, NULL, NULL, 0ULL, 0, why};
+    cli_serial_run(cli_remote_owner(), views_refused_owned, &read);
+    return read.sent;
 }
 
 void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)

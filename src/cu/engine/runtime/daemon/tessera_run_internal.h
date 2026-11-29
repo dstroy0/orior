@@ -6,7 +6,6 @@
 
 #if !defined(_WIN32)
 // fork, exec, the affinity mask, the pid descriptor, waitid, flock, gmtime_r and the clock are outside strict C11
-#define _GNU_SOURCE
 #endif
 #include "../../../../../includes/platform/platform.h"
 #include "../obsignatio/obsignatio.h"
@@ -16,17 +15,7 @@
 #define NOMINMAX
 #include <windows.h>
 #else
-#include <dirent.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <poll.h>
-#include <sched.h>
-#include <signal.h>
-#include <sys/file.h>
-#include <sys/stat.h>
-#include <sys/syscall.h>
-#include <sys/wait.h>
-#include <unistd.h>
+#include "../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 #define RUN_RUNNING_MICROSECONDS 2000000ULL

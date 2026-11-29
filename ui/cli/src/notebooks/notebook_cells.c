@@ -99,12 +99,6 @@ EMBED_INLINE unsigned int number_of(const NotebookCellsCtx *args)
     return (value < CLI_NOTEBOOK_NONE) ? (unsigned int)value : CLI_NOTEBOOK_NONE;
 }
 
-// the ring's gate shut, the receiver and the step each shutting it only to copy into the ring or to take its cell
-EMBED_INLINE void ring_locked(const NotebookCellsCtx *args)
-{
-    cli_gate_shut(&args->model->ring_lock);
-}
-
 // the ring's movable cell taken anew at `capacity` bytes, the messages pending carried into it through a cell of
 // this call and the cell they was in given back: 1, or 0 where the cells cannot meet it, the ring as it was
 EMBED_INLINE int ring_grown(const NotebookCellsCtx *args)
@@ -139,14 +133,13 @@ EMBED_INLINE int ring_grown(const NotebookCellsCtx *args)
     return 1;
 }
 
-// a message of `size` bytes of `text` put after the ring's messages, its size before it, the ring's cell taken anew at
-// twice its capacity, or the bytes pending where that is more, where it does not fit: 1, or 0 where the cells cannot
-// meet it, the message lost
+// A message of `size` bytes of `text` that the step keeps for a later step, put after the kept messages, its size
+// before it. The store's cell goes anew at twice its capacity, or the bytes pending where that is more, where it does
+// not fit. The step alone calls this. 1, or 0 where the cells cannot meet it, the message lost
 EMBED_INLINE int ring_put(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
     const unsigned long long need = model->ring_used + sizeof(unsigned long long) + args->size;
-    EMBED_CALL(ring_locked, NotebookCellsCtx, .model = model);
     int put = 1;
     if (need > model->ring_capacity)
     {
@@ -166,15 +159,87 @@ EMBED_INLINE int ring_put(const NotebookCellsCtx *args)
                                 .bytes = (embed_word)args->size});
         model->ring_used = need;
     }
-    cli_gate_opened(&model->ring_lock);
     return put;
+}
+
+// The message of `size` bytes of `text` from the kernel's receiver, in a movable cell of its own with its size. The
+// call pushes the cell on the ring of the messages under the next ticket. The receiver waits while the place of the ticket
+// holds the ticket of one lap before. 1, or 0 where the cells cannot meet it, the message lost
+EMBED_INLINE int message_sent(const NotebookCellsCtx *args)
+{
+    CliNotebookModel *const model = args->model;
+    const unsigned long long size = args->size;
+    const CarcerMovableEntry *const cell =
+        g_platform_guard->movable_buf_alloc(sizeof(size) + size, g_cli_notebook_open_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &size, .bytes = sizeof(size)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = cell, .offset = sizeof(size), .src = args->text, .bytes = (embed_word)size});
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&model->message_ticket, 1u);
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &model->message_wake);
+        if (cli_ticket_room(&model->messages, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &model->message_wake, .seen = seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &model->message_turnstiles, address,
+                     &model->messages, stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &model->message_turnstiles, address,
+                     &model->messages, stamp, (void *)(embed_word)cell, &found);
+    return 1;
+}
+
+// The cell of the next message on the ring of the messages, which the step pops, and its place released. The cell, or
+// NULL where no message waits. The caller gives the cell back
+EMBED_INLINE const CarcerMovableEntry *message_taken(const NotebookCellsCtx *args)
+{
+    CliNotebookModel *const model = args->model;
+    embed_word stamp = 0u;
+    if (!cli_ticket_pushed(&model->messages, model->message_taken, &stamp))
+    {
+        return NULL;
+    }
+    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+    void *popped = NULL;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &model->message_turnstiles, address,
+                     &model->messages, stamp, &popped, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &model->message_turnstiles,
+                     &model->messages, stamp, &found);
+    model->message_taken += 1u;
+    // the receiver that waits for the room of its place
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &model->message_wake);
+    // Explicit cast reads the job of the place as the token of the cell that the receiver pushed
+    return (const CarcerMovableEntry *)popped;
+}
+
+// every message that waits on the ring of the messages popped and its cell given back, unread
+EMBED_INLINE void messages_dropped(const NotebookCellsCtx *args)
+{
+    for (const CarcerMovableEntry *cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = args->model); cell != NULL;
+         cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = args->model))
+    {
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_notebook_open_owner);
+    }
 }
 
 void cli_notebook_model_received(const CliKernelRecvCfg *args)
 {
     CliNotebookModel *const model = args->context;
     if ((model == NULL) ||
-        !EMBED_CALL(ring_put, NotebookCellsCtx, .model = model, .text = args->message, .size = args->size))
+        !EMBED_CALL(message_sent, NotebookCellsCtx, .model = model, .text = args->message, .size = args->size))
     {
         return;
     }
@@ -187,12 +252,11 @@ void cli_notebook_model_received(const CliKernelRecvCfg *args)
 void cli_notebook_model_ring_cleared(const CliNotebookModelCtx *args)
 {
     CliNotebookModel *const model = args->model;
-    EMBED_CALL(ring_locked, NotebookCellsCtx, .model = model);
+    EMBED_CALL(messages_dropped, NotebookCellsCtx, .model = model);
     const CarcerMovableEntry *const ring = model->ring_cell;
     model->ring_cell = NULL;
     model->ring_used = 0ULL;
     model->ring_capacity = 0ULL;
-    cli_gate_opened(&model->ring_lock);
     if (ring != NULL)
     {
         (void)g_platform_guard->movable_buf_release(ring, g_cli_notebook_open_owner);
@@ -1074,6 +1138,7 @@ EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
 EMBED_INLINE void model_released(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
+    EMBED_CALL(messages_dropped, NotebookCellsCtx, .model = model);
     for (unsigned int cell = 0u; cell < model->cells; cell += 1u)
     {
         EMBED_CALL(cli_notebook_model_internal.outputs_released, CliNotebookModelCtx, .model = model, .cell = cell);
@@ -1141,8 +1206,8 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
         mmgr_line_put(args->err_msg, ": no more notebooks are open at once");
         return 0;
     }
-    // a model holds the lock its kernel's ring is read and written under, so the models are fixed outside the pool,
-    // one place for each notebook open at once, where they punch no hole in the persistent tier
+    // a model holds the ring that its kernel's receiver pushes on, so the models are fixed outside the pool, one place
+    // for each notebook open at once, where they punch no hole in the persistent tier
     static CliNotebookModel s_places[CLI_NOTEBOOK_MODELS_MAX];
     CliNotebookModel *model = NULL;
     for (unsigned int at = 0u; (model == NULL) && (at < CLI_NOTEBOOK_MODELS_MAX); at += 1u)
@@ -1162,6 +1227,9 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
         return 0;
     }
     *model = (CliNotebookModel){0};
+    EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &model->messages, model->message_slots,
+               CLI_NOTEBOOK_MESSAGES_SHIFT);
+    model->message_wake = (CliWake)CLI_WAKE_INIT;
     model->reserved = 1;
     memor.cpy(&(MemoriaCfg){.dst = model->key_text, .src = args->key, .bytes = key_bytes});
     memor.cpy(&(MemoriaCfg){.dst = model->path_text, .src = args->path, .bytes = path_bytes});
@@ -1636,9 +1704,7 @@ int cli_notebook_model_step(const CliNotebookCellsStepCfg *args)
                                                                      .offset = CLI_NOTEBOOK_MODEL_AT(place),
                                                                      .dst = &model,
                                                                      .bytes = sizeof(CliNotebookModel *)});
-        // the messages pending read into a cell of this call and the ring emptied, the receiver filling it again
-        // from here on
-        EMBED_CALL(ring_locked, NotebookCellsCtx, .model = model);
+        // the messages that the last step kept, read into a cell of this call and their store emptied
         const unsigned long long used = model->ring_used;
         unsigned char *const ring =
             (used != 0ULL) ? g_platform_guard->temporary_buf_alloc(used, g_cli_notebook_open_owner) : NULL;
@@ -1648,7 +1714,6 @@ int cli_notebook_model_step(const CliNotebookCellsStepCfg *args)
                 &(CarcerMovableCfg){.cell = model->ring_cell, .offset = 0ULL, .dst = ring, .bytes = (embed_word)used});
             model->ring_used = 0ULL;
         }
-        cli_gate_opened(&model->ring_lock);
         int ran = 0;
         for (unsigned long long at = 0ULL; (ring != NULL) && (at + sizeof(unsigned long long) <= used);)
         {
@@ -1665,6 +1730,30 @@ int cli_notebook_model_step(const CliNotebookCellsStepCfg *args)
             at += sizeof(size) + size;
         }
         g_platform_guard->persistent_buf_release(ring, g_cli_notebook_open_owner);
+        // then each message that the receiver pushed since, in the order of its ticket
+        for (const CarcerMovableEntry *cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = model); cell != NULL;
+             cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = model))
+        {
+            unsigned long long size = 0ULL;
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &size, .bytes = sizeof(size)});
+            char *const message =
+                g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_cli_notebook_open_owner);
+            if (message != NULL)
+            {
+                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                    .cell = cell, .offset = sizeof(size), .dst = message, .bytes = (embed_word)size});
+                const unsigned int applied =
+                    EMBED_CALL(message_applied, NotebookCellsCtx, .model = model, .text = message, .size = size);
+                if (applied == 2u)
+                {
+                    (void)EMBED_CALL(ring_put, NotebookCellsCtx, .model = model, .text = message, .size = size);
+                }
+                ran = ran || (applied == 1u);
+            }
+            g_platform_guard->persistent_buf_release(message, g_cli_notebook_open_owner);
+            (void)g_platform_guard->movable_buf_release(cell, g_cli_notebook_open_owner);
+        }
         if (ran)
         {
             EMBED_CALL(cli_notebook_model_internal.stale_settled, CliNotebookModelCtx, .model = model);

@@ -18,7 +18,7 @@ static unsigned long long ends(const GuiDocks *docks, unsigned long long time_ms
     return EMBED_CALL(gui_docks.arrive_end_ms, GuiDocksCfg, .docks_read = docks, .time_ms = time_ms);
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

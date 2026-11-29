@@ -5,10 +5,7 @@
 #include "../../folder_watch.h"
 
 #if defined(__linux__)
-#include <poll.h>
-#include <sys/eventfd.h>
-#include <sys/inotify.h>
-#include <unistd.h>
+#include "../posix_kernel.h"
 
 // a descriptor of the record, which the record holds as it is: a descriptor that the system gives is not negative
 static int folder_watch_descriptor(unsigned long long kept)
@@ -19,8 +16,9 @@ static int folder_watch_descriptor(unsigned long long kept)
 
 void folder_watch_folder_put(CliFolderWatch *watch, const char *path)
 {
-    (void)inotify_add_watch(folder_watch_descriptor(watch->notified), path,
-                            IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_DONT_FOLLOW);
+    (void)kernel_inotify_add_watch(folder_watch_descriptor(watch->notified), path,
+                                   KERNEL_IN_CREATE | KERNEL_IN_DELETE | KERNEL_IN_MOVED_FROM | KERNEL_IN_MOVED_TO |
+                                       KERNEL_IN_CLOSE_WRITE | KERNEL_IN_DONT_FOLLOW);
 }
 
 // a wait of `timeout_ms` on the inotify of `watch` and on its stop, -1 for no end. 1 where changes came, each read
@@ -28,9 +26,9 @@ void folder_watch_folder_put(CliFolderWatch *watch, const char *path)
 static int folder_watch_waited(CliFolderWatch *watch, int timeout_ms)
 {
     const int inotify = folder_watch_descriptor(watch->notified);
-    struct pollfd waits[2] = {{inotify, POLLIN, 0}, {folder_watch_descriptor(watch->stopped), POLLIN, 0}};
-    const int ready = poll(waits, 2u, timeout_ms);
-    if ((ready < 0) || ((waits[1].revents & POLLIN) != 0))
+    KernelWait waits[2] = {{inotify, KERNEL_POLLIN, 0}, {folder_watch_descriptor(watch->stopped), KERNEL_POLLIN, 0}};
+    const int ready = kernel_poll(waits, 2u, timeout_ms);
+    if ((ready < 0) || ((waits[1].revents & KERNEL_POLLIN) != 0))
     {
         return -1;
     }
@@ -39,7 +37,7 @@ static int folder_watch_waited(CliFolderWatch *watch, int timeout_ms)
         return 0;
     }
     char answer[4096];
-    while (read(inotify, answer, sizeof(answer)) > 0)
+    while (kernel_read(inotify, answer, sizeof(answer)) > 0)
     {
     }
     return 1;
@@ -64,7 +62,7 @@ void folder_watch_run(void *context)
         (void)folder_watch_walked(watch);
         watch->changed();
     }
-    close(folder_watch_descriptor(watch->notified));
+    kernel_close(folder_watch_descriptor(watch->notified));
     folder_watch_ended(watch);
 }
 
@@ -72,15 +70,15 @@ void folder_watch_run(void *context)
 // refuses
 int folder_watch_opened(CliFolderWatch *watch)
 {
-    const int inotify = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+    const int inotify = kernel_inotify_init1(KERNEL_IN_CLOEXEC | KERNEL_IN_NONBLOCK);
     if (inotify < 0)
     {
         return 0;
     }
-    const int stopped = eventfd(0u, EFD_CLOEXEC);
+    const int stopped = kernel_eventfd(0u, KERNEL_EFD_CLOEXEC);
     if (stopped < 0)
     {
-        close(inotify);
+        kernel_close(inotify);
         return 0;
     }
     // a descriptor that the system gives is not negative, which an unsigned long long holds
@@ -93,11 +91,11 @@ int folder_watch_opened(CliFolderWatch *watch)
 void folder_watch_stop_sent(CliFolderWatch *watch)
 {
     const unsigned long long one = 1ULL;
-    (void)write(folder_watch_descriptor(watch->stopped), &one, sizeof(one));
+    (void)kernel_write(folder_watch_descriptor(watch->stopped), &one, sizeof(one));
 }
 
 void folder_watch_closed(CliFolderWatch *watch)
 {
-    close(folder_watch_descriptor(watch->stopped));
+    kernel_close(folder_watch_descriptor(watch->stopped));
 }
 #endif

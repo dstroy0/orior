@@ -36,13 +36,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#if defined(_WIN32)
-#include <direct.h>
-#define CHECK_TEST_MKDIR(path_) _mkdir(path_)
-#else
-#include <sys/stat.h>
-#define CHECK_TEST_MKDIR(path_) mkdir((path_), 0755)
-#endif
 
 #define CHECK_TEST_READINGS 65536u
 
@@ -338,12 +331,12 @@ static int check_test_file(const char *path, const void *bytes, size_t length, s
 static int check_test_directory(const char *set, const char *sample)
 {
     char path[CHECK_TEST_PATH];
-    (void)CHECK_TEST_MKDIR(set);
+    (void)platform_folder_made(set);
     if ((sample == NULL) || (check_test_join(path, sizeof(path), set, sample) == 0))
     {
         return sample == NULL;
     }
-    (void)CHECK_TEST_MKDIR(path);
+    (void)platform_folder_made(path);
     return 1;
 }
 
@@ -1211,7 +1204,7 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    (void)CHECK_TEST_MKDIR(arguments[1]);
+    (void)platform_folder_made(arguments[1]);
     unsigned int written = 0u;
     for (unsigned int which = 0u; which < (unsigned int)POINTS_CASES; which += 1u)
     {

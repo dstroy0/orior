@@ -64,7 +64,7 @@ static int msq_piece_read(MsqReader *reader, MsqPool *pool, const MsqPiece *piec
 
 // the work of a reader thread: the pieces set aside, taken one after another until none remains. The thread reads each
 // under its own ident and stream
-void *msq_pool_worker(void *argument)
+void msq_pool_worker(void *argument)
 {
     MsqPool *const pool = (MsqPool *)argument;
     MsqReader reader;
@@ -74,7 +74,7 @@ void *msq_pool_worker(void *argument)
     if (reader.output == NULL)
     {
         msq_failed(pool, "no memory for a reader's output");
-        return NULL;
+        return;
     }
     reader.stream = EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &pool->readers, 1u) + 1u;
     reader.ident = reader.stream;
@@ -95,20 +95,12 @@ void *msq_pool_worker(void *argument)
     EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &pool->calls, reader.calls);
     platform_cell_released(reader.output, platform_place_g_program_owner);
     platform_cell_released(reader.raw, platform_place_g_program_owner);
-    return NULL;
 }
 
 // the processors the system gives the program
 unsigned int msq_processors(void)
 {
-#if defined(_WIN32)
-    SYSTEM_INFO system;
-    GetSystemInfo(&system);
-    return (system.dwNumberOfProcessors != 0u) ? (unsigned int)system.dwNumberOfProcessors : 4u;
-#else
-    const long online = sysconf(_SC_NPROCESSORS_ONLN);
-    return (online > 0) ? (unsigned int)online : 4u;
-#endif
+    return platform_processors();
 }
 
 // The frame `frame`, read whole by the vendor, and read again with each instruction that it stops at put to a NOP. The

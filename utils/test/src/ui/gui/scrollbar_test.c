@@ -128,7 +128,7 @@ static void scrollbar_checked(GuiRaster *raster, const GuiPalette *palette, GuiS
               "a layout at the same scale and direction makes no mask again");
 }
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

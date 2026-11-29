@@ -74,8 +74,8 @@ static void run_test(UnityTestFunction func, const char *name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int program_main(int argc, char **argv);
-int program_main(int argc, char **argv)
+int main(int argc, char **argv);
+int main(int argc, char **argv)
 {
 #ifdef UNITY_USE_COMMAND_LINE_ARGS
     int parse_status = UnityParseOptions(argc, argv);

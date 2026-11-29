@@ -6,21 +6,14 @@
 #ifndef MSQ_INTERNAL_H
 #define MSQ_INTERNAL_H
 
-#if !defined(_WIN32)
-// the threads and the processor count are POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
-#endif
-
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../lstar/interface/interface.h"
 #include "embed_atomic.h"
 
-#include <pthread.h>
-
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include <unistd.h>
+#include "../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 // a NOP for the architecture: put in place of an instruction the vendor calls illegal so the run reads past it. The
@@ -244,7 +237,7 @@ int msq_distinct_made(MsqDistinct *set, size_t max);
 size_t msq_distinct_index(MsqDistinct *set, const MsqBytes *item);
 void msq_distinct_free(MsqDistinct *set);
 int msq_illegal_found(const char *text, size_t length);
-void *msq_pool_worker(void *argument);
+void msq_pool_worker(void *argument);
 unsigned int msq_processors(void);
 int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqListing *listing);
 int msq_tables_read(void);

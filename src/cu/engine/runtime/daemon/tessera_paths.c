@@ -78,6 +78,37 @@ int tessera_path_endpoint(char *path, unsigned int capacity)
     return tessera_line_done(&line);
 }
 
+int tessera_path_daemon(char *path, unsigned int capacity)
+{
+    VerbaLinea line = {path, capacity, 0ULL};
+    char named_text[PLATFORM_ENVIRONMENT_BYTES];
+    const char *const named = tessera_environment("TESSERA_DAEMON", named_text);
+    if ((named != NULL) && (named[0] != '\0'))
+    {
+        mmgr_line_put(&line, named);
+        return tessera_line_done(&line);
+    }
+    // the folder of the program, up to its last separator, then the name of the daemon
+    char program[ENGINE_PATH_CAPACITY];
+    const size_t length = platform_module_path(program, sizeof(program));
+    size_t folder = length;
+    while ((folder != 0u) && (program[folder - 1u] != '/') && (program[folder - 1u] != '\\'))
+    {
+        folder -= 1u;
+    }
+    if (folder == 0u)
+    {
+        return 0;
+    }
+    mmgr_line_put_n(&line, program, folder);
+#if defined(_WIN32)
+    mmgr_line_put(&line, "tessera_daemon.exe");
+#else
+    mmgr_line_put(&line, "tessera_daemon");
+#endif
+    return tessera_line_done(&line);
+}
+
 int tessera_path_root(char *path, unsigned int capacity)
 {
     VerbaLinea line = {path, capacity, 0ULL};

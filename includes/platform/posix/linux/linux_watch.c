@@ -13,11 +13,7 @@
 #include "../../../../ui/cli/src/text/text.h"
 
 #if defined(__linux__)
-#include <errno.h>
-#include <poll.h>
-#include <sys/eventfd.h>
-#include <sys/inotify.h>
-#include <unistd.h>
+#include "../posix_kernel.h"
 
 // the max watches that one inotify gives out before the watch opens a new one, because its numbers only rise. Then the
 // bytes of their names, the bytes of the answer of the system, and the events that the watch asks for
@@ -25,7 +21,8 @@
 #define CLI_INOTIFY_NAMES (1u << 20u)
 #define CLI_INOTIFY_ANSWER (64u * 1024u)
 #define CLI_INOTIFY_MASK                                                                                               \
-    (IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_MODIFY | IN_CLOSE_WRITE | IN_ONLYDIR | IN_DONT_FOLLOW)
+    (KERNEL_IN_CREATE | KERNEL_IN_DELETE | KERNEL_IN_MOVED_FROM | KERNEL_IN_MOVED_TO | KERNEL_IN_MODIFY |              \
+     KERNEL_IN_CLOSE_WRITE | KERNEL_IN_ONLYDIR | KERNEL_IN_DONT_FOLLOW)
 
 // One folder watched, under the number that the system gave its watch. It holds the number of its closest parent, 0
 // at the top of the tree, and where its name starts among the names
@@ -68,7 +65,7 @@ typedef struct
     const char *path;
     unsigned int first;
     int reported;
-    const struct inotify_event *record;
+    const KernelNotice *record;
 #endif
 } PosixWatchCtx;
 // the path from the tree's top of the folder watched under `at` into `path`, sized for CLI_PATH_MAX_LEN, the top's
@@ -108,10 +105,10 @@ EMBED_INLINE unsigned int inotify_watch(const PosixWatchCtx *args)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = full, .src = s_watch.root, .cap = CLI_PATH_MAX_LEN});
     }
-    const int number = inotify_add_watch(s_watch.inotify, full, CLI_INOTIFY_MASK);
+    const int number = kernel_inotify_add_watch(s_watch.inotify, full, CLI_INOTIFY_MASK);
     if (number < 0)
     {
-        s_watch.refused = s_watch.refused || (errno == ENOSPC);
+        s_watch.refused = s_watch.refused || (kernel_error_last() == KERNEL_ENOSPC);
         return 0u;
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN}) + 1ULL;
@@ -239,7 +236,7 @@ EMBED_INLINE void inotify_walk(const PosixWatchCtx *args)
 // an inotify opened, every folder of the tree watched: 1, or 0 where the system refuses, none left open
 static int inotify_open(void)
 {
-    s_watch.inotify = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+    s_watch.inotify = kernel_inotify_init1(KERNEL_IN_CLOEXEC | KERNEL_IN_NONBLOCK);
     if (s_watch.inotify < 0)
     {
         return 0;
@@ -256,7 +253,7 @@ static int inotify_open(void)
     }
     if ((top == 0u) || s_watch.refused)
     {
-        (void)close(s_watch.inotify);
+        (void)kernel_close(s_watch.inotify);
         s_watch.inotify = -1;
         return 0;
     }
@@ -278,7 +275,7 @@ static void inotify_alloc_off(const PosixWatchCtx *args)
         }
         EMBED_CALL(inotify_alloc_off, PosixWatchCtx, .parent = at, .name = NULL);
         // a number in the table came from the system, and it is an int there
-        (void)inotify_rm_watch(s_watch.inotify, (int)at);
+        (void)kernel_inotify_rm_watch(s_watch.inotify, (int)at);
         s_watch.folder[at].used = 0;
     }
 }
@@ -286,7 +283,7 @@ static void inotify_alloc_off(const PosixWatchCtx *args)
 // one record of the system's answer reported by its path from the tree's top and what happened to it
 EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
 {
-    if ((args->record->mask & IN_Q_OVERFLOW) != 0u)
+    if ((args->record->mask & KERNEL_IN_Q_OVERFLOW) != 0u)
     {
         EMBED_CALL(s_watch.emit, CliEachPathTypeCfg, .context = s_watch.context, .path = "", .type = CLI_CHANGE_LOST);
         return;
@@ -297,7 +294,7 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
     {
         return;
     }
-    if ((args->record->mask & IN_IGNORED) != 0u)
+    if ((args->record->mask & KERNEL_IN_IGNORED) != 0u)
     {
         s_watch.folder[at].used = 0;
         return;
@@ -313,8 +310,8 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
     {
         return;
     }
-    const int is_folder = (args->record->mask & IN_ISDIR) != 0u;
-    if ((args->record->mask & (IN_CREATE | IN_MOVED_TO)) != 0u)
+    const int is_folder = (args->record->mask & KERNEL_IN_ISDIR) != 0u;
+    if ((args->record->mask & (KERNEL_IN_CREATE | KERNEL_IN_MOVED_TO)) != 0u)
     {
         EMBED_CALL(s_watch.emit, CliEachPathTypeCfg, .context = s_watch.context, .path = path,
                    .type = CLI_CHANGE_ADDED);
@@ -328,9 +325,9 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
             }
         }
     }
-    else if ((args->record->mask & (IN_DELETE | IN_MOVED_FROM)) != 0u)
+    else if ((args->record->mask & (KERNEL_IN_DELETE | KERNEL_IN_MOVED_FROM)) != 0u)
     {
-        if (is_folder && ((args->record->mask & IN_MOVED_FROM) != 0u))
+        if (is_folder && ((args->record->mask & KERNEL_IN_MOVED_FROM) != 0u))
         {
             EMBED_CALL(inotify_alloc_off, PosixWatchCtx, .parent = at, .name = args->record->name);
         }
@@ -349,25 +346,26 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
 static void inotify_read(void *context)
 {
     (void)context;
-    static _Alignas(struct inotify_event) unsigned char s_answer[CLI_INOTIFY_ANSWER];
+    static _Alignas(KernelNotice) unsigned char s_answer[CLI_INOTIFY_ANSWER];
     int going = 1;
     while (going)
     {
-        struct pollfd waits[2] = {{s_watch.inotify, POLLIN, 0}, {s_watch.stopped, POLLIN, 0}};
-        going = (poll(waits, 2u, -1) >= 0) || (errno == EINTR);
-        going = going && ((waits[1].revents & POLLIN) == 0);
-        const long written =
-            (going && ((waits[0].revents & POLLIN) != 0)) ? read(s_watch.inotify, s_answer, sizeof(s_answer)) : 0;
+        KernelWait waits[2] = {{s_watch.inotify, KERNEL_POLLIN, 0}, {s_watch.stopped, KERNEL_POLLIN, 0}};
+        going = (kernel_poll(waits, 2u, -1) >= 0) || (kernel_error_last() == KERNEL_EINTR);
+        going = going && ((waits[1].revents & KERNEL_POLLIN) == 0);
+        const long written = (going && ((waits[0].revents & KERNEL_POLLIN) != 0))
+                                 ? kernel_read(s_watch.inotify, s_answer, sizeof(s_answer))
+                                 : 0;
         for (long at = 0; at < written;)
         {
             // the system positions each record on its own alignment, which the answer's capacity starts on
-            const struct inotify_event *const record = (const struct inotify_event *)(const void *)(s_answer + at);
+            const KernelNotice *const record = (const KernelNotice *)(const void *)(s_answer + at);
             EMBED_CALL(inotify_record_emit, PosixWatchCtx, .record = record);
             at += (long)(sizeof(*record) + record->len);
         }
         if (going && s_watch.refused)
         {
-            (void)close(s_watch.inotify);
+            (void)kernel_close(s_watch.inotify);
             s_watch.inotify = -1;
             going = inotify_open();
             EMBED_CALL(s_watch.emit, CliEachPathTypeCfg, .context = s_watch.context, .path = "",
@@ -376,10 +374,10 @@ static void inotify_read(void *context)
     }
     if (s_watch.inotify >= 0)
     {
-        (void)close(s_watch.inotify);
+        (void)kernel_close(s_watch.inotify);
         s_watch.inotify = -1;
     }
-    (void)close(s_watch.stopped);
+    (void)kernel_close(s_watch.stopped);
     s_watch.ended = 1;
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_watch.wake);
 }
@@ -406,12 +404,12 @@ int cli_watch_system_start(const CliRootContextCtx *args)
     s_watch.emit = emit;
     s_watch.context = context;
     s_watch.inotify = -1;
-    s_watch.stopped = eventfd(0u, EFD_CLOEXEC);
+    s_watch.stopped = kernel_eventfd(0u, KERNEL_EFD_CLOEXEC);
     if ((s_watch.folder == NULL) || (s_watch.names == NULL) || (s_watch.stopped < 0) || !inotify_open())
     {
         if (s_watch.stopped >= 0)
         {
-            (void)close(s_watch.stopped);
+            (void)kernel_close(s_watch.stopped);
         }
         s_watch.folder = NULL;
         s_watch.names = NULL;
@@ -421,8 +419,8 @@ int cli_watch_system_start(const CliRootContextCtx *args)
     s_watch.thread = (CliThread){inotify_read, NULL};
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_watch.thread))
     {
-        (void)close(s_watch.inotify);
-        (void)close(s_watch.stopped);
+        (void)kernel_close(s_watch.inotify);
+        (void)kernel_close(s_watch.stopped);
         s_watch.folder = NULL;
         s_watch.names = NULL;
         return 0;
@@ -438,7 +436,7 @@ void cli_watch_system_stop(void)
         return;
     }
     const unsigned long long one = 1ULL;
-    (void)write(s_watch.stopped, &one, sizeof(one));
+    (void)kernel_write(s_watch.stopped, &one, sizeof(one));
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watch.wake);
     while (!s_watch.ended)
     {

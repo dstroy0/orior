@@ -90,7 +90,7 @@ size_t run_own_path(char *path, size_t capacity)
     // the capacity is a buffer size this file allocates, which a DWORD counts on every Windows target
     const size_t length = (size_t)GetModuleFileNameA(NULL, path, (DWORD)capacity);
 #else
-    const ssize_t read = readlink("/proc/self/exe", path, capacity - 1u);
+    const kernel_ssize read = kernel_readlink("/proc/self/exe", path, capacity - 1u);
     // a failed read is -1, which the call records as no length at all
     const size_t length = (read > 0) ? (size_t)read : 0u;
 #endif

@@ -36,13 +36,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#if defined(_WIN32)
-#include <direct.h>
-#define FACES_TEST_MKDIR(path_) _mkdir(path_)
-#else
-#include <sys/stat.h>
-#define FACES_TEST_MKDIR(path_) mkdir((path_), 0755)
-#endif
 
 #define FACES_TEST_WORDS 1024u
 
@@ -162,12 +155,12 @@ static int faces_test_join(char *path, size_t capacity, const char *one, const c
 static int faces_test_directory(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
-    (void)FACES_TEST_MKDIR(set);
+    (void)platform_folder_made(set);
     if (faces_test_join(path, sizeof(path), set, sample) == 0)
     {
         return 0;
     }
-    (void)FACES_TEST_MKDIR(path);
+    (void)platform_folder_made(path);
     return 1;
 }
 
@@ -900,7 +893,7 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    (void)FACES_TEST_MKDIR(arguments[1]);
+    (void)platform_folder_made(arguments[1]);
     FacesTestResults results = {0u, 0u};
     faces_test_ok(&results, arguments[1]);
     faces_test_errors(&results, arguments[1]);

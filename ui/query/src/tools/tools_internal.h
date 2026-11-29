@@ -20,12 +20,6 @@ typedef struct QueryToolsCtx QueryToolsCtx;
 
 #define QUERY_SOURCES_MAX 2048u
 
-// the launch queue's two numbers as the interface stores them (interface.h). The compilers run at max this many at
-// once, and this much time passes between one start and the next
-#define QUERY_LAUNCHES_AT_ONCE 4u
-
-#define QUERY_LAUNCH_SPACING_MILLISECONDS 50u
-
 // One program of the tree: its name, and its C sources, compiled with the C compiler and `c_flags`, in groups of
 // patterns. Also the sources compiled as C++ with `-x c++` and `cxx_flags`, the code generator's .cu files. Then the
 // sources compiled as C++ by their extension, .cpp, and 1 where the link takes the file definitions as C sources. Then

@@ -5,7 +5,6 @@
 #define TESSERA_DAEMON_INTERNAL_H
 
 #if !defined(_WIN32)
-#define _GNU_SOURCE
 #endif
 
 #include "../obsignatio/obsignatio.h"
@@ -15,19 +14,12 @@
 
 #if defined(_WIN32)
 #define NOMINMAX
-#include <direct.h>
 #include <windows.h>
 #else
-#include <errno.h>
-#include <fcntl.h>
-#include <poll.h>
-#include <pthread.h>
-#include <sys/file.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/un.h>
-#include <unistd.h>
+#include "../../../../../includes/platform/posix/posix_kernel.h"
 #endif
+#include "../../../../../includes/platform/platform.h"
+#include "embed_ticket_ring.h"
 
 // the permission bits of each folder of the daemon's state, the reader's own alone (platform_folders_made)
 #define TESSERA_DAEMON_FOLDER_MODE 0700u
@@ -51,6 +43,32 @@ typedef struct
     TesseraMeasure *measure;
 } TesseraDaemonDevice;
 
+// the places of the ring of the frames of one peer as a shift, and their count
+#define TESSERA_PEER_OUT_SHIFT 2u
+#define TESSERA_PEER_OUT_SLOTS (1u << TESSERA_PEER_OUT_SHIFT)
+
+// What a peer tells the daemon's thread: it arrived, a frame of it arrived, or it went
+typedef enum
+{
+    TESSERA_MESSAGE_ARRIVED = 0,
+    TESSERA_MESSAGE_FRAME = 1,
+    TESSERA_MESSAGE_GONE = 2
+} TesseraMessageType;
+
+struct TesseraPeer;
+
+// one message on the ring of the daemon's thread: its type, its peer, and the frame of a frame message
+typedef struct
+{
+    TesseraMessageType type;
+    struct TesseraPeer *peer;
+    TesseraFrame frame;
+} TesseraMessage;
+
+// A peer. The daemon's thread alone reads and writes its fields, past the three below. The messages are the peer's
+// own records on the ring of the daemon's thread. `out` is the ring of the frames that the daemon's thread pushes
+// to the peer's thread, which writes them to the peer in order. `out_ticket` is the next ticket that the daemon's
+// thread pushes, and `out_taken` the next that the peer's thread pops
 typedef struct TesseraPeer
 {
     struct TesseraPeer *next;
@@ -76,6 +94,16 @@ typedef struct TesseraPeer
     TesseraFrame decisive;
     int has_grew;
     unsigned long long grew_to;
+    TesseraMessage arrived;
+    TesseraMessage received;
+    TesseraMessage gone;
+    PlatformWorker worker;
+    EmbedTicketRingSlot out_slots[TESSERA_PEER_OUT_SLOTS];
+    EmbedTicketRing out;
+    EmbedTurnstiles out_turnstiles;
+    TesseraFrame out_frames[TESSERA_PEER_OUT_SLOTS];
+    embed_u32 out_ticket;
+    embed_u32 out_taken;
 } TesseraPeer;
 
 // The system's one daemon. It holds its one ledger of every job on every device, and the devices by their index in
@@ -92,33 +120,17 @@ typedef struct
     int socket_activated;
 #if !defined(_WIN32)
     // the socket file this daemon bound: it removes that file and never one bound after it at the same path
-    dev_t endpoint_device;
-    ino_t endpoint_inode;
+    embed_u64 endpoint_device;
+    embed_u64 endpoint_inode;
 #endif
     int living;
 } TesseraDaemon;
 
 extern TesseraDaemon g_daemon;
-#if (defined(_WIN32))
-
-extern CONDITION_VARIABLE g_daemon_changed;
-#endif
-#if !(defined(_WIN32))
-
-extern pthread_cond_t g_daemon_changed;
-#endif
-
-void daemon_lock(void);
-
-void daemon_unlock(void);
-
-void daemon_signal_changed(void);
 
 unsigned long long daemon_now(void);
 
 unsigned long long daemon_wall(void);
-
-void daemon_wait_until(unsigned long long when);
 
 // the file `name` in the daemon's root
 int daemon_state_file(const char *name, char *path);
@@ -143,11 +155,15 @@ void daemon_job_dropped(TesseraPeer *peer, unsigned long long now, const char *r
 
 void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame);
 
-#if defined(_WIN32)
-DWORD WINAPI daemon_timer(LPVOID unused);
-#else
-void *daemon_timer(void *unused);
-#endif
+// the events of the ledger that are due fired, and the time of the next in `*when`, or TESSERA_DAEMON_FOREVER
+void daemon_deadlines_fired(unsigned long long *when);
+
+// the notices of `peer` that wait pushed on its ring where the ring has room, and its thread woken
+void daemon_peer_delivered(TesseraPeer *peer);
+
+// The daemon's thread: the one thread that reads and writes the state of the daemon. It pops the messages of the
+// peers in the order of their tickets. It fires the events of the ledger, and sleeps until the next of either
+void daemon_thread_run(void *unused);
 
 int daemon_peer_start(TesseraPeer *peer, unsigned long long pid);
 

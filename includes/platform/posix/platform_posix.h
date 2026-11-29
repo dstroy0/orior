@@ -9,14 +9,11 @@
 #include "../platform_internal.h"
 
 #if !defined(_WIN32)
-#include <sys/ioctl.h>
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <termios.h>
+#include "posix_kernel.h"
 
 // the time that the file of `found` last changed, in milliseconds since 1970, which each system keeps in a field of
 // its own name
-unsigned long long platform_stat_changed_milliseconds(const struct stat *found);
+unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found);
 
 // the process at the other end of the local socket `fd`, as the system reports it. 1 with its number in `peer`, or 0
 // with 0 there where the system does not report it
@@ -43,17 +40,17 @@ void platform_child_placed(const PlatformStart *start);
 
 // The child of a confined start, before it runs its program. From now on the kernel holds it and its program to the box
 // of `start`. Where `start` gives no box, the kernel refuses each child process that it or its program starts. Threads
-// and the exec still run. 1, or 0 with errno set where the system has no such call
+// and the exec still run. 1, or 0 with the number of the error kept where the system has no such call
 int platform_child_confined(const PlatformStart *start);
 
 // The wait for the end of the child `child` through a descriptor of the process, `microseconds` at most, or with no
 // end where it is PLATFORM_WAIT_FOREVER. 1 where it waited, and 0 where the system gives no such descriptor and the
 // caller waits in steps. The wait can end early, and the caller looks at the child again
-int platform_child_watched(pid_t child, unsigned long long microseconds);
+int platform_child_watched(kernel_pid child, unsigned long long microseconds);
 
 // A pseudo-terminal made, its leader in `leader` and its follower in `follower`, the follower `size` large: 1, or 0
 // where the system makes none
-int platform_terminal_pair(int *leader, int *follower, struct winsize *size);
+int platform_terminal_pair(int *leader, int *follower, KernelWindow *size);
 
 // the child of a fork made the leader of a session, with `follower` as the terminal that controls it, on its standard
 // descriptors. 1, or 0 where the system refuses

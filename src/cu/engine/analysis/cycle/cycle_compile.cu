@@ -21,9 +21,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
-#include <fcntl.h>
-#include <spawn.h>
-#include <sys/wait.h>
+#include "../../../../../includes/platform/posix/posix_kernel.h"
 extern char **environ;
 #endif
 
@@ -265,15 +263,15 @@ static int cycle_host_compiler_run(const char *source, const char *library, cons
 #else
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_addopen(&actions, 1, log, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    posix_spawn_file_actions_addopen(&actions, 1, log, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC, 0644);
     posix_spawn_file_actions_adddup2(&actions, 1, 2);
-    pid_t child = 0;
+    kernel_pid child = 0;
     // posix_spawnp reads its words and never writes them, and takes them as the system's own pointers
     const int started = posix_spawnp(&child, arguments[0], &actions, NULL, (char *const *)arguments, environ) == 0;
     posix_spawn_file_actions_destroy(&actions);
     int status = 1;
-    const int waited = started && (waitpid(child, &status, 0) == child);
-    return waited && WIFEXITED(status) && (WEXITSTATUS(status) == 0);
+    const int waited = started && (kernel_waitpid(child, &status, 0) == child);
+    return waited && KERNEL_WIFEXITED(status) && (KERNEL_WEXITSTATUS(status) == 0);
 #endif
 }
 

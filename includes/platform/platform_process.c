@@ -4,6 +4,12 @@
 // places the pool of the program before program_main runs, and ends the stage after program_main returns. A program
 // defines program_main and no main, and so no program can skip the order or run it in another order
 #include "platform_internal.h"
+#if defined(__linux__)
+#include "posix/linux/linux_runtime.h"
+#endif
+#if !defined(_WIN32)
+#include "posix/posix_kernel.h"
+#endif
 
 // the bytes of the pool where the program declares none, the fewest that the platform places
 EMBED_WEAK_ZERO(const unsigned long long, g_program_pool_bytes)
@@ -19,24 +25,33 @@ static int platform_staged(int count, char **words)
         return 1;
     }
     char **const arguments = (words != NULL) ? words : platform_arguments_read(&count);
-    platform_initializers_run();
     const int code = program_main(count, arguments);
     platform_close();
     return code;
 }
 
 #if defined(_WIN32)
-// The entry of the image that the linker takes, with no C runtime before it. The system gives it no words, and the
-// platform reads the command line itself
-#pragma comment(linker, "/ENTRY:platform_entry")
-int platform_entry(void)
-{
-    platform_process_exited(platform_staged(0, NULL));
-    return 0;
-}
-#else
+// The entry that the C runtime calls. Its words are in the code page of the system, and so the platform reads the
+// command line itself as UTF-8
 int main(int argc, char **argv)
 {
+    (void)argc;
+    (void)argv;
+    return platform_staged(0, NULL);
+}
+#elif defined(__linux__)
+// The program that the entry of the image runs with no C library before it. The kernel gave its words and its
+// environment on the stack of the start (linux_runtime.c)
+int linux_program_run(int count, char **words)
+{
+    kernel_environment_started(g_linux_start.environment);
+    return platform_staged(count, words);
+}
+#else
+// the entry that the loader of the system calls, with the words and the environment of the process
+int main(int argc, char **argv, char **environment)
+{
+    kernel_environment_started(environment);
     return platform_staged(argc, argv);
 }
 #endif

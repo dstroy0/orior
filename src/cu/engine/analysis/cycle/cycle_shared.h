@@ -29,13 +29,9 @@
 #if defined(_WIN32)
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
-#include <direct.h>
-#include <process.h>
 #include <windows.h>
 #else
-#include <dlfcn.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include "../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 #define CYCLE_BLOCK 256u

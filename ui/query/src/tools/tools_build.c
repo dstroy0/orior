@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tools_build.c: a stale tool built into a folder. Every source gives an object under `<out>/objects/<name>`. The call
 // compiles it where the object is not there, or is older than its source or the newest header that the tool reads. The
-// compilers run as many at once as the launch queue lets, and the call links every object. The call reports a compiler
-// that is not there before it compiles anything.
+// compilers run all at once, and the call links every object. The call reports a compiler that is not there before it
+// compiles anything.
 #include "../../../cli/src/text/text.h"
 #include "tools_internal.h"
 
@@ -92,59 +92,55 @@ EMBED_INLINE void query_build_fail(const ToolsBuildCtx *args)
     g_platform_guard->persistent_buf_release(args->output->out, g_query_owner);
 }
 
-// Every compile of `compiles`, `count` of them, run QUERY_LAUNCHES_AT_ONCE at a time and the launch spacing between
-// starts: 1, or 0 with the first that fails reported
+// Every compile of `compiles`, `count` of them, started at once and then read in their order: 1, or 0 with the first
+// that fails reported. A start that fails starts no more, and the call still reads each compile that started
 EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
 {
-    unsigned int started = 0u;
-    for (unsigned int first = 0u; first < args->count; first += QUERY_LAUNCHES_AT_ONCE)
+    if (args->count == 0u)
     {
-        const unsigned int end =
-            ((args->count - first) < QUERY_LAUNCHES_AT_ONCE) ? args->count : (first + QUERY_LAUNCHES_AT_ONCE);
-        PlatformProgram running[QUERY_LAUNCHES_AT_ONCE];
-        for (unsigned int at = first; at < end; at += 1u)
-        {
-            if (started != 0u)
-            {
-                EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx,
-                           .milliseconds = QUERY_LAUNCH_SPACING_MILLISECONDS);
-            }
-            if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &running[at - first],
-                            .words = args->compiles[at].words, .folder = NULL, .output = QUERY_OUTPUT_PIPED))
-            {
-                mmgr_line_put(args->err_msg, args->compiles[at].words[0]);
-                mmgr_line_put(args->err_msg, ": it could not be started");
-                return 0;
-            }
-            started += 1u;
-        }
-        int whole = 1;
-        for (unsigned int at = first; at < end; at += 1u)
-        {
-            VerbaLinea output;
-            const long long code =
-                EMBED_CALL(query_build_read, ToolsBuildCtx, .process = &running[at - first], .output = &output);
-            if (whole && (code != 0LL))
-            {
-                const char *const slash =
-                    EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->compiles[at].source,
-                               .length_value = cellul.len(
-                                   &(CatenaFinitaCfg){.src = args->compiles[at].source, .cap = CLI_POOL_BYTES}),
-                               .byte = '/');
-                EMBED_CALL(query_build_fail, ToolsBuildCtx,
-                           .name = (slash != NULL) ? (slash + 1) : args->compiles[at].source, .what = "compile",
-                           .output = &output, .err_msg = args->err_msg);
-                whole = 0;
-                continue;
-            }
-            g_platform_guard->persistent_buf_release(output.out, g_query_owner);
-        }
-        if (!whole)
-        {
-            return 0;
-        }
+        return 1;
     }
-    return 1;
+    // the programs of the compiles, which last as long as this call
+    PlatformProgram *const running = (PlatformProgram *)g_platform_guard->temporary_buf_alloc(
+        (embed_word)args->count * (embed_word)sizeof(PlatformProgram), g_query_owner);
+    if (running == NULL)
+    {
+        mmgr_line_put(args->err_msg, "build failed: no memory for the compiles");
+        return 0;
+    }
+    int whole = 1;
+    unsigned int started = 0u;
+    while (started < args->count)
+    {
+        if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &running[started],
+                        .words = args->compiles[started].words, .folder = NULL, .output = QUERY_OUTPUT_PIPED))
+        {
+            mmgr_line_put(args->err_msg, args->compiles[started].words[0]);
+            mmgr_line_put(args->err_msg, ": it could not be started");
+            whole = 0;
+            break;
+        }
+        started += 1u;
+    }
+    for (unsigned int at = 0u; at < started; at += 1u)
+    {
+        VerbaLinea output;
+        const long long code = EMBED_CALL(query_build_read, ToolsBuildCtx, .process = &running[at], .output = &output);
+        if (whole && (code != 0LL))
+        {
+            const char *const slash = EMBED_CALL(
+                cli_text_byte.last, CliTextByteCfg, .text = args->compiles[at].source,
+                .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->compiles[at].source, .cap = CLI_POOL_BYTES}),
+                .byte = '/');
+            EMBED_CALL(query_build_fail, ToolsBuildCtx, .name = (slash != NULL) ? (slash + 1) : args->compiles[at].source,
+                       .what = "compile", .output = &output, .err_msg = args->err_msg);
+            whole = 0;
+            continue;
+        }
+        g_platform_guard->persistent_buf_release(output.out, g_query_owner);
+    }
+    g_platform_guard->persistent_buf_release(running, g_query_owner);
+    return whole;
 }
 
 // the compile of `source` into `object` with `compiler`, `flags`, the includes and, where `as_cxx`, `-x c++`, added

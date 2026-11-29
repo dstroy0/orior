@@ -19,7 +19,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
-#include <unistd.h>
+#include "../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 // A circuit runs as one sweep of the record machine per gate. Each amplitude is a lane; its program reads the

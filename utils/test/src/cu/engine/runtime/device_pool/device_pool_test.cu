@@ -22,7 +22,7 @@
 #define NOMINMAX
 #include <windows.h>
 #else
-#include <unistd.h>
+#include "../../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
 #define DEVICE_POOL_TEST_SLICES 8u
@@ -336,7 +336,7 @@ static void device_pool_test_cost(SimResults *results)
     const unsigned long long pid = (unsigned long long)GetCurrentProcessId();
 #else
     // a process id is positive
-    const unsigned long long pid = (unsigned long long)getpid();
+    const unsigned long long pid = (unsigned long long)kernel_getpid();
 #endif
     TesseraMeasure *const measure = known ? tessera_measure_open((const unsigned char *)properties.uuid, luid) : NULL;
     const DevicePoolTestCounter counter = {measure, pid};

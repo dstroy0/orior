@@ -110,6 +110,52 @@ double arith_round(double value)
     return whole;
 }
 
+double arith_round_even(double value)
+{
+    const double whole = arith_whole(value);
+    // the fraction of a double is exact, as it holds no more bits than the double
+    const double left = arith_abs(value - whole);
+    if (left < 0.5)
+    {
+        return whole;
+    }
+    const double away = whole + arith_copysign(1.0, value);
+    if (left > 0.5)
+    {
+        return away;
+    }
+    // a half: the whole part where half of it is whole, as it is even, else the next whole value
+    const double half = whole * 0.5;
+    return (arith_whole(half) == half) ? whole : away;
+}
+
+// The split of Veltkamp: `value` as a high part of 26 bits and the low part, whose sum is `value` exactly. The
+// factor is 2^27 + 1
+static void arith_split(double value, double *high, double *low)
+{
+    const double scaled = value * 134217729.0;
+    *high = scaled - (scaled - value);
+    *low = value - *high;
+}
+
+double arith_product_error(double one, double other)
+{
+#if defined(__clang__)
+    // a fused multiply and add of the compiler changes the sums of the parts, which must each round alone
+#pragma STDC FP_CONTRACT OFF
+#endif
+    const double product = one * other;
+    double one_high = 0.0;
+    double one_low = 0.0;
+    double other_high = 0.0;
+    double other_low = 0.0;
+    arith_split(one, &one_high, &one_low);
+    arith_split(other, &other_high, &other_low);
+    // each product of two parts is exact, and each sum of the product of Dekker is exact
+    return (((one_high * other_high) - product) + (one_high * other_low) + (one_low * other_high)) +
+           (one_low * other_low);
+}
+
 long long arith_round_whole(double value)
 {
     // Explicit cast reads the rounded value, whole already, as the integer it is

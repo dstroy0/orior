@@ -1,49 +1,29 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// platform_posix.c: the platform on the POSIX systems. The pages come from mmap, a thread from pthread_create, the
-// clock from the monotonic clock, and the streams from write. The address wait, the id and the level of a thread are
-// the system's own (linux/platform_linux.c, macos/platform_macos.c)
-#if !defined(_WIN32)
-// the count of processors online and the monotonic clock are the system's, outside strict C11
-#define _GNU_SOURCE
-#define _DARWIN_C_SOURCE
-#endif
+// platform_posix.c: the platform on the POSIX systems, through the calls of the kernel (posix_kernel.h). The pages come
+// from mmap, a thread from the kernel layer, the clock from the monotonic clock, and the streams from write. The
+// address wait, the id and the level of a thread are the system's own (linux/platform_linux.c,
+// macos/platform_macos.c)
 #include "platform_posix.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
-#include <dirent.h>
-#include <dlfcn.h>
-#include <errno.h>
-#include <execinfo.h>
-#include <fcntl.h>
+#include "posix_kernel.h"
 
-#include <pthread.h>
-#include <sched.h>
-#include <signal.h>
-#include <spawn.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <sys/mman.h>
-#include <sys/resource.h>
-#include <sys/stat.h>
-#include <sys/wait.h>
-#include <time.h>
-#include <unistd.h>
-
-// the environment of the process, which posix_spawnp passes to the program that it starts
-extern char **environ;
+// the bytes of the stack of a thread that the platform starts
+#define PLATFORM_THREAD_STACK_BYTES (8ULL << 20u)
 
 void *platform_pages_mapped(unsigned long long bytes)
 {
-    void *const at = mmap(NULL, (size_t)bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    return (at == MAP_FAILED) ? NULL : at;
+    void *const at = kernel_mmap(NULL, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                                 KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    return (at == KERNEL_MAP_FAILED) ? NULL : at;
 }
 
 void platform_pages_released(void *at, unsigned long long bytes)
 {
-    (void)munmap(at, (size_t)bytes);
+    (void)kernel_munmap(at, (size_t)bytes);
 }
 
 unsigned long long platform_page_bytes(void)
@@ -51,26 +31,26 @@ unsigned long long platform_page_bytes(void)
     // The kernel sets the page size, and it is not the same on all machines. If the system does not answer, the
     // value is 65536, the largest page of aarch64. A page that is too large keeps a release inside its span. A page
     // that is too small lets madvise clear the bytes after the span.
-    const long page = sysconf(_SC_PAGESIZE);
-    // Explicit cast takes the positive count that sysconf gives as the bytes it counts
-    return (page > 0L) ? (unsigned long long)page : 65536ULL;
+    const size_t page = kernel_page_bytes();
+    return (page > 0u) ? (unsigned long long)page : 65536ULL;
 }
 
 void *platform_pages_reserved(unsigned long long bytes)
 {
     // the reserve maps the addresses with no access, and a commit of a span inside it opens that span
-    void *const at = mmap(NULL, (size_t)bytes, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    return (at == MAP_FAILED) ? NULL : at;
+    void *const at =
+        kernel_mmap(NULL, (size_t)bytes, KERNEL_PROT_NONE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS, -1, 0);
+    return (at == KERNEL_MAP_FAILED) ? NULL : at;
 }
 
 int platform_pages_committed(void *at, unsigned long long bytes)
 {
-    return mprotect(at, (size_t)bytes, PROT_READ | PROT_WRITE) == 0;
+    return kernel_mprotect(at, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE) == 0;
 }
 
 void platform_pages_discarded(void *at, unsigned long long bytes)
 {
-    (void)madvise(at, (size_t)bytes, g_platform_pages_discard);
+    (void)kernel_madvise(at, (size_t)bytes, g_platform_pages_discard);
 }
 
 // the threads that platform_thread_started keeps the records of. The mover is the single thread that the platform
@@ -79,22 +59,10 @@ void platform_pages_discarded(void *at, unsigned long long bytes)
 static PlatformThread s_threads[PLATFORM_THREADS_MAX];
 static embed_atomic_u32 s_threads_given = EMBED_ATOMIC_INIT(0u);
 
-static void *platform_thread_entered(void *supplied)
-{
-    const PlatformThread *const thread = supplied;
-    thread->run(thread->context);
-    return NULL;
-}
-
 int platform_thread_let_go(PlatformThread *thread)
 {
-    pthread_t started;
-    if (pthread_create(&started, NULL, platform_thread_entered, thread) != 0)
-    {
-        return 0;
-    }
-    (void)pthread_detach(started);
-    return 1;
+    KernelThread *started = NULL;
+    return kernel_thread_started(&started, thread->run, thread->context, PLATFORM_THREAD_STACK_BYTES, 1) == 0;
 }
 
 int platform_thread_started(void (*run)(void *context), void *context)
@@ -109,26 +77,18 @@ int platform_thread_started(void (*run)(void *context), void *context)
     return platform_thread_let_go(&s_threads[place]);
 }
 
-// the entry of a worker's thread: its call run on its context
-static void *platform_worker_entered(void *supplied)
-{
-    // Explicit cast takes the pointer that the starter gave as the worker that it holds
-    const PlatformWorker *const worker = (const PlatformWorker *)supplied;
-    worker->run(worker->context);
-    return NULL;
-}
-
 int platform_worker_started(PlatformWorker *worker, void (*run)(void *context), void *context)
 {
     worker->run = run;
     worker->context = context;
     worker->running = 0;
-    pthread_t started;
-    if (pthread_create(&started, NULL, platform_worker_entered, worker) != 0)
+    KernelThread *started = NULL;
+    if (kernel_thread_started(&started, run, context, PLATFORM_THREAD_STACK_BYTES, 0) != 0)
     {
         return 0;
     }
-    _Static_assert(sizeof(pthread_t) <= PLATFORM_WORKER_HANDLE_BYTES, "a pthread_t fits the handle of a worker");
+    EMBED_STATIC_ASSERT(sizeof(started) <= PLATFORM_WORKER_HANDLE_BYTES,
+                        "a thread of the kernel layer fits the handle of a worker");
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = worker->handle, .src = &started, .bytes = sizeof(started));
     worker->running = 1;
     return 1;
@@ -140,47 +100,43 @@ void platform_worker_joined(PlatformWorker *worker)
     {
         return;
     }
-    pthread_t started;
+    KernelThread *started = NULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &started, .src = worker->handle, .bytes = sizeof(started));
-    (void)pthread_join(started, NULL);
+    kernel_thread_joined(started);
     worker->running = 0;
 }
 
 void platform_thread_yield(void)
 {
-    (void)sched_yield();
+    (void)kernel_yield();
 }
 
 void platform_paused(unsigned long long milliseconds)
 {
     if (milliseconds == 0ULL)
     {
-        (void)sched_yield();
+        (void)kernel_yield();
         return;
     }
     // the seconds and the nanoseconds of the pause, each in the range of its field
-    struct timespec pause;
-    pause.tv_sec = (time_t)(milliseconds / 1000ULL);
+    KernelTime pause;
+    pause.tv_sec = (kernel_time)(milliseconds / 1000ULL);
     pause.tv_nsec = (long)((milliseconds % 1000ULL) * 1000000ULL);
-    // a signal that ends the sleep early leaves the rest in `pause`, and the sleep goes on with it. Any other failure
-    // ends the pause
-    while ((nanosleep(&pause, &pause) != 0) && (errno == EINTR))
-    {
-    }
+    // the sleep of the kernel layer goes on past each signal with the rest of the pause
+    (void)kernel_nanosleep(&pause);
 }
 
 void platform_stack_put(VerbaLinea *line)
 {
-    void *frames[PLATFORM_STACK_FRAMES + 1u];
-    const int count = backtrace(frames, (int)(PLATFORM_STACK_FRAMES + 1u));
-    // the first frame is this call's own, and each after it is a return address in the object that holds it
-    for (int at = 1; at < count; at += 1)
+    void *frames[PLATFORM_STACK_FRAMES];
+    const unsigned int count = kernel_frames_read(frames, PLATFORM_STACK_FRAMES);
+    // each frame is a return address in the image that holds it, from the frame of the caller
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        Dl_info where;
-        // Explicit casts read each frame and its object's start as the addresses that they are
+        embed_u64 start = 0ULL;
+        // Explicit casts read each frame and the start of its image as the addresses that they are
         const uintptr_t address = (uintptr_t)frames[at];
-        const uintptr_t base =
-            ((dladdr(frames[at], &where) != 0) && (where.dli_fbase != NULL)) ? (uintptr_t)where.dli_fbase : 0u;
+        const uintptr_t base = (kernel_module_path(frames[at], NULL, 0u, &start) != 0u) ? (uintptr_t)start : 0u;
         mmgr_line_put(line, " +0x");
         mmgr_line_hex(line, (uint64_t)(address - base), 1u);
     }
@@ -188,9 +144,7 @@ void platform_stack_put(VerbaLinea *line)
 
 unsigned int platform_processors(void)
 {
-    const long count = sysconf(_SC_NPROCESSORS_ONLN);
-    // a count of processors is positive and small, and an unsigned int holds it
-    return (count > 0L) ? (unsigned int)count : 1u;
+    return kernel_processors();
 }
 
 int embed_word_wait(const EmbedWordWaitCfg *args)
@@ -213,8 +167,8 @@ void embed_word_wake(const EmbedWordWakeCfg *args)
 
 embed_word embed_clock_ns(void)
 {
-    struct timespec clock_time;
-    (void)clock_gettime(CLOCK_MONOTONIC, &clock_time);
+    KernelTime clock_time;
+    (void)kernel_clock_gettime(KERNEL_CLOCK_MONOTONIC, &clock_time);
     // the monotonic clock gives no negative field, and so both casts keep the value
     const embed_u64 clock_ns = ((embed_u64)clock_time.tv_sec * 1000000000ULL) + (embed_u64)clock_time.tv_nsec;
     // Explicit cast takes the nanoseconds modulo the word, as the contract of the clock says
@@ -226,7 +180,7 @@ void platform_terminal_write(int errors, const char *text, unsigned long long le
     unsigned long long put = 0ULL;
     while (put < length)
     {
-        const ssize_t wrote = write(errors ? 2 : 1, text + put, (size_t)(length - put));
+        const kernel_ssize wrote = kernel_write(errors ? 2 : 1, text + put, (size_t)(length - put));
         if (wrote <= 0)
         {
             return;
@@ -238,17 +192,17 @@ void platform_terminal_write(int errors, const char *text, unsigned long long le
 
 int platform_terminal_is(int errors)
 {
-    return (isatty(errors ? 2 : 1) != 0) ? 1 : 0;
+    return (kernel_isatty(errors ? 2 : 1) != 0) ? 1 : 0;
 }
 
 int platform_environment_set(const char *name, const char *value)
 {
-    return setenv(name, value, 1) == 0;
+    return kernel_setenv(name, value) == 0;
 }
 
 unsigned long long platform_environment(const char *name, char *out, unsigned long long capacity)
 {
-    const char *const value = getenv(name);
+    const char *const value = kernel_getenv(name);
     if ((value == NULL) || (capacity == 0ULL))
     {
         if (capacity != 0ULL)
@@ -270,8 +224,8 @@ unsigned long long platform_environment(const char *name, char *out, unsigned lo
 
 int platform_file_modified(const char *path, unsigned long long *microseconds)
 {
-    struct stat status;
-    const int read = stat(path, &status) == 0;
+    KernelFacts status;
+    const int read = kernel_stat(path, &status) == 0;
     // the time of a file of this tree comes after 1970, and its seconds and nanoseconds are not negative
     *microseconds = read ? (((unsigned long long)status.st_mtim.tv_sec * 1000000ULL) +
                             ((unsigned long long)status.st_mtim.tv_nsec / 1000ULL))
@@ -281,8 +235,8 @@ int platform_file_modified(const char *path, unsigned long long *microseconds)
 
 int platform_file_size(const char *path, unsigned long long *bytes)
 {
-    struct stat status;
-    const int read = stat(path, &status) == 0;
+    KernelFacts status;
+    const int read = kernel_stat(path, &status) == 0;
     // a file size is never negative
     *bytes = read ? (unsigned long long)status.st_size : 0ULL;
     return read;
@@ -291,14 +245,14 @@ int platform_file_size(const char *path, unsigned long long *bytes)
 int platform_file_read(const char *path, void *out, unsigned long long capacity, unsigned long long *bytes)
 {
     *bytes = 0ULL;
-    const int file = open(path, O_RDONLY);
+    const int file = kernel_open(path, KERNEL_O_RDONLY, 0u);
     if (file < 0)
     {
         return 0;
     }
-    struct stat status;
+    KernelFacts status;
     // a file size is never negative
-    int ok = (fstat(file, &status) == 0) && ((unsigned long long)status.st_size <= capacity);
+    int ok = (kernel_fstat(file, &status) == 0) && ((unsigned long long)status.st_size <= capacity);
     // The read runs to the end of the file, since a file of /proc gives a size of 0 and holds its text all the same. A
     // byte past `capacity` leaves the file unread. Explicit cast reads the destination as its bytes
     char *const into = (char *)out;
@@ -307,7 +261,7 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
         char past;
         char *const at = (*bytes < capacity) ? (into + *bytes) : &past;
         const size_t wanted = (*bytes < capacity) ? (size_t)(capacity - *bytes) : 1u;
-        const ssize_t got = read(file, at, wanted);
+        const kernel_ssize got = kernel_read(file, at, wanted);
         if (got == 0)
         {
             break;
@@ -316,7 +270,7 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
         // a read that took bytes answers a positive count
         *bytes += ok ? (unsigned long long)got : 0ULL;
     }
-    (void)close(file);
+    (void)kernel_close(file);
     return ok;
 }
 
@@ -326,7 +280,9 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
 static int platform_file_put(const char *path, const void *data, unsigned long long count, int fresh)
 {
     // a file made new is the reader's to read and write, and its group's to read
-    const int file = open(path, (fresh != 0) ? (O_WRONLY | O_CREAT | O_TRUNC) : (O_WRONLY | O_APPEND), 0640);
+    const int file = kernel_open(
+        path, (fresh != 0) ? (KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC) : (KERNEL_O_WRONLY | KERNEL_O_APPEND),
+        0640);
     if (file < 0)
     {
         return 0;
@@ -337,12 +293,12 @@ static int platform_file_put(const char *path, const void *data, unsigned long l
     int ok = 1;
     while (ok && (put < count))
     {
-        const ssize_t wrote = write(file, from + put, (size_t)(count - put));
+        const kernel_ssize wrote = kernel_write(file, from + put, (size_t)(count - put));
         ok = wrote > 0;
         // a write that put bytes answers a positive count
         put += ok ? (unsigned long long)wrote : 0ULL;
     }
-    ok = (close(file) == 0) && ok;
+    ok = (kernel_close(file) == 0) && ok;
     return ok;
 }
 
@@ -359,9 +315,10 @@ int platform_file_appended(const char *path, const void *data, unsigned long lon
 unsigned long long platform_stream_opened(const char *path, int type)
 {
     // the flags of fopen for r, w and a, and the mode fopen gives a file it makes, which the umask then narrows
-    const int flags =
-        (type == 0) ? O_RDONLY : ((type == 1) ? (O_WRONLY | O_CREAT | O_TRUNC) : (O_WRONLY | O_CREAT | O_APPEND));
-    const int file = open(path, flags, 0666);
+    const int flags = (type == 0) ? KERNEL_O_RDONLY
+                                  : ((type == 1) ? (KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC)
+                                                 : (KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_APPEND));
+    const int file = kernel_open(path, flags, 0666);
     // Explicit cast carries the descriptor one up as the handle. A descriptor of 0 is a handle of 1
     return (file < 0) ? 0ULL : (unsigned long long)file + 1ULL;
 }
@@ -374,7 +331,7 @@ unsigned long long platform_stream_put(unsigned long long handle, const void *by
     unsigned long long put = 0ULL;
     while (put < count)
     {
-        const ssize_t wrote = write(file, from + put, (size_t)(count - put));
+        const kernel_ssize wrote = kernel_write(file, from + put, (size_t)(count - put));
         if (wrote <= 0)
         {
             return put;
@@ -394,42 +351,42 @@ unsigned long long platform_stream_input(void)
 unsigned long long platform_stream_got(unsigned long long handle, void *out, unsigned long long capacity)
 {
     // Explicit cast reads the handle back as the descriptor
-    const ssize_t read_count = read((int)(handle - 1ULL), out, (size_t)capacity);
+    const kernel_ssize read_count = kernel_read((int)(handle - 1ULL), out, (size_t)capacity);
     // a read that took bytes answers a positive count
     return (read_count > 0) ? (unsigned long long)read_count : 0ULL;
 }
 
 long long platform_stream_placed(unsigned long long handle, long long offset, int whence)
 {
-    const int from = (whence == 0) ? SEEK_SET : ((whence == 1) ? SEEK_CUR : SEEK_END);
+    const int from = (whence == 0) ? KERNEL_SEEK_SET : ((whence == 1) ? KERNEL_SEEK_CUR : KERNEL_SEEK_END);
     // Explicit casts read the handle back as the descriptor and carry the place in the system's width
-    const off_t placed = lseek((int)(handle - 1ULL), (off_t)offset, from);
+    const kernel_offset placed = kernel_lseek((int)(handle - 1ULL), (kernel_offset)offset, from);
     return (placed < 0) ? -1LL : (long long)placed;
 }
 
 int platform_stream_shut(unsigned long long handle)
 {
     // Explicit cast reads the handle back as the descriptor
-    return close((int)(handle - 1ULL)) == 0;
+    return kernel_close((int)(handle - 1ULL)) == 0;
 }
 
 int platform_file_relocated(const char *from, const char *to)
 {
-    if (rename(from, to) == 0)
+    if (kernel_rename(from, to) == 0)
     {
         return PLATFORM_MOVE_DONE;
     }
-    return (errno == EXDEV) ? PLATFORM_MOVE_ACROSS : PLATFORM_MOVE_FAILED;
+    return (kernel_error_last() == KERNEL_EXDEV) ? PLATFORM_MOVE_ACROSS : PLATFORM_MOVE_FAILED;
 }
 
 int platform_file_removed(const char *path)
 {
-    return unlink(path) == 0;
+    return kernel_unlink(path) == 0;
 }
 
 int platform_folder_removed(const char *path)
 {
-    return rmdir(path) == 0;
+    return kernel_rmdir(path) == 0;
 }
 
 // the separators of a path on the POSIX systems, and the one that they write. They have no mark for the name of a
@@ -441,24 +398,26 @@ const char g_platform_list_separator = ':';
 
 int platform_folder_is(const char *path)
 {
-    struct stat status;
-    return (stat(path, &status) == 0) && S_ISDIR(status.st_mode);
+    KernelFacts status;
+    return (kernel_stat(path, &status) == 0) && KERNEL_S_ISDIR(status.st_mode);
 }
 
 int platform_folder_made_as(const char *path, unsigned int mode)
 {
     // Explicit cast carries the permission bits to the mode type of the system
-    return (mkdir(path, (mode_t)mode) == 0) || platform_folder_is(path);
+    return (kernel_mkdir(path, (kernel_mode)mode) == 0) || platform_folder_is(path);
 }
 
 int platform_folder_listed(const char *path, PlatformFolderEntry each, void *context)
 {
-    DIR *const folder = opendir(path);
-    if (folder == NULL)
+    // the entries of the folder and their read, which this call holds, as a list that each entry hears can list another
+    KernelFolder held;
+    KernelFolder *const folder = &held;
+    if (kernel_folder_opened(path, folder) != 0)
     {
         return 0;
     }
-    for (const struct dirent *entry = readdir(folder); entry != NULL; entry = readdir(folder))
+    for (const KernelEntry *entry = kernel_folder_next(folder); entry != NULL; entry = kernel_folder_next(folder))
     {
         const int dot = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = entry->d_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = ".", .ci = EMBED_FALSE) ||
@@ -470,8 +429,8 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
         }
         // The entry's type comes with the entry on Linux and macOS. A stat runs only where the type is unknown, or
         // where the entry is a link, which can name a folder
-        int is_folder = entry->d_type == DT_DIR;
-        if ((entry->d_type == DT_UNKNOWN) || (entry->d_type == DT_LNK))
+        int is_folder = entry->d_type == KERNEL_DT_DIR;
+        if ((entry->d_type == KERNEL_DT_UNKNOWN) || (entry->d_type == KERNEL_DT_LNK))
         {
             char full[PLATFORM_PATH_BYTES];
             VerbaLinea line = mmgr_line_over(full, sizeof(full));
@@ -479,33 +438,33 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
             mmgr_line_ch(&line, '/');
             mmgr_line_put(&line, entry->d_name);
             (void)mmgr_line_finish(&line);
-            struct stat status;
-            is_folder = mmgr_line_ok(&line) && (stat(full, &status) == 0) && S_ISDIR(status.st_mode);
+            KernelFacts status;
+            is_folder = mmgr_line_ok(&line) && (kernel_stat(full, &status) == 0) && KERNEL_S_ISDIR(status.st_mode);
         }
         each(context, entry->d_name, is_folder);
     }
-    (void)closedir(folder);
+    kernel_folder_closed(folder);
     return 1;
 }
 
 unsigned long long platform_process_id(void)
 {
     // a process id is a positive count
-    return (unsigned long long)getpid();
+    return (unsigned long long)kernel_getpid();
 }
 
 unsigned long long platform_epoch_microseconds(void)
 {
-    struct timespec now;
+    KernelTime now;
     // Explicit casts carry the seconds and the nanoseconds of a time after 1970 to the unsigned count
-    return ((clock_gettime(CLOCK_REALTIME, &now) == 0) && (now.tv_sec > 0))
+    return ((kernel_clock_gettime(KERNEL_CLOCK_REALTIME, &now) == 0) && (now.tv_sec > 0))
                ? (((unsigned long long)now.tv_sec * 1000000ULL) + ((unsigned long long)now.tv_nsec / 1000ULL))
                : 0ULL;
 }
 
 PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler handler)
 {
-    return signal(number, handler);
+    return kernel_signal(number, handler);
 }
 
 char **platform_arguments_read(int *count)
@@ -515,72 +474,59 @@ char **platform_arguments_read(int *count)
     return NULL;
 }
 
-void platform_initializers_run(void)
-{
-    // the loader of the system runs the initializers of the image on this system
-}
 
 void platform_process_exited(int code)
 {
-    _exit(code);
+    kernel_exit(code);
 }
 
+// A POSIX system loads no library into a process of the platform. The loader of a library is the C library's, and no
+// program of the platform links it
 void *platform_library_opened(const char *name)
 {
-    return dlopen(name, RTLD_NOW | RTLD_LOCAL);
+    (void)name;
+    return NULL;
 }
 
 void *platform_library_symbol(void *library, const char *name)
 {
-    return dlsym(library, name);
+    (void)library;
+    (void)name;
+    return NULL;
 }
 
 void platform_library_closed(void *library)
 {
-    (void)dlclose(library);
+    (void)library;
 }
 
 void platform_process_aborted(void)
 {
-    (void)raise(SIGABRT);
-    _exit(134);
+    (void)kernel_kill(kernel_getpid(), KERNEL_SIGABRT);
+    kernel_exit(134);
 }
 
 int platform_error_last(void)
 {
-    return errno;
+    return kernel_error_last();
 }
 
 int platform_calendar_read(PlatformCalendar *calendar)
 {
-    const time_t now = time(NULL);
-    struct tm local;
-    if (localtime_r(&now, &local) == NULL)
+    KernelTime now = {0, 0L};
+    unsigned int local[6];
+    if ((kernel_clock_gettime(KERNEL_CLOCK_REALTIME, &now) != 0) || (kernel_local_time(now.tv_sec, local) != 0))
     {
         return 0;
     }
-    // the fields of the calendar are not negative: the year counts from 1900 and the month from 0
-    *calendar = (PlatformCalendar){(unsigned int)(local.tm_year + 1900), (unsigned int)(local.tm_mon + 1),
-                                   (unsigned int)local.tm_mday,          (unsigned int)local.tm_hour,
-                                   (unsigned int)local.tm_min,           (unsigned int)local.tm_sec};
+    *calendar = (PlatformCalendar){local[0], local[1], local[2], local[3], local[4], local[5]};
     return 1;
 }
 
 size_t platform_module_path(char *path, size_t room)
 {
-    Dl_info info;
-    // the address of this function names the object that holds it
-    if ((room == 0u) || (dladdr((void *)&platform_module_path, &info) == 0) || (info.dli_fname == NULL))
-    {
-        return 0u;
-    }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = info.dli_fname, .cap = room);
-    if (length >= room)
-    {
-        return 0u;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = info.dli_fname, .bytes = length + 1u);
-    return length;
+    // the address of this function names the image that holds it. Explicit cast reads the function as its address
+    return (room == 0u) ? 0u : kernel_module_path((const void *)(uintptr_t)&platform_module_path, path, room, NULL);
 }
 
 long platform_program_run(const char *const *arguments, const char *log)
@@ -595,38 +541,69 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     {
         return -1L;
     }
-    const int flags = O_WRONLY | O_CREAT | ((append != 0) ? O_APPEND : O_TRUNC);
-    posix_spawn_file_actions_t actions;
-    (void)posix_spawn_file_actions_init(&actions);
-    // the files open before the move to the folder, and so their paths count from the folder of this process
-    (void)posix_spawn_file_actions_addopen(&actions, 1, output, flags, 0644);
-    if (errors != NULL)
+    const int flags =
+        KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_CLOEXEC | ((append != 0) ? KERNEL_O_APPEND : KERNEL_O_TRUNC);
+    // The files open before the move to the folder, and so their paths count from the folder of this process. A
+    // pipe that closes as the program starts tells the parent of an exec that failed, through the error that the child
+    // writes to it
+    const int output_file = kernel_open(output, flags, 0644u);
+    const int errors_file = (errors != NULL) ? kernel_open(errors, flags, 0644u) : output_file;
+    int told[2] = {-1, -1};
+    if ((output_file < 0) || (errors_file < 0) || (kernel_pipe2(told, KERNEL_O_CLOEXEC) != 0))
     {
-        (void)posix_spawn_file_actions_addopen(&actions, 2, errors, flags, 0644);
+        if (output_file >= 0)
+        {
+            (void)kernel_close(output_file);
+        }
+        if ((errors_file >= 0) && (errors_file != output_file))
+        {
+            (void)kernel_close(errors_file);
+        }
+        return -1L;
     }
-    else
+    const kernel_pid child = kernel_fork();
+    if (child == 0)
     {
-        (void)posix_spawn_file_actions_adddup2(&actions, 1, 2);
+        // the child: its output and its errors to the files, its folder, then the program in its place
+        int failed = ((kernel_dup2(output_file, KERNEL_STDOUT) < 0) || (kernel_dup2(errors_file, KERNEL_STDERR) < 0) ||
+                      ((folder != NULL) && (kernel_chdir(folder) != 0)))
+                         ? kernel_error_last()
+                         : 0;
+        if (failed == 0)
+        {
+            // the exec takes the arguments as plain pointers, and it reads them alone
+            (void)kernel_execvp(arguments[0], (char *const *)(uintptr_t)arguments);
+            failed = kernel_error_last();
+        }
+        (void)kernel_write(told[1], &failed, sizeof(failed));
+        kernel_exit(127);
     }
-    if (folder != NULL)
+    (void)kernel_close(told[1]);
+    (void)kernel_close(output_file);
+    if (errors_file != output_file)
     {
-        (void)posix_spawn_file_actions_addchdir_np(&actions, folder);
+        (void)kernel_close(errors_file);
     }
-    pid_t child = 0;
-    // posix_spawnp takes the arguments as plain pointers, and it reads them alone
-    const int started =
-        posix_spawnp(&child, arguments[0], &actions, NULL, (char *const *)(uintptr_t)arguments, environ) == 0;
-    (void)posix_spawn_file_actions_destroy(&actions);
-    if (!started)
+    // the pipe ends empty where the exec took the child, and holds the error where it failed
+    int failed = 0;
+    const kernel_ssize heard = (child > 0) ? kernel_read(told[0], &failed, sizeof(failed)) : 0;
+    (void)kernel_close(told[0]);
+    if (child < 0)
     {
+        return -1L;
+    }
+    if (heard > 0)
+    {
+        int ended = 0;
+        (void)kernel_waitpid(child, &ended, 0);
         return -1L;
     }
     int status = 1;
-    if (waitpid(child, &status, 0) != child)
+    if (kernel_waitpid(child, &status, 0) != child)
     {
         return -1L;
     }
-    return WIFEXITED(status) ? (long)WEXITSTATUS(status) : -1L;
+    return KERNEL_WIFEXITED(status) ? (long)KERNEL_WEXITSTATUS(status) : -1L;
 }
 
 #endif

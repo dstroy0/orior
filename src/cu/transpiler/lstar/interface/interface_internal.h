@@ -28,12 +28,8 @@ void interface_output_appended(InterfaceAnswer *answer, unsigned long long *tota
 void interface_output_ended(InterfaceAnswer *answer, unsigned long long total);
 unsigned long long interface_now(void);
 
-// The calls of each system (platform/windows/windows_probe.c, platform/posix/posix_probe.c). The first reads the ending
-// of a probe and its code into the answer by the rule of the system. The others are the lock that one start of a probe
-// holds. The lock
-// keeps the pipes of one probe out of another probe that a second thread forks
+// The call of each system (platform/windows/windows_probe.c, platform/posix/posix_probe.c): the ending of a probe and
+// its code read into the answer by the rule of the system
 void interface_ending_read(const PlatformEnding *ending, InterfaceAnswer *answer);
-void interface_starting_held(void);
-void interface_starting_let_go(void);
 
 #endif

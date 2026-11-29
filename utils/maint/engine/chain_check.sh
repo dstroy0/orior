@@ -48,8 +48,6 @@
 #     carrier refuses every question and reaches no part.
 #   - `query_interface_check` walks asks from inside the cell. Every ending stays as the answer of the address that
 #     caused it.
-#   - `launch_queue_check` holds the interface's launch queue. Eight starts asked at once hold at max four places at a
-#     time. Each start follows the one before it by the spacing at least.
 #   - `query_order_check` puts the known order of asks to the host on a clock that the asks find, and solves every
 #     link.
 #   - `stem_group_check` holds the stem membership rule: groups on anchors, the same in every order.
@@ -161,9 +159,6 @@ cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -Wall -Wextra -o "$OUT/query_walk" "$BO
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -Wall -Wextra -I"$TOP/src/cu/engine" -I "$TOP/src/cu/engine" -o "$OUT/query_interface_check" \
     "$TOP/utils/test/src/cu/transpiler/lstar/protocol/query_interface_check.c" "$BOOT/query/query_interface.c" "$INTERFACE/interface.c" "${PLATFORM_PROBE[@]}" \
     "$INTERFACE/interface_names.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -Wall -Wextra -pthread -I"$TOP/src/cu/engine" -o "$OUT/launch_queue_check" \
-    "$TOP/utils/test/src/cu/transpiler/lstar/interface/launch_queue_check.c" "$INTERFACE/interface.c" "${PLATFORM_PROBE[@]}" \
-    "$INTERFACE/interface_names.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/query_order_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/query_order_check.c" \
     "$BOOT/order/query_order.c" "$BOOT/query/query_put.c" "$BOOT/order/hadamard_order.c" \
     "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
@@ -269,7 +264,6 @@ bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || 
     "$OUT/bus_enum_check" "$CLASSIFY" || exit 1
     "$OUT/query_interface_check" "$WALK" || exit 1
 ) || exit 1
-"$OUT/launch_queue_check" || exit 1
 "$OUT/query_order_check" || exit 1
 "$OUT/stem_group_check" || exit 1
 "$OUT/branch_side_check" || exit 1

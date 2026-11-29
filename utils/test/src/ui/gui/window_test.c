@@ -2966,7 +2966,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"view_thread", view_thread_checked},
                                        {"file", file_checked}};
 
-int program_main(int word_count, char **words)
+int main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
