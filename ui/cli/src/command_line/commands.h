@@ -66,7 +66,8 @@ typedef struct
 // One menu open: the list its rows are read from, 0 where they are the titles folded from the bar or a part's own rows;
 // those own rows where a part hands them located, NULL for none; whether its rows are the part's own rows built in
 // their cell; how many rows it has; the row marked and the row whose items are open under it, each -1 for none; and
-// the number it took as it opened, a new one each time
+// the number it took as it opened, a new one each time. Last, how many of its rows the window filled in after its
+// list's rows, as the part's own rows built in their cell
 typedef struct
 {
     unsigned int list;
@@ -76,6 +77,7 @@ typedef struct
     int pointed;
     int opened;
     unsigned int serial;
+    unsigned int filled;
 } CliMenuOpen;
 
 // The menus open: the title on the bar whose menu is open, -1 for none; how many titles the bar shows and whether the
@@ -84,7 +86,8 @@ typedef struct
 // the menus took; the rest the pointer is in: when it ends, 0 for none, the level of the row it rests on, and the row
 // whose items open as it ends, -1 where it closes the items open beside a sibling; the window's answer to whether an
 // item cannot be chosen, NULL where every item with a command can be; and its answer to the state an item shows by the
-// name in its `checks`, 1 on and 0 off, NULL where every state is off
+// name in its `checks`, 1 on and 0 off, NULL where every state is off. Last, the window builds the rows of a list's
+// `fill` row by its name, as the part's own rows. NULL fills no list
 typedef struct
 {
     int open;
@@ -101,6 +104,7 @@ typedef struct
     int rest_index;
     int (*disabled)(const CliItem *item);
     int (*checked)(const CliItem *item);
+    void (*fill)(const char *name);
 } CliMenusOpen;
 
 extern CliMenusOpen g_cli_menus_open;

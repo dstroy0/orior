@@ -860,6 +860,24 @@ static int commands_list_row(const CommandsCtx *args)
     return 0;
 }
 
+// the name of the `fill` row of the list `list`, the first where it has more than one: the name, or "" where it has none
+static const char *commands_list_fill(const CommandsCtx *args)
+{
+    unsigned int token = args->list + 1u;
+    for (unsigned int each = 0u; (args->list != 0u) && (each < s_tokens[args->list].count); each += 1u)
+    {
+        const char *const name = (s_tokens[token].type == CFG_JSON_OBJECT)
+                                     ? EMBED_CALL(cli_member_string, CommandsCtx, .object = token, .name = "fill")
+                                     : "";
+        if (name[0] != '\0')
+        {
+            return name;
+        }
+        token = s_tokens[token].next;
+    }
+    return "";
+}
+
 static unsigned int commands_list_rows(const CommandsCtx *args)
 {
     unsigned int count = 0u;
@@ -880,6 +898,11 @@ int cli_menus_row(const CliMenusCfg *args)
     if (menu->own_rows)
     {
         return cli_menus_own_read(&(CliMenusCfg){.at = args->at, .item = args->item});
+    }
+    // the rows the window filled in come after the list's rows
+    if ((menu->filled != 0u) && (args->at >= menu->rows - menu->filled))
+    {
+        return cli_menus_own_read(&(CliMenusCfg){.at = args->at - (menu->rows - menu->filled), .item = args->item});
     }
     if (menu->own != NULL)
     {
@@ -1000,6 +1023,17 @@ void cli_menus_row_open(const CliMenusCfg *args)
     cli_menus_close(&(CliMenusCfg){.level = args->level + 1u});
     EMBED_CALL(commands_level_open, CommandsCtx, .level = args->level + 1u, .list = item.list, .own = NULL,
                .rows = EMBED_CALL(commands_list_rows, CommandsCtx, .list = item.list));
+    // A list with a `fill` row gets the window's rows for its name after its own rows. A point menu of the part's own
+    // rows closes the menus first. The filled rows and a point menu then never share the rows' cell
+    const char *const fill = EMBED_CALL(commands_list_fill, CommandsCtx, .list = item.list);
+    if ((fill[0] != '\0') && (g_cli_menus_open.fill != NULL))
+    {
+        cli_menus_own_begin();
+        g_cli_menus_open.fill(fill);
+        CliMenuOpen *const opened = &g_cli_menus_open.level[args->level + 1u];
+        opened->filled = cli_menus_own_count();
+        opened->rows += opened->filled;
+    }
     g_cli_menus_open.levels = args->level + 2u;
     // the row is among the rows, which an int counts
     g_cli_menus_open.level[args->level].opened = (int)args->at;

@@ -142,6 +142,15 @@ void test_a_null_entry_removes_it(void)
     CLI_TEST_ASSERT_NOT_CONTAINS("\"backup.", s_read);
 }
 
+void test_a_value_saved_as_null_takes_its_entry_out(void)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    TEST_ASSERT_TRUE(cli_state_value_save(&(CliStateValueCfg){.folder = s_folder, .key = "macro.one", .value = "keys", .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_STRING("keys", cli_unity_member_text(state_read(), "macro.one"));
+    TEST_ASSERT_TRUE(cli_state_value_save(&(CliStateValueCfg){.folder = s_folder, .key = "macro.one", .value = NULL, .err_msg = &err_msg}));
+    CLI_TEST_ASSERT_NOT_CONTAINS("macro.one", (state_read(), s_read));
+}
+
 void test_a_removed_theme_loses_its_file(void)
 {
     entries_saved();

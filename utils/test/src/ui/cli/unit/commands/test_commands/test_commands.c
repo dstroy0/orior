@@ -321,6 +321,45 @@ void test_a_row_with_items_opens_them_beside_it(void)
     TEST_ASSERT_EQUAL_UINT(0u, g_cli_menus_open.levels);
 }
 
+// the rows a fill named `tool-windows` gets: two, which the test reads back; the name the fill came with kept
+static char s_filled[32];
+static void tool_windows_filled(const char *name)
+{
+    memor.cpy(&(MemoriaCfg){.dst = s_filled, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ull});
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = "First", .command = "pane-open", .keys = "", .args = "run", .needs = "", .checks = ""}});
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = "Second", .command = "pane-open", .keys = "", .args = "git", .needs = "", .checks = ""}});
+}
+
+void test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own(void)
+{
+    unsigned int view = cli_menu_titles();
+    for (unsigned int at = 0u; at < cli_menu_titles(); at += 1u)
+    {
+        const char *const title = cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})});
+        view = cellul.eq(&(CatenaFinitaCfg){.src = title, .other = "View", .cap = 16ull}) ? at : view;
+    }
+    TEST_ASSERT_TRUE(view < cli_menu_titles());
+    cli_menus_title_open(&(CliMenusCfg){.at = view, .marked = 0});
+    int tools = -1;
+    CliItem row;
+    for (unsigned int at = 0u; (tools < 0) && cli_menus_row(&(CliMenusCfg){.level = 0u, .at = at, .item = &row}); at += 1u)
+    {
+        // a row's place is far inside what an int represents
+        tools = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Tool Windows", .cap = 32ull}) ? (int)at : -1;
+    }
+    TEST_ASSERT_TRUE(tools >= 0);
+    g_cli_menus_open.fill = tool_windows_filled;
+    cli_menus_row_open(&(CliMenusCfg){.level = 0u, .at = (unsigned int)tools, .marked = 1});
+    g_cli_menus_open.fill = NULL;
+    TEST_ASSERT_EQUAL_STRING("tool-windows", s_filled);
+    TEST_ASSERT_EQUAL_UINT(2u, g_cli_menus_open.level[1].rows);
+    TEST_ASSERT_TRUE(cli_menus_row(&(CliMenusCfg){.level = 1u, .at = 1u, .item = &row}));
+    TEST_ASSERT_EQUAL_STRING("Second", row.label);
+    TEST_ASSERT_EQUAL_STRING("git", row.args);
+    TEST_ASSERT_FALSE(cli_menus_row(&(CliMenusCfg){.level = 1u, .at = 2u, .item = &row}));
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+}
+
 void test_keys_are_named_with_modifiers_in_any_order_and_an_item_is_found_by_its_keys(void)
 {
     CliItem item;

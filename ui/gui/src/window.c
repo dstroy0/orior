@@ -1920,7 +1920,7 @@ EMBED_INLINE int window_is(const GuiWindowCtx *args)
     return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->key, .cap = CLI_LABEL_MAX_LEN});
 }
 
-// the setting `key` saved as `value` in orior's folder
+// the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
 EMBED_INLINE void window_setting_save(const GuiWindowCtx *args)
 {
     char folder[CLI_PATH_MAX_LEN];
@@ -2633,6 +2633,7 @@ EMBED_INLINE void window_theme_colored(const GuiWindowCtx *args);
 EMBED_INLINE void window_clipboard_put(const GuiWindowCtx *args);
 EMBED_INLINE int window_name_among(const GuiWindowCtx *args);
 EMBED_INLINE void window_tool_toggle(const GuiWindowCtx *args);
+EMBED_INLINE int window_tool_shown(const GuiWindowCtx *args);
 EMBED_INLINE int window_setting_on(const GuiWindowCtx *args);
 EMBED_INLINE void window_tabs_save(const GuiWindowCtx *args);
 static void window_key_take(const GuiWindowCtx *args);
@@ -3565,7 +3566,7 @@ EMBED_INLINE int window_view_is(const GuiWindowCtx *args)
 {
     static const char *const s_view_switches[] = {"sticky-scroll",   "smooth-scroll", "whitespace", "auto-collapse",
                                                   "margin-line",     "profile-view",  "containers-view",
-                                                  "database-view",   "comms-view"};
+                                                  "database-view",   "comms-view",    "pane-open",  "pane-show"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -3616,6 +3617,28 @@ EMBED_INLINE int window_view_run(const GuiWindowCtx *args)
                    .value = window->autohide_wanted ? "true" : "false");
         // the claim follows the switch at once: let go where it is off, made where the editor has the keys
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
+        return 1;
+    }
+    // A tool by its name, the first word. Open a Pane shows it, and Show or Hide a Pane turns it as the second word
+    // asks. A tool that already is as asked stays
+    const int open = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "pane-open");
+    if (open || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "pane-show"))
+    {
+        const unsigned int named = (args->count != 0u)
+                                       ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0])
+                                       : g_gui_tools_count;
+        if ((named == g_gui_tools_count) || g_gui_tools[named].menu)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "Name a tool that has a window.", .failed = 1});
+            return 0;
+        }
+        const int shown = EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named);
+        const int wanted = open || EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words + 1,
+                                              .count = args->count - 1u, .on = shown);
+        if (wanted != shown)
+        {
+            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = named);
+        }
         return 1;
     }
     // a tool view: the tool's name is before `-view`
@@ -4444,7 +4467,8 @@ EMBED_INLINE int window_edit_is(const GuiWindowCtx *args)
     static const char *const s_edit_commands[] = {"undo-history",       "compare-clipboard", "macro-record",
                                                   "macro-play",         "macro-retain",      "continuation",
                                                   "operator-next-line", "doc-margin",        "commit-compare",
-                                                  "commit-file-changes", "history-difference", "history-revert"};
+                                                  "commit-file-changes", "history-difference", "history-revert",
+                                                  "macro-forget"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_edit_commands,
                       .count = sizeof(s_edit_commands) / sizeof(s_edit_commands[0]));
 }
@@ -4879,6 +4903,22 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         mmgr_line_put(&keyed, first);
         (void)mmgr_line_finish(&keyed);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = window->macro);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "macro-forget"))
+    {
+        // the macro retained under the name taken out of the settings
+        if (first == NULL)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "Name the macro to forget it.", .failed = 1});
+            return 0;
+        }
+        char key[CLI_PATH_MAX_LEN];
+        VerbaLinea keyed = {key, sizeof(key), 0ULL};
+        mmgr_line_put(&keyed, GUI_WINDOW_MACRO_KEY);
+        mmgr_line_put(&keyed, first);
+        (void)mmgr_line_finish(&keyed);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = NULL);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "continuation"))
@@ -6041,6 +6081,99 @@ EMBED_INLINE void window_tool_toggle(const GuiWindowCtx *args)
     EMBED_CALL(window_side, GuiWindowCtx, .window = window);
 }
 
+// whether the tool `at` of the side_menu shows: the terminal's panel open, or the tool's pane or window on display
+EMBED_INLINE int window_tool_shown(const GuiWindowCtx *args)
+{
+    const GuiWindow *const window = args->window_read;
+    if (args->at >= g_gui_tools_count)
+    {
+        return 0;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[args->at].name, .other = "terminal", .cap = 16ULL}))
+    {
+        return window->terminal.panel.open;
+    }
+    // A side tool shows while its pane is in the work, and a side tool marked on display with its pane collapsed does
+    // not. The tools are fewer than an int counts
+    const int displayed = window->side_menu.displayed == (int)args->at;
+    return (window->side_menu.foot == (int)args->at) ||
+           (displayed && (!g_gui_tools[args->at].side || EMBED_CALL(window_side_show, GuiWindowCtx, .window_read = window)));
+}
+
+// The menus' rows for a list's `fill` row, built as the part's own rows. The retained macros' rows play each by its
+// name, then after a line forget each, at GUI_WINDOW_FILL_MACROS of each at max. The tool windows' rows open each tool
+// that has a window, with its mark where it shows. Each row has the label of its command, or the tool's own label
+#define GUI_WINDOW_FILL_MACROS 11u
+static void window_menus_fill(const char *name)
+{
+    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "tool-windows", .cap = 32ULL}))
+    {
+        for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
+        {
+            if (!g_gui_tools[at].menu)
+            {
+                cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = g_gui_tools[at].label,
+                                                                    .command = "pane-open",
+                                                                    .keys = g_gui_tools[at].keys,
+                                                                    .args = g_gui_tools[at].name,
+                                                                    .needs = "",
+                                                                    .checks = "tool-shown"}});
+            }
+        }
+        return;
+    }
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "macros", .cap = 32ULL}))
+    {
+        return;
+    }
+    char folder[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        return;
+    }
+    CliStateEntries entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    CliItem forget;
+    const int forgets = cli_menus_named(&(CliMenusCfg){.name = "macro-forget", .item = &forget});
+    for (unsigned int pass = 0u; pass < (forgets ? 2u : 1u); pass += 1u)
+    {
+        unsigned int rows = 0u;
+        for (unsigned int at = 0u; (at < entries.count) && (rows < GUI_WINDOW_FILL_MACROS); at += 1u)
+        {
+            char key[CLI_PATH_MAX_LEN];
+            const char *const read = cli_state_entry_key(
+                &(CliStateEntryCfg){.entries = &entries, .at = at, .out = key, .capacity = sizeof(key)});
+            if ((read == NULL) || !cellul.starts(&(CatenaFinitaCfg){.src = read, .other = GUI_WINDOW_MACRO_KEY,
+                                                                   .cap = CLI_PATH_MAX_LEN}))
+            {
+                continue;
+            }
+            const char *const macro = read + sizeof(GUI_WINDOW_MACRO_KEY) - 1u;
+            if ((pass == 1u) && (rows == 0u))
+            {
+                cli_menus_own_line();
+            }
+            // a Forget row shows the catalog's label, then the macro's name
+            char label[CLI_LABEL_MAX_LEN];
+            VerbaLinea line = {label, sizeof(label), 0ULL};
+            mmgr_line_put(&line, (pass == 1u) ? forget.label : "");
+            mmgr_line_put(&line, (pass == 1u) ? "  " : "");
+            mmgr_line_put(&line, macro);
+            if (mmgr_line_finish(&line) != 0ULL)
+            {
+                cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = label,
+                                                                    .command = (pass == 1u) ? "macro-forget"
+                                                                                            : "macro-play",
+                                                                    .keys = "",
+                                                                    .args = macro,
+                                                                    .needs = "",
+                                                                    .checks = ""}});
+                rows += 1u;
+            }
+        }
+    }
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+}
+
 // whether `name` is among `count` names
 EMBED_INLINE int window_name_among(const GuiWindowCtx *args)
 {
@@ -6129,6 +6262,13 @@ static int window_item_checked(const CliItem *item)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "whitespace"))
     {
         return (s_window != NULL) && s_window->editor.whitespace;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "tool-shown"))
+    {
+        // a tool window's row carries the tool's name as its word
+        return (s_window != NULL) &&
+               EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = s_window,
+                          .at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = item->args));
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "margin-line"))
     {
@@ -7989,6 +8129,7 @@ static void window_start_called(const GuiWindowCfg *args)
     (void)EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg);
     g_cli_menus_open.disabled = window_item_disabled;
     g_cli_menus_open.checked = window_item_checked;
+    g_cli_menus_open.fill = window_menus_fill;
     cli_servers_problems_begin(args->woken);
     cli_servers_panels_begin(&(CliServersPanelsCfg){.root = root});
     char folder[CLI_PATH_MAX_LEN];
