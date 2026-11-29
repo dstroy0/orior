@@ -10,6 +10,7 @@
 // store's cells for the row last read.
 #include "job_runs_internal.h"
 
+#include "../command_line/commands.h"
 #include "../text/text.h"
 
 typedef struct
@@ -489,6 +490,109 @@ int cli_job_runs_line_read(const CliJobRunsRowCfg *args)
     return 1;
 }
 
+// The job `job` chosen, with its id and its end in the store, and its newest run displayed. Where `write` is 1 and the
+// job is the chosen one, the call lets it go instead. The form starts empty
+EMBED_INLINE void job_choose(const RowsCtx *args)
+{
+    CliJobRunsStore *const store = &g_cli_job_runs_store;
+    store->chosen = (args->write && (store->chosen == args->job)) ? CLI_CATALOG_NONE : args->job;
+    const char *const id = (store->chosen != CLI_CATALOG_NONE)
+                               ? EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = store->catalog,
+                                            .text_u32 = store->catalog->job[args->job].id)
+                               : NULL;
+    const unsigned long long length =
+        (id != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_PATH_MAX_LEN - 1ULL}) : 0ULL;
+    if (length != 0ULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = store->chosen_id, .src = id, .bytes = length});
+    }
+    store->chosen_id[length] = '\0';
+    store->displayed = 0ULL;
+    for (unsigned int at = 0u; at < store->runs; at += 1u)
+    {
+        CliJobRunsRun run;
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = g_cli_job_runs_store.run[at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
+        store->displayed = (run.job == store->chosen) ? run.run : store->displayed;
+    }
+    EMBED_CALL(cli_job_runs_internal.form_clear, CliJobRunsCtx, .values = NULL);
+}
+
+int cli_job_runs_choose(const CliJobRunsRowCfg *args)
+{
+    const CliCatalog *const catalog = g_cli_job_runs_store.catalog;
+    if ((catalog == NULL) || (args->id == NULL))
+    {
+        return 0;
+    }
+    for (unsigned int job = 0u; job < catalog->jobs; job += 1u)
+    {
+        const char *const id = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
+                                          .text_u32 = catalog->job[job].id);
+        if (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->id, .cap = CLI_PATH_MAX_LEN}))
+        {
+            if (!args->keep_chosen)
+            {
+                EMBED_CALL(job_choose, RowsCtx, .job = job, .write = 0);
+                EMBED_CALL(cli_job_runs_internal.sections_settle, CliJobRunsCtx, .values = NULL);
+            }
+            if (args->path_out != NULL)
+            {
+                VerbaLinea path = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
+                mmgr_line_put(&path, EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
+                                                .text_u32 = catalog->job[job].file));
+                (void)mmgr_line_finish(&path);
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int cli_job_runs_menu(const CliJobRunsRowCfg *args)
+{
+    const CliJobRunsStore *const store = &g_cli_job_runs_store;
+    if (args->row_at >= store->rows)
+    {
+        return 0;
+    }
+    CliJobRunsSection section;
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = g_cli_job_runs_store.section[EMBED_CALL(section_at, RowsCtx, .row_at = args->row_at)],
+        .offset = 0ULL,
+        .dst = &section,
+        .bytes = sizeof(section)});
+    if (section.type == CLI_JOB_RUN_JOB)
+    {
+        // the rows run with the job's id, which each row copies
+        const char *const id = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg,
+                                          .catalog_read = store->catalog, .text_u32 = store->catalog->job[section.item].id);
+        cli_menus_own_begin();
+        (void)cli_menus_own_named(&(CliMenusCfg){.command = "job-start", .item_args = id});
+        if (EMBED_CALL(job_live, RowsCtx, .job = section.item))
+        {
+            (void)cli_menus_own_named(&(CliMenusCfg){.command = "job-stop", .item_args = id});
+        }
+        cli_menus_own_line();
+        (void)cli_menus_own_named(&(CliMenusCfg){.command = "job-edit", .item_args = id});
+        (void)cli_menus_own_named(&(CliMenusCfg){.command = "job-copy-path", .item_args = id});
+        return 1;
+    }
+    if (section.type != CLI_JOB_RUN_LINE)
+    {
+        return 0;
+    }
+    // Copy runs with the row's number, and Copy all with no word
+    char number[24];
+    VerbaLinea line = {number, sizeof(number), 0ULL};
+    mmgr_line_decimal(&line, args->row_at, 1u);
+    (void)mmgr_line_finish(&line);
+    cli_menus_own_begin();
+    (void)cli_menus_own_named(&(CliMenusCfg){.command = "output-copy", .item_args = number});
+    (void)cli_menus_own_named(&(CliMenusCfg){.command = "output-copy-all", .item_args = ""});
+    return 1;
+}
+
 int cli_job_runs_row_press(const CliJobRunsRowCfg *args)
 {
     CliJobRunsStore *const store = &g_cli_job_runs_store;
@@ -513,32 +617,9 @@ int cli_job_runs_row_press(const CliJobRunsRowCfg *args)
         (void)EMBED_CALL(cli_job_runs_cells.group_write, CliJobRunsCellCfg, .at = item, .group = &group);
         break;
     }
-    case CLI_JOB_RUN_JOB: {
-        // the job chosen, its id with its end, or let go where it was; the run displayed its newest
-        store->chosen = (store->chosen == item) ? CLI_CATALOG_NONE : item;
-        const char *const id =
-            (store->chosen != CLI_CATALOG_NONE)
-                ? EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = store->catalog,
-                             .text_u32 = store->catalog->job[item].id)
-                : NULL;
-        const unsigned long long length =
-            (id != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_PATH_MAX_LEN - 1ULL}) : 0ULL;
-        if (length != 0ULL)
-        {
-            memor.cpy(&(MemoriaCfg){.dst = store->chosen_id, .src = id, .bytes = length});
-        }
-        store->chosen_id[length] = '\0';
-        store->displayed = 0ULL;
-        for (unsigned int at = 0u; at < store->runs; at += 1u)
-        {
-            CliJobRunsRun run;
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = g_cli_job_runs_store.run[at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
-            store->displayed = (run.job == store->chosen) ? run.run : store->displayed;
-        }
-        EMBED_CALL(cli_job_runs_internal.form_clear, CliJobRunsCtx, .values = NULL);
+    case CLI_JOB_RUN_JOB:
+        EMBED_CALL(job_choose, RowsCtx, .job = item, .write = 1);
         break;
-    }
     case CLI_JOB_RUN_PARAM: {
         store->focus = item;
         EMBED_CALL(cli_job_runs_internal.sections_settle, CliJobRunsCtx, .values = NULL);

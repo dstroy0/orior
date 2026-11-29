@@ -4296,6 +4296,100 @@ EMBED_INLINE void window_rights_answered(const GuiWindowCtx *args)
     window->pending = 1;
 }
 
+// the Run pane's row commands run here: whether `name` is one
+EMBED_INLINE int window_jobs_is(const GuiWindowCtx *args)
+{
+    static const char *const s_jobs_commands[] = {"job-start", "job-stop",    "job-edit",
+                                                  "job-copy-path", "output-copy", "output-copy-all"};
+    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_jobs_commands,
+                      .count = sizeof(s_jobs_commands) / sizeof(s_jobs_commands[0]));
+}
+
+// A job's commands with its id as the first of `words`, `count` of them. Start chooses the job, saves the tabs and
+// starts it. Stop chooses it and stops its run. Edit opens the job's file, and Copy path copies the file's path.
+//
+// A line's Copy copies the line of the row that the word numbers. Copy all copies each line of the displayed run, each
+// ended. 1 where one ran, 0 where the window refused it with a notice
+EMBED_INLINE int window_jobs_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const name = args->name;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy-all"))
+    {
+        // the lines go in a cell of the temporary tier for this call alone
+        PlatformText text;
+        platform_text_begun(&text, GUI_WINDOW_CLIPBOARD_BYTES, platform_place_g_cli_view_owner,
+                            PLATFORM_TIER_TEMPORARY);
+        const unsigned int rows = EMBED_CALL(cli_job_runs_row.rows, CliJobRunsRowCfg, .row_at = 0u);
+        for (unsigned int row = 0u; (text.cell != NULL) && (row < rows); row += 1u)
+        {
+            CliJobRunLine line;
+            if (EMBED_CALL(cli_job_runs_row.line, CliJobRunsRowCfg, .row_at = row, .line_out = &line))
+            {
+                mmgr_line_put_n(&text.line, line.text, line.length);
+                mmgr_line_ch(&text.line, '\n');
+            }
+        }
+        const unsigned long long length = (text.cell != NULL) ? mmgr_line_finish(&text.line) : 0ULL;
+        if (length != 0ULL)
+        {
+            (void)cli_clipboard_text_write(&(CliSizeTextCtx){.size = length, .text = platform_text_bytes(&text)});
+        }
+        platform_text_ended(&text);
+        if (length == 0ULL)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "No output fits the clipboard's copy.", .failed = 1});
+        }
+        return length != 0ULL;
+    }
+    if (args->count == 0u)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Name the job or the row.", .failed = 1});
+        return 0;
+    }
+    const char *const first = args->words[0];
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy"))
+    {
+        const char *stop = NULL;
+        const unsigned long long row = cellul.to_ulong(&(TransfiguroCfg){.src = first, .end = &stop});
+        CliJobRunLine line;
+        // the row's number is far inside what an unsigned int counts where the store has such a row
+        if ((stop == first) || (row > 0xffffffffULL) ||
+            !EMBED_CALL(cli_job_runs_row.line, CliJobRunsRowCfg, .row_at = (unsigned int)row, .line_out = &line))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "The row is no line of the run.", .failed = 1});
+            return 0;
+        }
+        (void)cli_clipboard_text_write(&(CliSizeTextCtx){.size = line.length, .text = line.text});
+        return 1;
+    }
+    const int copy_path = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-copy-path");
+    char path[CLI_PATH_MAX_LEN];
+    path[0] = '\0';
+    if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path,
+                    .keep_chosen = copy_path))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "No job has that id.", .failed = 1});
+        return 0;
+    }
+    if (copy_path)
+    {
+        EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = path);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-edit"))
+    {
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = path, .place = NULL);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-stop"))
+    {
+        return EMBED_CALL(cli_job_runs_run.stop, CliJobRunsRunCfg, .root = cli_command_line_root());
+    }
+    window_save_all(window);
+    return EMBED_CALL(cli_job_runs_run.start, CliJobRunsRunCfg, .root = cli_command_line_root());
+}
+
 // the Edit menu's commands run here: whether `name` is one
 EMBED_INLINE int window_edit_is(const GuiWindowCtx *args)
 {
@@ -6709,6 +6803,12 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
     else if (EMBED_CALL(window_edit_is, GuiWindowCtx, .name = name))
     {
         ran = EMBED_CALL(window_edit_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                         .count = args->count);
+        window->pending = 1;
+    }
+    else if (EMBED_CALL(window_jobs_is, GuiWindowCtx, .name = name))
+    {
+        ran = EMBED_CALL(window_jobs_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count);
         window->pending = 1;
     }

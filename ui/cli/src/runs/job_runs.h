@@ -117,6 +117,14 @@ int cli_job_runs_line_read(const CliJobRunsRowCfg *args);
 // the row `row_at` pressed: a group opened or closed, a job chosen or let go, or a param focused. Also a choice taken,
 // a choice of many turned, or a run displayed. 1 where the row takes the keys
 int cli_job_runs_row_press(const CliJobRunsRowCfg *args);
+// The row `row_at`'s own menu. A job's row has Start, Stop where a run of it goes, Edit and Copy path, each with the
+// job's id. A line's row has Copy with the row's number, and Copy all. The rows have the catalog's labels. 1 where the
+// row has a menu
+int cli_job_runs_menu(const CliJobRunsRowCfg *args);
+// The job with the id `id` chosen, and its newest run displayed. Its file's path relative to the tree goes into
+// `path_out`, sized for CLI_PATH_MAX_LEN, where the caller passes one. Where `keep_chosen` is 1, the chosen job stays as
+// it is. 1, or 0 where the listed catalog has no such job
+int cli_job_runs_choose(const CliJobRunsRowCfg *args);
 // `length` bytes of `bytes` typed into the field that has the keys: the filter, or the focused param
 void cli_job_runs_type(const CliJobRunsFieldCfg *args);
 // the key `key_name` pressed there. Backspace erases its last character. 1 where the field took it
@@ -167,6 +175,9 @@ struct CliJobRunsRowCfg
     unsigned int row_at;
     CliJobRunRow *row_out;
     CliJobRunLine *line_out;
+    const char *id;
+    char *path_out;
+    int keep_chosen;
 };
 
 struct CliJobRunsFieldCfg
@@ -227,13 +238,17 @@ typedef struct
     int (*row)(const CliJobRunsRowCfg *args);
     int (*line)(const CliJobRunsRowCfg *args);
     int (*press)(const CliJobRunsRowCfg *args);
+    int (*menu)(const CliJobRunsRowCfg *args);
+    int (*choose)(const CliJobRunsRowCfg *args);
 } CliJobRunsRowNs;
-EMBED_TABLE_LAYOUT(CliJobRunsRowNs, rows, row, line, press);
+EMBED_TABLE_LAYOUT(CliJobRunsRowNs, rows, row, line, press, menu, choose);
 EMBED_TABLE_STORAGE CliJobRunsRowNs cli_job_runs_row EMBED_UNUSED = {
     .rows = cli_job_runs_row_count,
     .row = cli_job_runs_row_read,
     .line = cli_job_runs_line_read,
     .press = cli_job_runs_row_press,
+    .menu = cli_job_runs_menu,
+    .choose = cli_job_runs_choose,
 };
 
 typedef struct
