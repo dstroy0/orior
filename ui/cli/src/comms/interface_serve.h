@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_serve.h: the interface's container side (ipc_serve.c, ipc_requests.c). That is each joined process's place,
-// its end, its key, what it listens on, and the queue of what it receives
+// interface_serve.h: the interface's container side (interface_serve.c, interface_requests.c). That is each joined
+// process's place, its end, its key, what it listens on, and the queue of what it receives
 #ifndef INTERFACE_SERVE_H
 #define INTERFACE_SERVE_H
 #include "comms.h"
@@ -75,14 +75,14 @@ typedef struct
 // the interface's container side, and the cells its places and the processes it lists occupy
 extern CliIpcServed g_cli_ipc_served;
 
-// the channel `channel` listened on for the joined process: 1, or 0 with why given (ipc_serve.c)
+// the channel `channel` listened on for the joined process: 1, or 0 with why given (interface_serve.c)
 int cli_ipc_listen_request(const CliIpcServeChannelCfg *args);
-// a refusal answered, `size` bytes of why: 1, or 0 where its end is broken (ipc_serve.c)
+// a refusal answered, `size` bytes of why: 1, or 0 where its end is broken (interface_serve.c)
 int cli_ipc_reject(const CliIpcServeErrorCfg *args);
-// an answer of `size` bytes passed to the writer of its end: 1, or 0 where its end is broken (ipc_serve.c)
+// an answer of `size` bytes passed to the writer of its end: 1, or 0 where its end is broken (interface_serve.c)
 int cli_ipc_answer(const CliIpcServeCfg *args);
 
-// what a joined process requests, a frame at a time, answered until its end breaks (ipc_requests.c)
+// what a joined process requests, a frame at a time, answered until its end breaks (interface_requests.c)
 void cli_ipc_requests_serve(const CliIpcServeCfg *args);
 
 struct CliIpcServeCfg

@@ -1,21 +1,23 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface.h: the comms layer reached from another process: a named pipe of the container's own on Windows, which
-// takes no one from another machine, and elsewhere a socket in a folder only the reader can open.
+// interface.h: the comms layer that another process reaches. On Windows that is a named pipe of the container's own,
+// which takes no one from another machine. Elsewhere it is a socket in a folder that only the reader can open.
 //
 // A frame is the length of its JSON in four bytes, least first, then the JSON. A process joins by its first frame,
-// {"key": its key}; the container takes it only where the key is a part's and the key was given to the process at the
-// other end, as the system reports, or to a process it is under, as a shell of the window's is given a key for
-// every program run in it. A part registered as persistent is taken from any process with its key, which is stored
-// where only the reader can read it. Then the process requests {"listen": channel} and {"send": channel, "body": what},
-// each answered with
-// {"ok": what was done} or {"refused": why}, and each message sent on a channel it listens on comes as {"message":
-// {"channel", "from", "body"}}.
+// {"key": its key}, and the container takes it only where the key is a part's. Also, the system must report that the
+// key went to the process at the other end, or to a process that it is under. For example, a shell of the window's gets
+// a key for every program that runs in it. The container takes a part registered as persistent from any process with
+// its key. The code stores that key where only the reader can read it.
 //
-// A body longer than the transfer layer's SMALL goes through it: the frame contains {"transfer": {"length"}} where the
+// Then the process requests {"listen": channel} and {"send": channel, "body": what}. The container answers each with
+// {"ok": what it did} or {"refused": why}. Each message sent on a channel that the process listens on comes as
+// {"message": {"channel", "from", "body"}}.
+//
+// A body longer than the transfer layer's SMALL goes through it. The frame contains {"transfer": {"length"}} where the
 // body would be, and the region passed over with the frame contains the body's JSON. On Windows the transfer names the
-// region's handle too, the one the sending process has, which the container takes from it, or the one the container
-// made in the listening process (interface.c, ipc_serve.c, ipc_client.c, platform/windows_ipc.c, platform/posix_ipc.c)
+// region's handle too. That is the handle of the process that sends, which the container takes from it. Or it is the
+// handle that the container made in the process that listens (interface.c, interface_serve.c, interface_client.c,
+// windows_interface.c, posix_interface.c)
 #ifndef INTERFACE_H
 #define INTERFACE_H
 #include "../command_line/cli_internal.h"
@@ -32,22 +34,24 @@ typedef struct CliIpcCfg CliIpcCfg;
 typedef struct CliIpcClient CliIpcClient;
 
 // the interface opened to the comms layer, once, its address into `address`, sized for CLI_PATH_MAX_LEN: 1, or 0 with
-// why given (ipc_serve.c)
+// why given (interface_serve.c)
 int cli_ipc_open(const CliIpcAddressCfg *args);
 
-// the interface at `address` joined with `key`: the client, or NULL with why given; the interface the variables name
-// joined with the key they contain, where this process was started with both, NULL where it was not or the interface
-// refused; the name the client joined as; and the client let go (ipc_client.c)
+// the interface at `address` joined with `key`: the client, or NULL with why given (interface_client.c)
 CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args);
+// the name that the client joined as (interface_client.c)
 const char *cli_ipc_name(const CliIpcCfg *args);
+// the client let go (interface_client.c)
 void cli_ipc_leave(const CliIpcClientCfg *args);
 
-// `channel` listened on; `size` bytes of `body`, JSON, sent on `channel`, through the transfer layer where it is long,
-// how many listeners received it into `delivered`; each 1, or 0 with why given; and the next message on a channel the
-// client listens on, waited for up to `wait` milliseconds, its channel and its speaker's name each into what is sized
-// for CLI_NAME_MAX_LEN and its body into `body`: 1, or 0 where none came
+// the channel `channel` listened on: 1, or 0 with why given (interface_client.c)
 int cli_ipc_listen(const CliIpcErrMsgCfg *args);
+// the `size` bytes of `body`, JSON, sent on `channel`, through the transfer layer where it is long. The count of the
+// listeners that received it goes into `delivered`: 1, or 0 with why given (interface_client.c)
 int cli_ipc_send(const CliIpcErrMsgCfg *args);
+// the next message on a channel that the client listens on, waited for up to `wait` milliseconds: 1, or 0 where none
+// came. Its channel and its speaker's name each go into a field sized for CLI_NAME_MAX_LEN, and its body into `body`
+// (interface_client.c)
 int cli_ipc_next(const CliIpcClientCfg *args);
 
 struct CliIpcErrMsgCfg

@@ -179,7 +179,7 @@ static void cli_tidy(const SettingsCtx *args)
     mmgr_line_finish(&line);
 }
 
-// what a file's `allocs` names: the reader's home folder, or a variable of the system's environment
+// what a file's `takes` names: the reader's home folder, or a variable of the system's environment
 static int cli_alloc_look(const CliEachNameLengthOutCfg *args)
 {
     const char *name = args->name;

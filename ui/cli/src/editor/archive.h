@@ -1,20 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// archive.h: archives as folders: a zip, and a jar, a wheel or any other zip by another name, a tar, a gzipped tar and
-// a gzipped file each open in the tree as a folder, their files read without unpacking them. A path of the tree runs on
-// into an archive past its file, as `lib/a.zip/docs/read.me`, and on into an archive inside it the same way (archive.c,
-// archive_deflate.c, archive_pack.c, archive_zip.c, archive_tar.c, archive_path.c, archive_write.c).
+// archive.h: archives as folders. A zip opens in the tree as a folder, as do a jar, a wheel and any other zip by
+// another name. A tar, a gzipped tar and a gzipped file also open as folders. The code reads their files and does not
+// unpack them. A path of the tree runs on into an archive past its file, as `lib/a.zip/docs/read.me`. It runs on into
+// an archive inside it the same way (archive.c, archive_deflate.c, archive_pack.c, archive_zip.c, archive_tar.c,
+// archive_path.c, archive_write.c).
 //
-// A file changed in an archive is saved back into it: the archive is written anew beside the old one, each other
-// file's bytes as they were, the changed one deflated, and put in the old one's place.
+// A change to a file in an archive goes back into it. The code writes the archive anew beside the old one, each other
+// file's bytes as they were, and the changed one deflated. Then it puts the new archive in the old one's place.
 //
-// A zip's names are UTF-8 where its flag specifies so, and otherwise the old DOS page, 437; each name's own bytes go
-// with it, for the window to read in an encoding the reader chooses. Deflate, CRC-32, zip, tar and gzip are read and
-// written here, with nothing from outside.
+// A zip's names are UTF-8 where its flag says so, and else the old DOS page, 437. Each name's own bytes go with it, for
+// the window to read in an encoding that the reader chooses. The code reads and writes deflate, CRC-32, zip, tar and
+// gzip here, with nothing from outside.
 //
-// A query run's .qry opens as a folder of its blobs, each name's blobs joined in the order passed into one file, a
-// name with slashes in folders of its own, as a run names a file it read by its path. A run's .qry is the record of
-// what the run did and is never written back
+// A query run's .qry opens as a folder of its blobs, each name's blobs joined into one file in the order passed. A name
+// with slashes goes in folders of its own, as a run names a file it read by its path. A run's .qry is the record of
+// what the run did, and the code never writes it back
 #ifndef ARCHIVE_H
 #define ARCHIVE_H
 #include "../command_line/cli_internal.h"
@@ -49,8 +50,8 @@ enum
     CLI_ARCHIVE_NONE
 };
 
-// the max bytes a capacity of the archives a path runs through is given; the max members of one archive; the max
-// bytes of their names; and the max children a folder within one lists
+// the max bytes that a capacity of the archives that a path runs through gets, and the max members of one archive. Also
+// the max bytes of their names, and the max children that a folder within one lists
 #define CLI_ARCHIVE_MAX (1ULL << 28u)
 
 #define CLI_ARCHIVE_MEMBERS 16384u
@@ -59,9 +60,10 @@ enum
 
 #define CLI_ARCHIVE_CHILDREN 16384u
 
-// A file or folder of an archive: its path in the archive, with slashes, no leading slash; its name's own bytes, in
-// hex, where they are not UTF-8 by the archive's word, `raw` from `raw_at`; whether it is a folder; its size; and where
-// its record starts: a zip's central record, a tar's header, or its place among a .qry's joined blobs
+// A file or folder of an archive: its path in the archive, with slashes, and with no slash at its start. Also its
+// name's own bytes, in hex, where they are not UTF-8 by the archive's word, `raw` from `raw_at`. Also whether it is a
+// folder, its size, and where its record starts. That is a zip's central record, a tar's header, or its place among a
+// .qry's joined blobs
 typedef struct
 {
     unsigned int name;
@@ -80,8 +82,8 @@ typedef struct
     unsigned long long used;
 } CliMembers;
 
-// What an archive, or a folder within one, contains: each child's name, its path within the archive, whether it is a
-// folder or an archive, and its name's own bytes, in hex, where they are not UTF-8
+// What an archive, or a folder within one, contains: each child's name, and its path within the archive. Also whether
+// it is a folder or an archive, and its name's own bytes, in hex, where they are not UTF-8
 typedef struct
 {
     unsigned int name;
@@ -102,32 +104,36 @@ typedef struct
 
 // the type of archive a file is by its name, CLI_ARCHIVE_NONE for none
 unsigned int cli_archive_type_get(const CliArchiveCfg *args);
-// the CRC-32 of `size` bytes; the bytes deflated `data` contains into `out`, sized for `capacity`, their count into
-// `out_size` and the bytes of `data` it took into `used`: 1, or 0 with why given; `size` bytes of `data` deflated, in
-// one block of the fixed codes, each run seen in the 32 KiB before it sent as a length and a distance back, into `out`,
-// sized for `capacity`: their count, or 0 where they do not fit (archive_deflate.c)
+// the CRC-32 of `size` bytes (archive_deflate.c)
 unsigned int cli_crc32(const CliArchiveBytesSizeCfg *args);
+// the bytes that the deflated `data` contains, into `out`, sized for `capacity`. Their count goes into `out_size`, and
+// the bytes of `data` that it took into `used`: 1, or 0 with why given (archive_deflate.c)
 int cli_inflate(const CliArchiveSizeCfg *args);
+// the `size` bytes of `data` deflated into `out`, sized for `capacity`, in one block of the fixed codes. Each run seen
+// in the 32 KiB before it goes as a length and a distance back: their count, or 0 where they do not fit
+// (archive_pack.c)
 unsigned long long cli_deflate(const CliArchiveSizeCfg *args);
-// what a gzip contains, unzipped, into `out`, sized for `capacity`, its count into `out_size`: 1, or 0 with why given;
-// and `size` bytes of `data` gzipped into `out`: their count, or 0 where they do not fit (archive_tar.c)
+// what a gzip contains, unzipped, into `out`, sized for `capacity`, its count into `out_size`: 1, or 0 with why given
+// (archive_tar.c)
 int cli_gunzip(const CliArchiveBytesCfg *args);
+// the `size` bytes of `data` gzipped into `out`: their count, or 0 where they do not fit (archive_tar.c)
 unsigned long long cli_gzip(const CliArchiveSizeCfg *args);
 // `size` bytes read in the old DOS page, 437, written as UTF-8 after `out` (archive_zip.c)
 void cli_dos(const CliArchiveBytesSizeCfg *args);
-// where a path of the tree runs into an archive: the archive's file into `file`, sized for CLI_PATH_MAX_LEN, and the
-// path's parts past it, joined by `/`, into `inner`, sized for CLI_PATH_MAX_LEN: 1, or 0 where the path runs into no
-// archive; the children of the folder of the tree `path` that is an archive or runs into one: 1, or 0 with why given;
-// and `size` bytes of `data` saved as that file, the archive written anew beside the old one and then put in its
-// place: 1, or 0 with why given (archive_path.c)
-//
-// The bytes of the file of the tree `path` within an archive go into a movable cell of the archive module, a 0 after
-// them. The cell and the bytes' count go to `each` with `context`. `each` reads the bytes it needs through
-// movable_buf_read into a buffer of its own call. The archive gives the cell back after `each` returns, and its lock
-// is free while `each` runs. Returns 1, or 0 with why given, where the cell does not go to `each` (archive_path.c)
+// where a path of the tree runs into an archive. The archive's file goes into `file`, and the path's parts past it,
+// joined by `/`, into `inner`. Each field has the size CLI_PATH_MAX_LEN: 1, or 0 where the path runs into no archive
+// (archive_path.c)
 int cli_archive_split(const CliArchiveRootCfg *args);
+// the children of the folder of the tree `path` that is an archive or runs into one: 1, or 0 with why given
+// (archive_path.c)
 int cli_archive_list(const CliArchiveErrMsgRootCfg *args);
+// the bytes of the file of the tree `path` within an archive, in a movable cell of the archive module with a 0 after
+// them. The cell and the bytes' count go to `each` with `context`. The call `each` reads the bytes it needs through
+// movable_buf_read into a buffer of its own call. The archive gives the cell back after `each` returns, and its lock is
+// free while `each` runs. The call gives 1, or 0 with why given, where the cell does not go to `each` (archive_path.c)
 int cli_archive_each(const CliArchiveErrMsgCfg *args);
+// the `size` bytes of `data` saved as that file: 1, or 0 with why given (archive_write.c). The code writes the archive
+// anew beside the old one and then puts it in the old one's place
 int cli_archive_write(const CliArchiveSizeDataCfg *args);
 
 struct CliArchiveSizeCfg
