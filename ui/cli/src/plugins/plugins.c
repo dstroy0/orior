@@ -475,9 +475,12 @@ EMBED_INLINE void cli_languages_placed(const PluginsCtx *args)
     (void)g_platform_guard->movable_buf_release(before, g_cli_plugins_owner);
 }
 
+// the gate that one build of the languages' cell at a time holds
+static CliGate s_languages_gate = CLI_GATE_INIT;
+
 // The walk over the plugins reads the pairs and the grammars into one cell of the temporary tier, at their max. The
 // call then writes them into a movable cell of their size, in place of the cell before it
-void cli_plugins_languages_changed(void)
+static void cli_languages_built(void)
 {
     // the call reads the settings again first, and then reads the languages from them
     cli_plugins_settings_changed();
@@ -510,6 +513,13 @@ void cli_plugins_languages_changed(void)
                             .bytes = (unsigned long long)built.grammars * sizeof(CliLanguageGrammarEntry)});
     g_platform_guard->persistent_buf_release(pair, g_cli_plugins_owner);
     EMBED_CALL(cli_languages_placed, PluginsCtx, .pairs = pairs);
+}
+
+void cli_plugins_languages_changed(void)
+{
+    cli_gate_shut(&s_languages_gate);
+    cli_languages_built();
+    cli_gate_opened(&s_languages_gate);
 }
 
 int cli_plugins_grammar_of(const CliPluginsGrammarOfCfg *args)
@@ -554,20 +564,28 @@ int cli_plugins_grammar_of(const CliPluginsGrammarOfCfg *args)
     memor.cpy(&(MemoriaCfg){
         .dst = out->directive_continued, .src = entry.directive_continued, .bytes = sizeof(entry.directive_continued)});
     out->declares = entry.declares;
-    // the grammar goes to the colorer at the first ask that stores it, and the cell keeps whether it went
+    // The grammar goes to the colorer at the first ask that stores it, and the cell keeps whether it went. Asks on more
+    // than one thread take the gate, and each reads the mark again inside it. Thus only the first ask stores it
     if (args->store && (entry.stored == 0))
     {
-        char why[CLI_PATH_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        entry.stored = EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = entry.id, .key = out->key,
-                                  .err_msg = &err_msg)
-                           ? 1
-                           : -1;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = pairs,
-            .offset = CLI_LANGUAGE_GRAMMAR_AT(head.count, at) + offsetof(CliLanguageGrammarEntry, stored),
-            .src = &entry.stored,
-            .bytes = sizeof(entry.stored)});
+        static CliGate s_store_gate = CLI_GATE_INIT;
+        cli_gate_shut(&s_store_gate);
+        const unsigned long long stored_at =
+            CLI_LANGUAGE_GRAMMAR_AT(head.count, at) + offsetof(CliLanguageGrammarEntry, stored);
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = pairs, .offset = stored_at, .dst = &entry.stored, .bytes = sizeof(entry.stored)});
+        if (entry.stored == 0)
+        {
+            char why[CLI_PATH_MAX_LEN];
+            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+            entry.stored = EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = entry.id,
+                                      .key = out->key, .err_msg = &err_msg)
+                               ? 1
+                               : -1;
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                .cell = pairs, .offset = stored_at, .src = &entry.stored, .bytes = sizeof(entry.stored)});
+        }
+        cli_gate_opened(&s_store_gate);
     }
     VerbaLinea key = {out->key, sizeof(out->key), 0ULL};
     mmgr_line_put(&key, "plugin:");
@@ -596,9 +614,16 @@ void cli_plugins_languages_end(void)
 // the token of the languages' cell, the cell read from the plugins where no call read it before
 static const CarcerMovableEntry *cli_languages_token(void)
 {
+    // The first ask builds the cell. Asks on more than one thread take the gate, and each reads the word again inside
+    // it. Thus only the first ask builds it
     if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_languages) == 0u)
     {
-        cli_plugins_languages_changed();
+        cli_gate_shut(&s_languages_gate);
+        if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_languages) == 0u)
+        {
+            cli_languages_built();
+        }
+        cli_gate_opened(&s_languages_gate);
     }
     // the atomic word holds the integer of the token's address
     return (const CarcerMovableEntry *)(embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,

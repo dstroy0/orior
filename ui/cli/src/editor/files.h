@@ -15,6 +15,7 @@
 #include "embed_dispatch_layout.h"
 
 typedef struct CliFilesContextCfg CliFilesContextCfg;
+typedef struct CliFilesPasteCfg CliFilesPasteCfg;
 typedef struct CliFilesCountCfg CliFilesCountCfg;
 typedef struct CliFilesRootCfg CliFilesRootCfg;
 typedef struct CliFilesCountOutCfg CliFilesCountOutCfg;
@@ -399,9 +400,23 @@ typedef int (*CliCall)(const CliCallCfg *args);
 //
 // Then `size` bytes of `data` written at `at` of the file at the tree's `path` as it comes a part at a time. The last
 // part moves it over the file. Last, each of `from`, on this machine, copied into `into` of a tree on another machine
-// through `call`. Each returns 1, or 0 with why given (files_paste.c, files_fetch.c)
+// through `call`. Each returns 1, or 0 with why given (files_paste.c)
+int cli_files_paste(const CliFilesPasteCfg *args);
 int cli_files_free_in(const CliFilesRootErrMsgCfg *args);
 int cli_files_write_part(const CliFilesRootPathCfg *args);
+
+// A paste: the tree at `root`, the folder `into` under it, the `count` paths of `from` under it, and whether they move.
+// The pairs go into `out`, and why it failed into `err_msg`
+struct CliFilesPasteCfg
+{
+    const char *root;
+    const char *into;
+    const char *const *from;
+    unsigned int count;
+    int moving;
+    VerbaLinea *out;
+    VerbaLinea *err_msg;
+};
 
 struct CliFilesContextCfg
 {

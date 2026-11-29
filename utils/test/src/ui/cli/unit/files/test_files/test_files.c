@@ -188,6 +188,45 @@ void test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each
     TEST_ASSERT_GREATER_THAN_UINT64(64ull * sizeof(CliSearchHit), mmgr_owner_hw(g_cli_search_owner));
 }
 
+void test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    cli_unity_folder("files_paste", s_root);
+    folder_created(s_root, "into", folder);
+    folder_created(s_root, "tree/inner", folder);
+    bytes_written(s_root, "notes.txt", "a", 1ull);
+    bytes_written(s_root, "into/notes.txt", "b", 1ull);
+    bytes_written(s_root, "tree/inner/c.txt", "c", 1ull);
+    // a copy of notes.txt into a folder that holds the name takes a number
+    const char *const copied[1] = {"notes.txt"};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = s_root, .into = "into",
+                                        .from = copied, .count = 1u, .out = &out, .err_msg = &err_msg),
+                             s_error);
+    (void)mmgr_line_finish(&out);
+    CLI_TEST_ASSERT_TEXT("[{\"from\":\"notes.txt\",\"to\":\"into/notes (2).txt\"}]", s_out, out.at);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "notes.txt", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
+    // a folder moves whole, what it contains with it
+    out.at = 0ull;
+    const char *const moved[1] = {"tree"};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = s_root, .into = "into",
+                                        .from = moved, .count = 1u, .moving = 1, .out = &out, .err_msg = &err_msg),
+                             s_error);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "into/tree/inner/c.txt",
+               .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "tree", .joined = path);
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = path));
+    // a folder goes into no folder inside itself
+    out.at = 0ull;
+    const char *const into_itself[1] = {"into"};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = s_root, .into = "into/tree",
+                                 .from = into_itself, .count = 1u, .out = &out, .err_msg = &err_msg));
+}
+
 void test_a_pattern_of_code_matches_each_file_in_its_language(void)
 {
     const CliPatterns none = {0};
