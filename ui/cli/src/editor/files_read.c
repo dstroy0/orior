@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_read.c: a file read for the editor: its text where it is text, and its first bytes where it is not. Also a
 // larger text, read a window of whole lines at a time
+#include "../command_line/command_line.h"
 #include "../command_line/pool.h"
+#include "../remote/remote_views.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "archive.h"
@@ -206,8 +208,26 @@ static void files_archived_stored(const CliArchiveEachCfg *args)
     g_platform_guard->persistent_buf_release(bytes, g_cli_editor_owner);
 }
 
+// the text of a far file stored under the key of `context`
+static void files_remote_stored(void *context, const char *bytes, unsigned long long size)
+{
+    files_bytes_stored(&(CliEachBytesSizeCfg){.context = context, .bytes = bytes, .size = size});
+}
+
 unsigned int cli_files_open(const CliFilesOpenCfg *args)
 {
+    // In the remote mode the far imp sends the file's text. The first open asks for it. An open after it came stores
+    // it as the call stores the text of a file on this machine
+    if (cli_command_line_remote())
+    {
+        FilesStored far = {args->key, 0, 0};
+        const int answer = cli_remote_view_text(args->file, files_remote_stored, &far, args->err_msg);
+        if (answer != CLI_REMOTE_VIEW_CAME)
+        {
+            return (answer == CLI_REMOTE_VIEW_WAITS) ? CLI_FILES_OPEN_WAITS : CLI_FILES_OPEN_REFUSED;
+        }
+        return !far.text ? CLI_FILES_OPEN_NOT_TEXT : (far.stored ? CLI_FILES_OPEN_WHOLE : CLI_FILES_OPEN_REFUSED);
+    }
     char archive[CLI_PATH_MAX_LEN];
     char inner[CLI_PATH_MAX_LEN];
     const int archived = EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = args->root, .path = args->file,

@@ -42,6 +42,9 @@ typedef struct CliViewFullTypeCfg CliViewFullTypeCfg;
 typedef struct CliViewFullCfg CliViewFullCfg;
 typedef struct CliViewSaveCfg CliViewSaveCfg;
 
+// the head of the key that a file's text and view go under, with the file's path from the tree's top after it
+#define CLI_VIEW_KEY_HEAD "window:"
+
 // What the window sends: a key, text typed, the pointer, a scroll, the view's size, and a completion accepted. Its
 // `text` replaces the `column` units before the cursor. A place puts the cursor at the line `row` and the unit
 // `column`. A wheel turned moves the top by its rows from where it is. Then the pointer's events, and the tab's width
@@ -317,11 +320,14 @@ void cli_view_fill_set(const CliViewAtCfg *args);
 //
 // The view goes on display, and the one on display before it stays kept. Its cursor goes to `place` where it is not
 // NULL. Else it goes to the line and the column the path ends in, each a colon and digits counted from 1. A line alone
-// goes to its start. Returns the view's place, or -1 where the window refused the file, why written into `err_msg`.
+// goes to its start. Returns the view's place, or -1 where the window refused the file, why written into `err_msg`. In
+// the remote mode it returns CLI_VIEW_FILE_WAITS while the far imp sends the text, and an open again after the text came
+// opens the view.
 //
 // Then the view at `at` closed and its text let go. Last, the session: the views' paths in order, a line each, the
 // one on display first. It goes into orior's folder under a key of the tree `root`'s own. The views it names open
 // again from `entries`
+#define CLI_VIEW_FILE_WAITS (-2)
 int cli_view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns,
                        const CliPosition *place, VerbaLinea *err_msg);
 void cli_view_file_close(const CliViewAtCfg *args);

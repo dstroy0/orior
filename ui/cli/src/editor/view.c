@@ -13,7 +13,9 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../code/symbols.h"
 #include "../command_line/pool.h"
+#include "../command_line/command_line.h"
 #include "../plugins/plugins.h"
+#include "../remote/remote_views.h"
 #include "../servers/servers_internal.h"
 #include "../text/edits.h"
 #include "../text/json_tree.h"
@@ -6272,6 +6274,11 @@ int cli_view_input(const CliViewInputCfg *args)
                             .offset = (unsigned long long)view->place * sizeof(CliView),
                             .src = view,
                             .bytes = sizeof(CliView)});
+    // In the remote mode the far imp applies the same input to its own view of the file
+    if (cli_command_line_remote())
+    {
+        cli_remote_view_input(args->key, args->input);
+    }
     return reserved;
 }
 
@@ -6782,10 +6789,13 @@ int cli_view_save(const CliViewSaveCfg *args)
         mmgr_line_put(args->err_msg, args->key);
         return 0;
     }
+    // In the remote mode the far imp saves its own view of the file, and it reports a save that it refuses
     const int written =
-        view->paged ? EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg)
-                    : EMBED_CALL(cli_path_put_internal.file_put_write, CliPathPutCtx, .path = args->full,
-                                 .put = view_text_put, .context = (void *)args);
+        cli_command_line_remote()
+            ? cli_remote_view_save(args->key, args->err_msg)
+            : (view->paged ? EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg)
+                           : EMBED_CALL(cli_path_put_internal.file_put_write, CliPathPutCtx, .path = args->full,
+                                        .put = view_text_put, .context = (void *)args));
     if (written)
     {
         EMBED_CALL(cli_view_table.saved, CliViewCfg, .key = args->key);

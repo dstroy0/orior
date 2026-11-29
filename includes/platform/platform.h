@@ -564,9 +564,8 @@ typedef struct
 // the folders of the box. A kernel with no Landlock gives it a root of its own that holds only those folders, and a
 // network with no device. The seccomp filter refuses each socket of IPv4, IPv6 and packets.
 //
-// On Windows its job holds it
-// and each child in one pool. The job ends them all as it closes, and lets nothing break away. On macOS the system
-// builds no box, and the start refuses each child as a start with no box does.
+// On Windows its job holds it and each child in one pool. The job ends them all as it closes, and lets nothing break
+// away. On macOS the system builds no box, and the start refuses each child as a start with no box does.
 //
 // The return is 1, or 0 with the reason given
 int platform_program_started(const PlatformStart *start, PlatformProgram *program);

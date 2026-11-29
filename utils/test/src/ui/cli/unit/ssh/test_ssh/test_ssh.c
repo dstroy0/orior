@@ -13,6 +13,7 @@
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/remote/remote_tree.h"
+#include "ui/cli/src/remote/remote_views.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the client of the case on a far host
@@ -502,6 +503,108 @@ void test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder(void
     TEST_ASSERT_TRUE(cli_remote_tree_children("ui", tree_child_seen, &ui));
     TEST_ASSERT_TRUE(ui.folder_seen);
     TEST_ASSERT_TRUE(ui.file_seen);
+    cli_remote_mode_ended();
+}
+
+// What a shell line run on the far host wrote, into `out`, sized for `capacity`, with its exit code
+static long long far_line_run(const char *line, char *out, unsigned long long capacity)
+{
+    const char *const shell[4] = {"sh", "-c", line, NULL};
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    const PlatformStart start = {.words = shell, .err_msg = &err_msg};
+    PlatformProgram spawned;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &start, .program = &spawned,
+                                .err_msg = &err_msg));
+    (void)output_read(&spawned, out, capacity);
+    const long long code = EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned);
+    EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
+    return code;
+}
+
+// the text of a far file copied into the buffer that `context` names, with a 0 after it
+static void far_text_copied(void *context, const char *bytes, unsigned long long size)
+{
+    char *const out = context;
+    const unsigned long long kept = (size < 255ull) ? size : 255ull;
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = bytes, .bytes = kept});
+    out[kept] = '\0';
+}
+
+void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there(void)
+{
+    char user[256];
+    char host[256];
+    char imp[CLI_PATH_MAX_LEN];
+    char tree[CLI_PATH_MAX_LEN];
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ull))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
+    }
+    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    VerbaLinea line = {command, sizeof(command), 0ull};
+    mmgr_line_put(&line, imp);
+    mmgr_line_put(&line, " sessions remote-serve ");
+    mmgr_line_put(&line, tree);
+    (void)mmgr_line_finish(&line);
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
+                                        .command = command, .err_msg = &err_msg),
+                             why);
+    // a file of the far tree that the case makes, and takes away at its end
+    char shell_line[CLI_PATH_MAX_LEN + 96u];
+    VerbaLinea made = {shell_line, sizeof(shell_line), 0ull};
+    mmgr_line_put(&made, "printf 'one\\n' > ");
+    mmgr_line_put(&made, tree);
+    mmgr_line_put(&made, "/remote_views_case.txt");
+    (void)mmgr_line_finish(&made);
+    static char s_out[4096];
+    TEST_ASSERT_EQUAL_INT64(0ll, far_line_run(shell_line, s_out, sizeof(s_out)));
+    // the far file's text comes to the near end
+    char text[256];
+    text[0] = '\0';
+    int answer = CLI_REMOTE_VIEW_WAITS;
+    for (unsigned int wait = 0u; (answer == CLI_REMOTE_VIEW_WAITS) && (wait < 400u); wait += 1u)
+    {
+        err_msg.at = 0ull;
+        answer = cli_remote_view_text("remote_views_case.txt", far_text_copied, text, &err_msg);
+        if (answer == CLI_REMOTE_VIEW_WAITS)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 25u);
+        }
+    }
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(CLI_REMOTE_VIEW_CAME, answer, why);
+    TEST_ASSERT_EQUAL_STRING("one\n", text);
+    // a keystroke goes to the far view, and the save writes the far file
+    const CliViewInput typed = {.type = CLI_VIEW_TEXT, .text = "x", .length = 1ull};
+    cli_remote_view_input(CLI_VIEW_KEY_HEAD "remote_views_case.txt", &typed);
+    err_msg.at = 0ull;
+    TEST_ASSERT_TRUE(cli_remote_view_save(CLI_VIEW_KEY_HEAD "remote_views_case.txt", &err_msg));
+    VerbaLinea read = {shell_line, sizeof(shell_line), 0ull};
+    mmgr_line_put(&read, "cat ");
+    mmgr_line_put(&read, tree);
+    mmgr_line_put(&read, "/remote_views_case.txt");
+    (void)mmgr_line_finish(&read);
+    int edited = 0;
+    for (unsigned int wait = 0u; !edited && (wait < 100u); wait += 1u)
+    {
+        (void)far_line_run(shell_line, s_out, sizeof(s_out));
+        edited = cellul.eq(&(CatenaFinitaCfg){.src = s_out, .other = "xone\n", .cap = sizeof(s_out)});
+        if (!edited)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
+        }
+    }
+    TEST_ASSERT_EQUAL_STRING("xone\n", s_out);
+    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ull};
+    mmgr_line_put(&gone, "rm -f ");
+    mmgr_line_put(&gone, tree);
+    mmgr_line_put(&gone, "/remote_views_case.txt");
+    (void)mmgr_line_finish(&gone);
+    (void)far_line_run(shell_line, s_out, sizeof(s_out));
     cli_remote_mode_ended();
 }
 

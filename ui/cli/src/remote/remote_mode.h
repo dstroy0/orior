@@ -19,8 +19,10 @@ typedef struct CliRemoteModeCfg CliRemoteModeCfg;
 int cli_remote_mode_begun(const CliRemoteModeCfg *args);
 // the mode ended: its thread waited for, its programs ended, its link and its ssh closed
 void cli_remote_mode_ended(void);
-// the state of the mode's link, CLI_REMOTE_NONE where no mode runs
+// the state of the mode's link, CLI_REMOTE_NONE where no mode runs. Then the link, NULL where no mode runs. A caller
+// sends on it only while the gate of the programs holds it
 unsigned int cli_remote_mode_state(void);
+CliRemoteLink *cli_remote_mode_link(void);
 
 struct CliRemoteModeCfg
 {

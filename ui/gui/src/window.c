@@ -26,6 +26,7 @@
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/comms/comms.h"
 #include "../../cli/src/comms/link.h"
+#include "../../cli/src/remote/remote_views.h"
 #include "../../cli/src/comms/macro.h"
 #include "../../cli/src/comms/sessions.h"
 #include "../../cli/src/debug/debug_pane.h"
@@ -4958,8 +4959,16 @@ EMBED_INLINE void window_file_open(const GuiWindowCtx *args)
     GuiWindow *const window = args->window;
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (cli_view_file_open(cli_command_line_root(), args->name, window->rows, window->columns, args->place, &err_msg) <
-        0)
+    const int opened =
+        cli_view_file_open(cli_command_line_root(), args->name, window->rows, window->columns, args->place, &err_msg);
+    // The far imp sends the file's text, and the window opens the file again as the text comes
+    if (opened == CLI_VIEW_FILE_WAITS)
+    {
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = window->remote_opening, .src = args->name, .cap = sizeof(window->remote_opening)});
+        return;
+    }
+    if (opened < 0)
     {
         cli_notice_post(&(CliNoticesCfg){
             .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The file could not be opened.", .failed = 1});
@@ -6871,6 +6880,25 @@ static void window_step_called(const GuiWindowCfg *args)
     if (cli_files_explorer_changed())
     {
         cli_files_explorer_refresh();
+        window->pending = 1;
+    }
+    // In the remote mode a far file's text that came opens its view. A save that the far imp refused goes out as a
+    // failure's notice
+    if (cli_command_line_remote() && cli_remote_views_changed())
+    {
+        char opening[CLI_PATH_MAX_LEN];
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = opening, .src = window->remote_opening, .cap = sizeof(opening)});
+        window->remote_opening[0] = '\0';
+        if (opening[0] != '\0')
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = opening, .place = NULL);
+        }
+        char refused[CLI_ERR_MSG_MAX_LEN];
+        if (cli_remote_views_refused(refused))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = refused, .failed = 1});
+        }
         window->pending = 1;
     }
     // The Search pane's query runs as its rest passes, or as the watch marks what it found stale. The Git pane's graph
