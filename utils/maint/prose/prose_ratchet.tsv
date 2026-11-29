@@ -699,7 +699,7 @@ ui/cli/src/code/schema_internal.h	31
 ui/cli/src/code/shape.c	1
 ui/cli/src/code/structure.h	1
 ui/cli/src/code/symbols.c	37
-ui/cli/src/code/symbols_effect.c	70
+ui/cli/src/code/symbols_effect.c	3
 ui/cli/src/code/symbols_effect_value.c	24
 ui/cli/src/code/symbols_internal.h	2
 ui/cli/src/command_line/callback_cfg.h	1

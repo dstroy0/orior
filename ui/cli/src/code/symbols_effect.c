@@ -1,11 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_effect.c: the definition of a name in effect at a line of a branch of the tree: a walk from the branch's
-// first line to that line, each include of a file of the tree, its own or a mount's, walked where it is, and each
-// branch once, each condition read off its leaves, and
-// every define, undefine and declaration of the name met in an active region put in the walk's cells. The directives,
-// a define's parameters and the file an include names are known by the roles their grammar's tokens name; nothing here
-// reads a language's text
+// symbols_effect.c: the definition of a name in effect at a line of a branch, by a walk from the branch's first line to
+// that line. It walks each include of a file of the tree, its own or a mount's, where it is, and each branch once. It
+// reads each condition off its leaves. It puts in the walk's cells every define, undefine and declaration of the name
+// that it meets in an active region. The roles that their grammar's tokens name tell the directives, a define's
+// parameters and the file that an include names. Nothing here reads a language's text
 #include "../builds/compile_db.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -15,7 +14,7 @@
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 
-// One condition open: whether its region is active, whether one of its arms was taken, and whether the region it
+// One condition open: whether its region is active, whether the walk took one of its arms, and whether the region it
 // opens in is active
 typedef struct
 {
@@ -23,8 +22,8 @@ typedef struct
     int reserved;
     int outer;
 } CliEffectCondition;
-// One declaration the leaves of a branch a slice's walk walks name: its line, the name it declares and its type,
-// places among the walk's texts, and the name's length
+// One declaration that the leaves of a branch name, in a slice's walk. That is its line, the name it declares and its
+// type, places among the walk's texts, and the name's length
 typedef struct
 {
     unsigned int line;
@@ -32,9 +31,9 @@ typedef struct
     unsigned int length;
     unsigned int type;
 } CliEffectDeclared;
-// A branch being walked: its leaves, its conditions open and how many, the lines of the declarations of the name sought
-// in it and how many; and for a slice's walk, every declaration its leaves name, read as they are, in a cell at their
-// max, how many and the capacity, and its place among the branches read whole
+// A branch that the walk is in: its leaves, and its open conditions and how many. Also the lines of the declarations of
+// the name sought in it, and how many. For a slice's walk, each declaration of its leaves, as the code reads them, in a
+// cell at their max, how many and the capacity. Also its place among the branches read whole
 typedef struct
 {
     CliLeafRead read;
@@ -47,10 +46,11 @@ typedef struct
     unsigned int declared_capacity;
     unsigned int read_at;
 } CliEffectBranch;
-// A macro met: its name and its value's text, each a text and its length; its value's leaves, those of `read` from
-// `first` to before `end`; whether it is called with arguments, and if so its parameters' names, each a text and its
-// length, how many, and whether it takes the arguments past them; the branch it was met in, a place among the walk's
-// texts, its line, and whether it was undefined there; and its directive among what a slice's walk met
+// A macro that the walk met: its name and its value's text, each a text and its length. Also its value's leaves, those
+// of `read` from `first` to before `end`. Also whether it takes arguments like a call. If so, its parameters' names,
+// each a text and its length, how many, and whether it takes the arguments past them. Also the branch that the walk met
+// it in, a place among the walk's texts, its line, and whether it met it at an undefine. Also its directive among what
+// a slice's walk met
 typedef struct
 {
     unsigned int seen;
@@ -70,7 +70,7 @@ typedef struct
     unsigned int line;
     int undefined;
 } CliEffectMet;
-// the bytes the walk's texts are taken with, and the capacity its macros and branches walked are taken with, the same
+// the bytes of the walk's texts at the max scale
 #define CLI_EFFECT_TEXT_CAPACITY (8ULL << 20u)
 
 // A branch a slice's walk reads: the walk and the branch
@@ -127,8 +127,8 @@ typedef struct
     unsigned int first;
     unsigned int *declared_at;
 } SymbolsEffectCtx;
-// what a slice's walk met put in the walk's cell after what it met before: its place among them, or CLI_JSON_NONE
-// where the walk is no slice's, or the cells cannot meet it and the walk is refused
+// what a slice's walk met, put in the walk's cell after what it met before. Returns its place among them. Else
+// CLI_JSON_NONE where the walk is no slice's, or where the cells cannot meet it and refuse the walk
 EMBED_INLINE unsigned int cli_effect_visit(const SymbolsEffectCtx *args)
 {
     if (!args->effect->slicing)
@@ -162,8 +162,8 @@ unsigned int cli_effect_macro(const CliSymbolsNameCtx *args)
     return CLI_JSON_NONE;
 }
 
-// the leaf `leaf` of `read` put in the walk's cell of value leaves after those before it, its text put among the walk's
-// texts: 1, or 0 with the walk refused where the cells cannot meet it
+// the leaf `leaf` of `read`, put in the walk's cell of value leaves after those before it, with its text among the
+// walk's texts. Returns 1, or 0 with the walk refused where the cells cannot meet it
 EMBED_INLINE int cli_effect_value_leaf_append(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -189,8 +189,8 @@ EMBED_INLINE int cli_effect_value_leaf_append(const SymbolsEffectCtx *args)
     return 1;
 }
 
-// a macro met put after those met before, its value's leaves put in the walk's cell of value leaves but its blanks,
-// comments and the leaves that carry its line on to the next
+// a macro that the walk met, put after those it met before. Its value's leaves go in the cell of value leaves, but not
+// its blanks, comments and leaves that carry its line on to the next
 static void cli_effect_intersect(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -247,8 +247,8 @@ static void cli_effect_intersect(const SymbolsEffectCtx *args)
     effect->macros += 1u;
 }
 
-// `path` made whole into `out`, sized for CLI_PATH_MAX_LEN: each `.` left off and each `..` taking the folder before
-// it away; 0 where a `..` leaves the tree's top
+// the path `path` made whole into `out`, sized for CLI_PATH_MAX_LEN. Each `.` goes, and each `..` takes the folder
+// before it away. Returns 0 where a `..` leaves the tree's top
 EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
 {
     const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
@@ -301,9 +301,10 @@ EMBED_INLINE int cli_effect_tree_file(const SymbolsEffectCtx *args)
            (EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->out) != CLI_BRANCHES_MAX);
 }
 
-// the file of the tree an include of `named`, `length` bytes, in the branch at `path` reaches into `out`, sized for
-// CLI_PATH_MAX_LEN, each a file the tree holds, its own or a mount's: beside the branch where it is named in quotes,
-// then from the tree's top, else the first of the tree's files whose path ends with it; 1, or 0 where none does
+// the file of the tree that an include of `named`, `length` bytes, in the branch at `path` reaches, into `out`, sized
+// for CLI_PATH_MAX_LEN. Each is a file that the tree holds, its own or a mount's. The code looks beside the branch
+// where the include names it in quotes, then from the tree's top. Else it takes the first of the tree's files whose
+// path ends with it. Returns 1, or 0 where none does
 EMBED_INLINE int cli_effect_include(const SymbolsEffectCtx *args)
 {
     const char *path = args->path;
@@ -344,8 +345,9 @@ EMBED_INLINE int cli_effect_include(const SymbolsEffectCtx *args)
     return found;
 }
 
-// A branch a sifted walk reads: its bytes and how many, the byte each line starts at with a last entry one past the
-// end, how many lines, and for each line whether the read lexes it and whether it declares a name the walk sifts for
+// A branch that a sifted walk reads: its bytes and how many. Also the byte that each line starts at, with a last entry
+// one past the end. Also how many lines, and for each line whether the read lexes it and whether it declares a name
+// that the walk sifts for
 typedef struct
 {
     const char *text;
@@ -357,9 +359,9 @@ typedef struct
     unsigned char *named;
 } CliEffectSifted;
 
-// A sift's hits taken: the branch, the needle's length, whether the needle is the grammar's directive mark, the line
-// from which a name's hits are not taken, the view's lines, whose hits are always taken, and the mark that ends a
-// directive's line it carries on past and its length, 0 for none
+// A sift's hits that the code takes: the branch, the needle's length, and whether the needle is the grammar's directive
+// mark. Also the line from which the code takes no hits of a name, and the view's lines, whose hits the code always
+// takes. Also the mark at the end of a directive's line that carries it on, and its length, 0 for none
 typedef struct
 {
     CliEffectSifted *sifted;
@@ -372,8 +374,9 @@ typedef struct
     unsigned long long continued_length;
 } CliEffectSiftHit;
 
-// The declarations of a sifted read passed on: where they go and its context, the line of the branch each lexed line
-// is, how many, the walk, and the branch whose lines that declare a name the walk sifts for are marked
+// The declarations of a sifted read, passed on: where they go and its context. Also the line of the branch that each
+// lexed line is, and how many. Also the walk, and the branch whose lines that declare a name that the walk sifts for
+// get a mark
 typedef struct
 {
     CliDeclared each;
@@ -439,9 +442,9 @@ EMBED_INLINE int effect_sift_named(const EffectSiftCtx *args)
     return 0;
 }
 
-// one place the sift found its needle at: the grammar's directive mark marks its line, and each line it carries on
-// to where a line ends with the grammar's mark for that, the lex of the lines deciding by their roles which are
-// directives; and a name marks its line
+// one place where the sift found its needle. The grammar's directive mark marks its line, and each line that it carries
+// on to, where a line ends with the grammar's mark for that. The lex of the lines decides by their roles which are
+// directives. A name marks its line
 static void effect_sift_hit(const CliEachAtCfg *args)
 {
     CliEffectSiftHit *const hit = (CliEffectSiftHit *)args->context;
@@ -477,8 +480,8 @@ static void effect_sift_hit(const CliEachAtCfg *args)
     }
 }
 
-// one declaration a sifted read's lexed lines name, passed on at the branch's line it is on, and that line marked
-// where it declares a name the walk sifts for
+// one declaration that a sifted read's lexed lines name, passed on at the branch's line it is on. That line gets a mark
+// where it declares a name that the walk sifts for
 static void effect_sift_declaring(const CliDeclaredCfg *args)
 {
     const CliEffectSiftDeclaring *const declaring = (const CliEffectSiftDeclaring *)args->context;
@@ -496,9 +499,10 @@ static void effect_sift_declaring(const CliDeclaredCfg *args)
     }
 }
 
-// the lines of the branch `mask` marks lexed alone, joined in one copy, into `read`: each leaf's bytes and line those
-// of the branch it is in, each declaration passed to `each` at its line, and with `sifted->declares` set, each
-// line that declares a name the walk sifts for marked: 1, or 0 where the cells or the grammar refused them
+// the lines of the branch that `mask` marks, lexed alone and joined in one copy, into `read`. Each leaf's bytes and
+// line are those of the branch it is in, and the code passes each declaration to `each` at its line. With
+// `sifted->declares` set, each line that declares a name that the walk sifts for gets a mark. Returns 1, or 0 where the
+// cells or the grammar refused them
 EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
 {
     const CliEffectSifted *const sifted = args->sifted;
@@ -568,9 +572,9 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
     return leaved;
 }
 
-// the last line of the statement whose name the line `line` declares: the line it ends on at the depth it starts at,
-// a body after its head read to the bracket that closes it, lexed a window of lines at a time that doubles while the
-// statement runs past it, CLI_EFFECT_STATEMENT_LINES lines at max
+// the last line of the statement whose name the line `line` declares: the line it ends on at the depth it starts at. A
+// body after its head goes to the bracket that closes it. The code lexes a window of lines at a time, and the window
+// doubles while the statement runs past it, CLI_EFFECT_STATEMENT_LINES lines at max
 EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
 {
     CliEffectSifted *const sifted = args->sifted;
@@ -630,14 +634,9 @@ EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
     return end;
 }
 
-// the branch at `path`, `size` bytes of `text`, read as a sifted walk reads it into `read`: the sift finds each `#`
-// that opens a directive and each place a name the walk sifts for is whole, and only those lines are lexed, with
-// the view's lines where the branch is the one the walk starts from, a name's hits there taken only above `upto`.
-// Each line that declares a name the walk sifts for is read on to the statement's end. Every declaration the lines
-// name goes to `each` at its line: 1, or 0 where the cells or the grammar refused it
-// the branch `size` bytes of `text` indexed into `sifted`: the byte each line starts at, one past the end after the
-// last, and every line unmarked, each in a cell of its own given back with effect_sift_index_free: 1, or 0 where the
-// cells cannot meet them
+// the branch, `size` bytes of `text`, indexed into `sifted`: each line's first byte, one past the end after the last,
+// and every line without a mark. Each is in a cell of its own, which effect_sift_index_free gives back. Returns 1, or 0
+// where the cells cannot meet them
 EMBED_INLINE int effect_sift_index(const EffectSiftCtx *args)
 {
     CliEffectSifted *const sifted = args->sifted;
@@ -693,6 +692,11 @@ EMBED_INLINE void effect_sift_index_free(const EffectSiftCtx *args)
     g_platform_guard->persistent_buf_release(args->sifted->start, g_cli_code_owner);
 }
 
+// the branch at `path`, `size` bytes of `text`, read as a sifted walk reads it into `read`. The sift finds each mark of
+// the grammar that opens a directive, and each place where a name that the walk sifts for is whole. The code lexes only
+// those lines, and the view's lines where the walk starts from this branch. There it takes a name's hits only above
+// `upto`. The code reads each line that declares a name that the walk sifts for on to the statement's end. Every
+// declaration that the lines name goes to `each` at its line: 1, or 0 where the cells or the grammar refused it
 EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
 {
     CliEffect *const effect = args->effect;
@@ -706,8 +710,8 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
     const unsigned int lines = sifted.lines;
     unsigned char *const taken = sifted.taken;
     unsigned char *const declares = sifted.declares;
-    // the directives by the marks the branch's grammar names, then the view's lines where the walk starts here, then
-    // each name the walk sifts for; a grammar that names no mark has no directive sifted
+    // the directives by the marks of the branch's grammar, then the view's lines where the walk starts here, then each
+    // name that it sifts for. The sift finds no directive where the grammar names no mark
     CliLanguageGrammar grammar = {0};
     (void)cli_symbols_grammar_read(&(CliSymbolsGrammarReadCtx){.path = args->path, .grammar_out = &grammar});
     const char *const mark = grammar.directive_mark;
@@ -738,7 +742,8 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
                          .needle_length = effect->sift_length[name], .fold = 0, .found = effect_sift_hit,
                          .context = &hit);
     }
-    // the lines a name was found on lexed once to learn which declare it, each of those read to its statement's end
+    // the code lexes the lines that a name is on once, to learn which declare it, and reads each of those to its
+    // statement's end
     CliLeafRead found;
     leaved =
         leaved && EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
@@ -771,8 +776,9 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
     return leaved;
 }
 
-// the names the view's lines of the branch the walk starts from hold put among those it sifts for, each leaf its
-// grammar names a name or a type but one that declares, a string's or a comment's: the lines lexed alone and let go
+// the names that the view's lines of the branch that the walk starts from hold, put among those that the walk sifts
+// for. That is each leaf that its grammar names a name or a type, but not one that declares, and not a string's or a
+// comment's. The code lexes the lines alone and lets them go
 EMBED_INLINE void effect_sift_view_names(const EffectSiftCtx *args)
 {
     CliEffect *const effect = args->effect;
@@ -824,7 +830,7 @@ EMBED_INLINE void effect_sift_view_names(const EffectSiftCtx *args)
 
 static void cli_effect_walk(const SymbolsEffectCtx *args);
 
-// whether the branch at `path` was walked already, and where it was not, it put among those walked
+// whether the walk walked the branch at `path` already. Where it did not, the code puts it among those walked
 EMBED_INLINE int cli_effect_on_walk(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -854,8 +860,8 @@ EMBED_INLINE int cli_effect_on_walk(const SymbolsEffectCtx *args)
     return 0;
 }
 
-// the lines of the declarations of the name sought the tree holds in the branch at `path`, in the order of their lines;
-// a walk that notes the name's leaves reads them off the branch's own leaves as it reads them
+// the lines of the declarations of the name sought that the tree holds in the branch at `path`, in the order of their
+// lines. A walk that notes the name's leaves reads them off the branch's own leaves when it reads them
 EMBED_INLINE void cli_effect_find(const SymbolsEffectCtx *args)
 {
     const char *path = args->path;
@@ -900,9 +906,9 @@ EMBED_INLINE void cli_effect_find(const SymbolsEffectCtx *args)
     g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
 }
 
-// a declaration the leaves of a branch a slice's walk or a noting walk reads name, as the leaves are read: a branch's
-// own text, the editor's or one the tree has not read yet, declares what its leaves name. For a noting walk, its line
-// among those of the name sought; for a slice's walk, put after those before it
+// a declaration that the leaves of a branch name, when a slice's walk or a walk that notes reads the leaves. A branch's
+// own text, the editor's or one that the tree did not read yet, declares what its leaves name. For a walk that notes,
+// its line goes among those of the name sought. For a slice's walk, it goes after those before it
 static void cli_effect_declaring(const CliDeclaredCfg *args)
 {
     unsigned long long length = args->length;
@@ -938,8 +944,8 @@ static void cli_effect_declaring(const CliDeclaredCfg *args)
     }
 }
 
-// the leaf after the last of the directive whose role is the leaf `role`: the end of its line, and of each line after
-// while the line before it ends with a leaf its grammar names `continued`
+// the leaf after the last of the directive whose role is the leaf `role`. That is the end of its line, and of each next
+// line while the line before it ends with a leaf that its grammar names `continued`
 EMBED_INLINE unsigned int cli_effect_directive_end(const SymbolsEffectCtx *args)
 {
     unsigned int leaf = args->role;
@@ -973,8 +979,8 @@ EMBED_INLINE unsigned int cli_effect_next(const SymbolsEffectCtx *args)
     return from;
 }
 
-// the integer the leaves from `from` to before `to` give as a condition, its blanks, comments and the leaves that carry
-// its line on to the next passed over
+// the integer that the leaves from `from` to before `to` give as a condition. The code passes over its blanks, comments
+// and the leaves that carry its line on to the next
 EMBED_INLINE long long cli_effect_judged(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -1005,12 +1011,14 @@ EMBED_INLINE long long cli_effect_judged(const SymbolsEffectCtx *args)
     return value;
 }
 
-// the define or undefine whose role is the leaf `role` and whose name is the leaf `named`, its leaves running from its
-// line's first, `from`, to before `end`, met in the branch at `path`, a place among the texts, `read_at` among the
-// branches a slice's walk read whole. A name a leaf its grammar names a parameter follows unnamed is called with
-// arguments: that leaf opens its parameters and the next such closes them, each name between that its grammar names a
-// parameter is one, and a leaf named `rest` among them takes the arguments past them. Its value is the leaves after,
-// and its text the define's from the leaf after its name, white space at either end left off
+// the define or undefine whose role is the leaf `role` and whose name is the leaf `named`. Its leaves go from its
+// line's first, `from`, to before `end`. The walk met it in the branch at `path`, a place among the texts, `read_at`
+// among the branches that a slice's walk read whole
+//
+// Where the leaf right after the name is a parameter's leaf but no name, the macro takes arguments like a call. That
+// leaf opens its parameters, and the next such leaf closes them. Each leaf between them that its grammar names a
+// parameter and a name is one parameter. A leaf named `rest` among them takes the arguments past them. Its value is the
+// leaves after, and its text is the define's from the leaf after its name, without white space at either end
 EMBED_INLINE void cli_effect_define(const SymbolsEffectCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -1063,8 +1071,9 @@ EMBED_INLINE void cli_effect_define(const SymbolsEffectCtx *args)
     EMBED_CALL(cli_effect_intersect, SymbolsEffectCtx, .effect = args->effect, .met = &met);
 }
 
-// the condition the directive whose role is the leaf `role` opens put last among those of the branch, whether the name
-// it asks about, `named` of `length` bytes, is defined or its leaves to before `end` give a value that is not 0
+// the condition that the directive whose role is the leaf `role` opens, put last among those of the branch. The
+// condition asks whether the name `named`, `length` bytes, has a definition, or whether its leaves to before `end` give
+// a value that is not 0
 EMBED_INLINE void cli_effect_condition_open(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -1125,9 +1134,10 @@ EMBED_INLINE int cli_effect_condition_turn(const SymbolsEffectCtx *args)
     return 0;
 }
 
-// the include whose role is the leaf `role`, its first leaf after that `named_u32`: the file of the tree it reaches
-// walked, or for a slice's walk an include of no file of the tree met. Its file is the leaf its grammar names the
-// included, beside the branch where it names it so
+// the include whose role is the leaf `role`, with its first leaf after that at `named_u32`. The walk walks the file of
+// the tree that it reaches. Else, for a slice's walk, the walk meets it as an include of no file of the tree. Its file
+// is the leaf that its grammar names the included file. The code looks for it beside the branch where the grammar names
+// it so
 EMBED_INLINE void cli_effect_directive_include(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -1163,10 +1173,10 @@ EMBED_INLINE void cli_effect_directive_include(const SymbolsEffectCtx *args)
     (void)EMBED_CALL(cli_effect_visit, SymbolsEffectCtx, .effect = effect, .seen = &seen);
 }
 
-// the directive whose role is the leaf `role`, its leaves running from its line's first, `from`, to before `end`,
-// taken in the branch at `path`, a place among the texts: its conditions opened, turned and closed, and in an active
-// region its defines and undefines met, its includes of the tree's files walked, and for a slice's walk an include of
-// no file of the tree met
+// the directive whose role is the leaf `role`, with its leaves from its line's first, `from`, to before `end`, in the
+// branch at `path`, a place among the texts. The walk opens, turns and closes its conditions. In an active region it
+// meets its defines and undefines, and walks its includes of the tree's files. For a slice's walk, it also meets an
+// include of no file of the tree
 static void cli_effect_directive(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -1204,8 +1214,8 @@ static void cli_effect_directive(const SymbolsEffectCtx *args)
                .depth = args->depth);
 }
 
-// a branch a slice's walk read whole, its bytes and its leaves, put in the walk's cell after those read before: its
-// place among them, or CLI_JSON_NONE, the walk refused, where the cells cannot meet it
+// a branch that a slice's walk read whole, its bytes and its leaves, put in the walk's cell after those read before.
+// Returns its place among them, or CLI_JSON_NONE, with the walk refused, where the cells cannot meet it
 EMBED_INLINE unsigned int cli_effect_branch_read_append(const SymbolsEffectCtx *args)
 {
     if (args->effect->branches_read >= args->effect->branch_read_capacity)
@@ -1219,9 +1229,9 @@ EMBED_INLINE unsigned int cli_effect_branch_read_append(const SymbolsEffectCtx *
     return args->effect->branches_read - 1u;
 }
 
-// each leaf from `first` to before `end` of the branch the walk starts from that names the name sought, neither a
-// comment's nor a string's, passed on with the definition of the name in effect there as a usage knows it: the define
-// in effect, else the first declaration of it the walk met, else none
+// each leaf from `first` to before `end` of the branch that the walk starts from that names the name sought, neither a
+// comment's nor a string's. The code passes it on with the definition of the name in effect there, as a usage knows it.
+// That is the define in effect, else the first declaration of it that the walk met, else none
 EMBED_INLINE void cli_effect_noted_line(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -1262,9 +1272,9 @@ EMBED_INLINE void cli_effect_noted_line(const SymbolsEffectCtx *args)
     }
 }
 
-// the line of the branch's leaf `from` a needle of the walk names, from its first leaf to its last, put among the
-// walk's texts with where it is, the first such the walk found read as the name's first declaration. The branch's
-// bytes are `bytes`
+// the line of the branch's leaf `from` that a needle of the walk names, from its first leaf to its last. The code puts
+// it among the walk's texts with where it is. The first such line that the walk found counts as the name's first
+// declaration. The branch's bytes are `bytes`
 EMBED_INLINE void cli_effect_line_found(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -1290,8 +1300,9 @@ EMBED_INLINE void cli_effect_line_found(const SymbolsEffectCtx *args)
     effect->first_found = 1;
 }
 
-// the line of the branch's leaf `from`, which is no directive's, read: in an active region, each declaration on it met,
-// `declared_at` moved past them whatever the region, and the line among the walk's texts for each needle naming it
+// the line of the branch's leaf `from`, which is no directive's, read. In an active region, the walk meets each
+// declaration on it. Whatever the region, `declared_at` moves past them. The code puts the line among the walk's texts
+// for each needle that names it
 EMBED_INLINE void cli_effect_line_met(const SymbolsEffectCtx *args)
 {
     const CliEffectBranch *const branch = args->branch;
@@ -1319,8 +1330,8 @@ EMBED_INLINE void cli_effect_line_met(const SymbolsEffectCtx *args)
     }
 }
 
-// the leaves of the branch read in order to before line `upto`, a directive's line taken as one and every other line
-// read, each passed where its lines go first and the walk ended there where it is refused
+// the leaves of the branch, read in order to before line `upto`. A directive's line counts as one, and the code reads
+// every other line. It passes each line first to where its lines go, and the walk ends there where that refuses it
 EMBED_INLINE void cli_effect_leaves_walk(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -1375,11 +1386,13 @@ EMBED_INLINE void cli_effect_leaves_walk(const SymbolsEffectCtx *args)
     }
 }
 
-// the branch at `path` walked from its first line to before line `upto`, CLI_EFFECT_INPUT for all of it, once in
-// a walk, its includes `depth` deep; for a slice's walk, its bytes and leaves stay in the walk's cell until the walk is
-// given back, and each declaration its leaves name on a line of an active region is met; for a noting walk, each leaf
-// of the name in the branch it starts from passed on as the walk passes its line; and each line of that branch passed
-// where its lines go before the walk reads it, the walk ended there where it is refused
+// the branch at `path`, walked from its first line to before line `upto`, CLI_EFFECT_INPUT for all of it. The walk
+// takes it once, with its includes `depth` deep. For a slice's walk, its bytes and leaves stay in the walk's cell until
+// the code gives the walk back. The walk also meets each declaration that its leaves name on a line of an active region
+//
+// For a walk that notes, the code passes on each leaf of the name in the branch it starts from when it passes its line.
+// The code passes each line of that branch to where its lines go before the walk reads it. The walk ends there where
+// that refuses it
 static void cli_effect_walk(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;
@@ -1392,7 +1405,7 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     CliEffectBranch *const branch = g_platform_guard->temporary_buf_alloc(sizeof(CliEffectBranch), g_cli_code_owner);
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = effect->root, .relative = path, .joined = full);
-    // the branch the walk starts from is the editor's text where one is given, else every branch is the disk's
+    // the branch the walk starts from is the editor's text where the caller gives one, else every branch is the disk's
     const int from_disk = (effect->start_text == NULL) ||
                           !cellul.eq(&(CatenaFinitaCfg){.src = path, .other = effect->start, .cap = CLI_POOL_BYTES});
     unsigned long long size = from_disk ? 0ULL : effect->start_size;
@@ -1441,7 +1454,7 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
         EMBED_CALL(cli_effect_leaves_walk, SymbolsEffectCtx, .effect = effect, .branch = branch, .path_u32 = path_at,
                    .bytes = bytes, .upto = args->upto, .depth = args->depth);
     }
-    // a branch a slice's walk read whole stays in the walk's cell until the walk is given back
+    // a branch that a slice's walk read whole stays in the walk's cell until the code gives the walk back
     if (branch->read_at == CLI_JSON_NONE)
     {
         g_platform_guard->persistent_buf_release(branch->read.leaf, g_cli_leaves_owner);
