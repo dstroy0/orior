@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_tree.h: what the tree's sources share: its branches stored, each its declarations in a cell of its own, the
-// lock they are read and written under, and whether a walk goes
+// symbols_tree.h: what the tree's sources share. That is its stored branches, each with its declarations in a cell of
+// its own, and the lock that guards their reads and writes. Also whether a walk goes
 #ifndef SYMBOLS_TREE_H
 #define SYMBOLS_TREE_H
 #include "embed_dispatch_layout.h"
@@ -15,8 +15,8 @@ typedef struct CliSymbolsTreeCfg CliSymbolsTreeCfg;
 typedef struct CliSymbolsTreeFileCfg CliSymbolsTreeFileCfg;
 typedef struct CliSymbolsTreeAtCfg CliSymbolsTreeAtCfg;
 
-// the max branches stored; and what a branch's closest parent reads where it is at the tree's top, and where it
-// is mounted beside the tree, whose folders have no branch
+// the max stored branches. Also what a branch's closest parent reads at the tree's top. Also what it reads where it is
+// on a mount beside the tree, whose folders have no branch
 #define CLI_BRANCHES_MAX 131072u
 #define CLI_BRANCH_TOP CLI_BRANCHES_MAX
 #define CLI_BRANCH_MOUNTED (CLI_BRANCHES_MAX + 1u)
@@ -30,11 +30,13 @@ typedef struct
     unsigned int line;
 } CliDeclaration;
 
-// One branch stored, a file or the folder of one: a movable cell of its own containing its declarations, then its path,
-// then their names, reached only through the cells' guard; its bytes, its path's place in the cell, whether it is,
-// whether it is a folder, whether a walk has read what it declares, the stamp of the file as last seen, 0 until then,
-// its count of declarations, whether a listing or a walk saw it, its closest parent, and how many branches are under a
-// folder. A place left is reused, so that a branch's place is for as long as it does
+// One stored branch, a file or the folder of one. That is a movable cell of its own that holds its declarations, then
+// its path, then their names, reached only through the cells' guard. Also its bytes, its path's place in the cell,
+// whether it is, and whether it is a folder. Then whether a walk read what it declares, and the stamp of the file as
+// last seen, 0 until then. Also its count of declarations, whether a listing or a walk saw it, its closest parent, and
+// how many branches are under a folder.
+//
+// The code uses a freed place again, and a branch keeps its place for as long as it exists
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -50,35 +52,40 @@ typedef struct
     unsigned int below;
 } CliTreeBranch;
 
-// the branches stored, their records in chunks each a movable cell taken as a place in it is first used,
-// CLI_BRANCHES_MAX places at max, how many places among them were taken, the lock, and whether a walk goes
-// (symbols.c, symbols_table.c); the folder the tree reads, its top, written under the lock as a tree is opened
-// (symbols.c)
+// the folder that the tree reads, its top, written under the lock as a tree opens (symbols.c)
 extern char g_cli_tree_root[CLI_PATH_MAX_LEN];
+// how many of the CLI_BRANCHES_MAX places the branches took (symbols_table.c)
 extern unsigned int g_cli_branch_count;
+// whether a walk goes (symbols.c)
 extern int g_cli_tree_walking;
 
-// the branch at the place `file` read into `branch_out`, and `branch` written at the place `file`; a cell for a reader
-// to scan a file's cell in, sized for the largest stored, NULL where the cells cannot meet it, a file's cell read into
-// it at its site, and it given back. A reader scans its copy: a stored cell moves, and the guard is the only way to it.
-// Then a copy's path and declarations, a stored file's path copied into `path`, sized for CLI_PATH_MAX_LEN, and a
-// cell's bytes counted toward the largest stored; the place of a path's branch, CLI_BRANCHES_MAX where none is stored;
-// the branch of `path` located, joined where none is, every folder down to it joined as it goes, a cell of its path
-// alone: its place, or CLI_BRANCHES_MAX where the table or the cells cannot meet it; a branch let go, its place taken
-// out of the paths' table and its cell given back, and each folder over it left with nothing under it let go in turn;
-// the files located, how many and the bytes of their paths with their ends; and every branch let go with the table's
-// cells. Called under the lock (symbols_table.c)
+// the branch at the place `file`, read into `branch_out`. The caller holds the lock for this call and each below
+// (symbols_table.c)
 void cli_branch_read(const CliSymbolsTreeAtCfg *args);
+// `branch` written at the place `file`
 void cli_branch_write(const CliSymbolsTreeAtCfg *args);
+// a cell for a reader to scan a file's cell in, sized for the largest stored, NULL where the cells cannot meet it. A
+// reader scans its copy: a stored cell moves, and the guard is the only way to it
 char *cli_branch_copy_alloc(void);
+// a copy's path
 const char *cli_branch_copy_path(const CliSymbolsTreeBranchScratchCfg *args);
+// a copy's declarations
 const CliDeclaration *cli_branch_copy_declarations(const CliSymbolsTreeBranchScratchCfg *args);
+// a stored file's path, copied into `path`, sized for CLI_PATH_MAX_LEN
 void cli_branch_path_read(const CliSymbolsTreeBranchPathCfg *args);
+// a cell's bytes, counted toward the largest stored
 void cli_branch_cell_count(const CliSymbolsTreeCfg *args);
+// the branch of `path` found, joined where none is, with every folder down to it joined as it goes, a cell of its path
+// alone. Its place, or CLI_BRANCHES_MAX where the table or the cells cannot meet it
 unsigned int cli_branch_get(const CliSymbolsTreePathCfg *args);
+// the place of a path's branch, CLI_BRANCHES_MAX where the tree stores none
 unsigned int cli_branch_exists(const CliSymbolsTreePathCfg *args);
+// a branch let go: its place taken out of the paths' table and its cell given back. Each folder over it left with
+// nothing under it goes in turn
 void cli_branch_leave(const CliSymbolsTreeFileCfg *args);
+// the found files, how many and the bytes of their paths with their ends
 void cli_branch_files_count(const CliSymbolsTreeCountCfg *args);
+// every branch let go with the table's cells
 void cli_tree_clear(void);
 
 struct CliSymbolsTreeBranchScratchCfg

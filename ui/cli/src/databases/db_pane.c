@@ -1,17 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_pane.c: the Database pane's state, its rows and its runs. The connections the tree lists are in one movable
-// cell sized to them with the open one of each, each transaction's state and the tree retained of each, positioned in a
-// cell of the read and written once; a read again matches the open ones by name, and a connection the tree no longer
-// lists is closed. The labels are in one movable cell, positioned again as a connection opens or closes, and read out
-// of it a label at a time. A statement runs on a thread of its own into a cell sized to the max an answer takes; the
-// thread sets its end and wakes the view's thread, whose step adopts the answer into the grid, or opens the ask where
-// the run confirms first, and gives the run's cells back
+// db_pane.c: the Database pane's state, its rows and its runs. The connections that the tree lists are in one movable
+// cell sized to them. That cell holds the open one of each, each transaction's state, and the kept tree of each. The
+// code lays them out in a cell of the read and writes them once. A read again matches the open ones by name, and the
+// code closes a connection that the tree no longer lists.
+//
+// The labels are in one movable cell, laid out again as a connection opens or closes. The code reads them out of it a
+// label at a time.
+//
+// A statement runs on a thread of its own into a cell sized to the max that an answer takes. The thread sets its end
+// and wakes the view's thread. That thread's step takes the answer into the grid, or opens the ask where the run
+// confirms first. It gives the run's cells back
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
 
-// the max bytes of the connections' list; the sentences of the pane with no connection and of one not connected; the
-// open mark; and the buttons of the ask before a guarded statement
+// the max bytes of the connections' list, and the sentences of the pane with no connection and of one not connected.
+// Also the open mark, and the buttons of the ask before a guarded statement
 #define PANE_LIST (1ULL << 18u)
 #define PANE_NONE_CHOSEN "No connection"
 #define PANE_NOT_CONNECTED " is not connected: Connect reads its schema."
@@ -69,8 +73,8 @@ void cli_db_pane_labels_positioned(const CliDbPaneCtx *args)
         bytes += cellul.len(&(CatenaFinitaCfg){.src = connection.name, .cap = CLI_NAME_MAX_LEN}) +
                  cellul.len(&(CatenaFinitaCfg){.src = connection.type, .cap = 16ULL}) + sizeof(PANE_OPEN_MARK) + 4ULL;
     }
-    // the labels positioned in the temporary tier, each's place first and the texts after, then written into their
-    // movable cell whole; the cell before given back first
+    // the labels laid out in the temporary tier, each's place first and the texts after, then written into their
+    // movable cell whole. The code gives the cell before back first
     const unsigned long long starts = (unsigned long long)pane->connections * sizeof(unsigned long long);
     if (pane->labels != NULL)
     {
@@ -229,8 +233,8 @@ void cli_db_pane_read(const CliDbPaneCfg *args)
                                                .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_db_pane_owner)
                                   : CLI_JSON_NONE;
     const unsigned int count = (root != CLI_JSON_NONE) ? json.node[root].count : 0u;
-    // the connections, the open one of each, the transactions and the retained trees positioned in a cell of the read
-    // sized to the list, then written once into the connections cell
+    // the connections, the open one of each, the transactions and the kept trees, laid out in a cell of the read sized
+    // to the list. The code then writes them once into the connections cell
     const unsigned long long connection_bytes = (unsigned long long)count * sizeof(CliDbConnection);
     const unsigned long long open_bytes = (unsigned long long)count * sizeof(CliDbOpen *);
     const unsigned long long transaction_bytes = (unsigned long long)count * CLI_DB_PANE_TRANSACTION;
@@ -273,8 +277,8 @@ void cli_db_pane_read(const CliDbPaneCfg *args)
     }
     g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
     g_platform_guard->persistent_buf_release(listed, g_cli_db_pane_owner);
-    // an open connection the tree no longer lists is closed; a retained tree moves to its connection's new place, and
-    // one of a connection no longer listed is released
+    // the code closes an open connection that the tree no longer lists. A kept tree moves to its connection's new
+    // place, and the code releases one of a connection that the tree no longer lists
     CliDbConnection before;
     CliDbPaneTree retained_before;
     for (unsigned int at = 0u; at < pane->connections; at += 1u)
@@ -511,8 +515,8 @@ int cli_db_pane_run(const CliDbPaneCfg *args)
                                                                  .dst = &connection,
                                                                  .bytes = sizeof(CliDbConnection)});
     CliDbPaneRunning *const run = &pane->run;
-    // the statement and its answer are the run's thread's buffers, so they are fixed outside the pool, one set for
-    // the one run located at a time, where they punch no hole in the persistent tier
+    // the statement and its answer are the run's thread's buffers. Thus they stay fixed outside the pool, where they
+    // punch no hole in the persistent tier. One set serves the one run that exists at a time
     static char s_statement[CLI_DB_PANE_STATEMENT];
     static char s_answer[CLI_DB_PANE_ANSWER];
     if (args->size >= sizeof(s_statement))
@@ -570,8 +574,8 @@ static void pane_confirmed(const CliPromptCfg *args)
     }
 }
 
-// the run's answer, a confirm, read for the ask's sentence: the statement's first word, the connection and the count
-// of rows it reaches, or that the connection matters; the ask opened with the statement
+// the run's answer, a confirm, read for the ask's sentence. That is the statement's first word, the connection, and the
+// count of rows that it reaches, or that the connection matters. The code opens the ask with the statement
 EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -638,7 +642,8 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
     }
     (void)mmgr_line_finish(&line);
     g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
-    // the statement the ask confirms stays until it is answered, copied into a buffer of its own outside the pool
+    // the statement that the ask confirms stays until the reader answers it, copied into a buffer of its own outside
+    // the pool
     static char s_confirming[CLI_DB_PANE_STATEMENT];
     memor.cpy(&(MemoriaCfg){.dst = s_confirming, .src = run->statement, .bytes = run->size + 1ULL});
     pane->confirming = s_confirming;
@@ -682,7 +687,7 @@ int cli_db_pane_step(const CliDbPaneCfg *args)
         (void)EMBED_CALL(cli_db_grid.adopt, CliDbGridCfg, .answer = NULL, .failure = &run->failure, .open = run->open,
                          .title = name);
     }
-    // the transaction as the run left it, read on the view's thread now that the run's thread has ended
+    // the transaction as the run left it, read on the view's thread now that the run's thread ended
     CliDbOpen *open = NULL;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_db_pane_state.connections_cell,
                                                                  .offset = CLI_DB_PANE_OPEN_AT(run->connection),

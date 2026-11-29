@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// document.c: a text's lines of UTF-16 units as the page splits them, and find over them: text sought by the sift, and
-// a pattern, or text sought without case outside ASCII, by the regular expressions the colorer reads
+// document.c: a text's lines of UTF-16 units as the page splits them, and find over them. The sift finds text. The
+// regular expressions that the colorer reads find a pattern, or text without case outside ASCII
 #include "document.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"
@@ -20,8 +20,9 @@ typedef struct
     unsigned long long *start;
     unsigned int lines;
 } CliJoined;
-// A search's work state, each part in a cell sized to what it holds: the text's lines joined, the units sought, and the
-// matches found, work state for as many as the joined units hold of the units sought, CLI_FIND_MATCHES at max
+// A search's work state, each part in a cell sized to what it holds. That is the text's lines joined, and the sought
+// units. Also the found matches, with work state for as many as the joined units hold of the sought units,
+// CLI_FIND_MATCHES at max
 typedef struct
 {
     CliJoined joined;
@@ -57,8 +58,8 @@ typedef struct
 #define CLI_LONG_S 0x017fu
 #define CLI_KELVIN 0x212au
 
-// `unit` as a search without case reads it: a capital to its small character, the long s to s, the Kelvin sign to k,
-// and every other unit itself
+// `unit` as a search without case reads it. A capital goes to its small character, the long s to s, and the Kelvin sign
+// to k. Every other unit stays itself
 EMBED_INLINE unsigned short cli_unit_folded(const DocumentCtx *args)
 {
     if ((args->unit >= 0x41u) && (args->unit <= 0x5au))
@@ -249,7 +250,7 @@ EMBED_INLINE int cli_joined_get(const DocumentCtx *args)
     return 1;
 }
 
-// the cell the lines were joined in given back
+// the cell that the code joined the lines in, given back
 EMBED_INLINE void cli_joined_let_go(const DocumentCtx *args)
 {
     CliJoined *joined = args->joined;
@@ -257,7 +258,7 @@ EMBED_INLINE void cli_joined_let_go(const DocumentCtx *args)
     *joined = (CliJoined){NULL, 0ULL, NULL, 0u};
 }
 
-// a word's character as find reads one for whole words, where it is ASCII: a character, a digit, `_` or `$`: 1 or 0, or
+// a word's character as find reads one for whole words, where it is ASCII: a character, a digit, `_` or `$`. 1 or 0, or
 // -1 for a unit outside ASCII, which the regular expressions' tables read
 EMBED_INLINE int cli_word_unit(const DocumentCtx *args)
 {
@@ -284,7 +285,7 @@ EMBED_INLINE int cli_span_is_whole_word(const DocumentCtx *args)
     return !before && !after;
 }
 
-// the max matches found that are buffered until the sift's search is known to be whole
+// the max found matches that the code buffers until it knows that the sift's search is whole
 #define CLI_FIND_MATCHES (1u << 20u)
 
 // whether `character` is a character of a word as find reads one for whole words: a character, a number, `_` or `$`
@@ -336,12 +337,14 @@ EMBED_INLINE unsigned long long cli_line_characters(const DocumentCtx *args)
     return count;
 }
 
-// the matches of `needle` read as a pattern by the regular expressions the colorer reads, under the `u` flag, and `i`
-// where it runs without case, the `u` let go where the pattern reads only without it and whole words are not sought, as
-// the page's find reads one: each line matched from each character a match can start at, a match of no characters
-// passed over and one that is no whole word where whole words are sought, each passed to `each` with its line and its
-// cols in UTF-16 units, the lines searched whole until one ends with `max` found: 1, or 0 with why given where the
-// pattern does not read or the cells cannot meet it
+// the matches of `needle`, read as a pattern by the regular expressions that the colorer reads, under the `u` flag, and
+// `i` where it runs without case. The code lets the `u` go where the pattern reads only without it and the search seeks
+// no whole words, as the page's find reads one. It matches each line from each character that a match can start at. It
+// passes over a match of no characters, and one that is no whole word where the search seeks whole words. It passes
+// each to `each` with its line and its cols in UTF-16 units. It searches the lines whole until one ends with `max`
+// found.
+//
+// 1, or 0 with why given where the pattern does not read or the cells cannot meet it
 static int cli_found_pattern(const DocumentCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;
@@ -416,9 +419,9 @@ static int cli_found_pattern(const DocumentCtx *args)
     return read;
 }
 
-// the search of `size` units sought through the work state's lines joined, the lines `lines`, each match passed to
-// `each`, searched again as a pattern where whole words are sought and a unit beside a match is outside ASCII: 1, or 0
-// with why given
+// the search of `size` sought units through the work state's joined lines, the lines `lines`, with each match passed to
+// `each`. Where the search seeks whole words and a unit beside a match is outside ASCII, the code searches again as a
+// pattern. 1, or 0 with why given
 EMBED_INLINE int cli_found_each(const DocumentCtx *args);
 
 int cli_document_find_each(const CliDocumentLinesCfg *args)
@@ -434,7 +437,8 @@ int cli_document_find_each(const CliDocumentLinesCfg *args)
     }
     const unsigned long long query_size =
         cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = CLI_POOL_BYTES});
-    // a unit of the query takes a byte of it at the least, and the unit after the last is written as a pair's second
+    // a unit of the query takes a byte of it at the least. The code writes the unit after the last as a pair's
+    // second
     CliFindWorkState work_state = {
         {NULL, 0ULL, NULL, 0u},
         g_platform_guard->temporary_buf_alloc((query_size + 1ULL) * sizeof(unsigned short), g_cli_editor_owner),
@@ -490,9 +494,9 @@ int cli_document_find_each(const CliDocumentLinesCfg *args)
     return done;
 }
 
-// A search's walk over the joined units as the sift passes each offset it finds the needle at: the matches taken in
-// order, each past the one before, on a unit's boundary, a whole word where one is sought, as the page searches each
-// line whole and stops before the first line it starts with `max` found
+// A search's walk over the joined units as the sift passes each offset that it finds the needle at. The walk takes the
+// matches in order, each past the one before, on a unit's boundary, and a whole word where the search seeks one. That
+// is as the page searches each line whole, and stops before the first line that it starts with `max` found
 typedef struct
 {
     CliFindWorkState *work_state;
@@ -561,10 +565,10 @@ static void cli_found_at(const CliEachAtCfg *args)
 
 EMBED_INLINE int cli_found_each(const DocumentCtx *args)
 {
-    // a search without case folds the work state's units and the needle's first, each unit to the one the page's search
-    // folds it to, and the sift reads them as they are: the units searched as their bytes, the needle's positioned the
-    // same way, a match starting on an even byte; a text within one of the sift's windows goes by Horspool's shifts and
-    // a longer one by the sift's plan
+    // a search without case folds the work state's units and the needle's first, each unit to the one that the page's
+    // search folds it to. The sift reads them as they are: the units searched as their bytes, and the needle's laid out
+    // the same way. A match starts on an even byte. A text within one of the sift's windows goes by Horspool's shifts,
+    // and a longer one by the sift's plan
     if (!args->needle->match_case)
     {
         for (unsigned long long at = 0ULL; at < args->work_state->joined.used; at += 1ULL)
@@ -617,7 +621,7 @@ static void cli_match_write(const CliFound3Cfg *args)
 
 int cli_document_find_in(const CliDocumentLinesOutCfg *args)
 {
-    // the matches written into `out` as they come, taken back out where the search is refused
+    // the matches written into `out` as they come, taken back out where the cells refuse the search
     const unsigned long long start = args->out->at;
     mmgr_line_ch(args->out, '[');
     CliMatchesOut matches = {args->out, 0ULL};
