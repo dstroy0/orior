@@ -20,6 +20,8 @@
 #include "../period_detector.h"
 #include "../reversi_record.h"
 #include "../subtraction_record.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 /** @brief The widths that the two-heap grids are laid out at. */
@@ -136,7 +138,10 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     VerbaLinea *const line = &results.line;
     // the games are a small whole number
-    const unsigned int games = (argc > 1) ? (unsigned int)strtoul(argv[1], NULL, 10) : 120u;
+    const unsigned int games = (argc > 1)
+                                   ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                             .src = argv[1], .end = NULL, .base = 10)
+                                   : 120u;
     sim_check(&results, (games >= 1u) && (games <= 4096u), "the games are from 1 to 4096");
     if (results.failures != 0ULL)
     {
@@ -212,7 +217,15 @@ int program_main(int argc, char **argv)
          twister_shuffle_each(&results, &scatter, lengths, REVERSI_SQUARES, orders);
     twister_close(&scatter);
     char text[200];
-    snprintf(text, sizeof(text), "Reversi, %u final positions concatenated, true width %u\n", games, REVERSI_SIDE);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+        mmgr_line_put(&buffer_line, "Reversi, ");
+        mmgr_line_decimal(&buffer_line, games, 1u);
+        mmgr_line_put(&buffer_line, " final positions concatenated, true width ");
+        mmgr_line_decimal(&buffer_line, REVERSI_SIDE, 1u);
+        mmgr_line_put(&buffer_line, "\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     mmgr_line_put(line, text);
     static const char *const PLAYER_NAMES[2] = {"random", "corner"};
     static const char *const READING_NAMES[3] = {"row major", "column major", "scattered null"};
@@ -257,11 +270,21 @@ int program_main(int argc, char **argv)
             ok = width_send(&results, &detector, values, at) && width_read(&results, &detector, 1ULL, at, 24u, &found);
             char period_text[16];
             char margin_text[32];
-            snprintf(period_text, sizeof(period_text), "%u", found.period);
-            snprintf(margin_text, sizeof(margin_text), "none");
+            {
+                VerbaLinea buffer_line = mmgr_line_over(period_text, sizeof(period_text));
+                mmgr_line_decimal(&buffer_line, found.period, 1u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
+            {
+                VerbaLinea buffer_line = mmgr_line_over(margin_text, sizeof(margin_text));
+                mmgr_line_put(&buffer_line, "none");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             if (found.period == 0u)
             {
-                snprintf(period_text, sizeof(period_text), "None");
+                VerbaLinea buffer_line = mmgr_line_over(period_text, sizeof(period_text));
+                mmgr_line_put(&buffer_line, "None");
+                (void)mmgr_line_finish(&buffer_line);
             }
             else
             {
@@ -269,11 +292,28 @@ int program_main(int argc, char **argv)
                 const int clear = game_round(&found.margin, 64u, 4u, &scaled);
                 sim_check(&results, clear, "every printed margin rounds alike at both ends of its interval");
                 // the margin lies between -2 and 2: its digits fit the text
-                snprintf(margin_text, sizeof(margin_text), "%s%lld.%04lld", (scaled < 0) ? "-" : "",
-                         ((scaled < 0) ? -scaled : scaled) / 10000LL, ((scaled < 0) ? -scaled : scaled) % 10000LL);
+                // the size of the margin in ten-thousandths, which is not negative, re-signs exactly
+                const unsigned long long size = (unsigned long long)((scaled < 0) ? -scaled : scaled);
+                VerbaLinea margin_line = mmgr_line_over(margin_text, sizeof(margin_text));
+                mmgr_line_put(&margin_line, (scaled < 0) ? "-" : "");
+                mmgr_line_decimal(&margin_line, size / 10000ULL, 1u);
+                mmgr_line_ch(&margin_line, '.');
+                mmgr_line_decimal(&margin_line, size % 10000ULL, 4u);
+                (void)mmgr_line_finish(&margin_line);
             }
-            snprintf(text, sizeof(text), "  %-7s %-16s period %-5s margin %s\n", PLAYER_NAMES[player],
-                     READING_NAMES[reading], period_text, margin_text);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                mmgr_line_put(&buffer_line, "  ");
+                mmgr_line_put_columns(&buffer_line, PLAYER_NAMES[player], 7u);
+                mmgr_line_put(&buffer_line, " ");
+                mmgr_line_put_columns(&buffer_line, READING_NAMES[reading], 16u);
+                mmgr_line_put(&buffer_line, " period ");
+                mmgr_line_put_columns(&buffer_line, period_text, 5u);
+                mmgr_line_put(&buffer_line, " margin ");
+                mmgr_line_put(&buffer_line, margin_text);
+                mmgr_line_put(&buffer_line, "\n");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             mmgr_line_put(line, text);
         }
     }
@@ -402,11 +442,35 @@ int program_main(int argc, char **argv)
                 }
             }
             shown[best] = 1u;
-            snprintf(text, sizeof(text), "  %-46s %3lld of %lld\n", WIDTH_LABEL_TEXT[best], tally[best], counted);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                mmgr_line_put(&buffer_line, "  ");
+                mmgr_line_put_columns(&buffer_line, WIDTH_LABEL_TEXT[best], 46u);
+                mmgr_line_put(&buffer_line, " ");
+                {
+                    char linea_piece[24u];
+                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                    const embed_i64 linea_value = (embed_i64)(tally[best]);
+                    mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                    (void)mmgr_line_finish(&linea_piece_line);
+                    mmgr_line_put_right(&buffer_line, linea_piece, 3u);
+                }
+                mmgr_line_put(&buffer_line, " of ");
+                mmgr_line_decimal_signed(&buffer_line, counted);
+                mmgr_line_put(&buffer_line, "\n");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             mmgr_line_put(line, text);
         }
-        snprintf(text, sizeof(text), "  the same grids shuffled return the width on %u of %u, the chance rate\n", hits,
-                 WIDTH_SHUFFLED_GAMES * WIDTH_COUNT);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, "  the same grids shuffled return the width on ");
+            mmgr_line_decimal(&buffer_line, hits, 1u);
+            mmgr_line_put(&buffer_line, " of ");
+            mmgr_line_decimal(&buffer_line, WIDTH_SHUFFLED_GAMES * WIDTH_COUNT, 1u);
+            mmgr_line_put(&buffer_line, ", the chance rate\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
     }
     sim_check(&results, ok, "both halves were computed and read");

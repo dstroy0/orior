@@ -12,7 +12,7 @@
 #include "kqr.h"
 
 #include "../../parsers/who.h"
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

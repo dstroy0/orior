@@ -90,13 +90,15 @@ int program_main(int argc, char **argv)
 {
     if (argc != 2)
     {
-        fputs("  usage: obsignatio_test <test_vectors.json>\n", stderr);
+        platform_terminal_write(1, "  usage: obsignatio_test <test_vectors.json>\n",
+                                sizeof("  usage: obsignatio_test <test_vectors.json>\n") - 1ULL);
         return 2;
     }
     TestVectors vectors;
     if (test_vectors_load(argv[1], &vectors) == 0)
     {
-        fputs("  the test vectors could not be read\n", stderr);
+        platform_terminal_write(1, "  the test vectors could not be read\n",
+                                sizeof("  the test vectors could not be read\n") - 1ULL);
         return 2;
     }
     unsigned char *const pattern =
@@ -115,7 +117,8 @@ int program_main(int argc, char **argv)
 #endif
     if (ready == 0)
     {
-        fputs("  the test could not place its pattern\n", stderr);
+        platform_terminal_write(1, "  the test could not place its pattern\n",
+                                sizeof("  the test could not place its pattern\n") - 1ULL);
         return 2;
     }
     for (unsigned long long byte = 0ull; byte <= vectors.longest; byte += 1ull)
@@ -134,7 +137,8 @@ int program_main(int argc, char **argv)
                                               NULL, OBSIGNATIO_MODE_CONTEXT, context_key, OBSIGNATIO_KEY_BYTES) == 0L);
     if (placed == 0)
     {
-        fputs("  the test could not place its pattern or context key\n", stderr);
+        platform_terminal_write(1, "  the test could not place its pattern or context key\n",
+                                sizeof("  the test could not place its pattern or context key\n") - 1ULL);
         return 2;
     }
 #if defined(__CUDACC__)

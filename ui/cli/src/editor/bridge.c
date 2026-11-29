@@ -3,6 +3,7 @@
 // bridge.c: Lstar.klq, the .klm maps and the rulesets read line by line into the bridge
 #include "bridge.h"
 #include "../command_line/callback_cfg.h"
+#include "embed_types.h"
 
 #include "../command_line/pool.h"
 #include "../text/text.h"
@@ -555,7 +556,7 @@ EMBED_INLINE int cli_is_type(const BridgeCtx *args)
     for (unsigned long long at = 0ULL; at < args->length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)args->word_text[at]})) ||
+        if (!((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->word_text[at]})) ||
               (args->word_text[at] == '_')))
         {
             return 0;
@@ -575,8 +576,8 @@ EMBED_INLINE int cli_is_name(const BridgeCtx *args)
     {
         const char character = args->word_text[at];
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)character}) ||
-              (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character})) || (character == '_') ||
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)character}) ||
+              (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character})) || (character == '_') ||
               (character == '.')))
         {
             return 0;

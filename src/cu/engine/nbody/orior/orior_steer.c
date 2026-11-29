@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_steer.c: the census and the steering probe order
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "orior_internal.h"
 
 /* ---- the steering, folded in ---- */
 
-void orior_field_census(const uint8_t *corpus, size_t corpus_len, OriorFieldCensus *census)
+void orior_field_census(const embed_u8 *corpus, size_t corpus_len, OriorFieldCensus *census)
 {
     if (census == NULL)
     {
@@ -23,7 +24,7 @@ void orior_field_census(const uint8_t *corpus, size_t corpus_len, OriorFieldCens
     {
         census->occurrences[corpus[at]] += 1u;
     }
-    census->total = (uint64_t)corpus_len;
+    census->total = (embed_u64)corpus_len;
 
     for (unsigned int symbol = 0u; symbol < ORIOR_STEER_SYMBOLS; symbol += 1u)
     {
@@ -34,7 +35,7 @@ void orior_field_census(const uint8_t *corpus, size_t corpus_len, OriorFieldCens
     }
 }
 
-uint64_t orior_steer_magnitude(const OriorFieldCensus *census, uint8_t symbol)
+embed_u64 orior_steer_magnitude(const OriorFieldCensus *census, embed_u8 symbol)
 {
     if (census == NULL)
     {
@@ -43,7 +44,7 @@ uint64_t orior_steer_magnitude(const OriorFieldCensus *census, uint8_t symbol)
     return census->total - census->occurrences[symbol];
 }
 
-void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const uint8_t *needle,
+void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const embed_u8 *needle,
                              size_t needle_len)
 {
     if ((offsets == NULL) || (census == NULL) || (needle == NULL) || (count == 0u) || (needle_len == 0u) ||
@@ -63,13 +64,13 @@ void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCens
         {
             continue;
         }
-        const uint64_t moving = orior_steer_magnitude(census, needle[moving_offset]);
+        const embed_u64 moving = orior_steer_magnitude(census, needle[moving_offset]);
 
         size_t at = placed;
         while (at > 0u)
         {
             const size_t settled_offset = offsets[at - 1u];
-            const uint64_t settled =
+            const embed_u64 settled =
                 (settled_offset < needle_len) ? orior_steer_magnitude(census, needle[settled_offset]) : 0u;
             if (settled > moving)
             {
@@ -98,15 +99,15 @@ void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCens
  * @note limb[1] exists because the assert at the top of this file limits the engine to 8 limbs or
  *       more.
  */
-static void steer_exact_from_u64(OriorExactInteger *value, uint64_t from)
+static void steer_exact_from_u64(OriorExactInteger *value, embed_u64 from)
 {
     orior_exact_zero(value);
     if (from == 0u)
     {
         return;
     }
-    value->limb[0] = (uint32_t)(from & 0xFFFFFFFFu);
-    value->limb[1] = (uint32_t)(from >> 32);
+    value->limb[0] = (embed_u32)(from & 0xFFFFFFFFu);
+    value->limb[1] = (embed_u32)(from >> 32);
     value->sign = 1;
 }
 
@@ -165,7 +166,7 @@ int orior_steer_prefers_free(const OriorFieldCensus *census)
     {
         return 0;
     }
-    steer_exact_from_u64(&term, (uint64_t)census->distinct);
+    steer_exact_from_u64(&term, (embed_u64)census->distinct);
     if (orior_exact_multiply(&right, &term, &right) != ORIOR_EXACT_OK)
     {
         return 0;
@@ -200,8 +201,8 @@ int orior_steer_prefers_free(const OriorFieldCensus *census)
  *                   A consistent sample ranks them consistently, with no read of them all.
  * @return           Count of survivors, in the sampled population.
  */
-size_t steer_truthy_after(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                          const uint8_t *alive, size_t offset, size_t stride, const OriorField *any)
+size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                          const embed_u8 *alive, size_t offset, size_t stride, const OriorField *any)
 {
     // ANY SYMBOL TYPE TAKES THE SCALAR LOOP AND CANNOT TAKE A WIDE ONE. A vector scan compares
     // bytes against a broadcast byte, which is a statement about the representation. The oracle is
@@ -227,7 +228,7 @@ size_t steer_truthy_after(const uint8_t *corpus, size_t corpus_len, const uint8_
     }
 
     const size_t alignments = (corpus_len - needle_len) + 1u;
-    const uint8_t wanted = needle[offset];
+    const embed_u8 wanted = needle[offset];
 
     // THE WIDEST ENGINE THAT THIS MACHINE CARRIES, QUERIED ONCE. The scan is where a planner spends
     // its time. An engine graded against the portable one but never called is a measurement, not a
@@ -279,7 +280,7 @@ size_t steer_truthy_after(const uint8_t *corpus, size_t corpus_len, const uint8_
  *       population. A mix of a full count with a sampled one would make every probe look as if it
  *       pruned.
  */
-size_t steer_truthy_total(const uint8_t *alive, size_t alignments, size_t stride)
+size_t steer_truthy_total(const embed_u8 *alive, size_t alignments, size_t stride)
 {
     size_t located = 0u;
 
@@ -300,8 +301,8 @@ size_t steer_truthy_total(const uint8_t *alive, size_t alignments, size_t stride
  *       approximate, because it only picks between nulls. The survivor set cannot, because the next
  *       level ranks against it, and an approximate survivor set would compound.
  */
-void steer_make_falsy(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                      uint8_t *alive, size_t offset, const OriorField *any)
+void steer_make_falsy(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                      embed_u8 *alive, size_t offset, const OriorField *any)
 {
     if (any != NULL)
     {
@@ -320,7 +321,7 @@ void steer_make_falsy(const uint8_t *corpus, size_t corpus_len, const uint8_t *n
     }
 
     const size_t alignments = (corpus_len - needle_len) + 1u;
-    const uint8_t wanted = needle[offset];
+    const embed_u8 wanted = needle[offset];
 
     for (size_t at = 0u; at < alignments; at += 1u)
     {

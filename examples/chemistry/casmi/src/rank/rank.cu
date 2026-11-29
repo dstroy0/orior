@@ -22,18 +22,17 @@
 // after the train file, ranks its molecules against every spectrum of the train file and writes their lists' SMILES
 
 #include "../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "rank.h"
 #include "rank_internal.h"
 
-#include "../../../../../src/cu/engine/engine.h"
 #include "../../../../../includes/formats/cfg_json/cfg_json.h"
+#include "../../../../../src/cu/engine/engine.h"
 #include "../mass/mass.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define RANK_LIST_MAX 25u
 #define RANK_MODES 2u
@@ -66,7 +65,6 @@
 #define RANK_UNIT_EXPONENT 1075u
 #define RANK_EXPONENT_BITS 12u
 #define RANK_SIGN_BIT 63u
-
 
 typedef struct
 {
@@ -154,7 +152,7 @@ static int rank_hex_read(const char *text, OriorExactInteger *value)
     for (size_t digit = 0u; digit < digits; digit += 1u)
     {
         // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-        const uint8_t digit_char = (uint8_t)at[digits - 1u - digit];
+        const embed_u8 digit_char = (embed_u8)at[digits - 1u - digit];
         const int nibble = !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = digit_char) ? -1
                            : EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = digit_char)
                                ? (int)(digit_char - '0')
@@ -174,7 +172,8 @@ static int rank_hex_read(const char *text, OriorExactInteger *value)
     return 1;
 }
 
-static int rank_cfg_string(const char *text, const CfgJsonToken *tokens, unsigned int block, const char *name, char *out)
+static int rank_cfg_string(const char *text, const CfgJsonToken *tokens, unsigned int block, const char *name,
+                           char *out)
 {
     const unsigned int value = (block != 0u) ? cfg_json_member(text, tokens, block, name) : 0u;
     return (value != 0u) && cfg_json_string(text, &tokens[value], out, RANK_PATH_BYTES);
@@ -269,7 +268,6 @@ static unsigned int rank_denominator_steps(ExactRecordProgram *program, unsigned
         two_bits);
 }
 
-
 // The envelope's two signs for the ratio e / n, n > 0, the envelope's fields read from member `member`:
 // c_high = COMPARE(2 e N_high, 2 D_high n + 1) and c_low = COMPARE(2 e N_low, 2 D_low n - 1). Neither side of either is
 // ever equal to the other. Each sign is -1 or +1, and e / n is inside [D_low / N_low, D_high / N_high] exactly where
@@ -283,16 +281,14 @@ static void rank_envelope_steps(ExactRecordProgram *program, const unsigned int 
     const unsigned int high_mass = exact_record_read(program, fields[RANK_HIGH_N], member);
     const unsigned int one = exact_record_constant(program, 1ull);
     const unsigned int two = exact_record_constant(program, 2ull);
-    *high = rank_compare(program, exact_record_product(program, two, exact_record_product(program, error, high_mass)),
-                         exact_record_sum(program,
-                                          exact_record_product(program, two,
-                                                               exact_record_product(program, high_error, reference)),
-                                          one));
-    *low = rank_compare(program, exact_record_product(program, two, exact_record_product(program, error, low_mass)),
-                        exact_record_difference(program,
-                                                exact_record_product(program, two,
-                                                                     exact_record_product(program, low_error, reference)),
-                                                one));
+    *high = rank_compare(
+        program, exact_record_product(program, two, exact_record_product(program, error, high_mass)),
+        exact_record_sum(
+            program, exact_record_product(program, two, exact_record_product(program, high_error, reference)), one));
+    *low = rank_compare(
+        program, exact_record_product(program, two, exact_record_product(program, error, low_mass)),
+        exact_record_difference(
+            program, exact_record_product(program, two, exact_record_product(program, low_error, reference)), one));
 }
 
 // the envelope's fields, their offsets and widths in its record
@@ -567,17 +563,17 @@ static int rank_value_order_position(SimResults *results, RankField value, unsig
 }
 
 // the ratio order program: COMPARE(n_a d_b, n_b d_a), the pair (n, d) read from two records
-static int rank_ratio_order_position(SimResults *results, RankField numerator, RankField denominator, unsigned int limbs,
-                                RankMachine *machine)
+static int rank_ratio_order_position(SimResults *results, RankField numerator, RankField denominator,
+                                     unsigned int limbs, RankMachine *machine)
 {
     ExactRecordProgram program;
     exact_record_open(&program);
     const unsigned int top = exact_record_member_field(&program, numerator.bits, numerator.offset);
     const unsigned int bottom = exact_record_member_field(&program, denominator.bits, denominator.offset);
-    const unsigned int left = exact_record_product(&program, exact_record_read(&program, top, 0u),
-                                                   exact_record_read(&program, bottom, 1u));
-    const unsigned int right = exact_record_product(&program, exact_record_read(&program, top, 1u),
-                                                    exact_record_read(&program, bottom, 0u));
+    const unsigned int left =
+        exact_record_product(&program, exact_record_read(&program, top, 0u), exact_record_read(&program, bottom, 1u));
+    const unsigned int right =
+        exact_record_product(&program, exact_record_read(&program, top, 1u), exact_record_read(&program, bottom, 0u));
     unsigned int sign = rank_compare(&program, left, right);
     const unsigned int member_limbs[ENGINE_RECORD_MEMBERS_MAX] = {limbs, limbs, 0u};
     const int ok = rank_machine_load(results, "score order", &program, &sign, 1u, 2u, member_limbs, machine);
@@ -620,17 +616,19 @@ int rank_run(SimResults *results, int count, char **arguments)
                                     .other = "test", .ci = EMBED_FALSE));
     if (!validate && !test)
     {
-        mmgr_line_put(&results->line, "  --rank TRAIN.parquet CFG validate, or --rank TRAIN.parquet CFG test TEST.parquet");
+        mmgr_line_put(&results->line,
+                      "  --rank TRAIN.parquet CFG validate, or --rank TRAIN.parquet CFG test TEST.parquet");
         rank_line_end(results);
         return 0;
     }
     // the cfg: the envelope and the query library
-    FILE *const cfg_file = fopen(cfg_path, "rb");
+    PlatformFile *const cfg_file = platform_file_open(cfg_path, "rb");
     static char cfg_text[1u << 16u];
-    const size_t cfg_length = (cfg_file != NULL) ? fread(cfg_text, 1u, sizeof(cfg_text) - 1u, cfg_file) : 0u;
+    const size_t cfg_length =
+        (cfg_file != NULL) ? platform_file_read_items(cfg_text, 1u, sizeof(cfg_text) - 1u, cfg_file) : 0u;
     if (cfg_file != NULL)
     {
-        fclose(cfg_file);
+        platform_file_close(cfg_file);
     }
     static CfgJsonToken tokens[RANK_TOKENS_MAX];
     CfgJsonParse parse;
@@ -669,7 +667,7 @@ int rank_run(SimResults *results, int count, char **arguments)
     if (!ok)
     {
         mmgr_line_put(&results->line,
-                       "  the cfg lacks validate.query_library, output.submission or an envelope with a positive N");
+                      "  the cfg lacks validate.query_library, output.submission or an envelope with a positive N");
         rank_line_end(results);
         return 0;
     }
@@ -1129,17 +1127,18 @@ int rank_run(SimResults *results, int count, char **arguments)
             at += adduct_bits + 1u;
             const unsigned int mass_field = exact_record_member_field(&program, mass_bits + 1u, at);
             at += mass_bits + 1u;
-            const unsigned int coefficient =
-                exact_record_sum(&program,
-                                 exact_record_product(&program, molecules, exact_record_read(&program, formula_field, 0u)),
-                                 exact_record_read(&program, adduct_field, 0u));
-            sum = exact_record_sum(&program, sum,
-                                   exact_record_product(&program, coefficient, exact_record_read(&program, mass_field, 0u)));
+            const unsigned int coefficient = exact_record_sum(
+                &program, exact_record_product(&program, molecules, exact_record_read(&program, formula_field, 0u)),
+                exact_record_read(&program, adduct_field, 0u));
+            sum = exact_record_sum(
+                &program, sum,
+                exact_record_product(&program, coefficient, exact_record_read(&program, mass_field, 0u)));
         }
         const unsigned int charge = exact_record_read(&program, charge_field, 0u);
         unsigned int outputs[3];
         outputs[0] = exact_record_difference(
-            &program, exact_record_product(&program, sum, exact_record_constant(&program, CASMI_TENTHS_PER_FEMTODALTON)),
+            &program,
+            exact_record_product(&program, sum, exact_record_constant(&program, CASMI_TENTHS_PER_FEMTODALTON)),
             exact_record_product(&program, charge, exact_record_constant(&program, CASMI_ELECTRON_MASS_2022)));
         outputs[1] = exact_record_absolute(&program, charge);
         outputs[2] = sum;
@@ -1174,13 +1173,12 @@ int rank_run(SimResults *results, int count, char **arguments)
         const unsigned int mass = exact_record_read(&program, mass_field, 1u);
         const unsigned int charge = exact_record_read(&program, charge_field, 1u);
         // D = n |z| 10^16 - I d, N = I d
-        const unsigned int measured =
-            exact_record_product(&program, exact_record_product(&program, numerator, charge),
-                                 exact_record_constant(&program, RANK_PER_DALTON));
+        const unsigned int measured = exact_record_product(&program, exact_record_product(&program, numerator, charge),
+                                                           exact_record_constant(&program, RANK_PER_DALTON));
         const unsigned int exact = exact_record_product(&program, mass, denominator);
         unsigned int outputs[2];
-        rank_envelope_steps(&program, fields, 2u, exact_record_difference(&program, measured, exact), exact, &outputs[0],
-                            &outputs[1]);
+        rank_envelope_steps(&program, fields, 2u, exact_record_difference(&program, measured, exact), exact,
+                            &outputs[0], &outputs[1]);
         const unsigned int limbs[ENGINE_RECORD_MEMBERS_MAX] = {precursor_limbs, ion.layout.out_limbs,
                                                                envelope_layout.limbs};
         ok = rank_machine_load(results, "window", &program, outputs, 2u, 3u, limbs, &window);
@@ -1409,7 +1407,8 @@ int rank_run(SimResults *results, int count, char **arguments)
             exact_record_member_field(&program, RANK_EXPONENT_BITS, peak_layout.exponent_offset);
         const unsigned int intensity_field =
             exact_record_member_field(&program, RANK_MANTISSA_FIELD_BITS, peak_layout.intensity_offset);
-        const unsigned int shift_field = exact_record_member_field(&program, peak_layout.shift_bits, peak_layout.shift_offset);
+        const unsigned int shift_field =
+            exact_record_member_field(&program, peak_layout.shift_bits, peak_layout.shift_offset);
         unsigned int fields[RANK_ENVELOPE_FIELDS];
         rank_envelope_fields(&program, &envelope_layout, fields);
         const unsigned int query_n = exact_record_read_unsigned(&program, numerator_field, 0u);
@@ -1436,7 +1435,8 @@ int rank_run(SimResults *results, int count, char **arguments)
         outputs[0] = exact_record_product(
             &program, inside,
             exact_record_product(&program,
-                                 exact_record_product(&program, exact_record_read_unsigned(&program, intensity_field, 0u),
+                                 exact_record_product(&program,
+                                                      exact_record_read_unsigned(&program, intensity_field, 0u),
                                                       exact_record_read_unsigned(&program, intensity_field, 1u)),
                                  exact_record_two_to(&program, shifts, peak_layout.shift_bits + 1u)));
         outputs[1] = exact_record_above(&program, outputs[0], exact_record_constant(&program, 0ull));
@@ -1684,7 +1684,8 @@ int rank_run(SimResults *results, int count, char **arguments)
     for (unsigned long long group = 0ull; group < peak_group_count; group += 1ull)
     {
         peak_first[group] = matched_group_first[group];
-        const unsigned long long past = ((group + 1ull) < peak_group_count) ? matched_group_first[group + 1ull] : matched_count;
+        const unsigned long long past =
+            ((group + 1ull) < peak_group_count) ? matched_group_first[group + 1ull] : matched_count;
         peak_count[group] = past - peak_first[group];
     }
     for (unsigned long long record = 0ull; record < matched_count; record += 1ull)
@@ -1765,7 +1766,8 @@ int rank_run(SimResults *results, int count, char **arguments)
         // I = m 2^s on the row's least power of two, as the match reads it
         const unsigned int intensity_field =
             exact_record_member_field(&program, RANK_MANTISSA_FIELD_BITS, peak_layout.intensity_offset);
-        const unsigned int shift_field = exact_record_member_field(&program, peak_layout.shift_bits, peak_layout.shift_offset);
+        const unsigned int shift_field =
+            exact_record_member_field(&program, peak_layout.shift_bits, peak_layout.shift_offset);
         const unsigned int intensity =
             exact_record_product(&program, exact_record_read_unsigned(&program, intensity_field, 0u),
                                  exact_record_two_to(&program, exact_record_read_unsigned(&program, shift_field, 0u),
@@ -1826,7 +1828,8 @@ int rank_run(SimResults *results, int count, char **arguments)
     {
         ExactRecordProgram program;
         exact_record_open(&program);
-        const unsigned int matched_field = exact_record_member_field(&program, weight_sum_field.bits, weight_sum_field.offset);
+        const unsigned int matched_field =
+            exact_record_member_field(&program, weight_sum_field.bits, weight_sum_field.offset);
         const unsigned int norm_field = exact_record_member_field(&program, norm_sum_field.bits, norm_sum_field.offset);
         const unsigned int m = exact_record_read(&program, matched_field, 0u);
         unsigned int outputs[2];
@@ -1890,7 +1893,8 @@ int rank_run(SimResults *results, int count, char **arguments)
     {
         molecule_group_first[molecule] = structure_groups_used;
         const unsigned long long base = structure_groups_used;
-        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull]; at += 1ull)
+        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull];
+             at += 1ull)
         {
             const unsigned int formula_entry = molecule_query[at];
             for (unsigned long long pair = query_pair_first[formula_entry];
@@ -1918,7 +1922,8 @@ int rank_run(SimResults *results, int count, char **arguments)
         {
             group_count_list[group] = 0u;
         }
-        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull]; at += 1ull)
+        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull];
+             at += 1ull)
         {
             const unsigned int formula_entry = molecule_query[at];
             for (unsigned long long pair = query_pair_first[formula_entry];
@@ -2021,7 +2026,7 @@ int rank_run(SimResults *results, int count, char **arguments)
     // each molecule's list: the chosen structures, then its unscored candidates in structure order, to 25. In validate
     // the answer's place in it. In test the list's SMILES, each structure's from its first reference spectrum that
     // contains one, written as the molecule's line of the submission
-    FILE *submission = NULL;
+    PlatformFile *submission = NULL;
     const unsigned long long molecule_names = set.strings[RANK_MOLECULE].count;
     unsigned int *const structure_smiles = (unsigned int *)rank_cell(structures + 1ull, sizeof(unsigned int), 1);
     unsigned char *const molecule_written = (unsigned char *)rank_cell(molecule_names + 1ull, 1u, 1);
@@ -2045,7 +2050,8 @@ int rank_run(SimResults *results, int count, char **arguments)
                 structure_smiles[structure] = set.text[RANK_SMILES][spectrum];
             }
         }
-        submission = (engine_directories_make(submission_path, 0) != 0) ? fopen(submission_path, "wb") : NULL;
+        submission =
+            (engine_directories_make(submission_path, 0) != 0) ? platform_file_open(submission_path, "wb") : NULL;
         if (submission == NULL)
         {
             mmgr_line_put(&results->line, "  the submission did not open: ");
@@ -2053,7 +2059,9 @@ int rank_run(SimResults *results, int count, char **arguments)
             rank_line_end(results);
             return 0;
         }
-        fprintf(submission, "molecule_id,smiles\n");
+        {
+            mmgr_line_put(platform_file_line(submission), "molecule_id,smiles\n");
+        }
     }
     unsigned long long given_none = 0ull;
     unsigned long long rank_counts[RANK_LIST_MAX + 1u];
@@ -2065,14 +2073,15 @@ int rank_run(SimResults *results, int count, char **arguments)
     for (unsigned long long molecule = 0ull; molecule < molecule_count; molecule += 1ull)
     {
         unsigned long long candidate_count = 0ull;
-        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull]; at += 1ull)
+        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull];
+             at += 1ull)
         {
             const unsigned int formula_entry = molecule_query[at];
             for (unsigned long long position = 0ull; position < inside_count[formula_entry]; position += 1ull)
             {
                 const unsigned int named = inside[inside_first[formula_entry] + position];
-                for (unsigned long long each = formula_structure_first[named]; each < formula_structure_first[named + 1ull];
-                     each += 1ull)
+                for (unsigned long long each = formula_structure_first[named];
+                     each < formula_structure_first[named + 1ull]; each += 1ull)
                 {
                     const unsigned int structure = formula_structure[each];
                     if (structure_mark[structure] == 0u)
@@ -2112,17 +2121,27 @@ int rank_run(SimResults *results, int count, char **arguments)
         {
             // the molecule's id, then its list's SMILES joined by ';', or C where it lists none
             unsigned int written = 0u;
-            fprintf(submission, "%s,", rank_string(&set, RANK_MOLECULE, molecule_name[molecule]));
+            {
+                mmgr_line_put(platform_file_line(submission),
+                              rank_string(&set, RANK_MOLECULE, molecule_name[molecule]));
+                mmgr_line_put(platform_file_line(submission), ",");
+            }
             for (unsigned int at = 0u; at < listed; at += 1u)
             {
                 const unsigned int smiles = structure_smiles[list[at]];
                 if (smiles != RANK_ABSENT)
                 {
-                    fprintf(submission, "%s%s", (written == 0u) ? "" : ";", rank_string(&set, RANK_SMILES, smiles));
+                    {
+                        mmgr_line_put(platform_file_line(submission), (written == 0u) ? "" : ";");
+                        mmgr_line_put(platform_file_line(submission), rank_string(&set, RANK_SMILES, smiles));
+                    }
                     written += 1u;
                 }
             }
-            fprintf(submission, "%s\n", (written == 0u) ? "C" : "");
+            {
+                mmgr_line_put(platform_file_line(submission), (written == 0u) ? "C" : "");
+                mmgr_line_put(platform_file_line(submission), "\n");
+            }
             given_none += (written == 0u) ? 1ull : 0ull;
             molecule_written[molecule_name[molecule]] = 1u;
         }
@@ -2138,8 +2157,8 @@ int rank_run(SimResults *results, int count, char **arguments)
             const int has_reference = structure_reference_first[truth + 1ull] != structure_reference_first[truth];
             const int is_candidate = rank_number_found(candidate, candidate_count, truth);
             int is_scored = 0;
-            for (unsigned long long group = molecule_group_first[molecule]; group < molecule_group_first[molecule + 1ull];
-                 group += 1ull)
+            for (unsigned long long group = molecule_group_first[molecule];
+                 group < molecule_group_first[molecule + 1ull]; group += 1ull)
             {
                 is_scored = is_scored || (group_structure[group] == truth);
             }
@@ -2168,9 +2187,9 @@ int rank_run(SimResults *results, int count, char **arguments)
                     mmgr_line_put(&results->line, ": ");
                 }
                 mmgr_line_put(&results->line, !has_reference  ? "no reference spectrum"
-                                                : !is_candidate ? "formula outside every window"
-                                                : !is_scored    ? "no matched peak"
-                                                                : "outranked");
+                                              : !is_candidate ? "formula outside every window"
+                                              : !is_scored    ? "no matched peak"
+                                                              : "outranked");
                 if (chosen_count[molecule] != 0u)
                 {
                     const unsigned int first_group = chosen[(molecule * RANK_LIST_MAX)];
@@ -2214,12 +2233,15 @@ int rank_run(SimResults *results, int count, char **arguments)
             const unsigned int name = set.text[RANK_MOLECULE][spectrum];
             if ((name != RANK_ABSENT) && (molecule_written[name] == 0u))
             {
-                fprintf(submission, "%s,C\n", rank_string(&set, RANK_MOLECULE, name));
+                {
+                    mmgr_line_put(platform_file_line(submission), rank_string(&set, RANK_MOLECULE, name));
+                    mmgr_line_put(platform_file_line(submission), ",C\n");
+                }
                 molecule_written[name] = 1u;
                 unranked += 1ull;
             }
         }
-        const int closed = fclose(submission) == 0;
+        const int closed = platform_file_close(submission) == 0;
         mmgr_line_put(&results->line, "  submission ");
         mmgr_line_put(&results->line, submission_path);
         rank_line_decimal(results, ": molecules ", molecule_count + unranked);

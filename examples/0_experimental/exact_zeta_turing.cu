@@ -141,6 +141,7 @@
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_ticket_ring.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
@@ -590,7 +591,7 @@ static TuringWords turing_words_taken(unsigned long long count)
                 char error_text[512];
                 VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
-                mmgr_line_decimal(&error_line, (uint64_t)(count), 1u);
+                mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
                 mmgr_line_put(&error_line, " words\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
             }
@@ -620,7 +621,7 @@ static TuringLanes turing_lanes_taken(unsigned long long count)
                 char error_text[512];
                 VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
-                mmgr_line_decimal(&error_line, (uint64_t)(count), 1u);
+                mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
                 mmgr_line_put(&error_line, " lane numbers\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
             }
@@ -650,7 +651,7 @@ static TuringSigned turing_signed_taken(unsigned long long count, long long valu
                 char error_text[512];
                 VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet ");
-                mmgr_line_decimal(&error_line, (uint64_t)(count), 1u);
+                mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
                 mmgr_line_put(&error_line, " signed values\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
             }
@@ -1401,9 +1402,9 @@ static TuringExpansion turing_expansion_of(const TuringStage *stage)
             mmgr_line_put(&error_line, "  exact_zeta_turing: the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " expansion holds ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(stage->output_count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(stage->output_count), 1u);
             mmgr_line_put(&error_line, " values, past the ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_EXPANSION_MAX), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_EXPANSION_MAX), 1u);
             mmgr_line_put(&error_line, " it holds at max\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1432,13 +1433,13 @@ static int turing_same_expansion(const TuringExpansion &a, const TuringExpansion
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  layouts differ: ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(a.count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(a.count), 1u);
             mmgr_line_put(&error_line, " ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(b.count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(b.count), 1u);
             mmgr_line_put(&error_line, " values, ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(a.out_limbs), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(a.out_limbs), 1u);
             mmgr_line_put(&error_line, " ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(b.out_limbs), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(b.out_limbs), 1u);
             mmgr_line_put(&error_line, " limbs\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1450,15 +1451,15 @@ static int turing_same_expansion(const TuringExpansion &a, const TuringExpansion
                     char error_text[512];
                     VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
                     mmgr_line_put(&error_line, "  value ");
-                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(at), 1u);
+                    mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(at), 1u);
                     mmgr_line_put(&error_line, ": ");
-                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(a.bits[at]), 1u);
+                    mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(a.bits[at]), 1u);
                     mmgr_line_put(&error_line, " at ");
-                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(a.offset[at]), 1u);
+                    mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(a.offset[at]), 1u);
                     mmgr_line_put(&error_line, ", ");
-                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(b.bits[at]), 1u);
+                    mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(b.bits[at]), 1u);
                     mmgr_line_put(&error_line, " at ");
-                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(b.offset[at]), 1u);
+                    mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(b.offset[at]), 1u);
                     mmgr_line_put(&error_line, "\n");
                     platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
                 }
@@ -2528,17 +2529,17 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
             mmgr_line_put(&error_line, "  exact_zeta_turing: the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " imprint errors, site ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(error->site), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(error->site), 1u);
             mmgr_line_put(&error_line, ", at step ");
-            mmgr_line_decimal_signed(&error_line, (int64_t)(step));
+            mmgr_line_decimal_signed(&error_line, (embed_i64)(step));
             mmgr_line_put(&error_line, " of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(program->count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(program->count), 1u);
             mmgr_line_put(&error_line, ", operation ");
-            mmgr_line_decimal_signed(&error_line, (int64_t)(int)((step >= 0) ? (int)at->operation : -1));
+            mmgr_line_decimal_signed(&error_line, (embed_i64)(int)((step >= 0) ? (int)at->operation : -1));
             mmgr_line_put(&error_line, " left ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)((step >= 0) ? at->left : 0u), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)((step >= 0) ? at->left : 0u), 1u);
             mmgr_line_put(&error_line, " right ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)((step >= 0) ? at->right : 0u), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)((step >= 0) ? at->right : 0u), 1u);
             mmgr_line_put(&error_line, "\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -2575,7 +2576,7 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: the process holds ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_PROGRAMS_MAX), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_PROGRAMS_MAX), 1u);
             mmgr_line_put(&error_line, " programs, the most it holds\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -2932,7 +2933,7 @@ static void turing_defer(int ok, int *flag, const char *what)
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: a job defers more than ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_DEFERRED_MAX), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_DEFERRED_MAX), 1u);
             mmgr_line_put(&error_line, " checks\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -3006,9 +3007,9 @@ static void turing_hex(PlatformFile *out, const unsigned int *word, unsigned int
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: a value of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(limbs), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(limbs), 1u);
             mmgr_line_put(&error_line, " limbs, past the ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_VALUE_LIMBS), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_VALUE_LIMBS), 1u);
             mmgr_line_put(&error_line, " it writes at max\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -3037,7 +3038,7 @@ static void turing_hex(PlatformFile *out, const unsigned int *word, unsigned int
     mmgr_line_hex(platform_file_line(out), (top != 0u) ? value[top - 1u] : 0u, 1u);
     for (unsigned int at = top - 1u; (top != 0u) && (at-- > 0u);)
     {
-        mmgr_line_hex(platform_file_line(out), (uint64_t)(unsigned)(value[at]), 8u);
+        mmgr_line_hex(platform_file_line(out), (embed_u64)(unsigned)(value[at]), 8u);
     }
 }
 
@@ -3154,7 +3155,7 @@ static unsigned int *turing_alloc(TuringOwned *owned, size_t words)
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: a run takes more than ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_OWNED_MAX), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_OWNED_MAX), 1u);
             mmgr_line_put(&error_line, " parts of the device's memory\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -3983,7 +3984,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
                 char error_text[512];
                 VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_turing: the pool cannot meet the pairs of ");
-                mmgr_line_decimal(&error_line, (uint64_t)(boxes), 1u);
+                mmgr_line_decimal(&error_line, (embed_u64)(boxes), 1u);
                 mmgr_line_put(&error_line, " boxes\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
             }
@@ -5083,15 +5084,15 @@ static int turing_job(const char *input, const char *output)
     if (out != NULL)
     {
         mmgr_line_put(platform_file_line(out), "cell ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(nu), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(nu), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(p), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(p), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(points), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(points), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(first), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(first), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(last), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(last), 1u);
         mmgr_line_put(platform_file_line(out), "\n");
         const unsigned long long marked[3] = {first, last, 0ull};
         const char *const names[3] = {"first", "last", "origin"};
@@ -5137,25 +5138,25 @@ static int turing_job(const char *input, const char *output)
                                         points - first - 1ull, 2u, &error);
         }
         mmgr_line_put(platform_file_line(out), "host ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_pole));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_pole));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_point));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_point));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_pair));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_pair));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_sums));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_sums));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_os));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_os));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_em));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_em));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_verdict));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_verdict));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_count));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_count));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_ranges));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_ranges));
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal_signed(platform_file_line(out), (int64_t)(int)(host_twist));
+        mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_twist));
         mmgr_line_put(platform_file_line(out), "\n");
         // the seconds to each mark from the one before, then those of the program loads and of the checks of the host.
         // Then the run in full before the output, and of the load, the imprint and the layout
@@ -5178,29 +5179,29 @@ static int turing_job(const char *input, const char *output)
         mmgr_line_put(platform_file_line(out), "\n");
         // the programs the run loaded onto the device, and those it found loaded by an earlier run of the process
         mmgr_line_put(platform_file_line(out), "programs ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(turing_loads), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(turing_loads), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(turing_reuses), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(turing_reuses), 1u);
         mmgr_line_put(platform_file_line(out), "\n");
         mmgr_line_put(platform_file_line(out), "steps ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(pole.layout.steps), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(pole.layout.steps), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(point.layout.steps), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(point.layout.steps), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(pairs_run ? pair.layout.steps : 0u), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(pairs_run ? pair.layout.steps : 0u), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(verdict.layout.steps), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(verdict.layout.steps), 1u);
         mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(counted.layout.steps), 1u);
+        mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(counted.layout.steps), 1u);
         for (unsigned int at = 0u; at < report.count; at += 1u)
         {
             mmgr_line_put(platform_file_line(out), " ");
-            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(report.steps[at]), 1u);
+            mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(report.steps[at]), 1u);
         }
         if (em_run)
         {
             mmgr_line_put(platform_file_line(out), " ");
-            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(em.layout.steps), 1u);
+            mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(em.layout.steps), 1u);
         }
         mmgr_line_put(platform_file_line(out), "\n");
         if (apart.count != 0u)
@@ -5208,7 +5209,7 @@ static int turing_job(const char *input, const char *output)
             mmgr_line_put(platform_file_line(out), "apart");
             turing_hex(out, apart.limbs, apart.count - 1u);
             mmgr_line_put(platform_file_line(out), " ");
-            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(apart.limbs[apart.count - 1u]), 1u);
+            mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(apart.limbs[apart.count - 1u]), 1u);
             mmgr_line_put(platform_file_line(out), "\n");
         }
         if (slope_apart.count != 0u)
@@ -5216,7 +5217,7 @@ static int turing_job(const char *input, const char *output)
             mmgr_line_put(platform_file_line(out), "slope_apart");
             turing_hex(out, slope_apart.limbs, slope_apart.count - 1u);
             mmgr_line_put(platform_file_line(out), " ");
-            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(slope_apart.limbs[slope_apart.count - 1u]),
+            mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(slope_apart.limbs[slope_apart.count - 1u]),
                               1u);
             mmgr_line_put(platform_file_line(out), "\n");
         }
@@ -5226,7 +5227,7 @@ static int turing_job(const char *input, const char *output)
         if (twisted)
         {
             mmgr_line_put(platform_file_line(out), "twist ");
-            mmgr_line_decimal(platform_file_line(out), (uint64_t)(unsigned)(shift), 1u);
+            mmgr_line_decimal(platform_file_line(out), (embed_u64)(unsigned)(shift), 1u);
             mmgr_line_put(platform_file_line(out), "\n");
         }
         const unsigned int point_outputs[5] = {0u, 1u, 6u, 7u, 8u};
@@ -5301,7 +5302,7 @@ static int turing_line(PlatformFile *in, char *line)
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_turing: a line of the input passes ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(TURING_LINE_BYTES), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(TURING_LINE_BYTES), 1u);
             mmgr_line_put(&error_line, " bytes\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }

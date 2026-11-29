@@ -3,11 +3,10 @@
 #ifndef ENGINE_H
 #define ENGINE_H
 
-#include "engine_config.h"
 #include "../../../includes/platform/platform.h"
+#include "engine_config.h"
 
-#include <stddef.h>
-#include <stdio.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

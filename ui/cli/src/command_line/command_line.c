@@ -9,6 +9,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "callback_cfg.h"
 #include "command_line_internal.h"
+#include "embed_types.h"
 
 static CliCatalog s_catalog;
 
@@ -120,9 +121,9 @@ int cli_contains_word(const CliCommandLineCtx *args)
             const char one = args->text[at + same];
             const char other = args->word_text[same];
             // Explicit cast reads the byte as its code point
-            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
             // Explicit cast reads the byte as its code point
-            const char lower_other = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)other});
+            const char lower_other = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)other});
             if (lower != lower_other)
             {
                 break;

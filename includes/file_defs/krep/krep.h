@@ -14,8 +14,6 @@
 #include "../ksh/ksh.h"
 #include "krep_head.h"
 
-#include <stdio.h>
-
 #ifdef __cplusplus
 extern "C"
 {

@@ -1,3 +1,4 @@
+#include "embed_types.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 /**
@@ -13,9 +14,6 @@
 #ifndef ZETA_SHUFFLE_H
 #define ZETA_SHUFFLE_H
 
-#include <stddef.h>
-#include <stdint.h>
-
 #ifdef __cplusplus
 extern "C"
 {
@@ -27,8 +25,8 @@ extern "C"
     /** @brief The state of one generator. */
     typedef struct
     {
-        uint32_t state[ZETA_TWISTER_WORDS]; /**< The state words. */
-        int index;                          /**< The next word to draw. */
+        embed_u32 state[ZETA_TWISTER_WORDS]; /**< The state words. */
+        int index;                           /**< The next word to draw. */
     } ZetaTwister;
 
     /**
@@ -37,7 +35,7 @@ extern "C"
      * @param[out] twister The generator [BORROWS].
      * @param[in]  seed    The seed, at least zero.
      */
-    void twister_seed(ZetaTwister *twister, uint32_t seed);
+    void twister_seed(ZetaTwister *twister, embed_u32 seed);
 
     /**
      * @brief A draw below a bound, as CPython draws it: getrandbits of the bit length of the bound, until it is below.
@@ -46,7 +44,7 @@ extern "C"
      * @param[in]     bound   The bound, from 1 to 2^32 - 1.
      * @return                The draw.
      */
-    uint32_t twister_below(ZetaTwister *twister, uint32_t bound);
+    embed_u32 twister_below(ZetaTwister *twister, embed_u32 bound);
 
     /**
      * @brief A double in [0, 1), as random.random of CPython draws it from two words.
@@ -64,7 +62,7 @@ extern "C"
      * @param[in]     count   How many.
      * @param[in]     seed    The seed, at least zero.
      */
-    void zeta_permuted(unsigned char *symbols, size_t count, uint32_t seed);
+    void zeta_permuted(unsigned char *symbols, size_t count, embed_u32 seed);
 
     /**
      * @brief The same symbols in an order that a seeded generator draws, as random.Random.shuffle draws it.

@@ -1,13 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../src/cu/engine/render/orior_raster.h"
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/nbody/orior/orior.h"
+#include "../../src/cu/engine/render/orior_raster.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
 
 #define RASTER_CORPUS 65536u
 
@@ -15,9 +13,9 @@
 
 #define RASTER_NEEDLE 24u
 
-static void build_field(uint8_t *corpus, size_t length)
+static void build_field(embed_u8 *corpus, size_t length)
 {
-    uint32_t state = 2463534242u;
+    embed_u32 state = 2463534242u;
 
     for (size_t at = 0u; at < length; at += 1u)
     {
@@ -25,7 +23,7 @@ static void build_field(uint8_t *corpus, size_t length)
         state ^= state >> 17;
         state ^= state << 5;
 
-        const uint32_t roll = state % 1000u;
+        const embed_u32 roll = state % 1000u;
         if (roll < 400u)
         {
             corpus[at] = 0x41u;
@@ -40,18 +38,18 @@ static void build_field(uint8_t *corpus, size_t length)
         }
         else
         {
-            corpus[at] = (uint8_t)(0x50u + (state % 40u));
+            corpus[at] = (embed_u8)(0x50u + (state % 40u));
         }
     }
 }
 
-static size_t filled_cells(const uint8_t *pixels, size_t cells)
+static size_t filled_cells(const embed_u8 *pixels, size_t cells)
 {
     size_t filled = 0u;
 
     for (size_t cell = 0u; cell < cells; cell += 1u)
     {
-        if (pixels[cell] != (uint8_t)ORIOR_RASTER_EMPTY)
+        if (pixels[cell] != (embed_u8)ORIOR_RASTER_EMPTY)
         {
             filled += 1u;
         }
@@ -59,7 +57,7 @@ static size_t filled_cells(const uint8_t *pixels, size_t cells)
     return filled;
 }
 
-static size_t first_difference(const uint8_t *left, const uint8_t *right, size_t cells)
+static size_t first_difference(const embed_u8 *left, const embed_u8 *right, size_t cells)
 {
     for (size_t cell = 0u; cell < cells; cell += 1u)
     {
@@ -77,14 +75,19 @@ int program_main(int argc, char **argv)
     (void)argv;
     int failed = 0;
 
-    uint8_t *corpus = (uint8_t *)platform_cell_taken(RASTER_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *corpus = (embed_u8 *)platform_cell_taken(RASTER_CORPUS, platform_place_g_program_owner, 0);
     const size_t cells = (size_t)RASTER_EDGE * RASTER_EDGE;
-    uint8_t *host_pixels = (uint8_t *)platform_cell_taken(cells, platform_place_g_program_owner, 0);
-    uint8_t *device_pixels = (uint8_t *)platform_cell_taken(cells, platform_place_g_program_owner, 0);
-    uint8_t *survivors = NULL;
+    embed_u8 *host_pixels = (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, 0);
+    embed_u8 *device_pixels = (embed_u8 *)platform_cell_taken(cells, platform_place_g_program_owner, 0);
+    embed_u8 *survivors = NULL;
     if ((corpus == NULL) || (host_pixels == NULL) || (device_pixels == NULL))
     {
-        printf("  allocation failed\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  allocation failed");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         platform_cell_released(corpus, platform_place_g_program_owner);
         platform_cell_released(host_pixels, platform_place_g_program_owner);
         platform_cell_released(device_pixels, platform_place_g_program_owner);
@@ -92,14 +95,19 @@ int program_main(int argc, char **argv)
     }
     build_field(corpus, RASTER_CORPUS);
 
-    uint8_t needle[RASTER_NEEDLE];
+    embed_u8 needle[RASTER_NEEDLE];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + (RASTER_CORPUS / 3u), .bytes = sizeof(needle));
 
     const size_t alignments = (RASTER_CORPUS - RASTER_NEEDLE) + 1u;
-    survivors = (uint8_t *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
     if (survivors == NULL)
     {
-        printf("  allocation failed\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  allocation failed");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         platform_cell_released(corpus, platform_place_g_program_owner);
         platform_cell_released(host_pixels, platform_place_g_program_owner);
         platform_cell_released(device_pixels, platform_place_g_program_owner);
@@ -129,12 +137,45 @@ int program_main(int argc, char **argv)
     }
 
     const int have_device = orior_raster_device_available();
-    printf("\n  OBJECT UNDER EXAMINATION: %u bytes, %zu alignments, raster %ux%u\n", RASTER_CORPUS, alignments,
-           RASTER_EDGE, RASTER_EDGE);
-    printf("  steered probe set: %zu probes. device rasterizer: %s\n\n", coarms,
-           have_device ? "present" : "absent, host graded alone");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  OBJECT UNDER EXAMINATION: ");
+        mmgr_line_decimal(output_line, RASTER_CORPUS, 1u);
+        mmgr_line_put(output_line, " bytes, ");
+        mmgr_line_decimal(output_line, alignments, 1u);
+        mmgr_line_put(output_line, " alignments, raster ");
+        mmgr_line_decimal(output_line, RASTER_EDGE, 1u);
+        mmgr_line_put(output_line, "x");
+        mmgr_line_decimal(output_line, RASTER_EDGE, 1u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  steered probe set: ");
+        mmgr_line_decimal(output_line, coarms, 1u);
+        mmgr_line_put(output_line, " probes. device rasterizer: ");
+        mmgr_line_put(output_line, have_device ? "present" : "absent, host graded alone");
+        mmgr_line_put(output_line, "\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    printf("  %12s %14s %10s %12s %14s\n", "layout", "channel", "filled", "host/device", "verdict");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_right(output_line, "layout", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "channel", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "filled", 10u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "host/device", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "verdict", 14u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     size_t reference_filled = 0u;
     int reference_taken = 0;
@@ -154,8 +195,16 @@ int program_main(int argc, char **argv)
             if (orior_raster_host(host_pixels, &config, corpus, RASTER_CORPUS, needle, RASTER_NEEDLE, steered,
                                   coarms) == 0)
             {
-                printf("  %12s %14s   host render errored\n", orior_raster_layout_name(config.layout),
-                       orior_raster_channel_name(config.channel));
+                {
+                    VerbaLinea *const output_line = platform_line_out();
+                    mmgr_line_put(output_line, "  ");
+                    mmgr_line_put_right(output_line, orior_raster_layout_name(config.layout), 12u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_put_right(output_line, orior_raster_channel_name(config.channel), 14u);
+                    mmgr_line_put(output_line, "   host render errored");
+                    mmgr_line_ch(output_line, '\n');
+                    platform_line_out_ended();
+                }
                 failed += 1;
                 continue;
             }
@@ -201,22 +250,67 @@ int program_main(int argc, char **argv)
                 }
             }
 
-            printf("  %12s %14s %10zu %12s %14s\n", orior_raster_layout_name(config.layout),
-                   orior_raster_channel_name(config.channel), filled, agreement, verdict);
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "  ");
+                mmgr_line_put_right(output_line, orior_raster_layout_name(config.layout), 12u);
+                mmgr_line_put(output_line, " ");
+                mmgr_line_put_right(output_line, orior_raster_channel_name(config.channel), 14u);
+                mmgr_line_put(output_line, " ");
+                mmgr_line_decimal_columns(output_line, filled, 10u);
+                mmgr_line_put(output_line, " ");
+                mmgr_line_put_right(output_line, agreement, 12u);
+                mmgr_line_put(output_line, " ");
+                mmgr_line_put_right(output_line, verdict, 14u);
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
 
             char path[128];
-            snprintf(path, sizeof(path), "raster_%s_%s.pgm", orior_raster_layout_name(config.layout),
-                     orior_raster_channel_name(config.channel));
+            {
+                VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+                mmgr_line_put(&buffer_line, "raster_");
+                mmgr_line_put(&buffer_line, orior_raster_layout_name(config.layout));
+                mmgr_line_put(&buffer_line, "_");
+                mmgr_line_put(&buffer_line, orior_raster_channel_name(config.channel));
+                mmgr_line_put(&buffer_line, ".pgm");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             if (orior_raster_write_pgm(path, host_pixels, config.width, config.height) == 0)
             {
-                printf("    could not write %s\n", path);
+                {
+                    VerbaLinea *const output_line = platform_line_out();
+                    mmgr_line_put(output_line, "    could not write ");
+                    mmgr_line_put(output_line, path);
+                    mmgr_line_ch(output_line, '\n');
+                    platform_line_out_ended();
+                }
                 failed += 1;
             }
         }
     }
 
-    printf("\n  FRAME RATE, death-level channel, rows layout, %zu frames each\n\n", (size_t)200u);
-    printf("  %22s %12s %12s %14s\n", "probe set", "frames", "seconds", "frames/second");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  FRAME RATE, death-level channel, rows layout, ");
+        mmgr_line_decimal(output_line, (size_t)200u, 1u);
+        mmgr_line_put(output_line, " frames each\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_right(output_line, "probe set", 22u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "frames", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "seconds", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "frames/second", 14u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     OriorRasterConfig timing;
     timing.width = RASTER_EDGE;
@@ -232,34 +326,74 @@ int program_main(int argc, char **argv)
         const OriorRasterProbe *set = (which == 0u) ? plain : steered;
         const size_t count = (which == 0u) ? (size_t)ORIOR_STEER_ANCHORS : coarms;
 
-        const clock_t opened = clock();
+        const unsigned long long opened = platform_clock_ns();
         for (size_t frame = 0u; frame < frames; frame += 1u)
         {
             (void)orior_raster_host(host_pixels, &timing, corpus, RASTER_CORPUS, needle, RASTER_NEEDLE, set, count);
         }
-        const clock_t closed = clock();
+        const unsigned long long closed = platform_clock_ns();
 
-        const double seconds = (double)(closed - opened) / (double)CLOCKS_PER_SEC;
+        const double seconds = (double)(closed - opened) / 1.0e9;
         const double rate = (seconds > 0.0) ? ((double)frames / seconds) : 0.0;
-        printf("  %22s %12zu %12.3f %14.1f\n", (which == 0u) ? "spatial, unsteered" : "steered coarms", frames, seconds,
-               rate);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_right(output_line, (which == 0u) ? "spatial, unsteered" : "steered coarms", 22u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal_columns(output_line, frames, 12u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)(seconds), 3u, 12u, EMBED_FALSE);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)(rate), 1u, 14u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
-    printf("\n  VOLUME SWEEP, %u layouts by %u channels into 32 by 32 by 32\n\n", (unsigned)ORIOR_VOLUME_LAYOUTS,
-           (unsigned)ORIOR_RASTER_CHANNELS);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  VOLUME SWEEP, ");
+        mmgr_line_decimal(output_line, (unsigned)ORIOR_VOLUME_LAYOUTS, 1u);
+        mmgr_line_put(output_line, " layouts by ");
+        mmgr_line_decimal(output_line, (unsigned)ORIOR_RASTER_CHANNELS, 1u);
+        mmgr_line_put(output_line, " channels into 32 by 32 by 32\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     const int have_device_volume = orior_volume_device_available();
-    printf("  %16s %14s %10s %12s %14s %10s\n", "layout", "channel", "filled", "collisions", "host/device", "verdict");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_right(output_line, "layout", 16u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "channel", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "filled", 10u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "collisions", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "host/device", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "verdict", 10u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     const size_t volume_edge = 32u;
     const size_t volume_cells = volume_edge * volume_edge * volume_edge;
-    uint8_t *const voxels = (uint8_t *)platform_cell_taken(volume_cells, platform_place_g_program_owner, 0);
-    uint8_t *const device_voxels = (uint8_t *)platform_cell_taken(volume_cells, platform_place_g_program_owner, 0);
+    embed_u8 *const voxels = (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, 0);
+    embed_u8 *const device_voxels = (embed_u8 *)platform_cell_taken(volume_cells, platform_place_g_program_owner, 0);
     size_t *const seen =
         (size_t *)platform_cell_taken(volume_cells * sizeof(size_t), platform_place_g_program_owner, 0);
 
     if ((voxels == NULL) || (device_voxels == NULL) || (seen == NULL))
     {
-        printf("  volume allocation failed\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  volume allocation failed");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         failed += 1;
     }
     else
@@ -276,8 +410,23 @@ int program_main(int argc, char **argv)
                                                               RASTER_NEEDLE, steered, coarms, NULL);
                 if (rendered == 0)
                 {
-                    printf("  %16s %14s %10s %12s %14s %10s\n", orior_volume_layout_name((OriorVolumeLayout)layout),
-                           orior_raster_channel_name((OriorRasterChannel)channel), "-", "-", "-", "ERROR");
+                    {
+                        VerbaLinea *const output_line = platform_line_out();
+                        mmgr_line_put(output_line, "  ");
+                        mmgr_line_put_right(output_line, orior_volume_layout_name((OriorVolumeLayout)layout), 16u);
+                        mmgr_line_put(output_line, " ");
+                        mmgr_line_put_right(output_line, orior_raster_channel_name((OriorRasterChannel)channel), 14u);
+                        mmgr_line_put(output_line, " ");
+                        mmgr_line_put_right(output_line, "-", 10u);
+                        mmgr_line_put(output_line, " ");
+                        mmgr_line_put_right(output_line, "-", 12u);
+                        mmgr_line_put(output_line, " ");
+                        mmgr_line_put_right(output_line, "-", 14u);
+                        mmgr_line_put(output_line, " ");
+                        mmgr_line_put_right(output_line, "ERROR", 10u);
+                        mmgr_line_ch(output_line, '\n');
+                        platform_line_out_ended();
+                    }
                     failed += 1;
                     continue;
                 }
@@ -307,7 +456,7 @@ int program_main(int argc, char **argv)
                 size_t filled = 0u;
                 for (size_t cell = 0u; cell < volume_cells; cell += 1u)
                 {
-                    if (voxels[cell] != (uint8_t)ORIOR_RASTER_EMPTY)
+                    if (voxels[cell] != (embed_u8)ORIOR_RASTER_EMPTY)
                     {
                         filled += 1u;
                     }
@@ -335,9 +484,23 @@ int program_main(int argc, char **argv)
                 }
 
                 const int row_ok = (collisions == 0u) && (device_failed == 0);
-                printf("  %16s %14s %10zu %12zu %14s %10s\n", orior_volume_layout_name((OriorVolumeLayout)layout),
-                       orior_raster_channel_name((OriorRasterChannel)channel), filled, collisions, agreement,
-                       row_ok ? "ok" : "FAILS");
+                {
+                    VerbaLinea *const output_line = platform_line_out();
+                    mmgr_line_put(output_line, "  ");
+                    mmgr_line_put_right(output_line, orior_volume_layout_name((OriorVolumeLayout)layout), 16u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_put_right(output_line, orior_raster_channel_name((OriorRasterChannel)channel), 14u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_decimal_columns(output_line, filled, 10u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_decimal_columns(output_line, collisions, 12u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_put_right(output_line, agreement, 14u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_put_right(output_line, row_ok ? "ok" : "FAILS", 10u);
+                    mmgr_line_ch(output_line, '\n');
+                    platform_line_out_ended();
+                }
                 failed += (row_ok == 0) ? 1 : 0;
             }
         }
@@ -350,24 +513,46 @@ int program_main(int argc, char **argv)
         {
             if (orior_volume_write_raw("orior_volume_morton_death.raw", voxels, &sample) == 0)
             {
-                printf("  the volume could not be written\n");
+                {
+                    VerbaLinea *const output_line = platform_line_out();
+                    mmgr_line_put(output_line, "  the volume could not be written");
+                    mmgr_line_ch(output_line, '\n');
+                    platform_line_out_ended();
+                }
                 failed += 1;
             }
             else
             {
-                printf("\n  wrote orior_volume_morton_death.raw with its sidecar, %zu bytes\n", volume_cells);
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "\n  wrote orior_volume_morton_death.raw with its sidecar, ");
+                mmgr_line_decimal(output_line, volume_cells, 1u);
+                mmgr_line_put(output_line, " bytes");
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
             }
         }
 
-        printf("  device volume renderer: %s\n",
-               (orior_volume_device_available() != 0) ? "present" : "absent, host only");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  device volume renderer: ");
+            mmgr_line_put(output_line, (orior_volume_device_available() != 0) ? "present" : "absent, host only");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
     platform_cell_released(voxels, platform_place_g_program_owner);
     platform_cell_released(device_voxels, platform_place_g_program_owner);
     platform_cell_released(seen, platform_place_g_program_owner);
 
-    printf("\n  %d check(s) failed\n", failed);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_decimal_signed(output_line, failed);
+        mmgr_line_put(output_line, " check(s) failed");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     platform_cell_released(corpus, platform_place_g_program_owner);
     platform_cell_released(host_pixels, platform_place_g_program_owner);
     platform_cell_released(device_pixels, platform_place_g_program_owner);

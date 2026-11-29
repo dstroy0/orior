@@ -3,6 +3,7 @@
 // engine.c: the engine. It holds nvcc's listing read and its operations, the lane operations, and the engine's writing
 // read. Also the ruleset's operations, the engine of a kernel, the orders, and the counts written.
 #include "../../../../../../includes/file_defs/klang/klang.h"
+#include "embed_types.h"
 #include "stick_internal.h"
 
 // 1 with the name of the kernel that the line `line` of nvcc's listing opens into `name`, `Function : <name>`, 0 where
@@ -362,7 +363,7 @@ static void engine_form_line(StickPiece line, StickOperation *operations, unsign
 static size_t engine_line_start(const StickText *text, size_t at)
 {
     const char *const newline =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text->bytes, .cap = at, .byte = (uint8_t)'\n');
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text->bytes, .cap = at, .byte = (embed_u8)'\n');
     // a found newline lies before `at`
     return (newline != NULL) ? ((size_t)(newline - text->bytes) + 1u) : 0u;
 }

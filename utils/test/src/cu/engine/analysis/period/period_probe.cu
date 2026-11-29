@@ -19,15 +19,13 @@
 //
 // Each record prints "case <n> mode <read|draw> status <s>", the measurement's lines when the status is 0, and "end".
 
-#include "../../../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/period/period.h"
+#include "../../../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "sim.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define PROBE_MAGIC 0x31445250u
 #define PROBE_BAND_MAX (1ull << 24u)
@@ -45,13 +43,13 @@ typedef struct
     unsigned long long lane_count;
 } ProbeRecord;
 
-static int probe_take(FILE *file, void *into, size_t bytes)
+static int probe_take(PlatformFile *file, void *into, size_t bytes)
 {
-    return fread(into, 1u, bytes, file) == bytes;
+    return platform_file_read_items(into, 1u, bytes, file) == bytes;
 }
 
 // the record's fixed fields in the file's order; 0 at the end of the file
-static int probe_record(FILE *file, ProbeRecord *record)
+static int probe_record(PlatformFile *file, ProbeRecord *record)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
     if (!probe_take(file, &record->magic, sizeof(record->magic)))
@@ -76,7 +74,7 @@ static int probe_record(FILE *file, ProbeRecord *record)
     return ok ? 1 : -1;
 }
 
-static int probe_skip(FILE *file, unsigned long long bytes)
+static int probe_skip(PlatformFile *file, unsigned long long bytes)
 {
     unsigned char discard[4096];
     while (bytes != 0ull)
@@ -94,7 +92,7 @@ static int probe_skip(FILE *file, unsigned long long bytes)
 // The bytes the job declares: the device lanes the largest record copies, rounded up to pages, beside
 // period_reserve_bytes for the max voxels and the max agreement entries of the records it can contain (a job over
 // several extents declares the pool for the max of each). 0 when a record is malformed.
-static unsigned long long probe_declared(FILE *file)
+static unsigned long long probe_declared(PlatformFile *file)
 {
     unsigned long long lane_bytes_max = sizeof(unsigned short);
     unsigned long long voxels_max = 0ull;
@@ -373,7 +371,7 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    FILE *const file = fopen(arguments[1], "rb");
+    PlatformFile *const file = platform_file_open(arguments[1], "rb");
     if (file == NULL)
     {
         {
@@ -387,7 +385,7 @@ int program_main(int count, char **arguments)
         return 2;
     }
     const unsigned long long declared = probe_declared(file);
-    rewind(file);
+    (void)platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START);
     if (declared == 0ull)
     {
         {
@@ -398,7 +396,7 @@ int program_main(int count, char **arguments)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        fclose(file);
+        platform_file_close(file);
         return 2;
     }
     char line_buffer[SIM_LINE_CAPACITY];
@@ -406,7 +404,7 @@ int program_main(int count, char **arguments)
     sim_open(&results, line_buffer);
     if (sim_job_submit(&results, "period_probe", count, arguments, declared) == 0)
     {
-        fclose(file);
+        platform_file_close(file);
         return sim_close(&results, "period probe");
     }
     int ok = 1;
@@ -441,7 +439,7 @@ int program_main(int count, char **arguments)
         number += 1ull;
         platform_line_flushed();
     }
-    fclose(file);
+    platform_file_close(file);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "records ");

@@ -6,7 +6,7 @@
 #ifndef WHO_H
 #define WHO_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

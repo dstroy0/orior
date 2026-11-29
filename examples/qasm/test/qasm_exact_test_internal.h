@@ -8,9 +8,6 @@
 // (exact_qubits.py, mps_qubits.py, symbolic_qubits.py and boundary_lens.py 13 13 8 6 2024 1 16 30).
 #include "../src/qasm.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 typedef struct
 {
     unsigned int checks;

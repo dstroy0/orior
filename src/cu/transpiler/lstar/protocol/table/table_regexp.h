@@ -14,12 +14,12 @@
 #ifndef TABLE_REGEXP_H
 #define TABLE_REGEXP_H
 
-#include "../../../../../../includes/regexp/regexp.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/regexp/regexp.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the characters a text holds in the room of its own, past which it takes a cell of the temporary tier
 #define TABLE_CHARACTERS_LOCAL 1024u

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_detector_lines_summary.cu: line and plane noise summarized
 #include "../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
 
@@ -10,10 +11,10 @@ static const char *const NOISE_LINE_NAMES[NOISE_LINE_TYPES] = {"row", "column", 
 void noise_exact_wide(OriorExactInteger *value, const NoiseWide *wide)
 {
     orior_exact_zero(value);
-    value->limb[0] = (uint32_t)(wide->low & 0xFFFFFFFFULL);
-    value->limb[1] = (uint32_t)(wide->low >> 32u);
-    value->limb[2] = (uint32_t)(wide->high & 0xFFFFFFFFULL);
-    value->limb[3] = (uint32_t)(wide->high >> 32u);
+    value->limb[0] = (embed_u32)(wide->low & 0xFFFFFFFFULL);
+    value->limb[1] = (embed_u32)(wide->low >> 32u);
+    value->limb[2] = (embed_u32)(wide->high & 0xFFFFFFFFULL);
+    value->limb[3] = (embed_u32)(wide->high >> 32u);
     value->sign = ((wide->low | wide->high) != 0ULL) ? 1 : 0;
 }
 

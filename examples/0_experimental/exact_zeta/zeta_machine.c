@@ -4,30 +4,15 @@
  * @file zeta_machine.c
  * @brief The machine over the automata of exact_zeta_turing.cu, as zeta_machine.h states it.
  */
-#ifndef _WIN32
-// The process of the binary uses pipe, fork and setenv, which POSIX declares.
-#define _POSIX_C_SOURCE 200809L
-#endif
-
 #include "zeta_machine.h"
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "zeta_riemann_siegel.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
-#include <stdlib.h>
-#include <sys/stat.h>
-
-#ifdef _WIN32
-#include <direct.h>
-#include <windows.h>
-#else
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
-#endif
 
 /** @brief The terms of artanh on the device. */
 #define ARTANH_TERMS 21
@@ -91,7 +76,7 @@ static void *turing_memory(void *block)
  * @param[in] b The denominator.
  * @return      The rational.
  */
-static ZetaRational qn(int64_t a, int64_t b)
+static ZetaRational qn(embed_i64 a, embed_i64 b)
 {
     ZetaRational result;
     rational_small(a, b, &result);
@@ -176,7 +161,7 @@ static ZetaRational qdiv(ZetaRational a, ZetaRational b)
  * @param[in] k The integer.
  * @return      The product.
  */
-static ZetaRational qk(ZetaRational a, int64_t k)
+static ZetaRational qk(ZetaRational a, embed_i64 k)
 {
     return qmul(a, qn(k, 1));
 }
@@ -188,10 +173,10 @@ static ZetaRational qk(ZetaRational a, int64_t k)
  * @param[in] n The power, at least zero.
  * @return      a^n.
  */
-static ZetaRational qpow(ZetaRational a, int64_t n)
+static ZetaRational qpow(ZetaRational a, embed_i64 n)
 {
     ZetaRational result = qn(1, 1);
-    for (int64_t at = 0; at < n; at += 1)
+    for (embed_i64 at = 0; at < n; at += 1)
     {
         result = qmul(result, a);
     }
@@ -257,11 +242,11 @@ static ZetaRational unit_q(void)
  * @param[in] k     The root.
  * @return          r.
  */
-static int64_t root_ceiling(ZetaRational value, int k)
+static embed_i64 root_ceiling(ZetaRational value, int k)
 {
-    const double start = pow(rational_to_double(&value), 1.0 / (double)k);
+    const double start = arith_pow(rational_to_double(&value), 1.0 / (double)k);
     // The roots in these bounds are below 2^53, where a double holds an integer.
-    int64_t r = (int64_t)nearbyint(start) - 2;
+    embed_i64 r = (embed_i64)nearbyint(start) - 2;
     r = (r > 0) ? r : 0;
     while (qlt(qpow(qn(r, 1), k), value))
     {
@@ -283,12 +268,12 @@ static int64_t root_ceiling(ZetaRational value, int k)
  *       from rho = 1/2.
  * @note The code takes it at 2^256, rounded down. The function g rises on [0, 1], and the start at 1/2 is the worst.
  */
-static int64_t newton_error(int64_t v)
+static embed_i64 newton_error(embed_i64 v)
 {
     OriorExactInteger scale;
     z_two_to(256, &scale);
-    const int64_t s = root_ceiling(qn(v, 1), 2);
-    const int64_t up = root_ceiling(qn(v + 2, 1), 2) + 1;
+    const embed_i64 s = root_ceiling(qn(v, 1), 2);
+    const embed_i64 up = root_ceiling(qn(v + 2, 1), 2) + 1;
     OriorExactInteger value;
     OriorExactInteger power;
     OriorExactInteger one;
@@ -338,7 +323,7 @@ static int64_t newton_error(int64_t v)
     z_neg(&value, &value);
     z_floor_div(&value, &scale, &value);
     z_neg(&value, &value);
-    const int64_t error = z_small(&value);
+    const embed_i64 error = z_small(&value);
     return ((error > up) ? error : up) + 1;
 }
 
@@ -409,9 +394,9 @@ static void unit_errors(ZetaRational *e_ln, ZetaRational *e_cos)
  * floor, and the own error of the curve.
  * @note R carries that sum times x^(-1/2), its size times the error of the root, the error of the sum and a floor.
  */
-static void arithmetic(int64_t nu, const TuringConstants *constants, ZetaRational errors[3])
+static void arithmetic(embed_i64 nu, const TuringConstants *constants, ZetaRational errors[3])
 {
-    const int64_t s_top = (nu + 1) * (nu + 1);
+    const embed_i64 s_top = (nu + 1) * (nu + 1);
     const ZetaRational unit = unit_q();
     ZetaRational e_ln;
     ZetaRational e_cos;
@@ -425,7 +410,7 @@ static void arithmetic(int64_t nu, const TuringConstants *constants, ZetaRationa
     const ZetaRational e_over = qadd(qk(e_root, 2), qn(1, 1));
     ZetaRational e_sum = qn(0, 1);
     ZetaRational size = qn(0, 1);
-    for (int64_t n = constants->curve_count - 1; n >= 0; n -= 1)
+    for (embed_i64 n = constants->curve_count - 1; n >= 0; n -= 1)
     {
         const ZetaRational e_curve = qadd(qn((3 * GAMMA_TERMS) + 1, 1), qmul(qk(e_x, 2), constants->slopes[n]));
         e_sum =
@@ -475,15 +460,15 @@ static ZetaRational ln_high(ZetaRational t)
  *       code bounds the poles as the device holds them, and the truncation of the expansions. It bounds their
  *       arithmetic, the near field, and the stages of the transform. exact_zeta_turing.c states each term.
  */
-static ZetaRational transform_error(int64_t nu, int64_t p, ZetaRational e_theta, ZetaRational e_held, int weighted)
+static ZetaRational transform_error(embed_i64 nu, embed_i64 p, ZetaRational e_theta, ZetaRational e_held, int weighted)
 {
     ZetaRational e_ln;
     ZetaRational e_cos;
     unit_errors(&e_ln, &e_cos);
-    const int64_t top = p - BETA;
-    const int64_t width = (int64_t)1 << BETA;
-    const int64_t points = (int64_t)1 << p;
-    const int64_t root_nu = root_ceiling(qn(nu, 1), 2);
+    const embed_i64 top = p - BETA;
+    const embed_i64 width = (embed_i64)1 << BETA;
+    const embed_i64 points = (embed_i64)1 << p;
+    const embed_i64 root_nu = root_ceiling(qn(nu, 1), 2);
     ZetaRational e_a =
         qadd(qadd(qadd(qk(qn(101, 100), newton_error(nu)), e_cos), qmul(qk(pi_high(), 2 * nu * nu), e_ln)), qn(2, 1));
     ZetaRational e_q = qadd(qdiv(qadd(qadd(qk(e_cos, 4), qk(pi_high(), 2)), qn(6, 1)), qn(points, 1)), qn(1, 1));
@@ -497,42 +482,42 @@ static ZetaRational transform_error(int64_t nu, int64_t p, ZetaRational e_theta,
     ZetaRational truncation = qn(0, 1);
     ZetaRational arithmetic_sum = qn(0, 1);
     ZetaRational geometric = qn(0, 1);
-    for (int64_t m = 0; m < ORDER; m += 1)
+    for (embed_i64 m = 0; m < ORDER; m += 1)
     {
-        geometric = qadd(geometric, qn(m, (int64_t)1 << m));
+        geometric = qadd(geometric, qn(m, (embed_i64)1 << m));
     }
     const ZetaRational leaf_norm = qadd(qk(qadd(e_q, qn(2, 1)), 2), qk(geometric, 4));
     // The poles lie in pos within [0, (2 nu + 1) ln nu], and at level l in at most this many boxes.
     const ZetaRational reach = qk(ln_high(qn(nu, 1)), (2 * nu) + 1);
-    int64_t *const holding = (int64_t *)turing_memory(
-        platform_cell_cleared((size_t)(top + 2), sizeof(int64_t), platform_place_g_program_owner, 0));
-    for (int64_t level = 0; level <= top; level += 1)
+    embed_i64 *const holding = (embed_i64 *)turing_memory(
+        platform_cell_cleared((size_t)(top + 2), sizeof(embed_i64), platform_place_g_program_owner, 0));
+    for (embed_i64 level = 0; level <= top; level += 1)
     {
         OriorExactInteger value;
-        qceil(qdiv(qk(reach, (int64_t)1 << level), qn(points, 1)), &value);
-        const int64_t boxes = z_small(&value) + 1;
-        holding[level] = (((int64_t)1 << level) < boxes) ? ((int64_t)1 << level) : boxes;
+        qceil(qdiv(qk(reach, (embed_i64)1 << level), qn(points, 1)), &value);
+        const embed_i64 boxes = z_small(&value) + 1;
+        holding[level] = (((embed_i64)1 << level) < boxes) ? ((embed_i64)1 << level) : boxes;
     }
     const ZetaRational third = qn(4, 3);
-    for (int64_t level = 3; level <= top; level += 1)
+    for (embed_i64 level = 3; level <= top; level += 1)
     {
-        const ZetaRational rho = qdiv(pi_high(), qn((int64_t)1 << level, 1));
-        const ZetaRational d_low = qk(sine_low(qdiv(qk(pi_low(), 3), qn((int64_t)1 << level, 1))), 2);
+        const ZetaRational rho = qdiv(pi_high(), qn((embed_i64)1 << level, 1));
+        const ZetaRational d_low = qk(sine_low(qdiv(qk(pi_low(), 3), qn((embed_i64)1 << level, 1))), 2);
         const ZetaRational c = qdiv(qk(rho, 2), d_low);
         truncation =
             qadd(truncation,
-                 qmul(qdiv(qk(qpow(c, ORDER), 24 * root_nu), qmul(qk(qsub(qn(1, 1), c), (int64_t)1 << level), d_low)),
+                 qmul(qdiv(qk(qpow(c, ORDER), 24 * root_nu), qmul(qk(qsub(qn(1, 1), c), (embed_i64)1 << level), d_low)),
                       unit));
         ZetaRational multipoles = qmul(qk(leaf_norm, nu), qpow(third, top - level));
-        for (int64_t finer = level + 1; finer <= top; finer += 1)
+        for (embed_i64 finer = level + 1; finer <= top; finer += 1)
         {
             multipoles = qadd(multipoles, qk(qpow(third, finer - 1 - level), holding[finer] * (ORDER + 6)));
         }
         const ZetaRational across =
             qadd(qmul(qdiv(qn(127, 100), d_low), multipoles),
                  qk(qadd(qdiv(qn((4 * ORDER) + 2, 1), d_low), qn(2 * ORDER, 1)), holding[level]));
-        arithmetic_sum =
-            qadd(arithmetic_sum, qadd(qk(qmul(qn(points, (int64_t)1 << level), across), 6), qn(points * 8 * ORDER, 1)));
+        arithmetic_sum = qadd(arithmetic_sum,
+                              qadd(qk(qmul(qn(points, (embed_i64)1 << level), across), 6), qn(points * 8 * ORDER, 1)));
     }
     platform_cell_released(holding, platform_place_g_program_owner);
     const ZetaRational near_field = qk(qadd(e_cos, qn(40, 1)), 5 * ((width / 2) + 1));
@@ -551,9 +536,9 @@ static ZetaRational transform_error(int64_t nu, int64_t p, ZetaRational e_theta,
  * @param[in]  terms  M.
  * @param[out] ratios The ratios [BORROWS]. terms - 1 of them.
  */
-static void em_ratios(int64_t terms, OriorExactInteger *ratios)
+static void em_ratios(embed_i64 terms, OriorExactInteger *ratios)
 {
-    for (int64_t k = 2; k <= terms; k += 1)
+    for (embed_i64 k = 2; k <= terms; k += 1)
     {
         ZetaRational this_one;
         ZetaRational before;
@@ -574,17 +559,17 @@ static void em_ratios(int64_t terms, OriorExactInteger *ratios)
     }
 }
 
-int64_t turing_em_terms(int64_t level)
+embed_i64 turing_em_terms(embed_i64 level)
 {
     return 20 + (10 * level);
 }
 
-int64_t turing_em_heads(int64_t nu, int64_t terms)
+embed_i64 turing_em_heads(embed_i64 nu, embed_i64 terms)
 {
     const ZetaRational t_high = qk(pi_high(), 2 * (nu + 1) * (nu + 1));
     OriorExactInteger value;
     qceil(qdiv(qadd(t_high, qn(2 * terms, 1)), pi_low()), &value);
-    const int64_t heads = z_small(&value);
+    const embed_i64 heads = z_small(&value);
     return (heads > 2) ? heads : 2;
 }
 
@@ -606,7 +591,7 @@ static ZetaRational theta_error(ZetaRational t_low)
     // exp(-x) below 1 over the first 40 Taylor terms of exp.
     ZetaRational series = qn(0, 1);
     ZetaRational term = qn(1, 1);
-    for (int64_t k = 0; k < 40; k += 1)
+    for (embed_i64 k = 0; k < 40; k += 1)
     {
         if (k > 0)
         {
@@ -620,18 +605,18 @@ static ZetaRational theta_error(ZetaRational t_low)
     return qadd(qadd(brent, qdiv(qn(7, 5760), cube)), qdiv(qn(31, 80640), qpow(t_low, 5)));
 }
 
-void turing_em_bounds(int64_t nu, int64_t heads, int64_t terms, OriorExactInteger *bound,
+void turing_em_bounds(embed_i64 nu, embed_i64 heads, embed_i64 terms, OriorExactInteger *bound,
                       OriorExactInteger *theta_bound)
 {
     const ZetaRational unit = unit_q();
-    const int64_t s_top = (nu + 1) * (nu + 1);
+    const embed_i64 s_top = (nu + 1) * (nu + 1);
     const ZetaRational t_low = qk(pi_low(), 2 * nu * nu);
     const ZetaRational t_high = qk(pi_high(), 2 * s_top);
-    const int64_t root_heads = root_ceiling(qn(heads, 1), 2);
+    const embed_i64 root_heads = root_ceiling(qn(heads, 1), 2);
     const ZetaRational sigma = qn(1, 2);
     // The remainder of Johansson, its square first, at the top of the cell.
     ZetaRational square = qn(16, 1);
-    for (int64_t j = 0; j < (2 * terms); j += 1)
+    for (embed_i64 j = 0; j < (2 * terms); j += 1)
     {
         const ZetaRational shifted = qadd(qn(j, 1), sigma);
         square = qmul(square, qadd(qmul(shifted, shifted), qmul(t_high, t_high)));
@@ -661,7 +646,7 @@ void turing_em_bounds(int64_t nu, int64_t heads, int64_t terms, OriorExactIntege
         platform_cell_cleared((size_t)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
     em_ratios(terms, ratios);
     const ZetaRational heads_q = qn(heads, 1);
-    for (int64_t k = 2; k <= terms; k += 1)
+    for (embed_i64 k = 2; k <= terms; k += 1)
     {
         OriorExactInteger size_r;
         z_abs(&ratios[k - 2], &size_r);
@@ -697,8 +682,8 @@ void turing_em_bounds(int64_t nu, int64_t heads, int64_t terms, OriorExactIntege
 }
 
 /** @brief Gabcke, Satz 3.2.2, for t >= 200: |R_K(t)| < d_K t^(-(2K + 3) / 4), by (b) for K <= 9 and (a) for 10. */
-static const int64_t GABCKE[11][2] = {{127, 1000}, {53, 1000}, {11, 1000}, {31, 1000}, {17, 1000}, {61, 1000},
-                                      {661, 1000}, {92, 10},   {130, 1},   {1837, 1},  {25966, 1}};
+static const embed_i64 GABCKE[11][2] = {{127, 1000}, {53, 1000}, {11, 1000}, {31, 1000}, {17, 1000}, {61, 1000},
+                                        {661, 1000}, {92, 10},   {130, 1},   {1837, 1},  {25966, 1}};
 
 /**
  * @brief The curves C_0 to C_K, with K the one whose bound is least at t = 200.
@@ -706,11 +691,11 @@ static const int64_t GABCKE[11][2] = {{127, 1000}, {53, 1000}, {11, 1000}, {31, 
  * @return K + 1.
  * @note d_K' / d_K t^(-(K' - K) / 2) falls as t rises, and the least at t = 200 is the least at every t past it.
  */
-static int64_t curve_count(void)
+static embed_i64 curve_count(void)
 {
-    int64_t best = 0;
+    embed_i64 best = 0;
     ZetaRational least = qn(0, 1);
-    for (int64_t k = 0; k < 11; k += 1)
+    for (embed_i64 k = 0; k < 11; k += 1)
     {
         const ZetaRational value = qdiv(qpow(qn(GABCKE[k][0], GABCKE[k][1]), 4), qpow(qn(200, 1), (2 * k) + 3));
         if ((k == 0) || qlt(value, least))
@@ -729,12 +714,12 @@ static int64_t curve_count(void)
  * @param[in]  curves The curve count.
  * @param[out] values The bound on Z and on theta / pi [BORROWS].
  */
-static void analytic(int64_t nu, int64_t curves, ZetaRational values[2])
+static void analytic(embed_i64 nu, embed_i64 curves, ZetaRational values[2])
 {
     const ZetaRational t_low = qk(pi_low(), 2 * nu * nu);
     const ZetaRational unit = unit_q();
-    const int64_t k = curves - 1;
-    const int64_t gabcke =
+    const embed_i64 k = curves - 1;
+    const embed_i64 gabcke =
         root_ceiling(qdiv(qpow(qmul(qn(GABCKE[k][0], GABCKE[k][1]), unit), 4), qpow(t_low, (2 * k) + 3)), 4);
     const ZetaRational e_theta = theta_error(t_low);
     const ZetaRational phase = qmul(qk(e_theta, 4 * root_ceiling(qn(nu, 1), 2)), unit);
@@ -742,7 +727,7 @@ static void analytic(int64_t nu, int64_t curves, ZetaRational values[2])
     values[1] = qdiv(qmul(e_theta, unit), pi_low());
 }
 
-void turing_bounds(int64_t nu, const TuringConstants *constants, int64_t p, int method, OriorExactInteger *bound,
+void turing_bounds(embed_i64 nu, const TuringConstants *constants, embed_i64 p, int method, OriorExactInteger *bound,
                    OriorExactInteger *theta_bound)
 {
     ZetaRational errors[3];
@@ -767,10 +752,10 @@ void turing_constants(TuringConstants *constants)
     z_two_to(TURING_SCALE_BITS + TURING_GUARD_BITS, &work);
     zeta_pi_machin(&work, &constants->pi);
     constants->curve_count = curve_count();
-    const int64_t curves = constants->curve_count;
+    const embed_i64 curves = constants->curve_count;
     // The places of the curves: 62 bits as digits, the growth of the series, three a curve, and a guard.
-    const int32_t places =
-        (int32_t)(((TURING_SCALE_BITS * 30103) / 100000) + ((61 * GAMMA_TERMS) / 100) + (3 * curves) + 40);
+    const embed_i32 places =
+        (embed_i32)(((TURING_SCALE_BITS * 30103) / 100000) + ((61 * GAMMA_TERMS) / 100) + (3 * curves) + 40);
     ZetaCurve curve;
     rs_curve_begin(&curve, places);
     constants->gamma = (OriorExactInteger *)turing_memory(platform_cell_cleared(
@@ -783,7 +768,7 @@ void turing_constants(TuringConstants *constants)
     z_ten_to(places, &scale);
     OriorExactInteger unit;
     z_two_to(TURING_SCALE_BITS, &unit);
-    for (int64_t n = 0; n < curves; n += 1)
+    for (embed_i64 n = 0; n < curves; n += 1)
     {
         ZetaRow row;
         rs_curve_gamma(&curve, n, GAMMA_TERMS, &row);
@@ -791,7 +776,7 @@ void turing_constants(TuringConstants *constants)
         OriorExactInteger slope_sum;
         orior_exact_zero(&size_sum);
         orior_exact_zero(&slope_sum);
-        for (int64_t i = 0; i < GAMMA_TERMS; i += 1)
+        for (embed_i64 i = 0; i < GAMMA_TERMS; i += 1)
         {
             OriorExactInteger value;
             z_abs(&row.values[i], &value);
@@ -818,7 +803,7 @@ void turing_constants(TuringConstants *constants)
     OriorExactInteger ln_two;
     zeta_ln_two_artanh(&work, &ln_two);
     z_floor_div(&ln_two, &guard, &constants->ln2);
-    for (int64_t k = 0; k < ARTANH_TERMS; k += 1)
+    for (embed_i64 k = 0; k < ARTANH_TERMS; k += 1)
     {
         OriorExactInteger odd;
         z_set(&odd, (2 * k) + 1);
@@ -829,7 +814,7 @@ void turing_constants(TuringConstants *constants)
     OriorExactInteger power = work;
     OriorExactInteger factorial;
     z_set(&factorial, 1);
-    for (int64_t k = 0; k < COS_TERMS; k += 1)
+    for (embed_i64 k = 0; k < COS_TERMS; k += 1)
     {
         if (k > 0)
         {
@@ -843,7 +828,7 @@ void turing_constants(TuringConstants *constants)
         z_mul(&power, &constants->pi, &power);
         z_floor_div(&power, &work_square, &power);
     }
-    const int64_t work_bits = TURING_SCALE_BITS + TURING_GUARD_BITS;
+    const embed_i64 work_bits = TURING_SCALE_BITS + TURING_GUARD_BITS;
     OriorExactInteger pi_square;
     z_mul(&constants->pi, &constants->pi, &pi_square);
     OriorExactInteger top;
@@ -865,14 +850,14 @@ void turing_constants(TuringConstants *constants)
     z_floor_div(&top, &under, &constants->c5);
     z_floor_div(&constants->pi, &guard, &constants->pi_scaled);
     z_set(&factorial, 1);
-    for (int64_t n = 0; n < E1_TERMS; n += 1)
+    for (embed_i64 n = 0; n < E1_TERMS; n += 1)
     {
         z_mul_small(&factorial, n + 1, &factorial);
         z_floor_div(&unit, &factorial, &constants->fact[n]);
     }
     power = work;
     z_set(&factorial, 1);
-    for (int64_t n = 0; n < SINC_TERMS; n += 1)
+    for (embed_i64 n = 0; n < SINC_TERMS; n += 1)
     {
         if (n > 0)
         {
@@ -900,16 +885,16 @@ void turing_constants(TuringConstants *constants)
  */
 static ZetaRational ln_upper(ZetaRational q)
 {
-    int64_t m = 0;
+    embed_i64 m = 0;
     while (!qlt(q, qn(2, 1)))
     {
         q = qdiv(q, qn(2, 1));
         m += 1;
     }
     const ZetaRational y = qdiv(qsub(q, qn(1, 1)), qadd(q, qn(1, 1)));
-    const int64_t terms = 12;
+    const embed_i64 terms = 12;
     ZetaRational total = qn(0, 1);
-    for (int64_t k = 0; k < terms; k += 1)
+    for (embed_i64 k = 0; k < terms; k += 1)
     {
         total = qadd(total, qdiv(qpow(y, (2 * k) + 1), qn((2 * k) + 1, 1)));
     }
@@ -923,7 +908,7 @@ static ZetaRational ln_upper(ZetaRational q)
  * @param[in] n The number.
  * @return      The bound.
  */
-static ZetaRational root_upper_inverse(int64_t n)
+static ZetaRational root_upper_inverse(embed_i64 n)
 {
     OriorExactInteger value;
     z_set(&value, n);
@@ -947,9 +932,9 @@ static ZetaRational root_upper_inverse(int64_t n)
  *       A = ln((nu + 1) / n). The code rounds each term up to a whole number of 2^-FOURTH_BITS, and keeps the bound
  *       of each nu.
  */
-static ZetaRational fourth_bound(int64_t nu)
+static ZetaRational fourth_bound(embed_i64 nu)
 {
-    static int64_t kept_nu[256];
+    static embed_i64 kept_nu[256];
     static ZetaRational kept[256];
     static size_t kept_count = 0u;
     for (size_t at = 0u; at < kept_count; at += 1u)
@@ -967,7 +952,7 @@ static ZetaRational fourth_bound(int64_t nu)
     z_two_to(FOURTH_BITS, &grid);
     OriorExactInteger units;
     orior_exact_zero(&units);
-    for (int64_t n = 1; n <= nu; n += 1)
+    for (embed_i64 n = 1; n <= nu; n += 1)
     {
         const ZetaRational a = ln_upper(qn(nu + 1, n));
         const ZetaRational a_square = qmul(a, a);
@@ -993,28 +978,28 @@ static ZetaRational fourth_bound(int64_t nu)
     return result;
 }
 
-void turing_margin(int64_t nu, int64_t p, const TuringConstants *constants, const OriorExactInteger *bound, int method,
-                   OriorExactInteger values[4])
+void turing_margin(embed_i64 nu, embed_i64 p, const TuringConstants *constants, const OriorExactInteger *bound,
+                   int method, OriorExactInteger values[4])
 {
     const ZetaRational unit = unit_q();
     const ZetaRational t_low = qk(pi_low(), 2 * nu * nu);
-    const ZetaRational h = qdiv(qk(pi_high(), 2 * ((2 * nu) + 1)), qn((int64_t)1 << p, 1));
+    const ZetaRational h = qdiv(qk(pi_high(), 2 * ((2 * nu) + 1)), qn((embed_i64)1 << p, 1));
     const ZetaRational fourth = fourth_bound(nu);
     OriorExactInteger nu_value;
     z_set(&nu_value, nu);
     OriorExactInteger root_value;
     z_isqrt(&nu_value, &root_value);
-    const int64_t root_low = z_small(&root_value);
+    const embed_i64 root_low = z_small(&root_value);
     // |dR/dx| <= sum over n of (n + 1/2) |C_n| x^(-n - 3/2) + 2 |C_n'| x^(-n - 1/2), and dx/dt = 1 / (4 pi x).
     ZetaRational remainder_slope = qn(0, 1);
-    for (int64_t n = 0; n < constants->curve_count; n += 1)
+    for (embed_i64 n = 0; n < constants->curve_count; n += 1)
     {
         const ZetaRational inner =
             qadd(qdiv(qmul(qn((2 * n) + 1, 2), constants->sizes[n]), qn(nu, 1)), qk(constants->slopes[n], 2));
         remainder_slope = qadd(remainder_slope, qdiv(inner, qk(qpow(qn(nu, 1), n), root_low)));
     }
     remainder_slope = qdiv(remainder_slope, qk(pi_low(), 4 * nu));
-    const int64_t root = root_ceiling(qn(nu, 1), 2);
+    const embed_i64 root = root_ceiling(qn(nu, 1), 2);
     const ZetaRational clock_top = ln_upper(qn(nu + 1, 1));
     ZetaRational e_ln;
     ZetaRational e_cos;
@@ -1026,18 +1011,18 @@ void turing_margin(int64_t nu, int64_t p, const TuringConstants *constants, cons
     if (method == TURING_TRANSFORM)
     {
         e_w = qdiv(qsub(transform_error(nu, p, errors[1], errors[2], 0), errors[2]), qn(2, 1));
-        int64_t length = 0;
-        for (int64_t rest = nu; rest > 0; rest >>= 1)
+        embed_i64 length = 0;
+        for (embed_i64 rest = nu; rest > 0; rest >>= 1)
         {
             length += 1;
         }
-        int64_t shift = 0;
-        for (int64_t rest = length; rest > 0; rest >>= 1)
+        embed_i64 shift = 0;
+        for (embed_i64 rest = length; rest > 0; rest >>= 1)
         {
             shift += 1;
         }
         e_turned =
-            qdiv(qk(qsub(transform_error(nu, p, errors[1], errors[2], 1), errors[2]), (int64_t)1 << shift), qn(2, 1));
+            qdiv(qk(qsub(transform_error(nu, p, errors[1], errors[2], 1), errors[2]), (embed_i64)1 << shift), qn(2, 1));
     }
     else
     {
@@ -1061,7 +1046,7 @@ void turing_margin(int64_t nu, int64_t p, const TuringConstants *constants, cons
     z_two_to(p + TURING_GUARD_BITS, &under);
     z_mul_small(&under, 3, &under);
     z_floor_div(&third, &under, &values[1]);
-    const ZetaRational h_low = qdiv(qk(pi_low(), 2 * ((2 * nu) + 1)), qn((int64_t)1 << p, 1));
+    const ZetaRational h_low = qdiv(qk(pi_low(), 2 * ((2 * nu) + 1)), qn((embed_i64)1 << p, 1));
     ZetaRational steep = qadd(e_d, qdiv(qk(bound_q, 3), h_low));
     steep = qadd(steep, qmul(qmul(qmul(qn(2, 81), qpow(h, 3)), fourth), unit));
     steep = qadd(steep, qmul(qmul(qn(5, 2), remainder_slope), unit));
@@ -1079,15 +1064,15 @@ void turing_margin(int64_t nu, int64_t p, const TuringConstants *constants, cons
  * @param[in] handle The file [BORROWS].
  * @param[in] value  The integer [BORROWS].
  */
-static void put(FILE *handle, const OriorExactInteger *value)
+static void put(PlatformFile *handle, const OriorExactInteger *value)
 {
-    const int64_t bits = z_bit_length(value);
-    const int64_t count = (bits > 0) ? ((bits + 31) / 32) : 1;
-    fwrite(&count, sizeof(int64_t), 1u, handle);
+    const embed_i64 bits = z_bit_length(value);
+    const embed_i64 count = (bits > 0) ? ((bits + 31) / 32) : 1;
+    platform_file_write_items(&count, sizeof(embed_i64), 1u, handle);
     // The limb count is at least one, and within the width.
-    fwrite(value->limb, sizeof(uint32_t), (size_t)count, handle);
-    const int64_t sign = value->sign;
-    fwrite(&sign, sizeof(int64_t), 1u, handle);
+    platform_file_write_items(value->limb, sizeof(embed_u32), (size_t)count, handle);
+    const embed_i64 sign = value->sign;
+    platform_file_write_items(&sign, sizeof(embed_i64), 1u, handle);
 }
 
 /**
@@ -1099,35 +1084,33 @@ static void put(FILE *handle, const OriorExactInteger *value)
 static void run_paths(char given[256], char taken[256])
 {
     static unsigned long long counter = 0u;
-#ifdef _WIN32
-    (void)_mkdir("build");
-    (void)_mkdir("build/turing");
-#else
-    (void)mkdir("build", 0777);
-    (void)mkdir("build/turing", 0777);
-#endif
+    (void)platform_folders_made("build/turing", 0777u);
     counter += 1u;
-    snprintf(given, 256u, "build/turing/run_%llu_in.bin", counter);
-    snprintf(taken, 256u, "build/turing/run_%llu_out.txt", counter);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(given, 256u);
+        mmgr_line_put(&buffer_line, "build/turing/run_");
+        mmgr_line_decimal(&buffer_line, counter, 1u);
+        mmgr_line_put(&buffer_line, "_in.bin");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(taken, 256u);
+        mmgr_line_put(&buffer_line, "build/turing/run_");
+        mmgr_line_decimal(&buffer_line, counter, 1u);
+        mmgr_line_put(&buffer_line, "_out.txt");
+        (void)mmgr_line_finish(&buffer_line);
+    }
 }
 
 /** @brief The one process of the binary, started with serve: its pipes, and the bytes it wrote but the code has not
  *         read. */
 typedef struct
 {
-    int running;      /**< 1 while the process runs. */
-    char binary[512]; /**< The binary. */
-#ifdef _WIN32
-    HANDLE process; /**< The process. */
-    HANDLE input;   /**< The write end of its standard input. */
-    HANDLE output;  /**< The read end of its standard output. */
-#else
-    pid_t process; /**< The process. */
-    int input;     /**< The write end of its standard input. */
-    int output;    /**< The read end of its standard output. */
-#endif
-    char pending[8192];   /**< The bytes read past the last line. */
-    size_t pending_count; /**< How many. */
+    int running;             /**< 1 while the process runs. */
+    char binary[512];        /**< The binary. */
+    PlatformProgram program; /**< The process, the write end of its input and the read end of its output. */
+    char pending[8192];      /**< The bytes read past the last line. */
+    size_t pending_count;    /**< How many. */
 } Served;
 
 /** @brief The process of the binary. */
@@ -1142,23 +1125,15 @@ static void served_stop(void)
     {
         return;
     }
-#ifdef _WIN32
-    CloseHandle(served.input);
-    (void)WaitForSingleObject(served.process, INFINITE);
-    CloseHandle(served.output);
-    CloseHandle(served.process);
-#else
-    (void)close(served.input);
-    int status = 0;
-    (void)waitpid(served.process, &status, 0);
-    (void)close(served.output);
-#endif
+    platform_program_input_closed(&served.program);
+    (void)platform_program_waited(&served.program);
+    platform_program_closed(&served.program);
     served.running = 0;
     served.pending_count = 0u;
 }
 
 /**
- * @brief Starts the binary with serve where it is not running. Its standard error goes to that of this program.
+ * @brief Starts the binary with serve where it is not running. Its errors go to nothing.
  *
  * @param[in] binary The device program [BORROWS].
  * @return           1 where the process runs.
@@ -1170,7 +1145,7 @@ static int served_start(const char *binary)
     static int registered = 0;
     if (!registered)
     {
-        (void)atexit(served_stop);
+        (void)platform_at_close(served_stop);
         registered = 1;
     }
     if (served.running && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = served.binary,
@@ -1179,84 +1154,28 @@ static int served_start(const char *binary)
         return 1;
     }
     served_stop();
-    snprintf(served.binary, sizeof(served.binary), "%s", binary);
-#ifdef _WIN32
-    (void)_putenv("CYCLE_RECORD_RETAIN_PTX=1");
-    SECURITY_ATTRIBUTES inherit = {sizeof(SECURITY_ATTRIBUTES), NULL, TRUE};
-    HANDLE child_input = NULL;
-    HANDLE child_output = NULL;
-    if (!CreatePipe(&child_input, &served.input, &inherit, 0) ||
-        !CreatePipe(&served.output, &child_output, &inherit, 0))
+    {
+        VerbaLinea buffer_line = mmgr_line_over(served.binary, sizeof(served.binary));
+        mmgr_line_put(&buffer_line, binary);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    // the device program keeps the PTX of each record that it compiles
+    static const PlatformSetting RETAIN[1] = {{"CYCLE_RECORD_RETAIN_PTX", "1"}};
+    const char *const words[3] = {served.binary, "serve", NULL};
+    PlatformStart start;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &start, .bytes = sizeof(start), .val = 0);
+    const PlatformStart asked = {.words = words,
+                                 .settings = RETAIN,
+                                 .setting_count = 1u,
+                                 .priority = PLATFORM_PRIORITY_WORK,
+                                 .output = PLATFORM_OUTPUT_ALONE,
+                                 .input_piped = 1};
+    start = asked;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &served.program, .bytes = sizeof(served.program), .val = 0);
+    if (!platform_program_started(&start, &served.program))
     {
         return 0;
     }
-    (void)SetHandleInformation(served.input, HANDLE_FLAG_INHERIT, 0);
-    (void)SetHandleInformation(served.output, HANDLE_FLAG_INHERIT, 0);
-    STARTUPINFOA startup;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .bytes = sizeof(startup), .val = 0);
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = child_input;
-    startup.hStdOutput = child_output;
-    startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
-    PROCESS_INFORMATION information;
-    // CreateProcess reads an absolute path with back slashes, not a relative one with forward slashes.
-    char absolute[MAX_PATH];
-    if (_fullpath(absolute, binary, sizeof(absolute)) == NULL)
-    {
-        snprintf(absolute, sizeof(absolute), "%s", binary);
-    }
-    // each forward slash, reached from the one before it, written as a back slash
-    for (size_t at = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = absolute, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                .other = "/");
-         absolute[at] != '\0'; at += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &absolute[at + 1u],
-                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/"))
-    {
-        absolute[at] = '\\';
-    }
-    char command[600];
-    snprintf(command, sizeof(command), "\"%s\" serve", absolute);
-    const BOOL made = CreateProcessA(NULL, command, NULL, NULL, TRUE, 0, NULL, NULL, &startup, &information);
-    CloseHandle(child_input);
-    CloseHandle(child_output);
-    if (!made)
-    {
-        CloseHandle(served.input);
-        CloseHandle(served.output);
-        return 0;
-    }
-    CloseHandle(information.hThread);
-    served.process = information.hProcess;
-#else
-    int to_child[2];
-    int from_child[2];
-    if ((pipe(to_child) != 0) || (pipe(from_child) != 0))
-    {
-        return 0;
-    }
-    const pid_t child = fork();
-    if (child < 0)
-    {
-        return 0;
-    }
-    if (child == 0)
-    {
-        (void)dup2(to_child[0], 0);
-        (void)dup2(from_child[1], 1);
-        (void)close(to_child[0]);
-        (void)close(to_child[1]);
-        (void)close(from_child[0]);
-        (void)close(from_child[1]);
-        (void)setenv("CYCLE_RECORD_RETAIN_PTX", "1", 1);
-        (void)execl(binary, binary, "serve", (char *)NULL);
-        _exit(127);
-    }
-    (void)close(to_child[0]);
-    (void)close(from_child[1]);
-    served.process = child;
-    served.input = to_child[1];
-    served.output = from_child[0];
-#endif
     served.running = 1;
     served.pending_count = 0u;
     return 1;
@@ -1271,14 +1190,7 @@ static int served_start(const char *binary)
 static int served_write(const char *text)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-#ifdef _WIN32
-    DWORD written = 0;
-    // The request is two paths, far below 4 GiB.
-    return WriteFile(served.input, text, (DWORD)length, &written, NULL) && (written == (DWORD)length);
-#else
-    // The request is two paths, and fits the count of one write.
-    return write(served.input, text, length) == (ssize_t)length;
-#endif
+    return platform_program_written(served.program.in, text, (unsigned long long)length);
 }
 
 /**
@@ -1292,12 +1204,12 @@ static int served_line(char *line, size_t capacity)
 {
     for (;;)
     {
-        for (size_t at = 0u; at < served.pending_count; at += 1u)
+        const char *const found = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = served.pending,
+                                                           .bytes = served.pending_count, .val = (uint8_t)'\n');
+        if (found != NULL)
         {
-            if (served.pending[at] != '\n')
-            {
-                continue;
-            }
+            // the line feed comes at or after the start of the bytes read
+            const size_t at = (size_t)(found - served.pending);
             const size_t length = (at < (capacity - 1u)) ? at : (capacity - 1u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = served.pending, .bytes = length);
             line[length] = '\0';
@@ -1316,23 +1228,14 @@ static int served_line(char *line, size_t capacity)
             served.pending_count = 0u;
         }
         const size_t room = sizeof(served.pending) - served.pending_count;
-#ifdef _WIN32
-        DWORD got = 0;
-        // The room is below the size of the buffer.
-        if (!ReadFile(served.output, served.pending + served.pending_count, (DWORD)room, &got, NULL) || (got == 0))
+        const unsigned long long got =
+            platform_program_read(served.program.out, served.pending + served.pending_count, (unsigned long long)room);
+        if (got == 0ULL)
         {
             return 0;
         }
-        served.pending_count += got;
-#else
-        const ssize_t got = read(served.output, served.pending + served.pending_count, room);
-        if (got <= 0)
-        {
-            return 0;
-        }
-        // The count read is at most the room.
+        // the count read is at most the room
         served.pending_count += (size_t)got;
-#endif
     }
 }
 
@@ -1358,7 +1261,14 @@ static void device(const char *binary, const char *given, const char *taken, con
         if (served_start(binary))
         {
             char request[600];
-            snprintf(request, sizeof(request), "%s\n%s\n", given, taken);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(request, sizeof(request));
+                mmgr_line_put(&buffer_line, given);
+                mmgr_line_put(&buffer_line, "\n");
+                mmgr_line_put(&buffer_line, taken);
+                mmgr_line_put(&buffer_line, "\n");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             if (served_write(request))
             {
                 char line[4096];
@@ -1367,7 +1277,7 @@ static void device(const char *binary, const char *given, const char *taken, con
                     if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                    .other = "done ", .ci = EMBED_FALSE))
                     {
-                        code = atoi(line + 5);
+                        code = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = line + 5, .end = NULL);
                         break;
                     }
                     const size_t length =
@@ -1412,7 +1322,7 @@ static void device(const char *binary, const char *given, const char *taken, con
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    exit(1);
+    platform_process_ended(1);
 }
 
 void turing_parse_hex(const char *text, OriorExactInteger *result)
@@ -1422,10 +1332,10 @@ void turing_parse_hex(const char *text, OriorExactInteger *result)
     orior_exact_zero(result);
     // each hex digit is a step of the exact value. The loop ends at the first byte that is not a hex digit
     // Explicit cast reads the byte as its code point
-    for (; EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (uint8_t)*digit); digit += 1)
+    for (; EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (embed_u8)*digit); digit += 1)
     {
         // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-        const uint8_t c = (uint8_t)*digit;
+        const embed_u8 c = (embed_u8)*digit;
         const int value = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = c)
                               ? (int)(c - '0')
                               : 10 + (int)(EMBED_CALL(ascii.lower, AsciiCfg, .byte = c) - 'a');
@@ -1484,20 +1394,24 @@ static size_t split_words(char *line, char **words, size_t most)
  * @param[in]  path The output [BORROWS].
  * @param[out] cell The cell [BORROWS].
  */
-static void read_cell(int64_t nu, int64_t p, const char *path, TuringCell *cell)
+static void read_cell(embed_i64 nu, embed_i64 p, const char *path, TuringCell *cell)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .bytes = sizeof(*cell), .val = 0);
     cell->nu = nu;
     cell->p = p;
-    cell->lift = (int64_t)1 << ((2 * TURING_FINEST) - p);
-    snprintf(cell->path, sizeof(cell->path), "%s", path);
-    FILE *const handle = fopen(path, "r");
+    cell->lift = (embed_i64)1 << ((2 * TURING_FINEST) - p);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(cell->path, sizeof(cell->path));
+        mmgr_line_put(&buffer_line, path);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    PlatformFile *const handle = platform_file_open(path, "r");
     if (handle == NULL)
     {
         zeta_stop("the device wrote no output");
     }
     static char line[1 << 20];
-    while (fgets(line, sizeof(line), handle) != NULL)
+    while (platform_file_text_read(line, sizeof(line), handle) != NULL)
     {
         char *words[64];
         const size_t count = split_words(line, words, 64u);
@@ -1509,9 +1423,12 @@ static void read_cell(int64_t nu, int64_t p, const char *path, TuringCell *cell)
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[0], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cell",
                        .ci = EMBED_FALSE))
         {
-            cell->points = (count > 3u) ? atoll(words[3]) : 0;
-            cell->first = (count > 4u) ? atoll(words[4]) : 0;
-            cell->last = (count > 5u) ? atoll(words[5]) : 0;
+            cell->points =
+                (count > 3u) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[3], .end = NULL) : 0;
+            cell->first =
+                (count > 4u) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[4], .end = NULL) : 0;
+            cell->last =
+                (count > 5u) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[5], .end = NULL) : 0;
             continue;
         }
         static const char *const records[3] = {"first", "last", "origin"};
@@ -1568,7 +1485,8 @@ static void read_cell(int64_t nu, int64_t p, const char *path, TuringCell *cell)
             cell->step_count = 0u;
             for (size_t at = 1u; (at < count) && (at <= 16u); at += 1u)
             {
-                cell->steps[at - 1u] = atoll(words[at]);
+                cell->steps[at - 1u] =
+                    (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[at], .end = NULL);
                 cell->step_count = at;
             }
         }
@@ -1578,7 +1496,7 @@ static void read_cell(int64_t nu, int64_t p, const char *path, TuringCell *cell)
         {
             cell->has_apart = 1;
             turing_parse_hex(words[1], &cell->apart);
-            cell->apart_at = atoll(words[2]);
+            cell->apart_at = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[2], .end = NULL);
         }
         static const char *const margins[3] = {"clean", "flagged", "single"};
         for (int which = 0; which < 3; which += 1)
@@ -1592,7 +1510,7 @@ static void read_cell(int64_t nu, int64_t p, const char *path, TuringCell *cell)
             }
         }
     }
-    fclose(handle);
+    platform_file_close(handle);
 }
 
 /**
@@ -1603,11 +1521,11 @@ static void read_cell(int64_t nu, int64_t p, const char *path, TuringCell *cell)
  * @param[in] bound       The bound on Z [BORROWS].
  * @param[in] theta_bound The bound on theta / pi [BORROWS].
  */
-static void put_constants(FILE *handle, const TuringConstants *constants, const OriorExactInteger *bound,
+static void put_constants(PlatformFile *handle, const TuringConstants *constants, const OriorExactInteger *bound,
                           const OriorExactInteger *theta_bound)
 {
     put(handle, &constants->ln2);
-    for (int64_t at = 0; at < (constants->curve_count * GAMMA_TERMS); at += 1)
+    for (embed_i64 at = 0; at < (constants->curve_count * GAMMA_TERMS); at += 1)
     {
         put(handle, &constants->gamma[at]);
     }
@@ -1635,14 +1553,14 @@ static void put_constants(FILE *handle, const TuringConstants *constants, const 
     }
 }
 
-void turing_run_cell(const char *binary, const TuringConstants *constants, int64_t nu, int64_t p, int method,
-                     int64_t level, int listing, TuringCell *cell, OriorExactInteger *bound)
+void turing_run_cell(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 p, int method,
+                     embed_i64 level, int listing, TuringCell *cell, OriorExactInteger *bound)
 {
-    const int64_t terms = (method == TURING_EM) ? turing_em_terms(level) : 0;
-    const int64_t heads = (method == TURING_EM) ? turing_em_heads(nu, terms) : 0;
-    const int64_t per_point = (method == TURING_EM) ? (heads - 1) : nu;
-    int64_t piece = (int64_t)1 << p;
-    while ((piece * per_point) >= ((int64_t)1 << LANE_BITS))
+    const embed_i64 terms = (method == TURING_EM) ? turing_em_terms(level) : 0;
+    const embed_i64 heads = (method == TURING_EM) ? turing_em_heads(nu, terms) : 0;
+    const embed_i64 per_point = (method == TURING_EM) ? (heads - 1) : nu;
+    embed_i64 piece = (embed_i64)1 << p;
+    while ((piece * per_point) >= ((embed_i64)1 << LANE_BITS))
     {
         piece >>= 1;
     }
@@ -1658,37 +1576,37 @@ void turing_run_cell(const char *binary, const TuringConstants *constants, int64
     char given[256];
     char taken[256];
     run_paths(given, taken);
-    FILE *const handle = fopen(given, "wb");
+    PlatformFile *const handle = platform_file_open(given, "wb");
     if (handle == NULL)
     {
         zeta_stop("cannot write the input of the device");
     }
-    const int64_t header[18] = {(int64_t)1 << p,
-                                (piece < CHECKED) ? piece : CHECKED,
-                                nu,
-                                p,
-                                ARTANH_TERMS,
-                                COS_TERMS,
-                                GAMMA_TERMS,
-                                NEWTON_STEPS,
-                                piece,
-                                method,
-                                ORDER,
-                                BETA,
-                                E1_TERMS,
-                                SINC_TERMS,
-                                heads,
-                                terms,
-                                listing,
-                                constants->curve_count};
-    fwrite(header, sizeof(int64_t), 18u, handle);
+    const embed_i64 header[18] = {(embed_i64)1 << p,
+                                  (piece < CHECKED) ? piece : CHECKED,
+                                  nu,
+                                  p,
+                                  ARTANH_TERMS,
+                                  COS_TERMS,
+                                  GAMMA_TERMS,
+                                  NEWTON_STEPS,
+                                  piece,
+                                  method,
+                                  ORDER,
+                                  BETA,
+                                  E1_TERMS,
+                                  SINC_TERMS,
+                                  heads,
+                                  terms,
+                                  listing,
+                                  constants->curve_count};
+    platform_file_write_items(header, sizeof(embed_i64), 18u, handle);
     put_constants(handle, constants, bound, &theta_bound);
     if (method == TURING_EM)
     {
         OriorExactInteger *const ratios = (OriorExactInteger *)turing_memory(
             platform_cell_cleared((size_t)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
         em_ratios(terms, ratios);
-        for (int64_t k = 0; k < (terms - 1); k += 1)
+        for (embed_i64 k = 0; k < (terms - 1); k += 1)
         {
             put(handle, &ratios[k]);
         }
@@ -1703,19 +1621,27 @@ void turing_run_cell(const char *binary, const TuringConstants *constants, int64
             put(handle, &values[at]);
         }
     }
-    fclose(handle);
+    platform_file_close(handle);
     char what[128];
-    snprintf(what, sizeof(what), "cell %lld at 2^%lld points", (long long)nu, (long long)p);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, "cell ");
+        mmgr_line_decimal_signed(&buffer_line, (long long)nu);
+        mmgr_line_put(&buffer_line, " at 2^");
+        mmgr_line_decimal_signed(&buffer_line, (long long)p);
+        mmgr_line_put(&buffer_line, " points");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     device(binary, given, taken, what);
-    (void)remove(given);
+    (void)platform_file_removed(given);
     read_cell(nu, p, taken, cell);
 }
 
-int64_t turing_run_points(const char *binary, const TuringConstants *constants, int64_t nu, int64_t p,
-                          const int64_t *js, size_t count, int bracketed, TuringPoint *points)
+embed_i64 turing_run_points(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 p,
+                            const embed_i64 *js, size_t count, int bracketed, TuringPoint *points)
 {
     size_t piece = 1u;
-    while (((piece * 2u) <= count) && (((int64_t)piece * 2 * nu) < ((int64_t)1 << LANE_BITS)))
+    while (((piece * 2u) <= count) && (((embed_i64)piece * 2 * nu) < ((embed_i64)1 << LANE_BITS)))
     {
         piece *= 2u;
     }
@@ -1726,31 +1652,31 @@ int64_t turing_run_points(const char *binary, const TuringConstants *constants, 
     char given[256];
     char taken[256];
     run_paths(given, taken);
-    FILE *const handle = fopen(given, "wb");
+    PlatformFile *const handle = platform_file_open(given, "wb");
     if (handle == NULL)
     {
         zeta_stop("cannot write the input of the device");
     }
     // The pieces and the counts here fit a machine integer.
-    const int64_t header[18] = {(int64_t)padded,
-                                ((int64_t)piece < CHECKED) ? (int64_t)piece : CHECKED,
-                                nu,
-                                p,
-                                ARTANH_TERMS,
-                                COS_TERMS,
-                                GAMMA_TERMS,
-                                NEWTON_STEPS,
-                                (int64_t)piece,
-                                TURING_POINTS,
-                                ORDER,
-                                BETA,
-                                E1_TERMS,
-                                SINC_TERMS,
-                                0,
-                                0,
-                                bracketed ? 3 : 2,
-                                constants->curve_count};
-    fwrite(header, sizeof(int64_t), 18u, handle);
+    const embed_i64 header[18] = {(embed_i64)padded,
+                                  ((embed_i64)piece < CHECKED) ? (embed_i64)piece : CHECKED,
+                                  nu,
+                                  p,
+                                  ARTANH_TERMS,
+                                  COS_TERMS,
+                                  GAMMA_TERMS,
+                                  NEWTON_STEPS,
+                                  (embed_i64)piece,
+                                  TURING_POINTS,
+                                  ORDER,
+                                  BETA,
+                                  E1_TERMS,
+                                  SINC_TERMS,
+                                  0,
+                                  0,
+                                  bracketed ? 3 : 2,
+                                  constants->curve_count};
+    platform_file_write_items(header, sizeof(embed_i64), 18u, handle);
     put_constants(handle, constants, &bound, &theta_bound);
     if (!bracketed)
     {
@@ -1763,24 +1689,32 @@ int64_t turing_run_points(const char *binary, const TuringConstants *constants, 
     }
     for (size_t at = 0u; at < padded; at += 1u)
     {
-        const int64_t j = (at < count) ? js[at] : js[count - 1u];
-        fwrite(&j, sizeof(int64_t), 1u, handle);
+        const embed_i64 j = (at < count) ? js[at] : js[count - 1u];
+        platform_file_write_items(&j, sizeof(embed_i64), 1u, handle);
     }
-    fclose(handle);
+    platform_file_close(handle);
     char what[160];
-    snprintf(what, sizeof(what), "cell %lld, %llu listed points at 2^%lld", (long long)nu, (unsigned long long)count,
-             (long long)p);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, "cell ");
+        mmgr_line_decimal_signed(&buffer_line, (long long)nu);
+        mmgr_line_put(&buffer_line, ", ");
+        mmgr_line_decimal(&buffer_line, (unsigned long long)count, 1u);
+        mmgr_line_put(&buffer_line, " listed points at 2^");
+        mmgr_line_decimal_signed(&buffer_line, (long long)p);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     device(binary, given, taken, what);
-    (void)remove(given);
-    FILE *const output = fopen(taken, "r");
+    (void)platform_file_removed(given);
+    PlatformFile *const output = platform_file_open(taken, "r");
     if (output == NULL)
     {
         zeta_stop("the device wrote no output");
     }
     static char line[1 << 16];
     size_t found = 0u;
-    int64_t failed = 0;
-    while (fgets(line, sizeof(line), output) != NULL)
+    embed_i64 failed = 0;
+    while (platform_file_text_read(line, sizeof(line), output) != NULL)
     {
         char *words[64];
         const size_t words_count = split_words(line, words, 64u);
@@ -1820,24 +1754,24 @@ int64_t turing_run_points(const char *binary, const TuringConstants *constants, 
             }
         }
     }
-    fclose(output);
-    (void)remove(taken);
+    platform_file_close(output);
+    (void)platform_file_removed(taken);
     return failed;
 }
 
 /* ---------------------------------------------------------------- the count */
 
-double turing_rises(int64_t nu)
+double turing_rises(embed_i64 nu)
 {
     const double low = (double)nu;
     const double high = (double)(nu + 1);
-    return ((2.0 * high * high * log(high)) - (high * high)) - ((2.0 * low * low * log(low)) - (low * low));
+    return ((2.0 * high * high * arith_log(high)) - (high * high)) - ((2.0 * low * low * arith_log(low)) - (low * low));
 }
 
-int64_t turing_lattice(int64_t nu, int64_t rate)
+embed_i64 turing_lattice(embed_i64 nu, embed_i64 rate)
 {
     // The bits of a lattice are small.
-    const int64_t p = (int64_t)ceil(log2((double)rate * turing_rises(nu)));
+    const embed_i64 p = (embed_i64)arith_ceil(arith_log2((double)rate * turing_rises(nu)));
     return (p > TURING_COARSEST) ? p : TURING_COARSEST;
 }
 
@@ -1859,7 +1793,7 @@ static void end_x2(const TuringCell *cell, OriorExactInteger *result)
     z_two_to(cell->p, &power);
     z_mul(result, &power, result);
     OriorExactInteger step;
-    z_set(&step, (((int64_t)1 << cell->p) - 1) * ((2 * cell->nu) + 1));
+    z_set(&step, (((embed_i64)1 << cell->p) - 1) * ((2 * cell->nu) + 1));
     z_add(result, &step, result);
     z_mul_small(result, cell->lift, result);
 }
@@ -1970,7 +1904,7 @@ void turing_above(const TuringCell *cell, const TuringCell *ahead, ZetaRational 
     *result = qadd(qadd(qn(1, 1), qdiv(trudgian(&end), qz(&weight))), main_part);
 }
 
-int64_t turing_between(const TuringCell *cell, const TuringCell *ahead)
+embed_i64 turing_between(const TuringCell *cell, const TuringCell *ahead)
 {
     return z_small(&cell->sums[SUM_ZEROS_AFTER]) + joined(cell, ahead);
 }

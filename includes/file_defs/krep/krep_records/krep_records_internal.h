@@ -10,9 +10,6 @@
 #include "../krep_head.h"
 #include "verba_scribo/verba_scribo.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 // the max bytes a number takes, seven bits a byte
 #define KREP_NUMBER_MAX 10u
 

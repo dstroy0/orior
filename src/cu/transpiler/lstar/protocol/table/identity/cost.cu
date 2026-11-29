@@ -359,7 +359,7 @@ static int cost_held_taken(const char *forms, const CostRows *rows, CostHeld *he
         form->row.text[sizeof(form->row.text) - 1u] = '\0';
         const int two_words = identity_has(form->row.text, "{0}") && identity_has(form->row.text, "{1}") &&
                               identity_has(form->row.text, "{2}") && !identity_has(form->row.text, "{3}");
-        form->least = ULLONG_MAX;
+        form->least = 0xFFFFFFFFFFFFFFFFULL;
         form->max = 0ULL;
         (void)IDENTITY_SET_TEXT(form->verdict, two_words ? "" : "no two-word places");
     }
@@ -401,7 +401,7 @@ static void operator_planned(const Ruleset *sass, const char *machine_path, Oper
     const char *const ones_bytes = platform_text_bytes(&ones_written);
     const char *const ones_text = (ones_bytes != NULL) ? ones_bytes : "";
     const unsigned long long clock_at = held->clock_count;
-    held->clock_least[clock_at] = ULLONG_MAX;
+    held->clock_least[clock_at] = 0xFFFFFFFFFFFFFFFFULL;
     held->clock_count += 1ULL;
     {
         IdentityCode code;
@@ -614,7 +614,7 @@ static void round_read(const CostHeld *held, const PlatformArray *questions, con
         {
             continue;
         }
-        unsigned long long least = ULLONG_MAX;
+        unsigned long long least = 0xFFFFFFFFFFFFFFFFULL;
         for (unsigned int place = 0u; place < question->cases; place += 1u)
         {
             const unsigned long long read = answer->answered[place] & 0xffffffffULL;
@@ -658,11 +658,11 @@ static unsigned int rows_costed(CostRows *rows, const CostHeld *held, RunWritten
     {
         CostRow *const row = &rows->row[at];
         const unsigned long long linked = held->row_link[at];
-        const unsigned long long clock = (linked == COST_NONE) ? ULLONG_MAX : held->clock_least[linked];
+        const unsigned long long clock = (linked == COST_NONE) ? 0xFFFFFFFFFFFFFFFFULL : held->clock_least[linked];
         const char *const verdict = row->verdict.text;
         const int alike = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                      .other = "alike", .ci = EMBED_FALSE);
-        if (!alike || (row->least == ULLONG_MAX) || (clock == ULLONG_MAX))
+        if (!alike || (row->least == 0xFFFFFFFFFFFFFFFFULL) || (clock == 0xFFFFFFFFFFFFFFFFULL))
         {
             const size_t reason_length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = verdict,
                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ,");
@@ -741,7 +741,7 @@ static unsigned int forms_costed_written(const CostHeld *held, unsigned long lon
     {
         const CostForm *const form = &held->form[at];
         const char *const verdict = form->verdict.text;
-        if ((verdict[0] != '\0') || (form->least == ULLONG_MAX) || (clock_alone == ULLONG_MAX))
+        if ((verdict[0] != '\0') || (form->least == 0xFFFFFFFFFFFFFFFFULL) || (clock_alone == 0xFFFFFFFFFFFFFFFFULL))
         {
             mmgr_line_put(&table->text.line, "  ");
             mmgr_line_put(&table->text.line, form->row.text);
@@ -1059,7 +1059,7 @@ int identity_cost(const char *engine, const char *answers, const char *ksc, cons
         (rows.row_count + 1ULL) * sizeof(IdentityName), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long left = 0ULL;
     const unsigned int costed = (reasons != NULL) ? rows_costed(&rows, &held, &table, reasons, &left) : 0u;
-    const unsigned long long clock_alone = forms_linked ? held.clock_least[forms_clock_at] : ULLONG_MAX;
+    const unsigned long long clock_alone = forms_linked ? held.clock_least[forms_clock_at] : 0xFFFFFFFFFFFFFFFFULL;
     const unsigned int forms_costed = forms_costed_written(&held, clock_alone, ksc, &table);
     const unsigned long long form_count = held.form_count;
     cost_held_ended(&held);

@@ -308,6 +308,23 @@ unsigned long long platform_environment(const char *name, char *out, unsigned lo
     return (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = (size_t)capacity);
 }
 
+int platform_file_modified(const char *path, unsigned long long *microseconds)
+{
+    *microseconds = 0ULL;
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    WIN32_FILE_ATTRIBUTE_DATA found;
+    if (!platform_wide(path, wide, PLATFORM_WIDE_PATH) || !GetFileAttributesExW(wide, GetFileExInfoStandard, &found))
+    {
+        return 0;
+    }
+    // The time counts steps of 100 nanoseconds from 1601. 11644473600 seconds come before 1970, and a file of this
+    // tree comes after 1970
+    const unsigned long long steps =
+        ((unsigned long long)found.ftLastWriteTime.dwHighDateTime << 32u) | found.ftLastWriteTime.dwLowDateTime;
+    *microseconds = (steps / 10ULL) - 11644473600000000ULL;
+    return 1;
+}
+
 int platform_file_size(const char *path, unsigned long long *bytes)
 {
     *bytes = 0ULL;
@@ -594,6 +611,26 @@ void *platform_library_symbol(void *library, const char *name)
 void platform_library_closed(void *library)
 {
     (void)FreeLibrary((HMODULE)library);
+}
+
+void platform_process_aborted(void)
+{
+    // the code 3 is the code of an abort on Windows
+    (void)TerminateProcess(GetCurrentProcess(), 3u);
+}
+
+int platform_error_last(void)
+{
+    // Explicit cast takes the code of Windows, which stays below 2^31, as int
+    return (int)GetLastError();
+}
+
+int platform_calendar_read(PlatformCalendar *calendar)
+{
+    SYSTEMTIME local;
+    GetLocalTime(&local);
+    *calendar = (PlatformCalendar){local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond};
+    return 1;
 }
 
 size_t platform_module_path(char *path, size_t room)

@@ -4,6 +4,7 @@
 #include "../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "engine_internal.h"
 #include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
@@ -17,7 +18,7 @@ int entry_ends(const char *path, const char *suffix)
     {
         const char character = path[length - size + at];
         // Explicit cast reads the byte as its code point
-        const char lowered = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)character);
+        const char lowered = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)character);
         same = (lowered == suffix[at]);
     }
     return same;

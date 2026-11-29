@@ -16,13 +16,11 @@
  */
 #include "../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
 
 #include "embed_atomic.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 namespace
 {
@@ -31,7 +29,7 @@ namespace
 struct PublishedHeader
 {
     const char *header_hex;
-    uint32_t recorded_nonce;
+    embed_u32 recorded_nonce;
     const char *source;
 };
 
@@ -60,7 +58,7 @@ const PublishedHeader PUBLISHED_HEADERS[] = {
  * @param[in]  capacity Bytes at bytes.
  * @return              The bytes written.
  */
-size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
+size_t bytes_from_hex(const char *hex, embed_u8 *bytes, size_t capacity)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     size_t count = 0u;
@@ -68,7 +66,8 @@ size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
     {
         const char pair[3] = {hex[at], hex[at + 1u], '\0'};
         // strtoul returns at most 0xFF for two hex digits. The cast narrows that to one byte and loses nothing.
-        bytes[count] = (uint8_t)strtoul(pair, nullptr, 16);
+        bytes[count] = (embed_u8)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = pair, .end = NULL,
+                                                           .base = 16);
         count += 1u;
     }
     return count;
@@ -80,9 +79,10 @@ size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
  * @param[in] bytes Four bytes to read [BORROWS].
  * @return          The schedule word that they encode.
  */
-uint32_t schedule_word(const uint8_t *bytes)
+embed_u32 schedule_word(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24u) | ((uint32_t)bytes[1] << 16u) | ((uint32_t)bytes[2] << 8u) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24u) | ((embed_u32)bytes[1] << 16u) | ((embed_u32)bytes[2] << 8u) |
+           (embed_u32)bytes[3];
 }
 
 /**
@@ -91,13 +91,14 @@ uint32_t schedule_word(const uint8_t *bytes)
  * @param[in] bytes Four bytes to read [BORROWS].
  * @return          The number that the four bytes encode.
  */
-uint32_t header_number(const uint8_t *bytes)
+embed_u32 header_number(const embed_u8 *bytes)
 {
-    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8u) | ((uint32_t)bytes[2] << 16u) | ((uint32_t)bytes[3] << 24u);
+    return (embed_u32)bytes[0] | ((embed_u32)bytes[1] << 8u) | ((embed_u32)bytes[2] << 16u) |
+           ((embed_u32)bytes[3] << 24u);
 }
 
 /** @brief Nonces per scan call. A slice scans in chunks of this size, and the counters advance after each chunk. */
-constexpr uint32_t CHUNK_NONCES = 1u << 20u;
+constexpr embed_u32 CHUNK_NONCES = 1u << 20u;
 
 /** @brief Milliseconds between two writes of the telemetry file. */
 constexpr unsigned TELEMETRY_PERIOD_MS = 500u;
@@ -106,7 +107,7 @@ constexpr unsigned TELEMETRY_PERIOD_MS = 500u;
 struct SliceResult
 {
     bool found = false;
-    uint32_t winning_nonce = 0u;
+    embed_u32 winning_nonce = 0u;
 };
 
 /** @brief Counters that every core adds to while it scans, and that the telemetry file reports. */
@@ -118,13 +119,13 @@ struct Telemetry
 };
 
 /** @brief A counter read, with acquire ordering. */
-uint64_t counter_read(const embed_atomic_u64 *word)
+embed_u64 counter_read(const embed_atomic_u64 *word)
 {
     return EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, .word = word);
 }
 
 /** @brief A counter added to. */
-void counter_added(embed_atomic_u64 *word, uint64_t value)
+void counter_added(embed_atomic_u64 *word, embed_u64 value)
 {
     (void)EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, .word = word, .value = value);
 }
@@ -146,26 +147,33 @@ void write_telemetry(const char *path, const Telemetry &telemetry, double second
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, ".part");
     (void)mmgr_line_finish(&line);
-    FILE *const file = fopen(partial, "w");
+    PlatformFile *const file = platform_file_open(partial, "w");
     if (file == nullptr)
     {
         return;
     }
-    fprintf(file, "evaluated %llu\nsurvivors %llu\nwinners %llu\nseconds %.3f\n",
-            (unsigned long long)counter_read(&telemetry.evaluated),
-            (unsigned long long)counter_read(&telemetry.survivors),
-            (unsigned long long)counter_read(&telemetry.winners), seconds);
-    fclose(file);
-    remove(path);
-    rename(partial, path);
+    {
+        mmgr_line_put(platform_file_line(file), "evaluated ");
+        mmgr_line_decimal(platform_file_line(file), (unsigned long long)counter_read(&telemetry.evaluated), 1u);
+        mmgr_line_put(platform_file_line(file), "\nsurvivors ");
+        mmgr_line_decimal(platform_file_line(file), (unsigned long long)counter_read(&telemetry.survivors), 1u);
+        mmgr_line_put(platform_file_line(file), "\nwinners ");
+        mmgr_line_decimal(platform_file_line(file), (unsigned long long)counter_read(&telemetry.winners), 1u);
+        mmgr_line_put(platform_file_line(file), "\nseconds ");
+        mmgr_line_fixed(platform_file_line(file), (double)(seconds), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_file_line(file), "\n");
+    }
+    platform_file_close(file);
+    platform_file_removed(path);
+    (void)platform_file_relocated(partial, path);
 }
 
 /** @brief What every core reads: the request, the range, the slice, the arm, and the counters. */
 struct HarnessRun
 {
     Sha256ScanRequest request;
-    uint32_t range_start;
-    uint32_t slice;
+    embed_u32 range_start;
+    embed_u32 slice;
     void (*scan)(const Sha256ScanRequest *, Sha256ScanResult *);
     Telemetry telemetry;
     SliceResult results[HARNESS_THREADS_MAX];
@@ -187,8 +195,8 @@ void core_scan(void *context)
 {
     const unsigned core = *(const unsigned *)context;
     Sha256ScanRequest own = g_run.request;
-    const uint32_t slice_start = g_run.range_start + (core * g_run.slice);
-    uint32_t done = 0u;
+    const embed_u32 slice_start = g_run.range_start + (core * g_run.slice);
+    embed_u32 done = 0u;
     // The chunks ascend, and each scan call reports its own lowest winner. Thus the first chunk
     // with a winner holds the lowest winner of the slice, and the slice stops there.
     while (done < g_run.slice)
@@ -238,7 +246,7 @@ PlatformWorker g_writer;
 int program_main(int argument_count, char **arguments)
 {
     unsigned threads = platform_processors();
-    uint32_t span = 1u << 26u;
+    embed_u32 span = 1u << 26u;
     unsigned which = 0u;
     const char *telemetry_path = "";
     for (int index = 1; index < argument_count; index += 1)
@@ -248,17 +256,20 @@ int program_main(int argument_count, char **arguments)
         if (text_same(argument, "--threads") && has_value)
         {
             index += 1;
-            threads = (unsigned)strtoul(arguments[index], nullptr, 10);
+            threads = (unsigned)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index],
+                                                          .end = NULL, .base = 10);
         }
         else if (text_same(argument, "--span") && has_value)
         {
             index += 1;
-            span = (uint32_t)strtoul(arguments[index], nullptr, 0);
+            span = (embed_u32)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index],
+                                                        .end = NULL, .base = 0);
         }
         else if (text_same(argument, "--header") && has_value)
         {
             index += 1;
-            which = (unsigned)strtoul(arguments[index], nullptr, 10);
+            which = (unsigned)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index],
+                                                        .end = NULL, .base = 10);
         }
         else if (text_same(argument, "--telemetry") && has_value)
         {
@@ -308,7 +319,7 @@ int program_main(int argument_count, char **arguments)
     }
     const PublishedHeader &published = PUBLISHED_HEADERS[which];
 
-    uint8_t header[HARNESS_HEADER_BYTES];
+    embed_u8 header[HARNESS_HEADER_BYTES];
     (void)bytes_from_hex(published.header_hex, header, sizeof(header));
 
     Sha256ScanRequest &request = g_run.request;
@@ -380,9 +391,9 @@ int program_main(int argument_count, char **arguments)
 
     // The lowest winner is the first in range order. The slices ascend from range_start, and each slice
     // reports its own lowest winner. Thus the first slice with a winner holds the lowest.
-    const uint64_t evaluated = counter_read(&g_run.telemetry.evaluated);
+    const embed_u64 evaluated = counter_read(&g_run.telemetry.evaluated);
     bool found = false;
-    uint32_t lowest = 0u;
+    embed_u32 lowest = 0u;
     for (unsigned core = 0u; core < threads; core += 1u)
     {
         if ((!found) && g_run.results[core].found)

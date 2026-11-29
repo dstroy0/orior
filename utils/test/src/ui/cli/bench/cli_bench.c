@@ -7,6 +7,7 @@
 // written for each as `name<tab>bytes<tab>microseconds<tab>megabytes a second`, the corpus and the repeats first.
 // The corpus is a file of paths, one a line; the tree's top is the second argument
 #include "../../../../../../includes/regexp/regexp.h"
+#include "../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../ui/cli/src/code/symbols.h"
 #include "../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
@@ -15,9 +16,8 @@
 #include "../../../../../../ui/cli/src/text/sift.h"
 #include "../../../../../../ui/cli/src/text/text.h"
 #include "bench.h"
-
-#include <stdio.h>
-#include <stdlib.h>
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 
 #define BENCH_FILES 4096u
 #define BENCH_NEEDLE "persistent_buf_release"
@@ -36,8 +36,19 @@ void bench_row(const char *name, BenchMeasure measure)
 {
     const double seconds = (double)measure.min / 1000000.0;
     const double rate = (seconds > 0.0) ? ((double)measure.bytes / (1024.0 * 1024.0)) / seconds : 0.0;
-    printf("%s\t%llu\t%llu\t%.1f\n", name, measure.bytes, measure.min, rate);
-    fflush(stdout);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, "\t");
+        mmgr_line_decimal(output_line, measure.bytes, 1u);
+        mmgr_line_put(output_line, "\t");
+        mmgr_line_decimal(output_line, measure.min, 1u);
+        mmgr_line_put(output_line, "\t");
+        mmgr_line_fixed(output_line, (double)(rate), 1u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    platform_line_flushed();
 }
 
 // `each` run over every loaded file `s_repeat` times: the bytes and the least time
@@ -74,7 +85,7 @@ static void each_read(const BenchEachCfg *args)
     unsigned long long read = 0ull;
     const unsigned char *const again = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
                                                   .size_pointer = &read, .owner = g_checks_owner);
-    g_platform_guard->persistent_buf_release((void *)(uintptr_t)again, (g_checks_owner));
+    g_platform_guard->persistent_buf_release((void *)(embed_word)again, (g_checks_owner));
 }
 
 static void each_utf8(const BenchEachCfg *args)
@@ -87,7 +98,7 @@ static void each_utf8(const BenchEachCfg *args)
     unsigned long long read = 0ull;
     const unsigned char *const again = EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx, .path = path,
                                                   .size_pointer = &read, .owner = g_checks_owner);
-    g_platform_guard->persistent_buf_release((void *)(uintptr_t)again, (g_checks_owner));
+    g_platform_guard->persistent_buf_release((void *)(embed_word)again, (g_checks_owner));
 }
 
 static void each_units(const BenchEachCfg *args)
@@ -252,11 +263,21 @@ static int bench_corpus(const char *list)
                                                  .size_pointer = &size, .owner = g_checks_owner);
     if (text == NULL)
     {
-        fprintf(stderr, "the corpus list %s was not read\n", list);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "the corpus list ");
+            mmgr_line_put(&engine_note.line, list);
+            mmgr_line_put(&engine_note.line, " was not read");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
-    s_paths = g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * CLI_PATH_MAX_LEN, g_checks_owner);
-    s_corpus = g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * sizeof(BenchFile), g_checks_owner);
+    s_paths =
+        g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * CLI_PATH_MAX_LEN, g_checks_owner);
+    s_corpus =
+        g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * sizeof(BenchFile), g_checks_owner);
     unsigned long long start = 0ull;
     for (unsigned long long at = 0ull; (at <= size) && (s_count < BENCH_FILES); at += 1ull)
     {
@@ -277,7 +298,7 @@ static int bench_corpus(const char *list)
         }
         start = at + 1ull;
     }
-    g_platform_guard->persistent_buf_release((void *)(uintptr_t)text, (g_checks_owner));
+    g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
     return s_count > 0u;
 }
 
@@ -308,7 +329,7 @@ static int bench_grammar_cached(void)
     g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release((void *)(uintptr_t)text, (g_checks_owner));
+    g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
     return cached;
 }
 
@@ -346,7 +367,7 @@ static BenchMeasure bench_json_tokens(unsigned long long *sum)
             }
             consumed += cli_clock_microseconds() - began;
             bytes += 200ull * size;
-            g_platform_guard->persistent_buf_release((void *)(uintptr_t)text, (g_checks_owner));
+            g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
         }
         measure.bytes = bytes;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
@@ -395,13 +416,13 @@ static BenchMeasure bench_json(BenchMeasure *write)
                 consumed_write += cli_clock_microseconds() - read;
                 consumed += read - began;
                 g_platform_guard->persistent_buf_release(json.node,
-                                                    mmgr_owner_of_buf(platform_pool_series(), json.node));
+                                                         mmgr_owner_of_buf(platform_pool_series(), json.node));
                 EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                            .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
                 bytes += size;
             }
             g_platform_guard->persistent_buf_release(out.out, g_checks_owner);
-            g_platform_guard->persistent_buf_release((void *)(uintptr_t)text, (g_checks_owner));
+            g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
         }
         measure.bytes = bytes;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
@@ -456,10 +477,18 @@ int main(int argc, char **argv)
     (void)cli_pool_made(CLI_POOL_BYTES);
     if (argc < 3)
     {
-        fprintf(stderr, "cli_bench <corpus list> <tree> [repeat]\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "cli_bench <corpus list> <tree> [repeat]");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    s_repeat = (argc > 3) ? (unsigned int)strtoul(argv[3], NULL, 10) : s_repeat;
+    s_repeat = (argc > 3) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[3],
+                                                                    .end = NULL, .base = 10)
+                          : s_repeat;
     s_repeat = (s_repeat == 0u) ? 1u : s_repeat;
     memor.cpy(&(MemoriaCfg){.dst = s_root,
                             .src = argv[2],
@@ -475,7 +504,17 @@ int main(int argc, char **argv)
         whole += s_corpus[at].size;
         largest = (s_corpus[at].size > largest) ? s_corpus[at].size : largest;
     }
-    printf("corpus\t%llu\t%u\t%u\n", whole, s_count, s_repeat);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "corpus\t");
+        mmgr_line_decimal(output_line, whole, 1u);
+        mmgr_line_put(output_line, "\t");
+        mmgr_line_decimal(output_line, s_count, 1u);
+        mmgr_line_put(output_line, "\t");
+        mmgr_line_decimal(output_line, s_repeat, 1u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     bench_row("cell-read", bench_pass(each_read, NULL));
     bench_row("utf8", bench_pass(each_utf8, NULL));
     unsigned long long sum = 0ull;

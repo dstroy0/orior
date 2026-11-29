@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // knf_identity_scene.cu: wide arithmetic, the scene, the camera and the pairs
+#include "embed_types.h"
 #include "knf_identity_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -26,10 +27,10 @@ void knf_wide_exact(const KnfWide *wide, OriorExactInteger *value)
     const unsigned long long high = negative ? ((~wide->high) + ((wide->low == 0ULL) ? 1ULL : 0ULL)) : wide->high;
     orior_exact_zero(value);
     // each 64-bit word splits into two 32-bit limbs, low half first
-    value->limb[0] = (uint32_t)(low & 0xFFFFFFFFULL);
-    value->limb[1] = (uint32_t)(low >> 32u);
-    value->limb[2] = (uint32_t)(high & 0xFFFFFFFFULL);
-    value->limb[3] = (uint32_t)(high >> 32u);
+    value->limb[0] = (embed_u32)(low & 0xFFFFFFFFULL);
+    value->limb[1] = (embed_u32)(low >> 32u);
+    value->limb[2] = (embed_u32)(high & 0xFFFFFFFFULL);
+    value->limb[3] = (embed_u32)(high >> 32u);
     value->sign = ((low | high) == 0ULL) ? 0 : (negative ? -1 : 1);
 }
 

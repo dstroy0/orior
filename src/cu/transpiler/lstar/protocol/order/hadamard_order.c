@@ -3,6 +3,7 @@
 // hadamard_order.c: the known order of queries, its solve, and the read of whether the links contend
 #include "hadamard_order.h"
 #include "../counterexample/ladder.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "../../../../../../includes/exact_types/integers/exact_integer.h"
@@ -97,8 +98,8 @@ static void hadamard_exact(OriorExactInteger *value, long long given)
     orior_exact_zero(value);
     // the magnitude of the most negative word is one past the most positive, which the unsigned word holds
     const unsigned long long magnitude = (given < 0) ? (0ULL - (unsigned long long)given) : (unsigned long long)given;
-    value->limb[0] = (uint32_t)(magnitude & 0xffffffffULL);
-    value->limb[1] = (uint32_t)(magnitude >> 32);
+    value->limb[0] = (embed_u32)(magnitude & 0xffffffffULL);
+    value->limb[1] = (embed_u32)(magnitude >> 32);
     value->sign = (given > 0) ? 1 : ((given < 0) ? -1 : 0);
 }
 

@@ -1,15 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../includes/arith/arith.h"
 #include "../../includes/codecs/sha256/sha256.h"
-#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "../../includes/platform/platform.h"
+#include "../../src/cu/engine/nbody/orior/orior.h"
+#include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <limits.h>
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
 
 #define CORPUS_BYTES 2048u
 
@@ -48,121 +46,120 @@ static const char s_english[] =
     "the smell of it reached them from a considerable distance up the road, which improved their "
     "mood more than anything either of them could have said. ";
 
-static uint8_t s_english_corpus[CORPUS_BYTES];
-static uint8_t s_structured_corpus[CORPUS_BYTES];
-static uint8_t s_uniform_corpus[CORPUS_BYTES];
-static uint8_t s_periodic_corpus[CORPUS_BYTES];
+static embed_u8 s_english_corpus[CORPUS_BYTES];
+static embed_u8 s_structured_corpus[CORPUS_BYTES];
+static embed_u8 s_uniform_corpus[CORPUS_BYTES];
+static embed_u8 s_periodic_corpus[CORPUS_BYTES];
 
-static uint8_t s_flat_corpus[CORPUS_BYTES];
+static embed_u8 s_flat_corpus[CORPUS_BYTES];
 
-static const char s_structured[] =
-    "static void walk_rows(const uint8_t *bytes, size_t length, uint32_t *counts)\n"
-    "{\n"
-    "    for (size_t index = 0u; index < length; index++)\n"
-    "    {\n"
-    "        counts[bytes[index]]++;\n"
-    "    }\n"
-    "}\n"
-    "\n"
-    "static uint32_t pick_lowest(const uint8_t *needle, size_t length)\n"
-    "{\n"
-    "    uint32_t best = 0u;\n"
-    "    unsigned best_cost = 256u;\n"
-    "    for (size_t index = 0u; index < length; index++)\n"
-    "    {\n"
-    "        const unsigned cost = table[needle[index]];\n"
-    "        if (cost < best_cost)\n"
-    "        {\n"
-    "            best_cost = cost;\n"
-    "            best = (uint32_t)index;\n"
-    "        }\n"
-    "    }\n"
-    "    return best;\n"
-    "}\n"
-    "\n"
-    "embed_bool sift_span(const SiftCfg *args)\n"
-    "{\n"
-    "    ASSERT(args->bytes != NULL, \"a span with no bytes\");\n"
-    "    if (args->length < args->needle_len)\n"
-    "    {\n"
-    "        return EMBED_FALSE;\n"
-    "    }\n"
-    "    const size_t anchor = pick_lowest(args->needle, args->needle_len);\n"
-    "    for (size_t start = 0u; (start + args->needle_len) <= args->length; start++)\n"
-    "    {\n"
-    "        if (args->bytes[start + anchor] != args->needle[anchor])\n"
-    "        {\n"
-    "            continue;\n"
-    "        }\n"
-    "        if (span_equal(&args->bytes[start], args->needle, args->needle_len))\n"
-    "        {\n"
-    "            return EMBED_TRUE;\n"
-    "        }\n"
-    "    }\n"
-    "    return EMBED_FALSE;\n"
-    "}\n"
-    "\n"
-    "static uint32_t fold_word(uint32_t word, uint32_t mask, unsigned places)\n"
-    "{\n"
-    "    const uint32_t high = (word >> places) & mask;\n"
-    "    const uint32_t low = (word << (32u - places)) & ~mask;\n"
-    "    return high | low;\n"
-    "}\n";
+static const char s_structured[] = "static void walk_rows(const uint8_t *bytes, size_t length, uint32_t *counts)\n"
+                                   "{\n"
+                                   "    for (size_t index = 0u; index < length; index++)\n"
+                                   "    {\n"
+                                   "        counts[bytes[index]]++;\n"
+                                   "    }\n"
+                                   "}\n"
+                                   "\n"
+                                   "static uint32_t pick_lowest(const uint8_t *needle, size_t length)\n"
+                                   "{\n"
+                                   "    uint32_t best = 0u;\n"
+                                   "    unsigned best_cost = 256u;\n"
+                                   "    for (size_t index = 0u; index < length; index++)\n"
+                                   "    {\n"
+                                   "        const unsigned cost = table[needle[index]];\n"
+                                   "        if (cost < best_cost)\n"
+                                   "        {\n"
+                                   "            best_cost = cost;\n"
+                                   "            best = (uint32_t)index;\n"
+                                   "        }\n"
+                                   "    }\n"
+                                   "    return best;\n"
+                                   "}\n"
+                                   "\n"
+                                   "embed_bool sift_span(const SiftCfg *args)\n"
+                                   "{\n"
+                                   "    ASSERT(args->bytes != NULL, \"a span with no bytes\");\n"
+                                   "    if (args->length < args->needle_len)\n"
+                                   "    {\n"
+                                   "        return EMBED_FALSE;\n"
+                                   "    }\n"
+                                   "    const size_t anchor = pick_lowest(args->needle, args->needle_len);\n"
+                                   "    for (size_t start = 0u; (start + args->needle_len) <= args->length; start++)\n"
+                                   "    {\n"
+                                   "        if (args->bytes[start + anchor] != args->needle[anchor])\n"
+                                   "        {\n"
+                                   "            continue;\n"
+                                   "        }\n"
+                                   "        if (span_equal(&args->bytes[start], args->needle, args->needle_len))\n"
+                                   "        {\n"
+                                   "            return EMBED_TRUE;\n"
+                                   "        }\n"
+                                   "    }\n"
+                                   "    return EMBED_FALSE;\n"
+                                   "}\n"
+                                   "\n"
+                                   "static uint32_t fold_word(uint32_t word, uint32_t mask, unsigned places)\n"
+                                   "{\n"
+                                   "    const uint32_t high = (word >> places) & mask;\n"
+                                   "    const uint32_t low = (word << (32u - places)) & ~mask;\n"
+                                   "    return high | low;\n"
+                                   "}\n";
 
-static size_t fill_from_text(uint8_t *into, const char *text, size_t length)
+static size_t fill_from_text(embed_u8 *into, const char *text, size_t length)
 {
     const size_t text_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const size_t usable = (text_bytes < length) ? text_bytes : length;
 
     for (size_t index = 0u; index < usable; index++)
     {
-        into[index] = (uint8_t)text[index];
+        into[index] = (embed_u8)text[index];
     }
     return usable;
 }
 
 #define RECORD_BYTES 16u
 
-static size_t fill_periodic(uint8_t *into, size_t length)
+static size_t fill_periodic(embed_u8 *into, size_t length)
 {
     static const char hex[] = "0123456789abcdef";
     const size_t records = length / RECORD_BYTES;
 
     for (size_t record = 0u; record < records; record++)
     {
-        uint8_t *const at = &into[record * RECORD_BYTES];
+        embed_u8 *const at = &into[record * RECORD_BYTES];
         const size_t counter = record * 2654435761u;
 
-        at[0] = (uint8_t)hex[(counter >> 12) & 0xFu];
-        at[1] = (uint8_t)hex[(counter >> 8) & 0xFu];
-        at[2] = (uint8_t)hex[(counter >> 4) & 0xFu];
-        at[3] = (uint8_t)hex[counter & 0xFu];
-        at[4] = (uint8_t)',';
+        at[0] = (embed_u8)hex[(counter >> 12) & 0xFu];
+        at[1] = (embed_u8)hex[(counter >> 8) & 0xFu];
+        at[2] = (embed_u8)hex[(counter >> 4) & 0xFu];
+        at[3] = (embed_u8)hex[counter & 0xFu];
+        at[4] = (embed_u8)',';
         for (unsigned character = 0u; character < 6u; character++)
         {
-            at[5u + character] = (uint8_t)('a' + (int)((counter >> (character * 3u)) % 26u));
+            at[5u + character] = (embed_u8)('a' + (int)((counter >> (character * 3u)) % 26u));
         }
-        at[11] = (uint8_t)',';
-        at[12] = (uint8_t)('0' + (int)((counter / 100u) % 10u));
-        at[13] = (uint8_t)('0' + (int)((counter / 10u) % 10u));
-        at[14] = (uint8_t)('0' + (int)(counter % 10u));
-        at[15] = (uint8_t)'\n';
+        at[11] = (embed_u8)',';
+        at[12] = (embed_u8)('0' + (int)((counter / 100u) % 10u));
+        at[13] = (embed_u8)('0' + (int)((counter / 10u) % 10u));
+        at[14] = (embed_u8)('0' + (int)(counter % 10u));
+        at[15] = (embed_u8)'\n';
     }
     return records * RECORD_BYTES;
 }
 
-static void fill_uniform(uint8_t *into, size_t length)
+static void fill_uniform(embed_u8 *into, size_t length)
 {
-    uint8_t counter[8];
-    uint8_t digest[SHA256_BYTES];
+    embed_u8 counter[8];
+    embed_u8 digest[SHA256_BYTES];
     size_t written = 0u;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     while (written < length)
     {
         for (unsigned index = 0u; index < 8u; index++)
         {
-            counter[index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+            counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
         sha256(counter, sizeof counter, digest);
 
@@ -175,7 +172,7 @@ static void fill_uniform(uint8_t *into, size_t length)
     }
 }
 
-static void histogram(const uint8_t *corpus, size_t length, uint32_t *counts)
+static void histogram(const embed_u8 *corpus, size_t length, embed_u32 *counts)
 {
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
@@ -201,10 +198,10 @@ static OriorFieldCensus s_census;
 
 static void fill_random_costs(void)
 {
-    uint8_t digest[SHA256_BYTES];
-    uint8_t counter[8];
+    embed_u8 digest[SHA256_BYTES];
+    embed_u8 counter[8];
     unsigned drawn = SHA256_BYTES;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     for (unsigned at = 0u; at < 256u; at++)
     {
@@ -217,7 +214,7 @@ static void fill_random_costs(void)
         {
             for (unsigned index = 0u; index < 8u; index++)
             {
-                counter[index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+                counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
             }
             sha256(counter, sizeof counter, digest);
             drawn = 0u;
@@ -233,21 +230,18 @@ static void fill_random_costs(void)
     }
 }
 
-static unsigned anchor_cost(uint8_t byte, AnchorPolicy policy)
+static unsigned anchor_cost(embed_u8 byte, AnchorPolicy policy)
 {
     switch (policy)
     {
-    case ANCHOR_BY_RANDOM:
-    {
+    case ANCHOR_BY_RANDOM: {
         return s_random_cost[byte];
     }
-    case ANCHOR_BY_MAXIMUM_ENTROPY:
-    {
+    case ANCHOR_BY_MAXIMUM_ENTROPY: {
         return 0u;
     }
     case ANCHOR_BY_MAGNITUDE:
-    default:
-    {
+    default: {
         // the byte's own count in the corpus, at max CORPUS_BYTES, so narrowing to unsigned loses nothing
         return (unsigned)(s_census.total - orior_steer_magnitude(&s_census, byte));
     }
@@ -258,26 +252,23 @@ static const char *policy_name(AnchorPolicy policy)
 {
     switch (policy)
     {
-    case ANCHOR_BY_RANDOM:
-    {
+    case ANCHOR_BY_RANDOM: {
         return "random";
     }
-    case ANCHOR_BY_MAXIMUM_ENTROPY:
-    {
+    case ANCHOR_BY_MAXIMUM_ENTROPY: {
         return "maxent";
     }
     case ANCHOR_BY_MAGNITUDE:
-    default:
-    {
+    default: {
         return "magnitude";
     }
     }
 }
 
-static size_t cheapest_offset(const uint8_t *needle, size_t length, size_t skip, AnchorPolicy policy)
+static size_t cheapest_offset(const embed_u8 *needle, size_t length, size_t skip, AnchorPolicy policy)
 {
     size_t best = length;
-    unsigned best_cost = UINT_MAX;
+    unsigned best_cost = 0xFFFFFFFFu;
 
     for (size_t index = 0u; index < length; index++)
     {
@@ -297,10 +288,10 @@ static size_t cheapest_offset(const uint8_t *needle, size_t length, size_t skip,
     return best;
 }
 
-static uint32_t candidates(const uint8_t *corpus, size_t length, uint8_t first, size_t first_at, uint8_t second,
-                           size_t second_at, size_t needle_len)
+static embed_u32 candidates(const embed_u8 *corpus, size_t length, embed_u8 first, size_t first_at, embed_u8 second,
+                            size_t second_at, size_t needle_len)
 {
-    uint32_t surviving = 0u;
+    embed_u32 surviving = 0u;
 
     for (size_t start = 0u; (start + needle_len) <= length; start++)
     {
@@ -319,7 +310,7 @@ static uint32_t candidates(const uint8_t *corpus, size_t length, uint8_t first, 
 
 #define CASCADE_MAX 6u
 
-static unsigned pick_anchors(const uint8_t *needle, size_t needle_len, AnchorPolicy policy, size_t *offsets,
+static unsigned pick_anchors(const embed_u8 *needle, size_t needle_len, AnchorPolicy policy, size_t *offsets,
                              unsigned count)
 {
     unsigned taken = 0u;
@@ -327,7 +318,7 @@ static unsigned pick_anchors(const uint8_t *needle, size_t needle_len, AnchorPol
     while (taken < count)
     {
         size_t best = needle_len;
-        unsigned best_cost = UINT_MAX;
+        unsigned best_cost = 0xFFFFFFFFu;
 
         for (size_t index = 0u; index < needle_len; index++)
         {
@@ -363,10 +354,10 @@ static unsigned pick_anchors(const uint8_t *needle, size_t needle_len, AnchorPol
     return taken;
 }
 
-static uint32_t candidates_n(const uint8_t *corpus, size_t length, const uint8_t *needle, const size_t *offsets,
-                             unsigned count, size_t needle_len)
+static embed_u32 candidates_n(const embed_u8 *corpus, size_t length, const embed_u8 *needle, const size_t *offsets,
+                              unsigned count, size_t needle_len)
 {
-    uint32_t surviving = 0u;
+    embed_u32 surviving = 0u;
 
     for (size_t start = 0u; (start + needle_len) <= length; start++)
     {
@@ -384,7 +375,7 @@ static uint32_t candidates_n(const uint8_t *corpus, size_t length, const uint8_t
     return surviving;
 }
 
-static void report_cascade(const char *name, const uint8_t *corpus, size_t corpus_len, size_t needle_len,
+static void report_cascade(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len,
                            AnchorPolicy policy)
 {
     if (needle_len >= (corpus_len / 4u))
@@ -392,7 +383,7 @@ static void report_cascade(const char *name, const uint8_t *corpus, size_t corpu
         return;
     }
 
-    uint32_t counts[256];
+    embed_u32 counts[256];
     histogram(corpus, corpus_len, counts);
     orior_field_census(corpus, corpus_len, &s_census);
 
@@ -407,7 +398,7 @@ static void report_cascade(const char *name, const uint8_t *corpus, size_t corpu
 
         for (size_t sample = 0u; sample < NEEDLE_SAMPLES; sample++)
         {
-            const uint8_t *const needle = &corpus[sample * step];
+            const embed_u8 *const needle = &corpus[sample * step];
             size_t offsets[CASCADE_MAX];
             const unsigned taken = pick_anchors(needle, needle_len, policy, offsets, count);
 
@@ -440,20 +431,42 @@ static void report_cascade(const char *name, const uint8_t *corpus, size_t corpu
         const double mean = observed / total;
         const double expect = predicted / total;
         const double variance = (total > 1.0) ? ((squares - (total * mean * mean)) / (total - 1.0)) : 0.0;
-        const double error = (variance > 0.0) ? (sqrt(variance) / sqrt(total)) : 0.0;
+        const double error = (variance > 0.0) ? (arith_root(variance) / arith_root(total)) : 0.0;
 
-        printf("ancorae_cascade,%s,%s,%u,%u,%u,%u,%.3f,%.4f,%.2f,%.1f\n", name, policy_name(policy),
-               (unsigned)needle_len, count, (unsigned)corpus_len, samples, mean, expect,
-               (expect > 0.0) ? (mean / expect) : 0.0,
-               (error > 0.0) ? ((mean - expect) / error) : 0.0);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "ancorae_cascade,");
+            mmgr_line_put(output_line, name);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_put(output_line, policy_name(policy));
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, count, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, samples, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)(mean), 3u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)(expect), 4u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)((expect > 0.0) ? (mean / expect) : 0.0), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)((error > 0.0) ? ((mean - expect) / error) : 0.0), 1u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
-static uint32_t error_occurrences(const uint8_t *corpus, size_t length, const uint8_t *needle, size_t needle_len,
-                                    const size_t *offsets, unsigned count, uint32_t *found)
+static embed_u32 error_occurrences(const embed_u8 *corpus, size_t length, const embed_u8 *needle, size_t needle_len,
+                                   const size_t *offsets, unsigned count, embed_u32 *found)
 {
-    uint32_t error = 0u;
-    uint32_t occurrences = 0u;
+    embed_u32 error = 0u;
+    embed_u32 occurrences = 0u;
 
     for (size_t start = 0u; (start + needle_len) <= length; start++)
     {
@@ -476,7 +489,7 @@ static uint32_t error_occurrences(const uint8_t *corpus, size_t length, const ui
     return error;
 }
 
-static void report_invariant(const char *name, const uint8_t *corpus, size_t corpus_len, size_t needle_len,
+static void report_invariant(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len,
                              AnchorPolicy policy)
 {
     if ((needle_len == 0u) || (needle_len > corpus_len))
@@ -492,13 +505,13 @@ static void report_invariant(const char *name, const uint8_t *corpus, size_t cor
 
     for (unsigned count = 1u; count <= CASCADE_MAX; count++)
     {
-        uint32_t checked = 0u;
-        uint32_t error = 0u;
+        embed_u32 checked = 0u;
+        embed_u32 error = 0u;
         unsigned samples = 0u;
 
         for (size_t at = 0u; at < positions; at += step)
         {
-            const uint8_t *const needle = &corpus[at];
+            const embed_u8 *const needle = &corpus[at];
             size_t offsets[CASCADE_MAX];
             const unsigned taken = pick_anchors(needle, needle_len, policy, offsets, count);
 
@@ -507,20 +520,40 @@ static void report_invariant(const char *name, const uint8_t *corpus, size_t cor
                 continue;
             }
 
-            uint32_t found = 0u;
+            embed_u32 found = 0u;
 
             error += error_occurrences(corpus, corpus_len, needle, needle_len, offsets, count, &found);
             checked += found;
             samples++;
         }
 
-        printf("ancorae_invariant,%s,%s,%u,%u,%u,%u,%u,%u,%s\n", name, policy_name(policy), (unsigned)needle_len, count,
-               (unsigned)corpus_len, samples, checked, error,
-               (checked == 0u) ? "none" : ((error == 0u) ? "pass" : "BROKEN"));
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "ancorae_invariant,");
+            mmgr_line_put(output_line, name);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_put(output_line, policy_name(policy));
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, count, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, samples, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, checked, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, error, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_put(output_line, (checked == 0u) ? "none" : ((error == 0u) ? "pass" : "BROKEN"));
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
-static void report(const char *name, const uint8_t *corpus, size_t corpus_len, size_t needle_len, size_t anchor_stride,
+static void report(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len, size_t anchor_stride,
                    AnchorPolicy policy)
 {
     if (needle_len >= (corpus_len / 4u))
@@ -528,7 +561,7 @@ static void report(const char *name, const uint8_t *corpus, size_t corpus_len, s
         return;
     }
 
-    uint32_t counts[256];
+    embed_u32 counts[256];
     histogram(corpus, corpus_len, counts);
     orior_field_census(corpus, corpus_len, &s_census);
 
@@ -543,7 +576,7 @@ static void report(const char *name, const uint8_t *corpus, size_t corpus_len, s
     for (size_t sample = 0u; sample < NEEDLE_SAMPLES; sample++)
     {
         const size_t at = sample * step;
-        const uint8_t *const needle = &corpus[at];
+        const embed_u8 *const needle = &corpus[at];
 
         const size_t first_at = cheapest_offset(needle, needle_len, needle_len, policy);
 
@@ -567,9 +600,9 @@ static void report(const char *name, const uint8_t *corpus, size_t corpus_len, s
             continue;
         }
 
-        const uint32_t one = candidates(corpus, corpus_len, needle[first_at], first_at, 0u, (size_t)-1, needle_len);
-        const uint32_t two = candidates(corpus, corpus_len, needle[first_at], first_at, needle[second_at], second_at,
-                                        needle_len);
+        const embed_u32 one = candidates(corpus, corpus_len, needle[first_at], first_at, 0u, (size_t)-1, needle_len);
+        const embed_u32 two =
+            candidates(corpus, corpus_len, needle[first_at], first_at, needle[second_at], second_at, needle_len);
 
         const double positions = (double)(corpus_len - needle_len + 1u);
         const double second_rate = (double)counts[needle[second_at]] / (double)corpus_len;
@@ -597,18 +630,46 @@ static void report(const char *name, const uint8_t *corpus, size_t corpus_len, s
     const double independence = (predicted_mean > 0.0) ? (two_mean / predicted_mean) : 0.0;
 
     const double variance = (count > 1.0) ? ((two_squares - (count * two_mean * two_mean)) / (count - 1.0)) : 0.0;
-    const double stderr_two = (variance > 0.0) ? (sqrt(variance) / sqrt(count)) : 0.0;
+    const double stderr_two = (variance > 0.0) ? (arith_root(variance) / arith_root(count)) : 0.0;
 
     const double zscore = (stderr_two > 0.0) ? ((two_mean - predicted_mean) / stderr_two) : 0.0;
 
-    printf("ancorae_sift,%s,%s,%u,%u,%u,%u,%.2f,%.2f,%.2f,%.1f,%.2f,%.3f,%.1f\n", name,
-           policy_name(policy), (unsigned)needle_len, (unsigned)anchor_stride, (unsigned)corpus_len, samples,
-           one_mean, two_mean, predicted_mean, skip, independence, stderr_two, zscore);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_sift,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_put(output_line, policy_name(policy));
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)anchor_stride, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, samples, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(one_mean), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(two_mean), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(predicted_mean), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(skip), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(independence), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(stderr_two), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(zscore), 1u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
-static void report_domain(const char *name, const uint8_t *corpus, size_t corpus_len, size_t needle_len)
+static void report_domain(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len)
 {
-    uint32_t counts[256];
+    embed_u32 counts[256];
     unsigned distinct = 0u;
     double shannon = 0.0;
     double collision = 0.0;
@@ -625,7 +686,7 @@ static void report_domain(const char *name, const uint8_t *corpus, size_t corpus
         const double share = (double)counts[byte] / (double)corpus_len;
 
         distinct++;
-        shannon -= share * log2(share);
+        shannon -= share * arith_log2(share);
         collision += share * share;
     }
 
@@ -661,18 +722,42 @@ static void report_domain(const char *name, const uint8_t *corpus, size_t corpus
 
     for (unsigned index = 0u; index < carried; index++)
     {
-        expected_min += (shares[index] - previous) * pow(heavier, (double)needle_len);
+        expected_min += (shares[index] - previous) * arith_pow(heavier, (double)needle_len);
         heavier -= shares[index];
         previous = shares[index];
     }
 
-    printf("ancorae_domain,%s,%u,%u,%u,%.4f,%.4f,%.6f,%.2f,%.3f,%.8f,%.3f\n", name,
-           (unsigned)corpus_len, (unsigned)needle_len, distinct, shannon, -log2(collision), collision,
-           1.0 / collision, positions * collision, expected_min,
-           (expected_min > 0.0) ? (collision / expected_min) : 0.0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_domain,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, distinct, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(shannon), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(-arith_log2(collision)), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(collision), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(1.0 / collision), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(positions * collision), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(expected_min), 8u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)((expected_min > 0.0) ? (collision / expected_min) : 0.0), 3u, 0u,
+                        EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
-static void report_refutation(const char *name, const uint8_t *corpus, size_t corpus_len, size_t needle_len,
+static void report_refutation(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len,
                               AnchorPolicy policy)
 {
     if (needle_len >= (corpus_len / 4u))
@@ -680,7 +765,7 @@ static void report_refutation(const char *name, const uint8_t *corpus, size_t co
         return;
     }
 
-    uint32_t counts[256];
+    embed_u32 counts[256];
     histogram(corpus, corpus_len, counts);
     orior_field_census(corpus, corpus_len, &s_census);
 
@@ -700,7 +785,7 @@ static void report_refutation(const char *name, const uint8_t *corpus, size_t co
 
     for (size_t sample = 0u; sample < NEEDLE_SAMPLES; sample++)
     {
-        const uint8_t *const needle = &corpus[sample * step];
+        const embed_u8 *const needle = &corpus[sample * step];
         const size_t anchor = cheapest_offset(needle, needle_len, needle_len, policy);
 
         if (anchor == needle_len)
@@ -708,7 +793,7 @@ static void report_refutation(const char *name, const uint8_t *corpus, size_t co
             continue;
         }
 
-        uint32_t inside[256];
+        embed_u32 inside[256];
 
         for (unsigned byte = 0u; byte < 256u; byte++)
         {
@@ -721,7 +806,7 @@ static void report_refutation(const char *name, const uint8_t *corpus, size_t co
 
         for (size_t start = 0u; (start + needle_len) <= corpus_len; start++)
         {
-            const uint8_t seen = corpus[start + anchor];
+            const embed_u8 seen = corpus[start + anchor];
 
             refuted += (double)needle_len - (double)inside[seen];
             observations += 1.0;
@@ -737,30 +822,48 @@ static void report_refutation(const char *name, const uint8_t *corpus, size_t co
     const double mean = refuted / observations;
     const double predicted = (double)needle_len * (1.0 - collision);
 
-    printf("ancorae_refutation,%s,%s,%u,%u,%u,%.4f,%.4f,%.3f\n", name, policy_name(policy),
-           (unsigned)needle_len, (unsigned)corpus_len, samples, mean, predicted,
-           (predicted > 0.0) ? (mean / predicted) : 0.0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_refutation,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_put(output_line, policy_name(policy));
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, samples, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(mean), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(predicted), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)((predicted > 0.0) ? (mean / predicted) : 0.0), 3u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 #define WIDEST_SYMBOL 16u
 
-static uint32_t s_width_counts[1u << WIDEST_SYMBOL];
+static embed_u32 s_width_counts[1u << WIDEST_SYMBOL];
 
-static void report_widths(const char *name, const uint8_t *corpus, size_t corpus_len)
+static void report_widths(const char *name, const embed_u8 *corpus, size_t corpus_len)
 {
     const size_t total_bits = corpus_len * 8u;
 
     for (unsigned width = 1u; width <= WIDEST_SYMBOL; width++)
     {
-        if ((width != 1u) && (width != 2u) && (width != 3u) && (width != 4u) && (width != 6u) &&
-            (width != 8u) && (width != 12u) && (width != 16u))
+        if ((width != 1u) && (width != 2u) && (width != 3u) && (width != 4u) && (width != 6u) && (width != 8u) &&
+            (width != 12u) && (width != 16u))
         {
             continue;
         }
 
-        const uint32_t values = 1u << width;
+        const embed_u32 values = 1u << width;
 
-        for (uint32_t value = 0u; value < values; value++)
+        for (embed_u32 value = 0u; value < values; value++)
         {
             s_width_counts[value] = 0u;
         }
@@ -769,7 +872,7 @@ static void report_widths(const char *name, const uint8_t *corpus, size_t corpus
 
         for (size_t bit = 0u; (bit + width) <= total_bits; bit++)
         {
-            uint32_t symbol = 0u;
+            embed_u32 symbol = 0u;
 
             for (unsigned step = 0u; step < width; step++)
             {
@@ -785,7 +888,7 @@ static void report_widths(const char *name, const uint8_t *corpus, size_t corpus
         double collision = 0.0;
         unsigned distinct = 0u;
 
-        for (uint32_t value = 0u; value < values; value++)
+        for (embed_u32 value = 0u; value < values; value++)
         {
             if (s_width_counts[value] == 0u)
             {
@@ -798,10 +901,27 @@ static void report_widths(const char *name, const uint8_t *corpus, size_t corpus
             collision += share * share;
         }
 
-        const double renyi = -log2(collision);
+        const double renyi = -arith_log2(collision);
 
-        printf("ancorae_width,%s,%u,%u,%u,%u,%.4f,%.4f\n", name, (unsigned)corpus_len, width,
-               values, distinct, renyi, renyi / (double)width);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "ancorae_width,");
+            mmgr_line_put(output_line, name);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, width, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, values, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, distinct, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)(renyi), 4u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)(renyi / (double)width), 4u, 0u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
@@ -818,17 +938,39 @@ int program_main(int argc, char **argv)
 
     for (size_t index = 0u; index < CORPUS_BYTES; index++)
     {
-        s_flat_corpus[index] = (uint8_t)'A';
+        s_flat_corpus[index] = (embed_u8)'A';
     }
 
     static const AnchorPolicy policies[] = {ANCHOR_BY_MAGNITUDE, ANCHOR_BY_RANDOM, ANCHOR_BY_MAXIMUM_ENTROPY};
 
-    printf("bench,corpus,policy,needle_len,stride,corpus_bytes,samples,one_anchor,two_anchor,predicted,"
-           "skip,independence,stderr,z\n");
-    printf("bench,corpus,policy,needle_len,anchors,corpus_bytes,samples,candidates,predicted,ratio,z\n");
-    printf("bench,corpus,policy,needle_len,anchors,corpus_bytes,samples,occurrences,errored,verdict\n");
-    printf("bench,corpus,corpus_bytes,needle_len,distinct,shannon,renyi2,collision,effective_alphabet,"
-           "predicted_maxent,oracle_rate,ceiling\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,corpus,policy,needle_len,stride,corpus_bytes,samples,one_anchor,two_anchor,"
+                                   "predicted,skip,independence,stderr,z");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "bench,corpus,policy,needle_len,anchors,corpus_bytes,samples,candidates,predicted,ratio,z");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "bench,corpus,policy,needle_len,anchors,corpus_bytes,samples,occurrences,errored,verdict");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,corpus,corpus_bytes,needle_len,distinct,shannon,renyi2,collision,effective_"
+                                   "alphabet,predicted_maxent,oracle_rate,ceiling");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     report_domain("english", s_english_corpus, english_len, 16u);
     report_domain("structured", s_structured_corpus, structured_len, 16u);
@@ -836,7 +978,12 @@ int program_main(int argc, char **argv)
     report_domain("uniform", s_uniform_corpus, CORPUS_BYTES, 16u);
     report_domain("flat", s_flat_corpus, CORPUS_BYTES, 16u);
 
-    printf("bench,corpus,corpus_bytes,symbol_bits,alphabet,distinct,renyi2,renyi2_per_bit\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,corpus,corpus_bytes,symbol_bits,alphabet,distinct,renyi2,renyi2_per_bit");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     report_widths("english", s_english_corpus, english_len);
     report_widths("structured", s_structured_corpus, structured_len);

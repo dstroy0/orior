@@ -3,6 +3,7 @@
 // core_radius_weights.cu: the orders, their rule and the carry on the device (core_radius_weights.h)
 #include "../../../../includes/platform/platform_device.h"
 #include "core_radius_weights.h"
+#include "embed_types.h"
 
 #include "../../../../includes/platform/platform.h"
 
@@ -286,7 +287,8 @@ void core_radius_d_slope(const CoreRadiusWeights *weights, const CoreRadiusScale
 {
     CoreRadiusWeights slope;
     core_radius_feet_slope(weights, s, &slope);
-    const SimRational rest = sim_rational_difference(core_radius_number(1ll, 1ll), core_radius_times(scale->cut, scale->cut));
+    const SimRational rest =
+        sim_rational_difference(core_radius_number(1ll, 1ll), core_radius_times(scale->cut, scale->cut));
     if (sim_rational_sign(rest) != 0)
     {
         CoreRadiusWeights plain;
@@ -348,7 +350,8 @@ void core_radius_turned_weights(const CoreRadiusWeights *g, SimRational c, unsig
                                 SimRational s, CoreRadiusWeights *out)
 {
     const SimRational order_j = core_radius_number((long long)j, 1ll);
-    const SimRational eta_turn = core_radius_times(s, core_radius_plus(c, core_radius_times(core_radius_number(2ll, 1ll), order_j)));
+    const SimRational eta_turn =
+        core_radius_times(s, core_radius_plus(c, core_radius_times(core_radius_number(2ll, 1ll), order_j)));
     CoreRadiusWeights l;
     CoreRadiusWeights l_eta;
     core_radius_l(g, scale, s, &l);
@@ -415,8 +418,9 @@ SimRational core_radius_up(SimRational value, const OriorExactInteger *unit)
     OriorExactInteger one;
     sim_exact_unsigned(&zero, 0ull);
     sim_exact_unsigned(&one, 1ull);
-    sim_rational_status_check((orior_exact_multiply(&value.numerator, unit, &scaled) == ORIOR_EXACT_OK) &&
-                              (orior_exact_divide(&scaled, &value.denominator, &quotient, &remainder) == ORIOR_EXACT_OK));
+    sim_rational_status_check(
+        (orior_exact_multiply(&value.numerator, unit, &scaled) == ORIOR_EXACT_OK) &&
+        (orior_exact_divide(&scaled, &value.denominator, &quotient, &remainder) == ORIOR_EXACT_OK));
     if (orior_exact_compare(&remainder, &zero) != 0)
     {
         sim_rational_status_check(orior_exact_add(&quotient, &one, &quotient) == ORIOR_EXACT_OK);
@@ -433,8 +437,9 @@ SimRational core_radius_down(SimRational value, const OriorExactInteger *unit)
     OriorExactInteger scaled;
     OriorExactInteger quotient;
     OriorExactInteger remainder;
-    sim_rational_status_check((orior_exact_multiply(&value.numerator, unit, &scaled) == ORIOR_EXACT_OK) &&
-                              (orior_exact_divide(&scaled, &value.denominator, &quotient, &remainder) == ORIOR_EXACT_OK));
+    sim_rational_status_check(
+        (orior_exact_multiply(&value.numerator, unit, &scaled) == ORIOR_EXACT_OK) &&
+        (orior_exact_divide(&scaled, &value.denominator, &quotient, &remainder) == ORIOR_EXACT_OK));
     SimRational down;
     down.numerator = quotient;
     down.denominator = *unit;
@@ -452,8 +457,9 @@ void core_radius_round_up(CoreRadiusWeights *weights, const OriorExactInteger *u
 
 // [x y]_n modulo p for x of length x_length and y of length y_length
 #if defined(__CUDACC__)
-__device__ static unsigned long long core_radius_device_pair(const uint32_t *x, unsigned int x_length, const uint32_t *y, unsigned int y_length, unsigned int n,
-                                                              unsigned long long p)
+__device__ static unsigned long long core_radius_device_pair(const embed_u32 *x, unsigned int x_length,
+                                                             const embed_u32 *y, unsigned int y_length, unsigned int n,
+                                                             unsigned long long p)
 {
     unsigned long long total = 0ull;
     if ((x_length == 0u) || (y_length == 0u))
@@ -491,9 +497,9 @@ __device__ static unsigned long long core_radius_device_pair(const uint32_t *x, 
 #endif
 
 // one thread to the mode n, the prime blockIdx.y and the sum blockIdx.z of order k's sums
-PLATFORM_DEVICE_KERNEL(core_radius_device_kernel, const uint32_t *residues, const uint32_t *lengths,
-                       const uint32_t *primes, unsigned int primes_count, unsigned int orders, unsigned int modes,
-                       unsigned int k, uint32_t *sums)
+PLATFORM_DEVICE_KERNEL(core_radius_device_kernel, const embed_u32 *residues, const embed_u32 *lengths,
+                       const embed_u32 *primes, unsigned int primes_count, unsigned int orders, unsigned int modes,
+                       unsigned int k, embed_u32 *sums)
 #if defined(__CUDACC__)
 {
     const unsigned int n = blockIdx.x * blockDim.x + threadIdx.x;
@@ -537,13 +543,13 @@ PLATFORM_DEVICE_KERNEL(core_radius_device_kernel, const uint32_t *residues, cons
             }
             const unsigned int left = left_type[part] * orders + i;
             const unsigned int right = right_type[part] * orders + j;
-            const uint32_t *const x = residues + ((size_t)left * primes_count + t) * modes;
-            const uint32_t *const y = residues + ((size_t)right * primes_count + t) * modes;
+            const embed_u32 *const x = residues + ((size_t)left * primes_count + t) * modes;
+            const embed_u32 *const y = residues + ((size_t)right * primes_count + t) * modes;
             const unsigned long long pair = core_radius_device_pair(x, lengths[left], y, lengths[right], n, p);
             total = (total + (weight[part] % p) * pair) % p;
         }
     }
-    sums[((size_t)sum * primes_count + t) * modes + n] = (uint32_t)total;
+    sums[((size_t)sum * primes_count + t) * modes + n] = (embed_u32)total;
 }
 #endif
 
@@ -572,7 +578,7 @@ static unsigned int core_radius_bits(const OriorExactInteger *value)
         return 0u;
     }
     unsigned int top = 0u;
-    uint32_t limb = value->limb[used - 1ull];
+    embed_u32 limb = value->limb[used - 1ull];
     while (limb != 0u)
     {
         top += 1u;
@@ -581,7 +587,8 @@ static unsigned int core_radius_bits(const OriorExactInteger *value)
     return (unsigned int)(32ull * (used - 1ull)) + top;
 }
 
-void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsigned int modes, unsigned int primes_count)
+void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsigned int modes,
+                             unsigned int primes_count)
 {
     device->primes_count = primes_count;
     device->orders = orders;
@@ -594,19 +601,19 @@ void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsi
     // the host's lengths, primes and inverses, each a cell sized at its count, the lengths and the inverses all 0
     const unsigned long long lengths_count = (unsigned long long)CORE_RADIUS_TYPES * orders;
     device->lengths =
-        (uint32_t *)platform_cell_cleared(lengths_count, sizeof(uint32_t), platform_place_g_program_owner, 0);
+        (embed_u32 *)platform_cell_cleared(lengths_count, sizeof(embed_u32), platform_place_g_program_owner, 0);
     device->primes =
-        (uint32_t *)platform_cell_cleared(primes_count, sizeof(uint32_t), platform_place_g_program_owner, 0);
-    device->inverse = (uint32_t *)platform_cell_cleared((unsigned long long)primes_count * primes_count,
-                                                        sizeof(uint32_t), platform_place_g_program_owner, 0);
+        (embed_u32 *)platform_cell_cleared(primes_count, sizeof(embed_u32), platform_place_g_program_owner, 0);
+    device->inverse = (embed_u32 *)platform_cell_cleared((unsigned long long)primes_count * primes_count,
+                                                         sizeof(embed_u32), platform_place_g_program_owner, 0);
     const int host = (device->lengths != NULL) && (device->primes != NULL) && (device->inverse != NULL);
     s_core_radius_unmet |= host ? 0 : 1;
     // the largest primes below 2^31, each tested by trial division
     unsigned int found = 0u;
-    for (uint32_t candidate = 0x7FFFFFFFu; host && (found < primes_count); candidate -= 2u)
+    for (embed_u32 candidate = 0x7FFFFFFFu; host && (found < primes_count); candidate -= 2u)
     {
         int prime = 1;
-        for (uint32_t divisor = 3u; (unsigned long long)divisor * divisor <= candidate; divisor += 2u)
+        for (embed_u32 divisor = 3u; (unsigned long long)divisor * divisor <= candidate; divisor += 2u)
         {
             if (candidate % divisor == 0u)
             {
@@ -625,14 +632,14 @@ void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsi
         for (unsigned int s = 0u; s < t; s += 1u)
         {
             // Fermat: p_s^(p_t - 2) mod p_t
-            device->inverse[(size_t)t * primes_count + s] =
-                (uint32_t)core_radius_power_mod(device->primes[s], (unsigned long long)device->primes[t] - 2ull, device->primes[t]);
+            device->inverse[(size_t)t * primes_count + s] = (embed_u32)core_radius_power_mod(
+                device->primes[s], (unsigned long long)device->primes[t] - 2ull, device->primes[t]);
         }
     }
     int count = 0;
-    const size_t residue_bytes = (size_t)CORE_RADIUS_TYPES * orders * primes_count * modes * sizeof(uint32_t);
-    const size_t sum_bytes = (size_t)CORE_RADIUS_SUMS * primes_count * modes * sizeof(uint32_t);
-    const size_t lengths_bytes = (size_t)lengths_count * sizeof(uint32_t);
+    const size_t residue_bytes = (size_t)CORE_RADIUS_TYPES * orders * primes_count * modes * sizeof(embed_u32);
+    const size_t sum_bytes = (size_t)CORE_RADIUS_SUMS * primes_count * modes * sizeof(embed_u32);
+    const size_t lengths_bytes = (size_t)lengths_count * sizeof(embed_u32);
     device->available =
         host && (platform_device_counted(&count)) && (count > 0) &&
         (platform_device_room_taken(residue_bytes, platform_place_g_program_owner, 1, (void **)&device->residues)) &&
@@ -640,9 +647,9 @@ void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsi
         (platform_device_room_taken(lengths_bytes, platform_place_g_program_owner, 1,
                                     (void **)&device->lengths_device)) &&
         (platform_device_filled(device->lengths_device, (unsigned char)(0), lengths_bytes)) &&
-        (platform_device_room_taken(primes_count * sizeof(uint32_t), platform_place_g_program_owner, 1,
+        (platform_device_room_taken(primes_count * sizeof(embed_u32), platform_place_g_program_owner, 1,
                                     (void **)&device->primes_device)) &&
-        (platform_device_crossed_into(device->primes_device, device->primes, primes_count * sizeof(uint32_t))) &&
+        (platform_device_crossed_into(device->primes_device, device->primes, primes_count * sizeof(embed_u32))) &&
         (platform_device_room_taken(sum_bytes, platform_place_g_program_owner, 1, (void **)&device->sums));
 }
 
@@ -674,8 +681,8 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
     }
     // the residues of one order, every prime's modes, in a cell of the temporary tier that the call gives back
     const unsigned long long residues_count = (unsigned long long)device->primes_count * device->modes;
-    uint32_t *const residues =
-        (uint32_t *)platform_cell_cleared(residues_count, sizeof(uint32_t), platform_place_g_program_owner, 1);
+    embed_u32 *const residues =
+        (embed_u32 *)platform_cell_cleared(residues_count, sizeof(embed_u32), platform_place_g_program_owner, 1);
     if (residues == NULL)
     {
         s_core_radius_unmet = 1;
@@ -712,20 +719,21 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
                 residue = ((residue << 32u) | whole.limb[index - 1ull]) % p;
             }
             // a residue modulo a prime below 2^31 fits a limb
-            residues[(size_t)t * device->modes + m] = (uint32_t)residue;
+            residues[(size_t)t * device->modes + m] = (embed_u32)residue;
         }
     }
     const size_t at = (size_t)type * device->orders + k;
     // a length is at max the device's modes, which fit 32 bits
-    device->lengths[at] = (uint32_t)weights->count;
+    device->lengths[at] = (embed_u32)weights->count;
     device->available =
         (platform_device_crossed_into(device->residues + at * device->primes_count * device->modes, residues,
-                                      (size_t)residues_count * sizeof(uint32_t))) &&
-        (platform_device_crossed_into(device->lengths_device + at, &device->lengths[at], sizeof(uint32_t)));
+                                      (size_t)residues_count * sizeof(embed_u32))) &&
+        (platform_device_crossed_into(device->lengths_device + at, &device->lengths[at], sizeof(embed_u32)));
     platform_cell_released(residues, platform_place_g_program_owner);
 }
 
-void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const OriorExactInteger *unit, CoreRadiusWeights sums[CORE_RADIUS_SUMS])
+void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const OriorExactInteger *unit,
+                             CoreRadiusWeights sums[CORE_RADIUS_SUMS])
 {
     for (unsigned int sum = 0u; sum < CORE_RADIUS_SUMS; sum += 1u)
     {
@@ -738,9 +746,12 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
     // every sum is at max (k + 2) times the count of its products times 2^(2 widest); the lengths bound the count
     unsigned long long count = 0ull;
     unsigned int modes = 0u;
-    const unsigned int pairs[CORE_RADIUS_SUMS][2][2] = {{{CORE_RADIUS_INFLOW_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS}, {CORE_RADIUS_ALONG_WEIGHTS, CORE_RADIUS_ANGULAR_TURNED}},
-                                                         {{CORE_RADIUS_INFLOW_WEIGHTS, CORE_RADIUS_ALONG_WEIGHTS}, {CORE_RADIUS_ALONG_WEIGHTS, CORE_RADIUS_ALONG_TURNED}},
-                                                         {{CORE_RADIUS_SPIN_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS}, {CORE_RADIUS_SPIN_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS}}};
+    const unsigned int pairs[CORE_RADIUS_SUMS][2][2] = {
+        {{CORE_RADIUS_INFLOW_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS},
+         {CORE_RADIUS_ALONG_WEIGHTS, CORE_RADIUS_ANGULAR_TURNED}},
+        {{CORE_RADIUS_INFLOW_WEIGHTS, CORE_RADIUS_ALONG_WEIGHTS},
+         {CORE_RADIUS_ALONG_WEIGHTS, CORE_RADIUS_ALONG_TURNED}},
+        {{CORE_RADIUS_SPIN_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS}, {CORE_RADIUS_SPIN_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS}}};
     for (unsigned int sum = 0u; sum < CORE_RADIUS_SUMS; sum += 1u)
     {
         for (unsigned int part = 0u; part < ((sum == 2u) ? 1u : 2u); part += 1u)
@@ -775,14 +786,14 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
     // the sums' residues and one sum's mixed radix digits, in cells of the temporary tier that the call gives back
     const unsigned long long residues_count =
         (unsigned long long)CORE_RADIUS_SUMS * device->primes_count * device->modes;
-    uint32_t *const residues =
-        (uint32_t *)platform_cell_taken(residues_count * sizeof(uint32_t), platform_place_g_program_owner, 1);
+    embed_u32 *const residues =
+        (embed_u32 *)platform_cell_taken(residues_count * sizeof(embed_u32), platform_place_g_program_owner, 1);
     unsigned long long *const digits = (unsigned long long *)platform_cell_taken(
         (unsigned long long)device->primes_count * sizeof(unsigned long long), platform_place_g_program_owner, 1);
     s_core_radius_unmet |= ((residues == NULL) || (digits == NULL)) ? 1 : 0;
     device->available =
         (residues != NULL) && (digits != NULL) && (platform_device_waited()) &&
-        (platform_device_crossed_out(residues, device->sums, (size_t)residues_count * sizeof(uint32_t)));
+        (platform_device_crossed_out(residues, device->sums, (size_t)residues_count * sizeof(embed_u32)));
     if (!device->available)
     {
         platform_cell_released(residues, platform_place_g_program_owner);
@@ -806,7 +817,8 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
                 unsigned long long digit = residues[((size_t)sum * device->primes_count + t) * device->modes + n];
                 for (unsigned int s = 0u; s < t; s += 1u)
                 {
-                    digit = ((digit + p - (digits[s] % p)) % p) * device->inverse[(size_t)t * device->primes_count + s] % p;
+                    digit =
+                        ((digit + p - (digits[s] % p)) % p) * device->inverse[(size_t)t * device->primes_count + s] % p;
                 }
                 digits[t] = digit;
             }
@@ -817,7 +829,8 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
                 OriorExactInteger digit;
                 OriorExactInteger raised;
                 sim_exact_unsigned(&digit, digits[t - 1u]);
-                sim_rational_status_check(sim_exact_scaled(&whole, device->primes[t - 1u], &raised) && sim_exact_sum(&raised, &digit, &whole));
+                sim_rational_status_check(sim_exact_scaled(&whole, device->primes[t - 1u], &raised) &&
+                                          sim_exact_sum(&raised, &digit, &whole));
             }
             SimRational value;
             value.numerator = whole;

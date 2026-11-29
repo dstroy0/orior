@@ -4,6 +4,7 @@
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "settings_sync_internal.h"
 
 void cli_settings_sync_allocating_write(const CliSettingsSyncOutCtx *args)
@@ -139,7 +140,7 @@ static int cli_allocating_read(const SettingsSyncUndoCtx *args)
     {
         const char character = json->text[number->text + digit];
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character})))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character})))
         {
             return 0;
         }

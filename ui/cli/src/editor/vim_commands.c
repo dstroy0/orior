@@ -4,6 +4,7 @@
 // the registers that it fills and reads. Also insert mode entered and left, the search prompt opened, and the searches.
 // A text taken out of the view or written for an edit is in a cell of the command's own. The command takes it where it
 // runs and gives it back before it ends
+#include "embed_types.h"
 #include "vim_internal.h"
 
 #include "../text/text.h"
@@ -24,12 +25,12 @@ EMBED_INLINE unsigned int commands_register_at(const CliVimCtx *args)
         return CLI_VIM_REGISTER_YANKED;
     }
     // Explicit cast reads the byte as its code point
-    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)(name)}))
+    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(name)}))
     {
         return CLI_VIM_REGISTER_CHARACTERS + (name - 'a');
     }
     // Explicit cast reads the byte as its code point
-    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)(name)}))
+    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(name)}))
     {
         return CLI_VIM_REGISTER_CHARACTERS + (name - 'A');
     }
@@ -89,13 +90,13 @@ void cli_vim_store(const CliVimCtx *args)
     // a byte that is 0 or 1 is what whether a register takes lines carries
     const unsigned char lines = args->lines ? 1u : 0u;
     // Explicit cast reads the byte as its code point
-    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)(name)}))
+    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(name)}))
     {
         (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = at, .text = args->text, .length = args->length);
         state->register_lines[at] = lines;
     }
     // Explicit cast reads the byte as its code point
-    else if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)(name)}))
+    else if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(name)}))
     {
         unsigned long long before = 0ULL;
         // the register's text copied out of the cell, the new text joined after it in a cell of the call's own
@@ -331,13 +332,13 @@ EMBED_INLINE unsigned short commands_case(const CliVimCtx *args)
 {
     const unsigned int unit = args->character;
     // Explicit cast reads the byte as its code point
-    const int small = (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)(unit)})) ||
+    const int small = (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(unit)})) ||
                       ((unit >= 0xe0u) && (unit <= 0xfeu) && (unit != 0xf7u)) ||
                       ((unit >= 0x3b1u) && (unit <= 0x3c9u) && (unit != 0x3c2u)) ||
                       ((unit >= 0x430u) && (unit <= 0x44fu));
     // Explicit cast reads the byte as its code point
     const int capital =
-        (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)(unit)})) ||
+        (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(unit)})) ||
         ((unit >= 0xc0u) && (unit <= 0xdeu) && (unit != 0xd7u)) || ((unit >= 0x391u) && (unit <= 0x3a9u)) ||
         ((unit >= 0x410u) && (unit <= 0x42fu));
     unsigned int turned = unit;

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
 #include "track.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdint.h>
-#include <stdio.h>
 
 void track_error_report(const char *what, const EngineError *error)
 {
@@ -12,20 +12,49 @@ void track_error_report(const char *what, const EngineError *error)
     // the type is one of the four enumerated values. It re-signs to unsigned int and indexes TYPES exactly
     const unsigned int type = ((unsigned int)error->type < 4u) ? (unsigned int)error->type : 0u;
     // an address converts to uintptr_t exactly, and the image base is at or below every address inside the image
-    const uintptr_t base = (uintptr_t)error->imagebase;
+    const embed_word base = (embed_word)error->imagebase;
     // an address converts to uintptr_t exactly
-    const uintptr_t execaddr = (uintptr_t)error->execaddr;
+    const embed_word execaddr = (embed_word)error->execaddr;
     // the module is one of the enumerated values. It re-signs to unsigned int exactly
-    fprintf(stderr, "  %s: %s error, module %u, site %u, status %d, execaddr +0x%llx, evacaddr %p, frames", what,
-            TYPES[type], (unsigned int)error->module, error->site, error->status, (unsigned long long)(execaddr - base),
-            error->evacaddr);
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, what);
+        mmgr_line_put(&engine_note.line, ": ");
+        mmgr_line_put(&engine_note.line, TYPES[type]);
+        mmgr_line_put(&engine_note.line, " error, module ");
+        mmgr_line_decimal(&engine_note.line, (unsigned int)error->module, 1u);
+        mmgr_line_put(&engine_note.line, ", site ");
+        mmgr_line_decimal(&engine_note.line, error->site, 1u);
+        mmgr_line_put(&engine_note.line, ", status ");
+        mmgr_line_decimal_signed(&engine_note.line, error->status);
+        mmgr_line_put(&engine_note.line, ", execaddr +0x");
+        mmgr_line_hex(&engine_note.line, (unsigned long long)(execaddr - base), 1u);
+        mmgr_line_put(&engine_note.line, ", evacaddr 0x");
+        // an address converts to uintptr_t exactly
+        mmgr_line_hex(&engine_note.line, (unsigned long long)(embed_word)error->evacaddr, 1u);
+        mmgr_line_put(&engine_note.line, ", frames");
+        engine_note_written(&engine_note);
+    }
     for (unsigned int frame = 0u; frame < error->frame_count; frame += 1u)
     {
         // an address converts to uintptr_t exactly
-        const uintptr_t at = (uintptr_t)error->frames[frame];
-        fprintf(stderr, " +0x%llx", (unsigned long long)(at - base));
+        const embed_word at = (embed_word)error->frames[frame];
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, " +0x");
+            mmgr_line_hex(&engine_note.line, (unsigned long long)(at - base), 1u);
+            engine_note_written(&engine_note);
+        }
     }
-    fprintf(stderr, "\n");
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
 }
 
 int track_frame_bodies(EngineBuffers *buffers, unsigned int buffer_at, TreeFrame *frame)

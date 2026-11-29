@@ -10,20 +10,18 @@
 // Declaring over it again with no answer, it is reserved past its grace time and lost, its ticket naming the lost and
 // found place. The precalc saved there releases it, and its ticket is sealed with the precalc note in it. The history's
 // seal is tessera_history_test's, since a test cannot end the system's daemon.
-#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
+#include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
 #else
-#include <time.h>
+
 #include <unistd.h>
 #endif
 
@@ -51,45 +49,34 @@ static void job_check(int passed, const char *what)
 
 static void job_sleep_milliseconds(unsigned int milliseconds)
 {
-#if defined(_WIN32)
-    Sleep(milliseconds);
-#else
-    usleep(milliseconds * 1000u);
-#endif
+    platform_paused((unsigned long long)milliseconds);
 }
 
 static unsigned long long job_wall(void)
 {
-#if defined(_WIN32)
-    FILETIME now;
-    GetSystemTimeAsFileTime(&now);
-    return ((unsigned long long)now.dwHighDateTime << 32u) | now.dwLowDateTime;
-#else
-    struct timespec now;
-    clock_gettime(CLOCK_REALTIME, &now);
-    return ((unsigned long long)now.tv_sec * 1000000000ull) + (unsigned long long)now.tv_nsec;
-#endif
+    // the nanoseconds of the calendar, at the step of its microseconds
+    return platform_epoch_microseconds() * 1000ULL;
 }
 
 static unsigned char *job_file_read(const char *path, unsigned long long *length)
 {
     *length = 0ull;
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     if (file == NULL)
     {
         return NULL;
     }
     unsigned char *bytes = NULL;
-    const long size = (fseek(file, 0L, SEEK_END) == 0) ? ftell(file) : -1L;
-    if ((size > 0L) && (fseek(file, 0L, SEEK_SET) == 0))
+    const long size = (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END) == 0) ? platform_file_tell(file) : -1L;
+    if ((size > 0L) && (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0))
     {
         bytes = (unsigned char *)platform_cell_taken((size_t)size, platform_place_g_program_owner, 0);
-        if ((bytes != NULL) && (fread(bytes, 1u, (size_t)size, file) == (size_t)size))
+        if ((bytes != NULL) && (platform_file_read_items(bytes, 1u, (size_t)size, file) == (size_t)size))
         {
             *length = (unsigned long long)size;
         }
     }
-    fclose(file);
+    platform_file_close(file);
     if (*length == 0ull)
     {
         platform_cell_released(bytes, platform_place_g_program_owner);
@@ -102,13 +89,16 @@ static int job_ticket_sealed(const char *lost_path)
 {
     // the ticket's last line is "seal " and 64 hex digits, sealing every byte above it
     char path[ENGINE_PATH_CAPACITY];
-    const int named = snprintf(path, sizeof(path), "%s%sticket", lost_path,
+    VerbaLinea formed_line_1 = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&formed_line_1, lost_path);
 #if defined(_WIN32)
-                               "\\"
+    mmgr_line_put(&formed_line_1, "\\");
 #else
-                               "/"
+    mmgr_line_put(&formed_line_1, "/");
 #endif
-    );
+    mmgr_line_put(&formed_line_1, "ticket");
+    (void)mmgr_line_finish(&formed_line_1);
+    const int named = (int)formed_line_1.at;
     unsigned long long length = 0ull;
     // a non-negative length is compared whole against the capacity
     unsigned char *const text = ((named > 0) && ((size_t)named < sizeof(path))) ? job_file_read(path, &length) : NULL;
@@ -121,7 +111,8 @@ static int job_ticket_sealed(const char *lost_path)
     {
         unsigned int value = 0u;
         char pair[3] = {(char)text[body + 5u + (2u * byte)], (char)text[body + 6u + (2u * byte)], '\0'};
-        passed = sscanf(pair, "%2x", &value) == 1;
+        PlatformFields scanned;
+        passed = (platform_fields_text(&scanned, pair) && platform_field_hex(&scanned, &value, 2u));
         signum[byte] = (unsigned char)value;
     }
     const char note[] = "precalc saved\n";

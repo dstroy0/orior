@@ -7,12 +7,10 @@
 // Each expectation below comes from a read of its input, and not from a run of the tool. Each check has a clean input
 // it must pass and a broken one it must catch. A check that catches nothing looks the same as a check that cannot
 // catch.
-#include "../../../../src/lng/lng.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../src/lng/lng.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_failures;
 

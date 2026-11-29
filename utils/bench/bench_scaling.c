@@ -1,12 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
-#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "../../includes/platform/platform.h"
+#include "../../src/cu/engine/engine_note.h"
+#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "bench_corpora.h"
+#include "embed_types.h"
 
 #if !ORIOR_COUNT_READS
 #if defined(__x86_64__) || defined(__i386__)
@@ -16,7 +15,6 @@
 #include <intrin.h>
 #define CYCLES_ARE_REAL 1
 #else
-#include <time.h>
 #define CYCLES_ARE_REAL 0
 #endif
 #endif
@@ -34,25 +32,22 @@ static const size_t NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 #define ABSENT_SEED 0x9E3779B97F4A7C15ULL
 
 #if !ORIOR_COUNT_READS
-static uint64_t cycles_now(void)
+static embed_u64 cycles_now(void)
 {
 #if CYCLES_ARE_REAL
 #if defined(__x86_64__) || defined(__i386__)
     __asm__ __volatile__("" ::: "memory");
-    const uint64_t taken = (uint64_t)__rdtsc();
+    const embed_u64 taken = (embed_u64)__rdtsc();
     __asm__ __volatile__("" ::: "memory");
     return taken;
 #else
     _ReadWriteBarrier();
-    const uint64_t taken = (uint64_t)__rdtsc();
+    const embed_u64 taken = (embed_u64)__rdtsc();
     _ReadWriteBarrier();
     return taken;
 #endif
 #else
-    struct timespec taken;
-
-    (void)clock_gettime(CLOCK_MONOTONIC, &taken);
-    return ((uint64_t)taken.tv_sec * 1000000000ULL) + (uint64_t)taken.tv_nsec;
+    return (embed_u64)platform_clock_ns();
 #endif
 }
 #endif
@@ -80,14 +75,22 @@ int program_main(int argc, char **argv)
     const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
     const size_t longest = CORPUS_LENGTHS[length_count - 1u];
 
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(longest, platform_place_g_program_owner, 0);
-    uint8_t *const absent = (uint8_t *)platform_cell_taken(NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW,
-                                                           platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(longest, platform_place_g_program_owner, 0);
+    embed_u8 *const absent = (embed_u8 *)platform_cell_taken(NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW,
+                                                             platform_place_g_program_owner, 0);
     int disagreed = 0;
 
     if ((corpus == NULL) || (absent == NULL))
     {
-        (void)fprintf(stderr, "  could not take %llu bytes for the longest corpus\n", (unsigned long long)longest);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not take ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)longest, 1u);
+            mmgr_line_put(&engine_note.line, " bytes for the longest corpus");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         platform_cell_released(corpus, platform_place_g_program_owner);
         platform_cell_released(absent, platform_place_g_program_owner);
         return 2;
@@ -95,11 +98,22 @@ int program_main(int argc, char **argv)
     const size_t absent_bytes = NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW;
 
 #if ORIOR_COUNT_READS
-    printf("bench,corpus,corpus_bytes,needle_len,present,arm,h2,distinct,"
-           "probes_per_alignment,verifications_per_alignment,predicted_rate,found\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,corpus,corpus_bytes,needle_len,present,arm,h2,distinct,probes_per_alignment,"
+                                   "verifications_per_alignment,predicted_rate,found");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 #else
-    printf("bench,corpus,corpus_bytes,needle_len,present,arm,h2,distinct,"
-           "cycles_per_alignment,predicted_rate,found\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(
+            output_line,
+            "bench,corpus,corpus_bytes,needle_len,present,arm,h2,distinct,cycles_per_alignment,predicted_rate,found");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 #endif
 
     for (size_t which = 0u; which < type_count; which += 1u)
@@ -134,9 +148,9 @@ int program_main(int argc, char **argv)
 
                     for (size_t draw = 0u; draw < needles; draw += 1u)
                     {
-                        const uint8_t *const needle = (present != 0u)
-                                                          ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
-                                                          : (absent + (draw * needle_len));
+                        const embed_u8 *const needle = (present != 0u)
+                                                           ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
+                                                           : (absent + (draw * needle_len));
 
                         reference += orior_naive(corpus, corpus_len, needle, needle_len);
                     }
@@ -149,37 +163,60 @@ int program_main(int argc, char **argv)
                         orior_counters_reset();
                         for (size_t draw = 0u; draw < needles; draw += 1u)
                         {
-                            const uint8_t *const needle = (present != 0u)
-                                                              ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
-                                                              : (absent + (draw * needle_len));
+                            const embed_u8 *const needle = (present != 0u)
+                                                               ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
+                                                               : (absent + (draw * needle_len));
 
                             found += ARMS[at].run(corpus, corpus_len, needle, needle_len);
                         }
                         const double spread = (double)alignments * (double)needles;
 
-                        printf("sift_scaling,%s,%llu,%llu,%u,%s,%.4f,%llu,%.6f,%.6f,%.9f,%llu\n",
-                               bench_corpus_name(TYPES[which]), (unsigned long long)corpus_len,
-                               (unsigned long long)needle_len, present, ARMS[at].name, entropy,
-                               (unsigned long long)distinct, (double)orior_probes / spread,
-                               (double)orior_verifications / spread, rate, (unsigned long long)found);
+                        {
+                            VerbaLinea *const output_line = platform_line_out();
+                            mmgr_line_put(output_line, "sift_scaling,");
+                            mmgr_line_put(output_line, bench_corpus_name(TYPES[which]));
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, (unsigned long long)corpus_len, 1u);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, (unsigned long long)needle_len, 1u);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, present, 1u);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_put(output_line, ARMS[at].name);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_fixed(output_line, (double)(entropy), 4u, 0u, EMBED_FALSE);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, (unsigned long long)distinct, 1u);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_fixed(output_line, (double)((double)orior_probes / spread), 6u, 0u, EMBED_FALSE);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_fixed(output_line, (double)((double)orior_verifications / spread), 6u, 0u,
+                                            EMBED_FALSE);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_fixed(output_line, (double)(rate), 9u, 0u, EMBED_FALSE);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, (unsigned long long)found, 1u);
+                            mmgr_line_ch(output_line, '\n');
+                            platform_line_out_ended();
+                        }
 #else
-                        uint64_t best = UINT64_MAX;
+                        embed_u64 best = 0xFFFFFFFFFFFFFFFFULL;
 
                         for (size_t trial = 0u; trial < TIMED_TRIALS; trial += 1u)
                         {
-                            const uint64_t opened = cycles_now();
+                            const embed_u64 opened = cycles_now();
                             size_t seen = 0u;
 
                             for (size_t draw = 0u; draw < needles; draw += 1u)
                             {
-                                const uint8_t *const needle =
+                                const embed_u8 *const needle =
                                     (present != 0u) ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
                                                     : (absent + (draw * needle_len));
 
                                 seen += ARMS[at].run(corpus, corpus_len, needle, needle_len);
                             }
 
-                            const uint64_t closed = cycles_now();
+                            const embed_u64 closed = cycles_now();
 
                             if ((closed - opened) < best)
                             {
@@ -189,20 +226,55 @@ int program_main(int argc, char **argv)
                         }
                         const double spread = (double)alignments * (double)needles;
 
-                        printf("sift_scaling,%s,%llu,%llu,%u,%s,%.4f,%llu,%.6f,%.9f,%llu\n",
-                               bench_corpus_name(TYPES[which]), (unsigned long long)corpus_len,
-                               (unsigned long long)needle_len, present, ARMS[at].name, entropy,
-                               (unsigned long long)distinct, (double)best / spread, rate, (unsigned long long)found);
+                        {
+                            VerbaLinea *const output_line = platform_line_out();
+                            mmgr_line_put(output_line, "sift_scaling,");
+                            mmgr_line_put(output_line, bench_corpus_name(TYPES[which]));
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, (unsigned long long)corpus_len, 1u);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, (unsigned long long)needle_len, 1u);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, present, 1u);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_put(output_line, ARMS[at].name);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_fixed(output_line, (double)(entropy), 4u, 0u, EMBED_FALSE);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, (unsigned long long)distinct, 1u);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_fixed(output_line, (double)((double)best / spread), 6u, 0u, EMBED_FALSE);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_fixed(output_line, (double)(rate), 9u, 0u, EMBED_FALSE);
+                            mmgr_line_put(output_line, ",");
+                            mmgr_line_decimal(output_line, (unsigned long long)found, 1u);
+                            mmgr_line_ch(output_line, '\n');
+                            platform_line_out_ended();
+                        }
 #endif
 
                         if (found != reference)
                         {
-                            (void)fprintf(stderr,
-                                          "  %s on %s at N=%llu m=%llu present=%u: "
-                                          "%llu against %llu\n",
-                                          ARMS[at].name, bench_corpus_name(TYPES[which]),
-                                          (unsigned long long)corpus_len, (unsigned long long)needle_len, present,
-                                          (unsigned long long)found, (unsigned long long)reference);
+                            {
+                                EngineNote engine_note;
+                                engine_note_begun(&engine_note);
+                                mmgr_line_put(&engine_note.line, "  ");
+                                mmgr_line_put(&engine_note.line, ARMS[at].name);
+                                mmgr_line_put(&engine_note.line, " on ");
+                                mmgr_line_put(&engine_note.line, bench_corpus_name(TYPES[which]));
+                                mmgr_line_put(&engine_note.line, " at N=");
+                                mmgr_line_decimal(&engine_note.line, (unsigned long long)corpus_len, 1u);
+                                mmgr_line_put(&engine_note.line, " m=");
+                                mmgr_line_decimal(&engine_note.line, (unsigned long long)needle_len, 1u);
+                                mmgr_line_put(&engine_note.line, " present=");
+                                mmgr_line_decimal(&engine_note.line, present, 1u);
+                                mmgr_line_put(&engine_note.line, ": ");
+                                mmgr_line_decimal(&engine_note.line, (unsigned long long)found, 1u);
+                                mmgr_line_put(&engine_note.line, " against ");
+                                mmgr_line_decimal(&engine_note.line, (unsigned long long)reference, 1u);
+                                mmgr_line_ch(&engine_note.line, '\n');
+                                engine_note_written(&engine_note);
+                            }
                             disagreed = 1;
                         }
                     }

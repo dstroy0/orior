@@ -18,8 +18,6 @@
 #include "../../../../../../../includes/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_scribo.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -100,7 +98,14 @@ int program_main(int count, char **words)
 
     // a file of this run's own, named by the run, fresh where the folder contains the files of earlier runs
     char path[1024];
-    snprintf(path, sizeof(path), "%s/krf_check_%s.krf", words[1], query);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/krf_check_");
+        mmgr_line_put(&buffer_line, query);
+        mmgr_line_put(&buffer_line, ".krf");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const first[1] = {"run answers 00000010 probe place"};
     const Who put = WHO_HERE;
     check_that(krf_removed_by(path, "ksc", "replaced", first, 1u, put), "a removal is stored in a .krf of the part");
@@ -109,11 +114,17 @@ int program_main(int count, char **words)
     char code[WHO_CODE_CHARACTERS + 1u];
     who_code(put, code, sizeof(code));
     char expected[2048];
-    snprintf(expected, sizeof(expected),
-             "krf krf_check_%s\n"
-             "who %s\n"
-             "removed ksc %s replaced run answers 00000010 probe place\n",
-             query, code, query);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&buffer_line, "krf krf_check_");
+        mmgr_line_put(&buffer_line, query);
+        mmgr_line_put(&buffer_line, "\nwho ");
+        mmgr_line_put(&buffer_line, code);
+        mmgr_line_put(&buffer_line, "\nremoved ksc ");
+        mmgr_line_put(&buffer_line, query);
+        mmgr_line_put(&buffer_line, " replaced run answers 00000010 probe place\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *text = joined(&s_file);
     check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
@@ -140,14 +151,23 @@ int program_main(int count, char **words)
     check_that(krf_read(&s_file, path) && (s_file.lines == 6u), "under a who line of its own");
     char later_code[WHO_CODE_CHARACTERS + 1u];
     who_code(later, later_code, sizeof(later_code));
-    snprintf(expected, sizeof(expected),
-             "krf krf_check_%s\n"
-             "who %s\n"
-             "removed ksc %s replaced run answers 00000010 probe place\n"
-             "who %s\n"
-             "removed krs %s refused fixed record = R1\n"
-             "removed krs %s refused form word_add to left right = IADD {to}, {left}, {right}\\n\n",
-             query, code, query, later_code, query, query);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&buffer_line, "krf krf_check_");
+        mmgr_line_put(&buffer_line, query);
+        mmgr_line_put(&buffer_line, "\nwho ");
+        mmgr_line_put(&buffer_line, code);
+        mmgr_line_put(&buffer_line, "\nremoved ksc ");
+        mmgr_line_put(&buffer_line, query);
+        mmgr_line_put(&buffer_line, " replaced run answers 00000010 probe place\nwho ");
+        mmgr_line_put(&buffer_line, later_code);
+        mmgr_line_put(&buffer_line, "\nremoved krs ");
+        mmgr_line_put(&buffer_line, query);
+        mmgr_line_put(&buffer_line, " refused fixed record = R1\nremoved krs ");
+        mmgr_line_put(&buffer_line, query);
+        mmgr_line_put(&buffer_line, " refused form word_add to left right = IADD {to}, {left}, {right}\\n\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     text = joined(&s_file);
     check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),

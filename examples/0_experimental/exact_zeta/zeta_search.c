@@ -12,10 +12,10 @@
  */
 #include "zeta_search.h"
 #include "../../../includes/platform/platform.h"
+#include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 /**
  * @brief Stops the program where an allocation fails, else returns the block.
@@ -38,7 +38,7 @@ static void *steering_memory(void *block)
  * @param[in] value The value.
  * @return          The verdict.
  */
-static int64_t verdict_not(int64_t value)
+static embed_i64 verdict_not(embed_i64 value)
 {
     return (value == 0) ? 1 : 0;
 }
@@ -58,7 +58,17 @@ static char *point_key(const ZetaPoint *point)
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sigma, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = t, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 64u;
     char *const key = (char *)steering_memory(platform_cell_taken(length, platform_place_g_program_owner, 0));
-    snprintf(key, length, "%s/%d,%s/%d", sigma, (int)point->sigma.places, t, (int)point->t.places);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(key, length);
+        mmgr_line_put(&buffer_line, sigma);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_decimal_signed(&buffer_line, (int)point->sigma.places);
+        mmgr_line_put(&buffer_line, ",");
+        mmgr_line_put(&buffer_line, t);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_decimal_signed(&buffer_line, (int)point->t.places);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     return key;
 }
 
@@ -68,12 +78,12 @@ static char *point_key(const ZetaPoint *point)
  * @param[in] text The text [BORROWS].
  * @return         The hash.
  */
-static uint64_t key_hash(const char *text)
+static embed_u64 key_hash(const char *text)
 {
-    uint64_t hash = 1469598103934665603u;
+    embed_u64 hash = 1469598103934665603u;
     for (const char *at = text; *at != '\0'; at += 1)
     {
-        hash ^= (uint64_t)(unsigned char)*at;
+        hash ^= (embed_u64)(unsigned char)*at;
         hash *= 1099511628211u;
     }
     return hash;
@@ -195,9 +205,9 @@ void box_list_free(BoxList *list)
 /** @brief A point still open in a sweep, with the places and the cut to ask at. */
 typedef struct
 {
-    size_t index;   /**< The point. */
-    int32_t places; /**< The places to ask at. */
-    int64_t n_sum;  /**< The cut N to ask at. */
+    size_t index;     /**< The point. */
+    embed_i32 places; /**< The places to ask at. */
+    embed_i64 n_sum;  /**< The cut N to ask at. */
 } OpenPoint;
 
 void steering_sweep(Steering *steering, const PointList *points)
@@ -217,8 +227,8 @@ void steering_sweep(Steering *steering, const PointList *points)
         }
         seen[index] = 1u;
         const PointRecord *const record = &steering->records[index];
-        const int32_t held = record->has_values ? record->places : 0;
-        const int32_t wanted = record->has_wanted ? record->wanted : 1;
+        const embed_i32 held = record->has_values ? record->places : 0;
+        const embed_i32 wanted = record->has_wanted ? record->wanted : 1;
         if (held < wanted)
         {
             open[open_count].index = index;
@@ -241,21 +251,21 @@ void steering_sweep(Steering *steering, const PointList *points)
             {
                 zeta_stop("a point asks for more places than a value holds");
             }
-            const int64_t agree =
+            const embed_i64 agree =
                 verdict_not(z_cmp(&values[0], &values[4]) != 0) * verdict_not(z_cmp(&values[1], &values[5]) != 0);
-            const int64_t sign_re = values[0].sign;
-            const int64_t sign_im = values[1].sign;
+            const embed_i64 sign_re = values[0].sign;
+            const embed_i64 sign_im = values[1].sign;
             OriorExactInteger size_re;
             OriorExactInteger size_im;
             z_abs(&values[0], &size_re);
             z_abs(&values[1], &size_im);
-            const int64_t sign_size = z_cmp(&size_re, &size_im);
-            const int64_t decided =
+            const embed_i64 sign_size = z_cmp(&size_re, &size_im);
+            const embed_i64 decided =
                 agree * ((sign_re != 0) ? 1 : 0) * ((sign_im != 0) ? 1 : 0) * ((sign_size != 0) ? 1 : 0);
             if (decided)
             {
                 PointRecord *const record = &steering->records[asked.index];
-                const int64_t quadrant = (1 - sign_im) + ((1 - (sign_re * sign_im)) / 2);
+                const embed_i64 quadrant = (1 - sign_im) + ((1 - (sign_re * sign_im)) / 2);
                 record->decided = (int)((2 * quadrant) + ((((1 - sign_size) / 2) + quadrant) % 2));
                 record->has_decided = 1;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record->value, .src = values, .bytes = sizeof(record->value));
@@ -268,7 +278,7 @@ void steering_sweep(Steering *steering, const PointList *points)
             }
             // The kept list writes over entries already read, and never over one still unread.
             open[next_count].index = asked.index;
-            open[next_count].places = asked.places * (int32_t)(1 + agree);
+            open[next_count].places = asked.places * (embed_i32)(1 + agree);
             open[next_count].n_sum = asked.n_sum * (2 - agree);
             next_count += 1u;
         }
@@ -285,9 +295,9 @@ void steering_sweep(Steering *steering, const PointList *points)
  * @param[in] to       The second point.
  * @return             The turns, -4 to 3.
  */
-static int64_t steering_turn(const Steering *steering, size_t from, size_t to)
+static embed_i64 steering_turn(const Steering *steering, size_t from, size_t to)
 {
-    const int64_t difference = (int64_t)steering->records[to].decided - steering->records[from].decided + 4;
+    const embed_i64 difference = (embed_i64)steering->records[to].decided - steering->records[from].decided + 4;
     // The difference is at least -3, thus the remainder of C equals the floor remainder after one turn.
     return (((difference % 8) + 8) % 8) - 4;
 }
@@ -304,7 +314,7 @@ static int64_t steering_turn(const Steering *steering, size_t from, size_t to)
  *       |zeta(c)|. That keeps the angle between them under a sixth of a turn. It is negative where it is not, and
  *       zero where the places cannot tell.
  */
-static int64_t steering_short(const Steering *steering, size_t from, size_t to, int64_t *chord)
+static embed_i64 steering_short(const Steering *steering, size_t from, size_t to, embed_i64 *chord)
 {
     const PointRecord *const first = &steering->records[from];
     const PointRecord *const second = &steering->records[to];
@@ -341,7 +351,7 @@ static int64_t steering_short(const Steering *steering, size_t from, size_t to, 
  *       values alone cannot see zeta wind once between them and land where it began. The derivative sees how fast
  *       it turns.
  */
-int64_t steering_step(const Steering *steering, size_t from, size_t to, size_t end)
+embed_i64 steering_step(const Steering *steering, size_t from, size_t to, size_t end)
 {
     const PointRecord *const record = &steering->records[end];
     DecimalPair across_sigma;
@@ -350,13 +360,13 @@ int64_t steering_step(const Steering *steering, size_t from, size_t to, size_t e
     pair_minus(&steering->records[to].point.t, &steering->records[from].point.t, &across_t);
     OriorExactInteger x;
     OriorExactInteger y;
-    const int32_t places = pair_common(&across_sigma, &across_t, &x, &y);
+    const embed_i32 places = pair_common(&across_sigma, &across_t, &x, &y);
     OriorExactInteger size;
     OriorExactInteger product;
     z_mul(&record->value[0], &record->value[0], &size);
     z_mul(&record->value[1], &record->value[1], &product);
     z_add(&size, &product, &size);
-    zeta_require(orior_exact_scale_by_ten(&size, (uint32_t)(2 * places)), "scale");
+    zeta_require(orior_exact_scale_by_ten(&size, (embed_u32)(2 * places)), "scale");
     OriorExactInteger speed;
     z_mul(&record->value[2], &record->value[2], &speed);
     z_mul(&record->value[3], &record->value[3], &product);
@@ -376,7 +386,7 @@ int64_t steering_step(const Steering *steering, size_t from, size_t to, size_t e
  * @param[in]     index    The point.
  * @param[in]     places   The places.
  */
-static void steering_deeper(Steering *steering, size_t index, int32_t places)
+static void steering_deeper(Steering *steering, size_t index, embed_i32 places)
 {
     steering->records[index].wanted = places;
     steering->records[index].has_wanted = 1;
@@ -418,7 +428,7 @@ typedef struct
     size_t to;     /**< The second end. */
 } PathEdge;
 
-void steering_count(Steering *steering, const BoxList *boxes, int64_t *counts)
+void steering_count(Steering *steering, const BoxList *boxes, embed_i64 *counts)
 {
     const size_t total = boxes->count;
     PointList *const paths = (PointList *)steering_memory(
@@ -472,29 +482,29 @@ void steering_count(Steering *steering, const BoxList *boxes, int64_t *counts)
             const size_t box = active[which];
             PointList *const path = &paths[box];
             const size_t edge_count = path->count;
-            int64_t turns = 0;
-            int64_t least_settled = 1;
+            embed_i64 turns = 0;
+            embed_i64 least_settled = 1;
             PointList next_path = {NULL, 0u, 0u};
             for (size_t at = 0u; at < edge_count; at += 1u)
             {
                 const PathEdge edge = edges[which][at];
-                const int64_t first_half = steering_turn(steering, edge.from, edge.middle);
-                const int64_t second_half = steering_turn(steering, edge.middle, edge.to);
+                const embed_i64 first_half = steering_turn(steering, edge.from, edge.middle);
+                const embed_i64 second_half = steering_turn(steering, edge.middle, edge.to);
                 turns += first_half + second_half;
-                const int64_t agree =
+                const embed_i64 agree =
                     verdict_not(steering_turn(steering, edge.from, edge.to) - first_half - second_half);
-                int64_t positive = agree;
-                int64_t retained = agree;
+                embed_i64 positive = agree;
+                embed_i64 retained = agree;
                 const size_t halves[2][2] = {{edge.from, edge.middle}, {edge.middle, edge.to}};
                 for (unsigned half = 0u; half < 2u; half += 1u)
                 {
                     const size_t x = halves[half][0];
                     const size_t y = halves[half][1];
-                    int64_t chord = 0;
-                    const int64_t same = steering_short(steering, x, y, &chord);
-                    const int32_t places = (steering->records[x].places > steering->records[y].places)
-                                               ? steering->records[x].places
-                                               : steering->records[y].places;
+                    embed_i64 chord = 0;
+                    const embed_i64 same = steering_short(steering, x, y, &chord);
+                    const embed_i32 places = (steering->records[x].places > steering->records[y].places)
+                                                 ? steering->records[x].places
+                                                 : steering->records[y].places;
                     if (verdict_not(same))
                     {
                         steering_deeper(steering, x, places);
@@ -505,8 +515,8 @@ void steering_count(Steering *steering, const BoxList *boxes, int64_t *counts)
                         steering_deeper(steering, x, 2 * places);
                         steering_deeper(steering, y, 2 * places);
                     }
-                    const int64_t from_x = steering_step(steering, x, y, x);
-                    const int64_t from_y = steering_step(steering, x, y, y);
+                    const embed_i64 from_x = steering_step(steering, x, y, x);
+                    const embed_i64 from_y = steering_step(steering, x, y, y);
                     if (verdict_not(from_x))
                     {
                         steering_deeper(steering, x, 2 * steering->records[x].places);
@@ -595,8 +605,8 @@ void steering_walk(Steering *steering, const DecimalPair *height, BoxList *found
             fresh.high = high;
             box_list_push(&asked, &fresh);
         }
-        int64_t *const counts = (int64_t *)steering_memory(
-            platform_cell_taken((asked.count + 1u) * sizeof(int64_t), platform_place_g_program_owner, 0));
+        embed_i64 *const counts = (embed_i64 *)steering_memory(
+            platform_cell_taken((asked.count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
         steering_count(steering, &asked, counts);
         box_list_free(&boxes);
         for (size_t at = 0u; at < asked.count; at += 1u)
@@ -613,7 +623,7 @@ void steering_walk(Steering *steering, const DecimalPair *height, BoxList *found
                 box_list_push(&boxes, &halves[1]);
             }
         }
-        const int64_t last = counts[asked.count - 1u] * top;
+        const embed_i64 last = counts[asked.count - 1u] * top;
         platform_cell_released(counts, platform_place_g_program_owner);
         box_list_free(&asked);
         DecimalPair next_step;
@@ -663,8 +673,8 @@ void steering_place(Steering *steering, const BoxList *found, int bits, DecimalP
     }
     DecimalPair line;
     pair_small(5, 1, &line);
-    int64_t *const counts = (int64_t *)steering_memory(
-        platform_cell_taken((count + 1u) * sizeof(int64_t), platform_place_g_program_owner, 0));
+    embed_i64 *const counts = (embed_i64 *)steering_memory(
+        platform_cell_taken((count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
     for (int bit = 0; bit < bits; bit += 1)
     {
         BoxList squares = {NULL, 0u, 0u};

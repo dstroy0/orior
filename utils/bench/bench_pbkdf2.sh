@@ -11,6 +11,7 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
+source "$TOP/includes/exact_types/exact_types.sh"
 OUT="$TOP/build/bench"
 mkdir -p "$OUT"
 
@@ -19,6 +20,7 @@ if ! bash "$TOP/utils/test/includes/codecs/pbkdf2/pbkdf2_check.sh" "$@"; then
     exit 1
 fi
 
-"${CC:-cc}" -std=c11 -O2 -Wall -Wextra -o "$OUT/bench_pbkdf2" "$HERE/bench_pbkdf2.c" \
-    "$TOP/includes/codecs/pbkdf2/pbkdf2.c" "$TOP/includes/codecs/sha512/sha512.c" || exit 1
+"${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/bench_pbkdf2" \
+    "$HERE/bench_pbkdf2.c" "$TOP/includes/codecs/pbkdf2/pbkdf2.c" "$TOP/includes/codecs/sha512/sha512.c" \
+    "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
 "$OUT/bench_pbkdf2"

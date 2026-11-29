@@ -9,7 +9,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 // One of RFC 8032's vectors, each as hex: the seed, the public key, the message and the signature
 typedef struct

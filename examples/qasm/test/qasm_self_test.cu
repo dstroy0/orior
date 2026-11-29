@@ -3,12 +3,10 @@
 // The self run against the dense port: every circuit's lanes on the host, from each basis state and from general
 // states, each lane equal to the dense port's run from the same start amplitude for amplitude; then the same programs
 // on the device inside one tessera job, their records equal to the host's word for word; then the errors.
-#include "../src/qasm.h"
 #include "../../../includes/platform/platform.h"
+#include "../src/qasm.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 typedef struct
 {
@@ -269,9 +267,19 @@ static unsigned long long qasm_test_host(QasmResults *results)
         const int basis = (outputs != NULL) && (general != NULL) &&
                           qasm_test_run(circuit, NULL, amplitudes, 1, outputs, NULL, 0ull, &measurement) &&
                           qasm_test_matches_dense(circuit, NULL, amplitudes, outputs, &error);
-        snprintf(claim, sizeof(claim),
-                 "self: %s, %u qubits, %u gates: each of the %u basis lanes on the host equals the dense port",
-                 circuit->name, circuit->qubits, circuit->gate_count, amplitudes);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(claim, sizeof(claim));
+            mmgr_line_put(&buffer_line, "self: ");
+            mmgr_line_put(&buffer_line, circuit->name);
+            mmgr_line_put(&buffer_line, ", ");
+            mmgr_line_decimal(&buffer_line, circuit->qubits, 1u);
+            mmgr_line_put(&buffer_line, " qubits, ");
+            mmgr_line_decimal(&buffer_line, circuit->gate_count, 1u);
+            mmgr_line_put(&buffer_line, " gates: each of the ");
+            mmgr_line_decimal(&buffer_line, amplitudes, 1u);
+            mmgr_line_put(&buffer_line, " basis lanes on the host equals the dense port");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         qasm_test_check(results, basis, claim);
         if (basis)
         {
@@ -299,9 +307,15 @@ static unsigned long long qasm_test_host(QasmResults *results)
             (outputs != NULL) && (general != NULL) && qasm_test_general(circuit->qubits, general, &error) &&
             qasm_test_run(circuit, general, QASM_TEST_GENERAL_LANES, 1, outputs, NULL, 0ull, &measurement) &&
             qasm_test_matches_dense(circuit, general, QASM_TEST_GENERAL_LANES, outputs, &error);
-        snprintf(claim, sizeof(claim),
-                 "self: %s: %u general lanes on the host equal the dense port from the same states", circuit->name,
-                 QASM_TEST_GENERAL_LANES);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(claim, sizeof(claim));
+            mmgr_line_put(&buffer_line, "self: ");
+            mmgr_line_put(&buffer_line, circuit->name);
+            mmgr_line_put(&buffer_line, ": ");
+            mmgr_line_decimal(&buffer_line, QASM_TEST_GENERAL_LANES, 1u);
+            mmgr_line_put(&buffer_line, " general lanes on the host equal the dense port from the same states");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         qasm_test_check(results, moved, claim);
         platform_cell_released(outputs, platform_place_g_program_owner);
         platform_cell_released(general, platform_place_g_program_owner);
@@ -348,9 +362,19 @@ static void qasm_test_agree(QasmResults *results, const QasmTestCircuit *circuit
         agree = qasm_number_equal(&host_outputs[number], &device_outputs[number]);
     }
     char claim[256];
-    snprintf(claim, sizeof(claim),
-             "self: %s, %llu %s lanes in one launch on the device: %llu record limbs equal the host's word for word",
-             circuit->name, lanes, which, capacity);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(claim, sizeof(claim));
+        mmgr_line_put(&buffer_line, "self: ");
+        mmgr_line_put(&buffer_line, circuit->name);
+        mmgr_line_put(&buffer_line, ", ");
+        mmgr_line_decimal(&buffer_line, lanes, 1u);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_put(&buffer_line, which);
+        mmgr_line_put(&buffer_line, " lanes in one launch on the device: ");
+        mmgr_line_decimal(&buffer_line, capacity, 1u);
+        mmgr_line_put(&buffer_line, " record limbs equal the host's word for word");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     qasm_test_check(results, agree, claim);
     if (agree)
     {

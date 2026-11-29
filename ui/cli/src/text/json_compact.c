@@ -3,6 +3,7 @@
 // json_compact.c: JSON read and written again as serde_json writes a Value that it read, with no tree. It goes on one
 // line, each string as serde_json escapes it. Each number is the integer or the float that serde_json reads it as
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "json_tree.h"
 #include "text.h"
 
@@ -385,7 +386,7 @@ static int cli_compact_value(const JsonCompactCtx *args)
                           .object = character == '{');
     }
     // Explicit cast reads the byte as its code point
-    if ((character == '-') || (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character})))
+    if ((character == '-') || (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character})))
     {
         return cli_compact_number(args);
     }

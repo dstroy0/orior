@@ -21,8 +21,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
-#include <stddef.h>
-
 // the max the test puts on the device at once: a lane's forms, records and bytes, and the assembly printer, each a
 // few megabytes at max for these programs. The first run peaked 8 MB over its process's CUDA context
 #define DEVICE_TEST_DECLARED (64ull << 20u)

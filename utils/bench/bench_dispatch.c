@@ -1,12 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
-#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "../../includes/platform/platform.h"
+#include "../../src/cu/engine/engine_note.h"
+#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "bench_corpora.h"
+#include "embed_types.h"
 
 #if ORIOR_COUNT_READS
 #error "bench_dispatch measures cycles and must link the uncounted kernel"
@@ -19,7 +18,6 @@
 #include <intrin.h>
 #define CYCLES_ARE_REAL 1
 #else
-#include <time.h>
 #define CYCLES_ARE_REAL 0
 #endif
 
@@ -37,7 +35,7 @@ static const size_t NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
 static const CorpusType TYPES[] = {CORPUS_UNIFORM, CORPUS_SKEWED, CORPUS_PERIODIC};
 
-static const size_t CEILINGS[] = {0u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, SIZE_MAX};
+static const size_t CEILINGS[] = {0u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, (~(size_t)0)};
 
 #define SHARE_STEPS 101u
 #define SHARE_STEP 0.01
@@ -47,25 +45,22 @@ static const size_t CEILINGS[] = {0u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, SIZE_MA
 
 #define ROW_COUNT ((sizeof TYPES / sizeof TYPES[0]) * (sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0]) * 2u)
 
-static uint64_t cycles_now(void)
+static embed_u64 cycles_now(void)
 {
 #if CYCLES_ARE_REAL
 #if defined(__x86_64__) || defined(__i386__)
     __asm__ __volatile__("" ::: "memory");
-    const uint64_t taken = (uint64_t)__rdtsc();
+    const embed_u64 taken = (embed_u64)__rdtsc();
     __asm__ __volatile__("" ::: "memory");
     return taken;
 #else
     _ReadWriteBarrier();
-    const uint64_t taken = (uint64_t)__rdtsc();
+    const embed_u64 taken = (embed_u64)__rdtsc();
     _ReadWriteBarrier();
     return taken;
 #endif
 #else
-    struct timespec taken;
-
-    (void)clock_gettime(CLOCK_MONOTONIC, &taken);
-    return ((uint64_t)taken.tv_sec * 1000000000ULL) + (uint64_t)taken.tv_nsec;
+    return (embed_u64)platform_clock_ns();
 #endif
 }
 
@@ -91,8 +86,8 @@ typedef struct
     OriorFieldCensus census;
     size_t needle_len;
     unsigned present;
-    uint64_t inorder;
-    uint64_t freed;
+    embed_u64 inorder;
+    embed_u64 freed;
 } Row;
 
 static void name_ceiling(char *text, size_t room, size_t ceiling)
@@ -102,15 +97,28 @@ static void name_ceiling(char *text, size_t room, size_t ceiling)
 
     if (ceiling >= widest)
     {
-        (void)snprintf(text, room, "every length");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, room);
+            mmgr_line_put(&buffer_line, "every length");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
     if (ceiling == 0u)
     {
-        (void)snprintf(text, room, "no length");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, room);
+            mmgr_line_put(&buffer_line, "no length");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
-    (void)snprintf(text, room, "%llu and under", (unsigned long long)ceiling);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(text, room);
+        mmgr_line_decimal(&buffer_line, (unsigned long long)ceiling, 1u);
+        mmgr_line_put(&buffer_line, " and under");
+        (void)mmgr_line_finish(&buffer_line);
+    }
 }
 
 static double flatness(const Row *row)
@@ -118,7 +126,7 @@ static double flatness(const Row *row)
     return two_to_the(row->entropy) / (double)row->distinct;
 }
 
-static uint64_t quickest(const Row *row)
+static embed_u64 quickest(const Row *row)
 {
     return (row->inorder < row->freed) ? row->inorder : row->freed;
 }
@@ -132,7 +140,7 @@ static double cycles_given_up(const Row *rows, size_t count, double flat_share, 
     {
         const int flat = flatness(&rows[at]) >= flat_share;
         const int take_free = (flat == 0) && (rows[at].needle_len <= ceiling);
-        const uint64_t paid = (take_free != 0) ? rows[at].freed : rows[at].inorder;
+        const embed_u64 paid = (take_free != 0) ? rows[at].freed : rows[at].inorder;
 
         if (paid == quickest(&rows[at]))
         {
@@ -144,25 +152,25 @@ static double cycles_given_up(const Row *rows, size_t count, double flat_share, 
     return lost;
 }
 
-static uint64_t time_arm(OriorEngine arm, const uint8_t *corpus, size_t corpus_len, const uint8_t *needles,
-                         size_t needle_len, unsigned present, size_t *found)
+static embed_u64 time_arm(OriorEngine arm, const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needles,
+                          size_t needle_len, unsigned present, size_t *found)
 {
-    uint64_t best = UINT64_MAX;
+    embed_u64 best = 0xFFFFFFFFFFFFFFFFULL;
 
     for (size_t trial = 0u; trial < TIMED_TRIALS; trial += 1u)
     {
-        const uint64_t opened = cycles_now();
+        const embed_u64 opened = cycles_now();
         size_t seen = 0u;
 
         for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
-            const uint8_t *const needle = (present != 0u) ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
-                                                          : (needles + (draw * needle_len));
+            const embed_u8 *const needle = (present != 0u) ? (corpus + ((draw * 977u) % (corpus_len - needle_len)))
+                                                           : (needles + (draw * needle_len));
 
             seen += arm(corpus, corpus_len, needle, needle_len);
         }
 
-        const uint64_t closed = cycles_now();
+        const embed_u64 closed = cycles_now();
 
         if ((closed - opened) < best)
         {
@@ -173,7 +181,7 @@ static uint64_t time_arm(OriorEngine arm, const uint8_t *corpus, size_t corpus_l
     return best;
 }
 
-static size_t measure_rows(Row *rows, uint8_t *corpus, uint8_t *absent)
+static size_t measure_rows(Row *rows, embed_u8 *corpus, embed_u8 *absent)
 {
     const size_t type_count = sizeof TYPES / sizeof TYPES[0];
     const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
@@ -196,17 +204,28 @@ static size_t measure_rows(Row *rows, uint8_t *corpus, uint8_t *absent)
                 size_t found_inorder = 0u;
                 size_t found_free = 0u;
 
-                const uint64_t inorder =
+                const embed_u64 inorder =
                     time_arm(orior_inorder, corpus, CORPUS_BYTES, absent, needle_len, present, &found_inorder);
-                const uint64_t freed =
+                const embed_u64 freed =
                     time_arm(orior_free, corpus, CORPUS_BYTES, absent, needle_len, present, &found_free);
 
                 if (found_inorder != found_free)
                 {
-                    (void)fprintf(stderr, "  %s at m=%llu: %llu against %llu\n", bench_corpus_name(TYPES[which]),
-                                  (unsigned long long)needle_len, (unsigned long long)found_inorder,
-                                  (unsigned long long)found_free);
-                    exit(1);
+                    {
+                        EngineNote engine_note;
+                        engine_note_begun(&engine_note);
+                        mmgr_line_put(&engine_note.line, "  ");
+                        mmgr_line_put(&engine_note.line, bench_corpus_name(TYPES[which]));
+                        mmgr_line_put(&engine_note.line, " at m=");
+                        mmgr_line_decimal(&engine_note.line, (unsigned long long)needle_len, 1u);
+                        mmgr_line_put(&engine_note.line, ": ");
+                        mmgr_line_decimal(&engine_note.line, (unsigned long long)found_inorder, 1u);
+                        mmgr_line_put(&engine_note.line, " against ");
+                        mmgr_line_decimal(&engine_note.line, (unsigned long long)found_free, 1u);
+                        mmgr_line_ch(&engine_note.line, '\n');
+                        engine_note_written(&engine_note);
+                    }
+                    platform_process_ended(1);
                 }
 
                 rows[written].type = TYPES[which];
@@ -226,18 +245,98 @@ static size_t measure_rows(Row *rows, uint8_t *corpus, uint8_t *absent)
 
 static void print_rows(const Row *rows, size_t count)
 {
-    printf("\n  %-12s %-7s %-9s %-9s %-6s %-4s %-13s %-13s %-9s %s\n", "corpus", "h2", "distinct", "flatness", "m",
-           "in", "inorder", "free", "faster", "by");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_put_columns(output_line, "corpus", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "h2", 7u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "distinct", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "flatness", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "m", 6u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "in", 4u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "inorder", 13u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "free", 13u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "faster", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "by");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     for (size_t at = 0u; at < count; at += 1u)
     {
         const int inorder_wins = rows[at].inorder < rows[at].freed;
-        const uint64_t slower = inorder_wins ? rows[at].freed : rows[at].inorder;
+        const embed_u64 slower = inorder_wins ? rows[at].freed : rows[at].inorder;
 
-        printf("  %-12s %-7.3f %-9llu %-9.4f %-6llu %-4s %-13llu %-13llu %-9s %.2fx\n",
-               bench_corpus_name(rows[at].type), rows[at].entropy, (unsigned long long)rows[at].distinct,
-               flatness(&rows[at]), (unsigned long long)rows[at].needle_len, (rows[at].present != 0u) ? "yes" : "no",
-               (unsigned long long)rows[at].inorder, (unsigned long long)rows[at].freed,
-               inorder_wins ? "orior_inorder" : "orior_free", (double)slower / (double)quickest(&rows[at]));
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, bench_corpus_name(rows[at].type), 12u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(rows[at].entropy), 3u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 7u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)rows[at].distinct), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 9u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(flatness(&rows[at])), 4u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 9u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)rows[at].needle_len), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 6u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_columns(output_line, (rows[at].present != 0u) ? "yes" : "no", 4u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)rows[at].inorder), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 13u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)rows[at].freed), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 13u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_columns(output_line, inorder_wins ? "orior_inorder" : "orior_free", 9u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)((double)slower / (double)quickest(&rows[at])), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, "x");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
@@ -287,23 +386,88 @@ static void recommend_constants(const Row *rows, size_t count)
 
     name_ceiling(ceiling_text, sizeof ceiling_text, best_ceiling);
 
-    printf("\n  Constants swept, not assumed\n");
-    printf("  %-24s %.2f to %.2f, taking %.2f as the midpoint\n", "flatness threshold", lowest, highest,
-           (lowest + highest) / 2.0);
-    printf("  %-24s a structured corpus takes the free order arm at %s\n", "needle length", ceiling_text);
-    printf("  %-24s %llu of %llu rows, giving up %.0f cycles\n", "what that scores", (unsigned long long)best_agreed,
-           (unsigned long long)count, best_lost);
-    printf("  The threshold the kernel carries, %.2f, sits inside that interval. The ceiling of\n", SHIPPED_FLAT_SHARE);
-    printf("  %llu it used to carry does not survive the sweep at any value.\n",
-           (unsigned long long)SHIPPED_FREE_CEILING);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  Constants swept, not assumed");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "flatness threshold", 24u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_fixed(output_line, (double)(lowest), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " to ");
+        mmgr_line_fixed(output_line, (double)(highest), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ", taking ");
+        mmgr_line_fixed(output_line, (double)((lowest + highest) / 2.0), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " as the midpoint");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "needle length", 24u);
+        mmgr_line_put(output_line, " a structured corpus takes the free order arm at ");
+        mmgr_line_put(output_line, ceiling_text);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "what that scores", 24u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_decimal(output_line, (unsigned long long)best_agreed, 1u);
+        mmgr_line_put(output_line, " of ");
+        mmgr_line_decimal(output_line, (unsigned long long)count, 1u);
+        mmgr_line_put(output_line, " rows, giving up ");
+        mmgr_line_fixed(output_line, (double)(best_lost), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " cycles");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  The threshold the kernel carries, ");
+        mmgr_line_fixed(output_line, (double)(SHIPPED_FLAT_SHARE), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ", sits inside that interval. The ceiling of");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_decimal(output_line, (unsigned long long)SHIPPED_FREE_CEILING, 1u);
+        mmgr_line_put(output_line, " it used to carry does not survive the sweep at any value.");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 static void recommend_per_corpus(const Row *rows, size_t count)
 {
     const size_t type_count = sizeof TYPES / sizeof TYPES[0];
 
-    printf("\n  %-12s %-9s %-15s %-15s %-13s %s\n", "corpus", "flatness", "run this", "free arm at", "over the other",
-           "widest row");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_put_columns(output_line, "corpus", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "flatness", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "run this", 15u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "free arm at", 15u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "over the other", 13u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "widest row");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     for (size_t which = 0u; which < type_count; which += 1u)
     {
         const size_t ceiling_count = sizeof CEILINGS / sizeof CEILINGS[0];
@@ -319,7 +483,7 @@ static void recommend_per_corpus(const Row *rows, size_t count)
             {
                 continue;
             }
-            const uint64_t slower = (rows[at].inorder < rows[at].freed) ? rows[at].freed : rows[at].inorder;
+            const embed_u64 slower = (rows[at].inorder < rows[at].freed) ? rows[at].freed : rows[at].inorder;
             const double margin = (double)slower / (double)quickest(&rows[at]);
 
             inorder_total += (double)rows[at].inorder;
@@ -349,7 +513,7 @@ static void recommend_per_corpus(const Row *rows, size_t count)
                 {
                     continue;
                 }
-                const uint64_t paid = (rows[at].needle_len <= CEILINGS[rung]) ? rows[at].freed : rows[at].inorder;
+                const embed_u64 paid = (rows[at].needle_len <= CEILINGS[rung]) ? rows[at].freed : rows[at].inorder;
 
                 lost += (double)paid - (double)quickest(&rows[at]);
             }
@@ -366,12 +530,56 @@ static void recommend_per_corpus(const Row *rows, size_t count)
 
         name_ceiling(ceiling_text, sizeof ceiling_text, best_ceiling);
 
-        printf("  %-12s %-9.4f %-15s %-15s %-13.2f %.2fx\n", bench_corpus_name(TYPES[which]), best_flatness,
-               inorder_wins ? "orior_inorder" : "orior_free", ceiling_text, ratio, widest);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, bench_corpus_name(TYPES[which]), 12u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(best_flatness), 4u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 9u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_columns(output_line, inorder_wins ? "orior_inorder" : "orior_free", 15u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_columns(output_line, ceiling_text, 15u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(ratio), 2u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 13u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)(widest), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, "x");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
-    printf("  The needle length column is fitted to that corpus alone, for a caller\n");
-    printf("  containing one corpus wants. A ceiling fitted across three reports where the average\n");
-    printf("  crosses over, and the average crosses over nowhere in particular.\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  The needle length column is fitted to that corpus alone, for a caller");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "  containing one corpus wants. A ceiling fitted across three reports where the average");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  crosses over, and the average crosses over nowhere in particular.");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 typedef struct
@@ -384,11 +592,11 @@ typedef struct
 static void score_named(const Row *rows, size_t count)
 {
     static const Named NAMED[] = {
-        {"always inorder", 0.0, SIZE_MAX},
-        {"always free", 2.0, SIZE_MAX},
+        {"always inorder", 0.0, (~(size_t)0)},
+        {"always free", 2.0, (~(size_t)0)},
         {"needle length alone, as shipped", 2.0, SHIPPED_FREE_CEILING},
         {"flatness then length, as documented", SHIPPED_FLAT_SHARE, SHIPPED_FREE_CEILING},
-        {"flatness alone", SHIPPED_FLAT_SHARE, SIZE_MAX},
+        {"flatness alone", SHIPPED_FLAT_SHARE, (~(size_t)0)},
     };
     const size_t named_count = sizeof NAMED / sizeof NAMED[0];
     double worst = 0.0;
@@ -404,15 +612,51 @@ static void score_named(const Row *rows, size_t count)
         }
     }
 
-    printf("\n  %-38s %-16s %-18s %s\n", "rule", "picked fastest", "cycles given up", "share of the worst");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_put_columns(output_line, "rule", 38u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "picked fastest", 16u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "cycles given up", 18u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "share of the worst");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     for (size_t at = 0u; at < named_count; at += 1u)
     {
         size_t agreed = 0u;
         const double lost = cycles_given_up(rows, count, NAMED[at].flat_share, NAMED[at].ceiling, &agreed);
         char counted[32];
 
-        (void)snprintf(counted, sizeof counted, "%llu of %llu", (unsigned long long)agreed, (unsigned long long)count);
-        printf("  %-38s %-16s %-18.0f %.3f\n", NAMED[at].name, counted, lost, (worst > 0.0) ? (lost / worst) : 0.0);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(counted, sizeof counted);
+            mmgr_line_decimal(&buffer_line, (unsigned long long)agreed, 1u);
+            mmgr_line_put(&buffer_line, " of ");
+            mmgr_line_decimal(&buffer_line, (unsigned long long)count, 1u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, NAMED[at].name, 38u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_columns(output_line, counted, 16u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(lost), 0u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 18u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)((worst > 0.0) ? (lost / worst) : 0.0), 3u, 0u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
     double kernel_lost = 0.0;
@@ -422,7 +666,7 @@ static void score_named(const Row *rows, size_t count)
     {
         const OriorPlan plan = {&rows[at].census, rows[at].needle_len, 0u};
         const OriorEngine chosen = orior_choose(&plan);
-        const uint64_t paid = (chosen == orior_free) ? rows[at].freed : rows[at].inorder;
+        const embed_u64 paid = (chosen == orior_free) ? rows[at].freed : rows[at].inorder;
 
         if (paid == quickest(&rows[at]))
         {
@@ -433,10 +677,32 @@ static void score_named(const Row *rows, size_t count)
 
     char counted[32];
 
-    (void)snprintf(counted, sizeof counted, "%llu of %llu", (unsigned long long)kernel_agreed,
-                   (unsigned long long)count);
-    printf("  %-38s %-16s %-18.0f %.3f\n", "what the kernel does today", counted, kernel_lost,
-           (worst > 0.0) ? (kernel_lost / worst) : 0.0);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(counted, sizeof counted);
+        mmgr_line_decimal(&buffer_line, (unsigned long long)kernel_agreed, 1u);
+        mmgr_line_put(&buffer_line, " of ");
+        mmgr_line_decimal(&buffer_line, (unsigned long long)count, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "what the kernel does today", 38u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, counted, 16u);
+        mmgr_line_put(output_line, " ");
+        {
+            char linea_piece[48];
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            mmgr_line_fixed(&linea_piece_line, (double)(kernel_lost), 0u, 0u, EMBED_FALSE);
+            (void)mmgr_line_finish(&linea_piece_line);
+            mmgr_line_put_columns(output_line, linea_piece, 18u);
+        }
+        mmgr_line_put(output_line, " ");
+        mmgr_line_fixed(output_line, (double)((worst > 0.0) ? (kernel_lost / worst) : 0.0), 3u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 int program_main(int argc, char **argv)
@@ -446,22 +712,44 @@ int program_main(int argc, char **argv)
     const size_t needle_count = sizeof NEEDLE_LENGTHS / sizeof NEEDLE_LENGTHS[0];
     const size_t absent_bytes = NEEDLE_LENGTHS[needle_count - 1u] * NEEDLES_PER_ROW;
 
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, 0);
-    uint8_t *const absent = (uint8_t *)platform_cell_taken(absent_bytes, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, 0);
+    embed_u8 *const absent = (embed_u8 *)platform_cell_taken(absent_bytes, platform_place_g_program_owner, 0);
     Row *const rows = (Row *)platform_cell_taken(ROW_COUNT * sizeof(Row), platform_place_g_program_owner, 0);
 
     if ((corpus == NULL) || (absent == NULL) || (rows == NULL))
     {
-        (void)fprintf(stderr, "  could not take %llu bytes\n", (unsigned long long)(CORPUS_BYTES + absent_bytes));
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not take ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)(CORPUS_BYTES + absent_bytes), 1u);
+            mmgr_line_put(&engine_note.line, " bytes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         platform_cell_released(corpus, platform_place_g_program_owner);
         platform_cell_released(absent, platform_place_g_program_owner);
         platform_cell_released(rows, platform_place_g_program_owner);
         return 2;
     }
 
-    printf("  Which arm to run, and what the two thresholds should be, at N=%llu over %llu\n",
-           (unsigned long long)CORPUS_BYTES, (unsigned long long)NEEDLES_PER_ROW);
-    printf("  needles a row, retaining the smallest of %llu trials.\n", (unsigned long long)TIMED_TRIALS);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  Which arm to run, and what the two thresholds should be, at N=");
+        mmgr_line_decimal(output_line, (unsigned long long)CORPUS_BYTES, 1u);
+        mmgr_line_put(output_line, " over ");
+        mmgr_line_decimal(output_line, (unsigned long long)NEEDLES_PER_ROW, 1u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  needles a row, retaining the smallest of ");
+        mmgr_line_decimal(output_line, (unsigned long long)TIMED_TRIALS, 1u);
+        mmgr_line_put(output_line, " trials.");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     const size_t count = measure_rows(rows, corpus, absent);
 
@@ -470,9 +758,25 @@ int program_main(int argc, char **argv)
     recommend_constants(rows, count);
     recommend_per_corpus(rows, count);
 
-    printf("\n  Cycles given up is what a dispatcher exists to minimize. Counting rows treats a\n");
-    printf("  row where the arms differ by one percent the same as one where they differ\n");
-    printf("  threefold, and the two scores disagree here for exactly that reason.\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "\n  Cycles given up is what a dispatcher exists to minimize. Counting rows treats a");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  row where the arms differ by one percent the same as one where they differ");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  threefold, and the two scores disagree here for exactly that reason.");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     platform_cell_released(corpus, platform_place_g_program_owner);
     platform_cell_released(absent, platform_place_g_program_owner);

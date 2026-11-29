@@ -9,6 +9,7 @@
 #include "view.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
+#include "embed_types.h"
 
 #include "../../../../includes/regexp/regexp.h"
 #include "../code/symbols.h"
@@ -4584,7 +4585,7 @@ EMBED_INLINE int view_unit_small(const ViewCtx *args)
 {
     const unsigned int unit = args->unit;
     // Explicit cast reads the byte as its code point
-    return (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)(unit)})) ||
+    return (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(unit)})) ||
            ((unit >= 0xe0u) && (unit <= 0xfeu) && (unit != 0xf7u)) ||
            ((unit >= 0x3b1u) && (unit <= 0x3c9u) && (unit != 0x3c2u)) || ((unit >= 0x430u) && (unit <= 0x44fu));
 }
@@ -4594,7 +4595,7 @@ EMBED_INLINE int view_unit_capital(const ViewCtx *args)
 {
     const unsigned int unit = args->unit;
     // Explicit cast reads the byte as its code point
-    return (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)(unit)})) ||
+    return (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(unit)})) ||
            ((unit >= 0xc0u) && (unit <= 0xdeu) && (unit != 0xd7u)) || ((unit >= 0x391u) && (unit <= 0x3a9u)) ||
            ((unit >= 0x410u) && (unit <= 0x42fu));
 }
@@ -4652,7 +4653,7 @@ EMBED_INLINE int view_unit_character(const ViewCtx *args)
 {
     // Explicit cast reads the byte as its code point
     return EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = args->unit) &&
-           !(((args->unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(args->unit)}));
+           !(((args->unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(args->unit)}));
 }
 
 EMBED_INLINE int view_unit_word_on(const ViewCtx *args)

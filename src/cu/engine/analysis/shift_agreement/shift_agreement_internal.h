@@ -10,8 +10,6 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "../../runtime/device_pool/device_pool.h"
 
-#include <stdlib.h>
-
 #define SHIFT_AGREEMENT_BLOCK 256u
 
 static_assert(sizeof(unsigned int) == 4u, "shift_agreement: unsigned int must be 32 bits, a residue");

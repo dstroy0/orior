@@ -4,12 +4,13 @@
 // gave before, or absent. The module also puts a fixed register's placeholder into a form's text where the text holds
 // the register's numeric name.
 #include "fixed.h"
-#include "../../../platform/platform.h"
 #include "../../../parsers/line_read.h"
+#include "../../../platform/platform.h"
 #include "../../krf/krf.h"
 #include "../../ksc/ksc.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"
 
@@ -264,7 +265,7 @@ static int fixed_numeric(const char *text)
 static int fixed_word_character(char ch)
 {
     // Explicit cast reads the byte as its code point
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (uint8_t)ch) || (ch == '_');
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)ch) || (ch == '_');
 }
 
 int krs_fixed_placed(char *text, size_t room)

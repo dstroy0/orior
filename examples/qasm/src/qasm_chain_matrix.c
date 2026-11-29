@@ -256,7 +256,7 @@ long qasm_chain_alloc(QasmChain *chain, const QasmField *field, unsigned int sit
         return QASM_ERROR;
     }
     const int ok = (chain != NULL) && (field != NULL) && (field->element_bytes <= sizeof(QasmElement)) &&
-                   (sites >= 1u) && (sites <= (UINT_MAX / 2u));
+                   (sites >= 1u) && (sites <= (0xFFFFFFFFu / 2u));
     if (QASM_CHECK(ok, chain, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;

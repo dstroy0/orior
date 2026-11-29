@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // record_boundary_test_codes.cu: counts, primes, determinants and codes
-#include "record_boundary_test_internal.h"
+#include "../../../../../../../includes/arith/arith.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "record_boundary_test_internal.h"
 
 // Haar measure counted: a tower of 4 samples and one level, whose range each way is 3 bits. Every input quantum at
 // level w + 3 runs through the map and the output's quantum at level w is tallied. The map's low w bits read only the
@@ -228,7 +229,7 @@ static int boundary_unimodular(const long long (*matrix)[BOUNDARY_TEST_SAMPLES],
         {
             norm += (double)matrix[row][column] * (double)matrix[row][column];
         }
-        hadamard += 0.5 * log2(norm);
+        hadamard += 0.5 * arith_log2(norm);
     }
     const double scale_bits = (double)(BOUNDARY_TEST_RANGE * n);
     const double needed = ((hadamard > scale_bits) ? hadamard : scale_bits) + 2.0;
@@ -246,7 +247,7 @@ static int boundary_unimodular(const long long (*matrix)[BOUNDARY_TEST_SAMPLES],
         plus += (determinant == scale) ? 1u : 0u;
         minus += (determinant == ((prime - scale) % prime)) ? 1u : 0u;
         primes += 1u;
-        product_bits += log2((double)prime);
+        product_bits += arith_log2((double)prime);
     }
     *sign = (plus == primes) ? 1 : ((minus == primes) ? -1 : 0);
     return *sign != 0;

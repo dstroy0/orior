@@ -31,19 +31,17 @@
 //   4. the device's sums of each run equal the host's;
 //   5. the records are written out.
 
+#include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "record_stages.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 // a doubled root: its paper, and its verdicts from verdict[first] on, `count` of them, each 1 for IDENTICAL and 0 for
 // SPLIT
@@ -113,8 +111,10 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
         {
             return 0;
         }
-        shares[at][0] = strtoull(fields.field[1], NULL, 10);
-        shares[at][1] = strtoull(fields.field[2], NULL, 10);
+        shares[at][0] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[1],
+                                                       .end = NULL, .base = 10);
+        shares[at][1] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[2],
+                                                       .end = NULL, .base = 10);
     }
     unsigned long long at = 2ull;
     while (at < input->lines.count)
@@ -129,7 +129,8 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
         language->name = fields.field[1];
         language->table = fields.field[2];
         language->first = input->roots;
-        const unsigned long long count = strtoull(fields.field[3], NULL, 10);
+        const unsigned long long count = (unsigned long long)EMBED_CALL(
+            cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[3], .end = NULL, .base = 10);
         at += 1ull;
         for (unsigned long long one = 0ull; one < count; one += 1ull, at += 1ull)
         {
@@ -227,14 +228,28 @@ int program_main(int count, char **arguments)
     sim_open(&job, job_capacity);
     if (count != 3)
     {
-        fprintf(stderr, "  usage: reduplication_glottalization <input> <output>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  usage: reduplication_glottalization <input> <output>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     unsigned long long shares[2][2] = {{0ull, 0ull}, {0ull, 0ull}};
     DoubledInput input;
     if (!doubled_read(arguments[1], shares, &input) || (input.languages == 0ull))
     {
-        fprintf(stderr, "  reduplication_glottalization: %s is not an input this program reads\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  reduplication_glottalization: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " is not an input this program reads");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     DoubledLanguage *const languages = input.language;
@@ -372,18 +387,40 @@ int program_main(int count, char **arguments)
         languages[at].share = stage_decimal_of(stage_row(&digits, at)[0], stage_row(&digits, at)[1]);
     }
 
-    FILE *out = ok ? fopen(arguments[2], "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
     if (out != NULL)
     {
-        fprintf(out, "identical %llu/%llu split %llu/%llu\n", shares[0][0], shares[0][1], shares[1][0], shares[1][1]);
+        {
+            mmgr_line_put(platform_file_line(out), "identical ");
+            mmgr_line_decimal(platform_file_line(out), shares[0][0], 1u);
+            mmgr_line_put(platform_file_line(out), "/");
+            mmgr_line_decimal(platform_file_line(out), shares[0][1], 1u);
+            mmgr_line_put(platform_file_line(out), " split ");
+            mmgr_line_decimal(platform_file_line(out), shares[1][0], 1u);
+            mmgr_line_put(platform_file_line(out), "/");
+            mmgr_line_decimal(platform_file_line(out), shares[1][1], 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         for (unsigned long long at = 0ull; at < language_count; at += 1ull)
         {
             const DoubledLanguage &language = languages[at];
-            fprintf(out, "language %s table %s identical %s split %s papers %s reading %s\n", language.name,
-                    language.table, stage_text_of(language.identical).bytes, stage_text_of(language.split).bytes,
-                    stage_text_of(language.papers).bytes, language.reading);
+            {
+                mmgr_line_put(platform_file_line(out), "language ");
+                mmgr_line_put(platform_file_line(out), language.name);
+                mmgr_line_put(platform_file_line(out), " table ");
+                mmgr_line_put(platform_file_line(out), language.table);
+                mmgr_line_put(platform_file_line(out), " identical ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.identical).bytes);
+                mmgr_line_put(platform_file_line(out), " split ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.split).bytes);
+                mmgr_line_put(platform_file_line(out), " papers ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.papers).bytes);
+                mmgr_line_put(platform_file_line(out), " reading ");
+                mmgr_line_put(platform_file_line(out), language.reading);
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
-        fclose(out);
+        platform_file_close(out);
     }
     sim_check(&job, out != NULL, "the records are written out");
 

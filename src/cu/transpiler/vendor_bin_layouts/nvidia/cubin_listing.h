@@ -5,7 +5,7 @@
 #ifndef CUBIN_LISTING_H
 #define CUBIN_LISTING_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // The listing of each kernel, cut out of one listing, all in one block of text. That of kernel `n` is `size[n]` bytes
 // from `start[n]`, and `found[n]` is 1 where its code section is in the listing

@@ -8,6 +8,7 @@
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "lsp.h"
 
 // the max bytes of a text that the call escapes at once as it writes it, and the capacity that they take escaped
@@ -235,7 +236,8 @@ static int wire_head_read(const LspWireCtx *args)
         }
         if ((used == 0ULL) && !has_length)
         {
-            mmgr_line_put(args->err_msg, "the server sent a message whose head names no Content-Length, and it is refused");
+            mmgr_line_put(args->err_msg,
+                          "the server sent a message whose head names no Content-Length, and it is refused");
             return -1;
         }
         if (used == 0ULL)
@@ -268,7 +270,7 @@ static int wire_head_read(const LspWireCtx *args)
             {
                 const unsigned long long digit = (unsigned long long)(line[at] - '0');
                 // Explicit cast reads the byte as its code point
-                has_length = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)line[at]}) &&
+                has_length = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)line[at]}) &&
                              (*length <= (~0ULL - digit) / 10ULL);
                 *length = has_length ? (*length * 10ULL) + digit : *length;
                 at += 1ULL;
@@ -487,7 +489,7 @@ void cli_lsp_uri_get(const CliLspCapacityPathCfg *args)
 EMBED_INLINE unsigned int wire_hex(const LspWireCtx *args)
 {
     // Explicit cast reads the byte as its code point
-    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->character}))
+    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character}))
     {
         return (unsigned int)(args->character - '0');
     }

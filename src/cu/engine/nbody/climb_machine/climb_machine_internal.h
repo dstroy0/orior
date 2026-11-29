@@ -10,8 +10,6 @@
 #include "climb_machine.h"
 #include "spiral_table.h"
 
-#include <stdlib.h>
-
 #define CLIMB_MACHINE_BLOCK 256u
 
 #define CLIMB_MACHINE_BUNDLE 32u

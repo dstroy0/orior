@@ -7,6 +7,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "checkers_internal.h"
+#include "embed_types.h"
 
 // the max bytes of a finding's fixes
 #define CLI_CHECK_FIXES (1u << 16u)
@@ -205,7 +206,7 @@ EMBED_INLINE unsigned long long cli_span_is_whole_word(const CheckersReadCtx *ar
     for (unsigned long long at = 0ULL; at < one->length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digits[at]})))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digits[at]})))
         {
             return args->otherwise;
         }

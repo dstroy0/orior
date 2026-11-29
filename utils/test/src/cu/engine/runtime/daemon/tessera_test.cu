@@ -7,13 +7,12 @@
 // of a ledger on the device, arranged with arrays of one to make it grow. Every answer must be the host's field for
 // field, and the ledger each is left with the host's job for job, recorded peak for recorded peak and deadline for
 // deadline. The test is one job on the device's tessera daemon, submitted before its first device work.
+#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_device.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_ledger.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "sim.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 // the max the test puts on the device at once: a round's calls and answers, and the ledger's arrays
 #define DEVICE_TEST_DECLARED (64ull << 20u)

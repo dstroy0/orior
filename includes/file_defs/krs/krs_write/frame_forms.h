@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// frame_forms.h: the frame forms of a part's ruleset, each written as the schema's form through a table of names (The frame
-// Open 6.4)
+// frame_forms.h: the frame forms of a part's ruleset, each written as the schema's form through a table of names (The
+// frame Open 6.4)
 #ifndef KRS_FRAME_FORMS_H
 #define KRS_FRAME_FORMS_H
 
 #include "../../qry/writer/qry_member.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the longest relation name and the longest placed text a frame form carries
 #define KRS_FRAME_RELATION 64u

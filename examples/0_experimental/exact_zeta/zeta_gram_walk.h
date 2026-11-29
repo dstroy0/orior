@@ -10,6 +10,7 @@
 #ifndef ZETA_GRAM_WALK_H
 #define ZETA_GRAM_WALK_H
 
+#include "embed_types.h"
 #include "zeta_exact.h"
 
 /** @brief The table of the smallest Gram points, g_0 to g_15, in t, from the article on the theta function. */
@@ -21,10 +22,10 @@ extern const char *const ZETA_GRAM_PUBLISHED[16];
 /** @brief What the search knows of one point. */
 typedef struct
 {
-    DecimalPair t; /**< The point. */
-    char *key;     /**< Its canonical text [OWNS]. */
-    int has_index; /**< Nonzero where the point has its Gram index. */
-    int64_t index; /**< The Gram index. */
+    DecimalPair t;   /**< The point. */
+    char *key;       /**< Its canonical text [OWNS]. */
+    int has_index;   /**< Nonzero where the point has its Gram index. */
+    embed_i64 index; /**< The Gram index. */
 } GramPoint;
 
 /**
@@ -36,7 +37,7 @@ typedef struct
  * @param[out] one    The first route [BORROWS].
  * @param[out] two    The second route [BORROWS].
  */
-typedef void (*GramPhase)(const DecimalPair *point, int32_t places, int64_t n_sum, OriorExactInteger *one,
+typedef void (*GramPhase)(const DecimalPair *point, embed_i32 places, embed_i64 n_sum, OriorExactInteger *one,
                           OriorExactInteger *two);
 
 /** @brief The Gram index decided at each point, and the cost of each decision. */
@@ -50,9 +51,9 @@ typedef struct
     size_t capacity;     /**< How many the array holds. */
     size_t *buckets;     /**< The hash table, each an index + 1, or 0 for an empty bucket [OWNS]. */
     size_t bucket_count; /**< How many buckets, a power of two. */
-    uint64_t asked;      /**< How many theta values the search asked for. */
-    int32_t deepest;     /**< The most places at a decided point. */
-    int64_t widest;      /**< The largest cut N at a decided point. */
+    embed_u64 asked;     /**< How many theta values the search asked for. */
+    embed_i32 deepest;   /**< The most places at a decided point. */
+    embed_i64 widest;    /**< The largest cut N at a decided point. */
 } GramSearch;
 
 /** @brief A bracket of one Gram point: [low, high] and the index n. */
@@ -60,7 +61,7 @@ typedef struct
 {
     DecimalPair low;  /**< The lower end. */
     DecimalPair high; /**< The upper end. */
-    int64_t index;    /**< The index n. */
+    embed_i64 index;  /**< The index n. */
 } GramBracket;
 
 /**

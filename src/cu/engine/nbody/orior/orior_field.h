@@ -4,6 +4,7 @@
 #ifndef ORIOR_FIELD_H
 #define ORIOR_FIELD_H
 
+#include "embed_types.h"
 #include "orior_core.h"
 
 #ifdef __cplusplus
@@ -163,23 +164,23 @@ extern "C"
      */
     typedef struct
     {
-        OriorSameAt same_in_field;       /**< Equality between two positions OF THE FIELD. Never null. */
-        const void *field;               /**< Passed to the oracle untouched, never dereferenced here
-                                          *   [BORROWS]. May be null ONLY where the oracle does not
-                                          *   dereference it either: an oracle that reaches its data
-                                          *   some other way. A null to an oracle that reads it faults
-                                          *   inside the oracle, and the engine cannot see that. */
-        size_t length;                   /**< Positions to project. Non-zero. */
-        uint8_t *ranks;                  /**< One rarity rank per position, written whole [BORROWS]. */
-        uint32_t *class_of_position;     /**< Which class each position fell in, one entry per position,
-                                          *   written during the call [BORROWS]. */
-        uint32_t *members_in_class;      /**< How many positions each class contains, indexed by the class,
-                                          *   written during the call [BORROWS]. */
-        uint32_t *rarity_place_of_class; /**< Where each class sits in the rarity order, indexed by the
-                                          *   class, written during the call [BORROWS]. */
-        size_t classes_length;           /**< Entries each of the three above contains. Must reach
-                                          *   `length`, since every position can be its own class. */
-        size_t *distinct;                /**< Where the call writes the class count, or NULL [BORROWS]. */
+        OriorSameAt same_in_field;        /**< Equality between two positions OF THE FIELD. Never null. */
+        const void *field;                /**< Passed to the oracle untouched, never dereferenced here
+                                           *   [BORROWS]. May be null ONLY where the oracle does not
+                                           *   dereference it either: an oracle that reaches its data
+                                           *   some other way. A null to an oracle that reads it faults
+                                           *   inside the oracle, and the engine cannot see that. */
+        size_t length;                    /**< Positions to project. Non-zero. */
+        embed_u8 *ranks;                  /**< One rarity rank per position, written whole [BORROWS]. */
+        embed_u32 *class_of_position;     /**< Which class each position fell in, one entry per position,
+                                           *   written during the call [BORROWS]. */
+        embed_u32 *members_in_class;      /**< How many positions each class contains, indexed by the class,
+                                           *   written during the call [BORROWS]. */
+        embed_u32 *rarity_place_of_class; /**< Where each class sits in the rarity order, indexed by the
+                                           *   class, written during the call [BORROWS]. */
+        size_t classes_length;            /**< Entries each of the three above contains. Must reach
+                                           *   `length`, since every position can be its own class. */
+        size_t *distinct;                 /**< Where the call writes the class count, or NULL [BORROWS]. */
     } OriorFieldProjection;
 
     int orior_field_project(const OriorFieldProjection *args);
@@ -207,28 +208,28 @@ extern "C"
      */
     typedef struct
     {
-        OriorSameAt same_in_field;       /**< Equality between two positions of the JOINT field. Never
-                                          *   null. Queried about joint positions, never about a corpus
-                                          *   position paired with a needle position. */
-        const void *field;               /**< Passed to the oracle untouched, never dereferenced here
-                                          *   [BORROWS]. May be null ONLY where the oracle reaches its
-                                          *   data some other way. */
-        size_t corpus_length;            /**< Corpus positions, at joint `0` onward. Non-zero. */
-        size_t needle_length;            /**< Needle positions, at joint `corpus_length` onward.
-                                          *   Non-zero, and no longer than `corpus_length`. */
-        uint8_t *corpus_ranks;           /**< `corpus_length` ranks for the corpus side [BORROWS]. */
-        uint8_t *needle_ranks;           /**< `needle_length` ranks for the needle side [BORROWS]. */
-        uint32_t *class_of_position;     /**< Which class each joint position fell in, one entry per
-                                          *   joint position, written during the call [BORROWS]. */
-        uint32_t *members_in_class;      /**< How many joint positions each class contains, indexed by the
-                                          *   class, written during the call [BORROWS]. */
-        uint32_t *rarity_place_of_class; /**< Where each class sits in the one rarity order, indexed by
-                                          *   the class, written during the call [BORROWS]. */
-        size_t classes_length;           /**< Entries each of the three above contains. Must reach
-                                          *   `corpus_length + needle_length`, since every joint
-                                          *   position can be its own class. */
-        size_t *distinct;                /**< Where the call writes the class count over the JOINT
-                                          *   field, or NULL [BORROWS]. */
+        OriorSameAt same_in_field;        /**< Equality between two positions of the JOINT field. Never
+                                           *   null. Queried about joint positions, never about a corpus
+                                           *   position paired with a needle position. */
+        const void *field;                /**< Passed to the oracle untouched, never dereferenced here
+                                           *   [BORROWS]. May be null ONLY where the oracle reaches its
+                                           *   data some other way. */
+        size_t corpus_length;             /**< Corpus positions, at joint `0` onward. Non-zero. */
+        size_t needle_length;             /**< Needle positions, at joint `corpus_length` onward.
+                                           *   Non-zero, and no longer than `corpus_length`. */
+        embed_u8 *corpus_ranks;           /**< `corpus_length` ranks for the corpus side [BORROWS]. */
+        embed_u8 *needle_ranks;           /**< `needle_length` ranks for the needle side [BORROWS]. */
+        embed_u32 *class_of_position;     /**< Which class each joint position fell in, one entry per
+                                           *   joint position, written during the call [BORROWS]. */
+        embed_u32 *members_in_class;      /**< How many joint positions each class contains, indexed by the
+                                           *   class, written during the call [BORROWS]. */
+        embed_u32 *rarity_place_of_class; /**< Where each class sits in the one rarity order, indexed by
+                                           *   the class, written during the call [BORROWS]. */
+        size_t classes_length;            /**< Entries each of the three above contains. Must reach
+                                           *   `corpus_length + needle_length`, since every joint
+                                           *   position can be its own class. */
+        size_t *distinct;                 /**< Where the call writes the class count over the JOINT
+                                           *   field, or NULL [BORROWS]. */
     } OriorFieldPairProjection;
 
     /**

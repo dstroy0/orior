@@ -12,10 +12,10 @@
 // Lane l is at x = nu + l / 2^b, X = nu 2^b + l, and z = 1 - 2p = Zt / 2^b with Zt = 2^b - 2l. C_n(z) is
 // sum over j of g_(n,j) z^j, each g a mantissa at the exponent -E, read by Horner's rule as the integer
 // H_n = sum over j of g_(n,j) Zt^j 2^(b (J_n - 1 - j)) at the exponent -(E + b (J_n - 1)). The record contains each
-// g_(n,j) 2^(b (J_n - 1 - j)), the mantissa positioned b (J_n - 1 - j) bits up with zeros below, and each step of Horner's
-// rule is then one product by Zt and one sum. With the sign s = (-1)^(nu - 1),
-// the curve n's part of R x^(1/2) is s C_n(z) x^(-n) = s H_n 2^(b n) / X^n, and over the common denominator X^K every
-// curve is the integer T_n = s H_n 2^(b n) X^(K - n), each at its own exponent, each stored as an output.
+// g_(n,j) 2^(b (J_n - 1 - j)), the mantissa positioned b (J_n - 1 - j) bits up with zeros below, and each step of
+// Horner's rule is then one product by Zt and one sum. With the sign s = (-1)^(nu - 1), the curve n's part of R x^(1/2)
+// is s C_n(z) x^(-n) = s H_n 2^(b n) / X^n, and over the common denominator X^K every curve is the integer T_n = s H_n
+// 2^(b n) X^(K - n), each at its own exponent, each stored as an output.
 //
 // The logarithm: ln(x / m) = ln(nu / m) + A for every m, with A = ln(X / (nu 2^b)) = 2 artanh(l / D) and
 // D = X + nu 2^b: one series a lane serves every term of the main sum, and ln(nu / m) is the cell's constant. With
@@ -35,17 +35,16 @@
 // "host 1" where the host's records over the first `checked` lanes equal the device's word for word, else "host 0",
 // and the line "steps P compiled C".
 
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
+#include "../../src/cu/engine/engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../includes/platform/platform_device.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 // The program: its steps, `count` of them, and its fields' bits and offsets, `field_count` of them. The first build
 // takes no cell and counts them. The second fills the cells of the persistent tier at those counts. `full` is 1 where
@@ -148,8 +147,8 @@ static unsigned int lobes_step(LobesProgram *program, EngineRecordOperation oper
 
 static unsigned int lobes_constant(LobesProgram *program, unsigned long long value)
 {
-    return lobes_step(program, ENGINE_RECORD_CONSTANT, (unsigned int)(value & 0xFFFFFFFFull), (unsigned int)(value >> 32u),
-                      0u);
+    return lobes_step(program, ENGINE_RECORD_CONSTANT, (unsigned int)(value & 0xFFFFFFFFull),
+                      (unsigned int)(value >> 32u), 0u);
 }
 
 // a field of the shared record, `bits` wide and signed, positioned at the record's next bit. The step that reads it is
@@ -244,7 +243,8 @@ static void lobes_build(LobesStage *stage, unsigned int b, long long big_e, cons
     const unsigned int lane = lobes_lane(program, b);
     const unsigned int big_x = lobes_step(program, ENGINE_RECORD_SUM, lane, lobes_read(program, floor_field), 0u);
     const unsigned int doubled = lobes_step(program, ENGINE_RECORD_SUM, lane, lane, 0u);
-    const unsigned int zt = lobes_step(program, ENGINE_RECORD_DIFFERENCE, lobes_constant(program, 1ull << b), doubled, 0u);
+    const unsigned int zt =
+        lobes_step(program, ENGINE_RECORD_DIFFERENCE, lobes_constant(program, 1ull << b), doubled, 0u);
     const LobesReal z = {zt, -(long long)b};
     const unsigned int top = curves - 1u;
     // the powers of X, a cell of the temporary tier that the call gives back
@@ -300,7 +300,8 @@ static void lobes_log_build(LobesStage *stage, unsigned int b, unsigned int nu_b
     const unsigned int big_d = lobes_step(program, ENGINE_RECORD_SUM, big_x, lobes_read(program, floor_field), 0u);
     const unsigned int u = lobes_step(program, ENGINE_RECORD_PRODUCT, lane, lane, 0u);
     const unsigned int v = lobes_step(program, ENGINE_RECORD_PRODUCT, big_d, big_d, 0u);
-    // Horner's rule from c_(L-1) down: the step that adds c_(k-1) turns the sum by l^2 and positions c_(k-1) at D^(2(L - k))
+    // Horner's rule from c_(L-1) down: the step that adds c_(k-1) turns the sum by l^2 and positions c_(k-1) at D^(2(L
+    // - k))
     unsigned int acc = lobes_read(program, c + terms - 1u);
     unsigned int v_power = v;
     for (unsigned int k = terms - 1u; k > 0u; k -= 1u)
@@ -325,21 +326,22 @@ static void lobes_log_build(LobesStage *stage, unsigned int b, unsigned int nu_b
     lobes_output(stage, "gap", -1, lobes_step(program, ENGINE_RECORD_DIFFERENCE, v, u, 0u), 0);
 }
 
-static int lobes_word(FILE *in, long long *value)
+static int lobes_word(PlatformFile *in, long long *value)
 {
-    return fread(value, sizeof(long long), 1u, in) == 1u;
+    return platform_file_read_items(value, sizeof(long long), 1u, in) == 1u;
 }
 
 // a mantissa of the input: its magnitude's limbs, its sign, and the signed width that represents it
-static int lobes_mantissa(FILE *in, LobesMantissa *mantissa)
+static int lobes_mantissa(PlatformFile *in, LobesMantissa *mantissa)
 {
     long long limbs = 0;
     int read = lobes_word(in, &limbs) && (limbs >= 0) && (limbs < (1 << 20));
     // the magnitude, a cell of the persistent tier at the count the input gives: the program reads it once and keeps it
     mantissa->limbs = read ? (unsigned int)limbs : 0u;
     mantissa->magnitude = (unsigned int *)lobes_cleared(mantissa->limbs, sizeof(unsigned int), 0);
-    read = read && (mantissa->magnitude != NULL) &&
-           (fread(mantissa->magnitude, sizeof(unsigned int), mantissa->limbs, in) == mantissa->limbs);
+    read =
+        read && (mantissa->magnitude != NULL) &&
+        (platform_file_read_items(mantissa->magnitude, sizeof(unsigned int), mantissa->limbs, in) == mantissa->limbs);
     read = read && lobes_word(in, &mantissa->sign);
     unsigned int width = read ? (32u * mantissa->limbs) : 0u;
     while ((width > 0u) && (((mantissa->magnitude[(width - 1u) / 32u] >> ((width - 1u) % 32u)) & 1u) == 0u))
@@ -435,11 +437,26 @@ static int lobes_position(SimResults *job, LobesStage *stage, EngineError *error
         const EngineRecordStep *const last = first + program->count;
         const EngineRecordStep *const at = (const EngineRecordStep *)error->evacaddr;
         const long long step = ((at >= first) && (at < last)) ? (long long)(at - first) : -1;
-        fprintf(
-            stderr,
-            "  exact_zeta_lobes: the %s imprint errors, site %u, at step %lld of %u, operation %d left %u right %u\n",
-            stage->name, error->site, step, program->count, (step >= 0) ? (int)at->operation : -1,
-            (step >= 0) ? at->left : 0u, (step >= 0) ? at->right : 0u);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  exact_zeta_lobes: the ");
+            mmgr_line_put(&engine_note.line, stage->name);
+            mmgr_line_put(&engine_note.line, " imprint errors, site ");
+            mmgr_line_decimal(&engine_note.line, error->site, 1u);
+            mmgr_line_put(&engine_note.line, ", at step ");
+            mmgr_line_decimal_signed(&engine_note.line, step);
+            mmgr_line_put(&engine_note.line, " of ");
+            mmgr_line_decimal(&engine_note.line, program->count, 1u);
+            mmgr_line_put(&engine_note.line, ", operation ");
+            mmgr_line_decimal_signed(&engine_note.line, (step >= 0) ? (int)at->operation : -1);
+            mmgr_line_put(&engine_note.line, " left ");
+            mmgr_line_decimal(&engine_note.line, (step >= 0) ? at->left : 0u, 1u);
+            mmgr_line_put(&engine_note.line, " right ");
+            mmgr_line_decimal(&engine_note.line, (step >= 0) ? at->right : 0u, 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
     }
     lobes_check(job, ok, "keymath imprints the ", stage->name, " program");
     unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {(program->shared_bits + 31u) / 32u, 0u, 0u};
@@ -448,13 +465,25 @@ static int lobes_position(SimResults *job, LobesStage *stage, EngineError *error
     const int positioned = ok && (key_schedule_record_layout(&position) != KEY_SCHEDULE_ERROR);
     if (ok && !positioned)
     {
-        const char *const end = (error->evacaddr == (const void *)&stage->key)       ? "the register file"
+        const char *const end = (error->evacaddr == (const void *)&stage->key)         ? "the register file"
                                 : (error->evacaddr == (const void *)stage->key.output) ? "the outputs"
-                                                                                        : "a step";
-        const long long step = (end[0] == 'a') ? (long long)((const EngineRecordTerm *)error->evacaddr - stage->key.term)
-                                               : -1;
-        fprintf(stderr, "  exact_zeta_lobes: the %s layout ends at %s, step %lld of %u\n", stage->name, end, step,
-                program->count);
+                                                                                       : "a step";
+        const long long step =
+            (end[0] == 'a') ? (long long)((const EngineRecordTerm *)error->evacaddr - stage->key.term) : -1;
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  exact_zeta_lobes: the ");
+            mmgr_line_put(&engine_note.line, stage->name);
+            mmgr_line_put(&engine_note.line, " layout ends at ");
+            mmgr_line_put(&engine_note.line, end);
+            mmgr_line_put(&engine_note.line, ", step ");
+            mmgr_line_decimal_signed(&engine_note.line, step);
+            mmgr_line_put(&engine_note.line, " of ");
+            mmgr_line_decimal(&engine_note.line, program->count, 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
     }
     ok = positioned;
     lobes_check(job, ok, "the scheduler positions the ", stage->name, " program out");
@@ -485,8 +514,8 @@ static int lobes_sweep(SimResults *job, LobesStage *stage, unsigned long long la
          (platform_device_room_taken(lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_out)) &&
          (platform_device_crossed_into(device_shared, stage->shared, stage->shared_count * sizeof(unsigned int)));
-    const CycleRecordRunRequest run = {stage->record, {device_shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes,
-                                       device_out, error};
+    const CycleRecordRunRequest run = {
+        stage->record, {device_shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes, device_out, error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
     lobes_check(job, ok, "every lane of the cell runs the ", name, " program on the device");
     // the records and the host's records, cells of the temporary tier, each 0 before it fills
@@ -507,31 +536,62 @@ static int lobes_sweep(SimResults *job, LobesStage *stage, unsigned long long la
     return ok;
 }
 
-static void lobes_write(FILE *out, const LobesStage *stage, unsigned long long lanes)
+static void lobes_write(PlatformFile *out, const LobesStage *stage, unsigned long long lanes)
 {
     const unsigned int out_limbs = stage->layout.out_limbs;
-    fprintf(out, "stage %s out_limbs %u\n", stage->name, out_limbs);
+    {
+        mmgr_line_put(platform_file_line(out), "stage ");
+        mmgr_line_put(platform_file_line(out), stage->name);
+        mmgr_line_put(platform_file_line(out), " out_limbs ");
+        mmgr_line_decimal(platform_file_line(out), out_limbs, 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
     for (unsigned int at = 0u; at < stage->output_count; at += 1u)
     {
         const DeviceRecordStep *const step = &stage->layout.step_table[stage->outputs[at]];
         const LobesName *const name = &stage->names[at];
-        fprintf(out, "output %s", name->name);
+        {
+            mmgr_line_put(platform_file_line(out), "output ");
+            mmgr_line_put(platform_file_line(out), name->name);
+        }
         if (name->index >= 0)
         {
-            fprintf(out, "%lld", name->index);
+            mmgr_line_decimal_signed(platform_file_line(out), name->index);
         }
-        fprintf(out, " %u %u %lld\n", step->out_offset, step->out_bits, name->exponent);
+        {
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), step->out_offset, 1u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), step->out_bits, 1u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal_signed(platform_file_line(out), name->exponent);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
     }
     for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
     {
         for (unsigned int limb = 0u; limb < out_limbs; limb += 1u)
         {
-            fprintf(out, (limb == 0u) ? "%x" : " %x", stage->records[(size_t)(lane * out_limbs + limb)]);
+            if (limb != 0u)
+            {
+                mmgr_line_ch(platform_file_line(out), ' ');
+            }
+            mmgr_line_hex(platform_file_line(out), stage->records[(size_t)(lane * out_limbs + limb)], 1u);
         }
-        fprintf(out, "\n");
+        {
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
     }
-    fprintf(out, "host %d\nsteps %u compiled %d\n", stage->same, stage->layout.steps,
-            (stage->record != NULL) ? cycle_record_compiled(stage->record) : 0);
+    {
+        mmgr_line_put(platform_file_line(out), "host ");
+        mmgr_line_decimal_signed(platform_file_line(out), stage->same);
+        mmgr_line_put(platform_file_line(out), "\nsteps ");
+        mmgr_line_decimal(platform_file_line(out), stage->layout.steps, 1u);
+        mmgr_line_put(platform_file_line(out), " compiled ");
+        mmgr_line_decimal_signed(platform_file_line(out),
+                                 (stage->record != NULL) ? cycle_record_compiled(stage->record) : 0);
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
 }
 
 static void lobes_release(LobesStage *stage)
@@ -558,10 +618,16 @@ int program_main(int count, char **arguments)
     sim_open(&job, job_capacity);
     if (count != 3)
     {
-        fprintf(stderr, "  usage: exact_zeta_lobes <input> <output>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  usage: exact_zeta_lobes <input> <output>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    FILE *in = fopen(arguments[1], "rb");
+    PlatformFile *in = platform_file_open(arguments[1], "rb");
     long long header[7] = {0, 0, 0, 0, 0, 0, 0};
     int read = (in != NULL);
     for (unsigned int at = 0u; read && (at < 7u); at += 1u)
@@ -603,11 +669,19 @@ int program_main(int count, char **arguments)
     }
     if (in != NULL)
     {
-        fclose(in);
+        platform_file_close(in);
     }
     if (!read)
     {
-        fprintf(stderr, "  exact_zeta_lobes: %s is not an input this program reads\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  exact_zeta_lobes: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " is not an input this program reads");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -683,12 +757,12 @@ int program_main(int count, char **arguments)
     ok = ok && lobes_sweep(&job, &curve_stage, lanes, checked, &error);
     ok = ok && lobes_sweep(&job, &log_stage, lanes, checked, &error);
 
-    FILE *out = ok ? fopen(arguments[2], "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
     if (out != NULL)
     {
         lobes_write(out, &curve_stage, lanes);
         lobes_write(out, &log_stage, lanes);
-        fclose(out);
+        platform_file_close(out);
     }
     sim_check(&job, out != NULL, "the records are written out");
 

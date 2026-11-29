@@ -1,76 +1,77 @@
 
 // exact_integer_limbs.c: limb arithmetic, products, Karatsuba and the Fermat ring
+#include "embed_types.h"
 #include "exact_integer_internal.h"
 
-uint32_t limbs_add(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t count)
+embed_u32 limbs_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count)
 {
-    uint64_t carry = 0u;
+    embed_u64 carry = 0u;
     for (size_t at = 0u; at < count; at++)
     {
-        const uint64_t total = (uint64_t)left[at] + (uint64_t)right[at] + carry;
-        result[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = (embed_u64)left[at] + (embed_u64)right[at] + carry;
+        result[at] = (embed_u32)(total & LIMB_MASK);
         carry = total >> LIMB_BITS;
     }
     // the carry out of the top limb is 0 or 1
-    return (uint32_t)carry;
+    return (embed_u32)carry;
 }
 
-uint32_t limbs_subtract(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t count)
+embed_u32 limbs_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count)
 {
-    uint64_t borrow = 0u;
+    embed_u64 borrow = 0u;
     for (size_t at = 0u; at < count; at++)
     {
-        const uint64_t total = LIMB_BASE + (uint64_t)left[at] - (uint64_t)right[at] - borrow;
-        result[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = LIMB_BASE + (embed_u64)left[at] - (embed_u64)right[at] - borrow;
+        result[at] = (embed_u32)(total & LIMB_MASK);
         borrow = (total < LIMB_BASE) ? 1u : 0u;
     }
     // the borrow out of the top limb is 0 or 1
-    return (uint32_t)borrow;
+    return (embed_u32)borrow;
 }
 
 // value += added, the carry run up through the rest of value; returns the carry out of value's top
-uint32_t limbs_accumulate(uint32_t *value, size_t count, const uint32_t *added, size_t added_count)
+embed_u32 limbs_accumulate(embed_u32 *value, size_t count, const embed_u32 *added, size_t added_count)
 {
-    uint64_t carry = 0u;
+    embed_u64 carry = 0u;
     size_t at = 0u;
     for (; at < added_count; at++)
     {
-        const uint64_t total = (uint64_t)value[at] + (uint64_t)added[at] + carry;
-        value[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = (embed_u64)value[at] + (embed_u64)added[at] + carry;
+        value[at] = (embed_u32)(total & LIMB_MASK);
         carry = total >> LIMB_BITS;
     }
     for (; (at < count) && (carry != 0u); at++)
     {
-        const uint64_t total = (uint64_t)value[at] + carry;
-        value[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = (embed_u64)value[at] + carry;
+        value[at] = (embed_u32)(total & LIMB_MASK);
         carry = total >> LIMB_BITS;
     }
     // the carry out of the top limb is 0 or 1
-    return (uint32_t)carry;
+    return (embed_u32)carry;
 }
 
 // value -= taken, the borrow run up through the rest of value; returns the borrow out of value's top
-uint32_t limbs_deduct(uint32_t *value, size_t count, const uint32_t *taken, size_t taken_count)
+embed_u32 limbs_deduct(embed_u32 *value, size_t count, const embed_u32 *taken, size_t taken_count)
 {
-    uint64_t borrow = 0u;
+    embed_u64 borrow = 0u;
     size_t at = 0u;
     for (; at < taken_count; at++)
     {
-        const uint64_t total = LIMB_BASE + (uint64_t)value[at] - (uint64_t)taken[at] - borrow;
-        value[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = LIMB_BASE + (embed_u64)value[at] - (embed_u64)taken[at] - borrow;
+        value[at] = (embed_u32)(total & LIMB_MASK);
         borrow = (total < LIMB_BASE) ? 1u : 0u;
     }
     for (; (at < count) && (borrow != 0u); at++)
     {
-        const uint64_t total = LIMB_BASE + (uint64_t)value[at] - borrow;
-        value[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = LIMB_BASE + (embed_u64)value[at] - borrow;
+        value[at] = (embed_u32)(total & LIMB_MASK);
         borrow = (total < LIMB_BASE) ? 1u : 0u;
     }
     // the borrow out of the top limb is 0 or 1
-    return (uint32_t)borrow;
+    return (embed_u32)borrow;
 }
 
-void limbs_long_product(uint32_t *result, const uint32_t *left, size_t left_count, const uint32_t *right,
+void limbs_long_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
                         size_t right_count)
 {
     memor.set(&(MemoriaCfg){.dst = result, .bytes = (left_count + right_count) * sizeof(result[0]), .val = 0u});
@@ -80,23 +81,24 @@ void limbs_long_product(uint32_t *result, const uint32_t *left, size_t left_coun
         {
             continue;
         }
-        uint64_t carry = 0u;
+        embed_u64 carry = 0u;
         for (size_t high = 0u; high < right_count; high++)
         {
-            const uint64_t total = ((uint64_t)left[low] * (uint64_t)right[high]) + (uint64_t)result[low + high] + carry;
-            result[low + high] = (uint32_t)(total & LIMB_MASK);
+            const embed_u64 total =
+                ((embed_u64)left[low] * (embed_u64)right[high]) + (embed_u64)result[low + high] + carry;
+            result[low + high] = (embed_u32)(total & LIMB_MASK);
             carry = total >> LIMB_BITS;
         }
         // The carry of the row lands on the limb just above it, which no earlier row reached.
         // Row low - 1 wrote up to index low - 1 + right_count and no further. The largest total above is
         // (2^32 - 1)^2 + 2 * (2^32 - 1), exactly 2^64 - 1, and its high half fits one limb.
-        result[low + right_count] = (uint32_t)carry;
+        result[low + right_count] = (embed_u32)carry;
     }
 }
 
 // Karatsuba on two equal lengths. Let a = a1 B + a0 and b = b1 B + b0. The three products a0 b0, a1 b1 and
 // (a0 + a1)(b0 + b1) give the middle term as the third less the first two
-static int limbs_karatsuba(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t count)
+static int limbs_karatsuba(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count)
 {
     const size_t low = count / 2u;
     const size_t high = count - low;
@@ -105,16 +107,16 @@ static int limbs_karatsuba(uint32_t *result, const uint32_t *left, const uint32_
     {
         return 0;
     }
-    uint32_t *const work = exact_work_taken(4u * (high + 1u), 0);
+    embed_u32 *const work = exact_work_taken(4u * (high + 1u), 0);
     if (work == NULL)
     {
         return 0;
     }
-    uint32_t *const left_sum = work;
-    uint32_t *const right_sum = &work[high + 1u];
-    uint32_t *const middle = &work[2u * (high + 1u)];
-    memor.cpy(&(MemoriaCfg){.dst = left_sum, .src = &left[low], .bytes = high * sizeof(uint32_t)});
-    memor.cpy(&(MemoriaCfg){.dst = right_sum, .src = &right[low], .bytes = high * sizeof(uint32_t)});
+    embed_u32 *const left_sum = work;
+    embed_u32 *const right_sum = &work[high + 1u];
+    embed_u32 *const middle = &work[2u * (high + 1u)];
+    memor.cpy(&(MemoriaCfg){.dst = left_sum, .src = &left[low], .bytes = high * sizeof(embed_u32)});
+    memor.cpy(&(MemoriaCfg){.dst = right_sum, .src = &right[low], .bytes = high * sizeof(embed_u32)});
     left_sum[high] = limbs_accumulate(left_sum, high, left, low);
     right_sum[high] = limbs_accumulate(right_sum, high, right, low);
     if (limbs_product(middle, left_sum, high + 1u, right_sum, high + 1u) == 0)
@@ -135,11 +137,12 @@ static int limbs_karatsuba(uint32_t *result, const uint32_t *left, const uint32_
 // result[0, left_count + right_count) = left . right by the rung that fits. That is long multiplication below the
 // Karatsuba width, Karatsuba on equal lengths, and slices of the longer operand else. 0 when the allocation of the
 // workspace fails
-int limbs_product(uint32_t *result, const uint32_t *left, size_t left_count, const uint32_t *right, size_t right_count)
+int limbs_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
+                  size_t right_count)
 {
     if (left_count < right_count)
     {
-        const uint32_t *const swap = left;
+        const embed_u32 *const swap = left;
         left = right;
         right = swap;
         const size_t count_swap = left_count;
@@ -155,12 +158,12 @@ int limbs_product(uint32_t *result, const uint32_t *left, size_t left_count, con
     {
         return limbs_karatsuba(result, left, right, left_count);
     }
-    uint32_t *const slice = exact_work_taken(2u * right_count, 0);
+    embed_u32 *const slice = exact_work_taken(2u * right_count, 0);
     if (slice == NULL)
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = result, .bytes = (left_count + right_count) * sizeof(uint32_t), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = result, .bytes = (left_count + right_count) * sizeof(embed_u32), .val = 0u});
     for (size_t start = 0u; start < left_count; start += right_count)
     {
         const size_t piece = ((left_count - start) < right_count) ? (left_count - start) : right_count;
@@ -186,40 +189,40 @@ unsigned int bits_ceiling_log(size_t value)
 }
 
 // the top word folded back: 2^n = -1
-static void fermat_settle(uint32_t *value, size_t limbs)
+static void fermat_settle(embed_u32 *value, size_t limbs)
 {
-    const uint32_t top = value[limbs];
+    const embed_u32 top = value[limbs];
     value[limbs] = 0u;
-    uint64_t borrow = top;
+    embed_u64 borrow = top;
     for (size_t at = 0u; (at < limbs) && (borrow != 0u); at++)
     {
-        const uint64_t total = LIMB_BASE + (uint64_t)value[at] - borrow;
-        value[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = LIMB_BASE + (embed_u64)value[at] - borrow;
+        value[at] = (embed_u32)(total & LIMB_MASK);
         borrow = (total < LIMB_BASE) ? 1u : 0u;
     }
     if (borrow != 0u)
     {
         // below zero by less than 2^n. An add of 2^n + 1 adds one to the wrapped words, and the carry out gives 2^n
-        uint32_t one = 1u;
+        embed_u32 one = 1u;
         value[limbs] = limbs_accumulate(value, limbs, &one, 1u);
     }
 }
 
-void fermat_add(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t limbs)
+void fermat_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs)
 {
     (void)limbs_add(result, left, right, limbs + 1u);
     fermat_settle(result, limbs);
 }
 
 // a wrapped difference comes back with an add of 2^n + 1, because the wrap of the words cancels
-static void fermat_mend(uint32_t *value, size_t limbs)
+static void fermat_mend(embed_u32 *value, size_t limbs)
 {
-    uint32_t one = 1u;
+    embed_u32 one = 1u;
     (void)limbs_accumulate(value, limbs + 1u, &one, 1u);
     value[limbs] += 1u;
 }
 
-void fermat_subtract(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t limbs)
+void fermat_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs)
 {
     if (limbs_subtract(result, left, right, limbs + 1u) != 0u)
     {
@@ -227,13 +230,13 @@ void fermat_subtract(uint32_t *result, const uint32_t *left, const uint32_t *rig
     }
 }
 
-void fermat_negate(uint32_t *value, size_t limbs)
+void fermat_negate(embed_u32 *value, size_t limbs)
 {
-    uint64_t borrow = 0u;
+    embed_u64 borrow = 0u;
     for (size_t at = 0u; at <= limbs; at++)
     {
-        const uint64_t total = LIMB_BASE - (uint64_t)value[at] - borrow;
-        value[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = LIMB_BASE - (embed_u64)value[at] - borrow;
+        value[at] = (embed_u32)(total & LIMB_MASK);
         borrow = (total < LIMB_BASE) ? 1u : 0u;
     }
     if (borrow != 0u)
@@ -243,7 +246,7 @@ void fermat_negate(uint32_t *value, size_t limbs)
 }
 
 // result = value . 2^shift modulo 2^n + 1, by a shift and a fold; scratch contains 2 limbs + 2 words
-void fermat_shift(uint32_t *result, const uint32_t *value, size_t shift, size_t limbs, uint32_t *scratch)
+void fermat_shift(embed_u32 *result, const embed_u32 *value, size_t shift, size_t limbs, embed_u32 *scratch)
 {
     const size_t bits = limbs * LIMB_BITS;
     shift %= 2u * bits;
@@ -251,7 +254,7 @@ void fermat_shift(uint32_t *result, const uint32_t *value, size_t shift, size_t 
     shift = negated ? (shift - bits) : shift;
     const size_t limb_shift = shift / LIMB_BITS;
     const unsigned int part = (unsigned int)(shift % LIMB_BITS);
-    memor.set(&(MemoriaCfg){.dst = scratch, .bytes = ((2u * limbs) + 2u) * sizeof(uint32_t), .val = 0u});
+    memor.set(&(MemoriaCfg){.dst = scratch, .bytes = ((2u * limbs) + 2u) * sizeof(embed_u32), .val = 0u});
     for (size_t at = 0u; at <= limbs; at++)
     {
         scratch[at + limb_shift] |= value[at] << part;
@@ -261,7 +264,7 @@ void fermat_shift(uint32_t *result, const uint32_t *value, size_t shift, size_t 
         }
     }
     // value . 2^shift < 2^(2n). The part above n is below 2^n and its top word is zero
-    memor.cpy(&(MemoriaCfg){.dst = result, .src = scratch, .bytes = limbs * sizeof(uint32_t)});
+    memor.cpy(&(MemoriaCfg){.dst = result, .src = scratch, .bytes = limbs * sizeof(embed_u32)});
     result[limbs] = 0u;
     fermat_subtract(result, result, &scratch[limbs], limbs);
     if (negated)

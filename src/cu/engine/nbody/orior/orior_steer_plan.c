@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_steer_plan.c: descent, the recursive plan and the probes
+#include "embed_types.h"
 #include "orior_internal.h"
 
 /** @brief Shared entry the two planners differ only in their candidate set. */
-static size_t steer_descend(size_t *offsets, size_t count, const uint8_t *corpus, size_t corpus_len,
-                            const uint8_t *needle, size_t needle_len, uint8_t *survivors, size_t survivors_length,
-                            size_t sample_stride, int spawning, int force_full_depth, const OriorField *any,
-                            int resume)
+static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpus, size_t corpus_len,
+                            const embed_u8 *needle, size_t needle_len, embed_u8 *survivors, size_t survivors_length,
+                            size_t sample_stride, int spawning, int force_full_depth, const OriorField *any, int resume)
 {
     // A field of any symbol type supplies its own extents and its own validity, and the byte
     // pointers go unread. The call checks it on its own, and does not cast the field into the byte
@@ -203,7 +203,7 @@ int orior_steer_probe_fits(const OriorProbe *probe, size_t needle_len)
 }
 
 /** @brief Whether one alignment agrees with the needle at every position a probe reads. */
-static int steer_probe_agrees(const uint8_t *corpus, const uint8_t *needle, const OriorProbe *probe, size_t at)
+static int steer_probe_agrees(const embed_u8 *corpus, const embed_u8 *needle, const OriorProbe *probe, size_t at)
 {
     for (size_t step = 0u; step < probe->length; step += 1u)
     {
@@ -217,8 +217,8 @@ static int steer_probe_agrees(const uint8_t *corpus, const uint8_t *needle, cons
 }
 
 /** @brief Truthy alignments that stay if the call places `probe`, in the sampled population. */
-size_t steer_truthy_after_probe(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                                const uint8_t *alive, const OriorProbe *probe, size_t stride)
+size_t steer_truthy_after_probe(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                                const embed_u8 *alive, const OriorProbe *probe, size_t stride)
 {
     const size_t alignments = (corpus_len - needle_len) + 1u;
     size_t located = 0u;
@@ -238,8 +238,8 @@ size_t steer_truthy_after_probe(const uint8_t *corpus, size_t corpus_len, const 
 }
 
 /** @brief Turns falsy every alignment a probe rejects, over the whole population. */
-void steer_make_falsy_probe(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                            uint8_t *alive, const OriorProbe *probe)
+void steer_make_falsy_probe(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                            embed_u8 *alive, const OriorProbe *probe)
 {
     const size_t alignments = (corpus_len - needle_len) + 1u;
 

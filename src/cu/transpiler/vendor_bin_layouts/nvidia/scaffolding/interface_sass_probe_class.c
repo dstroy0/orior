@@ -6,6 +6,7 @@
 // probe writes them into <part>.kdm
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "interface_sass_probe.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -436,7 +437,7 @@ static void lines_number(unsigned long long value)
 static void lines_hex(unsigned long long value, unsigned int digits)
 {
     s_lines_at = verba_numerus.hex(&(VerbaNumerusCfg){
-        .out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .val = value, .min = (uint8_t)digits});
+        .out = s_lines_bytes, .cap = sizeof(s_lines_bytes), .at = s_lines_at, .val = value, .min = (embed_u8)digits});
 }
 
 // the written lines, put by `who` into `file` after every line that it holds (kfile_lines.h). The return is 1, or 0

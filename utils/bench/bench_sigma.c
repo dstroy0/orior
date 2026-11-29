@@ -1,12 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "../../includes/platform/platform.h"
+#include "../../src/cu/engine/nbody/orior/orior.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
 
 #define BENCH_NEEDLE_LEN 16u
 #define BENCH_CANDIDATES ORIOR_STEER_ANCHORS
@@ -17,8 +15,8 @@ static const size_t candidate_offsets[BENCH_CANDIDATES] = {0u, 4u, 8u, 12u};
 
 typedef struct
 {
-    const uint32_t *corpus;
-    const uint32_t *needle;
+    const embed_u32 *corpus;
+    const embed_u32 *needle;
 } BenchSymbolField;
 
 static int bench_same_symbol(const void *field, size_t corpus_at, size_t needle_at)
@@ -27,26 +25,26 @@ static int bench_same_symbol(const void *field, size_t corpus_at, size_t needle_
     return (pair->corpus[corpus_at] == pair->needle[needle_at]) ? 1 : 0;
 }
 
-static uint64_t bench_rng_state = 88172645463325252ull;
+static embed_u64 bench_rng_state = 88172645463325252ull;
 
-static uint32_t bench_next_random(void)
+static embed_u32 bench_next_random(void)
 {
     bench_rng_state ^= bench_rng_state << 13;
     bench_rng_state ^= bench_rng_state >> 7;
     bench_rng_state ^= bench_rng_state << 17;
-    return (uint32_t)(bench_rng_state >> 11);
+    return (embed_u32)(bench_rng_state >> 11);
 }
 
-static double bench_elapsed_milliseconds(clock_t since)
+static double bench_elapsed_milliseconds(unsigned long long since)
 {
-    return (double)(clock() - since) * 1000.0 / (double)CLOCKS_PER_SEC;
+    return (double)(platform_clock_ns() - since) * 1000.0 / 1.0e9;
 }
 
-static int bench_table_once(const uint32_t *corpus, size_t corpus_len, const uint32_t *needle, size_t sigma,
+static int bench_table_once(const embed_u32 *corpus, size_t corpus_len, const embed_u32 *needle, size_t sigma,
                             size_t *order_out)
 {
-    uint32_t *const counts =
-        (uint32_t *)platform_cell_cleared(sigma, sizeof(uint32_t), platform_place_g_program_owner, 0);
+    embed_u32 *const counts =
+        (embed_u32 *)platform_cell_cleared(sigma, sizeof(embed_u32), platform_place_g_program_owner, 0);
 
     if (counts == NULL)
     {
@@ -83,8 +81,8 @@ static int bench_table_once(const uint32_t *corpus, size_t corpus_len, const uin
     return 1;
 }
 
-static size_t bench_oracle_once(const uint32_t *corpus, size_t corpus_len, const uint32_t *needle, size_t *order_out,
-                                uint8_t *survivors)
+static size_t bench_oracle_once(const embed_u32 *corpus, size_t corpus_len, const embed_u32 *needle, size_t *order_out,
+                                embed_u8 *survivors)
 {
     const size_t alignments = (corpus_len - BENCH_NEEDLE_LEN) + 1u;
 
@@ -106,10 +104,10 @@ static size_t bench_oracle_once(const uint32_t *corpus, size_t corpus_len, const
     return orior_steer_plan_recursive(&args);
 }
 
-static double bench_time_table(const uint32_t *corpus, size_t corpus_len, const uint32_t *needle, size_t sigma,
+static double bench_time_table(const embed_u32 *corpus, size_t corpus_len, const embed_u32 *needle, size_t sigma,
                                size_t *order_out)
 {
-    const clock_t start = clock();
+    const unsigned long long start = platform_clock_ns();
     size_t runs = 0u;
 
     while (bench_elapsed_milliseconds(start) < BENCH_MIN_MILLISECONDS)
@@ -127,10 +125,10 @@ static double bench_time_table(const uint32_t *corpus, size_t corpus_len, const 
     return bench_elapsed_milliseconds(start) / (double)runs;
 }
 
-static double bench_time_oracle(const uint32_t *corpus, size_t corpus_len, const uint32_t *needle, size_t *order_out,
-                                uint8_t *survivors, size_t *placed_out)
+static double bench_time_oracle(const embed_u32 *corpus, size_t corpus_len, const embed_u32 *needle, size_t *order_out,
+                                embed_u8 *survivors, size_t *placed_out)
 {
-    const clock_t start = clock();
+    const unsigned long long start = platform_clock_ns();
     size_t runs = 0u;
 
     while (bench_elapsed_milliseconds(start) < BENCH_MIN_MILLISECONDS)
@@ -145,11 +143,11 @@ static double bench_time_oracle(const uint32_t *corpus, size_t corpus_len, const
     return bench_elapsed_milliseconds(start) / (double)runs;
 }
 
-static void bench_fill(uint32_t *corpus, size_t corpus_len, size_t sigma, uint32_t *needle, size_t needle_from)
+static void bench_fill(embed_u32 *corpus, size_t corpus_len, size_t sigma, embed_u32 *needle, size_t needle_from)
 {
     for (size_t at = 0u; at < corpus_len; at += 1u)
     {
-        corpus[at] = bench_next_random() % (uint32_t)sigma;
+        corpus[at] = bench_next_random() % (embed_u32)sigma;
     }
     for (size_t offset = 0u; offset < BENCH_NEEDLE_LEN; offset += 1u)
     {
@@ -162,27 +160,70 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     const size_t corpus_cap = 1u << 17;
-    uint32_t *const corpus =
-        (uint32_t *)platform_cell_taken(corpus_cap * sizeof(uint32_t), platform_place_g_program_owner, 0);
-    uint8_t *const survivors = (uint8_t *)platform_cell_taken(corpus_cap, platform_place_g_program_owner, 0);
-    uint32_t needle[BENCH_NEEDLE_LEN];
+    embed_u32 *const corpus =
+        (embed_u32 *)platform_cell_taken(corpus_cap * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(corpus_cap, platform_place_g_program_owner, 0);
+    embed_u32 needle[BENCH_NEEDLE_LEN];
     size_t order[BENCH_CANDIDATES];
 
     if ((corpus == NULL) || (survivors == NULL))
     {
-        printf("  allocation errored, nothing measured\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  allocation errored, nothing measured");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         platform_cell_released(corpus, platform_place_g_program_owner);
         platform_cell_released(survivors, platform_place_g_program_owner);
         return 1;
     }
 
-    printf("  corpus %zu symbols of 4 bytes, needle %u, %u candidates ordered by rarity on both\n", corpus_cap,
-           BENCH_NEEDLE_LEN, BENCH_CANDIDATES);
-    printf("  routes. Milliseconds are per iteration, repeated to at least %.0fms.\n\n", BENCH_MIN_MILLISECONDS);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  corpus ");
+        mmgr_line_decimal(output_line, corpus_cap, 1u);
+        mmgr_line_put(output_line, " symbols of 4 bytes, needle ");
+        mmgr_line_decimal(output_line, BENCH_NEEDLE_LEN, 1u);
+        mmgr_line_put(output_line, ", ");
+        mmgr_line_decimal(output_line, BENCH_CANDIDATES, 1u);
+        mmgr_line_put(output_line, " candidates ordered by rarity on both");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  routes. Milliseconds are per iteration, repeated to at least ");
+        mmgr_line_fixed(output_line, (double)(BENCH_MIN_MILLISECONDS), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, "ms.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    printf("  alphabet grows, corpus fixed at %zu\n", corpus_cap);
-    printf("  %-10s %-12s %-14s %-12s %-14s %s\n", "sigma", "table ms", "table bytes", "oracle ms", "oracle bytes",
-           "placed");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  alphabet grows, corpus fixed at ");
+        mmgr_line_decimal(output_line, corpus_cap, 1u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "sigma", 10u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "table ms", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "table bytes", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "oracle ms", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "oracle bytes", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "placed");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     static const unsigned int shifts[] = {8u, 12u, 16u, 20u, 22u, 24u};
 
@@ -196,18 +237,100 @@ int program_main(int argc, char **argv)
         size_t placed = 0u;
         const double oracle_ms = bench_time_oracle(corpus, corpus_cap, needle, order, survivors, &placed);
 
-        printf("  2^%-8u %-12.3f %-14zu %-12.3f %-14zu %zu\n", shifts[which], table_ms, sigma * sizeof(uint32_t),
-               oracle_ms, (corpus_cap - BENCH_NEEDLE_LEN) + 1u, placed);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  2^");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)(shifts[which]), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(table_ms), 3u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 12u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)(sigma * sizeof(embed_u32)), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 14u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(oracle_ms), 3u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 12u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((corpus_cap - BENCH_NEEDLE_LEN) + 1u), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 14u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal(output_line, placed, 1u);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
-    printf("\n  A four byte symbol over its whole range is NOT MEASURED here. The table would want\n");
-    printf("  %.1f GB of counters at four bytes a counter. The oracle column does not move, because\n",
-           (double)(1ull << 32) * 4.0 / 1073741824.0);
-    printf("  nothing in it is indexed by a symbol.\n\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "\n  A four byte symbol over its whole range is NOT MEASURED here. The table would want");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_fixed(output_line, (double)((double)(1ull << 32) * 4.0 / 1073741824.0), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " GB of counters at four bytes a counter. The oracle column does not move, because");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  nothing in it is indexed by a symbol.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    printf("  corpus grows, alphabet fixed at 2^16\n");
-    printf("  %-10s %-12s %-14s %-12s %-14s %s\n", "corpus", "table ms", "table bytes", "oracle ms", "oracle bytes",
-           "placed");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  corpus grows, alphabet fixed at 2^16");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "corpus", 10u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "table ms", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "table bytes", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "oracle ms", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "oracle bytes", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "placed");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     static const size_t lengths[] = {4096u, 16384u, 65536u, 131072u};
     const size_t sigma_fixed = 1u << 16;
@@ -222,8 +345,53 @@ int program_main(int argc, char **argv)
         size_t placed = 0u;
         const double oracle_ms = bench_time_oracle(corpus, corpus_len, needle, order, survivors, &placed);
 
-        printf("  %-10zu %-12.3f %-14zu %-12.3f %-14zu %zu\n", corpus_len, table_ms, sigma_fixed * sizeof(uint32_t),
-               oracle_ms, (corpus_len - BENCH_NEEDLE_LEN) + 1u, placed);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)(corpus_len), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 10u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(table_ms), 3u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 12u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)(sigma_fixed * sizeof(embed_u32)), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 14u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(oracle_ms), 3u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 12u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((corpus_len - BENCH_NEEDLE_LEN) + 1u), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 14u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal(output_line, placed, 1u);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
     platform_cell_released(corpus, platform_place_g_program_owner);

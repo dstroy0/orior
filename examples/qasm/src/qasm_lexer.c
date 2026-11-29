@@ -4,6 +4,7 @@
 #include "../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_internal.h"
 
@@ -17,13 +18,13 @@ static const char QASM_DIGIT_BYTES[] = "0123456789";
 // Explicit casts read the byte as its code point
 static int qasm_is_character(char c)
 {
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA, .byte = (uint8_t)c) || (c == '_');
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA, .byte = (embed_u8)c) || (c == '_');
 }
 
 static int qasm_is_digit(char c)
 {
     // Explicit cast reads the byte as its code point
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)c);
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)c);
 }
 
 // the bytes at `from` of `text`, `length` bytes in all, that the set `bytes` holds
@@ -179,7 +180,7 @@ int qasm_lex(QasmParser *parser)
         }
         // Explicit cast takes the character as the byte that the search compares against
         else if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ";,()[]{}+-*/^", .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .byte = (uint8_t)c) != NULL)
+                            .byte = (embed_u8)c) != NULL)
         {
             token->type = QASM_TOKEN_SYMBOL;
         }
@@ -188,7 +189,15 @@ int qasm_lex(QasmParser *parser)
             token->type = QASM_TOKEN_SYMBOL;
             token->length = 1u;
             parser->token_count += 1u;
-            qasm_error(parser, token, "'%c' is not part of OpenQASM 2.0", c);
+            {
+                char formed[QASM_REASON_CAPACITY];
+                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                mmgr_line_put(&formed_line, "'");
+                mmgr_line_ch(&formed_line, (char)(c));
+                mmgr_line_put(&formed_line, "' is not part of OpenQASM 2.0");
+                (void)mmgr_line_finish(&formed_line);
+                qasm_error(parser, token, formed);
+            }
             return 0;
         }
         token->length = (unsigned int)(end - at);
@@ -237,7 +246,15 @@ int qasm_expect(QasmParser *parser, const char *text)
     {
         return 1;
     }
-    qasm_error(parser, qasm_peek(parser), "'%s' was expected here", text);
+    {
+        char formed[QASM_REASON_CAPACITY];
+        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        mmgr_line_put(&formed_line, "'");
+        mmgr_line_put(&formed_line, text);
+        mmgr_line_put(&formed_line, "' was expected here");
+        (void)mmgr_line_finish(&formed_line);
+        qasm_error(parser, qasm_peek(parser), formed);
+    }
     return 0;
 }
 
@@ -258,7 +275,15 @@ int qasm_expect_ident(QasmParser *parser, char *name, unsigned int *token_at)
     }
     if (token->length >= QASM_NAME_CAPACITY)
     {
-        qasm_error(parser, token, "a name past %u characters is not read", QASM_NAME_CAPACITY - 1u);
+        {
+            char formed[QASM_REASON_CAPACITY];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "a name past ");
+            mmgr_line_decimal(&formed_line, QASM_NAME_CAPACITY - 1u, 1u);
+            mmgr_line_put(&formed_line, " characters is not read");
+            (void)mmgr_line_finish(&formed_line);
+            qasm_error(parser, token, formed);
+        }
         return 0;
     }
     if (name != NULL)
@@ -314,7 +339,7 @@ int qasm_number(QasmParser *parser, const QasmToken *token, QasmAngle *value)
     long long exponent = 0;
     if (mantissa_end < token->length)
     {
-        exponent = strtoll(text + mantissa_end + 1u, NULL, 10);
+        exponent = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = text + mantissa_end + 1u, .end = NULL);
         if ((exponent > 300) || (exponent < -300))
         {
             qasm_error(parser, token, "an exponent past 300 is not read");
@@ -331,11 +356,11 @@ int qasm_number(QasmParser *parser, const QasmToken *token, QasmAngle *value)
     {
         return 0;
     }
-    if ((exponent > 0) && !qasm_exact_ok(parser, orior_exact_scale_by_ten(&number.num, (uint32_t)exponent)))
+    if ((exponent > 0) && !qasm_exact_ok(parser, orior_exact_scale_by_ten(&number.num, (embed_u32)exponent)))
     {
         return 0;
     }
-    if ((exponent < 0) && !qasm_exact_ok(parser, orior_exact_scale_by_ten(&number.den, (uint32_t)(-exponent))))
+    if ((exponent < 0) && !qasm_exact_ok(parser, orior_exact_scale_by_ten(&number.den, (embed_u32)(-exponent))))
     {
         return 0;
     }

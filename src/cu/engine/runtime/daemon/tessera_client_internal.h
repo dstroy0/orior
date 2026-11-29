@@ -10,12 +10,11 @@
 #endif
 #include "tessera_text.h"
 
-#include <stdlib.h>
-
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
 #else
+#include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>

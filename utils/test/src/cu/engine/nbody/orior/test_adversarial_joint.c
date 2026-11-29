@@ -1,6 +1,7 @@
 
 // test_adversarial_joint.c: trichotomy and joint symbols
 #include "../../../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "test_adversarial_internal.h"
 
@@ -40,8 +41,8 @@ int adversarial_case_trichotomy(void)
         platform_line_out_ended();
     }
 
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t needle[16];
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 needle[16];
     int failed = 0;
 
     if (corpus == NULL)
@@ -55,12 +56,12 @@ int adversarial_case_trichotomy(void)
         return 1;
     }
 
-    uint64_t state = 0xC0FFEEu;
+    embed_u64 state = 0xC0FFEEu;
     adversarial_fill_field(corpus, ADVERSARIAL_CORPUS, 6u, &state);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 128u, .bytes = sizeof(needle));
 
     const size_t alignments = (ADVERSARIAL_CORPUS - sizeof(needle)) + 1u;
-    uint8_t *const survivors = (uint8_t *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
     if (survivors == NULL)
     {
         {
@@ -280,7 +281,7 @@ int adversarial_case_trichotomy(void)
  * @param[in] position Joint position.
  * @return             The symbol stored there.
  */
-static uint32_t adversarial_joint_symbol(const AdversarialJointSymbols *joint, size_t position)
+static embed_u32 adversarial_joint_symbol(const AdversarialJointSymbols *joint, size_t position)
 {
     if (position < joint->corpus_length)
     {
@@ -300,7 +301,7 @@ static int adversarial_same_joint(const void *field, size_t left, size_t right)
 /** @brief Equality between two positions of one symbol array, for projecting one side alone. */
 static int adversarial_same_symbol(const void *field, size_t left, size_t right)
 {
-    const uint32_t *const symbols = (const uint32_t *)field;
+    const embed_u32 *const symbols = (const embed_u32 *)field;
 
     return (symbols[left] == symbols[right]) ? 1 : 0;
 }
@@ -316,7 +317,7 @@ static int adversarial_same_symbol(const void *field, size_t left, size_t right)
  * @note The truth both projected routes answer to. It shares no code with the projection or with the
  *       byte engine, and that makes agreement with it agreement between two independent routes.
  */
-size_t adversarial_count_symbols(const uint32_t *corpus, size_t corpus_length, const uint32_t *needle,
+size_t adversarial_count_symbols(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
                                  size_t needle_length)
 {
     size_t found = 0u;
@@ -344,9 +345,9 @@ size_t adversarial_count_symbols(const uint32_t *corpus, size_t corpus_length, c
  * @note Retained in the suite as the negative control. A case that cannot show this route
  *       losing an occurrence cannot show the joint route recovering one.
  */
-int adversarial_count_apart(const uint32_t *corpus, size_t corpus_length, const uint32_t *needle, size_t needle_length,
-                            uint8_t *corpus_ranks, uint8_t *needle_ranks, const AdversarialClassBuffers *buffers,
-                            size_t *count)
+int adversarial_count_apart(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
+                            size_t needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
+                            const AdversarialClassBuffers *buffers, size_t *count)
 {
     const OriorFieldProjection corpus_side = {.same_in_field = adversarial_same_symbol,
                                               .field = corpus,
@@ -381,8 +382,8 @@ int adversarial_count_apart(const uint32_t *corpus, size_t corpus_length, const 
  *
  * @return 1 where the projection ran and `count` and `distinct` were written, 0 where it errored.
  */
-int adversarial_count_together(const uint32_t *corpus, size_t corpus_length, const uint32_t *needle,
-                               size_t needle_length, uint8_t *corpus_ranks, uint8_t *needle_ranks,
+int adversarial_count_together(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
+                               size_t needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
                                const AdversarialClassBuffers *buffers, size_t *count, size_t *distinct)
 {
     const AdversarialJointSymbols joint = {.corpus = corpus, .corpus_length = corpus_length, .needle = needle};

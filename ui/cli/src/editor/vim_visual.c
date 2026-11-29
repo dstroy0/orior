@@ -4,6 +4,7 @@
 // taken, or their lines whole, and it becomes the view's selection. Also a text object taken as the selection, the ends
 // swapped, and the commands that act on the chosen text
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "vim_internal.h"
 
 void cli_vim_visual_span(const CliVimCtx *args)
@@ -66,11 +67,11 @@ EMBED_INLINE void visual_pasted(const CliVimCtx *args)
     at = ((name == 0u) || (name == '"')) ? CLI_VIM_REGISTER_UNNAMED : at;
     at = (name == '0') ? CLI_VIM_REGISTER_YANKED : at;
     // Explicit cast reads the byte as its code point
-    at = (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)(name)}))
+    at = (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(name)}))
              ? CLI_VIM_REGISTER_CHARACTERS + (name - 'a')
              : at;
     // Explicit cast reads the byte as its code point
-    at = (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)(name)}))
+    at = (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(name)}))
              ? CLI_VIM_REGISTER_CHARACTERS + (name - 'A')
              : at;
     CliVimPart part = {0};

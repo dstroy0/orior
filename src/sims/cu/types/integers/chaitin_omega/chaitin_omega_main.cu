@@ -5,6 +5,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "chaitin_omega_internal.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The pool. Each of the host's workers holds the tables of its rewrite. They are at the room of the run's token budget,
@@ -165,7 +166,7 @@ int program_main(int argc, char **argv)
                                : OMEGA_LENGTH_DEFAULT;
     // Explicit cast reads the byte as its code point
     const int budgeted =
-        (argc > 2) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)argv[2][0]);
+        (argc > 2) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)argv[2][0]);
     counts.steps =
         budgeted ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2], .end = NULL, .base = 10)
                  : OMEGA_STEPS_DEFAULT;

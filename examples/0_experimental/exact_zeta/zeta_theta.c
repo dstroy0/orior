@@ -6,10 +6,11 @@
  */
 #include "zeta_theta.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 /**
  * @brief Stops the program where an allocation fails, else returns the block.
@@ -35,7 +36,7 @@ static void *theta_memory(void *block)
  * @param[in]  machin 1 for the identity of Machin, 0 for that of Euler.
  * @param[out] result The value [BORROWS].
  */
-static void pi_route(int32_t digits, int machin, OriorExactInteger *result)
+static void pi_route(embed_i32 digits, int machin, OriorExactInteger *result)
 {
     enum
     {
@@ -90,7 +91,7 @@ static int turned(const OriorExactInteger *x, const OriorExactInteger *y, OriorE
  * @param[in]  digits The digits of the scale.
  * @param[out] result The value [BORROWS].
  */
-static void arctan_euler(const OriorExactInteger *x, const OriorExactInteger *y, int32_t digits,
+static void arctan_euler(const OriorExactInteger *x, const OriorExactInteger *y, embed_i32 digits,
                          OriorExactInteger *result)
 {
     OriorExactInteger a;
@@ -110,7 +111,7 @@ static void arctan_euler(const OriorExactInteger *x, const OriorExactInteger *y,
     z_mul(&term, &c, &term);
     z_floor_div(&term, &size, &term);
     OriorExactInteger total = term;
-    for (int64_t step = 1; term.sign != 0; step += 1)
+    for (embed_i64 step = 1; term.sign != 0; step += 1)
     {
         z_mul_small(&term, 2 * step, &term);
         z_mul(&term, &a_square, &term);
@@ -142,7 +143,7 @@ static void arctan_euler(const OriorExactInteger *x, const OriorExactInteger *y,
  * @param[in]  digits The digits of the scale.
  * @param[out] result The value [BORROWS].
  */
-static void arctan_taylor(const OriorExactInteger *x, const OriorExactInteger *y, int32_t digits,
+static void arctan_taylor(const OriorExactInteger *x, const OriorExactInteger *y, embed_i32 digits,
                           OriorExactInteger *result)
 {
     OriorExactInteger a;
@@ -167,7 +168,7 @@ static void arctan_taylor(const OriorExactInteger *x, const OriorExactInteger *y
     z_mul(&bottom, &bottom, &bottom_square);
     OriorExactInteger total;
     orior_exact_zero(&total);
-    for (int64_t step = 0; power.sign != 0; step += 1)
+    for (embed_i64 step = 0; power.sign != 0; step += 1)
     {
         OriorExactInteger odd;
         z_set(&odd, (2 * step) + 1);
@@ -230,12 +231,12 @@ typedef struct
  * @param[in] text The text [BORROWS].
  * @return         The hash.
  */
-static uint64_t text_hash(const char *text)
+static embed_u64 text_hash(const char *text)
 {
-    uint64_t hash = 1469598103934665603u;
+    embed_u64 hash = 1469598103934665603u;
     for (const char *at = text; *at != '\0'; at += 1)
     {
-        hash = (hash ^ (uint64_t)(unsigned char)*at) * 1099511628211u;
+        hash = (hash ^ (embed_u64)(unsigned char)*at) * 1099511628211u;
     }
     return hash;
 }
@@ -307,7 +308,7 @@ static void kept_store(KeptTable *table, KeptValue *entry, const char *key, cons
  * @param[in]  places The places.
  * @param[out] result The value [BORROWS].
  */
-static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y, int32_t places,
+static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y, embed_i32 places,
                           OriorExactInteger *result)
 {
     static KeptTable table = {NULL, 0u, 0u};
@@ -316,7 +317,15 @@ static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y
     static char key[16448];
     z_text(x, x_text, sizeof(x_text));
     z_text(y, y_text, sizeof(y_text));
-    snprintf(key, sizeof(key), "%s/%s/%d", x_text, y_text, (int)places);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(key, sizeof(key));
+        mmgr_line_put(&buffer_line, x_text);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, y_text);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_decimal_signed(&buffer_line, (int)places);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     KeptValue *const entry = kept_find(&table, key);
     if (entry->key != NULL)
     {
@@ -337,8 +346,20 @@ static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y
     z_floor_div(&two, &drop, &two);
     if (!orior_exact_equal(&one, &two))
     {
-        fprintf(stderr, "  arctan %s/%s: the two routes disagree at %d places\n", x_text, y_text, (int)places);
-        exit(2);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  arctan ");
+            mmgr_line_put(&engine_note.line, x_text);
+            mmgr_line_put(&engine_note.line, "/");
+            mmgr_line_put(&engine_note.line, y_text);
+            mmgr_line_put(&engine_note.line, ": the two routes disagree at ");
+            mmgr_line_decimal_signed(&engine_note.line, (int)places);
+            mmgr_line_put(&engine_note.line, " places");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
     }
     kept_store(&table, entry, key, &one);
     *result = one;
@@ -346,7 +367,7 @@ static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y
 
 /* ---------------------------------------------------------------- theta */
 
-void theta_ln_pi(int32_t digits, OriorExactInteger *result)
+void theta_ln_pi(embed_i32 digits, OriorExactInteger *result)
 {
     OriorExactInteger pi_value;
     zeta_pi(digits, &pi_value);
@@ -358,7 +379,7 @@ void theta_ln_pi(int32_t digits, OriorExactInteger *result)
     z_sub(&log, &ten, result);
 }
 
-void theta_route(const DecimalPair *t, int32_t digits, int64_t shift, int64_t terms, OriorExactInteger *result)
+void theta_route(const DecimalPair *t, embed_i32 digits, embed_i64 shift, embed_i64 terms, OriorExactInteger *result)
 {
     OriorExactInteger scale;
     z_ten_to(digits, &scale);
@@ -402,7 +423,7 @@ void theta_route(const DecimalPair *t, int32_t digits, int64_t shift, int64_t te
 
     OriorExactInteger args;
     orior_exact_zero(&args);
-    for (int64_t k = 0; k < shift; k += 1)
+    for (embed_i64 k = 0; k < shift; k += 1)
     {
         OriorExactInteger top;
         OriorExactInteger bottom;
@@ -433,7 +454,7 @@ void theta_route(const DecimalPair *t, int32_t digits, int64_t shift, int64_t te
     OriorExactInteger size_square;
     z_mul(&d, &d, &d_square);
     z_mul(&size, &size, &size_square);
-    for (int64_t j = 1; j <= terms; j += 1)
+    for (embed_i64 j = 1; j <= terms; j += 1)
     {
         ZetaRational bernoulli;
         zeta_bernoulli(j, &bernoulli);
@@ -478,7 +499,7 @@ void theta_route(const DecimalPair *t, int32_t digits, int64_t shift, int64_t te
  */
 static void toward_zero(OriorExactInteger *value)
 {
-    const int32_t sign = value->sign;
+    const embed_i32 sign = value->sign;
     OriorExactInteger size;
     z_abs(value, &size);
     OriorExactInteger drop;
@@ -490,17 +511,17 @@ static void toward_zero(OriorExactInteger *value)
     }
 }
 
-void theta_routes(const DecimalPair *t, int32_t places, int64_t n_sum, int bernoulli, OriorExactInteger *one,
+void theta_routes(const DecimalPair *t, embed_i32 places, embed_i64 n_sum, int bernoulli, OriorExactInteger *one,
                   OriorExactInteger *two)
 {
-    const int32_t digits = places + ZETA_GUARD;
+    const embed_i32 digits = places + ZETA_GUARD;
     theta_route(t, digits, n_sum, n_sum * bernoulli, one);
     theta_route(t, digits, 2 * n_sum, 2 * n_sum * bernoulli, two);
     toward_zero(one);
     toward_zero(two);
 }
 
-void theta_pi_times(int64_t i, const OriorExactInteger *big_pi, OriorExactInteger *result)
+void theta_pi_times(embed_i64 i, const OriorExactInteger *big_pi, OriorExactInteger *result)
 {
     z_mul_small(big_pi, (i < 0) ? -i : i, result);
     OriorExactInteger drop;

@@ -1,32 +1,32 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "score_sample.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
+#include "score_sample.h"
 
-#include "answer_key.h"
-#include "bodies.h"
+#include "../../../../src/cu/engine/analysis/cycle/cycle.h"
+#include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
+#include "../../../../src/cu/engine/engine.h"
 #include "../../../../src/cu/engine/nbody/box_history/box_history.h"
 #include "../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
-#include "coherence.h"
 #include "../../../../src/cu/engine/nbody/contact_side/contact_side.h"
-#include "../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../src/cu/engine/nbody/division/division.h"
-#include "../../../../src/cu/engine/engine.h"
-#include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
-#include "group_objects.h"
 #include "../../../../src/cu/engine/nbody/heaviest_matching/heaviest_matching.h"
-#include "link_objects.h"
 #include "../../../../src/cu/engine/nbody/marginal/marginal.h"
 #include "../../../../src/cu/engine/nbody/max_tree/max_tree.h"
+#include "../../../../src/cu/engine/nbody/velocity/velocity.h"
+#include "answer_key.h"
+#include "bodies.h"
+#include "coherence.h"
+#include "group_objects.h"
+#include "link_objects.h"
 #include "relate_frames.h"
 #include "run_log.h"
 #include "track.h"
-#include "../../../../src/cu/engine/nbody/velocity/velocity.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define TOWER_ROUNDS 64u
 
@@ -44,7 +44,15 @@ static int score_flattened_slice(const char *sample, const TreeFrame *frames, un
     }
     if (named_at == rules->flattened_samples)
     {
-        fprintf(stderr, "  %s: not among the samples flattened.iapx contains; flatten it first\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": not among the samples flattened.iapx contains; flatten it first");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     *first = rules->flattened_start[named_at];
@@ -56,8 +64,19 @@ static int score_flattened_slice(const char *sample, const TreeFrame *frames, un
     }
     if ((leaves != *bodies) || (*bodies > 0xFFFFFFFFull))
     {
-        fprintf(stderr, "  %s: the tracker contains %llu bodies and flattened.iapx %llu; flatten it again\n", sample,
-                leaves, *bodies);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": the tracker contains ");
+            mmgr_line_decimal(&engine_note.line, leaves, 1u);
+            mmgr_line_put(&engine_note.line, " bodies and flattened.iapx ");
+            mmgr_line_decimal(&engine_note.line, *bodies, 1u);
+            mmgr_line_put(&engine_note.line, "; flatten it again");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     return 1;
@@ -82,7 +101,17 @@ static int score_print_match(const char *sample, TreeFrame *frames, unsigned int
     }
     if (capacity > 0x3FFFFFFFull)
     {
-        fprintf(stderr, "  %s: %llu candidate pairs are more than one sweep's index can store\n", sample, capacity);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": ");
+            mmgr_line_decimal(&engine_note.line, capacity, 1u);
+            mmgr_line_put(&engine_note.line, " candidate pairs are more than one sweep's index can store");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     unsigned int *const frame_first = (unsigned int *)platform_cell_taken(
@@ -199,7 +228,13 @@ static int score_print_match(const char *sample, TreeFrame *frames, unsigned int
     }
     else
     {
-        fprintf(stderr, "  %s: the print match errored\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the print match errored");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     platform_cell_released(frame_first, platform_place_g_program_owner);
     platform_cell_released(pair_start, platform_place_g_program_owner);
@@ -298,7 +333,15 @@ static int score_velocity_sweep(const char *sample, const char *pass, const Tree
     }
     else
     {
-        fprintf(stderr, "  %s: the velocity %s errored\n", sample, pass);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the velocity ");
+        mmgr_line_put(&engine_note.line, pass);
+        mmgr_line_put(&engine_note.line, " errored");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     platform_cell_released(device, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
@@ -438,7 +481,17 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
     const unsigned long long capacity = ok ? score_division_capacity(frames, frame_count, start) : 0ull;
     if (ok && (capacity > 0x3FFFFFFFull))
     {
-        fprintf(stderr, "  %s: %llu division triples are more than one sweep's index can store\n", sample, capacity);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": ");
+            mmgr_line_decimal(&engine_note.line, capacity, 1u);
+            mmgr_line_put(&engine_note.line, " division triples are more than one sweep's index can store");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
     unsigned int *const index =
@@ -667,7 +720,13 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
     }
     else
     {
-        fprintf(stderr, "  %s: the division sweep errored\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the division sweep errored");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     for (unsigned int frame = 0u; (start != NULL) && (frame < frame_count); frame += 1u)
     {
@@ -883,10 +942,25 @@ static int score_box(const char *sample, const TreeFrame *frames, unsigned int f
     EMBED_CALL(memor.set, MemoriaCfg, .dst = box_out, .bytes = sizeof(*box_out), .val = 0);
     if (climb_machine_box(machine, &box) == 0)
     {
-        fprintf(stderr,
-                "  %s: the box errored: %u climbers, %u cells; %u cells met more than %u bodies, %u cells"
-                " counted fewer positive voxels than labeled ones\n",
-                sample, box.climbers, box.cells, box.crowded, CLIMB_MACHINE_BOX_TARGETS, box.broken);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": the box errored: ");
+            mmgr_line_decimal(&engine_note.line, box.climbers, 1u);
+            mmgr_line_put(&engine_note.line, " climbers, ");
+            mmgr_line_decimal(&engine_note.line, box.cells, 1u);
+            mmgr_line_put(&engine_note.line, " cells; ");
+            mmgr_line_decimal(&engine_note.line, box.crowded, 1u);
+            mmgr_line_put(&engine_note.line, " cells met more than ");
+            mmgr_line_decimal(&engine_note.line, CLIMB_MACHINE_BOX_TARGETS, 1u);
+            mmgr_line_put(&engine_note.line, " bodies, ");
+            mmgr_line_decimal(&engine_note.line, box.broken, 1u);
+            mmgr_line_put(&engine_note.line, " cells counted fewer positive voxels than labeled ones");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     size_t starts = 0u;
@@ -1027,7 +1101,15 @@ static int score_box(const char *sample, const TreeFrame *frames, unsigned int f
     }
     else
     {
-        fprintf(stderr, "  %s: a climbed lag fell outside its own box\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": a climbed lag fell outside its own box");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         score_stars_release(stars);
     }
     *box_out = ok ? box : *box_out;
@@ -1100,7 +1182,15 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
     if ((engine_sample_path(path, sizeof(path), set, sample, ".oapx") == 0) ||
         (engine_entropy_history_read(path, &history, &error) != 0L))
     {
-        fprintf(stderr, "  %s: no entropy history (.oapx) to gather the boxes from\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": no entropy history (.oapx) to gather the boxes from");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         if (error.type != ENGINE_ERROR_NONE)
         {
             track_error_report("entropy history read", &error);
@@ -1274,7 +1364,13 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
     platform_cell_released(leaf_node_count, platform_place_g_program_owner);
     if (steps_succeeded == 0)
     {
-        fprintf(stderr, "  %s: the box history errored\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the box history errored");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     platform_cell_released(successors, platform_place_g_program_owner);
     platform_cell_released(counts, platform_place_g_program_owner);
@@ -1297,7 +1393,15 @@ static int score_core(const char *sample, ClimbMachine *machine, const ClimbMach
     ClimbMachineCore core;
     if (climb_machine_core(machine, &core) == 0)
     {
-        fprintf(stderr, "  %s: the core errored\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": the core errored");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     unsigned int max_widths = 0u;
@@ -1488,7 +1592,16 @@ static int score_marginal(const char *sample, const TreeFrame *frames, unsigned 
         }
         if (tree->null_final_score == NULL)
         {
-            fprintf(stderr, "  %s: the marginal needs each body's null reading; run with --null or a floor\n", sample);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line,
+                              ": the marginal needs each body's null reading; run with --null or a floor");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             ok = 0;
             break;
         }
@@ -1681,7 +1794,13 @@ static int score_marginal(const char *sample, const TreeFrame *frames, unsigned 
     }
     else
     {
-        fprintf(stderr, "  %s: the marginal errored\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the marginal errored");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     for (unsigned int frame = 0u; (question_of != NULL) && (frame < frame_count); frame += 1u)
     {
@@ -1862,7 +1981,13 @@ static int score_contact_side(const char *sample, const TreeFrame *frames, unsig
     }
     else
     {
-        fprintf(stderr, "  %s: the contact side sweeps errored\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the contact side sweeps errored");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     platform_cell_released(frame_first, platform_place_g_program_owner);
     platform_cell_released(pairs, platform_place_g_program_owner);
@@ -1884,10 +2009,28 @@ static int score_truth_load(const char *source, const char *sample, AnswerKey *k
         return 1;
     }
     char path[ENGINE_PATH_CAPACITY];
-    const int written = snprintf(path, sizeof(path), "%s/%s.geff", source, sample);
+    VerbaLinea formed_line_1 = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&formed_line_1, source);
+    mmgr_line_put(&formed_line_1, "/");
+    mmgr_line_put(&formed_line_1, sample);
+    mmgr_line_put(&formed_line_1, ".geff");
+    (void)mmgr_line_finish(&formed_line_1);
+    const int written = (int)formed_line_1.at;
     if ((written <= 0) || ((size_t)written >= sizeof(path)))
     {
-        fprintf(stderr, "  %s: %s/%s.geff is longer than a path may be\n", sample, source, sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": ");
+            mmgr_line_put(&engine_note.line, source);
+            mmgr_line_put(&engine_note.line, "/");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ".geff is longer than a path may be");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     EngineGeff geff;
@@ -1916,8 +2059,15 @@ static int score_truth_load(const char *source, const char *sample, AnswerKey *k
     engine_geff_release(&geff);
     if (ok == 0)
     {
-        fprintf(stderr, "  %s: the answer key at %s is not valid: ids past 63 bits, places off the grid or ids twice\n",
-                sample, path);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the answer key at ");
+        mmgr_line_put(&engine_note.line, path);
+        mmgr_line_put(&engine_note.line, " is not valid: ids past 63 bits, places off the grid or ids twice");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     return ok;
 }
@@ -1939,7 +2089,17 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         (extent[0] > 0xFFFFFFFFull) || (extent[1] > 0xFFFFFFFFull) || (extent[2] > 0xFFFFFFFFull) ||
         (extent[3] > 0xFFFFFFFFull))
     {
-        fprintf(stderr, "  %s: its .iapx in %s did not load and prove\n", sample, set);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .iapx in ");
+            mmgr_line_put(&engine_note.line, set);
+            mmgr_line_put(&engine_note.line, " did not load and prove");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         if (error.type != ENGINE_ERROR_NONE)
         {
             track_error_report("iapx load", &error);
@@ -2364,7 +2524,16 @@ int score_sample(const char *set, const char *source, const char *sample, const 
              (engine_entropy_cloud(cloud_path, &floors, cloud, &error) == 0L);
         if (ok == 0)
         {
-            fprintf(stderr, "  %s: the floor's cloud could not be read from %s\n", sample, cloud_path);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, ": the floor's cloud could not be read from ");
+                mmgr_line_put(&engine_note.line, cloud_path);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             if (error.type != ENGINE_ERROR_NONE)
             {
                 track_error_report("entropy cloud read", &error);
@@ -2537,7 +2706,14 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &tree->check_forward_lag[3u * leaf],
                            .other = &tree->forward_lag[3u * leaf], .bytes = 3u * sizeof(int)) != 0)
             {
-                fprintf(stderr, "    climb disagrees: earlier frame %u leaf %u\n", tree->time, leaf);
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "    climb disagrees: earlier frame ");
+                mmgr_line_decimal(&engine_note.line, tree->time, 1u);
+                mmgr_line_put(&engine_note.line, " leaf ");
+                mmgr_line_decimal(&engine_note.line, leaf, 1u);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
             }
         }
         for (unsigned int leaf = 0u; (tree->check_backward_lag != NULL) && (leaf < tree->leaf_count); leaf += 1u)
@@ -2545,7 +2721,14 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &tree->check_backward_lag[3u * leaf],
                            .other = &tree->backward_lag[3u * leaf], .bytes = 3u * sizeof(int)) != 0)
             {
-                fprintf(stderr, "    climb disagrees: later frame %u leaf %u\n", tree->time, leaf);
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "    climb disagrees: later frame ");
+                mmgr_line_decimal(&engine_note.line, tree->time, 1u);
+                mmgr_line_put(&engine_note.line, " leaf ");
+                mmgr_line_decimal(&engine_note.line, leaf, 1u);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
             }
         }
     }
@@ -3129,15 +3312,49 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             unified_matches_truth +=
                 (unsigned int)((unsigned int)(unified_link[link] & 0xFFFFFFFFULL) == truth_unified);
         }
-        fprintf(rules->edges, "%s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%u\t%u\t%u\t%u\t%u\t%u\t", sample,
-                from[0], EDGE_STATUS_NAMES[status], to[1] - from[1], to[2] - from[2], to[3] - from[3],
-                tree->lag_to_next[0], tree->lag_to_next[1], tree->lag_to_next[2], carried[0], carried[1], carried[2],
-                tree->sizes[leaf], (tree->forward != NULL) ? 1u : 0u, final_score, tree->null_count, null_at_least,
-                null_best);
+        {
+            mmgr_line_put(platform_file_line(rules->edges), sample);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), from[0]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_put(platform_file_line(rules->edges), EDGE_STATUS_NAMES[status]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), to[1] - from[1]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), to[2] - from[2]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), to[3] - from[3]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), tree->lag_to_next[0]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), tree->lag_to_next[1]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), tree->lag_to_next[2]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), carried[0]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), carried[1]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), carried[2]);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), tree->sizes[leaf], 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), (tree->forward != NULL) ? 1u : 0u, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), final_score, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), tree->null_count, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), null_at_least, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), null_best, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+        }
         for (unsigned int draw = 0u; (tree->null_final_score != NULL) && (draw < tree->null_count); draw += 1u)
         {
-            fprintf(rules->edges, "%s%u", (draw == 0u) ? "" : ",",
-                    tree->null_final_score[((size_t)draw * ((size_t)tree->leaf_count + 1u)) + leaf]);
+            mmgr_line_put(platform_file_line(rules->edges), (draw == 0u) ? "" : ",");
+            mmgr_line_decimal(platform_file_line(rules->edges),
+                              tree->null_final_score[((size_t)draw * ((size_t)tree->leaf_count + 1u)) + leaf], 1u);
         }
         const int pool_present = (rules->pool != NULL) && (tree->pool_start != NULL);
         const unsigned int pool_first = (pool_present != 0) ? tree->pool_start[own_object] : 0u;
@@ -3156,12 +3373,39 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             {
                 linked += (unsigned int)(tree->link_target[link] == candidate);
             }
-            fprintf(rules->pool, "%s\t%d\t%s\t%u\t%u\t%u\t%u\t%u\t%llu\t%llu\t%u\t%u\t%llu\t%u\n", sample, from[0],
-                    EDGE_STATUS_NAMES[status], own_object, candidate, (unsigned int)(candidate == truth_object), linked,
-                    tree->pool_weight[target_at], tree->pool_cost[target_at] >> LINK_MAGNITUDE_BITS,
-                    tree->pool_cost[target_at] & LINK_MAGNITUDE_MASK, candidate_voxels,
-                    next_tree->member_start[candidate + 1u] - next_tree->member_start[candidate],
-                    (unsigned long long)tree->sizes[leaf], members);
+            {
+                mmgr_line_put(platform_file_line(rules->pool), sample);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal_signed(platform_file_line(rules->pool), from[0]);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_put(platform_file_line(rules->pool), EDGE_STATUS_NAMES[status]);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), own_object, 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), candidate, 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), (unsigned int)(candidate == truth_object), 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), linked, 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), tree->pool_weight[target_at], 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), tree->pool_cost[target_at] >> LINK_MAGNITUDE_BITS,
+                                  1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), tree->pool_cost[target_at] & LINK_MAGNITUDE_MASK,
+                                  1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), candidate_voxels, 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool),
+                                  next_tree->member_start[candidate + 1u] - next_tree->member_start[candidate], 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), (unsigned long long)tree->sizes[leaf], 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\t");
+                mmgr_line_decimal(platform_file_line(rules->pool), members, 1u);
+                mmgr_line_put(platform_file_line(rules->pool), "\n");
+            }
         }
         const TreeFrame *const beyond =
             ((tree_index_of_time[from[0]] + 2u) < frame_count) ? &frames[tree_index_of_time[from[0]] + 2u] : NULL;
@@ -3185,11 +3429,51 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         {
             linked_onward = next_tree->link_target[next_tree->link_start[linked_object] + link];
         }
-        fprintf(rules->edges, "\t%u\t%u\t%u", arm_object, truth_onward, linked_onward);
-        fprintf(rules->edges, "\t%d\t%d\t%d\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%llu\t%llu\t%llu\t%llu\n",
-                truth_leaf, chosen_leaf, best_leaf, truth_shared, chosen_shared, best_shared, truth_mutual, one_object,
-                object_links, object_links_truth, unified_links, unified_matches_truth, members, truth_weight,
-                linked_weight, truth_web, linked_web);
+        {
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), arm_object, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), truth_onward, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), linked_onward, 1u);
+        }
+        {
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), truth_leaf);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), chosen_leaf);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal_signed(platform_file_line(rules->edges), best_leaf);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), truth_shared, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), chosen_shared, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), best_shared, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), truth_mutual, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), one_object, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), object_links, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), object_links_truth, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), unified_links, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), unified_matches_truth, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), members, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), truth_weight, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), linked_weight, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), truth_web, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\t");
+            mmgr_line_decimal(platform_file_line(rules->edges), linked_web, 1u);
+            mmgr_line_put(platform_file_line(rules->edges), "\n");
+        }
     }
     ok = ok && ((rules->nodes == NULL) || assign_bodies(frames, frame_count, (unsigned int)rules->mass_band));
     for (unsigned int frame = 0u; (ok != 0) && (rules->nodes != NULL) && (frame < frame_count); frame += 1u)
@@ -3223,23 +3507,74 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                 null_at_least += (unsigned int)(drawn >= final_score_here);
                 null_best = (drawn > null_best) ? drawn : null_best;
             }
-            fprintf(rules->nodes, "%s\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%d\t%llu\t%u\t%d\t%u\t%u\t%u\t%u\t%d\t%u\t%d",
-                    sample, tree->time, leaf, (unsigned int)(peak / plane),
-                    (unsigned int)((peak % plane) / buffers.width), (unsigned int)((peak % plane) % buffers.width),
-                    tree->sizes[leaf], object,
+            {
+                mmgr_line_put(platform_file_line(rules->nodes), sample);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), tree->time, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), leaf, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), (unsigned int)(peak / plane), 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), (unsigned int)((peak % plane) / buffers.width), 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), (unsigned int)((peak % plane) % buffers.width), 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), tree->sizes[leaf], 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), object, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(
+                    platform_file_line(rules->nodes),
                     (tree->member_start != NULL) ? (tree->member_start[object + 1u] - tree->member_start[object]) : 0u,
-                    (tree->forward != NULL) ? tree->forward[leaf] : -1, departure,
-                    (tree->forward_final_score != NULL) ? tree->forward_final_score[leaf] : 0u, object_link,
-                    object_links, tree->null_count, null_at_least, null_best,
-                    (tree->majority_target != NULL) ? (int)tree->majority_target[leaf] : -1,
-                    (tree->majority_agreed_rounds != NULL) ? tree->majority_agreed_rounds[leaf] : 0u,
-                    (tree->backward != NULL) ? tree->backward[leaf] : -1);
-            fprintf(rules->nodes, "\t%u\t%u\t%d\t%u", tree->body_id[leaf], tree->body_state[leaf],
-                    (tree->body_parent[leaf] == BODY_NONE) ? -1 : (int)tree->body_parent[leaf],
-                    (tree->touches != NULL) ? tree->touches[leaf] : 0u);
+                    1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal_signed(platform_file_line(rules->nodes),
+                                         (tree->forward != NULL) ? tree->forward[leaf] : -1);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), departure, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes),
+                                  (tree->forward_final_score != NULL) ? tree->forward_final_score[leaf] : 0u, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal_signed(platform_file_line(rules->nodes), object_link);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), object_links, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), tree->null_count, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), null_at_least, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), null_best, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal_signed(platform_file_line(rules->nodes),
+                                         (tree->majority_target != NULL) ? (int)tree->majority_target[leaf] : -1);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes),
+                                  (tree->majority_agreed_rounds != NULL) ? tree->majority_agreed_rounds[leaf] : 0u, 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal_signed(platform_file_line(rules->nodes),
+                                         (tree->backward != NULL) ? tree->backward[leaf] : -1);
+            }
+            {
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), tree->body_id[leaf], 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), tree->body_state[leaf], 1u);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal_signed(platform_file_line(rules->nodes),
+                                         (tree->body_parent[leaf] == BODY_NONE) ? -1 : (int)tree->body_parent[leaf]);
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(rules->nodes), (tree->touches != NULL) ? tree->touches[leaf] : 0u,
+                                  1u);
+            }
             const int split_from =
                 (((tree->body_state[leaf] & BODY_SPLIT) != 0u) && (tree->backward != NULL)) ? tree->backward[leaf] : -1;
-            fprintf(rules->nodes, "\t%d\n", split_from);
+            {
+                mmgr_line_put(platform_file_line(rules->nodes), "\t");
+                mmgr_line_decimal_signed(platform_file_line(rules->nodes), split_from);
+                mmgr_line_put(platform_file_line(rules->nodes), "\n");
+            }
         }
     }
     if (ok && (object || (rules->coherence != NULL) || (rules->vis_index != NULL) || (rules->export_directory != NULL)))
@@ -3315,7 +3650,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(scored), 1u);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(scored), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 6u);
             }
@@ -3364,24 +3699,76 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             platform_line_out_ended();
         }
         platform_line_flushed();
-        FILE *const log = log_open();
+        PlatformFile *const log = log_open();
         if (log != NULL)
         {
             char when[32];
             log_when(when, sizeof(when));
-            fprintf(log,
-                    "%s\tsample\t%s\t%s\t%u\t%u\t%u\t%u\t%u\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu"
-                    "\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu"
-                    "\t%llu\t%llu\t%llu\t%u\t%llu\t%llu\t%llu\n",
-                    when, log_rules(), sample, frame_count, object_total, leaf_total, largest_object, rejoined, scored,
-                    results->correct, results->branched, results->wrong, results->unlinked, results->missed,
-                    clocks.read / 1000ULL, clocks.bodies / 1000ULL, clocks.store / 1000ULL, clocks.ties / 1000ULL,
-                    clocks.motion / 1000ULL, clocks.landing / 1000ULL, clocks.overlap / 1000ULL, clocks.climb / 1000ULL,
-                    engines_done - started, finished - engines_done, g_web_queried - s_web_logged[0],
-                    g_web_moved - s_web_logged[1], g_web_capped - s_web_logged[2], WEB_MEMBERS,
-                    g_damp_leaves - s_web_logged[3], g_damp_landings - s_web_logged[4],
-                    (unsigned long long)DAMP_DEVIATIONS);
-            fclose(log);
+            {
+                mmgr_line_put(platform_file_line(log), when);
+                mmgr_line_put(platform_file_line(log), "\tsample\t");
+                mmgr_line_put(platform_file_line(log), log_rules());
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_put(platform_file_line(log), sample);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), frame_count, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), object_total, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), leaf_total, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), largest_object, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), rejoined, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), scored, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), results->correct, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), results->branched, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), results->wrong, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), results->unlinked, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), results->missed, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), clocks.read / 1000ULL, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), clocks.bodies / 1000ULL, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), clocks.store / 1000ULL, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), clocks.ties / 1000ULL, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), clocks.motion / 1000ULL, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), clocks.landing / 1000ULL, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), clocks.overlap / 1000ULL, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), clocks.climb / 1000ULL, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), engines_done - started, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), finished - engines_done, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), g_web_queried - s_web_logged[0], 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), g_web_moved - s_web_logged[1], 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), g_web_capped - s_web_logged[2], 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), WEB_MEMBERS, 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), g_damp_leaves - s_web_logged[3], 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), g_damp_landings - s_web_logged[4], 1u);
+                mmgr_line_put(platform_file_line(log), "\t");
+                mmgr_line_decimal(platform_file_line(log), (unsigned long long)DAMP_DEVIATIONS, 1u);
+                mmgr_line_put(platform_file_line(log), "\n");
+            }
+            platform_file_close(log);
             s_web_logged[0] = g_web_queried;
             s_web_logged[1] = g_web_moved;
             s_web_logged[2] = g_web_capped;

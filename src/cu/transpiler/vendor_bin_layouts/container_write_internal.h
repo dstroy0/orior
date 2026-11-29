@@ -7,8 +7,6 @@
 
 #include "container_write.h"
 
-#include <stdio.h>
-
 // what bounds the sections that a container can hold. The format does not say it: a format says where things are,
 // and this says how many of them the write will carry at once
 #define CONTAINER_SECTIONS 16384u

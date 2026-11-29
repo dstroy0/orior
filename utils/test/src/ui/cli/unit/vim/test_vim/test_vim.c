@@ -6,6 +6,7 @@
 // insert mode and out; the dot repeat; visual and visual line mode; the search prompt, n N * #; which keys each mode
 // takes; the label and the block caret; and Vim turned off. Each case opens its own view
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/editor/vim.h"
@@ -47,7 +48,7 @@ static void typed(const char *text)
     {
         char name[2] = {text[at], '\0'};
         // Explicit cast reads the byte as its code point
-        name[0] = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)name[0]}))
+        name[0] = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)name[0]}))
                       ? (char)(name[0] - 'a' + 'A')
                       : name[0];
         const CliViewInput key = {.type = CLI_VIEW_KEY, .name = name};

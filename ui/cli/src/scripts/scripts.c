@@ -14,6 +14,7 @@
 #include "../servers/lsp.h"
 #include "../text/json_tree.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "scripts_internal.h"
 
 // the most bytes of a plugin's code, the most bytes of its stored state, and how often the watcher looks, in
@@ -144,7 +145,7 @@ EMBED_INLINE unsigned long long scripts_number(const ScriptsCtx *args)
     unsigned long long at = 0ULL;
     // Explicit cast reads the byte as its code point
     while ((at < args->json->node[node].length) &&
-           ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]}))
+           ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]}))
     {
         value = (value * 10ULL) + (unsigned long long)(text[at] - '0');
         at += 1ULL;
@@ -330,8 +331,8 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     ready = ready && (mmgr_line_finish(&allowed) != 0ULL) && (mmgr_line_finish(&heaped) != 0ULL);
     // The permission model grants the host a read of its own file alone. It grants no write and no network. It grants
     // no worker, child process, addon or WASI. node:sqlite reaches files past the model, and the host has none
-    const char *const words[] = {"--permission", allow, "--no-experimental-sqlite",
-                                 "--disallow-code-generation-from-strings", heap, host_path};
+    const char *const words[] = {
+        "--permission", allow, "--no-experimental-sqlite", "--disallow-code-generation-from-strings", heap, host_path};
     CliLsp *const lsp =
         ready ? EMBED_CALL(cli_lsp_err_msg.start, CliLspErrMsgCfg, .err_msg = args->err_msg, .program = node,
                            .request = words, .count = 6u, .settings = s_scripts_host_unset,

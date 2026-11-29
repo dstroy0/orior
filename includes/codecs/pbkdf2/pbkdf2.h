@@ -5,7 +5,7 @@
 #ifndef PBKDF2_H
 #define PBKDF2_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

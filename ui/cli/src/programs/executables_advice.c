@@ -8,6 +8,7 @@
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "executables_internal.h"
 
 typedef struct
@@ -370,8 +371,8 @@ static void cli_fullest_each(const CliEachNameIsFolderCfg *args)
             {
                 const char one = piece[character];
                 // Explicit cast reads the byte as its code point
-                named = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)one}) ||
-                        (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)one})) || (one == '_') ||
+                named = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)one}) ||
+                        (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one})) || (one == '_') ||
                         (one == '.') || ((unsigned char)one >= 0x80u);
                 character += 1ULL;
             }

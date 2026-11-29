@@ -37,8 +37,6 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define PROBE_MAGIC 0x314E4550u
 
@@ -58,16 +56,16 @@ typedef struct
 static char s_results_text[SIM_LINE_CAPACITY + 1ull];
 
 // the fixed fields of the record in the order of the file. 0 at the end of the file, -1 where they break the format
-static int probe_header(FILE *file, ProbeRecord *record)
+static int probe_header(PlatformFile *file, ProbeRecord *record)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
-    if (fread(&record->magic, sizeof(record->magic), 1u, file) != 1u)
+    if (platform_file_read_items(&record->magic, sizeof(record->magic), 1u, file) != 1u)
     {
         return 0;
     }
     const int ok = (record->magic == PROBE_MAGIC) &&
-                   (fread(&record->has_target, sizeof(unsigned int), 1u, file) == 1u) &&
-                   (fread(&record->length, sizeof(unsigned long long), 6u, file) == 6u);
+                   (platform_file_read_items(&record->has_target, sizeof(unsigned int), 1u, file) == 1u) &&
+                   (platform_file_read_items(&record->length, sizeof(unsigned long long), 6u, file) == 6u);
     return ok ? 1 : -1;
 }
 
@@ -80,7 +78,7 @@ static unsigned long long probe_pages(unsigned long long bytes)
 // rounded up to pages. The call energy_phase_sums stores the values and the phase sums. The call energy_welford
 // stores the values and two arrays of one entry for each phase. Each gives them back before it returns. 0 where a
 // record breaks the format.
-static unsigned long long probe_declared(FILE *file)
+static unsigned long long probe_declared(PlatformFile *file)
 {
     unsigned long long pages_max = 1ull;
     for (;;)
@@ -99,7 +97,7 @@ static unsigned long long probe_declared(FILE *file)
         for (unsigned long long at = 0ull; at < (record.length * sequences); at += 1ull)
         {
             long long value = 0ll;
-            if (fread(&value, sizeof(value), 1u, file) != 1u)
+            if (platform_file_read_items(&value, sizeof(value), 1u, file) != 1u)
             {
                 return 0ull;
             }
@@ -446,7 +444,7 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    FILE *const file = fopen(arguments[1], "rb");
+    PlatformFile *const file = platform_file_open(arguments[1], "rb");
     if (file == NULL)
     {
         {
@@ -460,7 +458,7 @@ int program_main(int count, char **arguments)
         return 2;
     }
     const unsigned long long declared = probe_declared(file);
-    rewind(file);
+    (void)platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START);
     if (declared == 0ull)
     {
         {
@@ -471,14 +469,14 @@ int program_main(int count, char **arguments)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        fclose(file);
+        platform_file_close(file);
         return 2;
     }
     SimResults results;
     sim_open(&results, s_results_text);
     if (sim_job_submit(&results, "periodic_energy_probe", count, arguments, declared) == 0)
     {
-        fclose(file);
+        platform_file_close(file);
         return sim_close(&results, "periodic energy probe");
     }
     int ok = 1;
@@ -499,10 +497,12 @@ int program_main(int count, char **arguments)
             (header > 0) ? (long long *)platform_cell_cleared((size_t)(record.length + 1ull), sizeof(long long),
                                                               platform_place_g_program_owner, 0)
                          : NULL;
-        const int body = (values != NULL) && (target != NULL) &&
-                         (fread(values, sizeof(long long), (size_t)record.length, file) == (size_t)record.length) &&
-                         ((record.has_target == 0u) ||
-                          (fread(target, sizeof(long long), (size_t)record.length, file) == (size_t)record.length));
+        const int body =
+            (values != NULL) && (target != NULL) &&
+            (platform_file_read_items(values, sizeof(long long), (size_t)record.length, file) ==
+             (size_t)record.length) &&
+            ((record.has_target == 0u) || (platform_file_read_items(target, sizeof(long long), (size_t)record.length,
+                                                                    file) == (size_t)record.length));
         if (!body)
         {
             {
@@ -524,7 +524,7 @@ int program_main(int count, char **arguments)
         number += 1ull;
         platform_line_flushed();
     }
-    fclose(file);
+    platform_file_close(file);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "records ");

@@ -1,15 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../includes/arith/arith.h"
 #include "../../includes/codecs/sha256/sha256.h"
-#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "../../includes/platform/platform.h"
+#include "../../src/cu/engine/nbody/orior/orior.h"
+#include "embed_types.h"
+#include "memoria_operor/memoria_operor.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <math.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #define AB_CORPUS_BYTES 4096u
 
@@ -25,16 +23,16 @@
 
 typedef struct
 {
-    uint64_t reads;
-    uint32_t found;
+    embed_u64 reads;
+    embed_u32 found;
 } AbResult;
 
-static uint8_t s_ab_english[AB_CORPUS_BYTES];
-static uint8_t s_ab_structured[AB_CORPUS_BYTES];
-static uint8_t s_ab_periodic[AB_CORPUS_BYTES];
-static uint8_t s_ab_uniform[AB_CORPUS_BYTES];
+static embed_u8 s_ab_english[AB_CORPUS_BYTES];
+static embed_u8 s_ab_structured[AB_CORPUS_BYTES];
+static embed_u8 s_ab_periodic[AB_CORPUS_BYTES];
+static embed_u8 s_ab_uniform[AB_CORPUS_BYTES];
 
-static uint8_t s_ab_mixed[AB_CORPUS_BYTES];
+static embed_u8 s_ab_mixed[AB_CORPUS_BYTES];
 
 static const char s_ab_prose[] =
     "the quick brown fox jumps over the lazy dog while the quiet queen quietly questioned whether "
@@ -69,105 +67,104 @@ static const char s_ab_prose[] =
     "the smell of it reached them from a considerable distance up the road, which improved their "
     "mood more than anything either of them could have said. ";
 
-static const char s_ab_source[] =
-    "static void walk_rows(const uint8_t *bytes, size_t length, uint32_t *counts)\n"
-    "{\n"
-    "    for (size_t index = 0u; index < length; index++)\n"
-    "    {\n"
-    "        counts[bytes[index]]++;\n"
-    "    }\n"
-    "}\n"
-    "\n"
-    "static uint32_t pick_lowest(const uint8_t *needle, size_t length)\n"
-    "{\n"
-    "    uint32_t best = 0u;\n"
-    "    unsigned best_cost = 256u;\n"
-    "    for (size_t index = 0u; index < length; index++)\n"
-    "    {\n"
-    "        const unsigned cost = table[needle[index]];\n"
-    "        if (cost < best_cost)\n"
-    "        {\n"
-    "            best_cost = cost;\n"
-    "            best = (uint32_t)index;\n"
-    "        }\n"
-    "    }\n"
-    "    return best;\n"
-    "}\n"
-    "\n"
-    "embed_bool sift_span(const SiftCfg *args)\n"
-    "{\n"
-    "    ASSERT(args->bytes != NULL, \"a span with no bytes\");\n"
-    "    if (args->length < args->needle_len)\n"
-    "    {\n"
-    "        return EMBED_FALSE;\n"
-    "    }\n"
-    "    const size_t anchor = pick_lowest(args->needle, args->needle_len);\n"
-    "    for (size_t start = 0u; (start + args->needle_len) <= args->length; start++)\n"
-    "    {\n"
-    "        if (args->bytes[start + anchor] != args->needle[anchor])\n"
-    "        {\n"
-    "            continue;\n"
-    "        }\n"
-    "        if (span_equal(&args->bytes[start], args->needle, args->needle_len))\n"
-    "        {\n"
-    "            return EMBED_TRUE;\n"
-    "        }\n"
-    "    }\n"
-    "    return EMBED_FALSE;\n"
-    "}\n";
+static const char s_ab_source[] = "static void walk_rows(const uint8_t *bytes, size_t length, uint32_t *counts)\n"
+                                  "{\n"
+                                  "    for (size_t index = 0u; index < length; index++)\n"
+                                  "    {\n"
+                                  "        counts[bytes[index]]++;\n"
+                                  "    }\n"
+                                  "}\n"
+                                  "\n"
+                                  "static uint32_t pick_lowest(const uint8_t *needle, size_t length)\n"
+                                  "{\n"
+                                  "    uint32_t best = 0u;\n"
+                                  "    unsigned best_cost = 256u;\n"
+                                  "    for (size_t index = 0u; index < length; index++)\n"
+                                  "    {\n"
+                                  "        const unsigned cost = table[needle[index]];\n"
+                                  "        if (cost < best_cost)\n"
+                                  "        {\n"
+                                  "            best_cost = cost;\n"
+                                  "            best = (uint32_t)index;\n"
+                                  "        }\n"
+                                  "    }\n"
+                                  "    return best;\n"
+                                  "}\n"
+                                  "\n"
+                                  "embed_bool sift_span(const SiftCfg *args)\n"
+                                  "{\n"
+                                  "    ASSERT(args->bytes != NULL, \"a span with no bytes\");\n"
+                                  "    if (args->length < args->needle_len)\n"
+                                  "    {\n"
+                                  "        return EMBED_FALSE;\n"
+                                  "    }\n"
+                                  "    const size_t anchor = pick_lowest(args->needle, args->needle_len);\n"
+                                  "    for (size_t start = 0u; (start + args->needle_len) <= args->length; start++)\n"
+                                  "    {\n"
+                                  "        if (args->bytes[start + anchor] != args->needle[anchor])\n"
+                                  "        {\n"
+                                  "            continue;\n"
+                                  "        }\n"
+                                  "        if (span_equal(&args->bytes[start], args->needle, args->needle_len))\n"
+                                  "        {\n"
+                                  "            return EMBED_TRUE;\n"
+                                  "        }\n"
+                                  "    }\n"
+                                  "    return EMBED_FALSE;\n"
+                                  "}\n";
 
-static size_t ab_fill_text(uint8_t *into, const char *text, size_t length)
+static size_t ab_fill_text(embed_u8 *into, const char *text, size_t length)
 {
     const size_t available = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const size_t usable = (available < length) ? available : length;
 
     for (size_t index = 0u; index < usable; index++)
     {
-        into[index] = (uint8_t)text[index];
+        into[index] = (embed_u8)text[index];
     }
     return usable;
 }
 
-static size_t ab_fill_periodic(uint8_t *into, size_t length)
+static size_t ab_fill_periodic(embed_u8 *into, size_t length)
 {
     static const char digits[] = "0123456789abcdef";
     const size_t records = length / 16u;
 
     for (size_t record = 0u; record < records; record++)
     {
-        uint8_t *const at = &into[record * 16u];
+        embed_u8 *const at = &into[record * 16u];
         const size_t counter = record * 2654435761u;
 
-        at[0] = (uint8_t)digits[(counter >> 12) & 0xFu];
-        at[1] = (uint8_t)digits[(counter >> 8) & 0xFu];
-        at[2] = (uint8_t)digits[(counter >> 4) & 0xFu];
-        at[3] = (uint8_t)digits[counter & 0xFu];
-        at[4] = (uint8_t)',';
+        at[0] = (embed_u8)digits[(counter >> 12) & 0xFu];
+        at[1] = (embed_u8)digits[(counter >> 8) & 0xFu];
+        at[2] = (embed_u8)digits[(counter >> 4) & 0xFu];
+        at[3] = (embed_u8)digits[counter & 0xFu];
+        at[4] = (embed_u8)',';
         for (unsigned character = 0u; character < 6u; character++)
         {
-            at[5u + character] = (uint8_t)('a' + (int)((counter >> (character * 3u)) % 26u));
+            at[5u + character] = (embed_u8)('a' + (int)((counter >> (character * 3u)) % 26u));
         }
-        at[11] = (uint8_t)',';
-        at[12] = (uint8_t)('0' + (int)((counter / 100u) % 10u));
-        at[13] = (uint8_t)('0' + (int)((counter / 10u) % 10u));
-        at[14] = (uint8_t)('0' + (int)(counter % 10u));
-        at[15] = (uint8_t)'\n';
+        at[11] = (embed_u8)',';
+        at[12] = (embed_u8)('0' + (int)((counter / 100u) % 10u));
+        at[13] = (embed_u8)('0' + (int)((counter / 10u) % 10u));
+        at[14] = (embed_u8)('0' + (int)(counter % 10u));
+        at[15] = (embed_u8)'\n';
     }
     return records * 16u;
 }
 
-static void ab_fill_uniform(uint8_t *into, size_t length)
+static void ab_fill_uniform(embed_u8 *into, size_t length)
 {
-    uint8_t counter[8];
-    uint8_t digest[SHA256_BYTES];
+    embed_u8 counter[8];
+    embed_u8 digest[SHA256_BYTES];
     size_t written = 0u;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     while (written < length)
     {
         for (unsigned index = 0u; index < 8u; index++)
         {
-            counter[index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+            counter[index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
         sha256(counter, sizeof counter, digest);
 
@@ -180,7 +177,7 @@ static void ab_fill_uniform(uint8_t *into, size_t length)
     }
 }
 
-static AbResult ab_naive(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+static AbResult ab_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     AbResult result = {0u, 0u};
 
@@ -205,7 +202,7 @@ static AbResult ab_naive(const uint8_t *corpus, size_t corpus_len, const uint8_t
     return result;
 }
 
-static AbResult ab_kmp(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+static AbResult ab_kmp(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     static size_t border[AB_MAX_NEEDLE];
     AbResult result = {0u, 0u};
@@ -229,7 +226,7 @@ static AbResult ab_kmp(const uint8_t *corpus, size_t corpus_len, const uint8_t *
 
     for (size_t at = 0u; at < corpus_len; at++)
     {
-        const uint8_t seen = corpus[at];
+        const embed_u8 seen = corpus[at];
 
         result.reads++;
         while ((state > 0u) && (seen != needle[state]))
@@ -249,7 +246,7 @@ static AbResult ab_kmp(const uint8_t *corpus, size_t corpus_len, const uint8_t *
     return result;
 }
 
-static AbResult ab_anchored(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
+static AbResult ab_anchored(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
                             size_t anchor)
 {
     size_t advance[256];
@@ -268,7 +265,7 @@ static AbResult ab_anchored(const uint8_t *corpus, size_t corpus_len, const uint
 
     while ((start + needle_len) <= corpus_len)
     {
-        const uint8_t seen = corpus[start + anchor];
+        const embed_u8 seen = corpus[start + anchor];
 
         result.reads++;
         if (seen == needle[anchor])
@@ -301,7 +298,7 @@ static AbResult ab_anchored(const uint8_t *corpus, size_t corpus_len, const uint
     return result;
 }
 
-static AbResult ab_horspool_rare(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
+static AbResult ab_horspool_rare(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
                                  size_t rare)
 {
     size_t advance[256];
@@ -321,7 +318,7 @@ static AbResult ab_horspool_rare(const uint8_t *corpus, size_t corpus_len, const
 
     while ((start + needle_len) <= corpus_len)
     {
-        const uint8_t seen = corpus[start + anchor];
+        const embed_u8 seen = corpus[start + anchor];
 
         result.reads++;
         if (seen != needle[anchor])
@@ -363,7 +360,7 @@ static AbResult ab_horspool_rare(const uint8_t *corpus, size_t corpus_len, const
     return result;
 }
 
-static size_t ab_best_anchor(const uint8_t *needle, size_t length, const double *frequency)
+static size_t ab_best_anchor(const embed_u8 *needle, size_t length, const double *frequency)
 {
     size_t best = length - 1u;
     double best_value = -1.0;
@@ -397,11 +394,11 @@ static size_t ab_best_anchor(const uint8_t *needle, size_t length, const double 
     return best;
 }
 
-static AbResult ab_interrogative(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                                 uint32_t *carried)
+static AbResult ab_interrogative(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                                 embed_u32 *carried)
 {
-    uint32_t local_count[256];
-    uint32_t *const seen_count = (carried != NULL) ? carried : local_count;
+    embed_u32 local_count[256];
+    embed_u32 *const seen_count = (carried != NULL) ? carried : local_count;
     double estimate[256];
     size_t advance[256];
     AbResult result = {0u, 0u};
@@ -436,7 +433,7 @@ static AbResult ab_interrogative(const uint8_t *corpus, size_t corpus_len, const
 
     while ((start + needle_len) <= corpus_len)
     {
-        const uint8_t answer = corpus[start + anchor];
+        const embed_u8 answer = corpus[start + anchor];
 
         result.reads++;
         seen_count[answer]++;
@@ -502,7 +499,7 @@ static AbResult ab_interrogative(const uint8_t *corpus, size_t corpus_len, const
     return result;
 }
 
-static AbResult ab_distance_only(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
+static AbResult ab_distance_only(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
                                  double *carried, unsigned steer, unsigned pull_to_center, double gain_now,
                                  double gain_history, double gain_trend)
 {
@@ -550,7 +547,7 @@ static AbResult ab_distance_only(const uint8_t *corpus, size_t corpus_len, const
 
     while ((start + needle_len) <= corpus_len)
     {
-        const uint8_t answer = corpus[start + anchor];
+        const embed_u8 answer = corpus[start + anchor];
         size_t traveled;
 
         result.reads++;
@@ -589,9 +586,9 @@ static AbResult ab_distance_only(const uint8_t *corpus, size_t corpus_len, const
         for (size_t offset = 0u; offset < needle_len; offset++)
         {
             const double would_travel =
-                (needle[offset] == answer) ? 1.0
-                                           : ((previous == needle_len) ? (double)(offset + 1u)
-                                                                       : (double)(offset - previous));
+                (needle[offset] == answer)
+                    ? 1.0
+                    : ((previous == needle_len) ? (double)(offset + 1u) : (double)(offset - previous));
 
             if (gain_trend < 0.0)
             {
@@ -705,10 +702,10 @@ static AbResult ab_distance_only(const uint8_t *corpus, size_t corpus_len, const
     return result;
 }
 
-static AbResult ab_free_order(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                              size_t stride, size_t *depth, unsigned confirm, uint64_t *mirror)
+static AbResult ab_free_order(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                              size_t stride, size_t *depth, unsigned confirm, embed_u64 *mirror)
 {
-    static uint8_t alive[AB_CORPUS_BYTES];
+    static embed_u8 alive[AB_CORPUS_BYTES];
     AbResult result = {0u, 0u};
 
     if ((needle_len == 0u) || (corpus_len < needle_len))
@@ -726,7 +723,7 @@ static AbResult ab_free_order(const uint8_t *corpus, size_t corpus_len, const ui
 
     for (size_t at = 0u; at < corpus_len; at += stride)
     {
-        const uint8_t answer = corpus[at];
+        const embed_u8 answer = corpus[at];
         const size_t lowest = (at >= (needle_len - 1u)) ? ((at - needle_len) + 1u) : 0u;
         const size_t highest = (at < alignments) ? at : (alignments - 1u);
 
@@ -806,12 +803,12 @@ static AbResult ab_free_order(const uint8_t *corpus, size_t corpus_len, const ui
     return result;
 }
 
-static AbResult ab_adaptive(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                            size_t *probes, uint64_t *mirror)
+static AbResult ab_adaptive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                            size_t *probes, embed_u64 *mirror)
 {
-    static uint8_t alive[AB_CORPUS_BYTES];
-    static uint8_t probed[AB_CORPUS_BYTES];
-    static uint32_t before[AB_CORPUS_BYTES + 1u];
+    static embed_u8 alive[AB_CORPUS_BYTES];
+    static embed_u8 probed[AB_CORPUS_BYTES];
+    static embed_u32 before[AB_CORPUS_BYTES + 1u];
     AbResult result = {0u, 0u};
 
     *probes = 0u;
@@ -839,11 +836,11 @@ static AbResult ab_adaptive(const uint8_t *corpus, size_t corpus_len, const uint
         before[0] = 0u;
         for (size_t start = 0u; start < alignments; start++)
         {
-            before[start + 1u] = before[start] + (uint32_t)alive[start];
+            before[start + 1u] = before[start] + (embed_u32)alive[start];
         }
 
         size_t chosen = corpus_len;
-        uint32_t best = 0u;
+        embed_u32 best = 0u;
 
         for (size_t at = 0u; at < corpus_len; at++)
         {
@@ -860,7 +857,7 @@ static AbResult ab_adaptive(const uint8_t *corpus, size_t corpus_len, const uint
                 continue;
             }
 
-            const uint32_t covered = before[highest + 1u] - before[lowest];
+            const embed_u32 covered = before[highest + 1u] - before[lowest];
 
             if (covered > best)
             {
@@ -874,7 +871,7 @@ static AbResult ab_adaptive(const uint8_t *corpus, size_t corpus_len, const uint
             break;
         }
 
-        const uint8_t answer = corpus[chosen];
+        const embed_u8 answer = corpus[chosen];
         const size_t lowest = (chosen >= (needle_len - 1u)) ? ((chosen - needle_len) + 1u) : 0u;
         const size_t highest = (chosen < alignments) ? chosen : (alignments - 1u);
         size_t killed = 0u;
@@ -945,19 +942,19 @@ static AbResult ab_adaptive(const uint8_t *corpus, size_t corpus_len, const uint
 
 #define AB_DISCOVER_READS 512u
 
-static void ab_draw_noise(uint8_t *into, size_t length, uint64_t salt)
+static void ab_draw_noise(embed_u8 *into, size_t length, embed_u64 salt)
 {
-    uint8_t seed[16];
-    uint8_t digest[SHA256_BYTES];
+    embed_u8 seed[16];
+    embed_u8 digest[SHA256_BYTES];
     size_t written = 0u;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     while (written < length)
     {
         for (unsigned index = 0u; index < 8u; index++)
         {
-            seed[index] = (uint8_t)((salt >> (56u - (index * 8u))) & 0xFFu);
-            seed[8u + index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+            seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
+            seed[8u + index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
         }
         sha256(seed, sizeof seed, digest);
 
@@ -970,22 +967,22 @@ static void ab_draw_noise(uint8_t *into, size_t length, uint64_t salt)
     }
 }
 
-static double ab_shift_survey(const uint8_t *corpus, size_t corpus_len, unsigned *found, double *peak,
+static double ab_shift_survey(const embed_u8 *corpus, size_t corpus_len, unsigned *found, double *peak,
                               size_t *peak_shift)
 {
     static size_t spots[AB_DISCOVER_READS];
-    static uint8_t seen[AB_DISCOVER_READS];
-    static uint32_t tests[AB_CORPUS_BYTES];
-    static uint32_t agrees[AB_CORPUS_BYTES];
-    static uint8_t noise[AB_DISCOVER_READS * 2u];
+    static embed_u8 seen[AB_DISCOVER_READS];
+    static embed_u32 tests[AB_CORPUS_BYTES];
+    static embed_u32 agrees[AB_CORPUS_BYTES];
+    static embed_u8 noise[AB_DISCOVER_READS * 2u];
 
     ab_draw_noise(noise, sizeof noise, 0xD15C0FEEuLL);
 
     for (unsigned index = 0u; index < AB_DISCOVER_READS; index++)
     {
-        const uint32_t drawn = ((uint32_t)noise[index * 2u] << 8) | (uint32_t)noise[(index * 2u) + 1u];
+        const embed_u32 drawn = ((embed_u32)noise[index * 2u] << 8) | (embed_u32)noise[(index * 2u) + 1u];
 
-        spots[index] = (size_t)(drawn % (uint32_t)corpus_len);
+        spots[index] = (size_t)(drawn % (embed_u32)corpus_len);
         seen[index] = corpus[spots[index]];
     }
 
@@ -996,7 +993,7 @@ static double ab_shift_survey(const uint8_t *corpus, size_t corpus_len, unsigned
     }
 
     double collision = 0.0;
-    uint32_t counts[256];
+    embed_u32 counts[256];
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
@@ -1017,8 +1014,8 @@ static double ab_shift_survey(const uint8_t *corpus, size_t corpus_len, unsigned
     {
         for (unsigned right = left + 1u; right < AB_DISCOVER_READS; right++)
         {
-            const size_t apart = (spots[left] > spots[right]) ? (spots[left] - spots[right])
-                                                              : (spots[right] - spots[left]);
+            const size_t apart =
+                (spots[left] > spots[right]) ? (spots[left] - spots[right]) : (spots[right] - spots[left]);
             if (apart == 0u)
             {
                 continue;
@@ -1044,7 +1041,7 @@ static double ab_shift_survey(const uint8_t *corpus, size_t corpus_len, unsigned
         }
 
         const double rate = (double)agrees[shift] / (double)tests[shift];
-        const double spread = sqrt((collision * (1.0 - collision)) / (double)tests[shift]);
+        const double spread = arith_root((collision * (1.0 - collision)) / (double)tests[shift]);
         const double excess = (spread > 0.0) ? ((rate - collision) / spread) : 0.0;
 
         if (excess > 6.0)
@@ -1064,10 +1061,10 @@ static double ab_shift_survey(const uint8_t *corpus, size_t corpus_len, unsigned
     return collision;
 }
 
-static void ab_discover(const char *name, const uint8_t *corpus, size_t corpus_len)
+static void ab_discover(const char *name, const embed_u8 *corpus, size_t corpus_len)
 {
-    static uint8_t shuffled[AB_CORPUS_BYTES];
-    static uint8_t noise[AB_CORPUS_BYTES * 2u];
+    static embed_u8 shuffled[AB_CORPUS_BYTES];
+    static embed_u8 noise[AB_CORPUS_BYTES * 2u];
 
     unsigned real_found = 0u;
     unsigned null_found = 0u;
@@ -1086,9 +1083,9 @@ static void ab_discover(const char *name, const uint8_t *corpus, size_t corpus_l
 
     for (size_t at = corpus_len - 1u; at > 0u; at--)
     {
-        const uint32_t drawn = ((uint32_t)noise[at * 2u] << 8) | (uint32_t)noise[(at * 2u) + 1u];
-        const size_t pick = (size_t)(drawn % (uint32_t)(at + 1u));
-        const uint8_t swapped = shuffled[at];
+        const embed_u32 drawn = ((embed_u32)noise[at * 2u] << 8) | (embed_u32)noise[(at * 2u) + 1u];
+        const size_t pick = (size_t)(drawn % (embed_u32)(at + 1u));
+        const embed_u8 swapped = shuffled[at];
 
         shuffled[at] = shuffled[pick];
         shuffled[pick] = swapped;
@@ -1096,14 +1093,33 @@ static void ab_discover(const char *name, const uint8_t *corpus, size_t corpus_l
 
     (void)ab_shift_survey(shuffled, corpus_len, &null_found, &null_peak, &null_shift);
 
-    printf("ancorae_discover,%s,%u,%.6f,%u,%u,%u,%.1f,%.1f\n", name, (unsigned)corpus_len, collision,
-           real_found, null_found, (unsigned)real_shift, real_peak, null_peak);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_discover,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(collision), 6u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, real_found, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, null_found, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)real_shift, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(real_peak), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(null_peak), 1u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
-static double ab_spacing(const uint8_t *corpus, size_t length, unsigned *which, double *gap)
+static double ab_spacing(const embed_u8 *corpus, size_t length, unsigned *which, double *gap)
 {
     size_t seen_at[256];
-    uint32_t counted[256];
+    embed_u32 counted[256];
     double total[256];
     double squares[256];
 
@@ -1117,7 +1133,7 @@ static double ab_spacing(const uint8_t *corpus, size_t length, unsigned *which, 
 
     for (size_t at = 0u; at < length; at++)
     {
-        const uint8_t current_byte = corpus[at];
+        const embed_u8 current_byte = corpus[at];
 
         if (seen_at[current_byte] != length)
         {
@@ -1167,10 +1183,10 @@ static double ab_spacing(const uint8_t *corpus, size_t length, unsigned *which, 
     return tightest;
 }
 
-static void ab_language(const char *name, const uint8_t *corpus, size_t corpus_len)
+static void ab_language(const char *name, const embed_u8 *corpus, size_t corpus_len)
 {
-    static uint8_t shuffled[AB_FILE_BYTES];
-    static uint8_t noise[AB_FILE_BYTES * 2u];
+    static embed_u8 shuffled[AB_FILE_BYTES];
+    static embed_u8 noise[AB_FILE_BYTES * 2u];
 
     unsigned real_byte = 0u;
     unsigned null_byte = 0u;
@@ -1187,9 +1203,9 @@ static void ab_language(const char *name, const uint8_t *corpus, size_t corpus_l
 
     for (size_t at = corpus_len - 1u; at > 0u; at--)
     {
-        const uint32_t drawn = ((uint32_t)noise[at * 2u] << 8) | (uint32_t)noise[(at * 2u) + 1u];
-        const size_t pick = (size_t)(drawn % (uint32_t)(at + 1u));
-        const uint8_t swapped = shuffled[at];
+        const embed_u32 drawn = ((embed_u32)noise[at * 2u] << 8) | (embed_u32)noise[(at * 2u) + 1u];
+        const size_t pick = (size_t)(drawn % (embed_u32)(at + 1u));
+        const embed_u8 swapped = shuffled[at];
 
         shuffled[at] = shuffled[pick];
         shuffled[pick] = swapped;
@@ -1197,13 +1213,32 @@ static void ab_language(const char *name, const uint8_t *corpus, size_t corpus_l
 
     const double null_tight = ab_spacing(shuffled, corpus_len, &null_byte, &null_gap);
 
-    printf("ancorae_language,%s,%u,%u,%.2f,%.4f,%u,%.4f,%.2f\n", name, (unsigned)corpus_len, real_byte,
-           real_gap, real_tight, null_byte, null_tight,
-           (real_tight > 0.0) ? (null_tight / real_tight) : 0.0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_language,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, real_byte, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(real_gap), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(real_tight), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, null_byte, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(null_tight), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)((real_tight > 0.0) ? (null_tight / real_tight) : 0.0), 2u, 0u,
+                        EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
-static void ab_boundary_filter(const char *name, const uint8_t *corpus, size_t corpus_len, size_t needle_len,
-                               uint8_t marker)
+static void ab_boundary_filter(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len,
+                               embed_u8 marker)
 {
     size_t marked = 0u;
 
@@ -1278,16 +1313,35 @@ static void ab_boundary_filter(const char *name, const uint8_t *corpus, size_t c
     const double mean_marks = signature / count;
     const double mean_survivors = survivors / count;
 
-    printf("ancorae_boundary,%s,%u,%u,%u,%.2f,%.2f,%.1f,%.4f\n", name, (unsigned)needle_len, (unsigned)corpus_len,
-           (unsigned)marked, mean_marks, mean_survivors,
-           (double)alignments / ((mean_survivors > 0.0) ? mean_survivors : 1.0), (double)marked / (double)corpus_len);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_boundary,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)marked, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(mean_marks), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(mean_survivors), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)((double)alignments / ((mean_survivors > 0.0) ? mean_survivors : 1.0)), 1u,
+                        0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)((double)marked / (double)corpus_len), 4u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 typedef struct
 {
-    uint64_t stamp;
-    uint32_t seen;
-    uint32_t span;
+    embed_u64 stamp;
+    embed_u32 seen;
+    embed_u32 span;
 } AbUnit;
 
 static int ab_by_frequency(const void *left, const void *right)
@@ -1314,7 +1368,7 @@ static int ab_by_stamp(const void *left, const void *right)
     return 0;
 }
 
-static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus_len, uint8_t marker)
+static void ab_universals(const char *name, const embed_u8 *corpus, size_t corpus_len, embed_u8 marker)
 {
     static AbUnit units[AB_FILE_UNITS];
     size_t count = 0u;
@@ -1329,11 +1383,11 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
         }
 
         const size_t opened = at;
-        uint64_t stamp = 1469598103934665603uLL;
+        embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
         {
-            stamp ^= (uint64_t)corpus[at];
+            stamp ^= (embed_u64)corpus[at];
             stamp *= 1099511628211uLL;
             at++;
         }
@@ -1341,7 +1395,7 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
         {
             units[count].stamp = stamp;
             units[count].seen = 1u;
-            units[count].span = (uint32_t)(at - opened);
+            units[count].span = (embed_u32)(at - opened);
             count++;
         }
     }
@@ -1351,7 +1405,19 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
         return;
     }
 
-    qsort(units, count, sizeof units[0], ab_by_stamp);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (sizeof units[0]),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = units, .bytes = sizeof units[0], .scratch = sort_scratch,
+                         .count = count, .order = ab_by_stamp);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
 
     size_t distinct = 0u;
 
@@ -1364,13 +1430,25 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
             run++;
         }
         units[distinct].stamp = units[index].stamp;
-        units[distinct].seen = (uint32_t)(run - index);
+        units[distinct].seen = (embed_u32)(run - index);
         units[distinct].span = units[index].span;
         distinct++;
         index = run;
     }
 
-    qsort(units, distinct, sizeof units[0], ab_by_frequency);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(distinct) * (sizeof units[0]),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = units, .bytes = sizeof units[0], .scratch = sort_scratch,
+                         .count = distinct, .order = ab_by_frequency);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
 
     const size_t ranked = (distinct < 100u) ? distinct : 100u;
     double sum_x = 0.0;
@@ -1380,8 +1458,8 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
 
     for (size_t index = 0u; index < ranked; index++)
     {
-        const double rank = log((double)(index + 1u));
-        const double freq = log((double)units[index].seen);
+        const double rank = arith_log((double)(index + 1u));
+        const double freq = arith_log((double)units[index].seen);
 
         sum_x += rank;
         sum_y += freq;
@@ -1399,7 +1477,7 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
     for (size_t index = 0u; index < distinct; index++)
     {
         mean_span += (double)units[index].span;
-        mean_freq += log((double)units[index].seen);
+        mean_freq += arith_log((double)units[index].seen);
     }
     mean_span /= (double)distinct;
     mean_freq /= (double)distinct;
@@ -1411,14 +1489,14 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
     for (size_t index = 0u; index < distinct; index++)
     {
         const double span_off = (double)units[index].span - mean_span;
-        const double freq_off = log((double)units[index].seen) - mean_freq;
+        const double freq_off = arith_log((double)units[index].seen) - mean_freq;
 
         covariance += span_off * freq_off;
         span_spread += span_off * span_off;
         freq_spread += freq_off * freq_off;
     }
 
-    const double spread = sqrt(span_spread * freq_spread);
+    const double spread = arith_root(span_spread * freq_spread);
     const double brevity = (spread > 0.0) ? (covariance / spread) : 0.0;
 
     double carried = 0.0;
@@ -1438,11 +1516,11 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
             }
 
             const size_t opened = at;
-            uint64_t stamp = 1469598103934665603uLL;
+            embed_u64 stamp = 1469598103934665603uLL;
 
             while ((at < corpus_len) && (corpus[at] != marker))
             {
-                stamp ^= (uint64_t)corpus[at];
+                stamp ^= (embed_u64)corpus[at];
                 stamp *= 1099511628211uLL;
                 at++;
             }
@@ -1450,12 +1528,24 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
             {
                 budgeted[taken].stamp = stamp;
                 budgeted[taken].seen = 1u;
-                budgeted[taken].span = (uint32_t)(at - opened);
+                budgeted[taken].span = (embed_u32)(at - opened);
                 taken++;
             }
         }
 
-        qsort(budgeted, taken, sizeof budgeted[0], ab_by_stamp);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (sizeof budgeted[0]),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = budgeted, .bytes = sizeof budgeted[0],
+                             .scratch = sort_scratch, .count = taken, .order = ab_by_stamp);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
 
         while (walk < taken)
         {
@@ -1468,23 +1558,44 @@ static void ab_universals(const char *name, const uint8_t *corpus, size_t corpus
 
             const double share = (double)(run - walk) / (double)taken;
 
-            carried -= share * log2(share);
+            carried -= share * arith_log2(share);
             budgeted[distinct_budgeted] = budgeted[walk];
             distinct_budgeted++;
             walk = run;
         }
     }
 
-    printf("ancorae_universal,%s,%u,%u,%u,%.2f,%.3f,%.3f,%u,%.3f\n", name, (unsigned)corpus_len, (unsigned)count,
-           (unsigned)distinct, mean_span, slope, brevity, (unsigned)distinct_budgeted, carried);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_universal,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)count, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)distinct, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(mean_span), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(slope), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(brevity), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)distinct_budgeted, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(carried), 3u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 typedef struct
 {
-    uint64_t stamp;
-    uint64_t next;
-    uint32_t where;
-    uint32_t span;
+    embed_u64 stamp;
+    embed_u64 next;
+    embed_u32 where;
+    embed_u32 span;
 } AbLink;
 
 static int ab_by_pair(const void *left, const void *right)
@@ -1503,7 +1614,7 @@ static int ab_by_pair(const void *left, const void *right)
     return 0;
 }
 
-static void ab_variety(const char *name, const uint8_t *corpus, size_t corpus_len, uint8_t marker)
+static void ab_variety(const char *name, const embed_u8 *corpus, size_t corpus_len, embed_u8 marker)
 {
     static AbLink links[AB_TOKEN_BUDGET];
     size_t taken = 0u;
@@ -1517,19 +1628,19 @@ static void ab_variety(const char *name, const uint8_t *corpus, size_t corpus_le
         }
 
         const size_t opened = at;
-        uint64_t stamp = 1469598103934665603uLL;
+        embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
         {
-            stamp ^= (uint64_t)corpus[at];
+            stamp ^= (embed_u64)corpus[at];
             stamp *= 1099511628211uLL;
             at++;
         }
         if (at > opened)
         {
             links[taken].stamp = stamp;
-            links[taken].where = (uint32_t)opened;
-            links[taken].span = (uint32_t)(at - opened);
+            links[taken].where = (embed_u32)opened;
+            links[taken].span = (embed_u32)(at - opened);
             taken++;
         }
     }
@@ -1545,9 +1656,27 @@ static void ab_variety(const char *name, const uint8_t *corpus, size_t corpus_le
     }
     links[taken - 1u].next = 0u;
 
-    qsort(links, taken, sizeof links[0], ab_by_pair);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (sizeof links[0]),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = links, .bytes = sizeof links[0], .scratch = sort_scratch,
+                         .count = taken, .order = ab_by_pair);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
 
-    printf("# %s\n", name);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "# ");
+        mmgr_line_put(output_line, name);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     size_t index = 0u;
     AbLink best[12];
@@ -1639,12 +1768,54 @@ static void ab_variety(const char *name, const uint8_t *corpus, size_t corpus_le
         counted[pick] = swap_seen;
         varied[pick] = swap_varied;
 
-        printf("#   %-18.*s %-8u %-10u %.3f\n", (int)best[position].span, &corpus[best[position].where],
-               (unsigned)counted[position], (unsigned)varied[position], score[position]);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "#   ");
+            {
+                char linea_piece[256u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                (void)mmgr_line_put_max(&linea_piece_line, &corpus[best[position].where],
+                                        (size_t)((int)best[position].span));
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 18u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned)counted[position]), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned)varied[position]), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 10u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)(score[position]), 3u, 0u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
-    printf("ancorae_formula,%s,%u,%u,%.4f\n", name, (unsigned)taken, variety_count,
-           (variety_count > 0u) ? (variety_total / (double)variety_count) : 0.0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_formula,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)taken, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, variety_count, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)((variety_count > 0u) ? (variety_total / (double)variety_count) : 0.0), 4u,
+                        0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 static int ab_by_place(const void *left, const void *right)
@@ -1663,7 +1834,7 @@ static int ab_by_place(const void *left, const void *right)
     return 0;
 }
 
-static void ab_salience(const char *name, const uint8_t *corpus, size_t corpus_len, uint8_t marker)
+static void ab_salience(const char *name, const embed_u8 *corpus, size_t corpus_len, embed_u8 marker)
 {
     static AbLink places[AB_TOKEN_BUDGET];
     size_t taken = 0u;
@@ -1677,20 +1848,20 @@ static void ab_salience(const char *name, const uint8_t *corpus, size_t corpus_l
         }
 
         const size_t opened = at;
-        uint64_t stamp = 1469598103934665603uLL;
+        embed_u64 stamp = 1469598103934665603uLL;
 
         while ((at < corpus_len) && (corpus[at] != marker))
         {
-            stamp ^= (uint64_t)corpus[at];
+            stamp ^= (embed_u64)corpus[at];
             stamp *= 1099511628211uLL;
             at++;
         }
         if (at > opened)
         {
             places[taken].stamp = stamp;
-            places[taken].next = (uint64_t)taken;
-            places[taken].where = (uint32_t)opened;
-            places[taken].span = (uint32_t)(at - opened);
+            places[taken].next = (embed_u64)taken;
+            places[taken].where = (embed_u32)opened;
+            places[taken].span = (embed_u32)(at - opened);
             taken++;
         }
     }
@@ -1700,7 +1871,19 @@ static void ab_salience(const char *name, const uint8_t *corpus, size_t corpus_l
         return;
     }
 
-    qsort(places, taken, sizeof places[0], ab_by_place);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(taken) * (sizeof places[0]),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = sizeof places[0], .scratch = sort_scratch,
+                         .count = taken, .order = ab_by_place);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
 
     AbLink best[10];
     double score[10];
@@ -1766,7 +1949,14 @@ static void ab_salience(const char *name, const uint8_t *corpus, size_t corpus_l
         index = run;
     }
 
-    printf("# %s, burst\n", name);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "# ");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ", burst");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     for (unsigned position = 0u; position < chosen_count; position++)
     {
         unsigned pick = position;
@@ -1790,19 +1980,41 @@ static void ab_salience(const char *name, const uint8_t *corpus, size_t corpus_l
         score[pick] = swap;
         counted[pick] = swap_seen;
 
-        printf("#   %-18.*s %-8u %.2f\n", (int)best[position].span, &corpus[best[position].where],
-               (unsigned)counted[position], score[position]);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "#   ");
+            {
+                char linea_piece[256u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                (void)mmgr_line_put_max(&linea_piece_line, &corpus[best[position].where],
+                                        (size_t)((int)best[position].span));
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 18u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned)counted[position]), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)(score[position]), 2u, 0u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
-static size_t ab_rarest(const uint8_t *needle, size_t length, const OriorFieldCensus *census)
+static size_t ab_rarest(const embed_u8 *needle, size_t length, const OriorFieldCensus *census)
 {
     size_t best = 0u;
-    uint64_t best_magnitude = 0u;
+    embed_u64 best_magnitude = 0u;
 
     for (size_t index = 0u; index < length; index++)
     {
-        const uint64_t magnitude = orior_steer_magnitude(census, needle[index]);
+        const embed_u64 magnitude = orior_steer_magnitude(census, needle[index]);
 
         if (magnitude > best_magnitude)
         {
@@ -1813,24 +2025,24 @@ static size_t ab_rarest(const uint8_t *needle, size_t length, const OriorFieldCe
     return best;
 }
 
-static size_t ab_salted_offset(size_t length, uint64_t salt)
+static size_t ab_salted_offset(size_t length, embed_u64 salt)
 {
-    uint8_t seed[8];
-    uint8_t digest[SHA256_BYTES];
+    embed_u8 seed[8];
+    embed_u8 digest[SHA256_BYTES];
 
     for (unsigned index = 0u; index < 8u; index++)
     {
-        seed[index] = (uint8_t)((salt >> (56u - (index * 8u))) & 0xFFu);
+        seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
     }
     sha256(seed, sizeof seed, digest);
 
-    const uint32_t drawn = ((uint32_t)digest[0] << 24) | ((uint32_t)digest[1] << 16) |
-                           ((uint32_t)digest[2] << 8) | (uint32_t)digest[3];
+    const embed_u32 drawn = ((embed_u32)digest[0] << 24) | ((embed_u32)digest[1] << 16) | ((embed_u32)digest[2] << 8) |
+                            (embed_u32)digest[3];
 
-    return (size_t)(drawn % (uint32_t)length);
+    return (size_t)(drawn % (embed_u32)length);
 }
 
-static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len, size_t needle_len)
+static void ab_report(const char *name, const embed_u8 *corpus, size_t corpus_len, size_t needle_len)
 {
     if (needle_len >= (corpus_len / 4u))
     {
@@ -1838,7 +2050,7 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
     }
 
     double frequency[256];
-    uint32_t counts[256];
+    embed_u32 counts[256];
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
@@ -1860,8 +2072,8 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
         collision += frequency[byte] * frequency[byte];
     }
 
-    const double renyi = -log2(collision);
-    const double covers = (renyi > 0.0) ? (log2((double)needle_len * renyi * log(2.0)) / renyi) : 1.0;
+    const double renyi = -arith_log2(collision);
+    const double covers = (renyi > 0.0) ? (arith_log2((double)needle_len * renyi * arith_log(2.0)) / renyi) : 1.0;
     size_t free_stride = (covers > 0.0) ? (size_t)(((double)needle_len / covers) + 0.5) : needle_len;
 
     if (free_stride < 1u)
@@ -1870,7 +2082,7 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
     }
 
     const double alignments = (double)((corpus_len - needle_len) + 1u);
-    const double covers_unique = (renyi > 0.0) ? (log2(alignments) / renyi) : 1.0;
+    const double covers_unique = (renyi > 0.0) ? (arith_log2(alignments) / renyi) : 1.0;
     size_t unique_stride = (covers_unique > 0.0) ? (size_t)(((double)needle_len / covers_unique) + 0.5) : 1u;
 
     if (unique_stride < 1u)
@@ -1882,12 +2094,12 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
     unsigned unique_wrong = 0u;
     unsigned unique_over = 0u;
 
-    uint64_t mirror_error = 0u;
+    embed_u64 mirror_error = 0u;
 
     const size_t step = (corpus_len - needle_len) / AB_SAMPLES;
 
     double totals[12] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-    uint64_t worst[12] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    embed_u64 worst[12] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     size_t free_depth = 0u;
 
     double distance_value[AB_MAX_NEEDLE];
@@ -1899,7 +2111,7 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
         steered_value[offset] = (double)(offset + 1u);
     }
 
-    uint32_t carried[256];
+    embed_u32 carried[256];
 
     for (unsigned byte = 0u; byte < 256u; byte++)
     {
@@ -1915,9 +2127,9 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
 
     for (size_t sample = 0u; sample < AB_SAMPLES; sample++)
     {
-        const uint8_t *const needle = &corpus[sample * step];
+        const embed_u8 *const needle = &corpus[sample * step];
         const size_t rare = ab_rarest(needle, needle_len, &census);
-        const size_t salted = ab_salted_offset(needle_len, 0xA5A5u + (uint64_t)sample);
+        const size_t salted = ab_salted_offset(needle_len, 0xA5A5u + (embed_u64)sample);
         const size_t ideal = ab_best_anchor(needle, needle_len, frequency);
 
         const AbResult arms[12] = {
@@ -1937,8 +2149,7 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
 
         size_t unique_depth = 0u;
         const AbResult unique =
-            ab_free_order(corpus, corpus_len, needle, needle_len, unique_stride, &unique_depth, 0u,
-                          &mirror_error);
+            ab_free_order(corpus, corpus_len, needle, needle_len, unique_stride, &unique_depth, 0u, &mirror_error);
 
         unique_reads += (double)unique.reads;
         if (unique.found != arms[0].found)
@@ -1983,8 +2194,8 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
 
     const double count = (double)samples;
 
-    const uint8_t *const calibrator = &corpus[0];
-    const uint32_t calibrator_truth = ab_naive(corpus, corpus_len, calibrator, needle_len).found;
+    const embed_u8 *const calibrator = &corpus[0];
+    const embed_u32 calibrator_truth = ab_naive(corpus, corpus_len, calibrator, needle_len).found;
     size_t low = 1u;
     size_t high = needle_len;
     double calibration_reads = 0.0;
@@ -2014,7 +2225,7 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
 
     for (size_t sample = 1u; sample < AB_SAMPLES; sample++)
     {
-        const uint8_t *const needle = &corpus[sample * step];
+        const embed_u8 *const needle = &corpus[sample * step];
         size_t reached = 0u;
         const AbResult result =
             ab_free_order(corpus, corpus_len, needle, needle_len, calibrated_stride, &reached, 0u, &mirror_error);
@@ -2033,7 +2244,7 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
 
     for (size_t sample = 0u; sample < AB_SAMPLES; sample++)
     {
-        const uint8_t *const needle = &corpus[sample * step];
+        const embed_u8 *const needle = &corpus[sample * step];
         size_t used = 0u;
         const AbResult result = ab_adaptive(corpus, corpus_len, needle, needle_len, &used, &mirror_error);
 
@@ -2045,32 +2256,130 @@ static void ab_report(const char *name, const uint8_t *corpus, size_t corpus_len
         }
     }
 
-    printf("ancorae_adaptive,%s,%u,%u,%.1f,%.1f,%.1f,%u,%.3f\n", name, (unsigned)needle_len,
-           (unsigned)corpus_len, totals[2] / count, adaptive_reads / (double)AB_SAMPLES,
-           adaptive_probes / (double)AB_SAMPLES, adaptive_wrong,
-           (adaptive_reads > 0.0) ? (totals[2] / count / (adaptive_reads / (double)AB_SAMPLES)) : 0.0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_adaptive,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[2] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(adaptive_reads / (double)AB_SAMPLES), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(adaptive_probes / (double)AB_SAMPLES), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, adaptive_wrong, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(
+            output_line,
+            (double)((adaptive_reads > 0.0) ? (totals[2] / count / (adaptive_reads / (double)AB_SAMPLES)) : 0.0), 3u,
+            0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    printf("ancorae_mirror,%s,%u,%u,%llu,%s\n", name, (unsigned)needle_len, (unsigned)corpus_len,
-           (unsigned long long)mirror_error, (mirror_error == 0u) ? "exact" : "BROKEN");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_mirror,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned long long)mirror_error, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_put(output_line, (mirror_error == 0u) ? "exact" : "BROKEN");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    printf("ancorae_calib,%s,%u,%u,%u,%u,%.1f,%.1f,%u,%u,%.2f\n", name, (unsigned)needle_len,
-           (unsigned)corpus_len, (unsigned)calibrated_stride, (unsigned)unique_stride,
-           calibration_reads, calibrated_reads / (double)calibrated_tried, calibrated_wrong,
-           calibrated_tried, (calibrated_reads > 0.0) ? (totals[2] / count / (calibrated_reads / (double)calibrated_tried)) : 0.0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_calib,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)calibrated_stride, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)unique_stride, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(calibration_reads), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(calibrated_reads / (double)calibrated_tried), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, calibrated_wrong, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, calibrated_tried, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line,
+                        (double)((calibrated_reads > 0.0)
+                                     ? (totals[2] / count / (calibrated_reads / (double)calibrated_tried))
+                                     : 0.0),
+                        2u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    printf("ancorae_ab,%s,%u,%u,%u,"
-           "%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,"
-           "%.1f,%u,%u,%u,%.4f,%s\n",
-           name,
-           (unsigned)needle_len, (unsigned)corpus_len, samples, totals[0] / count, totals[1] / count, totals[2] / count,
-           totals[3] / count, totals[4] / count, totals[5] / count, totals[6] / count, totals[7] / count,
-           totals[8] / count, totals[9] / count, totals[10] / count, totals[11] / count,
-           unique_reads / count, (unsigned)unique_stride, unique_wrong, unique_over,
-           (unique_reads > 0.0) ? (totals[2] / unique_reads) : 0.0,
-           (disagreed == 0u) ? "agree" : "BROKEN");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_ab,");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)needle_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)corpus_len, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, samples, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[0] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[1] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[2] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[3] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[4] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[5] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[6] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[7] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[8] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[9] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[10] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(totals[11] / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(unique_reads / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)unique_stride, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, unique_wrong, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, unique_over, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)((unique_reads > 0.0) ? (totals[2] / unique_reads) : 0.0), 4u, 0u,
+                        EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_put(output_line, (disagreed == 0u) ? "agree" : "BROKEN");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
-static size_t ab_fill_mixed(uint8_t *into, size_t length)
+static size_t ab_fill_mixed(embed_u8 *into, size_t length)
 {
     const size_t region = length / 4u;
 
@@ -2086,25 +2395,43 @@ int program_main(int argc, char **argv)
 {
     if (argc > 1)
     {
-        static uint8_t file_bytes[AB_FILE_BYTES];
+        static embed_u8 file_bytes[AB_FILE_BYTES];
 
-        printf("bench,corpus,corpus_bytes,tightest_byte,mean_gap,dispersion,shuffled_byte,"
-               "shuffled_dispersion,ratio\n");
-        printf("bench,corpus,corpus_bytes,units,distinct,mean_unit,zipf_slope,brevity_correlation\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(
+                output_line,
+                "bench,corpus,corpus_bytes,tightest_byte,mean_gap,dispersion,shuffled_byte,shuffled_dispersion,ratio");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line,
+                          "bench,corpus,corpus_bytes,units,distinct,mean_unit,zipf_slope,brevity_correlation");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
 
         for (int which = 1; which < argc; which++)
         {
-            FILE *const source = fopen(argv[which], "rb");
+            PlatformFile *const source = platform_file_open(argv[which], "rb");
 
             if (source == NULL)
             {
-                printf("# cannot open %s\n", argv[which]);
+                {
+                    VerbaLinea *const output_line = platform_line_out();
+                    mmgr_line_put(output_line, "# cannot open ");
+                    mmgr_line_put(output_line, argv[which]);
+                    mmgr_line_ch(output_line, '\n');
+                    platform_line_out_ended();
+                }
                 continue;
             }
 
-            const size_t taken = fread(file_bytes, 1u, sizeof file_bytes, source);
+            const size_t taken = platform_file_read_items(file_bytes, 1u, sizeof file_bytes, source);
 
-            (void)fclose(source);
+            (void)platform_file_close(source);
 
             for (size_t index = 0u; index < taken; index++)
             {
@@ -2115,7 +2442,16 @@ int program_main(int argc, char **argv)
             }
             if (taken < 1024u)
             {
-                printf("# %s too short at %u bytes\n", argv[which], (unsigned)taken);
+                {
+                    VerbaLinea *const output_line = platform_line_out();
+                    mmgr_line_put(output_line, "# ");
+                    mmgr_line_put(output_line, argv[which]);
+                    mmgr_line_put(output_line, " too short at ");
+                    mmgr_line_decimal(output_line, (unsigned)taken, 1u);
+                    mmgr_line_put(output_line, " bytes");
+                    mmgr_line_ch(output_line, '\n');
+                    platform_line_out_ended();
+                }
                 continue;
             }
 
@@ -2132,9 +2468,9 @@ int program_main(int argc, char **argv)
 
             (void)ab_spacing(file_bytes, taken, &marker, &gap);
             ab_language(label, file_bytes, taken);
-            ab_universals(label, file_bytes, taken, (uint8_t)marker);
-            ab_variety(label, file_bytes, taken, (uint8_t)marker);
-            ab_salience(label, file_bytes, taken, (uint8_t)marker);
+            ab_universals(label, file_bytes, taken, (embed_u8)marker);
+            ab_variety(label, file_bytes, taken, (embed_u8)marker);
+            ab_salience(label, file_bytes, taken, (embed_u8)marker);
         }
         return 0;
     }
@@ -2147,20 +2483,53 @@ int program_main(int argc, char **argv)
 
     const size_t mixed_len = ab_fill_mixed(s_ab_mixed, AB_CORPUS_BYTES);
 
-    printf("bench,corpus,needle_len,corpus_bytes,samples,naive,kmp,horspool,rare_anchor,salted_anchor,horspool_rare,"
-           "product_rule,interrogative_cold,interrogative_warm,distance_field,distance_field_steered,"
-           "free_order,unconfirmed,unique_stride,unconfirmed_wrong,unconfirmed_over,"
-           "horspool_over_unconfirmed,check\n");
-    printf("bench,corpus,needle_len,corpus_bytes,calibrated_stride,derived_stride,calibration_reads,"
-           "reads_per_search,wrong,tried,horspool_over_calibrated\n");
-    printf("bench,corpus,needle_len,corpus_bytes,horspool,adaptive_reads,adaptive_probes,wrong,"
-           "horspool_over_adaptive\n");
-    printf("bench,corpus,needle_len,corpus_bytes,mirror_residual,verdict\n");
-    printf("bench,corpus,corpus_bytes,collision,shifts_real,shifts_shuffled,strongest_shift,"
-           "peak_real,peak_shuffled\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(
+            output_line,
+            "bench,corpus,needle_len,corpus_bytes,samples,naive,kmp,horspool,rare_anchor,salted_anchor,horspool_rare,"
+            "product_rule,interrogative_cold,interrogative_warm,distance_field,distance_field_steered,free_order,"
+            "unconfirmed,unique_stride,unconfirmed_wrong,unconfirmed_over,horspool_over_unconfirmed,check");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,corpus,needle_len,corpus_bytes,calibrated_stride,derived_stride,calibration_"
+                                   "reads,reads_per_search,wrong,tried,horspool_over_calibrated");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,corpus,needle_len,corpus_bytes,horspool,adaptive_reads,adaptive_probes,wrong,"
+                                   "horspool_over_adaptive");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,corpus,needle_len,corpus_bytes,mirror_residual,verdict");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(
+            output_line,
+            "bench,corpus,corpus_bytes,collision,shifts_real,shifts_shuffled,strongest_shift,peak_real,peak_shuffled");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    printf("bench,corpus,corpus_bytes,tightest_byte,mean_gap,dispersion,shuffled_byte,"
-           "shuffled_dispersion,ratio\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(
+            output_line,
+            "bench,corpus,corpus_bytes,tightest_byte,mean_gap,dispersion,shuffled_byte,shuffled_dispersion,ratio");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     ab_language("english", s_ab_english, english_len);
     ab_language("structured", s_ab_structured, structured_len);
@@ -2168,7 +2537,12 @@ int program_main(int argc, char **argv)
     ab_language("uniform", s_ab_uniform, AB_CORPUS_BYTES);
     ab_language("mixed", s_ab_mixed, mixed_len);
 
-    printf("bench,corpus,corpus_bytes,units,distinct,mean_unit,zipf_slope,brevity_correlation\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,corpus,corpus_bytes,units,distinct,mean_unit,zipf_slope,brevity_correlation");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     ab_universals("english", s_ab_english, english_len, 0x20u);
     ab_universals("structured", s_ab_structured, structured_len, 0x20u);
@@ -2176,8 +2550,13 @@ int program_main(int argc, char **argv)
     ab_universals("uniform", s_ab_uniform, AB_CORPUS_BYTES, 0x45u);
     ab_universals("mixed", s_ab_mixed, mixed_len, 0x20u);
 
-    printf("bench,corpus,needle_len,corpus_bytes,markers,marks_in_needle,survivors,reduction,"
-           "marker_rate\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "bench,corpus,needle_len,corpus_bytes,markers,marks_in_needle,survivors,reduction,marker_rate");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     static const size_t marked_lengths[] = {16u, 32u, 64u, 128u, 256u};
 

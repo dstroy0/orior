@@ -3,14 +3,13 @@
 // cli_bench_files.c: the bench's passes over the tree's files as files: the corpus read by several threads at once,
 // through the cells or through the system's allocator alone; the view of the tree's files picked as a search picks it;
 // and the tree searched as the window's search does it
-#include "../../../../../../ui/cli/src/code/symbols.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../ui/cli/src/code/symbols.h"
 #include "../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../../ui/cli/src/editor/files_internal.h"
 #include "bench.h"
-
-#include <stdlib.h>
+#include "embed_types.h"
 
 // The corpus read by several threads at once: the corpus, the next file to read, how many threads still run, their
 // wake, and whether the reads go through the system's allocator alone
@@ -57,7 +56,7 @@ static void readers_run(void *context)
         const unsigned char *const bytes =
             EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = corpus->paths[index], .size_pointer = &size,
                        .owner = g_checks_owner);
-        g_platform_guard->persistent_buf_release((void *)(uintptr_t)bytes, (g_checks_owner));
+        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, (g_checks_owner));
     }
     s_readers.running -= 1u;
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_readers.wake);

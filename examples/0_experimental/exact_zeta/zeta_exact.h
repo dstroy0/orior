@@ -18,10 +18,8 @@
 #define ZETA_EXACT_H
 
 #include "../../../includes/exact_types/integers/exact_integer.h"
-
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "../../../includes/platform/platform.h"
+#include "embed_types.h"
 
 /** @brief The guard places of each natural constant, dropped after the two routes agree. */
 #define ZETA_GUARD 20
@@ -33,7 +31,7 @@
 typedef struct
 {
     OriorExactInteger numerator; /**< The digits. */
-    int32_t places;              /**< The decimal places. */
+    embed_i32 places;            /**< The decimal places. */
 } DecimalPair;
 
 /** @brief A point of the complex plane, sigma + i t, each coordinate a decimal pair. */
@@ -69,7 +67,7 @@ void zeta_stop(const char *message);
  * @param[out] value  The integer [BORROWS].
  * @param[in]  number The value.
  */
-void z_set(OriorExactInteger *value, int64_t number);
+void z_set(OriorExactInteger *value, embed_i64 number);
 
 /**
  * @brief The value of an integer that fits a machine integer. A value that does not fit stops the program.
@@ -77,7 +75,7 @@ void z_set(OriorExactInteger *value, int64_t number);
  * @param[in] value The integer [BORROWS].
  * @return          The value.
  */
-int64_t z_small(const OriorExactInteger *value);
+embed_i64 z_small(const OriorExactInteger *value);
 
 /**
  * @brief The sum of two integers.
@@ -113,7 +111,7 @@ void z_mul(const OriorExactInteger *left, const OriorExactInteger *right, OriorE
  * @param[in]  factor The machine integer.
  * @param[out] result The product [BORROWS].
  */
-void z_mul_small(const OriorExactInteger *value, int64_t factor, OriorExactInteger *result);
+void z_mul_small(const OriorExactInteger *value, embed_i64 factor, OriorExactInteger *result);
 
 /**
  * @brief Floor division: the quotient rounded toward minus infinity.
@@ -164,7 +162,7 @@ void z_neg(const OriorExactInteger *value, OriorExactInteger *result);
  * @param[in]  power  The power, at least zero.
  * @param[out] result The value [BORROWS].
  */
-void z_ten_to(int32_t power, OriorExactInteger *result);
+void z_ten_to(embed_i32 power, OriorExactInteger *result);
 
 /**
  * @brief Two raised to a power.
@@ -172,7 +170,7 @@ void z_ten_to(int32_t power, OriorExactInteger *result);
  * @param[in]  power  The power, at least zero.
  * @param[out] result The value [BORROWS].
  */
-void z_two_to(int64_t power, OriorExactInteger *result);
+void z_two_to(embed_i64 power, OriorExactInteger *result);
 
 /**
  * @brief The count of bits of the magnitude of an integer. Zero has none.
@@ -180,7 +178,7 @@ void z_two_to(int64_t power, OriorExactInteger *result);
  * @param[in] value The integer [BORROWS].
  * @return          The count.
  */
-int64_t z_bit_length(const OriorExactInteger *value);
+embed_i64 z_bit_length(const OriorExactInteger *value);
 
 /**
  * @brief The greatest common divisor of the magnitudes of two integers.
@@ -214,7 +212,7 @@ void z_isqrt(const OriorExactInteger *value, OriorExactInteger *result);
  * @param[in] value The integer [BORROWS].
  * @param[in] out   The stream [BORROWS].
  */
-void z_print(const OriorExactInteger *value, FILE *out);
+void z_print(const OriorExactInteger *value, PlatformFile *out);
 
 /**
  * @brief Writes the decimal text of an integer into a buffer.
@@ -234,7 +232,7 @@ void z_text(const OriorExactInteger *value, char *text, size_t capacity);
  * @param[in]  places    The places.
  * @param[out] pair      The pair [BORROWS].
  */
-void pair_make(const OriorExactInteger *numerator, int32_t places, DecimalPair *pair);
+void pair_make(const OriorExactInteger *numerator, embed_i32 places, DecimalPair *pair);
 
 /**
  * @brief The pair of a machine integer at places.
@@ -243,7 +241,7 @@ void pair_make(const OriorExactInteger *numerator, int32_t places, DecimalPair *
  * @param[in]  places    The places.
  * @param[out] pair      The pair [BORROWS].
  */
-void pair_small(int64_t numerator, int32_t places, DecimalPair *pair);
+void pair_small(embed_i64 numerator, embed_i32 places, DecimalPair *pair);
 
 /**
  * @brief Two pairs brought to one count of places.
@@ -254,8 +252,8 @@ void pair_small(int64_t numerator, int32_t places, DecimalPair *pair);
  * @param[out] right_value The numerator of the second at the common places [BORROWS].
  * @return                 The common places.
  */
-int32_t pair_common(const DecimalPair *left, const DecimalPair *right, OriorExactInteger *left_value,
-                    OriorExactInteger *right_value);
+embed_i32 pair_common(const DecimalPair *left, const DecimalPair *right, OriorExactInteger *left_value,
+                      OriorExactInteger *right_value);
 
 /**
  * @brief The sum of two pairs.
@@ -334,7 +332,7 @@ void pair_units(const char *text, DecimalPair *pair);
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-void pair_text(const DecimalPair *value, int32_t places, char *text, size_t capacity);
+void pair_text(const DecimalPair *value, embed_i32 places, char *text, size_t capacity);
 
 /**
  * @brief Writes a pair at a count of places, cut toward minus infinity, as whole.part.
@@ -343,7 +341,7 @@ void pair_text(const DecimalPair *value, int32_t places, char *text, size_t capa
  * @param[in] places The places to show.
  * @param[in] out    The stream [BORROWS].
  */
-void pair_print(const DecimalPair *value, int32_t places, FILE *out);
+void pair_print(const DecimalPair *value, embed_i32 places, PlatformFile *out);
 
 /* ---------------------------------------------------------------- the natural constants */
 
@@ -353,7 +351,7 @@ void pair_print(const DecimalPair *value, int32_t places, FILE *out);
  * @param[in]  places The places.
  * @param[out] result The value [BORROWS].
  */
-void zeta_pi(int32_t places, OriorExactInteger *result);
+void zeta_pi(embed_i32 places, OriorExactInteger *result);
 
 /**
  * @brief ln n * 10^places, by two series that must agree: k ln 2 plus an artanh, and j ln 3 plus another.
@@ -362,7 +360,7 @@ void zeta_pi(int32_t places, OriorExactInteger *result);
  * @param[in]  places The places.
  * @param[out] result The value [BORROWS].
  */
-void zeta_ln(int64_t n, int32_t places, OriorExactInteger *result);
+void zeta_ln(embed_i64 n, embed_i32 places, OriorExactInteger *result);
 
 /**
  * @brief The cosine and the sine of y, each times 10^digits, with y reduced to [-pi, pi) by whole turns.
@@ -372,7 +370,7 @@ void zeta_ln(int64_t n, int32_t places, OriorExactInteger *result);
  * @param[out] cosine The cosine [BORROWS].
  * @param[out] sine   The sine [BORROWS].
  */
-void zeta_cos_sin(const OriorExactInteger *y, int32_t digits, OriorExactInteger *cosine, OriorExactInteger *sine);
+void zeta_cos_sin(const OriorExactInteger *y, embed_i32 digits, OriorExactInteger *cosine, OriorExactInteger *sine);
 
 /** @brief A reduced rational number. */
 typedef struct
@@ -387,7 +385,7 @@ typedef struct
  * @param[in]  k      The half index.
  * @param[out] result The value [BORROWS].
  */
-void zeta_bernoulli(int64_t k, ZetaRational *result);
+void zeta_bernoulli(embed_i64 k, ZetaRational *result);
 
 /**
  * @brief floor(scale * arctan(1 / denominator)), by the series of terms with alternate signs, in integers.
@@ -396,7 +394,7 @@ void zeta_bernoulli(int64_t k, ZetaRational *result);
  * @param[in]  scale       The scale [BORROWS].
  * @param[out] result      The value [BORROWS].
  */
-void zeta_arctan_inverse(int64_t denominator, const OriorExactInteger *scale, OriorExactInteger *result);
+void zeta_arctan_inverse(embed_i64 denominator, const OriorExactInteger *scale, OriorExactInteger *result);
 
 /**
  * @brief pi by the identity of Machin, pi = 16 arctan(1/5) - 4 arctan(1/239), times the scale.
@@ -421,7 +419,7 @@ void zeta_pi_euler(const OriorExactInteger *scale, OriorExactInteger *result);
  * @param[in]  places The places.
  * @param[out] result The value [BORROWS].
  */
-void zeta_ln_big(const OriorExactInteger *n, int32_t places, OriorExactInteger *result);
+void zeta_ln_big(const OriorExactInteger *n, embed_i32 places, OriorExactInteger *result);
 
 /**
  * @brief Whether [low, high] meets the bracket of a published value, half a unit in its last place.
@@ -445,7 +443,7 @@ int pair_holds(const DecimalPair *low, const DecimalPair *high, const char *publ
  * @param[out] values   Eight values: Re, Im, Re', Im' of the first route, then of the second [BORROWS].
  * @note This reads each value toward zero, as its sign times the floor of its size.
  */
-void zeta_routes(const ZetaPoint *point, int32_t places, int64_t n_sum, int integral, OriorExactInteger values[8]);
+void zeta_routes(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int integral, OriorExactInteger values[8]);
 
 /**
  * @brief How far apart the two routes land at a cut, in units of the last place.
@@ -457,7 +455,7 @@ void zeta_routes(const ZetaPoint *point, int32_t places, int64_t n_sum, int inte
  * @param[out] gap      The gap [BORROWS].
  * @param[out] value    Re and Im of the first route [BORROWS].
  */
-void zeta_gap(const ZetaPoint *point, int32_t places, int64_t n_sum, int integral, OriorExactInteger *gap,
+void zeta_gap(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int integral, OriorExactInteger *gap,
               OriorExactInteger value[2]);
 
 /**
@@ -470,8 +468,8 @@ void zeta_gap(const ZetaPoint *point, int32_t places, int64_t n_sum, int integra
  * @param[out] count  How many gaps [BORROWS].
  * @return            The cut N at which the routes agree.
  */
-int64_t zeta_agreed_value(const ZetaPoint *point, int32_t places, OriorExactInteger value[2],
-                          OriorExactInteger gaps[64], size_t *count);
+embed_i64 zeta_agreed_value(const ZetaPoint *point, embed_i32 places, OriorExactInteger value[2],
+                            OriorExactInteger gaps[64], size_t *count);
 
 /* ---------------------------------------------------------------- exact rationals */
 
@@ -491,7 +489,7 @@ void rational_make(const OriorExactInteger *top, const OriorExactInteger *under,
  * @param[in]  under  The denominator. It is not zero.
  * @param[out] result The rational [BORROWS].
  */
-void rational_small(int64_t top, int64_t under, ZetaRational *result);
+void rational_small(embed_i64 top, embed_i64 under, ZetaRational *result);
 
 /**
  * @brief The sum of two rationals.
@@ -565,7 +563,7 @@ void rational_text(const ZetaRational *value, char *text, size_t capacity);
  * @param[in]  digits The places.
  * @param[out] out    Re, Im, Re', Im' [BORROWS].
  */
-void zeta_power_minus_s(int64_t n, const ZetaPoint *point, int32_t digits, OriorExactInteger out[4]);
+void zeta_power_minus_s(embed_i64 n, const ZetaPoint *point, embed_i32 digits, OriorExactInteger out[4]);
 
 /**
  * @brief The floor sum of (n/d)^(2k+1) / (2k+1) at the scale, for 0 <= n/d < 1.

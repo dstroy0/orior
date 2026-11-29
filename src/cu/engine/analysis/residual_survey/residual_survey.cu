@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "residual_survey.h"
 #include "../../../../../includes/platform/platform.h"
+#include "embed_types.h"
+#include "residual_survey.h"
 
 #include "../../engine_config.h"
-#include "../golden_bands/golden_bands.h"
 #include "../../runtime/radix_keys/radix_keys.h"
-
+#include "../golden_bands/golden_bands.h"
 
 unsigned int g_survey = 0u;
 
@@ -167,7 +167,7 @@ void survey_report(void)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(band), 1u);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(band), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 3u);
             }
@@ -175,7 +175,7 @@ void survey_report(void)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(band_floor(band)), 1u);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(band_floor(band)), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 12u);
             }

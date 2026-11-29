@@ -32,17 +32,16 @@
 // least significant first, the line "host 1" where the host's records over the first `checked` lanes equal the
 // device's word for word, else "host 0", and the line "steps P".
 
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
+#include "../../src/cu/engine/engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../includes/platform/platform_device.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 // the scale every value is stored at, and the half of it one division takes
 #define SPHERICAL_SCALE_BITS 62u
@@ -137,7 +136,8 @@ static void spherical_output(SphericalStage *stage, unsigned int step, const cha
 
 static unsigned int spherical_constant(SphericalProgram *program, unsigned long long value)
 {
-    return spherical_step(program, ENGINE_RECORD_CONSTANT, (unsigned int)(value & 0xFFFFFFFFull), (unsigned int)(value >> 32u));
+    return spherical_step(program, ENGINE_RECORD_CONSTANT, (unsigned int)(value & 0xFFFFFFFFull),
+                          (unsigned int)(value >> 32u));
 }
 
 static unsigned int spherical_field(SphericalProgram *program, unsigned int bits)
@@ -260,13 +260,16 @@ static void spherical_build(SphericalStage *stage, unsigned int artanh_terms, un
         cosine[k] = spherical_field(program, constant_bits[3u + artanh_terms + k]);
     }
     const unsigned int unit = spherical_constant(program, 1ull << SPHERICAL_SCALE_BITS);
-    const unsigned int lane = spherical_step(program, ENGINE_RECORD_AND, spherical_step(program, ENGINE_RECORD_LANE, 0u, 0u),
-                                             spherical_constant(program, (1ull << SPHERICAL_LANE_BITS) - 1ull));
+    const unsigned int lane =
+        spherical_step(program, ENGINE_RECORD_AND, spherical_step(program, ENGINE_RECORD_LANE, 0u, 0u),
+                       spherical_constant(program, (1ull << SPHERICAL_LANE_BITS) - 1ull));
     const unsigned int count = spherical_read(program, count_field);
-    const unsigned int u = spherical_step(program, ENGINE_RECORD_PRODUCT, spherical_step(program, ENGINE_RECORD_REMAINDER, lane, count),
-                                          spherical_read(program, u_field));
-    const unsigned int r = spherical_step(program, ENGINE_RECORD_PRODUCT, spherical_step(program, ENGINE_RECORD_QUOTIENT, lane, count),
-                                          spherical_read(program, r_field));
+    const unsigned int u =
+        spherical_step(program, ENGINE_RECORD_PRODUCT, spherical_step(program, ENGINE_RECORD_REMAINDER, lane, count),
+                       spherical_read(program, u_field));
+    const unsigned int r =
+        spherical_step(program, ENGINE_RECORD_PRODUCT, spherical_step(program, ENGINE_RECORD_QUOTIENT, lane, count),
+                       spherical_read(program, r_field));
     const unsigned int r2 = spherical_scaled(program, r, r);
 
     // route one: term n + 1 = -term n u ((n + 1/2)^2 + r^2) / (n + 1)^2
@@ -284,7 +287,8 @@ static void spherical_build(SphericalStage *stage, unsigned int artanh_terms, un
 
     // route two: z = u / (1 + u), term n + 1 = term n z (n + 1/2 + i r)^2 / (n + 1)^2
     const unsigned int one_more = spherical_sum(program, unit, u);
-    const unsigned int z = spherical_step(program, ENGINE_RECORD_QUOTIENT, spherical_step(program, ENGINE_RECORD_PRODUCT, u, unit), one_more);
+    const unsigned int z = spherical_step(program, ENGINE_RECORD_QUOTIENT,
+                                          spherical_step(program, ENGINE_RECORD_PRODUCT, u, unit), one_more);
     SphericalComplex step_term = {unit, spherical_constant(program, 0ull)};
     SphericalComplex second = step_term;
     for (unsigned int n = 0u; n + 1u < second_terms; n += 1u)
@@ -294,14 +298,17 @@ static void spherical_build(SphericalStage *stage, unsigned int artanh_terms, un
         square.re = spherical_difference(program, spherical_quarter(program, quarter), r2);
         square.im = spherical_step(program, ENGINE_RECORD_PRODUCT, r, spherical_constant(program, 2ull * n + 1ull));
         const SphericalComplex grown = spherical_cmul(program, step_term, square);
-        step_term.re = spherical_divided(program, spherical_scaled(program, grown.re, z), (unsigned long long)(n + 1u) * (n + 1u));
-        step_term.im = spherical_divided(program, spherical_scaled(program, grown.im, z), (unsigned long long)(n + 1u) * (n + 1u));
+        step_term.re =
+            spherical_divided(program, spherical_scaled(program, grown.re, z), (unsigned long long)(n + 1u) * (n + 1u));
+        step_term.im =
+            spherical_divided(program, spherical_scaled(program, grown.im, z), (unsigned long long)(n + 1u) * (n + 1u));
         second.re = spherical_sum(program, second.re, step_term.re);
         second.im = spherical_sum(program, second.im, step_term.im);
     }
     // ln(1 + u) = 2 artanh(y), y = u / (2 + u)
-    const unsigned int y = spherical_step(program, ENGINE_RECORD_QUOTIENT, spherical_step(program, ENGINE_RECORD_PRODUCT, u, unit),
-                                          spherical_sum(program, one_more, unit));
+    const unsigned int y =
+        spherical_step(program, ENGINE_RECORD_QUOTIENT, spherical_step(program, ENGINE_RECORD_PRODUCT, u, unit),
+                       spherical_sum(program, one_more, unit));
     const unsigned int series = spherical_horner(program, spherical_scaled(program, y, y), artanh, artanh_terms);
     const unsigned int half_log = spherical_scaled(program, series, y);
     const unsigned int log = spherical_sum(program, half_log, half_log);
@@ -310,14 +317,20 @@ static void spherical_build(SphericalStage *stage, unsigned int artanh_terms, un
     for (unsigned int k = 0u; k < newton; k += 1u)
     {
         const unsigned int w_y2 = spherical_scaled(program, one_more, spherical_scaled(program, root, root));
-        root = spherical_divided(program, spherical_scaled(program, root, spherical_difference(program, spherical_constant(program, 3ull << SPHERICAL_SCALE_BITS), w_y2)),
-                                 2ull);
+        root = spherical_divided(
+            program,
+            spherical_scaled(
+                program, root,
+                spherical_difference(program, spherical_constant(program, 3ull << SPHERICAL_SCALE_BITS), w_y2)),
+            2ull);
     }
     // exp(-i r ln(1 + u)), the angle over pi taken modulo 2
-    const unsigned int turn = spherical_wrap(
-        program, spherical_difference(program, spherical_constant(program, 0ull),
-                                      spherical_scaled(program, spherical_scaled(program, r, log), spherical_read(program, inv_pi_field))),
-        SPHERICAL_SCALE_BITS + 1u);
+    const unsigned int turn =
+        spherical_wrap(program,
+                       spherical_difference(program, spherical_constant(program, 0ull),
+                                            spherical_scaled(program, spherical_scaled(program, r, log),
+                                                             spherical_read(program, inv_pi_field))),
+                       SPHERICAL_SCALE_BITS + 1u);
     const SphericalComplex around = spherical_cis(program, turn, cosine, cos_terms);
     const SphericalComplex turned = spherical_cmul(program, around, second);
     spherical_output(stage, spherical_wrap(program, first, SPHERICAL_SCALED_BITS), "first");
@@ -325,12 +338,12 @@ static void spherical_build(SphericalStage *stage, unsigned int artanh_terms, un
     spherical_output(stage, spherical_scaled(program, turned.im, root), "second_im");
 }
 
-static int spherical_word(FILE *in, long long *value)
+static int spherical_word(PlatformFile *in, long long *value)
 {
-    return fread(value, sizeof(long long), 1u, in) == 1u;
+    return platform_file_read_items(value, sizeof(long long), 1u, in) == 1u;
 }
 
-static int spherical_read_constant(FILE *in, SphericalConstant *constant)
+static int spherical_read_constant(PlatformFile *in, SphericalConstant *constant)
 {
     long long limbs = 0;
     int read = spherical_word(in, &limbs) && (limbs >= 0) && (limbs < 4096);
@@ -338,8 +351,9 @@ static int spherical_read_constant(FILE *in, SphericalConstant *constant)
     constant->limbs = read ? (unsigned int)limbs : 0u;
     constant->magnitude = (unsigned int *)platform_cell_cleared(
         (constant->limbs != 0u) ? constant->limbs : 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    read = read && (constant->magnitude != NULL) &&
-           (fread(constant->magnitude, sizeof(unsigned int), constant->limbs, in) == constant->limbs);
+    read =
+        read && (constant->magnitude != NULL) &&
+        (platform_file_read_items(constant->magnitude, sizeof(unsigned int), constant->limbs, in) == constant->limbs);
     read = read && spherical_word(in, &constant->sign);
     unsigned int width = read ? (32u * constant->limbs) : 0u;
     while ((width > 0u) && (((constant->magnitude[(width - 1u) / 32u] >> ((width - 1u) % 32u)) & 1u) == 0u))
@@ -417,7 +431,8 @@ static int spherical_sweep(SimResults *job, SphericalStage *stage, unsigned long
          (platform_device_room_taken(lanes * out_limbs * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_out)) &&
          (platform_device_crossed_into(device_shared, stage->shared, stage->shared_count * sizeof(unsigned int)));
-    const CycleRecordRunRequest run = {stage->record, {device_shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes, device_out, error};
+    const CycleRecordRunRequest run = {
+        stage->record, {device_shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes, device_out, error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
     sim_check(job, ok, "every lane of the grid runs on the device");
     // the records and the host's records, cells of the temporary tier, each 0 before it fills
@@ -448,20 +463,26 @@ int program_main(int count, char **arguments)
     sim_open(&job, job_capacity);
     if (count != 3)
     {
-        fprintf(stderr, "  usage: exact_zeta_spherical <input> <output>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  usage: exact_zeta_spherical <input> <output>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    FILE *in = fopen(arguments[1], "rb");
+    PlatformFile *in = platform_file_open(arguments[1], "rb");
     long long header[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     int read = (in != NULL);
     for (unsigned int at = 0u; read && (at < 8u); at += 1u)
     {
         read = spherical_word(in, &header[at]);
     }
-    read = read && (header[0] > 0) && (header[0] < (1ll << SPHERICAL_LANE_BITS)) && (header[1] > 0) && (header[1] <= header[0]) &&
-           (header[2] > 0) && ((header[0] % header[2]) == 0) && (header[3] >= 2) && (header[3] < 256) && (header[4] >= 2) &&
-           (header[4] < 256) && (header[5] >= 2) && (header[5] < 4096) && (header[6] >= 2) && (header[6] < 4096) &&
-           (header[7] >= 1) && (header[7] < 64);
+    read = read && (header[0] > 0) && (header[0] < (1ll << SPHERICAL_LANE_BITS)) && (header[1] > 0) &&
+           (header[1] <= header[0]) && (header[2] > 0) && ((header[0] % header[2]) == 0) && (header[3] >= 2) &&
+           (header[3] < 256) && (header[4] >= 2) && (header[4] < 256) && (header[5] >= 2) && (header[5] < 4096) &&
+           (header[6] >= 2) && (header[6] < 4096) && (header[7] >= 1) && (header[7] < 64);
     const unsigned long long lanes = read ? (unsigned long long)header[0] : 0ull;
     const unsigned long long checked = read ? (unsigned long long)header[1] : 0ull;
     const unsigned int artanh_terms = read ? (unsigned int)header[3] : 0u;
@@ -478,11 +499,19 @@ int program_main(int count, char **arguments)
     }
     if (in != NULL)
     {
-        fclose(in);
+        platform_file_close(in);
     }
     if (!read)
     {
-        fprintf(stderr, "  exact_zeta_spherical: %s is not an input this program reads\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  exact_zeta_spherical: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " is not an input this program reads");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -500,7 +529,8 @@ int program_main(int count, char **arguments)
         bits[k] = constants[k].bits;
     }
     // the first build counts the steps and the fields, the cells are taken at those counts, and the second fills them
-    spherical_build(&stage, artanh_terms, cos_terms, (unsigned int)header[5], (unsigned int)header[6], (unsigned int)header[7], bits);
+    spherical_build(&stage, artanh_terms, cos_terms, (unsigned int)header[5], (unsigned int)header[6],
+                    (unsigned int)header[7], bits);
     SphericalProgram *const program = &stage.program;
     program->room = program->count;
     program->field_room = program->field_count;
@@ -540,26 +570,50 @@ int program_main(int count, char **arguments)
     }
     int ok = spherical_sweep(&job, &stage, lanes, checked, &error, count, arguments);
 
-    FILE *out = ok ? fopen(arguments[2], "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
     if (out != NULL)
     {
         const unsigned int out_limbs = stage.layout.out_limbs;
-        fprintf(out, "out_limbs %u\n", out_limbs);
+        {
+            mmgr_line_put(platform_file_line(out), "out_limbs ");
+            mmgr_line_decimal(platform_file_line(out), out_limbs, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         for (unsigned int at = 0u; at < stage.output_count; at += 1u)
         {
             const DeviceRecordStep *const place = &stage.layout.step_table[stage.outputs[at]];
-            fprintf(out, "output %s %u %u\n", stage.names[at], place->out_offset, place->out_bits);
+            {
+                mmgr_line_put(platform_file_line(out), "output ");
+                mmgr_line_put(platform_file_line(out), stage.names[at]);
+                mmgr_line_put(platform_file_line(out), " ");
+                mmgr_line_decimal(platform_file_line(out), place->out_offset, 1u);
+                mmgr_line_put(platform_file_line(out), " ");
+                mmgr_line_decimal(platform_file_line(out), place->out_bits, 1u);
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
         for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
         {
             for (unsigned int limb = 0u; limb < out_limbs; limb += 1u)
             {
-                fprintf(out, (limb == 0u) ? "%x" : " %x", stage.records[(size_t)(lane * out_limbs + limb)]);
+                if (limb != 0u)
+                {
+                    mmgr_line_ch(platform_file_line(out), ' ');
+                }
+                mmgr_line_hex(platform_file_line(out), stage.records[(size_t)(lane * out_limbs + limb)], 1u);
             }
-            fprintf(out, "\n");
+            {
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
-        fprintf(out, "host %d\nsteps %u\n", stage.same, stage.layout.steps);
-        fclose(out);
+        {
+            mmgr_line_put(platform_file_line(out), "host ");
+            mmgr_line_decimal_signed(platform_file_line(out), stage.same);
+            mmgr_line_put(platform_file_line(out), "\nsteps ");
+            mmgr_line_decimal(platform_file_line(out), stage.layout.steps, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
+        platform_file_close(out);
     }
     sim_check(&job, out != NULL, "the records are written out");
     if (stage.record != NULL)

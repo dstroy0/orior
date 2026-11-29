@@ -8,10 +8,6 @@
 
 #include "../../codecs/zip/zip.h"
 
-#include <limits.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 #define PARQUET_CHECK(condition_, evacaddr_, error_, type_)                                                            \
     engine_error_check((condition_), (type_), ENGINE_MODULE_PARQUET, (unsigned int)__LINE__,                           \
                        (const void *)(evacaddr_), (error_))
@@ -32,7 +28,7 @@
 #define PARQUET_THRIFT_DEPTH_MAX 16u
 
 // a level is at max the depth of the schema plus one for the leaf, and a byte holds it
-_Static_assert((PARQUET_SCHEMA_DEPTH_MAX + 1u) <= UCHAR_MAX,
+_Static_assert((PARQUET_SCHEMA_DEPTH_MAX + 1u) <= 0xFFu,
                "PARQUET_SCHEMA_DEPTH_MAX: a definition or repetition level must fit the byte it is stored in");
 
 // Thrift compact protocol type codes. A struct field's code 0 is the stop byte

@@ -3,17 +3,13 @@
 // ingest.cu: casmi_driver --ingest. The parquet file is a source of the engine's ingest, and its members are its
 // samples: the footer, then every leaf of every row group, as engine_source_samples lists them. engine_ingest_set seals
 // each member whole as a crystal of the set and rebuilds it against the lanes the file gave, lane for lane
+#include "../../../../../includes/platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/compression/compression.h"
 #include "../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../src/cu/engine/engine.h"
-#include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <stdio.h>
-#include <stdlib.h>
 
 static void ingest_line_decimal(SimResults *results, const char *before, unsigned long long value)
 {

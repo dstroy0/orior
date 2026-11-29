@@ -7,15 +7,14 @@
 // A record is plain text. It opens with the cfg as it was read, then each line as the run gives it. Nothing is
 // truncated; two runs that give the same lines give the same bytes.
 
+#include "../../../../includes/platform/platform.h"
 #include "run_cfg.h"
 #include "sim_rational.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <stdio.h>
-
 // the record at the cfg's member `member`, a path from the directory the cfg is in, opened and the cfg written into
 // it: the file, or NULL where the member is missing or the file does not open
-FILE *record_open(const char *cfg_path, const RunCfg *cfg, const char *member);
+PlatformFile *record_open(const char *cfg_path, const RunCfg *cfg, const char *member);
 
 // the room the text of a rational takes at max: two parts, each a sign, "0x" and each limb in eight hex digits, then
 // the brackets, the slash and the NUL
@@ -33,13 +32,13 @@ void record_line_begun(PlatformText *line);
 
 // the line written to `file` as one line of the record, and its cell given back. A line that passed RECORD_LINE_MAX
 // is no line of the record, and record_close then gives 0
-void record_line_ended(FILE *file, PlatformText *line);
+void record_line_ended(PlatformFile *file, PlatformText *line);
 
 // one line of text as it is given
-void record_text(FILE *file, const char *text);
+void record_text(PlatformFile *file, const char *text);
 
 // the record closed: 1 where every byte and every line was written
-int record_close(FILE *file);
+int record_close(PlatformFile *file);
 
 // 1 where a value in this module outgrew the build's width
 int record_short(void);

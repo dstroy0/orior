@@ -100,7 +100,7 @@ static int parquet_schema_element_read(ParquetCursor *cursor, ParquetFooter *foo
     {
         // a physical type is 0 through 7 and a fixed width a few bytes, both stored as i32. The read of a column
         // refuses an unknown type. This code refuses a width past an unsigned int
-        if ((footer->leaf_count >= PARQUET_LEAVES_MAX) || (fixed_bytes > UINT_MAX) || (physical > UINT_MAX))
+        if ((footer->leaf_count >= PARQUET_LEAVES_MAX) || (fixed_bytes > 0xFFFFFFFFu) || (physical > 0xFFFFFFFFu))
         {
             return 0;
         }

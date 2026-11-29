@@ -7,6 +7,7 @@
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
 // the max snapshots a file retains
 #define CLI_HISTORY_RETAIN_MAX 100u
@@ -181,7 +182,7 @@ static void cli_stamp_each(const CliEachNameIsFolderCfg *args)
     {
         const char digit = args->name[at];
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digit})) ||
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digit})) ||
             (value > ((0xffffffffffffffffULL - (unsigned long long)(digit - '0')) / 10ULL)))
         {
             return;

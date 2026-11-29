@@ -7,6 +7,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "dap_internal.h"
+#include "embed_types.h"
 
 CliDap g_cli_daps[CLI_DAPS_MAX];
 
@@ -119,7 +120,7 @@ EMBED_INLINE int dap_response(const DapCtx *args)
     {
         const unsigned long long digit = (unsigned long long)(args->message[character] - '0');
         // Explicit cast reads the byte as its code point
-        whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->message[character]}) &&
+        whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->message[character]}) &&
                 (seq <= (~0ULL - digit) / 10ULL);
         seq = whole ? (seq * 10ULL) + digit : seq;
         character += 1ULL;

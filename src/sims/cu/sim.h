@@ -4,16 +4,14 @@
 #define SIM_H
 
 #include "../../cu/engine/engine_config.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../includes/platform/platform.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../../includes/platform/platform_device.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define SIM_LINE_CAPACITY 8192ULL
 
@@ -179,9 +177,9 @@ static inline void sim_exact_unsigned(OriorExactInteger *value, unsigned long lo
 {
     orior_exact_zero(value);
     // the low and high halves of a 64-bit word each fit one 32-bit limb
-    value->limb[0] = (uint32_t)(number & 0xFFFFFFFFULL);
+    value->limb[0] = (embed_u32)(number & 0xFFFFFFFFULL);
     // the high half, shifted down, is below 2^32
-    value->limb[1] = (uint32_t)(number >> 32u);
+    value->limb[1] = (embed_u32)(number >> 32u);
     value->sign = (number == 0ULL) ? 0 : 1;
 }
 
@@ -295,7 +293,7 @@ static inline void sim_exact_decimal(VerbaLinea *line, const OriorExactInteger *
         {
             const unsigned long long dividend = (remainder << 32u) | work.limb[index - 1ULL];
             // the remainder is below 10^9. The dividend is below 10^9 * 2^32 and its quotient fits a limb
-            work.limb[index - 1ULL] = (uint32_t)(dividend / SIM_DECIMAL_GROUP);
+            work.limb[index - 1ULL] = (embed_u32)(dividend / SIM_DECIMAL_GROUP);
             remainder = dividend % SIM_DECIMAL_GROUP;
         }
         // a remainder by 10^9 is below 2^30

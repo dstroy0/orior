@@ -6,6 +6,7 @@
 // texts past what the read fits, and marks the read full
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "schema_internal.h"
 
 // A reader of a JSON file: the read it fills, the byte it is at, and how deep it is
@@ -532,7 +533,7 @@ static unsigned int read_value(const SchemaReadCtx *args)
         return EMBED_CALL(read_word, SchemaReadCtx, .reader = args->reader, .from = from);
     }
     // Explicit cast reads the byte as its code point
-    if ((byte == '-') || (((byte) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(byte)})))
+    if ((byte == '-') || (((byte) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(byte)})))
     {
         return EMBED_CALL(read_number, SchemaReadCtx, .reader = args->reader, .from = from);
     }

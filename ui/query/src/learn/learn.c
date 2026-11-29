@@ -12,10 +12,10 @@
 // `rounds` widens for a count of rounds. `dry` puts every question to the dry carrier, and checks each at the gate with
 // the part taken out. `enumerate` emits one place's questions for the cross to read. This file reads a learn's words
 // and gives what the passes share, and learn_steps.c runs them.
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "learn_internal.h"
 
 #include "../../../cli/src/text/text.h"
-#include <stdlib.h>
 
 int query_learn_step_read(const QueryLearnWordsCtx *args)
 {
@@ -62,7 +62,8 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
         if (args->count >= 2u)
         {
             char *end = NULL;
-            const unsigned long rounds = strtoul(args->words[1], &end, 10);
+            const unsigned long rounds = (unsigned long)EMBED_CALL(
+                cellul.to_ulong_in, TransfiguroCfg, .src = args->words[1], .end = (const char **)(&end), .base = 10);
             if ((end == args->words[1]) || (*end != '\0') || (rounds > 0xffffffffULL))
             {
                 mmgr_line_put(args->err_msg, s_usage);

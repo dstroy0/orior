@@ -4,7 +4,7 @@
 #ifndef SASS_MACHINE_H
 #define SASS_MACHINE_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // A form is an operation with its modifiers. For each printed operand, it also has the type of thing that the operand
 // is and its mark (- or ~ on a register, ! on a predicate). Two instructions of one form differ only in the values that

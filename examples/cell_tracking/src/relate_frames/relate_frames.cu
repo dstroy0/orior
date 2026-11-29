@@ -1,17 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "relate_frames.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../src/cu/engine/engine_note.h"
+#include "relate_frames.h"
 
-#include "../../../../src/cu/engine/nbody/body_overlap/body_overlap.h"
-#include "../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
 #include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
 #include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
+#include "../../../../src/cu/engine/nbody/body_overlap/body_overlap.h"
+#include "../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
 #include "track.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static int land_peak(const EngineBuffers *buffers, unsigned int peak, const int *lag, const unsigned int *labels,
                      const TreeFrame *other)
@@ -214,7 +213,12 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
                                                 .bytes = sizeof(motion.lag)) != 0) ||
                                     (motion.agreement != again.agreement)))
             {
-                fprintf(stderr, "    motion disagrees: frame %u\n", earlier->time);
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "    motion disagrees: frame ");
+                mmgr_line_decimal(&engine_note.line, earlier->time, 1u);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
             }
         }
         platform_cell_released(motion.counts, platform_place_g_program_owner);

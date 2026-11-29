@@ -5,8 +5,6 @@
 
 #include "track.h"
 
-#include <stdio.h>
-
 // the outputs a .cfg names: edges, coherence, export, object, vis, pool, nodes and submission
 #define RUN_OUTPUTS 8u
 

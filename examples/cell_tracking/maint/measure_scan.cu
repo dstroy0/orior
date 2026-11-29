@@ -1,7 +1,7 @@
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define BLOCK 64ull
 #define K_BITS 5ull
@@ -209,14 +209,26 @@ int program_main(int argc, char **argv)
 {
     if (argc < 2)
     {
-        fprintf(stderr, "usage: measure_scan <file.stack>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "usage: measure_scan <file.stack>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
-    FILE *const stack = fopen(argv[1], "rb");
+    PlatformFile *const stack = platform_file_open(argv[1], "rb");
     unsigned int header[5];
-    if ((stack == NULL) || (fread(header, 4, 5, stack) != 5))
+    if ((stack == NULL) || (platform_file_read_items(header, 4, 5, stack) != 5))
     {
-        fprintf(stderr, "bad stack\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "bad stack");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     const unsigned long long extent[4] = {header[0], header[1], header[2], header[3]};
@@ -231,15 +243,27 @@ int program_main(int argc, char **argv)
         (unsigned int *)platform_cell_taken(lanes * sizeof(unsigned int), platform_place_g_program_owner, 0);
     if ((raw == NULL) || (data == NULL) || (naturals == NULL))
     {
-        fprintf(stderr, "the pool could not meet the stack's lanes\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "the pool could not meet the stack's lanes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
-    if (fread(raw, 2, lanes, stack) != lanes)
+    if (platform_file_read_items(raw, 2, lanes, stack) != lanes)
     {
-        fprintf(stderr, "short read\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "short read");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
-    fclose(stack);
+    platform_file_close(stack);
     const unsigned long long raw_bytes = lanes * 2ull;
     const unsigned long long stride[4] = {voxels, extent[2] * extent[3], extent[3], 1ull};
 
@@ -338,7 +362,13 @@ int program_main(int argc, char **argv)
     if ((offsets == NULL) || (places == NULL) || (places_room == NULL) || (golden == NULL) || (ranked == NULL) ||
         (ranked_room == NULL) || (stream == NULL) || (undone == NULL))
     {
-        fprintf(stderr, "the pool could not meet the cells of the scans\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "the pool could not meet the cells of the scans");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
 
@@ -440,7 +470,7 @@ int program_main(int argc, char **argv)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)bytes - (long long)base_bytes);
+                const embed_i64 linea_value = (embed_i64)((long long)bytes - (long long)base_bytes);
                 if (linea_value >= 0)
                 {
                     mmgr_line_ch(&linea_piece_line, '+');

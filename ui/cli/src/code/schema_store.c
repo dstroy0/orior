@@ -6,6 +6,7 @@
 // The call cannot read a document larger than CLI_SCHEMA_DOCUMENT_TEXT, or of more tokens than CLI_SCHEMA_TOKENS. Nor
 // can it read one whose values the tree cannot represent
 #include "../command_line/pool.h"
+#include "embed_types.h"
 #include "schema_internal.h"
 
 #include "../text/text.h"
@@ -67,8 +68,8 @@ int cli_schema_cache_path(const CliSchemaUrlCtx *args)
             EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = key, .size = line.at, .at = at, .length = &length);
         // Explicit cast reads the byte as its code point
         const int allowed =
-            (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)(character)})) ||
-            (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(character)})) ||
+            (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)(character)})) ||
+            (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(character)})) ||
             (character == '.') || (character == '-');
         mmgr_line_ch(&named, allowed ? (char)character : '_');
         at += length;

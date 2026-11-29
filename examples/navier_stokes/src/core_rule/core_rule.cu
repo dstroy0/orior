@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // core_rule.cu: the axis core of Duraiswami's matched core at every order, the system against the paper's rule at a
 // general k (series_rule.h)
+#include "../../../../src/cu/engine/engine_note.h"
 #include "run_cfg.h"
 
+#include "../../../../includes/platform/platform.h"
 #include "record.h"
 #include "series_rule.h"
-#include "../../../../includes/platform/platform.h"
 
 // The system of OpenAI 2026, eq. (4.13), in the paper's profile variables with nu = 1, A = 1/2 + h, D = 1/2 - h,
 // d = 1 - eta^2 and L = 1 - 2 h eta^2:
@@ -303,7 +304,13 @@ int program_main(int count, char **arguments)
     static RunCfg cfg;
     if ((count != 2) || !run_cfg_open(arguments[1], &cfg, &results.line))
     {
-        fprintf(stderr, "core_rule <cfg>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "core_rule <cfg>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     static const char *const names[6] = {"F", "U", "v", "P", "f", "g"};
@@ -551,7 +558,8 @@ int program_main(int count, char **arguments)
     mmgr_line_put(&results.line, rise_equal ? "equal" : "differs");
     mmgr_line_ch(&results.line, '\n');
     sim_flush(&results);
-    sim_check(&results, theta_equal && along_equal && flow_equal && rise_equal, "the system against the rule at a general k");
+    sim_check(&results, theta_equal && along_equal && flow_equal && rise_equal,
+              "the system against the rule at a general k");
     // the same comparison with one part of the rule changed, a single entry and a Cauchy product, is not 0
     series_rule_part(k, 0u, CORE_RULE_ANGULAR, 1, 0u, part);
     series_rule_sum(theta_rule, part, part);
@@ -589,13 +597,16 @@ int program_main(int count, char **arguments)
     series_rule_released(&theta_gap);
     series_rule_released(&along_gap);
     core_rule_report(&results, printed,
-                     "  the paper's printed (17) and (18) differ from its (3) and (4) by exactly 2 (A + 1/2) L^-1 F_k and 2 A L^-1 U_k",
-                     "  the paper's printed (17) and (18) differ from its (3) and (4) otherwise", "the printed rule against the system");
+                     "  the paper's printed (17) and (18) differ from its (3) and (4) by exactly 2 (A + 1/2) L^-1 F_k "
+                     "and 2 A L^-1 U_k",
+                     "  the paper's printed (17) and (18) differ from its (3) and (4) otherwise",
+                     "the printed rule against the system");
 
     // 3. the parities carried one order
     static const int parities[6] = {1, -1, 1, 1, 1, 1};
-    const int carried = (series_rule_parity(theta_right, parities) == 1) && (series_rule_parity(along_right, parities) == -1) &&
-                        (series_rule_parity(flow_right, parities) == 1) && (series_rule_parity(rise_right, parities) == 1);
+    const int carried =
+        (series_rule_parity(theta_right, parities) == 1) && (series_rule_parity(along_right, parities) == -1) &&
+        (series_rule_parity(flow_right, parities) == 1) && (series_rule_parity(rise_right, parities) == 1);
     core_rule_report(&results, carried, "  F, v0 and Pi even and U odd at every order to k give them at the next order",
                      "  the rule does not carry the parities one order", "the parities at every order");
 
@@ -604,7 +615,7 @@ int program_main(int count, char **arguments)
     core_rule_report(&results, fits, "  every exact value is stored in the build's width",
                      "  a value outgrew the build's width: run with a larger SIM_EXACT_LIMBS",
                      "every exact value stored");
-    FILE *const record = record_open(arguments[1], &cfg, "report.record");
+    PlatformFile *const record = record_open(arguments[1], &cfg, "report.record");
     int recorded = 0;
     if (record != NULL)
     {

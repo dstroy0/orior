@@ -26,7 +26,7 @@
 #include "../../parsers/who.h"
 #include "../kfile_lines/kfile_lines.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -104,12 +104,12 @@ extern "C"
     // A .khw's lines (kfile_lines.h). A file starts as zeros
     typedef KfileLines KhwFile;
 
-    // the .khw at `path`, read into `file` as the run stores it (kfile_lines_read). The result is 1, with no lines where
-    // there is no such file. It is 0 where there was no memory for a line
+    // the .khw at `path`, read into `file` as the run stores it (kfile_lines_read). The result is 1, with no lines
+    // where there is no such file. It is 0 where there was no memory for a line
     int khw_read(KhwFile *file, const char *path);
 
-    // `file` passed to the run's writer as the file at `path`, written by `who` (kfile_lines_write_by). The result is 1,
-    // or 0 where the write failed
+    // `file` passed to the run's writer as the file at `path`, written by `who` (kfile_lines_write_by). The result is
+    // 1, or 0 where the write failed
     int khw_write_by(const KhwFile *file, const char *path, Who who);
 
     // every line `file` contains let go, and the file zeros again
@@ -127,8 +127,9 @@ extern "C"
     // otherwise
     int khw_part_read(const char *line, char *part, size_t room);
 
-    // 1 with the form that `line` writes in `form`, read at the format `version`. A form at 2 holds its relation and its
-    // signedness, and a form at any other format holds neither. 0 where it is no form, or a column of it does not read
+    // 1 with the form that `line` writes in `form`, read at the format `version`. A form at 2 holds its relation and
+    // its signedness, and a form at any other format holds neither. 0 where it is no form, or a column of it does not
+    // read
     int khw_form_read(const char *line, unsigned int version, KhwForm *form);
 
     // Every line of `file` replaced by the machine's: `forms 2`, the comment, `part <part>` and a line for each of

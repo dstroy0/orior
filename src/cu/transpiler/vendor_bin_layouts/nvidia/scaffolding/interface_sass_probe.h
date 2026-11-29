@@ -24,7 +24,6 @@
 #include "../../../lstar/interface/interface.h"
 #include "../sass_machine.h"
 
-#include <stdio.h>
 #include "../../../../../../includes/parsers/who.h"
 
 // the longest instruction text stored, and the max instructions a listing contains
@@ -83,9 +82,9 @@ typedef struct
 // same way, through the one channel that the part does have
 #define SASS_CHANNELS(channel_)                                                                                        \
     channel_(RUN, "run", "the system takes the question as its own code, runs it, and a word comes back")              \
-    channel_(DECODE, "decode", "the system's disassembler is passed an encoding and names it")                         \
-    channel_(COMPILE, "compile", "the system's compiler is passed a source and emits instructions for it")             \
-    channel_(CLOCK, "clock", "two codings of one thing are run against each other and timed")
+        channel_(DECODE, "decode", "the system's disassembler is passed an encoding and names it")                     \
+            channel_(COMPILE, "compile", "the system's compiler is passed a source and emits instructions for it")     \
+                channel_(CLOCK, "clock", "two codings of one thing are run against each other and timed")
 
 // What came back is one of three. The system takes a question and answers it, takes it and answers nothing that a
 // reader can see, or refuses it. The third prunes. An encoding that the decoder names but that no run takes is illegal
@@ -93,7 +92,7 @@ typedef struct
 #define SASS_CLASSES(class_)                                                                                           \
     class_(ANSWERS, "answers", "the question was put and the answer came back as the question specifies")              \
         class_(NOTHING, "nothing", "the question was taken and left nothing a reader here can see")                    \
-            class_(ILLEGAL, "illegal", "the question was refused: the system will not take it as it is")           \
+            class_(ILLEGAL, "illegal", "the question was refused: the system will not take it as it is")               \
                 class_(FOLDS, "folds",                                                                                 \
                        "the compiler answered but folded the operand the question varied away, so the answer names a " \
                        "form of its "                                                                                  \

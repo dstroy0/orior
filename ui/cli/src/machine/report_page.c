@@ -4,6 +4,7 @@
 // template's form arranges the text in it
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "report_internal.h"
 
 // the template a report fills, under .github/ISSUE_TEMPLATE
@@ -141,8 +142,8 @@ EMBED_INLINE void cli_encode(const ReportPageCtx *args)
     {
         const unsigned char byte = (unsigned char)args->text[at];
         // Explicit cast reads the byte as its code point
-        const int unreserved = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)byte}) ||
-                               (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)byte})) ||
+        const int unreserved = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)byte}) ||
+                               (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)byte})) ||
                                (byte == '-') || (byte == '_') || (byte == '.') || (byte == '~');
         if (unreserved)
         {
@@ -165,8 +166,8 @@ EMBED_INLINE unsigned long long cli_encoded_length(const ReportPageCtx *args)
     {
         const unsigned char byte = (unsigned char)args->text[at];
         // Explicit cast reads the byte as its code point
-        const int unreserved = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)byte}) ||
-                               (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)byte})) ||
+        const int unreserved = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)byte}) ||
+                               (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)byte})) ||
                                (byte == '-') || (byte == '_') || (byte == '.') || (byte == '~');
         size += unreserved ? 1ULL : 3ULL;
     }

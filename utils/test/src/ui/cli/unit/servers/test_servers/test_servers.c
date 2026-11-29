@@ -10,6 +10,7 @@
 // report of an attribute names it and its class; a completion is named by what it inserts; and the check slices a file
 // a view's height at a time
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "embed_atomic.h"
 #include "ui/cli/src/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -223,9 +224,9 @@ static void release_run_result(void)
                                 .bytes = sizeof(one)});
         TEST_ASSERT_TRUE(one.text_size < sizeof(s_published));
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one.cell,
-                                                                .offset = (embed_word)one.text_at,
-                                                                .dst = s_published,
-                                                                .bytes = (embed_word)one.text_size});
+                                                                     .offset = (embed_word)one.text_at,
+                                                                     .dst = s_published,
+                                                                     .bytes = (embed_word)one.text_size});
         unsigned int read = CLI_JSON_NONE;
         const CliJson *const json = cli_unity_parsed(s_published, one.text_size, &read);
         s_release_items = json->node[read].count;
@@ -380,10 +381,11 @@ void test_rusts_server_box_reads_cargo_runs_rustup_and_builds_in_its_own_folder(
     TEST_ASSERT_LESS_OR_EQUAL_UINT(1u, s_spec.box_reads);
     TEST_ASSERT_LESS_OR_EQUAL_UINT(1u, s_spec.box_runs);
     TEST_ASSERT_EQUAL_UINT(0u, s_spec.box_writes);
-    TEST_ASSERT_TRUE((s_spec.box_reads == 0u) || (cellul.find(&(CatenaFinitaCfg){.src = s_spec.box_read[0],
-                                                                                 .cap = CLI_PATH_MAX_LEN,
-                                                                                 .other = ".cargo",
-                                                                                 .other_cap = CLI_POOL_BYTES}) != NULL));
+    TEST_ASSERT_TRUE(
+        (s_spec.box_reads == 0u) ||
+        (cellul.find(&(CatenaFinitaCfg){
+             .src = s_spec.box_read[0], .cap = CLI_PATH_MAX_LEN, .other = ".cargo", .other_cap = CLI_POOL_BYTES}) !=
+         NULL));
     TEST_ASSERT_TRUE((s_spec.box_runs == 0u) || (cellul.find(&(CatenaFinitaCfg){.src = s_spec.box_run[0],
                                                                                 .cap = CLI_PATH_MAX_LEN,
                                                                                 .other = ".rustup",
@@ -402,7 +404,8 @@ static embed_atomic_usize s_box_messages_size;
 // a file's diagnostics from a server in its box, their messages put after those before
 static void box_diagnosed(const CliServerDiagnosticsCfg *args)
 {
-    const unsigned long long at = (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_box_messages_size);
+    const unsigned long long at = (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                                 .word = &s_box_messages_size);
     VerbaLinea line = {s_box_messages, sizeof(s_box_messages), at};
     for (unsigned int item = 0u; item < args->count; item += 1u)
     {
@@ -412,33 +415,38 @@ static void box_diagnosed(const CliServerDiagnosticsCfg *args)
     if (mmgr_line_finish(&line) != 0ull)
     {
         // the size, below the bound of s_box_messages, widened into the atomic word
-        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_box_messages_size, .value = (embed_atomic_usize_value)line.at);
+        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_box_messages_size,
+                   .value = (embed_atomic_usize_value)line.at);
     }
 }
 
 // The real server of `language` launched in its box in the tree `name`, with the `count` files of `paths` and `texts`
 // written there. The first file goes to the server open. 1 where a message of its diagnostics holds `wanted` within
 // three minutes. The server reads the toolchain's own folders through its box to find that error
-static int box_server_found(const char *language, const char *name, const char *const *paths, const char *const *texts, unsigned int count, const char *language_id, const char *wanted)
+static int box_server_found(const char *language, const char *name, const char *const *paths, const char *const *texts,
+                            unsigned int count, const char *language_id, const char *wanted)
 {
     char root[CLI_PATH_MAX_LEN];
     char why[1024];
     VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_language_internal.spec_for, CliServersLanguageCtx, .language = language, .spec = &s_spec));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_language_internal.spec_for, CliServersLanguageCtx, .language = language,
+                                .spec = &s_spec));
     cli_unity_folder(name, root);
     char opened[CLI_PATH_MAX_LEN];
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char path[CLI_PATH_MAX_LEN];
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = paths[at], .joined = path);
-        char *const slash = (char *)cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN, .byte = '/'});
+        char *const slash =
+            (char *)cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN, .byte = '/'});
         if ((slash != NULL) && (slash > path + CLI_UNITY_LENGTH(root)))
         {
             slash[0] = '\0';
             (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
             slash[0] = '/';
         }
-        TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = texts[at], .size = CLI_UNITY_LENGTH(texts[at])));
+        TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                    .bytes = texts[at], .size = CLI_UNITY_LENGTH(texts[at])));
         if (at == 0u)
         {
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = opened, .src = path, .cap = CLI_PATH_MAX_LEN});
@@ -448,23 +456,32 @@ static int box_server_found(const char *language, const char *name, const char *
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_box_messages_size, .value = 0u);
     CliServersSink sink = {.diagnostics = box_diagnosed};
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = sink.tree, .src = root, .cap = CLI_PATH_MAX_LEN});
-    CliLsp *const server = EMBED_CALL(cli_servers_root_internal.launch, CliServersRootCtx, .root = root, .sink = &sink, .err_msg = &err_msg, .spec_read = &s_spec);
+    CliLsp *const server = EMBED_CALL(cli_servers_root_internal.launch, CliServersRootCtx, .root = root, .sink = &sink,
+                                      .err_msg = &err_msg, .spec_read = &s_spec);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_NOT_NULL_MESSAGE(server, why);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = opened, .language_id = language_id, .text = texts[0], .length = CLI_UNITY_LENGTH(texts[0]), .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = opened,
+                                .language_id = language_id, .text = texts[0], .length = CLI_UNITY_LENGTH(texts[0]),
+                                .err_msg = &err_msg));
     const unsigned long long until = cli_clock_milliseconds() + 180000ull;
     int found = 0;
-    while (!found && (cli_clock_milliseconds() < until) && EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server))
+    while (!found && (cli_clock_milliseconds() < until) &&
+           EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
-        const unsigned long long size = (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_box_messages_size);
-        found = cellul.find(&(CatenaFinitaCfg){.src = s_box_messages, .cap = size, .other = wanted, .other_cap = CLI_POOL_BYTES}) != NULL;
+        const unsigned long long size = (unsigned long long)EMBED_CALL(
+            embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_box_messages_size);
+        found = cellul.find(&(CatenaFinitaCfg){
+                    .src = s_box_messages, .cap = size, .other = wanted, .other_cap = CLI_POOL_BYTES}) != NULL;
     }
     // the failure names whether the server still ran, the messages that it sent, and the last line of its errors
     static char s_failure[sizeof(s_box_messages) + CLI_LSP_COMPLAINT + 64u];
     VerbaLinea failure = {s_failure, sizeof(s_failure), 0ull};
-    mmgr_line_put(&failure, EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server) ? "still ran; messages: " : "ended; messages: ");
-    mmgr_line_put_n(&failure, s_box_messages, (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_box_messages_size));
+    mmgr_line_put(&failure, EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server) ? "still ran; messages: "
+                                                                                               : "ended; messages: ");
+    mmgr_line_put_n(&failure, s_box_messages,
+                    (unsigned long long)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                   .word = &s_box_messages_size));
     mmgr_line_put(&failure, "; errors: ");
     EMBED_CALL(cli_lsp_path_out.complaint, CliLspPathOutCfg, .lsp = server, .out = &failure);
     (void)mmgr_line_finish(&failure);
@@ -480,7 +497,8 @@ void test_rust_analyzer_in_its_box_reads_std_through_rustup_and_cargo(void)
     static const char *const s_texts[3] = {
         "fn main()\n{\n    let _x: u32 = String::new();\n}\n",
         "[package]\nname = \"boxed\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
-        "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\nname = \"boxed\"\nversion = \"0.1.0\"\n"};
+        "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = "
+        "4\n\n[[package]]\nname = \"boxed\"\nversion = \"0.1.0\"\n"};
     TEST_ASSERT_TRUE(box_server_found("rust", "servers_box_rust", s_paths, s_texts, 3u, "rust", "String"));
 }
 
@@ -488,7 +506,8 @@ void test_pyright_in_its_box_reads_its_own_typeshed(void)
 {
     static const char *const s_paths[1] = {"a.py"};
     static const char *const s_texts[1] = {"x: int = str()\n"};
-    TEST_ASSERT_TRUE(box_server_found("python", "servers_box_python", s_paths, s_texts, 1u, "python", "not assignable"));
+    TEST_ASSERT_TRUE(
+        box_server_found("python", "servers_box_python", s_paths, s_texts, 1u, "python", "not assignable"));
 }
 
 void test_plain_text_has_no_server(void)
@@ -732,10 +751,10 @@ void test_another_report_names_no_attribute(void)
 // the jobs passed over: how many ran with their bytes, how many ran with none, and each value's count of runs
 #define JOBS_THREADS 4u
 #define JOBS_EACH 64u
-static _Atomic unsigned int s_jobs_run;
-static _Atomic unsigned int s_jobs_empty;
-static _Atomic unsigned int s_jobs_refused;
-static _Atomic unsigned int s_jobs_value[JOBS_THREADS * JOBS_EACH];
+static embed_atomic_u32 s_jobs_run;
+static embed_atomic_u32 s_jobs_empty;
+static embed_atomic_u32 s_jobs_refused;
+static embed_atomic_u32 s_jobs_value[JOBS_THREADS * JOBS_EACH];
 static CliThread s_jobs_thread[JOBS_THREADS];
 static unsigned int s_jobs_first[JOBS_THREADS];
 
@@ -744,12 +763,12 @@ static void jobs_counted(const CliServersJobCfg *args)
 {
     if ((args->job == NULL) || (args->size != sizeof(unsigned int)))
     {
-        (void)atomic_fetch_add(&s_jobs_empty, 1u);
+        (void)EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_jobs_empty, 1u);
         return;
     }
     const unsigned int value = *(const unsigned int *)args->job;
-    (void)atomic_fetch_add(&s_jobs_value[value], 1u);
-    (void)atomic_fetch_add(&s_jobs_run, 1u);
+    (void)EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_jobs_value[value], 1u);
+    (void)EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_jobs_run, 1u);
 }
 
 // a thread that passes JOBS_EACH jobs over, each a value of its own, and counts the hand-overs refused. The four
@@ -774,19 +793,19 @@ static void jobs_passed(void *context)
         }
         if (!passed)
         {
-            (void)atomic_fetch_add(&s_jobs_refused, 1u);
+            (void)EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_jobs_refused, 1u);
         }
     }
 }
 
 void test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes(void)
 {
-    atomic_store(&s_jobs_run, 0u);
-    atomic_store(&s_jobs_empty, 0u);
-    atomic_store(&s_jobs_refused, 0u);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_jobs_run, 0u);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_jobs_empty, 0u);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_jobs_refused, 0u);
     for (unsigned int at = 0u; at < JOBS_THREADS * JOBS_EACH; at += 1u)
     {
-        atomic_store(&s_jobs_value[at], 0u);
+        EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_jobs_value[at], 0u);
     }
     for (unsigned int at = 0u; at < JOBS_THREADS; at += 1u)
     {
@@ -795,17 +814,20 @@ void test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes(void
         TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_jobs_thread[at]));
     }
     const unsigned long long until = cli_clock_milliseconds() + 10000ull;
-    while ((atomic_load(&s_jobs_run) + atomic_load(&s_jobs_empty) < JOBS_THREADS * JOBS_EACH) &&
+    while ((EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_jobs_run) +
+                EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_jobs_empty) <
+            JOBS_THREADS * JOBS_EACH) &&
            (cli_clock_milliseconds() < until))
     {
         platform_thread_yield();
     }
-    TEST_ASSERT_EQUAL_UINT(0u, atomic_load(&s_jobs_refused));
-    TEST_ASSERT_EQUAL_UINT(0u, atomic_load(&s_jobs_empty));
-    TEST_ASSERT_EQUAL_UINT(JOBS_THREADS * JOBS_EACH, atomic_load(&s_jobs_run));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_jobs_refused));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_jobs_empty));
+    TEST_ASSERT_EQUAL_UINT(JOBS_THREADS * JOBS_EACH,
+                           EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_jobs_run));
     for (unsigned int at = 0u; at < JOBS_THREADS * JOBS_EACH; at += 1u)
     {
-        TEST_ASSERT_EQUAL_UINT(1u, atomic_load(&s_jobs_value[at]));
+        TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_jobs_value[at]));
     }
 }
 
@@ -868,7 +890,8 @@ void test_with_no_server_and_no_panel_nothing_checks_nothing_is_due_and_the_tool
     cli_servers_panels_hide();
     TEST_ASSERT_EQUAL_UINT64(0ULL, cli_servers_panels_due_ms());
     TEST_ASSERT_FALSE(cli_servers_panels_step());
-    const unsigned int count = EMBED_CALL(cli_servers_capacity.tools_for, CliServersCapacityCfg, .languages = languages, .count = 1u, .tools = s_tools, .capacity = 4u);
+    const unsigned int count = EMBED_CALL(cli_servers_capacity.tools_for, CliServersCapacityCfg, .languages = languages,
+                                          .count = 1u, .tools = s_tools, .capacity = 4u);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1u, count);
     TEST_ASSERT_NOT_EQUAL(0, s_tools[0][0]);
     cli_servers_forget_tokens();

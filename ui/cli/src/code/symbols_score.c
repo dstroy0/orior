@@ -3,6 +3,7 @@
 // symbols_score.c: how well a query names a name, its characters read whatever their case
 #include "../../../../includes/regexp/regexp.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "symbols.h"
 
 // the max characters of a query or a name compared
@@ -99,7 +100,7 @@ int cli_symbols_score(const CliSymbolsQueryCfg *args)
              EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_LOWER, .character = before));
         // Explicit cast reads the byte as its code point
         const unsigned int folded =
-            (((character) < 0x80u) ? (unsigned int)ascii.lower(&(AsciiCfg){.byte = (uint8_t)(character)})
+            (((character) < 0x80u) ? (unsigned int)ascii.lower(&(AsciiCfg){.byte = (embed_u8)(character)})
                                    : (character));
         if (starts &&
             (EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_CHARACTER,

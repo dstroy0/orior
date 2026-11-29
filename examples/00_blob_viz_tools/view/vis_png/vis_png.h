@@ -5,8 +5,6 @@
 
 #include "track.h"
 
-#include <stdio.h>
-
 typedef struct
 {
     unsigned int edge;

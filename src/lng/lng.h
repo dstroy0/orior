@@ -23,7 +23,7 @@
 #include "../../includes/file_defs/kfile_lines/kfile_lines.h"
 #include "../../includes/platform/platform.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

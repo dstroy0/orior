@@ -38,25 +38,16 @@
 #include "nbody/max_tree/max_tree.h"
 #include "runtime/obsignatio/obsignatio.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <errno.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
 
 #ifdef _WIN32
 #define NOMINMAX
 #include <direct.h>
-#include <io.h>
 #include <windows.h>
-#define ENGINE_DIRECTORY_MAKE(path_) _mkdir(path_)
 #define ENGINE_DIRECTORY_REMOVE(path_) _rmdir(path_)
 #else
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#define ENGINE_DIRECTORY_MAKE(path_) mkdir((path_), 0777)
 #define ENGINE_DIRECTORY_REMOVE(path_) rmdir(path_)
 #endif
 

@@ -36,11 +36,10 @@
 //
 // A run that is satisfied and costs past the bound is written PAST_BOUND. The four baseline cycles gnascor_read.py
 // reads its edge from are written at the head of the trace, from the first eight runs.
-#include "../../../src/cu/transpiler/lstar/protocol/query/query_put.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/transpiler/lstar/protocol/query/query_put.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
 
 // queries in one side's run: enough for a satisfied run to span several steps of the clock
 #define TRACE_RUN 1000000ull
@@ -131,8 +130,18 @@ static unsigned long long trace_walk(TraceRecord *record, unsigned long long clo
         }
         const unsigned long long before = record->bound;
         record->bound = record->max + (record->max - record->least) + record->step;
-        printf("  a step of %llu satisfied runs: the bound swings %llu, to %llu counts\n", length,
-               record->bound - before, record->bound);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  a step of ");
+            mmgr_line_decimal(output_line, length, 1u);
+            mmgr_line_put(output_line, " satisfied runs: the bound swings ");
+            mmgr_line_decimal(output_line, record->bound - before, 1u);
+            mmgr_line_put(output_line, ", to ");
+            mmgr_line_decimal(output_line, record->bound, 1u);
+            mmgr_line_put(output_line, " counts");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
     s_late_past = record->bound;
     return record->bound - from;
@@ -147,17 +156,24 @@ static const char *trace_type(unsigned int type, unsigned long long cost, unsign
     return (cost > bound) ? "PAST_BOUND" : "SATISFIED";
 }
 
-static void trace_side(FILE *out, const char *spec, unsigned long long clock, unsigned long long bound)
+static void trace_side(PlatformFile *out, const char *spec, unsigned long long clock, unsigned long long bound)
 {
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = spec, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "unasked",
                    .ci = EMBED_FALSE))
     {
-        fprintf(out, "- - ");
+        {
+            mmgr_line_put(platform_file_line(out), "- - ");
+        }
         return;
     }
     unsigned long long cost = 0ull;
     const unsigned int type = trace_run(spec, clock, &cost);
-    fprintf(out, "%s %llu ", trace_type(type, cost, bound), cost);
+    {
+        mmgr_line_put(platform_file_line(out), trace_type(type, cost, bound));
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), cost, 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+    }
 }
 #endif
 
@@ -165,7 +181,12 @@ int program_main(int count_of_words, char **words)
 {
     if (count_of_words != 3)
     {
-        printf("  gnascor_trace <scenario> <trace>\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  gnascor_trace <scenario> <trace>");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         return 2;
     }
 #if defined(_WIN32)
@@ -184,7 +205,12 @@ int program_main(int count_of_words, char **words)
     }
     if (clock == 0ull)
     {
-        printf("  no word of the shared page advanced: there is no clock to trace on\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  no word of the shared page advanced: there is no clock to trace on");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         return 1;
     }
     TraceRecord record = {0};
@@ -202,23 +228,29 @@ int program_main(int count_of_words, char **words)
     }
 
     // the reach the bound is leaned on for: every side the scenario queries
-    FILE *scenario = fopen(words[1], "r");
-    FILE *out = fopen(words[2], "w");
+    PlatformFile *scenario = platform_file_open(words[1], "r");
+    PlatformFile *out = platform_file_open(words[2], "w");
     if ((scenario == NULL) || (out == NULL))
     {
-        printf("  could not open the scenario or the trace\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  could not open the scenario or the trace");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         return 1;
     }
     unsigned long long ahead = 0ull;
     char spec[32];
-    while (fscanf(scenario, "%31s", spec) == 1)
+    PlatformFields scanned;
+    while ((platform_fields_file(&scanned, scenario) && platform_field_word(&scanned, spec, 32u)))
     {
         ahead += (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = spec, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                               .other = "unasked", .ci = EMBED_FALSE))
                      ? 1ull
                      : 0ull;
     }
-    rewind(scenario);
+    (void)platform_file_seek(scenario, 0LL, PLATFORM_FILE_FROM_START);
 
     unsigned long long baseline[TRACE_BASELINE];
     for (unsigned int run = 0u; run < TRACE_BASELINE; run += 1u)
@@ -229,17 +261,36 @@ int program_main(int count_of_words, char **words)
     const unsigned long long first_bound = record.bound;
     trace_walk(&record, clock, ahead);
 
-    fprintf(out, "# clock 0x%llx, step %llu, bound %llu from %llu unbound satisfied runs (%llu to %llu)\n", clock,
-            record.step, record.bound, record.runs, record.least, record.max);
+    {
+        mmgr_line_put(platform_file_line(out), "# clock 0x");
+        mmgr_line_hex(platform_file_line(out), clock, 1u);
+        mmgr_line_put(platform_file_line(out), ", step ");
+        mmgr_line_decimal(platform_file_line(out), record.step, 1u);
+        mmgr_line_put(platform_file_line(out), ", bound ");
+        mmgr_line_decimal(platform_file_line(out), record.bound, 1u);
+        mmgr_line_put(platform_file_line(out), " from ");
+        mmgr_line_decimal(platform_file_line(out), record.runs, 1u);
+        mmgr_line_put(platform_file_line(out), " unbound satisfied runs (");
+        mmgr_line_decimal(platform_file_line(out), record.least, 1u);
+        mmgr_line_put(platform_file_line(out), " to ");
+        mmgr_line_decimal(platform_file_line(out), record.max, 1u);
+        mmgr_line_put(platform_file_line(out), ")\n");
+    }
     for (unsigned int run = 0u; run < 4u; run += 1u)
     {
-        fprintf(out, "SATISFIED %llu SATISFIED %llu %llu\n", baseline[2u * run], baseline[(2u * run) + 1u],
-                record.bound);
+        mmgr_line_put(platform_file_line(out), "SATISFIED ");
+        mmgr_line_decimal(platform_file_line(out), baseline[2u * run], 1u);
+        mmgr_line_put(platform_file_line(out), " SATISFIED ");
+        mmgr_line_decimal(platform_file_line(out), baseline[(2u * run) + 1u], 1u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_decimal(platform_file_line(out), record.bound, 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
     }
     char left[32];
     char right[32];
     unsigned int cycles = 0u;
-    while (fscanf(scenario, "%31s %31s", left, right) == 2)
+    while ((platform_fields_file(&scanned, scenario) && platform_field_word(&scanned, left, 32u) &&
+            platform_field_word(&scanned, right, 32u)))
     {
         // the section's check: a satisfied run for every side the cycle queries, each read against the bound
         const unsigned long long reach =
@@ -262,25 +313,82 @@ int program_main(int count_of_words, char **words)
         {
             swing = trace_walk(&record, clock, ahead);
         }
-        printf("  cycle %u: the bound swings %llu, to %llu counts\n", cycles + 1u, swing, record.bound);
-        fprintf(out, "# cycle %u swing %llu bound %llu\n", cycles + 1u, swing, record.bound);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  cycle ");
+            mmgr_line_decimal(output_line, cycles + 1u, 1u);
+            mmgr_line_put(output_line, ": the bound swings ");
+            mmgr_line_decimal(output_line, swing, 1u);
+            mmgr_line_put(output_line, ", to ");
+            mmgr_line_decimal(output_line, record.bound, 1u);
+            mmgr_line_put(output_line, " counts");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            mmgr_line_put(platform_file_line(out), "# cycle ");
+            mmgr_line_decimal(platform_file_line(out), cycles + 1u, 1u);
+            mmgr_line_put(platform_file_line(out), " swing ");
+            mmgr_line_decimal(platform_file_line(out), swing, 1u);
+            mmgr_line_put(platform_file_line(out), " bound ");
+            mmgr_line_decimal(platform_file_line(out), record.bound, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         trace_side(out, left, clock, record.bound);
         trace_side(out, right, clock, record.bound);
-        fprintf(out, "%llu\n", record.bound);
+        {
+            mmgr_line_decimal(platform_file_line(out), record.bound, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         ahead -= reach;
         cycles += 1u;
     }
     const unsigned long long steer = record.bound - first_bound;
-    fprintf(out, "# base cost %llu, steer cost %llu, cost indicator %llu\n", record.least, steer, record.least + steer);
-    fclose(scenario);
-    fclose(out);
-    printf("  %u cycles traced on the clock at 0x%llx, bound %llu counts from %llu satisfied runs\n", cycles, clock,
-           record.bound, record.runs);
-    printf("  base cost %llu, steer cost %llu, cost indicator %llu counts\n", record.least, steer,
-           record.least + steer);
+    {
+        mmgr_line_put(platform_file_line(out), "# base cost ");
+        mmgr_line_decimal(platform_file_line(out), record.least, 1u);
+        mmgr_line_put(platform_file_line(out), ", steer cost ");
+        mmgr_line_decimal(platform_file_line(out), steer, 1u);
+        mmgr_line_put(platform_file_line(out), ", cost indicator ");
+        mmgr_line_decimal(platform_file_line(out), record.least + steer, 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_close(scenario);
+    platform_file_close(out);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_decimal(output_line, cycles, 1u);
+        mmgr_line_put(output_line, " cycles traced on the clock at 0x");
+        mmgr_line_hex(output_line, clock, 1u);
+        mmgr_line_put(output_line, ", bound ");
+        mmgr_line_decimal(output_line, record.bound, 1u);
+        mmgr_line_put(output_line, " counts from ");
+        mmgr_line_decimal(output_line, record.runs, 1u);
+        mmgr_line_put(output_line, " satisfied runs");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  base cost ");
+        mmgr_line_decimal(output_line, record.least, 1u);
+        mmgr_line_put(output_line, ", steer cost ");
+        mmgr_line_decimal(output_line, steer, 1u);
+        mmgr_line_put(output_line, ", cost indicator ");
+        mmgr_line_decimal(output_line, record.least + steer, 1u);
+        mmgr_line_put(output_line, " counts");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     return 0;
 #else
-    printf("  no shared page named to this program on this platform: nothing is traced\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  no shared page named to this program on this platform: nothing is traced");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     return 0;
 #endif
 }

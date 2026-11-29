@@ -15,12 +15,9 @@
 
 #include "../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"
-
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 namespace
 {
@@ -41,7 +38,7 @@ int g_tests_failed = 0;
  * @param[in]  capacity Bytes at bytes.
  * @return              The bytes that they encode, at max capacity.
  */
-size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
+size_t bytes_from_hex(const char *hex, embed_u8 *bytes, size_t capacity)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hex, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     size_t count = 0u;
@@ -49,7 +46,8 @@ size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
     {
         const char pair[3] = {hex[at], hex[at + 1u], '\0'};
         // strtoul returns at most 0xFF for two hex digits. The cast narrows that to one byte and loses nothing.
-        bytes[count] = (uint8_t)strtoul(pair, nullptr, 16);
+        bytes[count] = (embed_u8)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = pair, .end = NULL,
+                                                           .base = 16);
         count += 1u;
     }
     return count;
@@ -62,7 +60,7 @@ size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
  * @param[in]  count    How many.
  * @param[out] rendered 2 count + 1 bytes for the hex, terminated [BORROWS].
  */
-void hex_from_bytes(const uint8_t *bytes, size_t count, char *rendered)
+void hex_from_bytes(const embed_u8 *bytes, size_t count, char *rendered)
 {
     static const char digits[] = "0123456789abcdef";
     for (size_t at = 0u; at < count; at += 1u)
@@ -79,9 +77,9 @@ void hex_from_bytes(const uint8_t *bytes, size_t count, char *rendered)
  * @param[in]  digest   Thirty-two bytes as SHA-256 emitted them [BORROWS].
  * @param[out] rendered KAT_HEX_BYTES bytes for the reversed hex [BORROWS].
  */
-void block_hash_from_digest(const uint8_t *digest, char *rendered)
+void block_hash_from_digest(const embed_u8 *digest, char *rendered)
 {
-    uint8_t reversed[32];
+    embed_u8 reversed[32];
 
     for (size_t at = 0u; at < 32u; at += 1u)
     {
@@ -206,8 +204,8 @@ void test_published_digests()
     char produced[KAT_HEX_BYTES];
     for (const DigestVector &vector : DIGEST_VECTORS)
     {
-        uint8_t digest[32];
-        sha256_hash((const uint8_t *)vector.message,
+        embed_u8 digest[32];
+        sha256_hash((const embed_u8 *)vector.message,
                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vector.message, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                     digest);
 
@@ -220,9 +218,9 @@ void test_published_digests()
 
     // A message of exactly fifty-six bytes forces the length field into a second padding block. That
     // is the boundary a padding bug hides behind.
-    uint8_t boundary[56];
+    embed_u8 boundary[56];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = boundary, .bytes = sizeof(boundary), .val = 'a');
-    uint8_t digest[32];
+    embed_u8 digest[32];
     sha256_hash(boundary, sizeof(boundary), digest);
     hex_from_bytes(digest, sizeof(digest), produced);
     text_begun(&detail);
@@ -236,7 +234,7 @@ struct HeaderVector
 {
     const char *header_hex;
     const char *expected_hash;
-    uint32_t expected_nonce;
+    embed_u32 expected_nonce;
     const char *source;
 };
 
@@ -267,7 +265,7 @@ void test_published_headers()
     KatText detail;
     for (const HeaderVector &vector : HEADER_VECTORS)
     {
-        uint8_t header[KAT_HEADER_BYTES + 1u];
+        embed_u8 header[KAT_HEADER_BYTES + 1u];
         const size_t header_size = bytes_from_hex(vector.header_hex, header, sizeof(header));
         if (header_size != BITCOIN_HEADER_BYTES)
         {
@@ -278,7 +276,7 @@ void test_published_headers()
             continue;
         }
 
-        uint8_t digest[32];
+        embed_u8 digest[32];
         sha256_double_hash(header, header_size, digest);
 
         char produced[KAT_HEX_BYTES];
@@ -289,8 +287,8 @@ void test_published_headers()
                text_put(text_put(&detail, "got ", produced, ", expected "), vector.expected_hash)->bytes);
 
         // The nonce sits at header bytes seventy-six through seventy-nine, little-endian.
-        const uint32_t header_nonce = (uint32_t)header[76] | ((uint32_t)header[77] << 8) |
-                                      ((uint32_t)header[78] << 16) | ((uint32_t)header[79] << 24);
+        const embed_u32 header_nonce = (embed_u32)header[76] | ((embed_u32)header[77] << 8) |
+                                       ((embed_u32)header[78] << 16) | ((embed_u32)header[79] << 24);
         text_begun(&name);
         text_begun(&detail);
         report(text_put(&name, "nonce field of ", vector.source)->bytes, header_nonce == vector.expected_nonce,
@@ -298,9 +296,9 @@ void test_published_headers()
 
         // The block's own hash must satisfy the block's own nbits. If it does not, either the target
         // expansion or the ordering is wrong, and both feed the share check.
-        const uint32_t nbits = (uint32_t)header[72] | ((uint32_t)header[73] << 8) | ((uint32_t)header[74] << 16) |
-                               ((uint32_t)header[75] << 24);
-        uint32_t block_target[SHA256_STATE_WORDS];
+        const embed_u32 nbits = (embed_u32)header[72] | ((embed_u32)header[73] << 8) | ((embed_u32)header[74] << 16) |
+                                ((embed_u32)header[75] << 24);
+        embed_u32 block_target[SHA256_STATE_WORDS];
         sha256_target_from_nbits(block_target, nbits);
         text_begun(&name);
         report(text_put(&name, "nbits ordering for ", vector.source)->bytes,
@@ -319,10 +317,10 @@ void test_published_headers()
  *       A reader that gets the other form yields an exponent of 242 and a target of zero.
  *       That target refuses every nonce and never reports an error.
  */
-uint32_t header_field_value(const uint8_t *header, size_t offset)
+embed_u32 header_field_value(const embed_u8 *header, size_t offset)
 {
-    return (uint32_t)header[offset] | ((uint32_t)header[offset + 1u] << 8) | ((uint32_t)header[offset + 2u] << 16) |
-           ((uint32_t)header[offset + 3u] << 24);
+    return (embed_u32)header[offset] | ((embed_u32)header[offset + 1u] << 8) | ((embed_u32)header[offset + 2u] << 16) |
+           ((embed_u32)header[offset + 3u] << 24);
 }
 
 /**
@@ -331,17 +329,17 @@ uint32_t header_field_value(const uint8_t *header, size_t offset)
  * @param[out] request Request to fill [BORROWS].
  * @param[in]  header  Eighty header bytes [BORROWS].
  */
-void scan_request_from_header(Sha256ScanRequest *request, const uint8_t *header)
+void scan_request_from_header(Sha256ScanRequest *request, const embed_u8 *header)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = request, .bytes = sizeof(*request), .val = 0);
     sha256_header_midstate(&request->midstate, header);
 
-    request->merkle_root_tail = ((uint32_t)header[64] << 24) | ((uint32_t)header[65] << 16) |
-                                ((uint32_t)header[66] << 8) | (uint32_t)header[67];
-    request->ntime = ((uint32_t)header[68] << 24) | ((uint32_t)header[69] << 16) | ((uint32_t)header[70] << 8) |
-                     (uint32_t)header[71];
-    request->nbits = ((uint32_t)header[72] << 24) | ((uint32_t)header[73] << 16) | ((uint32_t)header[74] << 8) |
-                     (uint32_t)header[75];
+    request->merkle_root_tail = ((embed_u32)header[64] << 24) | ((embed_u32)header[65] << 16) |
+                                ((embed_u32)header[66] << 8) | (embed_u32)header[67];
+    request->ntime = ((embed_u32)header[68] << 24) | ((embed_u32)header[69] << 16) | ((embed_u32)header[70] << 8) |
+                     (embed_u32)header[71];
+    request->nbits = ((embed_u32)header[72] << 24) | ((embed_u32)header[73] << 16) | ((embed_u32)header[74] << 8) |
+                     (embed_u32)header[75];
 }
 
 /**
@@ -360,14 +358,14 @@ void test_scan_recovers_real_nonce()
     KatText detail;
     for (const HeaderVector &vector : HEADER_VECTORS)
     {
-        uint8_t header[KAT_HEADER_BYTES];
+        embed_u8 header[KAT_HEADER_BYTES];
         (void)bytes_from_hex(vector.header_hex, header, sizeof(header));
         Sha256ScanRequest request;
         scan_request_from_header(&request, header);
 
         // Start the window below the real nonce so the arm has to search instead of land on it. The
         // window is the smallest that still proves the arm walks forward into the answer.
-        const uint32_t window = 4096u;
+        const embed_u32 window = 4096u;
         request.nonce_start = vector.expected_nonce - (window / 2u);
         request.nonce_count = window;
         sha256_target_from_nbits(request.share_target, header_field_value(header, 72u));
@@ -407,7 +405,7 @@ void test_arms_agree()
         platform_line_out_ended();
     }
 
-    uint8_t header[KAT_HEADER_BYTES];
+    embed_u8 header[KAT_HEADER_BYTES];
     (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, sizeof(header));
     Sha256ScanRequest request;
     scan_request_from_header(&request, header);
@@ -463,7 +461,7 @@ void test_arms_agree_on_easy_target()
         platform_line_out_ended();
     }
 
-    uint8_t header[KAT_HEADER_BYTES];
+    embed_u8 header[KAT_HEADER_BYTES];
     (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, sizeof(header));
     Sha256ScanRequest request;
     scan_request_from_header(&request, header);
@@ -502,15 +500,15 @@ void test_arms_agree_on_easy_target()
     // The winner has to survive an independent check that never touches the scan path.
     if (scalar_result.found != 0)
     {
-        uint8_t candidate[KAT_HEADER_BYTES];
+        embed_u8 candidate[KAT_HEADER_BYTES];
         (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, candidate, sizeof(candidate));
-        const uint32_t nonce = scalar_result.winning_nonce;
-        candidate[76] = (uint8_t)nonce;
-        candidate[77] = (uint8_t)(nonce >> 8);
-        candidate[78] = (uint8_t)(nonce >> 16);
-        candidate[79] = (uint8_t)(nonce >> 24);
+        const embed_u32 nonce = scalar_result.winning_nonce;
+        candidate[76] = (embed_u8)nonce;
+        candidate[77] = (embed_u8)(nonce >> 8);
+        candidate[78] = (embed_u8)(nonce >> 16);
+        candidate[79] = (embed_u8)(nonce >> 24);
 
-        uint8_t digest[32];
+        embed_u8 digest[32];
         sha256_double_hash(candidate, sizeof(candidate), digest);
         char hash[KAT_HEX_BYTES];
         block_hash_from_digest(digest, hash);
@@ -533,7 +531,7 @@ void test_difficulty_conversion()
         platform_line_out_ended();
     }
 
-    uint32_t target[SHA256_STATE_WORDS];
+    embed_u32 target[SHA256_STATE_WORDS];
     KatText detail;
 
     // Difficulty one is 0xFFFF times two to the two hundred eighth. Those bits land at positions 208
@@ -552,7 +550,7 @@ void test_difficulty_conversion()
 
     // nbits 0x1d00ffff is difficulty one in the form that a header uses. Thus the two paths must
     // give the same threshold.
-    uint32_t from_nbits[SHA256_STATE_WORDS];
+    embed_u32 from_nbits[SHA256_STATE_WORDS];
     sha256_target_from_nbits(from_nbits, 0x1d00ffffu);
     sha256_share_target_from_difficulty(target, 1.0);
     text_begun(&detail);
@@ -580,7 +578,7 @@ void measure_scan_rate()
         platform_line_out_ended();
     }
 
-    uint8_t header[KAT_HEADER_BYTES];
+    embed_u8 header[KAT_HEADER_BYTES];
     (void)bytes_from_hex(HEADER_VECTORS[1].header_hex, header, sizeof(header));
     Sha256ScanRequest request;
     scan_request_from_header(&request, header);

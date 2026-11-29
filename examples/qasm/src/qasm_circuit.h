@@ -4,10 +4,10 @@
 #ifndef QASM_CIRCUIT_H
 #define QASM_CIRCUIT_H
 
-#include "../../../src/cu/engine/engine_config.h"
 #include "../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../src/cu/engine/engine_config.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -24,7 +24,7 @@ extern "C"
 // 2^QASM_FRACTION_BITS is written as one CONSTANT step whose right word contains 2^(QASM_FRACTION_BITS - 32), and
 // 2^(2 QASM_FRACTION_BITS) as one limb of the exact scale: both are valid for 32 to 63 bits and no other
 #if defined(__cplusplus)
-static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM_FRACTION_BITS lies from 32 to 63");
+    static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM_FRACTION_BITS lies from 32 to 63");
 #else
 _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM_FRACTION_BITS lies from 32 to 63");
 #endif

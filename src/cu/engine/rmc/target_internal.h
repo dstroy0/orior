@@ -8,7 +8,7 @@
 #include "../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "target.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the folder of the rulesets into `folder`, `bytes` of it: 1 where the whole folder fit
 int ruleset_folder(char *folder, size_t bytes);

@@ -2,31 +2,78 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../includes/exact_types/integers/exact_integer.h"
 #include "../../includes/platform/platform.h"
+#include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 static const char *const SUBJECTS[] = {
-    "4.76050", "0.35216", "10.1000", "8.6633", "14.0574", "0", "1", "-1", "0.000001",
-    "999999999.999999999", "3.1049", "-11.4085", "0.5", "2", "4.76050(5)", "1000000000000",
+    "4.76050",
+    "0.35216",
+    "10.1000",
+    "8.6633",
+    "14.0574",
+    "0",
+    "1",
+    "-1",
+    "0.000001",
+    "999999999.999999999",
+    "3.1049",
+    "-11.4085",
+    "0.5",
+    "2",
+    "4.76050(5)",
+    "1000000000000",
 
-    "1.2300", "1.0000000000000000000000000", "4.7605000000000000000000000", "1.", ".5", "-0",
-    "0.000000000000000000000000000", "1.0000000000000000000000001", ".", "1.2.3", "1e6",
+    "1.2300",
+    "1.0000000000000000000000000",
+    "4.7605000000000000000000000",
+    "1.",
+    ".5",
+    "-0",
+    "0.000000000000000000000000000",
+    "1.0000000000000000000000001",
+    ".",
+    "1.2.3",
+    "1e6",
 
-    ".000", ".000(1)", "-.000(1)", "1.2(3)4", "1.23 xyz", "1.23(", "1.23(4)junk", " 1.5 ",
-    "\n1.5\r\n", "1.23()", "(3)", "5.(3)", "- 5", "+.5", "++1", "1.5\v", "\xef\xbc\x91",
-    "\xd9\xa3", "\t-4.76050(5) ", ".(3)", "1.23)", "1(",
+    ".000",
+    ".000(1)",
+    "-.000(1)",
+    "1.2(3)4",
+    "1.23 xyz",
+    "1.23(",
+    "1.23(4)junk",
+    " 1.5 ",
+    "\n1.5\r\n",
+    "1.23()",
+    "(3)",
+    "5.(3)",
+    "- 5",
+    "+.5",
+    "++1",
+    "1.5\v",
+    "\xef\xbc\x91",
+    "\xd9\xa3",
+    "\t-4.76050(5) ",
+    ".(3)",
+    "1.23)",
+    "1(",
 
-    "1.2300(5)", "1.230(10)", "137(2)", "7.2973525643(11)", "0.000000000000000000000001(1)",
-    "1.00000000000000000000000000(1)", "1(0)",
+    "1.2300(5)",
+    "1.230(10)",
+    "137(2)",
+    "7.2973525643(11)",
+    "0.000000000000000000000001(1)",
+    "1.00000000000000000000000000(1)",
+    "1(0)",
 };
 
 #define SUBJECT_COUNT (sizeof(SUBJECTS) / sizeof(SUBJECTS[0]))
 
 #define PLACES_EXACT ((((unsigned long long)ORIOR_EXACT_BITS - 5ull) * 30102ull) / 100000ull)
 
-#define PLACES ((PLACES_EXACT < 24ull) ? (uint32_t)PLACES_EXACT : 24u)
+#define PLACES ((PLACES_EXACT < 24ull) ? (embed_u32)PLACES_EXACT : 24u)
 
 #if defined(__cplusplus)
 static_assert(PLACES_EXACT >= 2ull, "the narrowest width must fit the two places a quarter step takes");
@@ -38,14 +85,16 @@ typedef char bench_exact_places_fit_a_quarter[(PLACES_EXACT >= 2ull) ? 1 : -1];
 
 #define WIDE_DIGITS ((((unsigned long long)ORIOR_EXACT_BITS * 30103ull) / 100000ull) + 2ull)
 
-#define SCALE_PAST_WIDTH ((uint32_t)WIDE_DIGITS)
+#define SCALE_PAST_WIDTH ((embed_u32)WIDE_DIGITS)
 
 static void emit_text(const char *text)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     for (size_t at = 0u; at < length; at++)
     {
-        printf("%02x", (unsigned int)(unsigned char)text[at]);
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_hex(output_line, (unsigned int)(unsigned char)text[at], 2u);
+        platform_line_out_ended();
     }
 }
 
@@ -56,23 +105,46 @@ static void emit_limbs(const OriorExactInteger *value)
     {
         used--;
     }
-    printf(" %d %u", (int)value->sign, (unsigned)used);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, " ");
+        mmgr_line_decimal_signed(output_line, (int)value->sign);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_decimal(output_line, (unsigned)used, 1u);
+        platform_line_out_ended();
+    }
     for (size_t at = 0u; at < used; at++)
     {
-        printf(" %08x", value->limb[at]);
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, " ");
+        mmgr_line_hex(output_line, value->limb[at], 8u);
+        platform_line_out_ended();
     }
 }
 
 static void emit(const char *label, const OriorExactInteger *value)
 {
-    printf("%s", label);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, label);
+        platform_line_out_ended();
+    }
     emit_limbs(value);
-    printf("\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 static void emit_status(const char *label, OriorExactStatus status)
 {
-    printf("%s errored %d\n", label, (int)status);
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, label);
+    mmgr_line_put(output_line, " errored ");
+    mmgr_line_decimal_signed(output_line, (int)status);
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
 }
 
 static void set_sentinel(OriorExactInteger *value)
@@ -80,7 +152,7 @@ static void set_sentinel(OriorExactInteger *value)
     orior_exact_zero(value);
     for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
     {
-        value->limb[at] = 0x5A5A5A5Au ^ (uint32_t)at;
+        value->limb[at] = 0x5A5A5A5Au ^ (embed_u32)at;
     }
     value->sign = -1;
 }
@@ -94,20 +166,45 @@ static void read_subject(size_t index, const char *text, OriorExactInteger *subj
     static OriorExactInteger value;
     set_sentinel(&value);
     const OriorExactStatus status = orior_exact_from_decimal(text, length, PLACES, &value);
-    printf("read %u ", (unsigned)index);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "read ");
+        mmgr_line_decimal(output_line, (unsigned)index, 1u);
+        mmgr_line_put(output_line, " ");
+        platform_line_out_ended();
+    }
     emit_text(text);
     if (status != ORIOR_EXACT_OK)
     {
-        printf(" errored %d\n", (int)status);
-        printf("same read %u %d\n", (unsigned)index,
-               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &value, .other = &sentinel, .bytes = sizeof(value)) == 0) ? 1
-                                                                                                                   : 0);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, " errored ");
+            mmgr_line_decimal_signed(output_line, (int)status);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "same read ");
+            mmgr_line_decimal(output_line, (unsigned)index, 1u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal_signed(output_line, (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &value, .other = &sentinel,
+                                                              .bytes = sizeof(value)) == 0)
+                                                      ? 1
+                                                      : 0);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         orior_exact_zero(subject);
     }
     else
     {
         emit_limbs(&value);
-        printf("\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         *subject = value;
     }
 
@@ -118,24 +215,53 @@ static void read_subject(size_t index, const char *text, OriorExactInteger *subj
     set_sentinel(&uncertainty);
     const OriorExactStatus measured_status =
         orior_exact_from_measured(text, length, PLACES, &measured, &uncertainty, &carried);
-    printf("meas %u ", (unsigned)index);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "meas ");
+        mmgr_line_decimal(output_line, (unsigned)index, 1u);
+        mmgr_line_put(output_line, " ");
+        platform_line_out_ended();
+    }
     emit_text(text);
     if (measured_status != ORIOR_EXACT_OK)
     {
-        printf(" errored %d\n", (int)measured_status);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, " errored ");
+            mmgr_line_decimal_signed(output_line, (int)measured_status);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         const int unchanged =
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &measured, .other = &sentinel, .bytes = sizeof(measured)) == 0) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &uncertainty, .other = &sentinel, .bytes = sizeof(uncertainty)) ==
              0) &&
             (carried == 7);
-        printf("same meas %u %d\n", (unsigned)index, unchanged ? 1 : 0);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "same meas ");
+            mmgr_line_decimal(output_line, (unsigned)index, 1u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal_signed(output_line, unchanged ? 1 : 0);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
     else
     {
-        printf(" %d", carried);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal_signed(output_line, carried);
+            platform_line_out_ended();
+        }
         emit_limbs(&measured);
         emit_limbs(&uncertainty);
-        printf("\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
@@ -161,24 +287,78 @@ static void run_arithmetic(void)
         {
             static OriorExactInteger result;
 
-            (void)snprintf(label, sizeof(label), "add %u %u", (unsigned)low, (unsigned)high);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&buffer_line, "add ");
+                mmgr_line_decimal(&buffer_line, (unsigned)low, 1u);
+                mmgr_line_put(&buffer_line, " ");
+                mmgr_line_decimal(&buffer_line, (unsigned)high, 1u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
             OriorExactStatus status = orior_exact_add(&subjects[low], &subjects[high], &result);
-            if (status == ORIOR_EXACT_OK) { emit(label, &result); }
-            else { emit_status(label, status); }
+            if (status == ORIOR_EXACT_OK)
+            {
+                emit(label, &result);
+            }
+            else
+            {
+                emit_status(label, status);
+            }
 
-            (void)snprintf(label, sizeof(label), "sub %u %u", (unsigned)low, (unsigned)high);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&buffer_line, "sub ");
+                mmgr_line_decimal(&buffer_line, (unsigned)low, 1u);
+                mmgr_line_put(&buffer_line, " ");
+                mmgr_line_decimal(&buffer_line, (unsigned)high, 1u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
             status = orior_exact_subtract(&subjects[low], &subjects[high], &result);
-            if (status == ORIOR_EXACT_OK) { emit(label, &result); }
-            else { emit_status(label, status); }
+            if (status == ORIOR_EXACT_OK)
+            {
+                emit(label, &result);
+            }
+            else
+            {
+                emit_status(label, status);
+            }
 
-            (void)snprintf(label, sizeof(label), "mul %u %u", (unsigned)low, (unsigned)high);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&buffer_line, "mul ");
+                mmgr_line_decimal(&buffer_line, (unsigned)low, 1u);
+                mmgr_line_put(&buffer_line, " ");
+                mmgr_line_decimal(&buffer_line, (unsigned)high, 1u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
             status = orior_exact_multiply(&subjects[low], &subjects[high], &result);
-            if (status == ORIOR_EXACT_OK) { emit(label, &result); }
-            else { emit_status(label, status); }
+            if (status == ORIOR_EXACT_OK)
+            {
+                emit(label, &result);
+            }
+            else
+            {
+                emit_status(label, status);
+            }
 
-            (void)snprintf(label, sizeof(label), "cmp %u %u", (unsigned)low, (unsigned)high);
-            printf("%s %d %d\n", label, orior_exact_compare(&subjects[low], &subjects[high]),
-                   orior_exact_equal(&subjects[low], &subjects[high]));
+            {
+                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&buffer_line, "cmp ");
+                mmgr_line_decimal(&buffer_line, (unsigned)low, 1u);
+                mmgr_line_put(&buffer_line, " ");
+                mmgr_line_decimal(&buffer_line, (unsigned)high, 1u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, label);
+                mmgr_line_put(output_line, " ");
+                mmgr_line_decimal_signed(output_line, orior_exact_compare(&subjects[low], &subjects[high]));
+                mmgr_line_put(output_line, " ");
+                mmgr_line_decimal_signed(output_line, orior_exact_equal(&subjects[low], &subjects[high]));
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
         }
     }
 }
@@ -190,11 +370,19 @@ static void run_errors(void)
     static OriorExactInteger scaled;
     scaled = seven;
     const OriorExactStatus scale_status = orior_exact_scale_by_ten(&scaled, SCALE_PAST_WIDTH);
-    printf("same scale %d %d\n", (int)scale_status,
-           ((scale_status != ORIOR_EXACT_OK) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &scaled, .other = &seven, .bytes = sizeof(scaled)) == 0))
-               ? 1
-               : 0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "same scale ");
+        mmgr_line_decimal_signed(output_line, (int)scale_status);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_decimal_signed(output_line, ((scale_status != ORIOR_EXACT_OK) &&
+                                               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &scaled, .other = &seven,
+                                                           .bytes = sizeof(scaled)) == 0))
+                                                  ? 1
+                                                  : 0);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     static OriorExactInteger largest;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = largest.limb, .bytes = sizeof(largest.limb), .val = 0xFF);
@@ -205,59 +393,106 @@ static void run_errors(void)
     static OriorExactInteger result;
     set_sentinel(&result);
     const OriorExactStatus add_status = orior_exact_add(&largest, &largest, &result);
-    printf("same add %d %d\n", (int)add_status,
-           ((add_status != ORIOR_EXACT_OK) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &result, .other = &sentinel, .bytes = sizeof(result)) == 0))
-               ? 1
-               : 0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "same add ");
+        mmgr_line_decimal_signed(output_line, (int)add_status);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_decimal_signed(output_line, ((add_status != ORIOR_EXACT_OK) &&
+                                               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &result, .other = &sentinel,
+                                                           .bytes = sizeof(result)) == 0))
+                                                  ? 1
+                                                  : 0);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     set_sentinel(&result);
     const OriorExactStatus multiply_status = orior_exact_multiply(&largest, &largest, &result);
-    printf("same mul %d %d\n", (int)multiply_status,
-           ((multiply_status != ORIOR_EXACT_OK) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &result, .other = &sentinel, .bytes = sizeof(result)) == 0))
-               ? 1
-               : 0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "same mul ");
+        mmgr_line_decimal_signed(output_line, (int)multiply_status);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_decimal_signed(output_line, ((multiply_status != ORIOR_EXACT_OK) &&
+                                               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &result, .other = &sentinel,
+                                                           .bytes = sizeof(result)) == 0))
+                                                  ? 1
+                                                  : 0);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
 static void run_agreement(void)
 {
-    enum { PLACES_IN_RUN = 64 };
+    enum
+    {
+        PLACES_IN_RUN = 64
+    };
     static OriorExactInteger positions[PLACES_IN_RUN];
-    uint64_t values[PLACES_IN_RUN];
+    embed_u64 values[PLACES_IN_RUN];
     char label[128];
 
     for (size_t at = 0u; at < (size_t)PLACES_IN_RUN; at++)
     {
         char text[64];
-        (void)snprintf(text, sizeof(text), "%u.%02u", (unsigned)(at / 4u),
-                       (unsigned)((at % 4u) * 25u));
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_decimal(&buffer_line, (unsigned)(at / 4u), 1u);
+            mmgr_line_put(&buffer_line, ".");
+            mmgr_line_decimal(&buffer_line, (unsigned)((at % 4u) * 25u), 2u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         const OriorExactStatus status = orior_exact_from_decimal(
             text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR), PLACES,
             &positions[at]);
         if (status != ORIOR_EXACT_OK)
         {
-            printf("run errored at %u\n", (unsigned)at);
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "run errored at ");
+                mmgr_line_decimal(output_line, (unsigned)at, 1u);
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
             return;
         }
-        values[at] = (uint64_t)(at % 4u);
+        values[at] = (embed_u64)(at % 4u);
     }
 
     for (unsigned step = 1u; step <= 12u; step++)
     {
         char text[64];
         static OriorExactInteger lag;
-        (void)snprintf(text, sizeof(text), "%u.%02u", step / 4u, (step % 4u) * 25u);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_decimal(&buffer_line, step / 4u, 1u);
+            mmgr_line_put(&buffer_line, ".");
+            mmgr_line_decimal(&buffer_line, (step % 4u) * 25u, 2u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         if (orior_exact_from_decimal(
                 text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR), PLACES,
                 &lag) != ORIOR_EXACT_OK)
         {
             continue;
         }
-        const size_t agreed =
-            orior_exact_agreement(positions, values, (size_t)PLACES_IN_RUN, &lag);
-        (void)snprintf(label, sizeof(label), "agree %s", text);
-        printf("%s %u\n", label, (unsigned)agreed);
+        const size_t agreed = orior_exact_agreement(positions, values, (size_t)PLACES_IN_RUN, &lag);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            mmgr_line_put(&buffer_line, "agree ");
+            mmgr_line_put(&buffer_line, text);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, label);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal(output_line, (unsigned)agreed, 1u);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
@@ -265,11 +500,14 @@ static const char *const REPEATED_POSITIONS[] = {
     "2.00", "0.25", "1.00", "0.25", "0.50", "2.00", "1.25", "0.75", "1.00", "0.00", "1.50", "0.50",
 };
 
-static const uint64_t REPEATED_VALUES[] = {1u, 2u, 3u, 4u, 1u, 2u, 3u, 4u, 1u, 2u, 3u, 4u};
+static const embed_u64 REPEATED_VALUES[] = {1u, 2u, 3u, 4u, 1u, 2u, 3u, 4u, 1u, 2u, 3u, 4u};
 
 static void run_repeated_agreement(void)
 {
-    enum { ENTRIES = sizeof(REPEATED_POSITIONS) / sizeof(REPEATED_POSITIONS[0]) };
+    enum
+    {
+        ENTRIES = sizeof(REPEATED_POSITIONS) / sizeof(REPEATED_POSITIONS[0])
+    };
     static OriorExactInteger positions[ENTRIES];
     for (size_t at = 0u; at < (size_t)ENTRIES; at++)
     {
@@ -278,7 +516,13 @@ static void run_repeated_agreement(void)
                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR),
                                      PLACES, &positions[at]) != ORIOR_EXACT_OK)
         {
-            printf("repeated run errored at %u\n", (unsigned)at);
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "repeated run errored at ");
+                mmgr_line_decimal(output_line, (unsigned)at, 1u);
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
             return;
         }
     }
@@ -287,16 +531,29 @@ static void run_repeated_agreement(void)
     {
         char text[64];
         static OriorExactInteger lag;
-        (void)snprintf(text, sizeof(text), "%u.%02u", step / 4u, (step % 4u) * 25u);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_decimal(&buffer_line, step / 4u, 1u);
+            mmgr_line_put(&buffer_line, ".");
+            mmgr_line_decimal(&buffer_line, (step % 4u) * 25u, 2u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         if (orior_exact_from_decimal(
                 text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR), PLACES,
                 &lag) != ORIOR_EXACT_OK)
         {
             continue;
         }
-        const size_t agreed =
-            orior_exact_agreement(positions, REPEATED_VALUES, (size_t)ENTRIES, &lag);
-        printf("agreerep %s %u\n", text, (unsigned)agreed);
+        const size_t agreed = orior_exact_agreement(positions, REPEATED_VALUES, (size_t)ENTRIES, &lag);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "agreerep ");
+            mmgr_line_put(output_line, text);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal(output_line, (unsigned)agreed, 1u);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
@@ -304,7 +561,15 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    printf("limbs %u places %u\n", (unsigned)ORIOR_EXACT_LIMBS, (unsigned)PLACES);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "limbs ");
+        mmgr_line_decimal(output_line, (unsigned)ORIOR_EXACT_LIMBS, 1u);
+        mmgr_line_put(output_line, " places ");
+        mmgr_line_decimal(output_line, (unsigned)PLACES, 1u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     run_arithmetic();
     run_errors();
     run_agreement();

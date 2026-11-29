@@ -1,13 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "answer_key.h"
 #include "../../../../includes/platform/platform.h"
+#include "answer_key.h"
 
 #include "track.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 typedef struct
 {
@@ -64,7 +62,20 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
     }
     if (ok)
     {
-        qsort(nodes, (size_t)truth->nodes, sizeof(AnswerKeyNode), answer_key_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch =
+                platform_cell_taken((unsigned long long)((size_t)truth->nodes) * (sizeof(AnswerKeyNode)),
+                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = nodes, .bytes = sizeof(AnswerKeyNode),
+                             .scratch = sort_scratch, .count = (size_t)truth->nodes, .order = answer_key_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
     }
     for (unsigned long long node = 1ull; ok && (node < truth->nodes); node += 1ull)
     {

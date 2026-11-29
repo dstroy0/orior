@@ -22,6 +22,7 @@
 #ifndef ORIOR_EXACT_ARM_H
 #define ORIOR_EXACT_ARM_H
 
+#include "embed_types.h"
 #include "exact_integer.h"
 
 #ifdef __cplusplus
@@ -42,7 +43,7 @@ extern "C"
         const char *name; /**< What to print in a row. Never null. */
         int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right);
         int (*compare)(const OriorExactInteger *left, const OriorExactInteger *right);
-        size_t (*agreement)(const OriorExactInteger *positions, const uint64_t *values, size_t count,
+        size_t (*agreement)(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                             const OriorExactInteger *lag);
     } OriorExactArm;
 

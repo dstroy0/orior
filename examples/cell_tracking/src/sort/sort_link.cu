@@ -1,24 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "../../../../includes/platform/platform.h"
-#include "drift.h"
+#include "../../../../src/cu/engine/engine_note.h"
 #include "../../../../src/cu/engine/nbody/heaviest_matching/heaviest_matching.h"
+#include "../../../../src/cu/engine/runtime/device_pool/device_pool.h"
+#include "drift.h"
 #include "scan.h"
 #include "sort.h"
 
 #include "../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
-
-#if defined(_WIN32)
-#define SORT_SEEK _fseeki64
-#define SORT_FTELL _ftelli64
-#else
-#define SORT_SEEK fseeko
-#define SORT_FTELL ftello
-#endif
 
 #define SORT_THREADS 256u
 
@@ -966,20 +957,21 @@ extern "C" int sort_first_pool(SortFirstCount *counts, unsigned long long count,
     return 1;
 }
 
-static int sort_read(FILE *file, void *words, size_t bytes)
+static int sort_read(PlatformFile *file, void *words, size_t bytes)
 {
-    return (bytes == 0u) || (fread(words, 1u, bytes, file) == bytes);
+    return (bytes == 0u) || (platform_file_read_items(words, 1u, bytes, file) == bytes);
 }
 
-static int sort_write(FILE *file, const void *words, size_t bytes)
+static int sort_write(PlatformFile *file, const void *words, size_t bytes)
 {
-    return (bytes == 0u) || (fwrite(words, 1u, bytes, file) == bytes);
+    return (bytes == 0u) || (platform_file_write_items(words, 1u, bytes, file) == bytes);
 }
 
 // a skip past 2^63 - 1 bytes is no file this reads
-static int sort_skip(FILE *file, unsigned long long bytes)
+static int sort_skip(PlatformFile *file, unsigned long long bytes)
 {
-    return (bytes <= 0x7FFFFFFFFFFFFFFFull) && (SORT_SEEK(file, (long long)bytes, SEEK_CUR) == 0);
+    return (bytes <= 0x7FFFFFFFFFFFFFFFull) &&
+           (platform_file_seek(file, (long long)bytes, PLATFORM_FILE_FROM_HERE) == 0);
 }
 
 // `count` points of `words` 32-bit words each, in bytes, or all ones when that passes 2^63 - 1
@@ -999,8 +991,8 @@ extern "C" int sort_points_max(const char *set, char *const *samples, unsigned i
     for (unsigned int at = 0u; ok && (at < count); at += 1u)
     {
         char path[ENGINE_PATH_CAPACITY];
-        FILE *const file =
-            engine_sample_path(path, sizeof(path), set, samples[at], ".points") ? fopen(path, "rb") : NULL;
+        PlatformFile *const file =
+            engine_sample_path(path, sizeof(path), set, samples[at], ".points") ? platform_file_open(path, "rb") : NULL;
         unsigned int head[SORT_POINTS_HEADER_WORDS];
         ok = (file != NULL) && sort_read(file, head, sizeof(head)) &&
              sort_skip(file, (1ull + SCAN_READINGS) * sizeof(unsigned long long));
@@ -1013,12 +1005,19 @@ extern "C" int sort_points_max(const char *set, char *const *samples, unsigned i
         }
         if (file != NULL)
         {
-            fclose(file);
+            platform_file_close(file);
         }
         if (ok == 0)
         {
-            fprintf(stderr, "  sort: %s: its .points in %s did not read for the max points a frame\n", samples[at],
-                    set);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  sort: ");
+            mmgr_line_put(&engine_note.line, samples[at]);
+            mmgr_line_put(&engine_note.line, ": its .points in ");
+            mmgr_line_put(&engine_note.line, set);
+            mmgr_line_put(&engine_note.line, " did not read for the max points a frame");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
     }
     *max = ok ? found : 0u;
@@ -1176,7 +1175,7 @@ static int sort_first_retain(SortWalk *walk)
 
 // frame `frame` of the .points and its record in the .drift. The levels are passed over, and every voxel must lie in
 // the view of `voxels`
-static int sort_frame_read(FILE *points, FILE *drift, const unsigned int head[SORT_POINTS_HEADER_WORDS],
+static int sort_frame_read(PlatformFile *points, PlatformFile *drift, const unsigned int head[SORT_POINTS_HEADER_WORDS],
                            unsigned int frame, SortFrame *read)
 {
     const unsigned int plane = head[2] * head[3];
@@ -1245,7 +1244,7 @@ static int sort_predict(const unsigned int head[SORT_POINTS_HEADER_WORDS], SortF
 }
 
 // the pair's record, its sources' records and its gate's records, as one run of words
-static int sort_pair_write(FILE *file, SortWalk *walk, const SortFrame *now, const SortFrame *next)
+static int sort_pair_write(PlatformFile *file, SortWalk *walk, const SortFrame *now, const SortFrame *next)
 {
     const SortLinks *const links = &walk->links;
     const size_t words =
@@ -1297,50 +1296,113 @@ static void sort_error_print(const char *sample, unsigned int frame, const SortL
 {
     if ((links->why == SORT_WHY_WIDE) && (links->needs_past_64 != 0))
     {
-        fprintf(stderr, "  sort: %s: frames %u and %u: component %u needs K past 64 bits, past 32 bits\n", sample,
-                frame, frame + 1u, links->wide_component);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": frames ");
+        mmgr_line_decimal(&engine_note.line, frame, 1u);
+        mmgr_line_put(&engine_note.line, " and ");
+        mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+        mmgr_line_put(&engine_note.line, ": component ");
+        mmgr_line_decimal(&engine_note.line, links->wide_component, 1u);
+        mmgr_line_put(&engine_note.line, " needs K past 64 bits, past 32 bits");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if (links->why == SORT_WHY_WIDE)
     {
-        fprintf(stderr, "  sort: %s: frames %u and %u: component %u needs K = %llu, past 32 bits\n", sample, frame,
-                frame + 1u, links->wide_component, links->needs);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": frames ");
+        mmgr_line_decimal(&engine_note.line, frame, 1u);
+        mmgr_line_put(&engine_note.line, " and ");
+        mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+        mmgr_line_put(&engine_note.line, ": component ");
+        mmgr_line_decimal(&engine_note.line, links->wide_component, 1u);
+        mmgr_line_put(&engine_note.line, " needs K = ");
+        mmgr_line_decimal(&engine_note.line, links->needs, 1u);
+        mmgr_line_put(&engine_note.line, ", past 32 bits");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if (links->why == SORT_WHY_SPAN)
     {
-        fprintf(stderr, "  sort: %s: frames %u and %u: the places' weighted squared spans sum past 2^63 - 1\n", sample,
-                frame, frame + 1u);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": frames ");
+        mmgr_line_decimal(&engine_note.line, frame, 1u);
+        mmgr_line_put(&engine_note.line, " and ");
+        mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+        mmgr_line_put(&engine_note.line, ": the places' weighted squared spans sum past 2^63 - 1");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if (links->why == SORT_WHY_GATE)
     {
-        fprintf(stderr, "  sort: %s: frames %u and %u: the gate's ties pass %u pairs\n", sample, frame, frame + 1u,
-                SORT_COUNT_MAX);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": frames ");
+        mmgr_line_decimal(&engine_note.line, frame, 1u);
+        mmgr_line_put(&engine_note.line, " and ");
+        mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+        mmgr_line_put(&engine_note.line, ": the gate's ties pass ");
+        mmgr_line_decimal(&engine_note.line, SORT_COUNT_MAX, 1u);
+        mmgr_line_put(&engine_note.line, " pairs");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if (links->why == SORT_WHY_MATCHING)
     {
-        fprintf(stderr, "  sort: %s: frames %u and %u: the matching errored\n", sample, frame, frame + 1u);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": frames ");
+        mmgr_line_decimal(&engine_note.line, frame, 1u);
+        mmgr_line_put(&engine_note.line, " and ");
+        mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+        mmgr_line_put(&engine_note.line, ": the matching errored");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else
     {
-        fprintf(
-            stderr,
-            "  sort: %s: frames %u and %u: the gate's memory could not be reserved or the device errored (why %u)\n",
-            sample, frame, frame + 1u, links->why);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": frames ");
+        mmgr_line_decimal(&engine_note.line, frame, 1u);
+        mmgr_line_put(&engine_note.line, " and ");
+        mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+        mmgr_line_put(&engine_note.line, ": the gate's memory could not be reserved or the device errored (why ");
+        mmgr_line_decimal(&engine_note.line, links->why, 1u);
+        mmgr_line_put(&engine_note.line, ")");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
 }
 
 // the file's place is its end: every frame read whole, and nothing past the last
-static int sort_at_end(FILE *file)
+static int sort_at_end(PlatformFile *file)
 {
-    const long long place = SORT_FTELL(file);
-    const int ended = (place >= 0ll) && (SORT_SEEK(file, 0ll, SEEK_END) == 0);
-    return ended && (SORT_FTELL(file) == place);
+    const long long place = platform_file_tell(file);
+    const int ended = (place >= 0ll) && (platform_file_seek(file, 0ll, PLATFORM_FILE_FROM_END) == 0);
+    return ended && (platform_file_tell(file) == place);
 }
 
 // the sample's first pass, written whole. With `first` set the header names O7's term, which the second pass makes
 // true, and every pair's gate is retained for O7's count
 static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXES], unsigned int still,
-                       unsigned int first, FILE *points, FILE *drift, FILE *links_file, SortWalk *walk,
-                       SortResults *results)
+                       unsigned int first, PlatformFile *points, PlatformFile *drift, PlatformFile *links_file,
+                       SortWalk *walk, SortResults *results)
 {
     unsigned int head[SORT_POINTS_HEADER_WORDS];
     unsigned int drift_head[SORT_DRIFT_HEADER_WORDS];
@@ -1349,7 +1411,15 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
              sort_read(drift, drift_head, sizeof(drift_head));
     if (ok == 0)
     {
-        fprintf(stderr, "  sort: %s: its .points or .drift head did not read\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  sort: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .points or .drift head did not read");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     const int agree = (head[0] == drift_head[0]) && (head[1] == drift_head[1]) && (head[2] == drift_head[2]) &&
@@ -1359,19 +1429,65 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
     const int sized = (head[1] != 0u) && (plane != 0ull) && (plane <= (0x7FFFFFFFull / head[1]));
     if (agree == 0)
     {
-        fprintf(stderr,
-                "  sort: %s: its .points reads %u frames of %u x %u x %u, its .drift %u frames of %u x %u x %u\n",
-                sample, head[0], head[1], head[2], head[3], drift_head[0], drift_head[1], drift_head[2], drift_head[3]);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .points reads ");
+        mmgr_line_decimal(&engine_note.line, head[0], 1u);
+        mmgr_line_put(&engine_note.line, " frames of ");
+        mmgr_line_decimal(&engine_note.line, head[1], 1u);
+        mmgr_line_put(&engine_note.line, " x ");
+        mmgr_line_decimal(&engine_note.line, head[2], 1u);
+        mmgr_line_put(&engine_note.line, " x ");
+        mmgr_line_decimal(&engine_note.line, head[3], 1u);
+        mmgr_line_put(&engine_note.line, ", its .drift ");
+        mmgr_line_decimal(&engine_note.line, drift_head[0], 1u);
+        mmgr_line_put(&engine_note.line, " frames of ");
+        mmgr_line_decimal(&engine_note.line, drift_head[1], 1u);
+        mmgr_line_put(&engine_note.line, " x ");
+        mmgr_line_decimal(&engine_note.line, drift_head[2], 1u);
+        mmgr_line_put(&engine_note.line, " x ");
+        mmgr_line_decimal(&engine_note.line, drift_head[3], 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if (weighed == 0)
     {
-        fprintf(stderr, "  sort: %s: its .drift weights %u, %u, %u are not voxel_pm's %u, %u, %u\n", sample,
-                drift_head[4], drift_head[5], drift_head[6], weights[0], weights[1], weights[2]);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .drift weights ");
+        mmgr_line_decimal(&engine_note.line, drift_head[4], 1u);
+        mmgr_line_put(&engine_note.line, ", ");
+        mmgr_line_decimal(&engine_note.line, drift_head[5], 1u);
+        mmgr_line_put(&engine_note.line, ", ");
+        mmgr_line_decimal(&engine_note.line, drift_head[6], 1u);
+        mmgr_line_put(&engine_note.line, " are not voxel_pm's ");
+        mmgr_line_decimal(&engine_note.line, weights[0], 1u);
+        mmgr_line_put(&engine_note.line, ", ");
+        mmgr_line_decimal(&engine_note.line, weights[1], 1u);
+        mmgr_line_put(&engine_note.line, ", ");
+        mmgr_line_decimal(&engine_note.line, weights[2], 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if (sized == 0)
     {
-        fprintf(stderr, "  sort: %s: its view %u x %u x %u passes 2^31 - 1 voxels\n", sample, head[1], head[2],
-                head[3]);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its view ");
+        mmgr_line_decimal(&engine_note.line, head[1], 1u);
+        mmgr_line_put(&engine_note.line, " x ");
+        mmgr_line_decimal(&engine_note.line, head[2], 1u);
+        mmgr_line_put(&engine_note.line, " x ");
+        mmgr_line_decimal(&engine_note.line, head[3], 1u);
+        mmgr_line_put(&engine_note.line, " passes 2^31 - 1 voxels");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     const unsigned int header[SORT_HEADER_WORDS] = {
         head[0],    head[1],
@@ -1384,11 +1500,23 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
     ok = written && ((head[0] == 0u) || sort_frame_read(points, drift, head, 0u, &walk->frames[0]));
     if (headed && (written == 0))
     {
-        fprintf(stderr, "  sort: %s: its .links header could not be written\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .links header could not be written");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if (written && (ok == 0))
     {
-        fprintf(stderr, "  sort: %s: frame 0 did not read, or a voxel lies outside the view\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": frame 0 did not read, or a voxel lies outside the view");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     results->frames = (ok && (head[0] != 0u)) ? 1ull : 0ull;
     SortFrame *now = &walk->frames[0];
@@ -1399,12 +1527,29 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
         ok = read_complete && sort_predict(head, now, next, still, results);
         if (read_complete == 0)
         {
-            fprintf(stderr, "  sort: %s: frame %u did not read, or a voxel lies outside the view\n", sample,
-                    frame + 1u);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  sort: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frame ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, " did not read, or a voxel lies outside the view");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
         else if (ok == 0)
         {
-            fprintf(stderr, "  sort: %s: frames %u and %u: a prediction passes 32 bits\n", sample, frame, frame + 1u);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  sort: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": a prediction passes 32 bits");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
         const SortPairRequest pair = {
             {weights[0], weights[1], weights[2]}, now->count, next->count, now->places, now->predictions, next->places,
@@ -1418,8 +1563,17 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
         const int counted = (ok == 0) || (first == 0u) || sort_first_retain(walk);
         if (counted == 0)
         {
-            fprintf(stderr, "  sort: %s: frames %u and %u: O7's count could not store the gate\n", sample, frame,
-                    frame + 1u);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  sort: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": O7's count could not store the gate");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
         ok = ok && counted;
         // each chosen link carries its motion, less the drift, to its target
@@ -1457,11 +1611,26 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
     const int ended = ok && sort_at_end(points) && sort_at_end(drift);
     if (ok && (ended == 0))
     {
-        fprintf(stderr, "  sort: %s: its .points or .drift does not end at its last frame\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .points or .drift does not end at its last frame");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     if ((agree != 0) && (weighed != 0) && (sized != 0) && (ended == 0))
     {
-        fprintf(stderr, "  sort: %s: the links stopped at frame %llu of %u\n", sample, results->frames, head[0]);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the links stopped at frame ");
+        mmgr_line_decimal(&engine_note.line, results->frames, 1u);
+        mmgr_line_put(&engine_note.line, " of ");
+        mmgr_line_decimal(&engine_note.line, head[0], 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     return ended;
 }
@@ -1484,7 +1653,20 @@ static int sort_count_find(const void *key, const void *entry)
 // ascending order, then pooled
 static int sort_first_count(SortWalk *walk, SortResults *results)
 {
-    qsort(walk->keys, walk->key_count, sizeof(unsigned long long), sort_key_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch =
+            platform_cell_taken((unsigned long long)(walk->key_count) * (sizeof(unsigned long long)),
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = walk->keys, .bytes = sizeof(unsigned long long),
+                         .scratch = sort_scratch, .count = walk->key_count, .order = sort_key_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     size_t distinct = 0u;
     for (size_t at = 0u; at < walk->key_count; at += 1u)
     {
@@ -1526,11 +1708,11 @@ static int sort_first_count(SortWalk *walk, SortResults *results)
 // distance's level, the pair is weighed, matched and its crossings counted again, and its pair record and gate records
 // are rewritten in place. Its source records are passed over as they are
 static int sort_first_pair(const char *sample, unsigned int frame, const unsigned int weights[ENGINE_AXES],
-                           const SortFrame *now, const SortFrame *next, FILE *links_file, SortWalk *walk,
+                           const SortFrame *now, const SortFrame *next, PlatformFile *links_file, SortWalk *walk,
                            SortResults *results)
 {
     SortLinks *const links = &walk->links;
-    const long long start = SORT_FTELL(links_file);
+    const long long start = platform_file_tell(links_file);
     unsigned int record[SORT_PAIR_WORDS];
     int ok = (start >= 0ll) && sort_read(links_file, record, sizeof(record)) && (record[0] == now->count) &&
              (record[1] == next->count);
@@ -1544,8 +1726,8 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
         const unsigned int *const word = &walk->words[SORT_GATE_WORDS * (size_t)pair];
         // the cost as its low word, then its high
         const unsigned long long length = (unsigned long long)word[2] | ((unsigned long long)word[3] << 32u);
-        const SortFirstCount *const found = (const SortFirstCount *)bsearch(&length, walk->counts, walk->counted,
-                                                                            sizeof(SortFirstCount), sort_count_find);
+        const SortFirstCount *const found = (const SortFirstCount *)platform_sorted_found(
+            &length, walk->counts, walk->counted, sizeof(SortFirstCount), sort_count_find);
         ok = found != NULL;
         links->source[pair] = word[0];
         links->target[pair] = word[1];
@@ -1582,10 +1764,10 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
         word[6] = links->flags[pair];
     }
     // a stream read and then written is placed between the two, and again before the next read
-    ok = ok && (SORT_SEEK(links_file, start, SEEK_SET) == 0) && sort_write(links_file, record, sizeof(record)) &&
-         sort_skip(links_file, source_bytes) &&
+    ok = ok && (platform_file_seek(links_file, start, PLATFORM_FILE_FROM_START) == 0) &&
+         sort_write(links_file, record, sizeof(record)) && sort_skip(links_file, source_bytes) &&
          sort_write(links_file, walk->words, gate_words * sizeof(unsigned int)) &&
-         (SORT_SEEK(links_file, 0ll, SEEK_CUR) == 0);
+         (platform_file_seek(links_file, 0ll, PLATFORM_FILE_FROM_HERE) == 0);
     results->components += ok ? links->components : 0ull;
     results->chosen += ok ? links->chosen : 0ull;
     results->retained += ok ? links->retained : 0ull;
@@ -1598,20 +1780,31 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
 // O7's second pass over a sample whose first pass is written whole: the count, pooled, then each frame pair again from
 // the .points' places and the .links' gates, its records rewritten in place. The predictions and the source records
 // stay the first pass's, and the results' components, chosen links and crossings become the second pass's
-static int sort_first(const char *sample, const unsigned int weights[ENGINE_AXES], FILE *points, FILE *drift,
-                      FILE *links_file, SortWalk *walk, SortResults *results)
+static int sort_first(const char *sample, const unsigned int weights[ENGINE_AXES], PlatformFile *points,
+                      PlatformFile *drift, PlatformFile *links_file, SortWalk *walk, SortResults *results)
 {
     if (sort_first_count(walk, results) == 0)
     {
-        fprintf(stderr, "  sort: %s: O7's count of %llu gate pairs could not be reserved or did not pool\n", sample,
-                (unsigned long long)walk->key_count);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  sort: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": O7's count of ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)walk->key_count, 1u);
+            mmgr_line_put(&engine_note.line, " gate pairs could not be reserved or did not pool");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     unsigned int head[SORT_POINTS_HEADER_WORDS];
     unsigned int drift_head[SORT_DRIFT_HEADER_WORDS];
     // the first pass read both files whole and checked their heads; they are read again from their starts
-    int ok = (SORT_SEEK(points, 0ll, SEEK_SET) == 0) && (SORT_SEEK(drift, 0ll, SEEK_SET) == 0) &&
-             (SORT_SEEK(links_file, (long long)(SORT_HEADER_WORDS * sizeof(unsigned int)), SEEK_SET) == 0) &&
+    int ok = (platform_file_seek(points, 0ll, PLATFORM_FILE_FROM_START) == 0) &&
+             (platform_file_seek(drift, 0ll, PLATFORM_FILE_FROM_START) == 0) &&
+             (platform_file_seek(links_file, (long long)(SORT_HEADER_WORDS * sizeof(unsigned int)),
+                                 PLATFORM_FILE_FROM_START) == 0) &&
              sort_read(points, head, sizeof(head)) &&
              sort_skip(points, (1ull + SCAN_READINGS) * sizeof(unsigned long long)) &&
              sort_read(drift, drift_head, sizeof(drift_head)) &&
@@ -1637,7 +1830,14 @@ static int sort_first(const char *sample, const unsigned int weights[ENGINE_AXES
     ok = ok && sort_at_end(links_file);
     if (ok == 0)
     {
-        fprintf(stderr, "  sort: %s: O7's second pass stopped at frame %u\n", sample, frame);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": O7's second pass stopped at frame ");
+        mmgr_line_decimal(&engine_note.line, frame, 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     return ok;
 }
@@ -1649,38 +1849,46 @@ static int sort_sample(const SortRequest *request, const char *sample, const uns
     char points_path[ENGINE_PATH_CAPACITY];
     char drift_path[ENGINE_PATH_CAPACITY];
     char links_path[ENGINE_PATH_CAPACITY];
-    FILE *const points = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points")
-                             ? fopen(points_path, "rb")
-                             : NULL;
-    FILE *const drift = engine_sample_path(drift_path, sizeof(drift_path), request->set, sample, ".drift")
-                            ? fopen(drift_path, "rb")
-                            : NULL;
+    PlatformFile *const points = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points")
+                                     ? platform_file_open(points_path, "rb")
+                                     : NULL;
+    PlatformFile *const drift = engine_sample_path(drift_path, sizeof(drift_path), request->set, sample, ".drift")
+                                    ? platform_file_open(drift_path, "rb")
+                                    : NULL;
     const int named = engine_sample_path(links_path, sizeof(links_path), request->set, sample, ".links");
     // opened for update: O7's second pass reads the written first pass back and rewrites it in place
-    FILE *const links_file = ((points != NULL) && (drift != NULL) && named) ? fopen(links_path, "w+b") : NULL;
+    PlatformFile *const links_file =
+        ((points != NULL) && (drift != NULL) && named) ? platform_file_open(links_path, "w+b") : NULL;
     if (links_file == NULL)
     {
-        fprintf(stderr, "  sort: %s: its .points or .drift in %s did not open, or its .links could not be made\n",
-                sample, request->set);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .points or .drift in ");
+        mmgr_line_put(&engine_note.line, request->set);
+        mmgr_line_put(&engine_note.line, " did not open, or its .links could not be made");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     walk->key_count = 0u;
     const int ok =
         (links_file != NULL) &&
         sort_frames(sample, weights, request->still, request->first, points, drift, links_file, walk, results) &&
         ((request->first == 0u) || sort_first(sample, weights, points, drift, links_file, walk, results));
-    const int closed = (links_file != NULL) && (fclose(links_file) == 0);
+    const int closed = (links_file != NULL) && (platform_file_close(links_file) == 0);
     if (points != NULL)
     {
-        fclose(points);
+        platform_file_close(points);
     }
     if (drift != NULL)
     {
-        fclose(drift);
+        platform_file_close(drift);
     }
     // a sample that errors leaves no .links, not even one an earlier run wrote
     if (named && ((ok == 0) || (closed == 0)))
     {
-        (void)remove(links_path);
+        (void)platform_file_removed(links_path);
     }
     return ok && closed;
 }
@@ -1695,10 +1903,21 @@ extern "C" long sort_link_set(const SortRequest *request)
     unsigned int weights[ENGINE_AXES];
     if (drift_weights(request->voxel_pm, weights) == 0)
     {
-        fprintf(stderr,
-                "  sort: voxel_pm %llu, %llu, %llu gives no weights: a size is zero, or a size over their"
-                " greatest common divisor squares past 32 bits\n",
-                request->voxel_pm[0], request->voxel_pm[1], request->voxel_pm[2]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  sort: voxel_pm ");
+            mmgr_line_decimal(&engine_note.line, request->voxel_pm[0], 1u);
+            mmgr_line_put(&engine_note.line, ", ");
+            mmgr_line_decimal(&engine_note.line, request->voxel_pm[1], 1u);
+            mmgr_line_put(&engine_note.line, ", ");
+            mmgr_line_decimal(&engine_note.line, request->voxel_pm[2], 1u);
+            mmgr_line_put(
+                &engine_note.line,
+                " gives no weights: a size is zero, or a size over their greatest common divisor squares past 32 bits");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return SORT_ERROR;
     }
     const unsigned int terms =
@@ -1771,7 +1990,15 @@ extern "C" long sort_link_set(const SortRequest *request)
         const char *const sample = request->samples[at];
         if (sort_sample(request, sample, weights, &walk, &results) == 0)
         {
-            fprintf(stderr, "  sort: %s failed\n", sample);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  sort: ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, " failed");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             failed += 1u;
             continue;
         }

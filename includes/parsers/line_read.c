@@ -5,6 +5,7 @@
 #include "../platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
@@ -106,7 +107,7 @@ int line_number(const char **at, int hex, unsigned long long *value)
     for (;; walk += 1)
     {
         // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-        const uint8_t character = (uint8_t)*walk;
+        const embed_u8 character = (embed_u8)*walk;
         const unsigned long long digit =
             EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = character)
                 ? (unsigned long long)(character - '0')

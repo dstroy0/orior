@@ -5,6 +5,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "msq_internal.h"
 
@@ -51,7 +52,7 @@ static int msq_addresses_added(const char *raw, MsqRegisters *set)
                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = MSQ_SPACES);
         // Explicit cast reads the byte as its code point
         if ((raw[walk] != 'R') ||
-            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)raw[walk + 1u]))
+            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)raw[walk + 1u]))
         {
             continue;
         }
@@ -136,7 +137,7 @@ int msq_register_reached(const char *body, unsigned int registers, unsigned long
         // the start of what follows the operation is a word's edge, as is any place after a character no word contains.
         // Explicit cast reads the byte as its code point
         if (((at > 0u) && msq_word(rest[at - 1u])) ||
-            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)rest[at + 1u]))
+            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)rest[at + 1u]))
         {
             continue;
         }
@@ -189,7 +190,7 @@ void msq_registers_written(const char *body, MsqRegisters *set)
     }
     const char *const first = rest + operand;
     // Explicit cast reads the byte as its code point
-    if ((first[0] != 'R') || !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)first[1]))
+    if ((first[0] != 'R') || !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)first[1]))
     {
         return;
     }

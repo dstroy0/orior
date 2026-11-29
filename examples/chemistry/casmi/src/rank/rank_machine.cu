@@ -6,7 +6,6 @@
 
 #include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 int rank_machine_load(SimResults *results, const char *name, ExactRecordProgram *program, const unsigned int *outputs,
                       unsigned int output_count, unsigned int members, const unsigned int *limbs, RankMachine *machine)
@@ -32,9 +31,9 @@ int rank_machine_load(SimResults *results, const char *name, ExactRecordProgram 
     }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const KeymathRecordRequest encode = {program->steps,  program->count, program->field_bits,   program->fields,
-                                         members,         outputs,        output_count,          program->tables,
-                                         program->table_count, &machine->key, &error};
+    const KeymathRecordRequest encode = {
+        program->steps, program->count,  program->field_bits,  program->fields, members, outputs,
+        output_count,   program->tables, program->table_count, &machine->key,   &error};
     if ((program->failed != 0) || (keymath_record_encode(&encode) == KEYMATH_ERROR))
     {
         mmgr_line_put(&results->line, "  program ");
@@ -42,8 +41,8 @@ int rank_machine_load(SimResults *results, const char *name, ExactRecordProgram 
         rank_error_line(results, "did not imprint", &error);
         return 0;
     }
-    const KeyScheduleRecordRequest layout = {&machine->key, program->field_offset, program->fields, machine->limbs, 1,
-                                             &machine->layout, &error};
+    const KeyScheduleRecordRequest layout = {
+        &machine->key, program->field_offset, program->fields, machine->limbs, 1, &machine->layout, &error};
     if (key_schedule_record_layout(&layout) == KEY_SCHEDULE_ERROR)
     {
         keymath_record_release(&machine->key);

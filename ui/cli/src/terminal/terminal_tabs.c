@@ -21,6 +21,7 @@
 // window ends. The place is whether the panel is open, the tab displayed and the one beside it, the height, and each
 // tab's number and folder. The terminal reads it back as the window starts.
 #include "terminal_tabs.h"
+#include "embed_types.h"
 
 #include "../command_line/pool.h"
 #include "../editor/pages.h"
@@ -198,7 +199,7 @@ EMBED_INLINE int terminal_start_folder(const TerminalCtx *args)
         return mmgr_line_ok(args->out);
     }
     // Explicit cast reads the byte as its code point
-    const int character = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)folder[1]});
+    const int character = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)folder[1]});
     if ((folder[0] != '/') || !character || ((folder[2] != '/') && (folder[2] != '\0')))
     {
         return 0;
@@ -264,7 +265,7 @@ EMBED_INLINE int terminal_settings(const TerminalCtx *args)
     unsigned long long retain = 0ULL;
     // Explicit cast reads the byte as its code point
     for (unsigned long long at = 0ULL;
-         (lines != NULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)lines[at]}); at += 1ULL)
+         (lines != NULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)lines[at]}); at += 1ULL)
     {
         // a digit's value is below 10
         retain = (retain * 10ULL) + (unsigned long long)(lines[at] - '0');
@@ -1361,7 +1362,7 @@ EMBED_INLINE unsigned long long terminal_number_read(const TerminalCtx *args)
     unsigned long long *const at = args->read_at;
     unsigned long long number = 0ULL;
     // Explicit cast reads the byte as its code point
-    while ((*at < args->size) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->bytes[*at]}) &&
+    while ((*at < args->size) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->bytes[*at]}) &&
            (number < 0xFFFFFFFFULL))
     {
         // a digit's value is far inside what an unsigned long long counts

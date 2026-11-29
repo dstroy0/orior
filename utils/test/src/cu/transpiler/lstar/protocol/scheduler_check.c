@@ -25,8 +25,6 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -141,8 +139,9 @@ int program_main(int count, char **words)
         char code_name[256];
         const unsigned char *code = NULL;
         unsigned long long code_size = 0ull;
-        if ((sscanf(line, "%255s", code_name) == 1) && qry_member_blob(code_name, &code, &code_size, NULL) &&
-            (code_size >= 2ull))
+        PlatformFields scanned;
+        if (((platform_fields_text(&scanned, line) && platform_field_word(&scanned, code_name, 256u))) &&
+            qry_member_blob(code_name, &code, &code_size, NULL) && (code_size >= 2ull))
         {
             written[written_count] = (unsigned int)code[0] | ((unsigned int)code[1] << 8u);
             written_count += 1u;
@@ -217,7 +216,13 @@ int program_main(int count, char **words)
     char conference[160];
     run_channel_identity(question[0], &numbered);
     kqr_identity_text(&numbered, identity, sizeof(identity));
-    snprintf(conference, sizeof(conference), "%s_%s", QRY_CONFERENCE_CALL, identity);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(conference, sizeof(conference));
+        mmgr_line_put(&buffer_line, QRY_CONFERENCE_CALL);
+        mmgr_line_put(&buffer_line, "_");
+        mmgr_line_put(&buffer_line, identity);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     // each space, reached from the one before it, written as an underscore
     for (size_t space = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = conference,
                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");

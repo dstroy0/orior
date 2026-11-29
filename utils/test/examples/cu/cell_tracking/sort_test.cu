@@ -24,15 +24,13 @@
 // The test links no engine_*.cu. Engine_sample_path below restates engine/engine_*.cu's, and sort_link.cu's paths
 // are built by the restatement here: a change to either format must be made in both. The test prints one path it
 // builds.
-#include "../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "scan.h"
 #include "sim.h"
 #include "sort.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #if defined(_WIN32)
 #include <direct.h>
@@ -100,7 +98,15 @@
 // writes it. A change to that format must be made here too
 extern "C" int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix)
 {
-    const int written = snprintf(out, capacity, "%s/%s/%s%s", set, sample, sample, suffix);
+    VerbaLinea formed_line_1 = mmgr_line_over(out, capacity);
+    mmgr_line_put(&formed_line_1, set);
+    mmgr_line_put(&formed_line_1, "/");
+    mmgr_line_put(&formed_line_1, sample);
+    mmgr_line_put(&formed_line_1, "/");
+    mmgr_line_put(&formed_line_1, sample);
+    mmgr_line_put(&formed_line_1, suffix);
+    (void)mmgr_line_finish(&formed_line_1);
+    const int written = (int)formed_line_1.at;
     // a non-negative length is compared whole against the capacity
     return (written > 0) && ((size_t)written < capacity);
 }
@@ -932,10 +938,12 @@ static void sort_test_put(SortTestWords *words, unsigned int word)
 static int sort_test_file(const char *set, const char *sample, const char *suffix, const SortTestWords *words)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, suffix) ? fopen(path, "wb") : NULL;
-    const int written = (file != NULL) && (words->count <= words->capacity) &&
-                        (fwrite(words->words, sizeof(unsigned int), words->count, file) == words->count);
-    const int closed = (file != NULL) && (fclose(file) == 0);
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, suffix) ? platform_file_open(path, "wb") : NULL;
+    const int written =
+        (file != NULL) && (words->count <= words->capacity) &&
+        (platform_file_write_items(words->words, sizeof(unsigned int), words->count, file) == words->count);
+    const int closed = (file != NULL) && (platform_file_close(file) == 0);
     return written && closed;
 }
 
@@ -943,7 +951,12 @@ static int sort_test_directory(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
     (void)SORT_TEST_MKDIR(set);
-    const int written = snprintf(path, sizeof(path), "%s/%s", set, sample);
+    VerbaLinea formed_line_2 = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&formed_line_2, set);
+    mmgr_line_put(&formed_line_2, "/");
+    mmgr_line_put(&formed_line_2, sample);
+    (void)mmgr_line_finish(&formed_line_2);
+    const int written = (int)formed_line_2.at;
     // a non-negative length is compared whole against the capacity
     if ((written <= 0) || ((size_t)written >= sizeof(path)))
     {
@@ -958,14 +971,15 @@ static unsigned int sort_test_read(const char *set, const char *sample, const ch
                                    unsigned int capacity)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, suffix) ? fopen(path, "rb") : NULL;
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, suffix) ? platform_file_open(path, "rb") : NULL;
     if (file == NULL)
     {
         return SORT_TEST_NONE;
     }
-    const size_t read = fread(words, sizeof(unsigned int), capacity, file);
-    const int ended = (read < capacity) && (feof(file) != 0);
-    fclose(file);
+    const size_t read = platform_file_read_items(words, sizeof(unsigned int), capacity, file);
+    const int ended = (read < capacity) && (platform_file_ended(file) != 0);
+    platform_file_close(file);
     // a count below the capacity fits unsigned int
     return ended ? (unsigned int)read : SORT_TEST_NONE;
 }
@@ -973,10 +987,11 @@ static unsigned int sort_test_read(const char *set, const char *sample, const ch
 static int sort_test_exists(const char *set, const char *sample, const char *suffix)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, suffix) ? fopen(path, "rb") : NULL;
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, suffix) ? platform_file_open(path, "rb") : NULL;
     if (file != NULL)
     {
-        fclose(file);
+        platform_file_close(file);
     }
     return file != NULL;
 }
@@ -1273,14 +1288,12 @@ static void sort_test_walk(SimResults *results, const char *set)
     platform_line_flushed();
     const long alone = ok ? sort_link_set(&request) : SORT_ERROR;
     platform_line_flushed();
-    fflush(stderr);
     sim_check(results, alone == 0L, "the chain alone sorts");
     const unsigned int count = (alone == 0L) ? sort_test_read(set, "chain", ".links", read, 4096u) : SORT_TEST_NONE;
     ok = (count != SORT_TEST_NONE) && sort_test_chain_read(results, read, count);
     request.count = 3u;
     const long all = ok ? sort_link_set(&request) : 0L;
     platform_line_flushed();
-    fflush(stderr);
     const unsigned int count_again = sort_test_read(set, "chain", ".links", again, 4096u);
     sim_check(results, all == SORT_ERROR, "a set with an erroring sample errors");
     sim_check(results,
@@ -1790,7 +1803,6 @@ static void sort_test_first_walk(SimResults *results, const char *set)
     request.first = 1u;
     const long second_pass = ok ? sort_link_set(&request) : SORT_ERROR;
     platform_line_flushed();
-    fflush(stderr);
     sim_check(results, (first_pass == 0L) && (second_pass == 0L), "the drawn sample sorts plain and with O7");
     const unsigned int plain_count =
         (first_pass == 0L) ? sort_test_read(set, "plain", ".links", plain, SORT_TEST_LINKS_CAPACITY) : SORT_TEST_NONE;
@@ -1849,7 +1861,6 @@ static void sort_test_first_walk(SimResults *results, const char *set)
     request.samples = wide_name;
     const long wide = stale ? sort_link_set(&request) : 0L;
     platform_line_flushed();
-    fflush(stderr);
     sim_check(results, stale && (wide == SORT_ERROR) && (sort_test_exists(set, "wide", ".links") == 0),
               "with O7 on, a component needing K = 10000000001 errors in the first pass and leaves no .links");
     platform_cell_released(drawn, platform_place_g_program_owner);

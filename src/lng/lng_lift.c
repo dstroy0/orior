@@ -8,13 +8,14 @@
 
 #include "../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "lng.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include <lean/lean.h>
 
 extern void lean_initialize_runtime_module(void);
-extern lean_object *initialize_Lng_LngLift(uint8_t builtin);
+extern lean_object *initialize_Lng_LngLift(embed_u8 builtin);
 extern lean_object *lng_lean_lift(lean_object *words, lean_object *types, lean_object *anchors, lean_object *targets,
                                   lean_object *source_bridges, lean_object *source_words, lean_object *source_witnesses,
                                   lean_object *source_name, lean_object *target_bridges, lean_object *target_words,

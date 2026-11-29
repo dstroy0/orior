@@ -4,7 +4,7 @@
 #ifndef SHA256_H
 #define SHA256_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the bytes of a digest, and of the block the compression takes
 #define SHA256_BYTES 32u

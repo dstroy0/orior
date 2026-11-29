@@ -4,14 +4,13 @@
 // may reach only nodes below it, which is what makes the root reachable and prevents a tree from looping; a node's
 // children must be as many as its precept takes; and a leaf must be an operand the word actually reads. None of this
 // needs a device or a target: the webs are the compiler's own and are the same on every part
-#include "../../../../../../src/cu/engine/rmc/precept_value.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../src/cu/engine/rmc/precept_value.h"
 #include "../../../../../../src/cu/engine/rmc/tree_number.h"
 #include "../../../../../../src/cu/engine/rmc/word_web.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 static const char *const s_precept_names[] = {
 #define PRECEPT_TEXT(name_, text_, arity_) text_,

@@ -3,6 +3,7 @@
 #ifndef EXACT_INTEGER_API_H
 #define EXACT_INTEGER_API_H
 
+#include "embed_types.h"
 #include "exact_integer_widths.h"
 
 #ifdef __cplusplus
@@ -23,8 +24,8 @@ extern "C"
      */
     typedef struct
     {
-        uint32_t limb[ORIOR_EXACT_LIMBS]; /**< Magnitude, least significant limb at index 0. */
-        int32_t sign;                      /**< -1, 0 or 1. Zero is the only value with sign 0. */
+        embed_u32 limb[ORIOR_EXACT_LIMBS]; /**< Magnitude, least significant limb at index 0. */
+        embed_i32 sign;                    /**< -1, 0 or 1. Zero is the only value with sign 0. */
     } OriorExactInteger;
 
     /** @brief Each entry point that returns a status returns one of these values. */
@@ -75,7 +76,7 @@ extern "C"
      * @note On an error the call does not change `result`.
      */
     OriorExactStatus orior_exact_add(const OriorExactInteger *left, const OriorExactInteger *right,
-                                       OriorExactInteger *result);
+                                     OriorExactInteger *result);
 
     /**
      * @brief Subtracts the second integer from the first.
@@ -89,7 +90,7 @@ extern "C"
      * @note On an error the call does not change `result`.
      */
     OriorExactStatus orior_exact_subtract(const OriorExactInteger *left, const OriorExactInteger *right,
-                                            OriorExactInteger *result);
+                                          OriorExactInteger *result);
 
     /**
      * @brief Multiplies two integers.
@@ -111,7 +112,7 @@ extern "C"
      *          of a coordinate multiplies a fraction by a cell edge exactly once.
      */
     OriorExactStatus orior_exact_multiply(const OriorExactInteger *left, const OriorExactInteger *right,
-                                            OriorExactInteger *result);
+                                          OriorExactInteger *result);
 
     /**
      * @brief Multiplies two integers by the Schonhage-Strassen transform at any size.
@@ -126,7 +127,7 @@ extern "C"
      * @note On an error the call does not change `result`.
      */
     OriorExactStatus orior_exact_multiply_transform(const OriorExactInteger *left, const OriorExactInteger *right,
-                                                      OriorExactInteger *result);
+                                                    OriorExactInteger *result);
 
     /**
      * @brief Divides one integer by another, into a quotient and a remainder.
@@ -146,7 +147,7 @@ extern "C"
      * @note On an error the call does not change `quotient` or `remainder`.
      */
     OriorExactStatus orior_exact_divide(const OriorExactInteger *numerator, const OriorExactInteger *divisor,
-                                          OriorExactInteger *quotient, OriorExactInteger *remainder);
+                                        OriorExactInteger *quotient, OriorExactInteger *remainder);
 
     /**
      * @brief The same division by Newton's reciprocal at any size.
@@ -162,7 +163,7 @@ extern "C"
      *       test grade and time the rung below its threshold.
      */
     OriorExactStatus orior_exact_divide_newton(const OriorExactInteger *numerator, const OriorExactInteger *divisor,
-                                                 OriorExactInteger *quotient, OriorExactInteger *remainder);
+                                               OriorExactInteger *quotient, OriorExactInteger *remainder);
 
     /**
      * @brief The quotient of a division that the caller knows leaves no remainder.
@@ -182,7 +183,7 @@ extern "C"
      * @note On an error the call does not change `quotient`.
      */
     OriorExactStatus orior_exact_divide_exact(const OriorExactInteger *numerator, const OriorExactInteger *divisor,
-                                                OriorExactInteger *quotient);
+                                              OriorExactInteger *quotient);
 
     /**
      * @brief The greatest common divisor of the magnitudes of two integers.
@@ -199,7 +200,7 @@ extern "C"
      * @note On an error the call does not change `result`.
      */
     OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExactInteger *right,
-                                       OriorExactInteger *result);
+                                     OriorExactInteger *result);
 
     /**
      * @brief Multiplies an integer by ten raised to a power, which applies a scale.
@@ -209,7 +210,7 @@ extern "C"
      * @return              ORIOR_EXACT_OK, or ORIOR_EXACT_WILL_NOT_FIT.
      * @note On an error the call does not change `value`.
      */
-    OriorExactStatus orior_exact_scale_by_ten(OriorExactInteger *value, uint32_t power);
+    OriorExactStatus orior_exact_scale_by_ten(OriorExactInteger *value, embed_u32 power);
 
     /**
      * @brief Reads plain decimal text into an exact integer at a given number of decimal places.
@@ -248,8 +249,8 @@ extern "C"
      * @note That quantum must be an error and never a quiet loss.
      * @note On an error the call does not change `value`.
      */
-    OriorExactStatus orior_exact_from_decimal(const char *text, size_t length, uint32_t digits,
-                                                OriorExactInteger *value);
+    OriorExactStatus orior_exact_from_decimal(const char *text, size_t length, embed_u32 digits,
+                                              OriorExactInteger *value);
 
     /**
      * @brief Reads decimal text into an exact value and an exact uncertainty, both at one scale.
@@ -277,9 +278,8 @@ extern "C"
      *       zero uncertainty with `carried` at 1: its source states the value as exact.
      * @note On an error the call does not change `value`, `uncertainty` or `carried`.
      */
-    OriorExactStatus orior_exact_from_measured(const char *text, size_t length, uint32_t digits,
-                                                 OriorExactInteger *value, OriorExactInteger *uncertainty,
-                                                 int *carried);
+    OriorExactStatus orior_exact_from_measured(const char *text, size_t length, embed_u32 digits,
+                                               OriorExactInteger *value, OriorExactInteger *uncertainty, int *carried);
 
     /**
      * @brief A 64 bit hash of an exact value, as the key of a lookup by position.
@@ -291,7 +291,7 @@ extern "C"
      *       A trust in the hash lets two different coordinates read as equal. The exact path exists to make
      *       that impossible.
      */
-    uint64_t orior_exact_hash(const OriorExactInteger *value);
+    embed_u64 orior_exact_hash(const OriorExactInteger *value);
 
     /**
      * @brief Counts positions whose value equals the value one lag away.
@@ -311,8 +311,8 @@ extern "C"
      * @note representation.exact.placed makes its lookup the same way. The two arms return one count on the
      *       same list.
      */
-    size_t orior_exact_agreement(const OriorExactInteger *positions, const uint64_t *values, size_t count,
-                                  const OriorExactInteger *lag);
+    size_t orior_exact_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
+                                 const OriorExactInteger *lag);
 
     /**
      * @brief The same count, with an equality test that the caller supplies.
@@ -330,8 +330,8 @@ extern "C"
      * @note Where the call cannot get the order, a quadratic scan gives the same count and needs no memory.
      */
     size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, const OriorExactInteger *right),
-                                        const OriorExactInteger *positions, const uint64_t *values, size_t count,
-                                        const OriorExactInteger *lag);
+                                       const OriorExactInteger *positions, const embed_u64 *values, size_t count,
+                                       const OriorExactInteger *lag);
 
 #ifdef __cplusplus
 }

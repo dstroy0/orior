@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_steer_count.c: sweeping the probes and counting
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "orior_internal.h"
 
@@ -22,8 +23,8 @@
  *       takes one pointer to a const argument structure. This is the backend that it names, and
  *       every check that the contract states occurs here and not in the entry.
  */
-static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const uint8_t *corpus, size_t corpus_len,
-                                 const uint8_t *needle, size_t needle_len, size_t max_length, uint8_t *survivors,
+static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const embed_u8 *corpus, size_t corpus_len,
+                                 const embed_u8 *needle, size_t needle_len, size_t max_length, embed_u8 *survivors,
                                  size_t survivors_length, size_t sample_stride)
 {
     if ((probes == NULL) || (corpus == NULL) || (needle == NULL) || (survivors == NULL) || (wanted == 0u) ||
@@ -112,15 +113,15 @@ size_t orior_steer_sweep_probes(const OriorSteerSweep *args)
                               args->max_length, args->survivors, args->survivors_length, args->sample_stride);
 }
 
-uint64_t orior_steer_probes = 0u;
+embed_u64 orior_steer_probes = 0u;
 
 void orior_steer_probes_reset(void)
 {
     orior_steer_probes = 0u;
 }
 
-size_t orior_steer_count_with_probes(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                                     const OriorProbe *probes, size_t count)
+size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
+                                     size_t needle_len, const OriorProbe *probes, size_t count)
 {
     if ((corpus == NULL) || (needle == NULL) || (needle_len > corpus_len))
     {
@@ -188,7 +189,7 @@ size_t orior_steer_count_with_probes(const uint8_t *corpus, size_t corpus_len, c
     return found;
 }
 
-size_t orior_steer_count(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
+size_t orior_steer_count(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
                          int steered)
 {
     if ((corpus == NULL) || (needle == NULL) || (needle_len > corpus_len))
@@ -244,8 +245,8 @@ size_t orior_steer_count(const uint8_t *corpus, size_t corpus_len, const uint8_t
 
 /* ---- the scan: shared counters and the arm dispatch; each arm is its own scan_<set>.c ---- */
 
-uint64_t orior_steer_scan_calls = 0u;
-uint64_t orior_steer_wide_calls = 0u;
+embed_u64 orior_steer_scan_calls = 0u;
+embed_u64 orior_steer_wide_calls = 0u;
 
 void orior_steer_scan_counters_reset(void)
 {

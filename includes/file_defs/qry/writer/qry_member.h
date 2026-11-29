@@ -7,7 +7,7 @@
 
 #include "../qry.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the bytes of a member's ring, a power of two: a record takes at max half of it. And the members a run allocates a
 // ring for at max, its region positioned with fewer where its request is smaller
@@ -64,9 +64,9 @@ extern "C"
     // memory the first time it appends to the run. The result is NULL where there is no run or no ring is free
     QryRing *qry_member_ring(void);
 
-    // The record of `name` that holds the `blob_length` bytes at `blob`, at `priority`. The call writes it once into the
-    // ring of this thread at its tail, with its time on the one clock and its CRC. Where the ring has no room for it,
-    // the call first waits for room.
+    // The record of `name` that holds the `blob_length` bytes at `blob`, at `priority`. The call writes it once into
+    // the ring of this thread at its tail, with its time on the one clock and its CRC. Where the ring has no room for
+    // it, the call first waits for room.
     //
     // For a panic or a critical record, the call waits until the record is on the disk. The result is its time, which
     // keys it among the records of the run. It is 0 where there is no ring, or where the record is larger than half a
@@ -82,9 +82,9 @@ extern "C"
     // schedule then holds
     unsigned long long qry_member_rings_settled(void);
 
-    // The record at place `*at` of the schedule of the writer, where it is in the run, and `*at` moved past it. A reader
-    // starts at 0 and tracks `*at`, and each read goes on from where the last read stopped. The result is 1, or 0 where
-    // the schedule holds nothing past `*at`.
+    // The record at place `*at` of the schedule of the writer, where it is in the run, and `*at` moved past it. A
+    // reader starts at 0 and tracks `*at`, and each read goes on from where the last read stopped. The result is 1, or
+    // 0 where the schedule holds nothing past `*at`.
     //
     // The name of the record follows its head, and its blob follows its name. A read from 0, and each latest find,
     // first waits until the writer takes what this thread passed (qry_member_settled)
@@ -101,8 +101,8 @@ extern "C"
     // the place plus 1 of the panic on the line of the run `run` maps, 0 while its line is quiet
     unsigned long long qry_member_viewed_panicked(const QryShared *run);
 
-    // each record of `name` in the run, with the blobs joined into `gathered` in the order of the schedule of the writer.
-    // `gathered` has room for `room`. The result is their bytes, or QRY_MEMBER_UNREAD where they do not fit
+    // each record of `name` in the run, with the blobs joined into `gathered` in the order of the schedule of the
+    // writer. `gathered` has room for `room`. The result is their bytes, or QRY_MEMBER_UNREAD where they do not fit
     unsigned long long qry_member_gathered(const char *name, unsigned char *gathered, unsigned long long room);
 
     // the latest record of `name`, the schedule read from its end back, and its place in `*place` where `place` is
@@ -128,9 +128,9 @@ extern "C"
     // run, the disk's file mapped where it lies: 1, or 0 where the file is neither the run's nor the disk's
     int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned long long *size);
 
-    // the `size` bytes at `bytes`, appended as the file at `path`. The name of its record is its path from the top of the
-    // tree. The writer writes it in the place of the file as the run ends. The result is the time of the record, or 0
-    // where the path is outside the top or the record did not go in
+    // the `size` bytes at `bytes`, appended as the file at `path`. The name of its record is its path from the top of
+    // the tree. The writer writes it in the place of the file as the run ends. The result is the time of the record, or
+    // 0 where the path is outside the top or the record did not go in
     unsigned long long qry_member_filed(const char *path, const void *bytes, unsigned long long size);
 
     // The `size` bytes at `bytes`, appended critical as `:<name>`. The writer writes them into the named stream
@@ -180,8 +180,8 @@ extern "C"
     void qry_member_file_unmapped(const unsigned char *bytes, unsigned long long size);
 
     // the file at `path` read whole into `bytes`, which has room for `room`. The call reads to its end, whatever length
-    // the system gives it. The result is the bytes it holds. It is QRY_MEMBER_UNREAD where the call cannot read it whole,
-    // or where it is larger than `room`
+    // the system gives it. The result is the bytes it holds. It is QRY_MEMBER_UNREAD where the call cannot read it
+    // whole, or where it is larger than `room`
     unsigned long long qry_member_file_read(const char *path, unsigned char *bytes, unsigned long long room);
 
 #ifdef __cplusplus

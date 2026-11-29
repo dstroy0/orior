@@ -3,9 +3,8 @@
 #ifndef FACES_H
 #define FACES_H
 
+#include "../../../../includes/platform/platform.h"
 #include "../../../../src/cu/engine/engine.h"
-
-#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -60,7 +59,7 @@ extern "C"
         const char *set;
         char *const *samples;
         unsigned int count;
-        FILE *report;
+        PlatformFile *report;
     } FacesRequest;
 
     // writes each sample's .faces; a sample that errors (a head that disagrees, a file that stops short or goes on

@@ -27,6 +27,7 @@
  */
 
 #include "arm.h"
+#include "embed_types.h"
 
 #if defined(ORIOR_EXACT_HAVE_SVE) && ORIOR_EXACT_HAVE_SVE
 
@@ -69,12 +70,12 @@ static int sve_present(void)
  * @note Equality has no early information in the high limbs, as order does. The walk up loses
  *       nothing.
  */
-static int sve_magnitude_equal(const uint32_t *left, const uint32_t *right)
+static int sve_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
 {
-    for (uint64_t at = 0u; at < (uint64_t)ORIOR_EXACT_LIMBS; at += svcntw())
+    for (embed_u64 at = 0u; at < (embed_u64)ORIOR_EXACT_LIMBS; at += svcntw())
     {
         // The predicate covers only the lanes that exist. The tail needs no separate loop.
-        const svbool_t live = svwhilelt_b32(at, (uint64_t)ORIOR_EXACT_LIMBS);
+        const svbool_t live = svwhilelt_b32(at, (embed_u64)ORIOR_EXACT_LIMBS);
         const svuint32_t one = svld1_u32(live, left + at);
         const svuint32_t two = svld1_u32(live, right + at);
         if (svptest_any(live, svcmpne_u32(live, one, two)))
@@ -96,20 +97,20 @@ static int sve_magnitude_equal(const uint32_t *left, const uint32_t *right)
  * @note The block stride is the vector length, which the arm learns only at run time. The arm finds the
  *       top block by a count down from the limb count, and not by a constant.
  */
-static int sve_magnitude_compare(const uint32_t *left, const uint32_t *right)
+static int sve_magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
-    const uint64_t lanes = svcntw();
-    uint64_t at = (uint64_t)ORIOR_EXACT_LIMBS;
+    const embed_u64 lanes = svcntw();
+    embed_u64 at = (embed_u64)ORIOR_EXACT_LIMBS;
     while (at > 0u)
     {
-        const uint64_t span = (at >= lanes) ? lanes : at;
+        const embed_u64 span = (at >= lanes) ? lanes : at;
         at -= span;
         const svbool_t live = svwhilelt_b32(at, at + span);
         const svuint32_t one = svld1_u32(live, left + at);
         const svuint32_t two = svld1_u32(live, right + at);
         if (svptest_any(live, svcmpne_u32(live, one, two)))
         {
-            uint64_t back = at + span;
+            embed_u64 back = at + span;
             while (back > at)
             {
                 back--;
@@ -170,7 +171,7 @@ static int arm_compare(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in] lag       The offset to test [BORROWS].
  * @return              How many positions agree with the place one lag above them.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const uint64_t *values, size_t count,
+static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                             const OriorExactInteger *lag)
 {
     // The shared search, with only the equality test swapped. A time of it then measures the instruction

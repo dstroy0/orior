@@ -41,19 +41,15 @@
  *       of Gram's law at n = 126, as the same article reports it. The null: the Bernoulli terms left out of both
  *       routes of theta. Then the routes do not meet at the doublings shown, and the search decides no Gram index.
  */
-#include "zeta_gram_walk.h"
 #include "../../../includes/platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
+#include "zeta_gram_walk.h"
 #include "zeta_search.h"
-#include "zeta_theta.h"
 #include "zeta_shuffle.h"
+#include "zeta_theta.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief The seed of the drawn orders, as the shuffles of the tree name it. */
 #define SHUFFLE_SEED 0x51F7u
@@ -67,7 +63,7 @@
  * @param[in] value The value.
  * @return          "True" or "False".
  */
-static const char *truth(int64_t value)
+static const char *truth(embed_i64 value)
 {
     return value ? "True" : "False";
 }
@@ -98,8 +94,8 @@ static void *gram_memory(void *block)
  * @param[out]    settled  The settled bracket at each index, by index [BORROWS].
  * @return                 How many further cuts.
  */
-static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_t count, Steering *zeta, int64_t *signs,
-                          GramBracket *settled)
+static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_t count, Steering *zeta,
+                          embed_i64 *signs, GramBracket *settled)
 {
     GramBracket *open = (GramBracket *)gram_memory(
         platform_cell_taken((count + 1u) * sizeof(GramBracket), platform_place_g_program_owner, 0));
@@ -131,14 +127,14 @@ static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_
         {
             const size_t a = ends[2u * at];
             const size_t c = ends[(2u * at) + 1u];
-            const int64_t sign_a = zeta->records[a].value[0].sign;
-            const int64_t sign_c = zeta->records[c].value[0].sign;
-            const int64_t phase =
+            const embed_i64 sign_a = zeta->records[a].value[0].sign;
+            const embed_i64 sign_c = zeta->records[c].value[0].sign;
+            const embed_i64 phase =
                 (zeta->records[a].value[1].sign == sign_a) && (zeta->records[c].value[1].sign == -sign_c);
-            const int64_t same = sign_a == sign_c;
-            const int64_t from_a = steering_step(zeta, a, c, a);
-            const int64_t from_c = steering_step(zeta, a, c, c);
-            const int64_t decided = phase * same * ((1 + from_a) / 2) * ((1 + from_c) / 2);
+            const embed_i64 same = sign_a == sign_c;
+            const embed_i64 from_a = steering_step(zeta, a, c, a);
+            const embed_i64 from_c = steering_step(zeta, a, c, c);
+            const embed_i64 decided = phase * same * ((1 + from_a) / 2) * ((1 + from_c) / 2);
             if (decided)
             {
                 signs[open[at].index] = sign_a;
@@ -166,7 +162,7 @@ static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_
  * @param[out] one    The first route [BORROWS].
  * @param[out] two    The second route [BORROWS].
  */
-static void theta_phase(const DecimalPair *t, int32_t places, int64_t n_sum, OriorExactInteger *one,
+static void theta_phase(const DecimalPair *t, embed_i32 places, embed_i64 n_sum, OriorExactInteger *one,
                         OriorExactInteger *two)
 {
     theta_routes(t, places, n_sum, 1, one, two);
@@ -181,7 +177,7 @@ static void theta_phase(const DecimalPair *t, int32_t places, int64_t n_sum, Ori
  * @param[in]  bernoulli 1 to keep the Bernoulli terms, 0 to drop them.
  * @param[out] gap       The gap [BORROWS].
  */
-static void theta_gap(const DecimalPair *t, int32_t places, int64_t n_sum, int bernoulli, OriorExactInteger *gap)
+static void theta_gap(const DecimalPair *t, embed_i32 places, embed_i64 n_sum, int bernoulli, OriorExactInteger *gap)
 {
     OriorExactInteger one;
     OriorExactInteger two;
@@ -197,18 +193,18 @@ static void theta_gap(const DecimalPair *t, int32_t places, int64_t n_sum, int b
  * @param[in] count  How many.
  * @param[in] out    The stream [BORROWS].
  */
-static void print_list(const OriorExactInteger *values, size_t count, FILE *out)
+static void print_list(const OriorExactInteger *values, size_t count, PlatformFile *out)
 {
-    fputs("[", out);
+    platform_file_text_put("[", out);
     for (size_t at = 0u; at < count; at += 1u)
     {
         if (at > 0u)
         {
-            fputs(", ", out);
+            platform_file_text_put(", ", out);
         }
         z_print(&values[at], out);
     }
-    fputs("]", out);
+    platform_file_text_put("]", out);
 }
 
 // The pool of the program. Its cells of exact integers grow with the count of the run, and they pass the 64 MB default
@@ -216,17 +212,15 @@ const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-    FILE *const out = stdout;
+    PlatformFile *const out = platform_file_output();
     DecimalPair height;
     pair_units((argument_count > 1) ? arguments[1] : "285", &height);
-    const int bits = (argument_count > 2) ? atoi(arguments[2]) : 16;
-    fputs("  the Riemann-Siegel theta function and the Gram points by truthy and falsy verdicts, in exact integers\n",
-          out);
-    fputs(
+    const int bits =
+        (argument_count > 2) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL) : 16;
+    platform_file_text_put(
+        "  the Riemann-Siegel theta function and the Gram points by truthy and falsy verdicts, in exact integers\n",
+        out);
+    platform_file_text_put(
         "  this reads the sign of Z at the Gram points it reaches and claims nothing about the Riemann hypothesis\n\n",
         out);
 
@@ -241,12 +235,22 @@ int program_main(int argument_count, char **arguments)
     {
         zeta_stop("no Gram point below the height");
     }
-    const int64_t last_index = found[found_count - 1u].index;
-    const int64_t consecutive = ((int64_t)found_count == (last_index + 1)) && (found[0].index == 0);
-    fprintf(out, "  %llu Gram points with 10 < t < ", (unsigned long long)found_count);
+    const embed_i64 last_index = found[found_count - 1u].index;
+    const embed_i64 consecutive = ((embed_i64)found_count == (last_index + 1)) && (found[0].index == 0);
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)found_count, 1u);
+        mmgr_line_put(platform_file_line(out), " Gram points with 10 < t < ");
+    }
     pair_print(&height, height.places, out);
-    fprintf(out, ", indices 0 to %lld, each alone in its bracket: %s\n", (long long)last_index, truth(consecutive));
-    fflush(out);
+    {
+        mmgr_line_put(platform_file_line(out), ", indices 0 to ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)last_index);
+        mmgr_line_put(platform_file_line(out), ", each alone in its bracket: ");
+        mmgr_line_put(platform_file_line(out), truth(consecutive));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_flush(out);
 
     GramBracket *const placed = (GramBracket *)gram_memory(
         platform_cell_taken(found_count * sizeof(GramBracket), platform_place_g_program_owner, 0));
@@ -256,85 +260,158 @@ int program_main(int argument_count, char **arguments)
         gram_cut(&search, placed, found_count);
     }
     char label[64];
-    snprintf(label, sizeof(label), "placed by %d bits", bits);
-    fprintf(out, "  %-5s %-34s %-15s %s\n", "n", label, "published", "holds");
-    int64_t every = 1;
+    {
+        VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+        mmgr_line_put(&buffer_line, "placed by ");
+        mmgr_line_decimal_signed(&buffer_line, bits);
+        mmgr_line_put(&buffer_line, " bits");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_put_columns(platform_file_line(out), "n", 5u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), label, 34u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "published", 15u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put(platform_file_line(out), "holds");
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    embed_i64 every = 1;
     for (size_t at = 0u; (at < found_count) && (at < 16u); at += 1u)
     {
         const int held = pair_holds(&placed[at].low, &placed[at].high, ZETA_GRAM_PUBLISHED[at]);
         every *= held;
-        fprintf(out, "  %-5lld [", (long long)placed[at].index);
+        {
+            mmgr_line_put(platform_file_line(out), "  ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)placed[at].index);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(platform_file_line(out), linea_piece, 5u);
+            }
+            mmgr_line_put(platform_file_line(out), " [");
+        }
         pair_print(&placed[at].low, 10, out);
-        fputs(", ", out);
+        platform_file_text_put(", ", out);
         pair_print(&placed[at].high, 10, out);
-        fprintf(out, "]  %-15s %s\n", ZETA_GRAM_PUBLISHED[at], truth(held));
+        {
+            mmgr_line_put(platform_file_line(out), "]  ");
+            mmgr_line_put_columns(platform_file_line(out), ZETA_GRAM_PUBLISHED[at], 15u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put(platform_file_line(out), truth(held));
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
     }
-    fprintf(out, "  %llu theta values asked, the deepest at %d places, the widest at N = %lld\n\n",
-            (unsigned long long)search.asked, (int)search.deepest, (long long)search.widest);
-    fflush(out);
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)search.asked, 1u);
+        mmgr_line_put(platform_file_line(out), " theta values asked, the deepest at ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int)search.deepest);
+        mmgr_line_put(platform_file_line(out), " places, the widest at N = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)search.widest);
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
+    platform_file_flush(out);
 
     Steering zeta;
     steering_begin(&zeta);
     // The indices run 0 to last_index, one bracket each, as the consecutive verdict checks.
-    int64_t *const signs = (int64_t *)gram_memory(
-        platform_cell_cleared((size_t)last_index + 1u, sizeof(int64_t), platform_place_g_program_owner, 0));
+    embed_i64 *const signs = (embed_i64 *)gram_memory(
+        platform_cell_cleared((size_t)last_index + 1u, sizeof(embed_i64), platform_place_g_program_owner, 0));
     GramBracket *const settled = (GramBracket *)gram_memory(
         platform_cell_cleared((size_t)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, 0));
     const size_t cuts = gram_settle(&search, placed, found_count, &zeta, signs, settled);
-    int64_t *const ordered =
-        (int64_t *)gram_memory(platform_cell_taken(found_count * sizeof(int64_t), platform_place_g_program_owner, 0));
+    embed_i64 *const ordered = (embed_i64 *)gram_memory(
+        platform_cell_taken(found_count * sizeof(embed_i64), platform_place_g_program_owner, 0));
     for (size_t at = 0u; at < found_count; at += 1u)
     {
         ordered[at] = signs[found[at].index];
     }
-    fputs("  the sign of (-1)^n Z(g_n), from Re zeta(1/2 + i g_n) on each settled bracket:\n", out);
+    platform_file_text_put("  the sign of (-1)^n Z(g_n), from Re zeta(1/2 + i g_n) on each settled bracket:\n", out);
     for (size_t row = 0u; row < found_count; row += 32u)
     {
-        fprintf(out, "    %4lld  ", (long long)found[row].index);
+        {
+            mmgr_line_put(platform_file_line(out), "    ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)found[row].index);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_right(platform_file_line(out), linea_piece, 4u);
+            }
+            mmgr_line_put(platform_file_line(out), "  ");
+        }
         for (size_t at = row; (at < found_count) && (at < (row + 32u)); at += 1u)
         {
-            fputc((ordered[at] > 0) ? '+' : '-', out);
+            platform_file_char_put((ordered[at] > 0) ? '+' : '-', out);
         }
-        fputs("\n", out);
+        platform_file_text_put("\n", out);
     }
-    fputs("  Gram's law fails at n = ", out);
+    platform_file_text_put("  Gram's law fails at n = ", out);
     size_t bad_count = 0u;
-    int64_t first_bad = -1;
+    embed_i64 first_bad = -1;
     for (size_t at = 0u; at < found_count; at += 1u)
     {
         if (ordered[at] == -1)
         {
-            fprintf(out, "%s%lld", (bad_count > 0u) ? ", " : "", (long long)found[at].index);
+            {
+                mmgr_line_put(platform_file_line(out), (bad_count > 0u) ? ", " : "");
+                mmgr_line_decimal_signed(platform_file_line(out), (long long)found[at].index);
+            }
             first_bad = (bad_count == 0u) ? found[at].index : first_bad;
             bad_count += 1u;
         }
     }
-    fputs((bad_count == 0u) ? "none\n" : "\n", out);
+    platform_file_text_put((bad_count == 0u) ? "none\n" : "\n", out);
     for (size_t at = 0u; at < found_count; at += 1u)
     {
         if (ordered[at] == -1)
         {
             const GramBracket *const bracket = &settled[found[at].index];
-            fprintf(out, "    g_%lld in [", (long long)found[at].index);
+            {
+                mmgr_line_put(platform_file_line(out), "    g_");
+                mmgr_line_decimal_signed(platform_file_line(out), (long long)found[at].index);
+                mmgr_line_put(platform_file_line(out), " in [");
+            }
             pair_print(&bracket->low, 10, out);
-            fputs(", ", out);
+            platform_file_text_put(", ", out);
             pair_print(&bracket->high, 10, out);
-            fputs("]\n", out);
+            platform_file_text_put("]\n", out);
         }
     }
-    fprintf(out, "  %llu zeta values asked, %llu further cuts, the deepest at %d places, the widest at N = %lld\n",
-            (unsigned long long)zeta.asked, (unsigned long long)cuts, (int)zeta.deepest, (long long)zeta.widest);
-    const int64_t reached = last_index >= ZETA_GRAM_FIRST_FAILURE;
-    const int64_t first = (reached * (first_bad == ZETA_GRAM_FIRST_FAILURE)) + ((1 - reached) * (bad_count == 0u));
-    fprintf(out, "  the first failure against the reported index %d: %s\n\n", ZETA_GRAM_FIRST_FAILURE, truth(first));
-    fflush(out);
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)zeta.asked, 1u);
+        mmgr_line_put(platform_file_line(out), " zeta values asked, ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)cuts, 1u);
+        mmgr_line_put(platform_file_line(out), " further cuts, the deepest at ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int)zeta.deepest);
+        mmgr_line_put(platform_file_line(out), " places, the widest at N = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)zeta.widest);
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    const embed_i64 reached = last_index >= ZETA_GRAM_FIRST_FAILURE;
+    const embed_i64 first = (reached * (first_bad == ZETA_GRAM_FIRST_FAILURE)) + ((1 - reached) * (bad_count == 0u));
+    {
+        mmgr_line_put(platform_file_line(out), "  the first failure against the reported index ");
+        mmgr_line_decimal_signed(platform_file_line(out), ZETA_GRAM_FIRST_FAILURE);
+        mmgr_line_put(platform_file_line(out), ": ");
+        mmgr_line_put(platform_file_line(out), truth(first));
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
+    platform_file_flush(out);
 
     unsigned char *const seats =
         (unsigned char *)gram_memory(platform_cell_taken(found_count + 1u, platform_place_g_program_owner, 0));
     size_t plus_count = 0u;
     for (size_t at = 0u; at < found_count; at += 1u)
     {
-        const int64_t value = ordered[at] * (((found[at].index % 2) == 0) ? 1 : -1);
+        const embed_i64 value = ordered[at] * (((found[at].index % 2) == 0) ? 1 : -1);
         // The value is -1 or 1, and (1 + value) / 2 is 0 or 1.
         seats[at] = (unsigned char)((1 + value) / 2);
         plus_count += seats[at];
@@ -353,38 +430,73 @@ int program_main(int argument_count, char **arguments)
         reach += (agreement >= live_two) ? 1u : 0u;
         most = (agreement > most) ? agreement : most;
     }
-    fprintf(out, "  the signs of Z(g_n), %llu positive and %llu negative, as a sequence\n",
-            (unsigned long long)plus_count, (unsigned long long)(found_count - plus_count));
-    fprintf(out, "    agreement at lag 1: %llu of %llu, at lag 2: %llu of %llu\n", (unsigned long long)live_one,
-            (unsigned long long)(found_count - 1u), (unsigned long long)live_two,
-            (unsigned long long)(found_count - 2u));
-    fprintf(out, "    %d drawn orders of the same signs, %llu reaching %llu at lag 2, the max %llu\n", DRAWS,
-            (unsigned long long)reach, (unsigned long long)live_two, (unsigned long long)most);
+    {
+        mmgr_line_put(platform_file_line(out), "  the signs of Z(g_n), ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)plus_count, 1u);
+        mmgr_line_put(platform_file_line(out), " positive and ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)(found_count - plus_count), 1u);
+        mmgr_line_put(platform_file_line(out), " negative, as a sequence\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    agreement at lag 1: ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)live_one, 1u);
+        mmgr_line_put(platform_file_line(out), " of ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)(found_count - 1u), 1u);
+        mmgr_line_put(platform_file_line(out), ", at lag 2: ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)live_two, 1u);
+        mmgr_line_put(platform_file_line(out), " of ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)(found_count - 2u), 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    ");
+        mmgr_line_decimal_signed(platform_file_line(out), DRAWS);
+        mmgr_line_put(platform_file_line(out), " drawn orders of the same signs, ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)reach, 1u);
+        mmgr_line_put(platform_file_line(out), " reaching ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)live_two, 1u);
+        mmgr_line_put(platform_file_line(out), " at lag 2, the max ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)most, 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
     const size_t fewer = (plus_count < (found_count - plus_count)) ? plus_count : (found_count - plus_count);
-    const int64_t alternates = (live_two > most) && (fewer >= 32u);
-    fprintf(out, "  agreement at lag 2 above every drawn order, with 32 or more of each sign: %s\n\n",
-            truth(alternates));
-    fflush(out);
+    const embed_i64 alternates = (live_two > most) && (fewer >= 32u);
+    {
+        mmgr_line_put(platform_file_line(out),
+                      "  agreement at lag 2 above every drawn order, with 32 or more of each sign: ");
+        mmgr_line_put(platform_file_line(out), truth(alternates));
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
+    platform_file_flush(out);
 
     DecimalPair point;
     pair_small(20, 0, &point);
-    const int32_t places = 8;
+    const embed_i32 places = 8;
     OriorExactInteger true_gaps[6];
     OriorExactInteger null_gaps[6];
     for (unsigned j = 0u; j < 6u; j += 1u)
     {
-        theta_gap(&point, places, (int64_t)1 << j, 1, &true_gaps[j]);
-        theta_gap(&point, places, (int64_t)1 << j, 0, &null_gaps[j]);
+        theta_gap(&point, places, (embed_i64)1 << j, 1, &true_gaps[j]);
+        theta_gap(&point, places, (embed_i64)1 << j, 0, &null_gaps[j]);
     }
-    fprintf(out, "  drawn null at t = 20, %d places: the gap between the two routes of theta as N doubles from 1\n",
-            (int)places);
-    fputs("    with the Bernoulli terms:     ", out);
+    {
+        mmgr_line_put(platform_file_line(out), "  drawn null at t = 20, ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int)places);
+        mmgr_line_put(platform_file_line(out),
+                      " places: the gap between the two routes of theta as N doubles from 1\n");
+    }
+    platform_file_text_put("    with the Bernoulli terms:     ", out);
     print_list(true_gaps, 6u, out);
-    fputs("\n    without them:                 ", out);
+    platform_file_text_put("\n    without them:                 ", out);
     print_list(null_gaps, 6u, out);
-    fputs("\n", out);
-    const int64_t apart = (true_gaps[5].sign == 0) && (null_gaps[5].sign > 0);
-    fprintf(out, "  without the Bernoulli terms the routes do not meet at the doublings displayed: %s\n", truth(apart));
-    fflush(out);
+    platform_file_text_put("\n", out);
+    const embed_i64 apart = (true_gaps[5].sign == 0) && (null_gaps[5].sign > 0);
+    {
+        mmgr_line_put(platform_file_line(out),
+                      "  without the Bernoulli terms the routes do not meet at the doublings displayed: ");
+        mmgr_line_put(platform_file_line(out), truth(apart));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_flush(out);
     return (int)(1 - (consecutive * every * first * alternates * apart));
 }

@@ -4,6 +4,7 @@
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/platform/platform_device.h"
 #include "../runtime/daemon/tessera_job.h"
+#include "embed_types.h"
 #include "raster_cuda_internal.h"
 
 // the owner that the cells of the renderer in the pool of the device count to
@@ -37,8 +38,8 @@ PLATFORM_DEVICE_KERNEL(raster_identity_kernel, unsigned int *staging, unsigned l
 // The cells of a render taken into `list` as temporary cells of the pool of the device, which the caller gives back
 // before it returns. The staging starts at `identity`, and the error at 0. 1, or 0 where a take, a crossing or the
 // kernel errors
-static int raster_cells_taken(TesseraJobCells *list, size_t cells, unsigned int identity, const uint8_t *corpus,
-                              size_t corpus_len, const uint8_t *needle, size_t needle_len, const DeviceProbe *staged,
+static int raster_cells_taken(TesseraJobCells *list, size_t cells, unsigned int identity, const embed_u8 *corpus,
+                              size_t corpus_len, const embed_u8 *needle, size_t needle_len, const DeviceProbe *staged,
                               size_t probe_count, const unsigned long long *occurrences, RasterCells *taken)
 {
     void *cell[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
@@ -68,7 +69,7 @@ static int raster_cells_taken(TesseraJobCells *list, size_t cells, unsigned int 
 
 // The staging crossed out and narrowed into `out`, a byte a cell. A cell still at `identity` reads as empty. 1, or 0
 // where the host cell or the crossing errors
-static int raster_cells_narrowed(const unsigned int *staging, size_t cells, unsigned int identity, uint8_t *out)
+static int raster_cells_narrowed(const unsigned int *staging, size_t cells, unsigned int identity, embed_u8 *out)
 {
     unsigned int *const result =
         (unsigned int *)platform_cell_taken((unsigned long long)(cells * sizeof(unsigned int)), RASTER_PLACE, 0);
@@ -76,7 +77,7 @@ static int raster_cells_narrowed(const unsigned int *staging, size_t cells, unsi
         (result != NULL) && tessera_job_crossed_out(result, staging, (unsigned long long)cells * sizeof(unsigned int));
     for (size_t cell = 0u; (ok != 0) && (cell < cells); cell += 1u)
     {
-        out[cell] = (result[cell] == identity) ? (uint8_t)ORIOR_RASTER_EMPTY : (uint8_t)result[cell];
+        out[cell] = (result[cell] == identity) ? (embed_u8)ORIOR_RASTER_EMPTY : (embed_u8)result[cell];
     }
     platform_cell_released(result, RASTER_PLACE);
     return ok;
@@ -92,8 +93,8 @@ extern "C" int orior_volume_device_available(void)
     return 1;
 }
 
-extern "C" int orior_volume_device(uint8_t *voxels, const OriorVolumeConfig *config, const uint8_t *corpus,
-                                   size_t corpus_len, const uint8_t *needle, size_t needle_len,
+extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
+                                   size_t corpus_len, const embed_u8 *needle, size_t needle_len,
                                    const OriorRasterProbe *probes, size_t probe_count, const void *census)
 {
     // RESERVED. The code builds it from the corpus below, exactly as the host arm does. The two
@@ -173,8 +174,8 @@ extern "C" int orior_volume_device(uint8_t *voxels, const OriorVolumeConfig *con
     return ok;
 }
 
-extern "C" int orior_raster_device(uint8_t *pixels, const OriorRasterConfig *config, const uint8_t *corpus,
-                                   size_t corpus_len, const uint8_t *needle, size_t needle_len,
+extern "C" int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
+                                   size_t corpus_len, const embed_u8 *needle, size_t needle_len,
                                    const OriorRasterProbe *probes, size_t probe_count)
 {
     if ((pixels == NULL) || (config == NULL) || (corpus == NULL) || (needle == NULL) || (config->width == 0u) ||

@@ -10,9 +10,6 @@
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
 
-#include <stdint.h>
-#include <stdlib.h>
-
 // The self run. A circuit becomes one program for the record machine: every gate is a floor of exact integer steps
 // reading the floor below it, and with register reuse each lane runs the whole stack in one launch from its own input
 // state. A lane's state is every amplitude's four integer parts, the rational and sqrt2 parts of its real half and then

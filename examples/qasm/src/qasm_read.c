@@ -22,18 +22,34 @@ static int qasm_declare(QasmParser *parser, int quantum)
     if ((qasm_register(parser->qregs, parser->qreg_count, name) != NULL) ||
         (qasm_register(parser->cregs, parser->creg_count, name) != NULL))
     {
-        qasm_error(parser, token, "the register '%s' is declared twice", name);
+        {
+            char formed[QASM_REASON_CAPACITY];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "the register '");
+            mmgr_line_put(&formed_line, name);
+            mmgr_line_put(&formed_line, "' is declared twice");
+            (void)mmgr_line_finish(&formed_line);
+            qasm_error(parser, token, formed);
+        }
         return 0;
     }
     if ((size == 0u) || (*count == QASM_REGISTERS_MAX) || ((*total + size) > max))
     {
-        qasm_error(parser, token,
-                   (quantum != 0) ? "past %u qubits: the index names a record by 32 bits"
-                                  : "past %u clbits: an outcome is one 64-bit word",
-                   max);
+        char formed[QASM_REASON_CAPACITY];
+        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        mmgr_line_put(&formed_line, "past ");
+        mmgr_line_decimal(&formed_line, max, 1u);
+        mmgr_line_put(&formed_line, (quantum != 0) ? " qubits: the index names a record by 32 bits"
+                                                   : " clbits: an outcome is one 64-bit word");
+        (void)mmgr_line_finish(&formed_line);
+        qasm_error(parser, token, formed);
         return 0;
     }
-    snprintf(registers[*count].name, QASM_NAME_CAPACITY, "%s", name);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(registers[*count].name, QASM_NAME_CAPACITY);
+        mmgr_line_put(&buffer_line, name);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     registers[*count].offset = *total;
     registers[*count].size = size;
     *count += 1u;
@@ -66,7 +82,15 @@ static int qasm_define(QasmParser *parser)
     }
     if (qasm_definition(parser, definition->name) != NULL)
     {
-        qasm_error(parser, token, "the gate '%s' is defined twice", definition->name);
+        {
+            char formed[QASM_REASON_CAPACITY];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "the gate '");
+            mmgr_line_put(&formed_line, definition->name);
+            mmgr_line_put(&formed_line, "' is defined twice");
+            (void)mmgr_line_finish(&formed_line);
+            qasm_error(parser, token, formed);
+        }
         return 0;
     }
     if (qasm_accept(parser, "(") && !qasm_accept(parser, ")"))
@@ -75,7 +99,15 @@ static int qasm_define(QasmParser *parser)
         {
             if (definition->params == QASM_GATE_PARAMS_MAX)
             {
-                qasm_error(parser, qasm_peek(parser), "a gate takes at max %u parameters", QASM_GATE_PARAMS_MAX);
+                {
+                    char formed[QASM_REASON_CAPACITY];
+                    VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                    mmgr_line_put(&formed_line, "a gate takes at max ");
+                    mmgr_line_decimal(&formed_line, QASM_GATE_PARAMS_MAX, 1u);
+                    mmgr_line_put(&formed_line, " parameters");
+                    (void)mmgr_line_finish(&formed_line);
+                    qasm_error(parser, qasm_peek(parser), formed);
+                }
                 return 0;
             }
             if (!qasm_expect_ident(parser, NULL, &definition->param_token[definition->params]))
@@ -93,7 +125,15 @@ static int qasm_define(QasmParser *parser)
     {
         if (definition->args == QASM_GATE_ARGS_MAX)
         {
-            qasm_error(parser, qasm_peek(parser), "a gate takes at max %u qubits", QASM_GATE_ARGS_MAX);
+            {
+                char formed[QASM_REASON_CAPACITY];
+                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                mmgr_line_put(&formed_line, "a gate takes at max ");
+                mmgr_line_decimal(&formed_line, QASM_GATE_ARGS_MAX, 1u);
+                mmgr_line_put(&formed_line, " qubits");
+                (void)mmgr_line_finish(&formed_line);
+                qasm_error(parser, qasm_peek(parser), formed);
+            }
             return 0;
         }
         if (!qasm_expect_ident(parser, NULL, &definition->arg_token[definition->args]))
@@ -192,10 +232,14 @@ int qasm_statements(QasmParser *parser, const QasmScope *scope, unsigned int end
         {
             char name[QASM_NAME_CAPACITY];
             qasm_token_name(parser, token, name);
-            qasm_error(parser, token,
-                       top ? "'%s' is not read: only unitary gates and a final measure are"
-                           : "'%s' is not read inside a gate definition",
-                       name);
+            char formed[QASM_REASON_CAPACITY];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_ch(&formed_line, '\'');
+            mmgr_line_put(&formed_line, name);
+            mmgr_line_put(&formed_line, top ? "' is not read: only unitary gates and a final measure are"
+                                            : "' is not read inside a gate definition");
+            (void)mmgr_line_finish(&formed_line);
+            qasm_error(parser, token, formed);
             return 0;
         }
         if (!qasm_application(parser, scope))
@@ -243,12 +287,15 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
     size_t length = request->length;
     if (text == NULL)
     {
-        FILE *const file = fopen(request->path, "rb");
+        PlatformFile *const file = platform_file_open(request->path, "rb");
         if (!engine_io_check(file != NULL, ENGINE_MODULE_QASM, __LINE__, request->path, error))
         {
             if (request->reason != NULL)
             {
-                snprintf(request->reason, request->reason_capacity, "%s: could not be opened", request->path);
+                VerbaLinea buffer_line = mmgr_line_over(request->reason, request->reason_capacity);
+                mmgr_line_put(&buffer_line, request->path);
+                mmgr_line_put(&buffer_line, ": could not be opened");
+                (void)mmgr_line_finish(&buffer_line);
             }
             return QASM_ERROR;
         }
@@ -257,7 +304,7 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
         length = 0u;
         while (owned != NULL)
         {
-            const size_t got = fread(owned + length, 1u, capacity - length, file);
+            const size_t got = platform_file_read_items(owned + length, 1u, capacity - length, file);
             length += got;
             if (length < capacity)
             {
@@ -272,7 +319,7 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
             }
             owned = grown;
         }
-        fclose(file);
+        platform_file_close(file);
         if (!QASM_CHECK(owned != NULL, request, error))
         {
             return QASM_ERROR;
@@ -369,7 +416,11 @@ void qasm_units_decimal(const unsigned int units[QASM_WIDE_LIMBS], unsigned int 
         (orior_exact_scale_by_ten(&part, places) != ORIOR_EXACT_OK) ||
         (orior_exact_divide(&part, &scale, &part, &value) != ORIOR_EXACT_OK))
     {
-        snprintf(text, capacity, "?");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+            mmgr_line_put(&buffer_line, "?");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
     char digits[64];
@@ -380,5 +431,11 @@ void qasm_units_decimal(const unsigned int units[QASM_WIDE_LIMBS], unsigned int 
         fraction /= 10ull;
     }
     digits[(places < 63u) ? places : 63u] = '\0';
-    snprintf(text, capacity, "%llu.%s", qasm_exact_small(&integer_part), digits);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+        mmgr_line_decimal(&buffer_line, qasm_exact_small(&integer_part), 1u);
+        mmgr_line_put(&buffer_line, ".");
+        mmgr_line_put(&buffer_line, digits);
+        (void)mmgr_line_finish(&buffer_line);
+    }
 }

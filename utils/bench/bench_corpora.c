@@ -1,29 +1,30 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "bench_corpora.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
 
 #define SKEWED_SYMBOLS 27u
 
-static uint64_t splitmix64(uint64_t *state)
+static embed_u64 splitmix64(embed_u64 *state)
 {
     *state += 0x9E3779B97F4A7C15ULL;
-    uint64_t mixed = *state;
+    embed_u64 mixed = *state;
 
     mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9ULL;
     mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EBULL;
     return mixed ^ (mixed >> 31);
 }
 
-static void fill_uniform(uint8_t *bytes, size_t length, uint64_t seed)
+static void fill_uniform(embed_u8 *bytes, size_t length, embed_u64 seed)
 {
-    uint64_t state = seed;
+    embed_u64 state = seed;
     size_t written = 0u;
 
     while (written < length)
     {
-        const uint64_t drawn = splitmix64(&state);
+        const embed_u64 drawn = splitmix64(&state);
         size_t taking = length - written;
 
         if (taking > sizeof drawn)
@@ -35,11 +36,11 @@ static void fill_uniform(uint8_t *bytes, size_t length, uint64_t seed)
     }
 }
 
-static void map_skewed(uint8_t *bytes, size_t length)
+static void map_skewed(embed_u8 *bytes, size_t length)
 {
-    uint8_t table[256];
+    embed_u8 table[256];
     size_t filled = 0u;
-    uint8_t symbol = 0u;
+    embed_u8 symbol = 0u;
 
     while ((filled < sizeof table) && (symbol < SKEWED_SYMBOLS))
     {
@@ -54,13 +55,13 @@ static void map_skewed(uint8_t *bytes, size_t length)
             width = sizeof table - filled;
         }
         // Explicit cast takes the symbol, a letter, as the byte that the fill writes
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = table + filled, .bytes = width, .val = (uint8_t)('a' + symbol));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = table + filled, .bytes = width, .val = (embed_u8)('a' + symbol));
         filled += width;
         symbol += 1u;
     }
     while (filled < sizeof table)
     {
-        table[filled] = (uint8_t)' ';
+        table[filled] = (embed_u8)' ';
         filled += 1u;
     }
     for (size_t at = 0u; at < length; at += 1u)
@@ -69,15 +70,15 @@ static void map_skewed(uint8_t *bytes, size_t length)
     }
 }
 
-static void fill_periodic(uint8_t *bytes, size_t length)
+static void fill_periodic(embed_u8 *bytes, size_t length)
 {
     for (size_t at = 0u; at < length; at += 1u)
     {
-        bytes[at] = (uint8_t)(at % 16u);
+        bytes[at] = (embed_u8)(at % 16u);
     }
 }
 
-void bench_build_bytes(uint8_t *bytes, size_t length, CorpusType type, uint64_t seed)
+void bench_build_bytes(embed_u8 *bytes, size_t length, CorpusType type, embed_u64 seed)
 {
     if (type == CORPUS_PERIODIC)
     {
@@ -108,7 +109,7 @@ const char *bench_corpus_name(CorpusType type)
     return "unknown";
 }
 
-double bench_collision_entropy(const uint8_t *corpus, size_t length, size_t *distinct)
+double bench_collision_entropy(const embed_u8 *corpus, size_t length, size_t *distinct)
 {
     size_t counts[256] = {0};
     double squared = 0.0;
@@ -147,7 +148,7 @@ double bench_collision_entropy(const uint8_t *corpus, size_t length, size_t *dis
 
 #define PERIOD_FLOOR 0.05
 
-BenchPeriod bench_recover_period(const uint8_t *corpus, size_t length)
+BenchPeriod bench_recover_period(const embed_u8 *corpus, size_t length)
 {
     BenchPeriod found = {0u, 0.0, 0.0, 0.0};
     double agreement[BENCH_LONGEST_LAG + 1u];

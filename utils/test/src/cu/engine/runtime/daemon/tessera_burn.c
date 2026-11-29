@@ -7,9 +7,8 @@
 #define _GNU_SOURCE
 #endif
 
-#include <stdio.h>
 #include "../../../../../../../includes/platform/platform.h"
-#include <stdlib.h>
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -18,21 +17,15 @@
 #include <pthread.h>
 #include <sched.h>
 #include <sys/resource.h>
-#include <time.h>
+
 #endif
 
 #define BURN_THREADS_MAX 64u
 
 static unsigned long long burn_now(void)
 {
-#if defined(_WIN32)
-    return GetTickCount64();
-#else
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    // a monotonic clock's seconds and nanoseconds are not negative
-    return ((unsigned long long)now.tv_sec * 1000ull) + ((unsigned long long)now.tv_nsec / 1000000ull);
-#endif
+    // the milliseconds of the monotonic clock of the platform
+    return platform_clock_ns() / 1000000ULL;
 }
 
 static unsigned long long s_burn_until;
@@ -60,15 +53,19 @@ int program_main(int count, char **arguments)
 {
     if (count != 4)
     {
-        fputs("  tessera_burn: <threads> <milliseconds> <exit code>\n", stderr);
+        platform_terminal_write(1, "  tessera_burn: <threads> <milliseconds> <exit code>\n",
+                                sizeof("  tessera_burn: <threads> <milliseconds> <exit code>\n") - 1ULL);
         return 2;
     }
-    const unsigned long long threads = strtoull(arguments[1], NULL, 10);
-    const unsigned long long milliseconds = strtoull(arguments[2], NULL, 10);
-    const int code = atoi(arguments[3]);
+    const unsigned long long threads = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                      .src = arguments[1], .end = NULL, .base = 10);
+    const unsigned long long milliseconds = (unsigned long long)EMBED_CALL(
+        cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = NULL, .base = 10);
+    const int code = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL);
     if ((threads == 0ull) || (threads > BURN_THREADS_MAX))
     {
-        fputs("  tessera_burn: 1 to 64 threads\n", stderr);
+        platform_terminal_write(1, "  tessera_burn: 1 to 64 threads\n",
+                                sizeof("  tessera_burn: 1 to 64 threads\n") - 1ULL);
         return 2;
     }
     unsigned long long mask = 0ull;

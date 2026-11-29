@@ -13,6 +13,7 @@
 // confirms first. It gives the run's cells back
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
+#include "embed_types.h"
 
 // the max bytes of the connections' list, and the sentences of the pane with no connection and of one not connected.
 // Also the open mark, and the buttons of the ask before a guarded statement
@@ -625,7 +626,7 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
             const char character = run->statement[at];
             // a lower-case character's capital is 32 below it in ASCII
             // Explicit cast reads the byte as its code point
-            mmgr_line_ch(&line, (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)character}))
+            mmgr_line_ch(&line, (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)character}))
                                     ? (char)(character - 32)
                                     : character);
         }

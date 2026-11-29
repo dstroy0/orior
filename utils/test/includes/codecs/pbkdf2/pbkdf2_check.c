@@ -19,12 +19,11 @@
  */
 #include "../../../../../includes/codecs/pbkdf2/pbkdf2.h"
 #include "../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 /** @brief Bytes of the largest value that one line of a source carries, after hex decode. */
 #define LONGEST_VALUE_BYTES 8192u
@@ -53,31 +52,31 @@ typedef struct
  */
 static char *file_read(const char *path)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     if (file == NULL)
     {
         return NULL;
     }
-    if (fseek(file, 0, SEEK_END) != 0)
+    if (platform_file_seek(file, 0, PLATFORM_FILE_FROM_END) != 0)
     {
-        fclose(file);
+        platform_file_close(file);
         return NULL;
     }
-    const long size = ftell(file);
-    if ((size < 0) || (fseek(file, 0, SEEK_SET) != 0))
+    const long size = platform_file_tell(file);
+    if ((size < 0) || (platform_file_seek(file, 0, PLATFORM_FILE_FROM_START) != 0))
     {
-        fclose(file);
+        platform_file_close(file);
         return NULL;
     }
     // A long that ftell returns non-negative fits a size_t on every target of this tree.
     char *const text = (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0);
     if (text == NULL)
     {
-        fclose(file);
+        platform_file_close(file);
         return NULL;
     }
-    const size_t got = fread(text, 1u, (size_t)size, file);
-    fclose(file);
+    const size_t got = platform_file_read_items(text, 1u, (size_t)size, file);
+    platform_file_close(file);
     text[got] = '\0';
     return text;
 }
@@ -91,7 +90,7 @@ static char *file_read(const char *path)
 static int hex_digit(char digit)
 {
     // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-    const uint8_t code = (uint8_t)digit;
+    const embed_u8 code = (embed_u8)digit;
     if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = code))
     {
         return -1;
@@ -171,7 +170,13 @@ static void record(Tally *tally, const char *source, const char *label, int pass
 static int json_string_field(const char *line, const char *name, const char **start, size_t *length)
 {
     char key[64];
-    snprintf(key, sizeof(key), "\"%s\"", name);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(key, sizeof(key));
+        mmgr_line_put(&buffer_line, "\"");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, "\"");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = key, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     if (at == NULL)
@@ -213,7 +218,13 @@ static int json_string_field(const char *line, const char *name, const char **st
 static int json_number_field(const char *line, const char *name, unsigned long *value)
 {
     char key[64];
-    snprintf(key, sizeof(key), "\"%s\"", name);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(key, sizeof(key));
+        mmgr_line_put(&buffer_line, "\"");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, "\"");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = key, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
     if (at == NULL)
@@ -227,7 +238,7 @@ static int json_number_field(const char *line, const char *name, unsigned long *
     {
         return 0;
     }
-    *value = strtoul(at + 1, NULL, 10);
+    *value = (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at + 1, .end = NULL, .base = 10);
     return 1;
 }
 
@@ -295,7 +306,12 @@ static void rfc4231_case_check(Tally *tally, const RfcCase *test, unsigned numbe
     unsigned char tag[HMAC_SHA512_BYTES];
     hmac_sha512(test->key, test->key_bytes, test->data, test->data_bytes, tag);
     char label[32];
-    snprintf(label, sizeof(label), "test case %u", number);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+        mmgr_line_put(&buffer_line, "test case ");
+        mmgr_line_decimal(&buffer_line, number, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const int passed =
         (test->tag_bytes > 0u) && (test->tag_bytes <= HMAC_SHA512_BYTES) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = tag, .other = test->tag, .bytes = test->tag_bytes) == 0);
@@ -323,7 +339,10 @@ static unsigned rfc4231_check(Tally *tally, char *text)
     while ((line = next_line(&cursor)) != NULL)
     {
         unsigned case_number = 0u;
-        if (sscanf(line, "4.%*u.  Test Case %u", &case_number) == 1)
+        PlatformFields scanned;
+        if ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "4.") &&
+             platform_field_u32(&scanned, NULL) && platform_field_text(&scanned, ".  Test Case ") &&
+             platform_field_u32(&scanned, &case_number)))
         {
             if (number != 0u)
             {
@@ -474,7 +493,15 @@ static unsigned wycheproof_hmac_check(Tally *tally, char *text)
                 (length == 5u) && (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = value,
                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "valid", .ci = EMBED_FALSE));
             char label[48];
-            snprintf(label, sizeof(label), "tcId %lu (%s)", case_id, valid ? "valid" : "invalid");
+            {
+                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&buffer_line, "tcId ");
+                mmgr_line_decimal(&buffer_line, case_id, 1u);
+                mmgr_line_put(&buffer_line, " (");
+                mmgr_line_put(&buffer_line, valid ? "valid" : "invalid");
+                mmgr_line_put(&buffer_line, ")");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             record(tally, "Wycheproof HMAC-SHA512", label, decoded && (valid ? same : !same));
             found += 1u;
         }
@@ -551,7 +578,15 @@ static unsigned wycheproof_pbkdf2_check(Tally *tally, char *text)
                 made && (expected_bytes == derived_bytes) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = derived, .other = expected, .bytes = expected_bytes) == 0);
             char label[48];
-            snprintf(label, sizeof(label), "tcId %lu (%s)", case_id, valid ? "valid" : "invalid");
+            {
+                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&buffer_line, "tcId ");
+                mmgr_line_decimal(&buffer_line, case_id, 1u);
+                mmgr_line_put(&buffer_line, " (");
+                mmgr_line_put(&buffer_line, valid ? "valid" : "invalid");
+                mmgr_line_put(&buffer_line, ")");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             record(tally, "Wycheproof PBKDF2-HMAC-SHA512", label, decoded && (valid ? same : !same));
             found += 1u;
         }
@@ -634,7 +669,12 @@ static unsigned trezor_bip39_check(Tally *tally, char *text)
                 decoded && made && (expected_bytes == sizeof(seed)) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seed, .other = expected, .bytes = sizeof(seed)) == 0);
             char label[48];
-            snprintf(label, sizeof(label), "english vector %u", found + 1u);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+                mmgr_line_put(&buffer_line, "english vector ");
+                mmgr_line_decimal(&buffer_line, found + 1u, 1u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
             record(tally, "Trezor BIP-39", label, same);
             found += 1u;
         }

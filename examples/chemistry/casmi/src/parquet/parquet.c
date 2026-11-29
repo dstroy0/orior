@@ -78,7 +78,7 @@ _Static_assert((7u * (CASMI_THRIFT_VARINT_BYTES_MAX - 1u)) < 64u,
 /** The widest level or dictionary index the hybrid decoder carries, in bits. */
 #define CASMI_PARQUET_HYBRID_BITS_MAX 32u
 
-_Static_assert(CASMI_PARQUET_HYBRID_BITS_MAX <= (sizeof(unsigned int) * CHAR_BIT),
+_Static_assert(CASMI_PARQUET_HYBRID_BITS_MAX <= (sizeof(unsigned int) * 8),
                "CASMI_PARQUET_HYBRID_BITS_MAX: a decoded level or index must fit the unsigned int it is stored in");
 _Static_assert((CASMI_PARQUET_HYBRID_BITS_MAX + 7u) <= 64u,
                "CASMI_PARQUET_HYBRID_BITS_MAX: a bit-packed value plus its 7-bit offset must fit one 64-bit window");
@@ -403,40 +403,30 @@ CASMI_ALWAYS_INLINE void parquet_value_skip(ParquetCursor *cursor, unsigned int 
 /** Read one byte range of a file into range->out. */
 CASMI_ALWAYS_INLINE int parquet_range_read(const ParquetFileRange *range)
 {
-    FILE *const file = fopen(range->path, "rb");
+    PlatformFile *const file = platform_file_open(range->path, "rb");
     if (file == NULL)
     {
         return 0;
     }
-#if CASMI_HAVE_WINDOWS_SEEK
-    // _fseeki64 takes a signed 64-bit offset; no parquet file reaches 2^63 bytes.
-    const int seek = _fseeki64(file, (long long)range->first_byte, SEEK_SET);
-#else
-    // long is 64 bits here, as casmi_config.h asserts; no parquet file reaches 2^63 bytes.
-    const int seek = fseek(file, (long)range->first_byte, SEEK_SET);
-#endif
-    const unsigned long long got = (seek == 0) ? fread(range->out, 1u, range->byte_count, file) : 0ull;
-    fclose(file);
+    // the seek of the platform takes a signed 64-bit offset, and no parquet file reaches 2^63 bytes
+    const int seek = platform_file_seek(file, (long long)range->first_byte, PLATFORM_FILE_FROM_START);
+    const unsigned long long got =
+        (seek == 0) ? platform_file_read_items(range->out, 1u, range->byte_count, file) : 0ull;
+    platform_file_close(file);
     return (seek == 0) && (got == range->byte_count);
 }
 
 /** A file's size in bytes, or ENGINE_BYTES_ERROR where it cannot be opened or measured. */
 CASMI_ALWAYS_INLINE long long parquet_file_size_read(const char *path)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     if (file == NULL)
     {
         return ENGINE_BYTES_ERROR;
     }
-#if CASMI_HAVE_WINDOWS_SEEK
-    const int seek = _fseeki64(file, 0ll, SEEK_END);
-    const long long size = (seek == 0) ? _ftelli64(file) : ENGINE_BYTES_ERROR;
-#else
-    const int seek = fseek(file, 0l, SEEK_END);
-    // long is 64 bits here, as casmi_config.h asserts; the widening to long long is exact.
-    const long long size = (seek == 0) ? (long long)ftell(file) : ENGINE_BYTES_ERROR;
-#endif
-    fclose(file);
+    const int seek = platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END);
+    const long long size = (seek == 0) ? platform_file_tell(file) : ENGINE_BYTES_ERROR;
+    platform_file_close(file);
     return size;
 }
 

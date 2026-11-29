@@ -5,6 +5,7 @@
 #include "../command_line/callback_cfg.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
+#include "embed_types.h"
 
 // A process listed: its number, and where its name and its line start in the text
 typedef struct
@@ -76,9 +77,9 @@ EMBED_INLINE int processes_before(const DebugProcessesCtx *args)
     for (;; left += 1, right += 1)
     {
         // Explicit cast reads the byte as its code point
-        const char a = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)*left});
+        const char a = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)*left});
         // Explicit cast reads the byte as its code point
-        const char b = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)*right});
+        const char b = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)*right});
         if ((a != b) || (a == '\0'))
         {
             return (a != b) ? ((unsigned char)a < (unsigned char)b) : (args->one->pid < args->other->pid);

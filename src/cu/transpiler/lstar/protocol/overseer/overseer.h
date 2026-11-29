@@ -76,7 +76,7 @@
 
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

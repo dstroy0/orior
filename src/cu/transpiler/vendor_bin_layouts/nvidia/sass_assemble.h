@@ -22,7 +22,7 @@
 
 #include "sass_machine.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // what the assembler does with the scheduler's bits, which no listing prints and no probe read
 enum SassControl
@@ -83,7 +83,7 @@ typedef struct
 // 1 where the encoding comes back to the target on the flag alone and writes nothing the loop uses. The step it
 // stopped at through `step`: 0 no form matches it, 1 its guard, 2 where it lands, 3 what it writes, and 4 where it
 // came through every step
-int sass_loop_walk(const SassMachine *machine, const SassLoopWalk *walk, unsigned long long low, unsigned long long high,
-                   unsigned int *step);
+int sass_loop_walk(const SassMachine *machine, const SassLoopWalk *walk, unsigned long long low,
+                   unsigned long long high, unsigned int *step);
 
 #endif

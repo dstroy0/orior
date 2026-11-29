@@ -3,6 +3,7 @@
 // hdf5_io.c: errors, byte order, checksums and file access
 #include "../../../src/cu/engine/engine_note.h"
 #include "../../platform/platform.h"
+#include "embed_types.h"
 #include "hdf5_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -129,22 +130,22 @@ int hdf5_product(const unsigned long long *values, unsigned int count, unsigned 
     return 1;
 }
 
-static uint32_t hdf5_rotate(uint32_t value, unsigned int turn)
+static embed_u32 hdf5_rotate(embed_u32 value, unsigned int turn)
 {
     return (value << turn) | (value >> (32u - turn));
 }
 
-uint32_t hdf5_lookup3(const unsigned char *bytes, size_t length)
+embed_u32 hdf5_lookup3(const unsigned char *bytes, size_t length)
 {
-    uint32_t first = 0xDEADBEEFu + (uint32_t)length;
-    uint32_t second = first;
-    uint32_t third = first;
+    embed_u32 first = 0xDEADBEEFu + (embed_u32)length;
+    embed_u32 second = first;
+    embed_u32 third = first;
     size_t at = 0u;
     while ((length - at) > 12u)
     {
-        first += (uint32_t)hdf5_little(&bytes[at], 4u);
-        second += (uint32_t)hdf5_little(&bytes[at + 4u], 4u);
-        third += (uint32_t)hdf5_little(&bytes[at + 8u], 4u);
+        first += (embed_u32)hdf5_little(&bytes[at], 4u);
+        second += (embed_u32)hdf5_little(&bytes[at + 4u], 4u);
+        third += (embed_u32)hdf5_little(&bytes[at + 8u], 4u);
         first -= third;
         first ^= hdf5_rotate(third, 4u);
         third += second;
@@ -172,9 +173,9 @@ uint32_t hdf5_lookup3(const unsigned char *bytes, size_t length)
     unsigned char tail[12u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = sizeof(tail), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tail, .src = &bytes[at], .bytes = length - at);
-    first += (uint32_t)hdf5_little(&tail[0u], 4u);
-    second += (uint32_t)hdf5_little(&tail[4u], 4u);
-    third += (uint32_t)hdf5_little(&tail[8u], 4u);
+    first += (embed_u32)hdf5_little(&tail[0u], 4u);
+    second += (embed_u32)hdf5_little(&tail[4u], 4u);
+    third += (embed_u32)hdf5_little(&tail[8u], 4u);
     third ^= second;
     third -= hdf5_rotate(second, 14u);
     first ^= third;
@@ -194,14 +195,14 @@ uint32_t hdf5_lookup3(const unsigned char *bytes, size_t length)
 
 int hdf5_sealed(const unsigned char *bytes, size_t length)
 {
-    return (length >= HDF5_SEAL_BYTES) && ((uint32_t)hdf5_little(&bytes[length - HDF5_SEAL_BYTES], 4u) ==
+    return (length >= HDF5_SEAL_BYTES) && ((embed_u32)hdf5_little(&bytes[length - HDF5_SEAL_BYTES], 4u) ==
                                            hdf5_lookup3(bytes, length - HDF5_SEAL_BYTES));
 }
 
-uint32_t hdf5_fletcher32(const unsigned char *bytes, size_t length)
+embed_u32 hdf5_fletcher32(const unsigned char *bytes, size_t length)
 {
-    uint32_t low = 0u;
-    uint32_t high = 0u;
+    embed_u32 low = 0u;
+    embed_u32 high = 0u;
     size_t remaining = length / 2u;
     size_t at = 0u;
     while (remaining > 0u)
@@ -210,7 +211,7 @@ uint32_t hdf5_fletcher32(const unsigned char *bytes, size_t length)
         remaining -= run;
         for (size_t step = 0u; step < run; step += 1u)
         {
-            low += ((uint32_t)bytes[at] << 8u) | (uint32_t)bytes[at + 1u];
+            low += ((embed_u32)bytes[at] << 8u) | (embed_u32)bytes[at + 1u];
             high += low;
             at += 2u;
         }
@@ -219,7 +220,7 @@ uint32_t hdf5_fletcher32(const unsigned char *bytes, size_t length)
     }
     if ((length % 2u) != 0u)
     {
-        low += (uint32_t)bytes[at] << 8u;
+        low += (embed_u32)bytes[at] << 8u;
         high += low;
         low = (low & 0xFFFFu) + (low >> 16u);
         high = (high & 0xFFFFu) + (high >> 16u);

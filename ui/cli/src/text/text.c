@@ -4,6 +4,7 @@
 // read as one character of its own byte
 #include "text.h"
 #include "../../../../includes/regexp/regexp.h"
+#include "embed_types.h"
 #include "json_tree.h"
 
 #include "../../../includes/utf8/utf8.h"
@@ -38,7 +39,7 @@ int cli_text_alphabetic(const CliTextCfg *args)
     if (character < 0x80u)
     {
         // Explicit cast reads a code point below 0x80 as its byte
-        return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)character});
+        return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)character});
     }
     return EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_CHARACTER, .character = character);
 }
@@ -50,7 +51,7 @@ int cli_text_alphanumeric(const CliTextCfg *args)
     {
         // Explicit cast reads the byte as its code point
         return EMBED_CALL(cli_text_table.alphabetic, CliTextCfg, .character = character) ||
-               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character});
+               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character});
     }
     return EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_CHARACTER,
                       .character = character) ||
@@ -943,7 +944,7 @@ int cli_text_same(const CliTextSizeOneCfg *args)
 EMBED_INLINE char text_folded(const TextCtx *args)
 {
     // Explicit casts read the byte as its code point, and the folded letter back as a byte of the text
-    return (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)args->byte});
+    return (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)args->byte});
 }
 
 int cli_text_same_folded(const CliTextSizeOneCfg *args)
@@ -980,7 +981,7 @@ int cli_text_before_folded(const CliTextSizeOneCfg *args)
 unsigned int cli_text_hex_digit(const CliTextByteCfg *args)
 {
     // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-    const uint8_t code = (uint8_t)args->byte;
+    const embed_u8 code = (embed_u8)args->byte;
     if (!ascii.in(&(AsciiCfg){.type = MMGR_ASCII_HEX, .byte = code}))
     {
         return 16u;

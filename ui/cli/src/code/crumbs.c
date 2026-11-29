@@ -6,6 +6,7 @@
 // The lines that the crumbs answer for are beside the cell, and a read inside them on the same file reads nothing. A
 // menu's texts are in a cell of their own, with their size
 #include "crumbs.h"
+#include "embed_types.h"
 
 #include "../command_line/commands.h"
 #include "../command_line/pool.h"
@@ -431,7 +432,7 @@ int cli_crumbs_go(const CliCrumbsCfg *args)
     {
         const char digit = args->text[at];
         // Explicit cast reads the byte as its code point
-        if (!ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digit}) || (at >= CRUMBS_DIGITS))
+        if (!ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digit}) || (at >= CRUMBS_DIGITS))
         {
             return 0;
         }

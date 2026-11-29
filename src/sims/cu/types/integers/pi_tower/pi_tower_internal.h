@@ -91,13 +91,12 @@
 //     next window. Bailey checks a result at position d with a run at d - 1 or d + 1 ("The BBP Algorithm for Pi",
 //     2006). Where the segment starts at a published position of Bailey, its head is his.
 
+#include "embed_atomic.h"
 #include "sim.h"
 
 #include "../../../../../cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../cu/engine/analysis/keymath/keymath.h"
-
-#include <signal.h>
 
 // the walks' turn's precision, in bits after the point, and the least precision of the searched turn
 #define PI_TOWER_BITS 384u
@@ -319,7 +318,7 @@ typedef struct
     PiWide sum;
 } PiTowerBbpRun;
 
-extern volatile sig_atomic_t g_pi_tower_stopped;
+extern embed_atomic_u32 g_pi_tower_stopped;
 
 void pi_tower_stop(int signal_number);
 

@@ -18,10 +18,6 @@
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../vendor_bin_layouts/container_layout.h"
 
-#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 // the max places a kernel's code contains, and the bytes of one instruction
 #define KHW_PLACES 256u
 

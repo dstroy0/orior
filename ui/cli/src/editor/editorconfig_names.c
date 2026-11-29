@@ -6,6 +6,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "editorconfig.h"
+#include "embed_types.h"
 
 // A pattern spread: the file's name or path its texts are matched against, the text spread so far, and how many texts
 // were matched
@@ -186,7 +187,7 @@ EMBED_INLINE int cli_span_is_whole_word(const EditorconfigNamesCtx *args)
         const unsigned int digit = args->at[step] - '0';
         // Explicit cast reads the byte as its code point
         if (!((((args->at[step]) < 0x80u) &&
-               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(args->at[step])}))) ||
+               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(args->at[step])}))) ||
             (size > ((max - digit) / 10ULL)))
         {
             return 0;

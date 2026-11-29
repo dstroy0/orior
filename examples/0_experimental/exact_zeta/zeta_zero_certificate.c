@@ -40,23 +40,19 @@
  *       certificate, against the published table of Odlyzko, and the rest hold none. The null: the four corners
  *       alone. Their winding is already one circle, and the checker refuses their chords.
  */
-#include "zeta_search.h"
 #include "../../../includes/platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
+#include "zeta_search.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief One entry of a certificate: a point, and the places and the cut at which to read it. */
 typedef struct
 {
-    size_t point;   /**< The point, as an index into the store of points. */
-    int32_t places; /**< The places. */
-    int64_t n_sum;  /**< The cut N. */
+    size_t point;     /**< The point, as an index into the store of points. */
+    embed_i32 places; /**< The places. */
+    embed_i64 n_sum;  /**< The cut N. */
 } CertificateEntry;
 
 /** @brief A certificate: entries in path order, with the midpoints in place. */
@@ -69,14 +65,14 @@ typedef struct
 /** @brief The outcome of a check. */
 typedef struct
 {
-    int agree;     /**< Whether the two routes agree at every point. */
-    int64_t turns; /**< The sum of the eighth turns. */
-    size_t edges;  /**< How many edges. */
-    size_t chords; /**< How many chord verdicts are positive. */
-    size_t steps;  /**< How many step verdicts are positive. */
-    int whole;     /**< Whether the turns close to whole circles. */
-    int64_t count; /**< The count, where the turns close. */
-    int verified;  /**< Whether every verdict holds. */
+    int agree;       /**< Whether the two routes agree at every point. */
+    embed_i64 turns; /**< The sum of the eighth turns. */
+    size_t edges;    /**< How many edges. */
+    size_t chords;   /**< How many chord verdicts are positive. */
+    size_t steps;    /**< How many step verdicts are positive. */
+    int whole;       /**< Whether the turns close to whole circles. */
+    embed_i64 count; /**< The count, where the turns close. */
+    int verified;    /**< Whether every verdict holds. */
 } CheckRecord;
 
 /**
@@ -112,16 +108,16 @@ static void *certificate_memory(void *block)
  * @param[in] im The imaginary part [BORROWS].
  * @return       The eighth. A zero sign gives a reading that the checker then refuses at the chord.
  */
-static int64_t octant(const OriorExactInteger *re, const OriorExactInteger *im)
+static embed_i64 octant(const OriorExactInteger *re, const OriorExactInteger *im)
 {
     OriorExactInteger size_re;
     OriorExactInteger size_im;
     z_abs(re, &size_re);
     z_abs(im, &size_im);
-    const int64_t sign_re = re->sign;
-    const int64_t sign_im = im->sign;
-    const int64_t sign_size = z_cmp(&size_re, &size_im);
-    const int64_t quadrant = (1 - sign_im) + ((1 - (sign_re * sign_im)) / 2);
+    const embed_i64 sign_re = re->sign;
+    const embed_i64 sign_im = im->sign;
+    const embed_i64 sign_size = z_cmp(&size_re, &size_im);
+    const embed_i64 quadrant = (1 - sign_im) + ((1 - (sign_re * sign_im)) / 2);
     return (2 * quadrant) + ((((1 - sign_size) / 2) + quadrant) % 2);
 }
 
@@ -155,12 +151,12 @@ static void refined(Steering *store, const PointList *path, PointList *out)
  * @param[out] searched    How many values the search asked for [BORROWS].
  * @return                 The count.
  */
-static int64_t certify(const ZetaBox *box, Steering *store, Certificate *certificate, uint64_t *searched)
+static embed_i64 certify(const ZetaBox *box, Steering *store, Certificate *certificate, embed_u64 *searched)
 {
     steering_begin(store);
     BoxList boxes = {NULL, 0u, 0u};
     box_list_push(&boxes, box);
-    int64_t count = 0;
+    embed_i64 count = 0;
     steering_count(store, &boxes, &count);
     box_list_free(&boxes);
     PointList path;
@@ -183,7 +179,7 @@ static int64_t certify(const ZetaBox *box, Steering *store, Certificate *certifi
 typedef struct
 {
     size_t point;               /**< The point. */
-    int32_t places;             /**< The places. */
+    embed_i32 places;           /**< The places. */
     OriorExactInteger value[4]; /**< Re, Im, Re', Im'. */
 } CheckReading;
 
@@ -220,7 +216,7 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
     {
         const CheckReading *const near = &reads[at];
         const CheckReading *const far = &reads[(at + 1u) % edges];
-        const int64_t difference =
+        const embed_i64 difference =
             octant(&far->value[0], &far->value[1]) - octant(&near->value[0], &near->value[1]) + 4;
         record.turns += (((difference % 8) + 8) % 8) - 4;
         OriorExactInteger near_size;
@@ -247,7 +243,7 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
         pair_minus(&store->records[far->point].point.t, &store->records[near->point].point.t, &run_t);
         OriorExactInteger run_re;
         OriorExactInteger run_im;
-        const int32_t run_places = pair_common(&run_sigma, &run_t, &run_re, &run_im);
+        const embed_i32 run_places = pair_common(&run_sigma, &run_t, &run_re, &run_im);
         OriorExactInteger span;
         z_mul(&run_re, &run_re, &span);
         z_mul(&run_im, &run_im, &product);
@@ -287,7 +283,7 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
  * @param[in]     n_sum       The cut of every point.
  * @param[out]    certificate The certificate [BORROWS].
  */
-static void fixed_depth(Steering *store, const ZetaBox *box, int refinements, int32_t places, int64_t n_sum,
+static void fixed_depth(Steering *store, const ZetaBox *box, int refinements, embed_i32 places, embed_i64 n_sum,
                         Certificate *certificate)
 {
     ZetaPoint corners[4];
@@ -322,7 +318,7 @@ static void fixed_depth(Steering *store, const ZetaBox *box, int refinements, in
  * @param[out] box   The box [BORROWS].
  * @param[in]  floor The lower t, a whole number.
  */
-static void unit_box(ZetaBox *box, int64_t floor)
+static void unit_box(ZetaBox *box, embed_i64 floor)
 {
     pair_small(0, 0, &box->left);
     pair_small(1, 0, &box->right);
@@ -338,15 +334,34 @@ static void unit_box(ZetaBox *box, int64_t floor)
  * @param[in] high The upper t.
  * @return         1 where every tile passes, and the count matches the table where the table covers the span.
  */
-static int report_line(FILE *out, int64_t low, int64_t high)
+static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
 {
-    fprintf(out, "  the line: every unit tile from t = %lld to t = %lld searched once and checked in one pass\n",
-            (long long)low, (long long)high);
-    fprintf(out, "  %-20s %-6s %-7s %-9s %-8s %s\n", "tile", "count", "turns", "searched", "checked", "verdict");
+    {
+        mmgr_line_put(platform_file_line(out), "  the line: every unit tile from t = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)low);
+        mmgr_line_put(platform_file_line(out), " to t = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)high);
+        mmgr_line_put(platform_file_line(out), " searched once and checked in one pass\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_put_columns(platform_file_line(out), "tile", 20u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "count", 6u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "turns", 7u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "searched", 9u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "checked", 8u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put(platform_file_line(out), "verdict");
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
     int all_pass = 1;
-    int64_t total = 0;
+    embed_i64 total = 0;
     BoxList pending = {NULL, 0u, 0u};
-    for (int64_t floor = low; floor < high; floor += 1)
+    for (embed_i64 floor = low; floor < high; floor += 1)
     {
         ZetaBox box;
         unit_box(&box, floor);
@@ -359,8 +374,8 @@ static int report_line(FILE *out, int64_t low, int64_t high)
         next += 1u;
         Steering store;
         Certificate certificate;
-        uint64_t searched = 0u;
-        const int64_t count = certify(&box, &store, &certificate, &searched);
+        embed_u64 searched = 0u;
+        const embed_i64 count = certify(&box, &store, &certificate, &searched);
         if (count > 1)
         {
             // The halves go to the front of the queue, before every box not yet read.
@@ -392,8 +407,49 @@ static int report_line(FILE *out, int64_t low, int64_t high)
         char high_text[64];
         pair_text(&box.low, 3, low_text, sizeof(low_text));
         pair_text(&box.high, 3, high_text, sizeof(high_text));
-        fprintf(out, "  [%s, %s]   %-6lld %-7lld %-9llu %-8llu %s\n", low_text, high_text, (long long)count,
-                (long long)record.turns, (unsigned long long)searched, (unsigned long long)certificate.count, verdict);
+        {
+            mmgr_line_put(platform_file_line(out), "  [");
+            mmgr_line_put(platform_file_line(out), low_text);
+            mmgr_line_put(platform_file_line(out), ", ");
+            mmgr_line_put(platform_file_line(out), high_text);
+            mmgr_line_put(platform_file_line(out), "]   ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)count);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(platform_file_line(out), linea_piece, 6u);
+            }
+            mmgr_line_put(platform_file_line(out), " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)record.turns);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(platform_file_line(out), linea_piece, 7u);
+            }
+            mmgr_line_put(platform_file_line(out), " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)searched), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(platform_file_line(out), linea_piece, 9u);
+            }
+            mmgr_line_put(platform_file_line(out), " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)certificate.count), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(platform_file_line(out), linea_piece, 8u);
+            }
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put(platform_file_line(out), verdict);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         platform_cell_released(certificate.entries, platform_place_g_program_owner);
         steering_free(&store);
     }
@@ -402,7 +458,7 @@ static int report_line(FILE *out, int64_t low, int64_t high)
     DecimalPair upper;
     pair_small(low, 0, &lower);
     pair_small(high, 0, &upper);
-    int64_t published = 0;
+    embed_i64 published = 0;
     for (size_t at = 0u; at < 40u; at += 1u)
     {
         DecimalPair ordinate;
@@ -413,19 +469,29 @@ static int report_line(FILE *out, int64_t low, int64_t high)
     pair_units(ZETA_PUBLISHED_ZEROS[39], &last);
     const int covered = pair_below(&upper, &last);
     const int matches = !covered || (total == published);
-    fprintf(out, "\n  %lld zeros certified in [%lld, %lld]; the published table holds ", (long long)total,
-            (long long)low, (long long)high);
+    {
+        mmgr_line_put(platform_file_line(out), "\n  ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)total);
+        mmgr_line_put(platform_file_line(out), " zeros certified in [");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)low);
+        mmgr_line_put(platform_file_line(out), ", ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)high);
+        mmgr_line_put(platform_file_line(out), "]; the published table holds ");
+    }
     if (covered)
     {
-        fprintf(out, "%lld there.\n", (long long)published);
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)published);
+        mmgr_line_put(platform_file_line(out), " there.\n");
     }
     else
     {
-        fputs("too few ordinates to say there.\n", out);
+        platform_file_text_put("too few ordinates to say there.\n", out);
     }
-    fputs("  each tile is symmetric about Re(s) = 1/2, where a winding of one circle holds a zero on the\n", out);
-    fputs("  line (zeta_zero_symmetry.py) and a winding of none holds no zero. the tiles meet edge to\n", out);
-    fputs("  edge and every one is checked; no part of the span is read by trust.\n\n", out);
+    platform_file_text_put(
+        "  each tile is symmetric about Re(s) = 1/2, where a winding of one circle holds a zero on the\n", out);
+    platform_file_text_put(
+        "  line (zeta_zero_symmetry.py) and a winding of none holds no zero. the tiles meet edge to\n", out);
+    platform_file_text_put("  edge and every one is checked; no part of the span is read by trust.\n\n", out);
     return all_pass && matches;
 }
 
@@ -435,9 +501,9 @@ static int report_line(FILE *out, int64_t low, int64_t high)
  * @param[in] out The stream [BORROWS].
  * @return        1 where the searched certificate passes and the shallow one fails.
  */
-static int report_rejection(FILE *out)
+static int report_rejection(PlatformFile *out)
 {
-    fputs("  rejection: a certificate that understates its depth cannot pass\n", out);
+    platform_file_text_put("  rejection: a certificate that understates its depth cannot pass\n", out);
     DecimalPair ordinate;
     pair_units(ZETA_PUBLISHED_ZEROS[2], &ordinate);
     OriorExactInteger whole;
@@ -448,7 +514,7 @@ static int report_rejection(FILE *out)
     unit_box(&box, z_small(&whole));
     Steering store;
     Certificate certificate;
-    uint64_t searched = 0u;
+    embed_u64 searched = 0u;
     (void)certify(&box, &store, &certificate, &searched);
     const CheckRecord record = check(&store, &certificate);
     Certificate shallow;
@@ -464,22 +530,38 @@ static int report_rejection(FILE *out)
     const CheckRecord shallow_record = check(&store, &shallow);
     char ordinate_text[64];
     pair_text(&ordinate, 3, ordinate_text, sizeof(ordinate_text));
-    fprintf(out, "  box around %s at its searched depth: routes agree %s, verified %s (count ", ordinate_text,
-            truth(record.agree), truth(record.verified));
+    {
+        mmgr_line_put(platform_file_line(out), "  box around ");
+        mmgr_line_put(platform_file_line(out), ordinate_text);
+        mmgr_line_put(platform_file_line(out), " at its searched depth: routes agree ");
+        mmgr_line_put(platform_file_line(out), truth(record.agree));
+        mmgr_line_put(platform_file_line(out), ", verified ");
+        mmgr_line_put(platform_file_line(out), truth(record.verified));
+        mmgr_line_put(platform_file_line(out), " (count ");
+    }
     if (record.whole)
     {
-        fprintf(out, "%lld)\n", (long long)record.count);
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)record.count);
+        mmgr_line_put(platform_file_line(out), ")\n");
     }
     else
     {
-        fputs("None)\n", out);
+        platform_file_text_put("None)\n", out);
     }
-    fprintf(out, "  the same points forced to 1 place and N = 1: routes agree %s, verified %s\n",
-            truth(shallow_record.agree), truth(shallow_record.verified));
-    fputs("\n  a check that cannot fail is not a check. this one fails on a depth that cannot sign the\n", out);
-    fputs("  value, caught by the two routes drawing apart. the certificate records only where to read\n", out);
-    fputs("  and how deep, never the value found. a fiddled reading has nothing to fiddle: the checker\n", out);
-    fputs("  re-derives every octant from zeta itself.\n\n", out);
+    {
+        mmgr_line_put(platform_file_line(out), "  the same points forced to 1 place and N = 1: routes agree ");
+        mmgr_line_put(platform_file_line(out), truth(shallow_record.agree));
+        mmgr_line_put(platform_file_line(out), ", verified ");
+        mmgr_line_put(platform_file_line(out), truth(shallow_record.verified));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_text_put(
+        "\n  a check that cannot fail is not a check. this one fails on a depth that cannot sign the\n", out);
+    platform_file_text_put(
+        "  value, caught by the two routes drawing apart. the certificate records only where to read\n", out);
+    platform_file_text_put(
+        "  and how deep, never the value found. a fiddled reading has nothing to fiddle: the checker\n", out);
+    platform_file_text_put("  re-derives every octant from zeta itself.\n\n", out);
     platform_cell_released(shallow.entries, platform_place_g_program_owner);
     platform_cell_released(certificate.entries, platform_place_g_program_owner);
     steering_free(&store);
@@ -492,10 +574,22 @@ static int report_rejection(FILE *out)
  * @param[in] out The stream [BORROWS].
  * @return        1 where the corners fail, and the searched path passes with a count of one.
  */
-static int report_floor(FILE *out)
+static int report_floor(PlatformFile *out)
 {
-    fputs("  floor: the winding alone closes to one circle before any chord is proved\n", out);
-    fprintf(out, "  %-24s %-7s %-10s %-10s %s\n", "path around [14, 15]", "turns", "chords+", "steps+", "verdict");
+    platform_file_text_put("  floor: the winding alone closes to one circle before any chord is proved\n", out);
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_put_columns(platform_file_line(out), "path around [14, 15]", 24u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "turns", 7u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "chords+", 10u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "steps+", 10u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put(platform_file_line(out), "verdict");
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
     ZetaBox box;
     unit_box(&box, 14);
     static const char *const names[3] = {"4 corners", "8 points", "16 points"};
@@ -513,28 +607,90 @@ static int report_floor(FILE *out)
         }
         char chords[32];
         char steps[32];
-        snprintf(chords, sizeof(chords), "%llu/%llu", (unsigned long long)record.chords,
-                 (unsigned long long)record.edges);
-        snprintf(steps, sizeof(steps), "%llu/%llu", (unsigned long long)record.steps, (unsigned long long)record.edges);
-        fprintf(out, "  %-24s %-7lld %-10s %-10s %s\n", names[refinements], (long long)record.turns, chords, steps,
-                "winding only, unproved");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(chords, sizeof(chords));
+            mmgr_line_decimal(&buffer_line, (unsigned long long)record.chords, 1u);
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_decimal(&buffer_line, (unsigned long long)record.edges, 1u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(steps, sizeof(steps));
+            mmgr_line_decimal(&buffer_line, (unsigned long long)record.steps, 1u);
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_decimal(&buffer_line, (unsigned long long)record.edges, 1u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            mmgr_line_put(platform_file_line(out), "  ");
+            mmgr_line_put_columns(platform_file_line(out), names[refinements], 24u);
+            mmgr_line_put(platform_file_line(out), " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)record.turns);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(platform_file_line(out), linea_piece, 7u);
+            }
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), chords, 10u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), steps, 10u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put(platform_file_line(out), "winding only, unproved");
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         platform_cell_released(certificate.entries, platform_place_g_program_owner);
         steering_free(&store);
     }
     Steering store;
     Certificate certificate;
-    uint64_t searched = 0u;
+    embed_u64 searched = 0u;
     (void)certify(&box, &store, &certificate, &searched);
     const CheckRecord record = check(&store, &certificate);
     char chords[32];
     char steps[32];
-    snprintf(chords, sizeof(chords), "%llu/%llu", (unsigned long long)record.chords, (unsigned long long)record.edges);
-    snprintf(steps, sizeof(steps), "%llu/%llu", (unsigned long long)record.steps, (unsigned long long)record.edges);
-    fprintf(out, "  %-24s %-7lld %-10s %-10s %s\n", "searched and settled", (long long)record.turns, chords, steps,
-            record.verified ? "certificate" : "FAIL");
-    fputs("\n  the four corners already wind one circle, the group law satisfied, and no chord holds: a\n", out);
-    fputs("  half turn at a corner hides its direction from the two ends. only the chord and step\n", out);
-    fputs("  verdicts, the order test of the twiddle table, separate a proved count from a lucky one.\n", out);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(chords, sizeof(chords));
+        mmgr_line_decimal(&buffer_line, (unsigned long long)record.chords, 1u);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_decimal(&buffer_line, (unsigned long long)record.edges, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(steps, sizeof(steps));
+        mmgr_line_decimal(&buffer_line, (unsigned long long)record.steps, 1u);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_decimal(&buffer_line, (unsigned long long)record.edges, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_put_columns(platform_file_line(out), "searched and settled", 24u);
+        mmgr_line_put(platform_file_line(out), " ");
+        {
+            char linea_piece[24u];
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            const embed_i64 linea_value = (embed_i64)((long long)record.turns);
+            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+            (void)mmgr_line_finish(&linea_piece_line);
+            mmgr_line_put_columns(platform_file_line(out), linea_piece, 7u);
+        }
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), chords, 10u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), steps, 10u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put(platform_file_line(out), record.verified ? "certificate" : "FAIL");
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_text_put(
+        "\n  the four corners already wind one circle, the group law satisfied, and no chord holds: a\n", out);
+    platform_file_text_put("  half turn at a corner hides its direction from the two ends. only the chord and step\n",
+                           out);
+    platform_file_text_put(
+        "  verdicts, the order test of the twiddle table, separate a proved count from a lucky one.\n", out);
     platform_cell_released(certificate.entries, platform_place_g_program_owner);
     steering_free(&store);
     return !four_corner_verified && record.verified && record.whole && (record.count == 1);
@@ -542,18 +698,20 @@ static int report_floor(FILE *out)
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-    FILE *const out = stdout;
-    const int64_t low = (argument_count > 1) ? atoll(arguments[1]) : 14;
-    const int64_t high = (argument_count > 2) ? atoll(arguments[2]) : 26;
-    fputs("  the zero certificate: a counted zero checked in one pass, the shape Proth gives a prime\n", out);
-    fputs("  it claims nothing about the Riemann hypothesis; it certifies the zeros it reaches\n\n", out);
+    PlatformFile *const out = platform_file_output();
+    const embed_i64 low = (argument_count > 1)
+                              ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[1], .end = NULL)
+                              : 14;
+    const embed_i64 high = (argument_count > 2)
+                               ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL)
+                               : 26;
+    platform_file_text_put(
+        "  the zero certificate: a counted zero checked in one pass, the shape Proth gives a prime\n", out);
+    platform_file_text_put("  it claims nothing about the Riemann hypothesis; it certifies the zeros it reaches\n\n",
+                           out);
     const int line = report_line(out, low, high);
     const int rejection = report_rejection(out);
     const int floor_test = report_floor(out);
-    fflush(out);
+    platform_file_flush(out);
     return (line && rejection && floor_test) ? 0 : 1;
 }

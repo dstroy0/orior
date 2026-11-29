@@ -32,6 +32,7 @@
 #include "../../../../engine/engine_note.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the cubin writer is C and its headers carry no guard of their own: this file names the linkage here
@@ -47,8 +48,6 @@ extern "C"
 #include "../../../../scaffolding/c_target.h"
 #include "machine_ir_types.h"
 #include "target.h"
-
-#include <stddef.h>
 
 // ENGINE_IMAGE_BASE reads the ELF header that the linker marks with __ehdr_start (engine_config_platform.h). This tool
 // links as a PE, where there is none. Nothing here requests the image base: this file names it only so that the link
@@ -264,7 +263,7 @@ static size_t forms_chr_last(const char *text, size_t length, char byte)
 {
     // Explicit cast reads the byte as its code point
     const char *const found =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = length, .byte = (uint8_t)byte);
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = length, .byte = (embed_u8)byte);
     // a found byte lies within the text
     return (found != NULL) ? (size_t)(found - text) : length;
 }
@@ -4604,7 +4603,7 @@ static void read_adopted(const Read *read, const Krs *rules, const Question *que
         const int start = (at == 0u) || !forms_identifier(text[at - 1u]);
         const char next = ((at + 1u) < length) ? text[at + 1u] : '\0';
         // Explicit cast reads the byte as its code point
-        if (!start || !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)next))
+        if (!start || !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)next))
         {
             continue;
         }

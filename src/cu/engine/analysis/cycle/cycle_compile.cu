@@ -17,6 +17,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
 #include "cycle_record_internal.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
@@ -550,7 +551,7 @@ static unsigned int cycle_host_threads(unsigned long long lanes)
     const char *end = NULL;
     // Explicit cast reads the byte as its code point
     const unsigned long long requested =
-        ((named != NULL) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)named[0]))
+        ((named != NULL) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)named[0]))
             ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = named, .end = &end, .base = 10)
             : 0ULL;
     const unsigned long long hardware = platform_processors();
@@ -663,7 +664,7 @@ int cycle_host_resident(const CycleRecord *record, CycleCompiledLaunch program, 
     block->wdt = wdt;
     block->lanes = program.count;
     // the block stores the records' address as a 64-bit word, as it stores every word
-    block->result = (unsigned long long)(uintptr_t)run.out;
+    block->result = (unsigned long long)(embed_word)run.out;
     block->result_words = out_words;
     block->checksum = cycle_block_seal(block);
     program.hot = &hot;

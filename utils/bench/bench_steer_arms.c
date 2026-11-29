@@ -1,19 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "../../includes/platform/platform.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
+#include "../../src/cu/engine/nbody/orior/orior.h"
+#include "embed_types.h"
 
 #define ARMS_CORPUS 1048576u
 
 #define ARMS_MAX 5u
 
-static void build_field(uint8_t *corpus, size_t length)
+static void build_field(embed_u8 *corpus, size_t length)
 {
-    uint32_t state = 2463534242u;
+    embed_u32 state = 2463534242u;
 
     for (size_t at = 0u; at < length; at += 1u)
     {
@@ -21,7 +18,7 @@ static void build_field(uint8_t *corpus, size_t length)
         state ^= state >> 17;
         state ^= state << 5;
 
-        const uint32_t roll = state % 1000u;
+        const embed_u32 roll = state % 1000u;
         if (roll < 400u)
         {
             corpus[at] = 0x41u;
@@ -36,7 +33,7 @@ static void build_field(uint8_t *corpus, size_t length)
         }
         else
         {
-            corpus[at] = (uint8_t)(0x50u + (state % 40u));
+            corpus[at] = (embed_u8)(0x50u + (state % 40u));
         }
     }
 }
@@ -71,7 +68,7 @@ static const char *mask_name(MaskType type)
     }
 }
 
-static void build_mask(uint8_t *alive, size_t alignments, MaskType type)
+static void build_mask(embed_u8 *alive, size_t alignments, MaskType type)
 {
     for (size_t at = 0u; at < alignments; at += 1u)
     {
@@ -82,11 +79,11 @@ static void build_mask(uint8_t *alive, size_t alignments, MaskType type)
             break;
         }
         case MASK_ALTERNATING: {
-            alive[at] = (uint8_t)(at % 2u);
+            alive[at] = (embed_u8)(at % 2u);
             break;
         }
         case MASK_SPARSE: {
-            alive[at] = (uint8_t)(((at % 97u) == 0u) ? 1u : 0u);
+            alive[at] = (embed_u8)(((at % 97u) == 0u) ? 1u : 0u);
             break;
         }
         case MASK_ALL_ALIVE:
@@ -119,7 +116,10 @@ int program_main(int argc, char **argv)
         }
         else
         {
-            printf("  avx512 arm compiled in and reported absent by the processor\n");
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  avx512 arm compiled in and reported absent by the processor");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
         }
     }
 #endif
@@ -134,7 +134,10 @@ int program_main(int argc, char **argv)
         }
         else
         {
-            printf("  avx2 arm compiled in and reported absent by the processor\n");
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  avx2 arm compiled in and reported absent by the processor");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
         }
     }
 #endif
@@ -149,7 +152,10 @@ int program_main(int argc, char **argv)
         }
         else
         {
-            printf("  sve arm compiled in and reported absent by the kernel\n");
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  sve arm compiled in and reported absent by the kernel");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
         }
     }
 #endif
@@ -173,41 +179,84 @@ int program_main(int argc, char **argv)
             char device[128];
             if (orior_steer_cuda_describe(device, sizeof(device)) != 0)
             {
-                printf("  cuda device: %s\n", device);
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "  cuda device: ");
+                mmgr_line_put(output_line, device);
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
             }
             arms[arm_count] = cuda;
             arm_count += 1u;
         }
         else
         {
-            printf("  cuda arm compiled in and no device answered\n");
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  cuda arm compiled in and no device answered");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
         }
     }
 #endif
 
-    uint8_t *corpus = (uint8_t *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t *alive = (uint8_t *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *corpus = (embed_u8 *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *alive = (embed_u8 *)platform_cell_taken(ARMS_CORPUS, platform_place_g_program_owner, 0);
     if ((corpus == NULL) || (alive == NULL))
     {
-        printf("  allocation failed\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  allocation failed");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         platform_cell_released(corpus, platform_place_g_program_owner);
         platform_cell_released(alive, platform_place_g_program_owner);
         return 1;
     }
     build_field(corpus, ARMS_CORPUS);
 
-    printf("\n  STEERING SCAN ARMS, every arm against the portable one.\n\n");
-    printf("  arms present:");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  STEERING SCAN ARMS, every arm against the portable one.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  arms present:");
+        platform_line_out_ended();
+    }
     for (size_t which = 0u; which < arm_count; which += 1u)
     {
-        printf(" %s", arms[which]->name);
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, arms[which]->name);
+        platform_line_out_ended();
     }
-    printf("\n\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     const size_t lengths[] = {1u, 2u, 31u, 32u, 33u, 63u, 64u, 65u, 1000u, 65536u};
     const size_t length_count = sizeof(lengths) / sizeof(lengths[0]);
 
-    printf("  %10s %14s %8s %14s %10s\n", "alignments", "mask", "offset", "count", "verdict");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_right(output_line, "alignments", 10u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "mask", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "offset", 8u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "count", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "verdict", 10u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     for (size_t which_length = 0u; which_length < length_count; which_length += 1u)
     {
@@ -221,7 +270,7 @@ int program_main(int argc, char **argv)
             for (unsigned int which_offset = 0u; which_offset < 2u; which_offset += 1u)
             {
                 const size_t offset = offsets[which_offset];
-                const uint8_t wanted = corpus[offset];
+                const embed_u8 wanted = corpus[offset];
 
                 const size_t want = arms[0]->count(corpus, alignments, alive, wanted, offset);
                 int agreed = 1;
@@ -230,16 +279,44 @@ int program_main(int argc, char **argv)
                     const size_t got = arms[which_arm]->count(corpus, alignments, alive, wanted, offset);
                     if (got != want)
                     {
-                        printf("  %10zu %14s %8zu %14zu %10s  %s returned %zu\n", alignments,
-                               mask_name((MaskType)which_mask), offset, want, "FAILS", arms[which_arm]->name, got);
+                        {
+                            VerbaLinea *const output_line = platform_line_out();
+                            mmgr_line_put(output_line, "  ");
+                            mmgr_line_decimal_columns(output_line, alignments, 10u);
+                            mmgr_line_put(output_line, " ");
+                            mmgr_line_put_right(output_line, mask_name((MaskType)which_mask), 14u);
+                            mmgr_line_put(output_line, " ");
+                            mmgr_line_decimal_columns(output_line, offset, 8u);
+                            mmgr_line_put(output_line, " ");
+                            mmgr_line_decimal_columns(output_line, want, 14u);
+                            mmgr_line_put(output_line, " ");
+                            mmgr_line_put_right(output_line, "FAILS", 10u);
+                            mmgr_line_put(output_line, "  ");
+                            mmgr_line_put(output_line, arms[which_arm]->name);
+                            mmgr_line_put(output_line, " returned ");
+                            mmgr_line_decimal(output_line, got, 1u);
+                            mmgr_line_ch(output_line, '\n');
+                            platform_line_out_ended();
+                        }
                         agreed = 0;
                         failed += 1;
                     }
                 }
                 if (agreed != 0)
                 {
-                    printf("  %10zu %14s %8zu %14zu %10s\n", alignments, mask_name((MaskType)which_mask), offset, want,
-                           "ok");
+                    VerbaLinea *const output_line = platform_line_out();
+                    mmgr_line_put(output_line, "  ");
+                    mmgr_line_decimal_columns(output_line, alignments, 10u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_put_right(output_line, mask_name((MaskType)which_mask), 14u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_decimal_columns(output_line, offset, 8u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_decimal_columns(output_line, want, 14u);
+                    mmgr_line_put(output_line, " ");
+                    mmgr_line_put_right(output_line, "ok", 10u);
+                    mmgr_line_ch(output_line, '\n');
+                    platform_line_out_ended();
                 }
             }
         }
@@ -247,11 +324,33 @@ int program_main(int argc, char **argv)
 
     if (arm_count < 2u)
     {
-        printf("\n  only the portable arm is present. Nothing was graded against it\n");
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  only the portable arm is present. Nothing was graded against it");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
     }
 
-    printf("\n  SCAN RATE, %u alignments, all alive, 200 passes each\n\n", ARMS_CORPUS);
-    printf("  %12s %12s %12s %16s\n", "arm", "passes", "seconds", "alignments/second");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  SCAN RATE, ");
+        mmgr_line_decimal(output_line, ARMS_CORPUS, 1u);
+        mmgr_line_put(output_line, " alignments, all alive, 200 passes each\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_right(output_line, "arm", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "passes", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "seconds", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_right(output_line, "alignments/second", 16u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     build_mask(alive, ARMS_CORPUS, MASK_ALL_ALIVE);
     const size_t passes = 200u;
@@ -260,29 +359,55 @@ int program_main(int argc, char **argv)
     for (size_t which = 0u; which < arm_count; which += 1u)
     {
         volatile size_t sink = 0u;
-        const clock_t opened = clock();
+        const unsigned long long opened = platform_clock_ns();
         for (size_t pass = 0u; pass < passes; pass += 1u)
         {
             sink += arms[which]->count(corpus, ARMS_CORPUS - 8u, alive, corpus[0], 0u);
         }
-        const clock_t closed = clock();
+        const unsigned long long closed = platform_clock_ns();
         (void)sink;
 
-        const double seconds = (double)(closed - opened) / (double)CLOCKS_PER_SEC;
+        const double seconds = (double)(closed - opened) / 1.0e9;
         if (which == 0u)
         {
             portable_seconds = seconds;
         }
         const double rate = (seconds > 0.0) ? (((double)passes * (double)(ARMS_CORPUS - 8u)) / seconds) : 0.0;
-        printf("  %12s %12zu %12.3f %16.3e", arms[which]->name, passes, seconds, rate);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_right(output_line, arms[which]->name, 12u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal_columns(output_line, passes, 12u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)(seconds), 3u, 12u, EMBED_FALSE);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_exponent(output_line, (double)(rate), 3u, 16u, EMBED_FALSE);
+            platform_line_out_ended();
+        }
         if ((which > 0u) && (seconds > 0.0))
         {
-            printf("   %.2fx portable", portable_seconds / seconds);
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "   ");
+            mmgr_line_fixed(output_line, (double)(portable_seconds / seconds), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, "x portable");
+            platform_line_out_ended();
         }
-        printf("\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
-    printf("\n  %d check(s) failed\n", failed);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_decimal_signed(output_line, failed);
+        mmgr_line_put(output_line, " check(s) failed");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     platform_cell_released(corpus, platform_place_g_program_owner);
     platform_cell_released(alive, platform_place_g_program_owner);
     return (failed == 0) ? 0 : 1;

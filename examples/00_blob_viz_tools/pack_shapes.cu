@@ -23,14 +23,13 @@
  * length is not.
  */
 
+#include "../../includes/arith/arith.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
+#include "../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 // the order of two gaps: below 0, 0 or above 0
 static int pack_gap_order(const void *left, const void *right)
@@ -52,7 +51,7 @@ static void *pack_cell(unsigned long long count, unsigned long long size)
 
 #define MAX_DIMS 64
 
-EMBED_HOST_DEVICE inline uint64_t stir(uint64_t value)
+EMBED_HOST_DEVICE inline embed_u64 stir(embed_u64 value)
 {
     value += 0x9E3779B97F4A7C15ULL;
     value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9ULL;
@@ -60,13 +59,43 @@ EMBED_HOST_DEVICE inline uint64_t stir(uint64_t value)
     return value ^ (value >> 31);
 }
 
-EMBED_HOST_DEVICE inline float next_unit(uint64_t *state)
+EMBED_HOST_DEVICE inline float next_unit(embed_u64 *state)
 {
     *state = stir(*state);
     return (float)((*state >> 11) & 0x1FFFFFFFFFFFFFULL) * (1.0f / 9007199254740992.0f);
 }
 
-EMBED_HOST_DEVICE inline float next_normal(uint64_t *state)
+// The math of the points in single precision: that of the device in the device pass, and arith on the host
+EMBED_HOST_DEVICE static inline float pack_root(float value)
+{
+#if defined(__CUDA_ARCH__)
+    return sqrtf(value);
+#else
+    return arith_root_f32(value);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float pack_log(float value)
+{
+#if defined(__CUDA_ARCH__)
+    return logf(value);
+#else
+    // Explicit casts take the value to double for the log of arith and the log back, which a float holds to its
+    // precision
+    return (float)arith_log((double)value);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float pack_cosine(float angle)
+{
+#if defined(__CUDA_ARCH__)
+    return cosf(angle);
+#else
+    return arith_cos_f32(angle);
+#endif
+}
+
+EMBED_HOST_DEVICE inline float next_normal(embed_u64 *state)
 {
     /* Box-Muller. The log is guarded because a uniform of exactly zero is representable and its
      * logarithm is not, and one infinity in a coordinate poisons every distance it appears in. */
@@ -76,11 +105,11 @@ EMBED_HOST_DEVICE inline float next_normal(uint64_t *state)
         first = 1e-7f;
     }
     float second = next_unit(state);
-    return sqrtf(-2.0f * logf(first)) * cosf(6.2831853071795864f * second);
+    return pack_root(-2.0f * pack_log(first)) * pack_cosine(6.2831853071795864f * second);
 }
 
 /** @brief One point on the named surface, written into `out`. */
-EMBED_HOST_DEVICE inline void place(float *out, int dims, int shape, uint64_t *state)
+EMBED_HOST_DEVICE inline void place(float *out, int dims, int shape, embed_u64 *state)
 {
     int at;
     if (shape == SPHERE)
@@ -91,7 +120,7 @@ EMBED_HOST_DEVICE inline void place(float *out, int dims, int shape, uint64_t *s
             out[at] = next_normal(state);
             total += out[at] * out[at];
         }
-        float length = sqrtf(total);
+        float length = pack_root(total);
         if (length < 1e-20f)
         {
             length = 1.0f;
@@ -132,7 +161,7 @@ EMBED_HOST_DEVICE inline void place(float *out, int dims, int shape, uint64_t *s
         {
             unit = 1e-7f;
         }
-        out[at] = -logf(unit);
+        out[at] = -pack_log(unit);
         total += out[at];
     }
     if (total < 1e-20f)
@@ -149,7 +178,7 @@ EMBED_HOST_DEVICE inline void place(float *out, int dims, int shape, uint64_t *s
     }
 }
 
-PLATFORM_DEVICE_KERNEL(make_points, float *points, int count, int dims, int shape, uint64_t seed)
+PLATFORM_DEVICE_KERNEL(make_points, float *points, int count, int dims, int shape, embed_u64 seed)
 #if defined(__CUDACC__)
 {
     int index = blockIdx.x * blockDim.x + threadIdx.x;
@@ -157,7 +186,7 @@ PLATFORM_DEVICE_KERNEL(make_points, float *points, int count, int dims, int shap
     {
         return;
     }
-    uint64_t state = stir(seed ^ ((uint64_t)index * 0x2545F4914F6CDD1DULL));
+    embed_u64 state = stir(seed ^ ((embed_u64)index * 0x2545F4914F6CDD1DULL));
     place(points + (size_t)index * dims, dims, shape, &state);
 }
 #endif
@@ -261,7 +290,7 @@ int program_main(int argc, char **argv)
     int dims = 3;
     float fraction = 0.40f;
     int candidates = 400000;
-    uint64_t seed = 7;
+    embed_u64 seed = 7;
     int wide_math = 0;
 
     for (int at = 1; at + 1 < argc; at += 2)
@@ -286,40 +315,54 @@ int program_main(int argc, char **argv)
             }
             else
             {
-                fprintf(stderr, "shape takes sphere, cube or orthoplex\n");
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "shape takes sphere, cube or orthoplex");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 2;
             }
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--dims", .ci = EMBED_FALSE))
         {
-            dims = atoi(argv[at + 1]);
+            dims = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = NULL);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--fraction", .ci = EMBED_FALSE))
         {
-            fraction = (float)atof(argv[at + 1]);
+            fraction = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = argv[at + 1], .end = NULL);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--candidates", .ci = EMBED_FALSE))
         {
-            candidates = atoi(argv[at + 1]);
+            candidates = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = NULL);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--seed", .ci = EMBED_FALSE))
         {
-            seed = strtoull(argv[at + 1], NULL, 10);
+            seed = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[at + 1], .end = NULL,
+                                                  .base = 10);
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--wide", .ci = EMBED_FALSE))
         {
-            wide_math = atoi(argv[at + 1]);
+            wide_math = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[at + 1], .end = NULL);
         }
     }
 
     if (dims < 2 || dims > MAX_DIMS)
     {
-        fprintf(stderr, "dims sits between 2 and %d\n", MAX_DIMS);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "dims sits between 2 and ");
+            mmgr_line_decimal_signed(&engine_note.line, MAX_DIMS);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -338,7 +381,15 @@ int program_main(int argc, char **argv)
     if (!platform_device_room_taken((size_t)batch * dims * sizeof(float), platform_place_g_program_owner, 1,
                                     (void **)&scratch))
     {
-        fprintf(stderr, "the device errored on a batch at %d dimensions\n", dims);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "the device errored on a batch at ");
+            mmgr_line_decimal_signed(&engine_note.line, dims);
+            mmgr_line_put(&engine_note.line, " dimensions");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     (void)platform_device_room_taken((size_t)batch * sizeof(int), platform_place_g_program_owner, 1, (void **)&flags);
@@ -349,7 +400,13 @@ int program_main(int argc, char **argv)
     PLATFORM_DEVICE_LAUNCH(make_points, (batch + block - 1) / block, block, 0u, scratch, batch, dims, shape, seed);
     if (!platform_device_waited())
     {
-        fprintf(stderr, "placing the candidates failed\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "placing the candidates failed");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     // the batch's points and the gaps of 2000 pairs of them, cells of the temporary tier that this measure gives back
@@ -358,7 +415,13 @@ int program_main(int argc, char **argv)
     float *const gaps_room = (float *)pack_cell(2000ull, sizeof(float));
     if ((some == NULL) || (gaps == NULL) || (gaps_room == NULL))
     {
-        fprintf(stderr, "the pool could not meet the cells of the measure\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "the pool could not meet the cells of the measure");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     (void)platform_device_crossed_out(some, scratch, (size_t)batch * dims * sizeof(float));
@@ -371,7 +434,7 @@ int program_main(int argc, char **argv)
         {
             continue;
         }
-        gaps[gap_count] = sqrtf(apart(&some[(size_t)one * dims], &some[(size_t)two * dims], dims));
+        gaps[gap_count] = pack_root(apart(&some[(size_t)one * dims], &some[(size_t)two * dims], dims));
         gap_count += 1u;
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = gaps, .bytes = sizeof(float), .scratch = gaps_room,
@@ -387,7 +450,13 @@ int program_main(int argc, char **argv)
     if (!platform_device_room_taken((size_t)capacity * dims * sizeof(float), platform_place_g_program_owner, 1,
                                     (void **)&placed))
     {
-        fprintf(stderr, "the device errored memory for the accepted set\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "the device errored memory for the accepted set");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
 
@@ -398,7 +467,13 @@ int program_main(int argc, char **argv)
     float *const mine = (float *)pack_cell((unsigned long long)capacity * dims, sizeof(float));
     if ((here == NULL) || (clear == NULL) || (mine == NULL))
     {
-        fprintf(stderr, "the pool could not meet the cells of the accepted set\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "the pool could not meet the cells of the accepted set");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     int count = 0;
@@ -411,7 +486,7 @@ int program_main(int argc, char **argv)
     {
         int wide = batch;
         PLATFORM_DEVICE_LAUNCH(make_points, (wide + block - 1) / block, block, 0u, scratch, wide, dims, shape,
-                               stir(seed + 0x9E3779B9ULL * (uint64_t)(round + 1)));
+                               stir(seed + 0x9E3779B9ULL * (embed_u64)(round + 1)));
 
         if (wide_math)
         {

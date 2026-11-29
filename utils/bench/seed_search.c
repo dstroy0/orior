@@ -38,10 +38,9 @@
  * @note This file stops short of that leaf. The closed-form counts grade it. Thus the recursion provably visits the
  *       right tree.
  */
-#include <stdint.h>
-#include <stdio.h>
-#include <time.h>
 
+#include "../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "sha256_core.h"
 
 /** @brief Words in a 12-word mnemonic. */
@@ -60,33 +59,33 @@
  * @param[out] entropy  Sixteen entropy bytes [BORROWS].
  * @return              The 4-bit checksum the indices carry, in the low nibble.
  */
-static uint8_t pack_entropy(const uint16_t *const index, uint8_t *const entropy)
+static embed_u8 pack_entropy(const embed_u16 *const index, embed_u8 *const entropy)
 {
-    uint8_t stream[17];
-    for (uint32_t at = 0u; at < 17u; ++at)
+    embed_u8 stream[17];
+    for (embed_u32 at = 0u; at < 17u; ++at)
     {
         stream[at] = 0u;
     }
 
-    for (uint32_t word = 0u; word < MNEMONIC_WORDS; ++word)
+    for (embed_u32 word = 0u; word < MNEMONIC_WORDS; ++word)
     {
-        for (uint32_t bit = 0u; bit < INDEX_BITS; ++bit)
+        for (embed_u32 bit = 0u; bit < INDEX_BITS; ++bit)
         {
-            const uint32_t position = (word * INDEX_BITS) + bit;
-            const uint32_t value = (index[word] >> (INDEX_BITS - 1u - bit)) & 1u;
+            const embed_u32 position = (word * INDEX_BITS) + bit;
+            const embed_u32 value = (index[word] >> (INDEX_BITS - 1u - bit)) & 1u;
             if (value != 0u)
             {
-                stream[position >> 3u] |= (uint8_t)(0x80u >> (position & 7u));
+                stream[position >> 3u] |= (embed_u8)(0x80u >> (position & 7u));
             }
         }
     }
 
-    for (uint32_t at = 0u; at < 16u; ++at)
+    for (embed_u32 at = 0u; at < 16u; ++at)
     {
         entropy[at] = stream[at];
     }
     // Bits 128..131 are the top four of byte sixteen.
-    return (uint8_t)(stream[16] >> 4u);
+    return (embed_u8)(stream[16] >> 4u);
 }
 
 /**
@@ -103,27 +102,27 @@ static uint8_t pack_entropy(const uint16_t *const index, uint8_t *const entropy)
  *       fitness (a marginal, an amplitude, a distance to a target) with no change. Keep the truthy,
  *       subtract the falsy, and where the search needs a single survivor, take the heaviest.
  */
-static uint32_t fitness_magnitude(const uint16_t *const index)
+static embed_u32 fitness_magnitude(const embed_u16 *const index)
 {
-    uint8_t entropy[16];
-    const uint8_t carried = pack_entropy(index, entropy);
-    uint8_t digest[32];
+    embed_u8 entropy[16];
+    const embed_u8 carried = pack_entropy(index, entropy);
+    embed_u8 digest[32];
     sha256_hash(entropy, 16u, digest);
-    return (carried == (uint8_t)(digest[0] >> 4u)) ? 1u : 0u;
+    return (carried == (embed_u8)(digest[0] >> 4u)) ? 1u : 0u;
 }
 
 /** @brief The spec of one word of a template: a fixed word, a restricted set, or fully open. */
 typedef struct
 {
-    const uint16_t *candidate; /**< The allowed indices, or NULL for the whole wordlist [BORROWS]. */
-    uint16_t count;            /**< How many; 1 is a known word, WORDLIST_SIZE is fully open. */
+    const embed_u16 *candidate; /**< The allowed indices, or NULL for the whole wordlist [BORROWS]. */
+    embed_u16 count;            /**< How many; 1 is a known word, WORDLIST_SIZE is fully open. */
 } WordSpec;
 
 /** @brief What a recursion accumulates. */
 typedef struct
 {
-    uint64_t leaves;    /**< Complete assignments reached: the tree the recursion actually walked. */
-    uint64_t survivors; /**< Of those, how many passed the checksum. */
+    embed_u64 leaves;    /**< Complete assignments reached: the tree the recursion actually walked. */
+    embed_u64 survivors; /**< Of those, how many passed the checksum. */
 } Counters;
 
 /**
@@ -138,7 +137,7 @@ typedef struct
  *       words at this node, before any deeper work. That is the idea: the pruning is structural, and
  *       not a test applied after the fact.
  */
-static void recurse(const uint32_t depth, uint16_t *const index, const WordSpec *const spec, Counters *const counters)
+static void recurse(const embed_u32 depth, embed_u16 *const index, const WordSpec *const spec, Counters *const counters)
 {
     if (depth == MNEMONIC_WORDS)
     {
@@ -152,7 +151,7 @@ static void recurse(const uint32_t depth, uint16_t *const index, const WordSpec 
     }
 
     const WordSpec *const here = &spec[depth];
-    for (uint16_t choice = 0u; choice < here->count; ++choice)
+    for (embed_u16 choice = 0u; choice < here->count; ++choice)
     {
         index[depth] = (here->candidate != NULL) ? here->candidate[choice] : choice;
         recurse(depth + 1u, index, spec, counters);
@@ -171,33 +170,33 @@ static void recurse(const uint32_t depth, uint16_t *const index, const WordSpec 
  *       let SHA-256 finish the checksum, and read off the word. That takes sixteen times fewer
  *       SHA-256 for the identical set. The grade below confirms the identical set.
  */
-static uint32_t derive_last_word(const uint16_t *const fixed, uint16_t *const found)
+static embed_u32 derive_last_word(const embed_u16 *const fixed, embed_u16 *const found)
 {
-    uint16_t index[MNEMONIC_WORDS];
-    for (uint32_t at = 0u; at < 11u; ++at)
+    embed_u16 index[MNEMONIC_WORDS];
+    for (embed_u32 at = 0u; at < 11u; ++at)
     {
         index[at] = fixed[at];
     }
 
-    for (uint32_t seven = 0u; seven < 128u; ++seven)
+    for (embed_u32 seven = 0u; seven < 128u; ++seven)
     {
         // The top seven bits of the last word are entropy. Its low four are the checksum. Lay the
         // seven, compute the checksum, then read the low four back from it.
-        index[11] = (uint16_t)(seven << 4u);
-        uint8_t entropy[16];
+        index[11] = (embed_u16)(seven << 4u);
+        embed_u8 entropy[16];
         (void)pack_entropy(index, entropy);
-        uint8_t digest[32];
+        embed_u8 digest[32];
         sha256_hash(entropy, 16u, digest);
-        const uint8_t checksum = (uint8_t)(digest[0] >> 4u);
-        found[seven] = (uint16_t)((seven << 4u) | checksum);
+        const embed_u8 checksum = (embed_u8)(digest[0] >> 4u);
+        found[seven] = (embed_u16)((seven << 4u) | checksum);
     }
     return 128u;
 }
 
 /** @brief Fills a template with every word fixed to `index`. The caller then relaxes chosen words. */
-static void template_from(WordSpec *const spec, const uint16_t *const index)
+static void template_from(WordSpec *const spec, const embed_u16 *const index)
 {
-    for (uint32_t at = 0u; at < MNEMONIC_WORDS; ++at)
+    for (embed_u32 at = 0u; at < MNEMONIC_WORDS; ++at)
     {
         spec[at].candidate = &index[at];
         spec[at].count = 1u;
@@ -219,16 +218,16 @@ static void template_from(WordSpec *const spec, const uint16_t *const index)
  */
 static void enumerate_flat(const WordSpec *const spec, Counters *const counters)
 {
-    uint16_t index[MNEMONIC_WORDS];
-    uint16_t choice[MNEMONIC_WORDS];
-    for (uint32_t at = 0u; at < MNEMONIC_WORDS; ++at)
+    embed_u16 index[MNEMONIC_WORDS];
+    embed_u16 choice[MNEMONIC_WORDS];
+    for (embed_u32 at = 0u; at < MNEMONIC_WORDS; ++at)
     {
         choice[at] = 0u;
     }
 
     for (;;)
     {
-        for (uint32_t at = 0u; at < MNEMONIC_WORDS; ++at)
+        for (embed_u32 at = 0u; at < MNEMONIC_WORDS; ++at)
         {
             index[at] = (spec[at].candidate != NULL) ? spec[at].candidate[choice[at]] : choice[at];
         }
@@ -238,7 +237,7 @@ static void enumerate_flat(const WordSpec *const spec, Counters *const counters)
             ++counters->survivors;
         }
 
-        int32_t wheel = (int32_t)MNEMONIC_WORDS - 1;
+        embed_i32 wheel = (embed_i32)MNEMONIC_WORDS - 1;
         while (wheel >= 0)
         {
             ++choice[wheel];
@@ -265,9 +264,9 @@ static void enumerate_flat(const WordSpec *const spec, Counters *const counters)
  * @param[in]  want_leaves The product of the spec counts, which the tree must equal exactly.
  * @return                 Non-zero if both routes agree and the leaf count is the structural one.
  */
-static int grade_template(const char *const label, const WordSpec *const spec, const uint64_t want_leaves)
+static int grade_template(const char *const label, const WordSpec *const spec, const embed_u64 want_leaves)
 {
-    uint16_t index[MNEMONIC_WORDS];
+    embed_u16 index[MNEMONIC_WORDS];
     Counters recursive = {0u, 0u};
     Counters flat = {0u, 0u};
     recurse(0u, index, spec, &recursive);
@@ -277,20 +276,38 @@ static int grade_template(const char *const label, const WordSpec *const spec, c
     const int routes_agree = (recursive.survivors == flat.survivors) && (recursive.leaves == flat.leaves);
     const int good = leaves_ok && routes_agree;
 
-    (void)printf("  %-30s leaves %10llu  survivors %8llu (both routes)  %s\n", label,
-                 (unsigned long long)recursive.leaves, (unsigned long long)recursive.survivors,
-                 good ? "ok" : "** DISAGREES **");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, label, 30u);
+        mmgr_line_put(output_line, " leaves ");
+        mmgr_line_decimal_columns(output_line, (unsigned long long)recursive.leaves, 10u);
+        mmgr_line_put(output_line, "  survivors ");
+        mmgr_line_decimal_columns(output_line, (unsigned long long)recursive.survivors, 8u);
+        mmgr_line_put(output_line, " (both routes)  ");
+        mmgr_line_put(output_line, good ? "ok" : "** DISAGREES **");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     return good;
 }
 
-int main(void)
+int program_main(int count, char **arguments)
 {
-    (void)printf("\n  RECURSIVE SUBTRACTION over a BIP-39 template. Graded against the closed form.\n\n");
+    (void)count;
+    (void)arguments;
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "\n  RECURSIVE SUBTRACTION over a BIP-39 template. Graded against the closed form.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     // The all-zero-entropy mnemonic: eleven "abandon" (index 0) and "about" (index 3). It is the
     // standard valid twelve-word mnemonic, any recursion that reproduces the record must count it
     // as a survivor of itself.
-    uint16_t known[MNEMONIC_WORDS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 3u};
+    embed_u16 known[MNEMONIC_WORDS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 3u};
 
     int good = 1;
     WordSpec spec[MNEMONIC_WORDS];
@@ -333,8 +350,8 @@ int main(void)
     // Restricted words: one word is one of eight, and another is one of four. The tree branches
     // 8*4 = 32. It subtracts every other word at those two nodes before it descends.
     {
-        static const uint16_t eight[8] = {11u, 97u, 500u, 501u, 1023u, 1500u, 1900u, 2047u};
-        static const uint16_t four[4] = {7u, 42u, 999u, 1600u};
+        static const embed_u16 eight[8] = {11u, 97u, 500u, 501u, 1023u, 1500u, 1900u, 2047u};
+        static const embed_u16 four[4] = {7u, 42u, 999u, 1600u};
         template_from(spec, known);
         spec[2].candidate = eight;
         spec[2].count = 8u;
@@ -349,12 +366,21 @@ int main(void)
         template_from(spec, known);
         spec[11].candidate = NULL;
         spec[11].count = WORDLIST_SIZE;
-        uint16_t index[MNEMONIC_WORDS];
+        embed_u16 index[MNEMONIC_WORDS];
         Counters counters = {0u, 0u};
         recurse(0u, index, spec, &counters);
         const int exact = (counters.survivors == 128u) ? 1 : 0;
-        (void)printf("  %-30s survivors %8llu  (exactly 128, its 4 bits are the checksum)  %s\n",
-                     "last word open, exact", (unsigned long long)counters.survivors, exact ? "ok" : "** DISAGREES **");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, "last word open, exact", 30u);
+            mmgr_line_put(output_line, " survivors ");
+            mmgr_line_decimal_columns(output_line, (unsigned long long)counters.survivors, 8u);
+            mmgr_line_put(output_line, "  (exactly 128, its 4 bits are the checksum)  ");
+            mmgr_line_put(output_line, exact ? "ok" : "** DISAGREES **");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         good = exact && good;
     }
 
@@ -363,45 +389,59 @@ int main(void)
     // nibbles. Thus the survivor counts over all sixteen possible stored nibbles must sum to 2048
     // exactly. No number here is a choice. The clean partition of the entropy forces the identity.
     {
-        uint16_t index[MNEMONIC_WORDS];
-        for (uint32_t at = 0u; at < MNEMONIC_WORDS; ++at)
+        embed_u16 index[MNEMONIC_WORDS];
+        for (embed_u32 at = 0u; at < MNEMONIC_WORDS; ++at)
         {
             index[at] = known[at];
         }
-        uint32_t per_nibble[16];
-        for (uint32_t nibble = 0u; nibble < 16u; ++nibble)
+        embed_u32 per_nibble[16];
+        for (embed_u32 nibble = 0u; nibble < 16u; ++nibble)
         {
             per_nibble[nibble] = 0u;
         }
-        for (uint16_t middle = 0u; middle < WORDLIST_SIZE; ++middle)
+        for (embed_u16 middle = 0u; middle < WORDLIST_SIZE; ++middle)
         {
             index[5] = middle;
-            uint8_t entropy[16];
+            embed_u8 entropy[16];
             (void)pack_entropy(index, entropy);
-            uint8_t digest[32];
+            embed_u8 digest[32];
             sha256_hash(entropy, 16u, digest);
             ++per_nibble[digest[0] >> 4u];
         }
-        uint32_t total = 0u;
-        for (uint32_t nibble = 0u; nibble < 16u; ++nibble)
+        embed_u32 total = 0u;
+        for (embed_u32 nibble = 0u; nibble < 16u; ++nibble)
         {
             total += per_nibble[nibble];
         }
         const int exact = (total == WORDLIST_SIZE) ? 1 : 0;
-        (void)printf("  %-30s survivors over 16 nibbles sum to %u  (want 2048)  %s\n", "sum rule", total,
-                     exact ? "ok" : "** DISAGREES **");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, "sum rule", 30u);
+            mmgr_line_put(output_line, " survivors over 16 nibbles sum to ");
+            mmgr_line_decimal(output_line, total, 1u);
+            mmgr_line_put(output_line, "  (want 2048)  ");
+            mmgr_line_put(output_line, exact ? "ok" : "** DISAGREES **");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         good = exact && good;
     }
 
-    (void)printf("\n  DERIVE vs BRUTE at the last position. Same set, a sixteenth of the SHA-256.\n\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  DERIVE vs BRUTE at the last position. Same set, a sixteenth of the SHA-256.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     {
         // Brute: collect the 128 valid last words. Try all 2048.
-        uint16_t brute[WORDLIST_SIZE];
-        uint32_t brute_count = 0u;
-        for (uint16_t last = 0u; last < WORDLIST_SIZE; ++last)
+        embed_u16 brute[WORDLIST_SIZE];
+        embed_u32 brute_count = 0u;
+        for (embed_u16 last = 0u; last < WORDLIST_SIZE; ++last)
         {
-            uint16_t candidate[MNEMONIC_WORDS];
-            for (uint32_t at = 0u; at < 11u; ++at)
+            embed_u16 candidate[MNEMONIC_WORDS];
+            for (embed_u32 at = 0u; at < 11u; ++at)
             {
                 candidate[at] = known[at];
             }
@@ -413,16 +453,16 @@ int main(void)
             }
         }
 
-        uint16_t derived[128];
-        const uint32_t derived_count = derive_last_word(known, derived);
+        embed_u16 derived[128];
+        const embed_u32 derived_count = derive_last_word(known, derived);
 
         // The derived set must equal the brute set, as sets. Sort-free: each derived word must be
         // among the brute survivors, and the counts must match.
         int identical = (derived_count == brute_count) ? 1 : 0;
-        for (uint32_t at = 0u; identical && (at < derived_count); ++at)
+        for (embed_u32 at = 0u; identical && (at < derived_count); ++at)
         {
             int seen = 0;
-            for (uint32_t other = 0u; other < brute_count; ++other)
+            for (embed_u32 other = 0u; other < brute_count; ++other)
             {
                 if (brute[other] == derived[at])
                 {
@@ -432,29 +472,55 @@ int main(void)
             }
             identical = seen;
         }
-        (void)printf("  brute found %u, derive found %u, sets %s\n", brute_count, derived_count,
-                     identical ? "identical" : "** DIFFER **");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  brute found ");
+            mmgr_line_decimal(output_line, brute_count, 1u);
+            mmgr_line_put(output_line, ", derive found ");
+            mmgr_line_decimal(output_line, derived_count, 1u);
+            mmgr_line_put(output_line, ", sets ");
+            mmgr_line_put(output_line, identical ? "identical" : "** DIFFER **");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         // "about" (index 3) must be among them: it is the known valid last word for this prefix.
         int has_about = 0;
-        for (uint32_t at = 0u; at < derived_count; ++at)
+        for (embed_u32 at = 0u; at < derived_count; ++at)
         {
             if (derived[at] == 3u)
             {
                 has_about = 1;
             }
         }
-        (void)printf("  the known-valid last word \"about\" is %s the derived set\n",
-                     has_about ? "in" : "** NOT IN **");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  the known-valid last word \"about\" is ");
+            mmgr_line_put(output_line, has_about ? "in" : "** NOT IN **");
+            mmgr_line_put(output_line, " the derived set");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         good = identical && has_about && good;
     }
 
     if (!good)
     {
-        (void)printf("\n  REFUSED. The recursion visited a tree that is not the one the counts say.\n\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line,
+                          "\n  REFUSED. The recursion visited a tree that is not the one the counts say.\n");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         return 1;
     }
 
-    (void)printf("\n  RATE of the recursion, one thread. Enumeration and checksum only.\n\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  RATE of the recursion, one thread. Enumeration and checksum only.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     {
         template_from(spec, known);
         spec[3].candidate = NULL;
@@ -462,27 +528,67 @@ int main(void)
         spec[8].candidate = NULL;
         spec[8].count = WORDLIST_SIZE;
 
-        uint16_t index[MNEMONIC_WORDS];
-        const clock_t began = clock();
+        embed_u16 index[MNEMONIC_WORDS];
+        const unsigned long long began = platform_clock_ns();
         Counters counters = {0u, 0u};
         recurse(0u, index, spec, &counters);
-        const clock_t ended = clock();
+        const unsigned long long ended = platform_clock_ns();
 
-        const double seconds = (double)(ended - began) / (double)CLOCKS_PER_SEC;
+        const double seconds = (double)(ended - began) / 1.0e9;
         const double rate = (seconds > 0.0) ? ((double)counters.leaves / seconds) : 0.0;
-        (void)printf("  %llu leaves in %.3f s  ->  %.0f candidates/sec through the checksum\n",
-                     (unsigned long long)counters.leaves, seconds, rate);
-        (void)printf("  of those, %llu survived to become fitness candidates\n\n",
-                     (unsigned long long)counters.survivors);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_decimal(output_line, (unsigned long long)counters.leaves, 1u);
+            mmgr_line_put(output_line, " leaves in ");
+            mmgr_line_fixed(output_line, (double)(seconds), 3u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, " s  ->  ");
+            mmgr_line_fixed(output_line, (double)(rate), 0u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, " candidates/sec through the checksum");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  of those, ");
+            mmgr_line_decimal(output_line, (unsigned long long)counters.survivors, 1u);
+            mmgr_line_put(output_line, " survived to become fitness candidates\n");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
 
         // THE HONEST COST STACK. Enumeration is cheap. The survivors cost. A match of each one against
         // a target needs a PBKDF2 derivation: about 400/sec on one thread, by bench_pbkdf2. Thus the
         // two-word case is survivors / 400 seconds of the expensive step.
-        (void)printf("  matching survivors to a target is the expensive step: at ~400 seeds/sec/thread\n");
-        (void)printf("  the %llu survivors of this two-word template cost about %.0f s per thread.\n",
-                     (unsigned long long)counters.survivors, (double)counters.survivors / 400.0);
-        (void)printf("\n  Recursion made enumeration free. It did not make the fitness test free,\n");
-        (void)printf("  and nothing can: that is the one constraint that does not factor.\n\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line,
+                          "  matching survivors to a target is the expensive step: at ~400 seeds/sec/thread");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  the ");
+            mmgr_line_decimal(output_line, (unsigned long long)counters.survivors, 1u);
+            mmgr_line_put(output_line, " survivors of this two-word template cost about ");
+            mmgr_line_fixed(output_line, (double)((double)counters.survivors / 400.0), 0u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, " s per thread.");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "\n  Recursion made enumeration free. It did not make the fitness test free,");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  and nothing can: that is the one constraint that does not factor.\n");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
     return 0;

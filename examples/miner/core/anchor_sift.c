@@ -11,6 +11,7 @@
  */
 
 #include "anchor_sift.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -38,7 +39,7 @@ static void choose_offsets(size_t *offsets, size_t wanted, size_t needle_len)
     }
 }
 
-size_t anchor_sift_naive(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+size_t anchor_sift_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     size_t found = 0u;
 
@@ -52,7 +53,7 @@ size_t anchor_sift_naive(const uint8_t *corpus, size_t corpus_len, const uint8_t
     return found;
 }
 
-size_t anchor_sift_inorder(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+size_t anchor_sift_inorder(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     size_t offsets[ANCHOR_SIFT_ANCHORS];
     size_t found = 0u;
@@ -81,10 +82,10 @@ size_t anchor_sift_inorder(const uint8_t *corpus, size_t corpus_len, const uint8
     return found;
 }
 
-size_t anchor_sift_free(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+size_t anchor_sift_free(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     size_t offsets[ANCHOR_SIFT_ANCHORS];
-    uint8_t wanted[ANCHOR_SIFT_ANCHORS];
+    embed_u8 wanted[ANCHOR_SIFT_ANCHORS];
     size_t found = 0u;
 
     choose_offsets(offsets, ANCHOR_SIFT_ANCHORS, needle_len);

@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_transfer.c: shared regions: a region passed over contains what was written, a region declared larger than it is is refused,
-// a region shared on Windows reads and cannot be written, and a region on Linux is sealed against every change
+// test_transfer.c: shared regions: a region passed over contains what was written, a region declared larger than it is
+// is refused, a region shared on Windows reads and cannot be written, and a region on Linux is sealed against every
+// change
 #if !defined(_WIN32)
 #define _POSIX_C_SOURCE 200809L
 #endif
+#include "embed_types.h"
 #include "ui/cli/src/comms/transfer.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -36,10 +38,13 @@ static void pattern_written(unsigned long long length)
 static int region_opened(unsigned long long length)
 {
 #if defined(_WIN32)
-    return EMBED_CALL(cli_region_alloc, CliTransferRegionCfg, .region = &s_opened, .process = cli_process_own(), .handle = s_region.section, .length = length, .err_msg = &s_err_msg);
+    return EMBED_CALL(cli_region_alloc, CliTransferRegionCfg, .region = &s_opened, .process = cli_process_own(),
+                      .handle = s_region.section, .length = length, .err_msg = &s_err_msg);
 #else
     // the region's descriptor is stored in its section, an int's worth
-    return EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = &s_opened, .handle = (unsigned long long)dup((int)s_region.section), .length = length, .err_msg = &s_err_msg);
+    return EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = &s_opened,
+                      .handle = (unsigned long long)dup((int)s_region.section), .length = length,
+                      .err_msg = &s_err_msg);
 #endif
 }
 
@@ -50,7 +55,8 @@ void setUp(void)
     memor.set(&(MemoriaCfg){.dst = &s_opened, .val = 0, .bytes = sizeof(s_opened)});
     s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
     pattern_written(REGION_BYTES);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_transfer_region_bytes.region_with, CliTransferRegionBytesCfg, .region = &s_region, .bytes = s_bytes, .size = REGION_BYTES, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_transfer_region_bytes.region_with, CliTransferRegionBytesCfg, .region = &s_region,
+                                .bytes = s_bytes, .size = REGION_BYTES, .err_msg = &s_err_msg));
 }
 
 void tearDown(void)
@@ -89,9 +95,10 @@ void test_windows_a_shared_region_cannot_be_mapped_for_writing(void)
 {
 #if defined(_WIN32)
     unsigned long long shared = 0ull;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_region_free, CliTransferCfg, .region_read = &s_region, .process = cli_process_own(), .theirs = &shared, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_region_free, CliTransferCfg, .region_read = &s_region, .process = cli_process_own(),
+                                .theirs = &shared, .err_msg = &s_err_msg));
     // the handle was made in this process, and a view the system refuses is NULL
-    void *const written = MapViewOfFile((HANDLE)(uintptr_t)shared, FILE_MAP_WRITE, 0, 0, 100);
+    void *const written = MapViewOfFile((HANDLE)(embed_word)shared, FILE_MAP_WRITE, 0, 0, 100);
     if (written != NULL)
     {
         (void)UnmapViewOfFile(written);
@@ -106,8 +113,10 @@ void test_windows_a_shared_region_reads_what_it_contains(void)
 {
 #if defined(_WIN32)
     unsigned long long shared = 0ull;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_region_free, CliTransferCfg, .region_read = &s_region, .process = cli_process_own(), .theirs = &shared, .err_msg = &s_err_msg));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = &s_opened, .handle = shared, .length = REGION_BYTES, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_region_free, CliTransferCfg, .region_read = &s_region, .process = cli_process_own(),
+                                .theirs = &shared, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = &s_opened,
+                                .handle = shared, .length = REGION_BYTES, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_MEMORY(s_bytes, s_opened.view, REGION_BYTES);
 #else
     TEST_IGNORE_MESSAGE("a Windows section");

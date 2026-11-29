@@ -23,6 +23,7 @@
 #include "../../platform/platform.h"
 #include "../ksg/ksg_writing.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qry_read.h"
 #include "writer/qry_writer_internal.h"
@@ -123,11 +124,11 @@ static void qry_writer_noted(unsigned long long hash)
 static int qry_writer_record_put(QryShared *shared, const unsigned char *record, unsigned long long bytes,
                                  long long file)
 {
-    const unsigned long long tail = atomic_load(&shared->tail);
-    const unsigned long long scheduled = atomic_load(&shared->scheduled);
+    const unsigned long long tail = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->tail);
+    const unsigned long long scheduled = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->scheduled);
     if ((bytes > (shared->run_bytes - tail)) || (scheduled == shared->places))
     {
-        atomic_fetch_add(&shared->unplaced, 1ULL);
+        EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &shared->unplaced, 1ULL);
         return 1;
     }
     // a record fits half a ring, whose bytes a size_t counts
@@ -135,16 +136,17 @@ static int qry_writer_record_put(QryShared *shared, const unsigned char *record,
     s_account[0] += 1ULL;
     s_account[1] += bytes;
     qry_shared_schedule(shared)[scheduled] = tail;
-    atomic_store(&shared->tail, tail + bytes);
-    atomic_store(&shared->scheduled, scheduled + 1ULL);
+    EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &shared->tail, tail + bytes);
+    EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &shared->scheduled, scheduled + 1ULL);
     QryRecord head;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = record, .bytes = sizeof(head));
     // the line that the first panic opens, and the first panic after a decision shut it
-    const unsigned long long panicked = atomic_load(&shared->panicked);
+    const unsigned long long panicked = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->panicked);
     s_account[4] += (head.priority == QRY_PANIC) ? 1ULL : 0ULL;
-    if ((head.priority == QRY_PANIC) && ((panicked == 0ULL) || (panicked == atomic_load(&shared->closed))))
+    if ((head.priority == QRY_PANIC) &&
+        ((panicked == 0ULL) || (panicked == EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->closed))))
     {
-        atomic_store(&shared->panicked, scheduled + 1ULL);
+        EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &shared->panicked, scheduled + 1ULL);
     }
     // a panic or a critical record is on the disk before its member's ring moves past it, and so is its stream
     const int put = qry_writer_file_put(file, record, bytes);
@@ -159,8 +161,8 @@ static int qry_writer_record_put(QryShared *shared, const unsigned char *record,
 // contains none
 static const unsigned char *qry_writer_ring_head(QryRing *ring, QryRecord *head)
 {
-    const unsigned long long tail = atomic_load(&ring->tail);
-    unsigned long long at = atomic_load(&ring->head);
+    const unsigned long long tail = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->tail);
+    unsigned long long at = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->head);
     if (at >= tail)
     {
         return NULL;
@@ -171,7 +173,7 @@ static const unsigned char *qry_writer_ring_head(QryRing *ring, QryRecord *head)
     if (time == QRY_WRITER_WRAP)
     {
         at += QRY_WRITER_RING_BYTES - place;
-        atomic_store(&ring->head, at);
+        EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &ring->head, at);
         place = 0ULL;
         if (at >= tail)
         {
@@ -193,11 +195,12 @@ static void qry_writer_rings_reclaimed(QryShared *shared)
     for (unsigned long long place = 0ULL; place < shared->members; place += 1ULL)
     {
         QryRing *const ring = qry_shared_ring(shared, place);
-        unsigned long long owner = atomic_load(&ring->owner);
+        unsigned long long owner = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->owner);
         const int ended = (owner != 0ULL) && qry_writer_process_ended(owner);
-        if (ended && (atomic_load(&ring->head) == atomic_load(&ring->tail)))
+        if (ended && (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->head) ==
+                      EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->tail)))
         {
-            atomic_compare_exchange_strong(&ring->owner, &owner, 0ULL);
+            EMBED_CALL(embed_atomic_u64_swap_if, EmbedAtomicU64SwapIfCfg, &ring->owner, (embed_u64 *)(&owner), 0ULL);
         }
     }
 }
@@ -215,7 +218,9 @@ static int qry_writer_next_taken(QryShared *shared, long long file, int *taken)
         QryRing *const ring = qry_shared_ring(shared, place);
         QryRecord head;
         const unsigned char *const record_at =
-            (atomic_load(&ring->owner) != 0ULL) ? qry_writer_ring_head(ring, &head) : NULL;
+            (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->owner) != 0ULL)
+                ? qry_writer_ring_head(ring, &head)
+                : NULL;
         if ((record_at != NULL) && ((chosen == NULL) || (head.priority < first.priority) ||
                                     ((head.priority == first.priority) && (head.time < first.time))))
         {
@@ -229,13 +234,14 @@ static int qry_writer_next_taken(QryShared *shared, long long file, int *taken)
     {
         return 1;
     }
-    const unsigned long long head = atomic_load(&chosen->head);
+    const unsigned long long head = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &chosen->head);
     const unsigned long long bytes = QRY_RECORD_BYTES(first.name_length, first.blob_length);
     if ((first.name_length > QRY_NAME_MAX_LEN) || (bytes > (QRY_WRITER_RING_BYTES / 2ULL)))
     {
         // a head that contains no record's length: the ring is past reading, and what it contains goes nowhere
-        atomic_fetch_add(&shared->corrupt, 1ULL);
-        atomic_store(&chosen->head, atomic_load(&chosen->tail));
+        EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &shared->corrupt, 1ULL);
+        EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &chosen->head,
+                   EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &chosen->tail));
         return 1;
     }
     unsigned long long crc = 0ULL;
@@ -247,9 +253,9 @@ static int qry_writer_next_taken(QryShared *shared, long long file, int *taken)
     }
     else
     {
-        atomic_fetch_add(&shared->corrupt, 1ULL);
+        EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &shared->corrupt, 1ULL);
     }
-    atomic_store(&chosen->head, head + bytes);
+    EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &chosen->head, head + bytes);
     return whole;
 }
 
@@ -263,7 +269,8 @@ static int qry_writer_files_placed(QryShared *shared)
     _Static_assert(sizeof(s_placed) <= KSG_PATH_MAX_LEN, "a placed file's path fits a sealed writer's");
     const size_t top = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shared->top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     int whole = 1;
-    for (unsigned long long at = atomic_load(&shared->scheduled); (top != 0u) && (at != 0ULL); at -= 1ULL)
+    for (unsigned long long at = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->scheduled);
+         (top != 0u) && (at != 0ULL); at -= 1ULL)
     {
         const QryRecord *const record =
             (const QryRecord *)(qry_shared_records(shared) + qry_shared_schedule(shared)[at - 1ULL]);
@@ -376,7 +383,7 @@ int program_main(int count, char **words)
     shared->schedule_at = shared->rings_at + (members * sizeof(QryRing));
     shared->records_at = shared->schedule_at + ((places * 8ULL + 63ULL) & ~63ULL);
     // the whole last, which a member reads to know that the run is in place
-    atomic_store(&shared->whole, region_bytes);
+    EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &shared->whole, region_bytes);
     qry_writer_raised();
     s_qry = words[1];
     const unsigned long long started = qry_member_clock();
@@ -387,7 +394,7 @@ int program_main(int count, char **words)
     // once the run stops, the writer takes each record in the rings before it ends
     while (!stopping || taken)
     {
-        stopping = stopping || (atomic_load(&shared->stop) != 0u);
+        stopping = stopping || (EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &shared->stop) != 0u);
         whole &= qry_writer_next_taken(shared, file, &taken);
         if (!taken && !stopping)
         {
@@ -404,8 +411,8 @@ int program_main(int count, char **words)
     static unsigned char s_record[QRY_RECORD_BYTES(sizeof(QRY_WRITER_ACCOUNT) - 1u, sizeof(s_account))];
     const unsigned long long now = qry_member_clock();
     const QryRecord head = {now, sizeof(s_account), sizeof(QRY_WRITER_ACCOUNT) - 1u, QRY_ORDINARY};
-    s_account[2] = atomic_load(&shared->corrupt);
-    s_account[3] = atomic_load(&shared->unplaced);
+    s_account[2] = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->corrupt);
+    s_account[3] = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->unplaced);
     s_account[5] = now - started;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record, .src = &head, .bytes = sizeof(head));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + sizeof(head), .src = QRY_WRITER_ACCOUNT,
@@ -418,7 +425,7 @@ int program_main(int count, char **words)
     whole &= qry_writer_file_closed(file);
     whole &= qry_writer_files_placed(shared);
     // the run written whole: a member reading the stop sees the writer ended
-    atomic_store(&shared->stop, 2u);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &shared->stop, 2u);
     qry_writer_shared_released(shared);
     return whole ? 0 : 1;
 }

@@ -6,6 +6,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 typedef struct
@@ -210,7 +211,7 @@ EMBED_INLINE int read_deployment(const DeployReadCtx *args)
         while (whole && (at < length))
         {
             // Explicit cast reads the byte as its code point
-            whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digits[at]}) &&
+            whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digits[at]}) &&
                     (value <= (0xffffffffffffffffULL - (unsigned long long)(digits[at] - '0')) / 10u);
             value = whole ? ((value * 10u) + (unsigned long long)(digits[at] - '0')) : value;
             at += 1u;

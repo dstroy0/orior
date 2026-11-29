@@ -6,14 +6,13 @@
 // root and no other leaf; a file of no bytes is one leaf; a line longer than KSG_LINE_MAX is a leaf for each
 // KSG_LINE_MAX of it; and the trailer contains the size, KSG_LINE_MAX, the count of leaves and the root. Exit 0 where
 // every one passed
-#include "../../../../../src/cu/engine/runtime/obsignatio/obsignatio_internal.h"
-#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/file_defs/ksg/ksg.h"
+#include "../../../../../includes/platform/platform.h"
+#include "../../../../../src/cu/engine/runtime/obsignatio/obsignatio_internal.h"
 #include "verba_scribo/verba_scribo.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 // the max leaves a check makes, and the max bytes of a text it seals
 #define KSG_CHECK_LEAVES 4096u

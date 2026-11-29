@@ -4,6 +4,7 @@
 // whole pixels: each cell of a screen is at its column times the code face's cell, rounded once, and its row times
 // the row's height
 #include "terminal.h"
+#include "embed_types.h"
 
 #include "../../../includes/glass/glass.h"
 
@@ -512,7 +513,7 @@ EMBED_INLINE unsigned int terminal_run_number(const TerminalCtx *args)
         const char character = args->text[at];
         // a digit's value is far inside what an unsigned int counts
         // Explicit cast reads the byte as its code point
-        number = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character}))
+        number = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}))
                      ? ((number * 10u) + (unsigned int)(character - '0'))
                      : number;
     }
@@ -588,8 +589,8 @@ EMBED_INLINE int terminal_token_read(const TerminalCtx *args)
     // Explicit cast reads the byte as its code point
     const int digits =
         (part_length != 0ULL) && (part_length < 3ULL) &&
-        ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)part[0]}) &&
-        ((part_length == 1ULL) || (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)part[1]})));
+        ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)part[0]}) &&
+        ((part_length == 1ULL) || (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)part[1]})));
     if (digits && (sixteen < GUI_TERMINAL_COLORS))
     {
         *color = CLI_TERMINAL_COLOR_INDEXED | sixteen;

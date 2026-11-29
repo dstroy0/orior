@@ -4,22 +4,23 @@
 // thread's next step, worst first with each message's first line; a file's next report replaces it at the end; a report
 // with none takes the file out; a press closes a file's rows; and threads publishing while a reader steps and reads
 // every row leave the table with each file's last report
+#include "embed_atomic.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/servers/servers.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static _Atomic unsigned int s_woken;
+static embed_atomic_u32 s_woken;
 
 static void woken_counted(void)
 {
-    atomic_fetch_add(&s_woken, 1u);
+    EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_woken, 1u);
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    atomic_store(&s_woken, 0u);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_woken, 0u);
     cli_servers_problems_begin(woken_counted);
 }
 
@@ -82,7 +83,7 @@ static void reported(const char *path, unsigned int count, const char *message)
 void test_a_report_shows_at_the_next_step_worst_first_with_each_message_cut_to_its_first_line(void)
 {
     reported("src/one.c", 3u, "first line\nsecond line");
-    TEST_ASSERT_TRUE(atomic_load(&s_woken) != 0u);
+    TEST_ASSERT_TRUE(EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_woken) != 0u);
     TEST_ASSERT_EQUAL_UINT(0u, cli_servers_problems_counts().files);
     TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_step());
     const CliProblemsCounts counts = cli_servers_problems_counts();
@@ -151,7 +152,7 @@ void test_a_press_on_a_files_row_closes_its_rows_and_one_on_a_diagnostic_names_i
 #define TEST_WRITERS 4u
 #define TEST_REPORTS 1500u
 
-static _Atomic unsigned int s_writers_done;
+static embed_atomic_u32 s_writers_done;
 
 // a writer's reports for a path of its own, each with one more diagnostic than the last, up to TEST_REPORTS, the count
 // starting again from 1 past 8
@@ -162,14 +163,14 @@ static void writer_run(void *context)
     {
         reported(path, ((report - 1u) % 8u) + 1u, "found\nmore");
     }
-    atomic_fetch_add(&s_writers_done, 1u);
+    EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_writers_done, 1u);
 }
 
 void test_threads_publishing_while_a_reader_steps_and_reads_every_row_leave_each_files_last_report(void)
 {
     static const char *const s_paths[TEST_WRITERS] = {"src/a.c", "src/b.c", "src/c.c", "src/d.c"};
     static CliThread s_threads[TEST_WRITERS];
-    atomic_store(&s_writers_done, 0u);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_writers_done, 0u);
     for (unsigned int writer = 0u; writer < TEST_WRITERS; writer += 1u)
     {
         s_threads[writer] = (CliThread){writer_run, (void *)s_paths[writer], PLATFORM_PRIORITY_WORK};
@@ -177,7 +178,8 @@ void test_threads_publishing_while_a_reader_steps_and_reads_every_row_leave_each
     }
     unsigned long long rows_read = 0ULL;
     const unsigned long long until = cli_clock_milliseconds() + 60000ULL;
-    while ((atomic_load(&s_writers_done) < TEST_WRITERS) && (cli_clock_milliseconds() < until))
+    while ((EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_writers_done) < TEST_WRITERS) &&
+           (cli_clock_milliseconds() < until))
     {
         (void)cli_servers_problems_step();
         CliProblemRow row;
@@ -190,7 +192,7 @@ void test_threads_publishing_while_a_reader_steps_and_reads_every_row_leave_each
             rows_read += 1ULL;
         }
     }
-    TEST_ASSERT_EQUAL_UINT(TEST_WRITERS, atomic_load(&s_writers_done));
+    TEST_ASSERT_EQUAL_UINT(TEST_WRITERS, EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_writers_done));
     TEST_ASSERT_TRUE(rows_read != 0ULL);
     (void)cli_servers_problems_step();
     const CliProblemsCounts counts = cli_servers_problems_counts();

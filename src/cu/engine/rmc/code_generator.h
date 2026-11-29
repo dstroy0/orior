@@ -15,7 +15,7 @@
 #include "codegen_core.h"
 #include "target.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // a budget or a port count that contains anything
 #define SCHEDULE_UNBOUNDED 0xFFFFFFFFu

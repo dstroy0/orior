@@ -8,6 +8,7 @@
 #include "../plugins/plugins.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "notebook_cells_internal.h"
 #include "notebook_internal.h"
 
@@ -88,7 +89,7 @@ EMBED_INLINE unsigned int number_of(const NotebookCellsCtx *args)
     {
         const char digit = args->json_read->text[number->text + at];
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digit})))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digit})))
         {
             break;
         }

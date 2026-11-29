@@ -10,6 +10,7 @@
 #ifndef ZETA_MACHINE_H
 #define ZETA_MACHINE_H
 
+#include "embed_types.h"
 #include "zeta_exact.h"
 
 /** @brief The scale of the device, 2^62. */
@@ -61,7 +62,7 @@ extern const char *const TURING_SUM_NAMES[SUM_COUNT];
 typedef struct
 {
     OriorExactInteger pi;         /**< Pi at 2^126. */
-    int64_t curve_count;          /**< The curves C_0 to C_K, K + 1. */
+    embed_i64 curve_count;        /**< The curves C_0 to C_K, K + 1. */
     OriorExactInteger *gamma;     /**< The Taylor coefficients of each curve, in rows [OWNS]. */
     ZetaRational *sizes;          /**< The size of each curve on [-1, 1] [OWNS]. */
     ZetaRational *slopes;         /**< The slope of each curve on [-1, 1] [OWNS]. */
@@ -86,26 +87,26 @@ void turing_constants(TuringConstants *constants);
 /** @brief What the device returns for cell nu at 2^p points, with its values of x^2 2^p lifted to 4^-22. */
 typedef struct
 {
-    int64_t nu;                        /**< The cell. */
-    int64_t p;                         /**< The bits of the lattice. */
-    int64_t lift;                      /**< 2^(44 - p). */
-    int64_t points;                    /**< How many points. */
-    int64_t first;                     /**< F, the first certified point. */
-    int64_t last;                      /**< The last certified point. */
+    embed_i64 nu;                      /**< The cell. */
+    embed_i64 p;                       /**< The bits of the lattice. */
+    embed_i64 lift;                    /**< 2^(44 - p). */
+    embed_i64 points;                  /**< How many points. */
+    embed_i64 first;                   /**< F, the first certified point. */
+    embed_i64 last;                    /**< The last certified point. */
     OriorExactInteger at[3][8];        /**< The records at first, last and origin. */
     size_t at_count[3];                /**< How many values each record holds. */
     OriorExactInteger control[2];      /**< The Z of the device at two points. */
     OriorExactInteger sums[SUM_COUNT]; /**< The sums. */
-    int64_t failed;                    /**< How many host checks failed. */
-    int64_t steps[16];                 /**< The steps of each program. */
+    embed_i64 failed;                  /**< How many host checks failed. */
+    embed_i64 steps[16];               /**< The steps of each program. */
     size_t step_count;                 /**< How many. */
     int has_apart;                     /**< Whether the cell holds the gap of the two methods. */
     OriorExactInteger apart;           /**< That gap. */
-    int64_t apart_at;                  /**< Its point. */
+    embed_i64 apart_at;                /**< Its point. */
     OriorExactInteger margins[3];      /**< The clean, flagged and single counts, where present. */
     int has_margins[3];                /**< Which are present. */
     char path[256];                    /**< The output of the device. */
-    int64_t refined[6];                /**< The spans flagged, points listed, zeros found, spans open, single, zeros. */
+    embed_i64 refined[6];              /**< The spans flagged, points listed, zeros found, spans open, single, zeros. */
 } TuringCell;
 
 /** @brief The records of the first, the last and the origin point. */
@@ -130,7 +131,7 @@ void turing_parse_hex(const char *text, OriorExactInteger *result);
  * @param[in] nu The cell.
  * @return       2 x^2 ln x - x^2 at its ends.
  */
-double turing_rises(int64_t nu);
+double turing_rises(embed_i64 nu);
 
 /**
  * @brief The p of cell nu: the least with 2^p at least the rate times the rise of theta / pi across it.
@@ -139,7 +140,7 @@ double turing_rises(int64_t nu);
  * @param[in] rate The points a zero.
  * @return         The bits.
  */
-int64_t turing_lattice(int64_t nu, int64_t rate);
+embed_i64 turing_lattice(embed_i64 nu, embed_i64 rate);
 
 /**
  * @brief The bound on Z and on theta / pi over cell nu at 2^p points, in whole units of 2^-62.
@@ -153,7 +154,7 @@ int64_t turing_lattice(int64_t nu, int64_t rate);
  * @note It is the bound of the arithmetic of the pairs, or that of the multiple evaluation where that gives the
  *       verdict.
  */
-void turing_bounds(int64_t nu, const TuringConstants *constants, int64_t p, int method, OriorExactInteger *bound,
+void turing_bounds(embed_i64 nu, const TuringConstants *constants, embed_i64 p, int method, OriorExactInteger *bound,
                    OriorExactInteger *theta_bound);
 
 /**
@@ -165,7 +166,7 @@ void turing_bounds(int64_t nu, const TuringConstants *constants, int64_t p, int 
  * @param[out] bound       The bound on Z [BORROWS].
  * @param[out] theta_bound The bound on theta / pi [BORROWS].
  */
-void turing_em_bounds(int64_t nu, int64_t heads, int64_t terms, OriorExactInteger *bound,
+void turing_em_bounds(embed_i64 nu, embed_i64 heads, embed_i64 terms, OriorExactInteger *bound,
                       OriorExactInteger *theta_bound);
 
 /**
@@ -174,7 +175,7 @@ void turing_em_bounds(int64_t nu, int64_t heads, int64_t terms, OriorExactIntege
  * @param[in] level The level.
  * @return          M.
  */
-int64_t turing_em_terms(int64_t level);
+embed_i64 turing_em_terms(embed_i64 level);
 
 /**
  * @brief N for cell nu at M terms: the least with |s + j| / (2 pi N) <= 1/2 for every j < 2M over the cell.
@@ -183,7 +184,7 @@ int64_t turing_em_terms(int64_t level);
  * @param[in] terms M.
  * @return          N.
  */
-int64_t turing_em_heads(int64_t nu, int64_t terms);
+embed_i64 turing_em_heads(embed_i64 nu, embed_i64 terms);
 
 /**
  * @brief Cell nu at 2^p points from the device, by the method, or by Euler-Maclaurin at a level of the search.
@@ -198,8 +199,8 @@ int64_t turing_em_heads(int64_t nu, int64_t terms);
  * @param[out] cell      The cell [BORROWS].
  * @param[out] bound     The bound on Z [BORROWS].
  */
-void turing_run_cell(const char *binary, const TuringConstants *constants, int64_t nu, int64_t p, int method,
-                     int64_t level, int listing, TuringCell *cell, OriorExactInteger *bound);
+void turing_run_cell(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 p, int method,
+                     embed_i64 level, int listing, TuringCell *cell, OriorExactInteger *bound);
 
 /** @brief The certified sign at a listed point, its S, and the flag or the bracket of theta / pi. */
 typedef struct
@@ -223,8 +224,8 @@ typedef struct
  * @return               How many host checks failed.
  * @note The code pads the list with its last point to a whole number of pieces. A repeated point changes no sign.
  */
-int64_t turing_run_points(const char *binary, const TuringConstants *constants, int64_t nu, int64_t p,
-                          const int64_t *js, size_t count, int bracketed, TuringPoint *points);
+embed_i64 turing_run_points(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 p,
+                            const embed_i64 *js, size_t count, int bracketed, TuringPoint *points);
 
 /**
  * @brief x^2 at a record of the cell, at 4^-22.
@@ -260,7 +261,7 @@ void turing_above(const TuringCell *cell, const TuringCell *ahead, ZetaRational 
  * @param[in] ahead The cell after [BORROWS].
  * @return          The count.
  */
-int64_t turing_between(const TuringCell *cell, const TuringCell *ahead);
+embed_i64 turing_between(const TuringCell *cell, const TuringCell *ahead);
 
 /**
  * @brief t = 2 pi x^2 / 4^22, as a double.
@@ -280,7 +281,7 @@ double turing_t_of(const OriorExactInteger *x2);
  * @param[in]  method    TURING_TRANSFORM or TURING_PAIRS.
  * @param[out] values    The margin, h / 3, the steepness and e_D [BORROWS].
  */
-void turing_margin(int64_t nu, int64_t p, const TuringConstants *constants, const OriorExactInteger *bound, int method,
-                   OriorExactInteger values[4]);
+void turing_margin(embed_i64 nu, embed_i64 p, const TuringConstants *constants, const OriorExactInteger *bound,
+                   int method, OriorExactInteger values[4]);
 
 #endif

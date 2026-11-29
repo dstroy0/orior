@@ -14,9 +14,6 @@
 #include "../../vendor_writer_run.h"
 #include "frame_forms.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 // the max forms that the writer of the vendor passes back, and the longest line read. Then the max parameters that a
 // ruleset names a form with, and the longest parameter name
 #define KRS_FORMS 16384u

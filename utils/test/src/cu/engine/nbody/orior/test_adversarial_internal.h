@@ -75,9 +75,7 @@
  */
 
 #include "../../../../../../../src/cu/engine/nbody/orior/orior.h"
-
-#include <stdio.h>
-#include <stdlib.h>
+#include "embed_types.h"
 
 /** @brief Corpus bytes every generated field carries. */
 #define ADVERSARIAL_CORPUS 4096u
@@ -103,10 +101,10 @@
 /** @brief Longest needle a projected case draws. */
 #define ADVERSARIAL_PROJECTED_NEEDLE 8u
 
-uint32_t adversarial_next(uint64_t *const state);
+embed_u32 adversarial_next(embed_u64 *const state);
 
-void adversarial_fill_field(uint8_t *const corpus, const size_t corpus_len, const uint32_t alphabet,
-                            uint64_t *const state);
+void adversarial_fill_field(embed_u8 *const corpus, const size_t corpus_len, const embed_u32 alphabet,
+                            embed_u64 *const state);
 
 int adversarial_case_differential_net(void);
 
@@ -135,29 +133,29 @@ int adversarial_case_trichotomy(void);
 /** @brief A corpus and a needle of 32 bit symbols, addressed through one joint index space. */
 typedef struct
 {
-    const uint32_t *corpus; /**< Corpus symbols [BORROWS]. */
-    size_t corpus_length;   /**< How many. Joint positions below this are corpus positions. */
-    const uint32_t *needle; /**< Needle symbols, at joint positions from corpus_length on [BORROWS]. */
+    const embed_u32 *corpus; /**< Corpus symbols [BORROWS]. */
+    size_t corpus_length;    /**< How many. Joint positions below this are corpus positions. */
+    const embed_u32 *needle; /**< Needle symbols, at joint positions from corpus_length on [BORROWS]. */
 } AdversarialJointSymbols;
 
 /** @brief The three class arrays a projection writes, sized for the widest joint field used here. */
 typedef struct
 {
-    uint32_t *class_of_position;     /**< Which class each position fell in [BORROWS]. */
-    uint32_t *members_in_class;      /**< How many positions each class contains [BORROWS]. */
-    uint32_t *rarity_place_of_class; /**< Where each class sits in the rarity order [BORROWS]. */
-    size_t classes_length;           /**< Entries each of the three contains. */
+    embed_u32 *class_of_position;     /**< Which class each position fell in [BORROWS]. */
+    embed_u32 *members_in_class;      /**< How many positions each class contains [BORROWS]. */
+    embed_u32 *rarity_place_of_class; /**< Where each class sits in the rarity order [BORROWS]. */
+    size_t classes_length;            /**< Entries each of the three contains. */
 } AdversarialClassBuffers;
 
-size_t adversarial_count_symbols(const uint32_t *corpus, size_t corpus_length, const uint32_t *needle,
+size_t adversarial_count_symbols(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
                                  size_t needle_length);
 
-int adversarial_count_apart(const uint32_t *corpus, size_t corpus_length, const uint32_t *needle, size_t needle_length,
-                            uint8_t *corpus_ranks, uint8_t *needle_ranks, const AdversarialClassBuffers *buffers,
-                            size_t *count);
+int adversarial_count_apart(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
+                            size_t needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
+                            const AdversarialClassBuffers *buffers, size_t *count);
 
-int adversarial_count_together(const uint32_t *corpus, size_t corpus_length, const uint32_t *needle,
-                               size_t needle_length, uint8_t *corpus_ranks, uint8_t *needle_ranks,
+int adversarial_count_together(const embed_u32 *corpus, size_t corpus_length, const embed_u32 *needle,
+                               size_t needle_length, embed_u8 *corpus_ranks, embed_u8 *needle_ranks,
                                const AdversarialClassBuffers *buffers, size_t *count, size_t *distinct);
 
 #endif

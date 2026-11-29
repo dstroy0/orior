@@ -6,6 +6,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
+#include "embed_types.h"
 
 // the longest pattern that a breakpoint's path matches
 #define CLI_DEBUG_FILLED (1u << 16u)
@@ -29,7 +30,7 @@ int cli_debug_sign(const CliDebugJsonNodeCtx *args)
     while (read && (at < length))
     {
         // Explicit cast reads the byte as its code point
-        read = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]});
+        read = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]});
         whole = (whole * 10ULL) + (unsigned long long)(text[at] - '0');
         at += 1ULL;
     }
@@ -68,7 +69,7 @@ int cli_debug_unsigned(const CliDebugJsonNodeValueU64sCtx *args)
     {
         const unsigned long long digit = (unsigned long long)(text[at] - '0');
         // Explicit cast reads the byte as its code point
-        read = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]}) &&
+        read = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]}) &&
                (whole <= (18446744073709551615ULL - digit) / 10ULL);
         whole = (whole * 10ULL) + digit;
         at += 1ULL;
@@ -119,7 +120,7 @@ EMBED_INLINE int arguments_ends_with(const DebugArgumentsCtx *args)
     {
         char one = args->text[length - size + at];
         // Explicit cast reads the byte as its code point
-        one = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+        one = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
         if (one != args->ending[at])
         {
             return 0;
@@ -145,17 +146,17 @@ unsigned long long cli_debug_base64(const CliDebugTextCtx *args)
         const char one = args->text[at];
         int value;
         // Explicit cast reads the byte as its code point
-        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)one}))
+        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)one}))
         {
             value = one - 'A';
         }
         // Explicit cast reads the byte as its code point
-        else if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)one}))
+        else if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)one}))
         {
             value = one - 'a' + 26;
         }
         // Explicit cast reads the byte as its code point
-        else if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)one}))
+        else if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one}))
         {
             value = one - '0' + 52;
         }
@@ -273,7 +274,7 @@ EMBED_INLINE int arguments_digits(const DebugArgumentsCtx *args)
     {
         const unsigned long long digit = (unsigned long long)(args->text[at] - '0');
         // Explicit cast reads the byte as its code point
-        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[at]}) &&
+        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[at]}) &&
                  (whole <= (18446744073709551615ULL - digit) / 10ULL);
         whole = (whole * 10ULL) + digit;
     }

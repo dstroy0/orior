@@ -54,6 +54,7 @@ static PlatformFile *platform_file_over(unsigned long long handle, int type, int
     file->ended = 0;
     file->held = 0u;
     file->taken = 0u;
+    file->through = NULL;
     // a file read holds a line of no room. A write to it goes nowhere
     file->line = (file->writing != 0)
                      ? (VerbaLinea){file->buffer, sizeof(file->buffer), 0u, platform_file_passed, file, 0u}
@@ -95,8 +96,28 @@ PlatformFile *platform_file_input(int binary)
     return (handle == 0ULL) ? NULL : platform_file_over(handle, 0, binary);
 }
 
+// the file of the output stream, one for the process, and 1 once it holds its line
+static PlatformFile s_output_file;
+static int s_output_open;
+
+PlatformFile *platform_file_output(void)
+{
+    if (s_output_open == 0)
+    {
+        s_output_file.writing = 1;
+        s_output_file.through = platform_line_out();
+        s_output_open = 1;
+    }
+    return &s_output_file;
+}
+
 int platform_file_flush(PlatformFile *file)
 {
+    if (file->through != NULL)
+    {
+        platform_line_flushed();
+        return 0;
+    }
     if ((file->writing != 0) && (file->line.at != 0u) && !mmgr_line_flush(&file->line))
     {
         file->failed = 1;
@@ -111,6 +132,11 @@ int platform_file_close(PlatformFile *file)
         return PLATFORM_FILE_END;
     }
     int answer = (file->writing != 0) ? platform_file_flush(file) : 0;
+    // the file of the output stream is the process's, and stays with its stream
+    if (file->through != NULL)
+    {
+        return answer;
+    }
     if (!platform_stream_shut(file->handle))
     {
         answer = PLATFORM_FILE_END;
@@ -121,7 +147,7 @@ int platform_file_close(PlatformFile *file)
 
 VerbaLinea *platform_file_line(PlatformFile *file)
 {
-    return &file->line;
+    return (file->through != NULL) ? file->through : &file->line;
 }
 
 size_t platform_file_write_items(const void *bytes, size_t size, size_t count, PlatformFile *file)
@@ -132,7 +158,7 @@ size_t platform_file_write_items(const void *bytes, size_t size, size_t count, P
     }
     const size_t total = size * count;
     // Explicit cast reads the source as its bytes
-    const size_t taken = mmgr_line_put_n(&file->line, (const char *)bytes, total);
+    const size_t taken = mmgr_line_put_n(platform_file_line(file), (const char *)bytes, total);
     if (taken < total)
     {
         file->failed = 1;
@@ -198,7 +224,8 @@ int platform_file_char_get(PlatformFile *file)
 unsigned long long platform_file_mark(PlatformFile *file)
 {
     // Explicit casts widen the two counts of the line to the width of the mark
-    return (unsigned long long)file->line.flushed + (unsigned long long)file->line.at;
+    const VerbaLinea *const line = platform_file_line(file);
+    return (unsigned long long)line->flushed + (unsigned long long)line->at;
 }
 
 int platform_file_written_since(PlatformFile *file, unsigned long long mark)
@@ -314,4 +341,298 @@ int platform_file_failed(const PlatformFile *file)
 int platform_file_ended(const PlatformFile *file)
 {
     return file->ended;
+}
+
+// ---- the fields of a text or of a file ----
+
+// the bytes that a field reads as whitespace, those that cellul.ws reads so
+static const char s_field_spaces[] = " \t\n\v\f\r";
+
+// the whitespace at the start of `text`, as a count of bytes
+static size_t platform_field_spaces(const char *text)
+{
+    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                      .other = s_field_spaces);
+}
+
+// The next run of the file in `fields->run`: the whitespace before it skipped, and the run up to the whitespace after
+// it, or the end. 1, or 0 where the file ends before a run or the run does not fit
+static int platform_field_run(PlatformFields *fields)
+{
+    int byte = platform_file_char_get(fields->file);
+    // Each byte of a stream comes alone, and each one is a step of the skip. Explicit casts keep each byte that the
+    // read gave, from 0 to 255, as a char for the class test
+    while ((byte != PLATFORM_FILE_END) &&
+           EMBED_CALL(cellul.ws, CatenaFinitaCfg, .src = (const char[1]){(char)byte}, .cap = 1u, .at = 0u))
+    {
+        byte = platform_file_char_get(fields->file);
+    }
+    size_t length = 0u;
+    while ((byte != PLATFORM_FILE_END) &&
+           !EMBED_CALL(cellul.ws, CatenaFinitaCfg, .src = (const char[1]){(char)byte}, .cap = 1u, .at = 0u))
+    {
+        if (length == (PLATFORM_FIELD_BYTES - 1u))
+        {
+            return 0;
+        }
+        // Explicit cast keeps the byte that the read gave, from 0 to 255
+        fields->run[length] = (char)byte;
+        length += 1u;
+        byte = platform_file_char_get(fields->file);
+    }
+    fields->run[length] = '\0';
+    return length > 0u;
+}
+
+// The text that the next field reads: the place of the text after its whitespace, or the next run of the file. NULL
+// where a file has no next run
+static const char *platform_field_next(PlatformFields *fields)
+{
+    if (fields->file != NULL)
+    {
+        return platform_field_run(fields) ? fields->run : NULL;
+    }
+    fields->at += platform_field_spaces(fields->at);
+    return fields->at;
+}
+
+// The read of a field over the bytes from `begun` to `end`. A text goes on after them. A run of a file holds no byte
+// after them. 1, or 0 where the read took no byte or left a byte of a run
+static int platform_field_taken(PlatformFields *fields, const char *begun, const char *end)
+{
+    if (end == begun)
+    {
+        return 0;
+    }
+    if (fields->file != NULL)
+    {
+        return *end == '\0';
+    }
+    fields->at = end;
+    return 1;
+}
+
+int platform_fields_text(PlatformFields *fields, const char *text)
+{
+    fields->at = text;
+    fields->file = NULL;
+    fields->run[0] = '\0';
+    return 1;
+}
+
+int platform_fields_file(PlatformFields *fields, PlatformFile *file)
+{
+    fields->at = NULL;
+    fields->file = file;
+    fields->run[0] = '\0';
+    return 1;
+}
+
+int platform_field_word(PlatformFields *fields, char *word, size_t room)
+{
+    const char *const begun = platform_field_next(fields);
+    if (begun == NULL)
+    {
+        return 0;
+    }
+    const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = begun, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                     .other = s_field_spaces);
+    if ((length == 0u) || ((word != NULL) && (length >= room)))
+    {
+        return 0;
+    }
+    if (word != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = word, .src = begun, .bytes = length);
+        word[length] = '\0';
+    }
+    return platform_field_taken(fields, begun, begun + length);
+}
+
+// The next signed number of base 10, from `low` to `high`, in `*value`. 1, or 0 where none comes or it passes them
+static int platform_field_signed(PlatformFields *fields, long long low, long long high, long long *value)
+{
+    const char *const begun = platform_field_next(fields);
+    if (begun == NULL)
+    {
+        return 0;
+    }
+    const char *end = begun;
+    // Explicit cast takes the word of MMgr, which holds 64 bits on a host, as long long
+    const long long read = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = begun, .end = &end);
+    if ((read < low) || (read > high))
+    {
+        return 0;
+    }
+    *value = read;
+    return platform_field_taken(fields, begun, end);
+}
+
+// The next unsigned number of base `base`, at max `high`, in `*value`. A sign before it is no part of it. 1, or 0
+// where none comes or it passes `high`
+static int platform_field_unsigned(PlatformFields *fields, unsigned int base, unsigned long long high,
+                                   unsigned long long *value)
+{
+    const char *const begun = platform_field_next(fields);
+    if ((begun == NULL) || (*begun == '-') || (*begun == '+'))
+    {
+        return 0;
+    }
+    const char *end = begun;
+    const unsigned long long read =
+        EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = begun, .end = &end, .base = base);
+    if (read > high)
+    {
+        return 0;
+    }
+    *value = read;
+    return platform_field_taken(fields, begun, end);
+}
+
+int platform_field_i32(PlatformFields *fields, int *value)
+{
+    long long read = 0LL;
+    const int got = platform_field_signed(fields, -2147483648LL, 2147483647LL, &read);
+    if (got && (value != NULL))
+    {
+        // Explicit cast narrows a number that the read bounds to the range of int
+        *value = (int)read;
+    }
+    return got;
+}
+
+int platform_field_u32(PlatformFields *fields, unsigned int *value)
+{
+    unsigned long long read = 0ULL;
+    const int got = platform_field_unsigned(fields, 10u, 0xFFFFFFFFULL, &read);
+    if (got && (value != NULL))
+    {
+        // Explicit cast narrows a number that the read bounds to 32 bits
+        *value = (unsigned int)read;
+    }
+    return got;
+}
+
+int platform_field_i64(PlatformFields *fields, long long *value)
+{
+    long long read = 0LL;
+    const int got = platform_field_signed(fields, -9223372036854775807LL - 1LL, 9223372036854775807LL, &read);
+    if (got && (value != NULL))
+    {
+        *value = read;
+    }
+    return got;
+}
+
+int platform_field_u64(PlatformFields *fields, unsigned long long *value)
+{
+    unsigned long long read = 0ULL;
+    const int got = platform_field_unsigned(fields, 10u, ~0ULL, &read);
+    if (got && (value != NULL))
+    {
+        *value = read;
+    }
+    return got;
+}
+
+int platform_field_hex(PlatformFields *fields, unsigned int *value, unsigned int digits_most)
+{
+    if (digits_most == 0u)
+    {
+        unsigned long long read = 0ULL;
+        const int got = platform_field_unsigned(fields, 16u, 0xFFFFFFFFULL, &read);
+        if (got && (value != NULL))
+        {
+            // Explicit cast narrows a number that the read bounds to 32 bits
+            *value = (unsigned int)read;
+        }
+        return got;
+    }
+    // at max eight digits: the digits of the field, cut at the count, go to a text of their own
+    const char *const begun = platform_field_next(fields);
+    if ((begun == NULL) || (digits_most > 8u))
+    {
+        return 0;
+    }
+    const size_t length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = begun, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                     .other = "0123456789abcdefABCDEF");
+    const size_t taken = (length < digits_most) ? length : digits_most;
+    char digits[9];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = begun, .bytes = taken);
+    digits[taken] = '\0';
+    // Explicit cast narrows at max eight digits of base 16, which 32 bits hold
+    const unsigned int read =
+        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = NULL, .base = 16u);
+    if ((taken > 0u) && (value != NULL))
+    {
+        *value = read;
+    }
+    return platform_field_taken(fields, begun, begun + taken);
+}
+
+int platform_field_double(PlatformFields *fields, double *value)
+{
+    const char *const begun = platform_field_next(fields);
+    if (begun == NULL)
+    {
+        return 0;
+    }
+    const char *end = begun;
+    const double read = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = begun, .end = &end);
+    if ((end != begun) && (value != NULL))
+    {
+        *value = read;
+    }
+    return platform_field_taken(fields, begun, end);
+}
+
+int platform_field_text(PlatformFields *fields, const char *text)
+{
+    const char *want = text;
+    if (fields->file != NULL)
+    {
+        // each word of the text is the next run of the file
+        want += platform_field_spaces(want);
+        while (*want != '\0')
+        {
+            const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = want,
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_field_spaces);
+            if (!platform_field_run(fields) ||
+                (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fields->run, .cap = PLATFORM_FIELD_BYTES) != length) ||
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = fields->run, .other = want, .bytes = length) != 0))
+            {
+                return 0;
+            }
+            want += length;
+            want += platform_field_spaces(want);
+        }
+        return 1;
+    }
+    while (*want != '\0')
+    {
+        const size_t spaces = platform_field_spaces(want);
+        if (spaces > 0u)
+        {
+            // whitespace of the text matches any whitespace, or none
+            want += spaces;
+            fields->at += platform_field_spaces(fields->at);
+            continue;
+        }
+        // the bytes of the text up to its next whitespace match the bytes that come
+        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = want,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_field_spaces);
+        if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fields->at, .cap = length) != length) ||
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = fields->at, .other = want, .bytes = length) != 0))
+        {
+            return 0;
+        }
+        want += length;
+        fields->at += length;
+    }
+    return 1;
+}
+
+int platform_fields_ended(const PlatformFields *fields)
+{
+    return (fields->file == NULL) && (*fields->at == '\0');
 }

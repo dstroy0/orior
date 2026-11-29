@@ -17,7 +17,7 @@
 
 #include "tessera_ledger.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #if defined(__CUDACC__)
 #define TESSERA_CORE __host__ __device__ static inline

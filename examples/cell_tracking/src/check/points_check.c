@@ -20,10 +20,8 @@
 //              the lowest first)
 #include "../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #define POINTS_CHECK_READINGS 65536u
 
@@ -108,26 +106,34 @@ typedef struct
 
 static int points_check_path(char *path, size_t capacity, const char *set, const char *sample, const char *suffix)
 {
-    const int written = snprintf(path, capacity, "%s/%s/%s%s", set, sample, sample, suffix);
+    VerbaLinea formed_line_1 = mmgr_line_over(path, capacity);
+    mmgr_line_put(&formed_line_1, set);
+    mmgr_line_put(&formed_line_1, "/");
+    mmgr_line_put(&formed_line_1, sample);
+    mmgr_line_put(&formed_line_1, "/");
+    mmgr_line_put(&formed_line_1, sample);
+    mmgr_line_put(&formed_line_1, suffix);
+    (void)mmgr_line_finish(&formed_line_1);
+    const int written = (int)formed_line_1.at;
     // a non-negative length is compared whole against the capacity
     return (written > 0) && ((size_t)written < capacity);
 }
 
-static int points_check_read(FILE *file, void *words, size_t bytes)
+static int points_check_read(PlatformFile *file, void *words, size_t bytes)
 {
-    return (bytes == 0u) || (fread(words, 1u, bytes, file) == bytes);
+    return (bytes == 0u) || (platform_file_read_items(words, 1u, bytes, file) == bytes);
 }
 
 // the file's place is its end: nothing past what was read
-static int points_check_ended(FILE *file)
+static int points_check_ended(PlatformFile *file)
 {
-    return (fgetc(file) == EOF) && (feof(file) != 0);
+    return (platform_file_char_get(file) == PLATFORM_FILE_END) && (platform_file_ended(file) != 0);
 }
 
 // a line of scan.set with its line feed taken off, or 0 when none reads or it does not fit
-static int points_check_line(FILE *file, char *line, size_t capacity)
+static int points_check_line(PlatformFile *file, char *line, size_t capacity)
 {
-    if (fgets(line, (int)capacity, file) == NULL)
+    if (platform_file_text_read(line, (int)capacity, file) == NULL)
     {
         return 0;
     }
@@ -157,14 +163,25 @@ static void points_check_set_free(PointsCheckSet *set)
 static int points_check_set_read(const char *root, PointsCheckSet *set)
 {
     char path[POINTS_CHECK_PATH];
-    const int written = snprintf(path, sizeof(path), "%s/scan.set", root);
-    FILE *const file = ((written > 0) && ((size_t)written < sizeof(path))) ? fopen(path, "rb") : NULL;
+    VerbaLinea formed_line_2 = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&formed_line_2, root);
+    mmgr_line_put(&formed_line_2, "/scan.set");
+    (void)mmgr_line_finish(&formed_line_2);
+    const int written = (int)formed_line_2.at;
+    PlatformFile *const file =
+        ((written > 0) && ((size_t)written < sizeof(path))) ? platform_file_open(path, "rb") : NULL;
     char line[POINTS_CHECK_LINE];
     char rest = '\0';
+    PlatformFields scanned;
     int ok = (file != NULL) && points_check_line(file, line, sizeof(line)) &&
-             (sscanf(line, "readings %llu%c", &set->readings, &rest) == 1) &&
-             points_check_line(file, line, sizeof(line)) && (sscanf(line, "bits %u%c", &set->bits, &rest) == 1) &&
-             points_check_line(file, line, sizeof(line)) && (sscanf(line, "samples %u%c", &set->count, &rest) == 1) &&
+             ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "readings ") &&
+               platform_field_u64(&scanned, &set->readings) && platform_fields_ended(&scanned))) &&
+             points_check_line(file, line, sizeof(line)) &&
+             ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "bits ") &&
+               platform_field_u32(&scanned, &set->bits) && platform_fields_ended(&scanned))) &&
+             points_check_line(file, line, sizeof(line)) &&
+             ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "samples ") &&
+               platform_field_u32(&scanned, &set->count) && platform_fields_ended(&scanned))) &&
              (set->count != 0u);
     set->names =
         ok ? (char **)platform_cell_cleared(set->count, sizeof(char *), platform_place_g_program_owner, 0) : NULL;
@@ -191,7 +208,7 @@ static int points_check_set_read(const char *root, PointsCheckSet *set)
     ok = ok && points_check_ended(file);
     if (file != NULL)
     {
-        fclose(file);
+        platform_file_close(file);
     }
     if (ok == 0)
     {
@@ -239,13 +256,14 @@ static int points_check_rebuild(const char *root, PointsCheckSet *set, unsigned 
     {
         char path[POINTS_CHECK_PATH];
         unsigned long long footing[POINTS_CHECK_FOOTING_WORDS];
-        FILE *const file =
-            points_check_path(path, sizeof(path), root, set->names[at], ".readings") ? fopen(path, "rb") : NULL;
+        PlatformFile *const file = points_check_path(path, sizeof(path), root, set->names[at], ".readings")
+                                       ? platform_file_open(path, "rb")
+                                       : NULL;
         const int read = (file != NULL) && points_check_read(file, one, POINTS_CHECK_READINGS * sizeof(*one)) &&
                          points_check_read(file, footing, sizeof(footing)) && points_check_ended(file);
         if (file != NULL)
         {
-            fclose(file);
+            platform_file_close(file);
         }
         if (read == 0)
         {
@@ -382,7 +400,8 @@ static int points_check_sample(const char *root, const char *sample, const Point
     }
     mine[POINTS_CHECK_NOT_LISTED] += (listed == set->count) ? 1ull : 0ull;
     char path[POINTS_CHECK_PATH];
-    FILE *const file = points_check_path(path, sizeof(path), root, sample, ".points") ? fopen(path, "rb") : NULL;
+    PlatformFile *const file =
+        points_check_path(path, sizeof(path), root, sample, ".points") ? platform_file_open(path, "rb") : NULL;
     unsigned int head[POINTS_CHECK_HEAD_WORDS];
     unsigned long long readings = 0ull;
     unsigned long long *const contrast = (unsigned long long *)platform_cell_taken(
@@ -404,7 +423,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
         faults[POINTS_CHECK_NOT_LISTED] += mine[POINTS_CHECK_NOT_LISTED];
         if (file != NULL)
         {
-            fclose(file);
+            platform_file_close(file);
         }
         platform_cell_released(contrast, platform_place_g_program_owner);
         return 0;
@@ -451,7 +470,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
         }
         // a count within the view is below 2^32, and its levels are stored only when their words fit a size_t
         const unsigned long long words = (unsigned long long)count * limbs;
-        ok = ok && ((limbs == 0u) || ((words / limbs) == count)) && (words <= (SIZE_MAX / sizeof(unsigned int))) &&
+        ok = ok && ((limbs == 0u) || ((words / limbs) == count)) && (words <= ((~(size_t)0) / sizeof(unsigned int))) &&
              points_check_reserve(capacity, (size_t)count, (size_t)words) &&
              points_check_read(file, capacity->voxels, (size_t)count * sizeof(unsigned int)) &&
              points_check_read(file, capacity->levels, (size_t)words * sizeof(unsigned int));
@@ -480,7 +499,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
     }
     const int ended = ok && points_check_ended(file);
     mine[POINTS_CHECK_PAST_LAST_FRAME] += (ok && (ended == 0)) ? 1ull : 0ull;
-    fclose(file);
+    platform_file_close(file);
     // a sample's readings are every voxel of every frame, read once; a sample not in scan.set has no readings to
     // contain
     const unsigned long long total = (listed != set->count) ? set->totals[listed] : 0ull;
@@ -552,7 +571,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
 
 int program_main(int count, char **arguments)
 {
-    const uint32_t probe = 1u;
+    const embed_u32 probe = 1u;
     if (*(const unsigned char *)&probe != 1u)
     {
         {

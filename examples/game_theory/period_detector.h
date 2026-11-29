@@ -400,7 +400,19 @@ static inline int detector_interval_order(const void *left, const void *right)
  */
 static inline int detector_spread(GameInterval *values, unsigned long long count, GameInterval found[3])
 {
-    qsort(values, (size_t)count, sizeof(GameInterval), detector_interval_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)((size_t)count) * (sizeof(GameInterval)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = values, .bytes = sizeof(GameInterval), .scratch = sort_scratch,
+                         .count = (size_t)count, .order = detector_interval_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     found[0] = values[0];
     found[2] = values[count - 1ULL];
     if ((count % 2ULL) == 1ULL)

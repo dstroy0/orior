@@ -28,17 +28,16 @@
 // gives the records of the device word for word, else "host 0". The host runs it on the exact integer library.
 
 #include "../../includes/exact_types/integers/exact_integer.h"
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
+#include "../../src/cu/engine/engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../includes/platform/platform_device.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 // the program's steps in one cell of the persistent tier at the count its build fixes, `count` of them; `full` 1 where
 // a step passed the room
@@ -138,11 +137,12 @@ static void tail_build(TailProgram *program, unsigned int terms, unsigned int wi
     outputs[1] = tail_step(program, ENGINE_RECORD_DIFFERENCE, sum_im, pole_im, 0u);
 }
 
-static int tail_words(FILE *in, unsigned int *words, unsigned int count)
+static int tail_words(PlatformFile *in, unsigned int *words, unsigned int count)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (fscanf(in, "%x", &words[at]) != 1)
+        PlatformFields scanned;
+        if (!(platform_fields_file(&scanned, in) && platform_field_hex(&scanned, &words[at], 0u)))
         {
             return 0;
         }
@@ -157,19 +157,37 @@ int program_main(int count, char **arguments)
     sim_open(&job, job_capacity);
     if (count != 3)
     {
-        fprintf(stderr, "  usage: exact_zeta_tail <input> <output>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  usage: exact_zeta_tail <input> <output>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    FILE *in = fopen(arguments[1], "r");
+    PlatformFile *in = platform_file_open(arguments[1], "r");
     if (in == NULL)
     {
-        fprintf(stderr, "  exact_zeta_tail: %s does not open\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  exact_zeta_tail: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " does not open");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     unsigned int terms = 0u;
     unsigned int width = 0u;
     unsigned int fields = 0u;
-    int read = (fscanf(in, "%u %u fields %u", &terms, &width, &fields) == 3) && (terms > 0u) && (fields == terms + 2u);
+    PlatformFields scanned;
+    int read = ((platform_fields_file(&scanned, in) && platform_field_u32(&scanned, &terms) &&
+                 platform_field_u32(&scanned, &width) && platform_field_text(&scanned, " fields ") &&
+                 platform_field_u32(&scanned, &fields))) &&
+               (terms > 0u) && (fields == terms + 2u);
     // the input's fields, its points' records and the shared record, cells of the persistent tier: the program reads
     // its input once and keeps it to its end
     unsigned int *const field_bits = tail_words_taken(fields, 0);
@@ -177,11 +195,15 @@ int program_main(int count, char **arguments)
     read = read && (field_bits != NULL) && (field_offset != NULL);
     for (unsigned int at = 0u; read && (at < fields); at += 1u)
     {
-        read = fscanf(in, "%u %u", &field_bits[at], &field_offset[at]) == 2;
+        read = (platform_fields_file(&scanned, in) && platform_field_u32(&scanned, &field_bits[at]) &&
+                platform_field_u32(&scanned, &field_offset[at]));
     }
     unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {0u, 0u, 0u};
     unsigned long long points = 0ull;
-    read = read && (fscanf(in, " in_limbs %u %u points %llu", &in_limbs[0], &in_limbs[1], &points) == 3) &&
+    read = read &&
+           ((platform_fields_file(&scanned, in) && platform_field_text(&scanned, " in_limbs ") &&
+             platform_field_u32(&scanned, &in_limbs[0]) && platform_field_u32(&scanned, &in_limbs[1]) &&
+             platform_field_text(&scanned, " points ") && platform_field_u64(&scanned, &points))) &&
            (points > 0ull);
     const unsigned long long point_words = read ? (points * in_limbs[0]) : 0ull;
     const unsigned long long shared_words = read ? in_limbs[1] : 0ull;
@@ -193,10 +215,18 @@ int program_main(int count, char **arguments)
         read = tail_words(in, &point_records[(size_t)(at * in_limbs[0])], in_limbs[0]);
     }
     read = read && tail_words(in, shared, in_limbs[1]);
-    fclose(in);
+    platform_file_close(in);
     if (!read)
     {
-        fprintf(stderr, "  exact_zeta_tail: %s is not an input this program reads\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  exact_zeta_tail: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " is not an input this program reads");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -220,9 +250,8 @@ int program_main(int count, char **arguments)
     ok = ok && (key_schedule_record_layout(&position) != KEY_SCHEDULE_ERROR);
     sim_check(&job, ok, "the scheduler positions the tail program out");
     const unsigned int out_limbs = ok ? layout.out_limbs : 0u;
-    const unsigned long long declared =
-        points * (2ull * in_limbs[0] + 2ull + 2ull * out_limbs) * sizeof(unsigned int) +
-        in_limbs[1] * sizeof(unsigned int) + layout.steps * sizeof(DeviceRecordStep);
+    const unsigned long long declared = points * (2ull * in_limbs[0] + 2ull + 2ull * out_limbs) * sizeof(unsigned int) +
+                                        in_limbs[1] * sizeof(unsigned int) + layout.steps * sizeof(DeviceRecordStep);
     ok = ok && sim_job_submit(&job, "exact_zeta_tail", count, arguments, declared);
     CycleRecord *record = NULL;
     ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
@@ -257,8 +286,9 @@ int program_main(int count, char **arguments)
          (platform_device_crossed_into(device_index, index, points * 2ull * sizeof(unsigned int)));
     if (ok)
     {
-        const CycleRecordRunRequest run = {record, {device_points, device_shared, NULL}, {points, 1ull, 0ull},
-                                           device_index, points, device_record, &error};
+        const CycleRecordRunRequest run = {
+            record, {device_points, device_shared, NULL}, {points, 1ull, 0ull}, device_index, points, device_record,
+            &error};
         ok = (cycle_record_run(&run) == (long)points) &&
              (platform_device_crossed_out(device_out, device_record, out_words * sizeof(unsigned int)));
     }
@@ -270,24 +300,51 @@ int program_main(int count, char **arguments)
                                              .bytes = out_words * sizeof(unsigned int)) == 0);
     sim_check(&job, same, "the device's records equal the host's word for word");
 
-    FILE *out = ok ? fopen(arguments[2], "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
     if (out != NULL)
     {
-        fprintf(out, "out_limbs %u\n", out_limbs);
-        fprintf(out, "outputs %u %u %u %u\n", layout.step_table[outputs[0]].out_offset,
-                layout.step_table[outputs[0]].out_bits, layout.step_table[outputs[1]].out_offset,
-                layout.step_table[outputs[1]].out_bits);
+        {
+            mmgr_line_put(platform_file_line(out), "out_limbs ");
+            mmgr_line_decimal(platform_file_line(out), out_limbs, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
+        {
+            mmgr_line_put(platform_file_line(out), "outputs ");
+            mmgr_line_decimal(platform_file_line(out), layout.step_table[outputs[0]].out_offset, 1u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), layout.step_table[outputs[0]].out_bits, 1u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), layout.step_table[outputs[1]].out_offset, 1u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), layout.step_table[outputs[1]].out_bits, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         for (unsigned long long lane = 0ull; lane < points; lane += 1ull)
         {
             for (unsigned int limb = 0u; limb < out_limbs; limb += 1u)
             {
-                fprintf(out, (limb == 0u) ? "%x" : " %x", device_out[(size_t)(lane * out_limbs + limb)]);
+                if (limb != 0u)
+                {
+                    mmgr_line_ch(platform_file_line(out), ' ');
+                }
+                mmgr_line_hex(platform_file_line(out), device_out[(size_t)(lane * out_limbs + limb)], 1u);
             }
-            fprintf(out, "\n");
+            {
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
-        fprintf(out, "host %d\nsteps %u file_limbs %u compiled %d\n", same, layout.steps, layout.file_limbs,
-                (record != NULL) ? cycle_record_compiled(record) : 0);
-        fclose(out);
+        {
+            mmgr_line_put(platform_file_line(out), "host ");
+            mmgr_line_decimal_signed(platform_file_line(out), same);
+            mmgr_line_put(platform_file_line(out), "\nsteps ");
+            mmgr_line_decimal(platform_file_line(out), layout.steps, 1u);
+            mmgr_line_put(platform_file_line(out), " file_limbs ");
+            mmgr_line_decimal(platform_file_line(out), layout.file_limbs, 1u);
+            mmgr_line_put(platform_file_line(out), " compiled ");
+            mmgr_line_decimal_signed(platform_file_line(out), (record != NULL) ? cycle_record_compiled(record) : 0);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
+        platform_file_close(out);
     }
     sim_check(&job, out != NULL, "the records are written out");
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // hdf5_heap.c: the fractal heap, version 2 B-trees and dense links
 #include "../../platform/platform.h"
+#include "embed_types.h"
 #include "hdf5_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -168,7 +169,7 @@ static int hdf5_heap_block(Hdf5File *file, Hdf5Heap *heap, unsigned long long ad
                 (hdf5_little(&block[5u + file->offset_bytes], heap->position_bytes) == block_offset);
     if (sound && summed)
     {
-        const uint32_t stored = (uint32_t)hdf5_little(&block[head], 4u);
+        const embed_u32 stored = (embed_u32)hdf5_little(&block[head], 4u);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &block[head], .bytes = HDF5_SEAL_BYTES, .val = 0);
         sound = (stored == hdf5_lookup3(block, (size_t)bytes));
     }
@@ -242,7 +243,7 @@ static int hdf5_heap_object(Hdf5File *file, Hdf5Heap *heap, const unsigned char 
 
 static int hdf5_tree2_ordered(Hdf5Tree2 *tree, const unsigned char *record)
 {
-    const uint32_t hash = (uint32_t)hdf5_little(record, 4u);
+    const embed_u32 hash = (embed_u32)hdf5_little(record, 4u);
     if (tree->ordered_any && (hash < tree->last_hash))
     {
         return 0;
@@ -301,9 +302,9 @@ static Hdf5Walk hdf5_tree2_node(Hdf5File *file, Hdf5Tree2 *tree, unsigned long l
         const unsigned char *const record = &node[6u + ((size_t)place * tree->record_bytes)];
         const unsigned char *const before =
             (place > 0ULL) ? &node[6u + ((size_t)(place - 1ULL) * tree->record_bytes)] : record;
-        const int after_low = !tree->hashed || (place == 0ULL) || ((uint32_t)hdf5_little(before, 4u) <= tree->hash);
+        const int after_low = !tree->hashed || (place == 0ULL) || ((embed_u32)hdf5_little(before, 4u) <= tree->hash);
         const int before_high =
-            !tree->hashed || (place == records) || ((uint32_t)hdf5_little(record, 4u) >= tree->hash);
+            !tree->hashed || (place == records) || ((embed_u32)hdf5_little(record, 4u) >= tree->hash);
         if ((level > 0u) && after_low && before_high)
         {
             const unsigned char *const entry = &node[6u + records_bytes + ((size_t)place * pointer)];
@@ -311,7 +312,7 @@ static Hdf5Walk hdf5_tree2_node(Hdf5File *file, Hdf5Tree2 *tree, unsigned long l
             const unsigned long long child_records = hdf5_little(&entry[file->offset_bytes], tree->count_bytes);
             step = hdf5_tree2_node(file, tree, child, child_records, level - 1u, 0);
         }
-        const int matches = !tree->hashed || ((place < records) && ((uint32_t)hdf5_little(record, 4u) == tree->hash));
+        const int matches = !tree->hashed || ((place < records) && ((embed_u32)hdf5_little(record, 4u) == tree->hash));
         if ((step == HDF5_WALK_ON) && (place < records) && matches)
         {
             step = hdf5_tree2_ordered(tree, record)
@@ -324,7 +325,7 @@ static Hdf5Walk hdf5_tree2_node(Hdf5File *file, Hdf5Tree2 *tree, unsigned long l
 }
 
 static Hdf5Walk hdf5_tree2_walk(Hdf5File *file, unsigned long long address, unsigned int type, Hdf5RecordVisit visit,
-                                void *state, int hashed, uint32_t hash)
+                                void *state, int hashed, embed_u32 hash)
 {
     if (hdf5_undefined(file, address))
     {

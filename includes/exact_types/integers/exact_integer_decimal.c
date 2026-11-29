@@ -1,10 +1,11 @@
 
 // exact_integer_decimal.c: small scaling and decimal reading
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "exact_integer_internal.h"
 
 /** @brief Ten raised to each power a single limb multiply can apply, 10^0 to 10^9. */
-static const uint32_t TEN_TO[LIMB_DECIMAL_DIGITS + 1u] = {
+static const embed_u32 TEN_TO[LIMB_DECIMAL_DIGITS + 1u] = {
     1u, 10u, 100u, 1000u, 10000u, 100000u, 1000000u, 10000000u, 100000000u, 1000000000u,
 };
 
@@ -20,13 +21,13 @@ static const uint32_t TEN_TO[LIMB_DECIMAL_DIGITS + 1u] = {
  * @warning On a return of 1 `value` contains the low limbs of the product. Callers run this on a copy
  *          they discard on error.
  */
-static int magnitude_multiply_small(uint32_t *value, size_t *used, uint32_t factor)
+static int magnitude_multiply_small(embed_u32 *value, size_t *used, embed_u32 factor)
 {
-    uint64_t carry = 0u;
+    embed_u64 carry = 0u;
     for (size_t at = 0u; at < *used; at++)
     {
-        const uint64_t total = ((uint64_t)value[at] * (uint64_t)factor) + carry;
-        value[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = ((embed_u64)value[at] * (embed_u64)factor) + carry;
+        value[at] = (embed_u32)(total & LIMB_MASK);
         carry = total >> LIMB_BITS;
     }
     if (carry == 0u)
@@ -38,7 +39,7 @@ static int magnitude_multiply_small(uint32_t *value, size_t *used, uint32_t fact
         return 1;
     }
     // The carry is the high half of a 64 bit total and fits one limb.
-    value[*used] = (uint32_t)carry;
+    value[*used] = (embed_u32)carry;
     *used += 1u;
     return 0;
 }
@@ -54,14 +55,14 @@ static int magnitude_multiply_small(uint32_t *value, size_t *used, uint32_t fact
  * @warning On a carry out of the top limb `value` contains the wrapped sum. Callers run this on a copy
  *          they discard on error.
  */
-static int magnitude_add_small(uint32_t *value, size_t *used, uint32_t added)
+static int magnitude_add_small(embed_u32 *value, size_t *used, embed_u32 added)
 {
-    uint64_t carry = (uint64_t)added;
+    embed_u64 carry = (embed_u64)added;
     size_t at = 0u;
     while ((at < (size_t)ORIOR_EXACT_LIMBS) && (carry != 0u))
     {
-        const uint64_t total = (uint64_t)value[at] + carry;
-        value[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = (embed_u64)value[at] + carry;
+        value[at] = (embed_u32)(total & LIMB_MASK);
         carry = total >> LIMB_BITS;
         at++;
     }
@@ -86,12 +87,12 @@ static int magnitude_add_small(uint32_t *value, size_t *used, uint32_t added)
  * @warning On a return of 1 `value` contains a wrapped product. Callers run this on a copy they
  *          discard on error.
  */
-static int magnitude_scale_by_ten(uint32_t *value, size_t *used, uint32_t power)
+static int magnitude_scale_by_ten(embed_u32 *value, size_t *used, embed_u32 power)
 {
     // Nine powers of ten at a time, the max that fits a limb with no overflow.
     while (power > 0u)
     {
-        const uint32_t step = (power > LIMB_DECIMAL_DIGITS) ? LIMB_DECIMAL_DIGITS : power;
+        const embed_u32 step = (power > LIMB_DECIMAL_DIGITS) ? LIMB_DECIMAL_DIGITS : power;
         if (magnitude_multiply_small(value, used, TEN_TO[step]) != 0)
         {
             return 1;
@@ -101,7 +102,7 @@ static int magnitude_scale_by_ten(uint32_t *value, size_t *used, uint32_t power)
     return 0;
 }
 
-OriorExactStatus orior_exact_scale_by_ten(OriorExactInteger *value, uint32_t power)
+OriorExactStatus orior_exact_scale_by_ten(OriorExactInteger *value, embed_u32 power)
 {
     // Scaled on a copy. An error leaves the caller's value as it was.
     EXACT_SCRATCH(scaled, EXACT_LIMBS);
@@ -109,12 +110,12 @@ OriorExactStatus orior_exact_scale_by_ten(OriorExactInteger *value, uint32_t pow
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
     }
-    memor.cpy(&(MemoriaCfg){.dst = scaled, .src = value->limb, .bytes = EXACT_LIMBS * sizeof(uint32_t)});
+    memor.cpy(&(MemoriaCfg){.dst = scaled, .src = value->limb, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
     size_t used = magnitude_used(scaled);
     OriorExactStatus status = ORIOR_EXACT_WILL_NOT_FIT;
     if (magnitude_scale_by_ten(scaled, &used, power) == 0)
     {
-        memor.cpy(&(MemoriaCfg){.dst = value->limb, .src = scaled, .bytes = EXACT_LIMBS * sizeof(uint32_t)});
+        memor.cpy(&(MemoriaCfg){.dst = value->limb, .src = scaled, .bytes = EXACT_LIMBS * sizeof(embed_u32)});
         settle_sign(value, value->sign);
         status = ORIOR_EXACT_OK;
     }
@@ -144,7 +145,7 @@ static int decimal_is_space(char one)
 static int decimal_is_digit(char one)
 {
     // Explicit cast reads the byte as its code point
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)one) ? 1 : 0;
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)one) ? 1 : 0;
 }
 
 /**
@@ -241,19 +242,19 @@ static OriorExactStatus decimal_layout(const char *text, size_t length, DecimalL
  * @warning On a return of 1 `value` contains a wrapped magnitude. Callers run this on a copy they
  *          discard on error.
  */
-static int magnitude_accumulate_digits(uint32_t *value, size_t *used, const char *text, size_t from, size_t to)
+static int magnitude_accumulate_digits(embed_u32 *value, size_t *used, const char *text, size_t from, size_t to)
 {
     size_t at = from;
     while (at < to)
     {
         const size_t remaining = to - at;
         const size_t step = (remaining > (size_t)LIMB_DECIMAL_DIGITS) ? (size_t)LIMB_DECIMAL_DIGITS : remaining;
-        uint32_t digits = 0u;
+        embed_u32 digits = 0u;
         for (size_t within = 0u; within < step; within++)
         {
             // decimal_layout checked that the byte is an ASCII digit, and the difference is 0 to 9.
             // Nine of them fold to at max 999999999, below 2^32.
-            digits = (digits * 10u) + (uint32_t)(text[at + within] - '0');
+            digits = (digits * 10u) + (embed_u32)(text[at + within] - '0');
         }
         if (magnitude_multiply_small(value, used, TEN_TO[step]) != 0)
         {
@@ -284,7 +285,7 @@ static int magnitude_accumulate_digits(uint32_t *value, size_t *used, const char
  * @warning On an error `value` and `uncertainty` contain partial limbs. Both entries pass integers of
  *          their own and copy out only on ORIOR_EXACT_OK. An error leaves a caller's untouched.
  */
-static OriorExactStatus decimal_read(const char *text, size_t length, uint32_t digits, OriorExactInteger *value,
+static OriorExactStatus decimal_read(const char *text, size_t length, embed_u32 digits, OriorExactInteger *value,
                                      OriorExactInteger *uncertainty, int *carried)
 {
     DecimalLayout layout;
@@ -316,7 +317,7 @@ static OriorExactStatus decimal_read(const char *text, size_t length, uint32_t d
         return ORIOR_EXACT_WILL_NOT_FIT;
     }
     // places is at max digits, as the check above found. The difference fits the uint32_t that carries it.
-    if (magnitude_scale_by_ten(value->limb, &value_used, digits - (uint32_t)places) != 0)
+    if (magnitude_scale_by_ten(value->limb, &value_used, digits - (embed_u32)places) != 0)
     {
         return ORIOR_EXACT_WILL_NOT_FIT;
     }
@@ -337,7 +338,7 @@ static OriorExactStatus decimal_read(const char *text, size_t length, uint32_t d
             return ORIOR_EXACT_WILL_NOT_FIT;
         }
         // printed is at max digits, checked above. The difference fits the uint32_t.
-        if (magnitude_scale_by_ten(uncertainty->limb, &spread_used, digits - (uint32_t)printed) != 0)
+        if (magnitude_scale_by_ten(uncertainty->limb, &spread_used, digits - (embed_u32)printed) != 0)
         {
             return ORIOR_EXACT_WILL_NOT_FIT;
         }
@@ -349,7 +350,7 @@ static OriorExactStatus decimal_read(const char *text, size_t length, uint32_t d
     return ORIOR_EXACT_OK;
 }
 
-OriorExactStatus orior_exact_from_decimal(const char *text, size_t length, uint32_t digits, OriorExactInteger *value)
+OriorExactStatus orior_exact_from_decimal(const char *text, size_t length, embed_u32 digits, OriorExactInteger *value)
 {
     // Read into a local value. An error leaves the caller's value as it was. This entry reads the
     // uncertainty and drops it, as its declaration documents.
@@ -370,7 +371,7 @@ OriorExactStatus orior_exact_from_decimal(const char *text, size_t length, uint3
     return status;
 }
 
-OriorExactStatus orior_exact_from_measured(const char *text, size_t length, uint32_t digits, OriorExactInteger *value,
+OriorExactStatus orior_exact_from_measured(const char *text, size_t length, embed_u32 digits, OriorExactInteger *value,
                                            OriorExactInteger *uncertainty, int *carried)
 {
     EXACT_VALUE(read);

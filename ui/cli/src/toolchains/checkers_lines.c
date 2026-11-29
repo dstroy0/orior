@@ -5,6 +5,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "checkers_internal.h"
+#include "embed_types.h"
 
 typedef struct
 {
@@ -160,13 +161,13 @@ EMBED_INLINE void cli_code_get(const CheckersLinesCtx *args)
         first += 1ULL;
     }
     // Explicit cast reads the byte as its code point
-    int code = (first >= 2ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)rest[0]});
+    int code = (first >= 2ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)rest[0]});
     {
         unsigned long long at = 1ULL;
         while (code && (at < first))
         {
             // Explicit cast reads the byte as its code point
-            code = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)rest[at]});
+            code = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)rest[at]});
             at += 1ULL;
         }
     }

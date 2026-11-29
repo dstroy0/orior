@@ -4,13 +4,13 @@
 // ground at each step of the loop and times each draw. It writes one hash of every raster it drew, so a change to the
 // draw that moves a pixel changes the hash. It also draws each step again with the float dot below, and counts the
 // pixels where the two disagree and by how many levels of 255
-#include "../../../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../../../includes/arith/arith.h"
+#include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/ground.h"
+#include "../../../../../ui/cli/src/command_line/cli_internal.h"
+#include "embed_types.h"
 #include "test_clock.h"
-
-#include <math.h>
-#include <stdio.h>
 
 // the window's size in pixels at the scale of one, and the step through the loop in milliseconds
 #define BENCH_WIDTH 1440u
@@ -52,17 +52,17 @@ static void reference_dot(GuiColor *pixels, unsigned int pitch, float x, float y
 {
     const float ink = (float)GUI_ALPHA_OF(color) / 255.0f;
     const float reach = radius + 1.0f;
-    const int left = (int)floorf(x - reach);
-    const int top = (int)floorf(y - reach);
-    const int right = (int)ceilf(x + reach);
-    const int bottom = (int)ceilf(y + reach);
+    const int left = (int)arith_floor_f32(x - reach);
+    const int top = (int)arith_floor_f32(y - reach);
+    const int right = (int)arith_ceil_f32(x + reach);
+    const int bottom = (int)arith_ceil_f32(y + reach);
     for (int row = (top < 0) ? 0 : top; (row <= bottom) && (row < (int)BENCH_HEIGHT); row += 1)
     {
         for (int column = (left < 0) ? 0 : left; (column <= right) && (column < (int)BENCH_WIDTH); column += 1)
         {
             const float across = ((float)column + 0.5f) - x;
             const float down = ((float)row + 0.5f) - y;
-            const float inside = radius - hypotf(across, down) + 0.5f;
+            const float inside = radius - arith_hypot_f32(across, down) + 0.5f;
             if (inside <= 0.0f)
             {
                 continue;
@@ -118,16 +118,22 @@ int main(void)
     GuiBackground background_fill;
     g_test_clock_ms = 1000ull;
     GuiRaster raster;
-    if (!EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &background_fill, .now_ms = cli_clock_milliseconds()) ||
+    if (!EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &background_fill,
+                    .now_ms = cli_clock_milliseconds()) ||
         !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster,
                     .width = EMBED_CALL(gui_raster_width.pitch, GuiRasterWidthCfg, .width = BENCH_WIDTH),
                     .height = BENCH_HEIGHT) ||
         (raster.width > BENCH_PITCH_MAX) ||
-        !EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(), .background_fill = &background_fill,
-                    .raster = &raster, .width = BENCH_WIDTH, .height = BENCH_HEIGHT, .scale = GUI_SCALE_ONE,
-                    .palette = palette))
+        !EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
+                    .background_fill = &background_fill, .raster = &raster, .width = BENCH_WIDTH,
+                    .height = BENCH_HEIGHT, .scale = GUI_SCALE_ONE, .palette = palette))
     {
-        (void)printf("the ground did not arrange\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "the ground did not arrange");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         return 1;
     }
     const unsigned int pitch = background_fill.raster.width;
@@ -141,7 +147,8 @@ int main(void)
     {
         g_test_clock_ms = 1000ull + at;
         const unsigned long long before = cli_clock_microseconds();
-        gui_background_raster.draw(&(GuiBackgroundRasterCfg){.now_ms = cli_clock_milliseconds(), .background_fill = &background_fill, .palette = palette});
+        gui_background_raster.draw(&(GuiBackgroundRasterCfg){
+            .now_ms = cli_clock_milliseconds(), .background_fill = &background_fill, .palette = palette});
         const unsigned long long spent = cli_clock_microseconds() - before;
         total_us += spent;
         max_us = (spent > max_us) ? spent : max_us;
@@ -159,7 +166,7 @@ int main(void)
             dotted = (background_fill.raster.pixels[pixel] != (palette->deep | 0xff000000u)) ? 1u : 0u;
         }
         const LatticeSlot *const lattice = lattice_slot(background_fill.lattice_index);
-        for (uint32_t point = 0u; (dotted != 0u) && (point < lattice->count); point += 1u)
+        for (embed_u32 point = 0u; (dotted != 0u) && (point < lattice->count); point += 1u)
         {
             const LatticeDot *const dot = &lattice->dots[point];
             reference_dot(s_reference, pitch, dot->across, dot->down, dot->radius,
@@ -171,14 +178,49 @@ int main(void)
             rasters_compared(&background_fill.raster, &differ, &max_levels);
         }
     }
-    (void)printf("ground %ux%u dots %u draws %u total %llu us mean %llu us max %llu us hash %016llx\n", BENCH_WIDTH,
-                 BENCH_HEIGHT, lattice_slot(background_fill.lattice_index)->count, draws, total_us,
-                 total_us / draws, max_us, hash);
-    (void)printf("against the float dot: %llu pixels differ over %u draws, the max by %u levels of 255\n", differ,
-                 draws, max_levels);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ground ");
+        mmgr_line_decimal(output_line, BENCH_WIDTH, 1u);
+        mmgr_line_put(output_line, "x");
+        mmgr_line_decimal(output_line, BENCH_HEIGHT, 1u);
+        mmgr_line_put(output_line, " dots ");
+        mmgr_line_decimal(output_line, lattice_slot(background_fill.lattice_index)->count, 1u);
+        mmgr_line_put(output_line, " draws ");
+        mmgr_line_decimal(output_line, draws, 1u);
+        mmgr_line_put(output_line, " total ");
+        mmgr_line_decimal(output_line, total_us, 1u);
+        mmgr_line_put(output_line, " us mean ");
+        mmgr_line_decimal(output_line, total_us / draws, 1u);
+        mmgr_line_put(output_line, " us max ");
+        mmgr_line_decimal(output_line, max_us, 1u);
+        mmgr_line_put(output_line, " us hash ");
+        mmgr_line_hex(output_line, hash, 16u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "against the float dot: ");
+        mmgr_line_decimal(output_line, differ, 1u);
+        mmgr_line_put(output_line, " pixels differ over ");
+        mmgr_line_decimal(output_line, draws, 1u);
+        mmgr_line_put(output_line, " draws, the max by ");
+        mmgr_line_decimal(output_line, max_levels, 1u);
+        mmgr_line_put(output_line, " levels of 255");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     for (unsigned int gap = 1u; gap <= max_levels; gap += 1u)
     {
-        (void)printf("  %u levels: %llu pixels\n", gap, s_gaps[gap]);
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_decimal(output_line, gap, 1u);
+        mmgr_line_put(output_line, " levels: ");
+        mmgr_line_decimal(output_line, s_gaps[gap], 1u);
+        mmgr_line_put(output_line, " pixels");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
     }
     return 0;
 }

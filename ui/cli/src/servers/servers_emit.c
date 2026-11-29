@@ -7,6 +7,7 @@
 #include "../builds/builds.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "embed_types.h"
 #include "servers_internal.h"
 
 #include "../text/text.h"
@@ -298,7 +299,7 @@ EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
         {
             const char one = uri[length - (sizeof(s_construct) - 1u) + at];
             // Explicit cast reads the byte as its code point
-            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
             construct = (lower == s_construct[at]);
             at += 1u;
         }
@@ -309,7 +310,7 @@ EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
         {
             const char one = uri[length - (sizeof(s_script) - 1u) + at];
             // Explicit cast reads the byte as its code point
-            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
             script = (lower == s_script[at]);
             at += 1u;
         }

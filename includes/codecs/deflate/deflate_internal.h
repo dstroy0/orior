@@ -6,8 +6,6 @@
 
 #include "deflate.h"
 
-#include <stdlib.h>
-
 #define DEFLATE_WINDOW 32768ULL
 #define DEFLATE_MATCH_FLOOR 3ULL
 #define DEFLATE_MATCH_CEILING 258ULL

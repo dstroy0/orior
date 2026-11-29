@@ -13,18 +13,15 @@
 // - the order as an index: a record program sweeps the records through it and writes each run's fields rising.
 // A request whose count is not a whole number of runs, whose count passes 2^32 records, or whose field passes its
 // record errors on both routes before a record is read. The test is one job on the device's tessera daemon.
+#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../../../../../../includes/platform/platform_device.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define SORT_TEST_LINE 8192ull
 
@@ -163,17 +160,32 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
             const int same = both && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_order, .other = host_order,
                                                  .bytes = (size_t)SORT_TEST_RECORDS * sizeof(unsigned int)) == 0);
             char what[200];
-            snprintf(what, sizeof(what),
-                     "fields of %u bits at bit %u, runs of %llu: the device equals the host word "
-                     "for word",
-                     bits[field], offsets[field], groups[g]);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                mmgr_line_put(&buffer_line, "fields of ");
+                mmgr_line_decimal(&buffer_line, bits[field], 1u);
+                mmgr_line_put(&buffer_line, " bits at bit ");
+                mmgr_line_decimal(&buffer_line, offsets[field], 1u);
+                mmgr_line_put(&buffer_line, ", runs of ");
+                mmgr_line_decimal(&buffer_line, groups[g], 1u);
+                mmgr_line_put(&buffer_line, ": the device equals the host word for word");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             sort_check(results, same, what);
             const int ordered = both && sort_ordered(records, host_order, SORT_TEST_RECORDS, groups[g],
                                                      SORT_TEST_RECORD_LIMBS, offsets[field], bits[field], seen);
-            snprintf(what, sizeof(what),
-                     "fields of %u bits at bit %u, runs of %llu: each run is its own lanes, its "
-                     "fields rising and its ties in lane order",
-                     bits[field], offsets[field], groups[g]);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                mmgr_line_put(&buffer_line, "fields of ");
+                mmgr_line_decimal(&buffer_line, bits[field], 1u);
+                mmgr_line_put(&buffer_line, " bits at bit ");
+                mmgr_line_decimal(&buffer_line, offsets[field], 1u);
+                mmgr_line_put(&buffer_line, ", runs of ");
+                mmgr_line_decimal(&buffer_line, groups[g], 1u);
+                mmgr_line_put(&buffer_line,
+                              ": each run is its own lanes, its fields rising and its ties in lane order");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             sort_check(results, ordered, what);
         }
     }

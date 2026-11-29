@@ -4,6 +4,7 @@
 // answers name changed
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "plugins.h"
 
 // the max bytes of a pattern that the draft makes. The next two are the nodes and bytes of the texts a draft
@@ -489,7 +490,7 @@ EMBED_INLINE unsigned int cli_extensions_read(const PluginsDraftCtx *args)
         for (const char *character = at; character < end; character += 1)
         {
             // Explicit cast reads the byte as its code point
-            mmgr_line_ch(&line, (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)character[0]}));
+            mmgr_line_ch(&line, (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)character[0]}));
         }
         if (mmgr_line_finish(&line) != 0ULL)
         {

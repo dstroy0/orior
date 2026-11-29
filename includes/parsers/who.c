@@ -6,6 +6,7 @@
 #include "../platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "line_read.h"
@@ -49,7 +50,7 @@ static const char s_who_digits[] = "0123456789abcdef";
 static unsigned int who_hex_digit(char character)
 {
     // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-    const uint8_t code = (uint8_t)character;
+    const embed_u8 code = (embed_u8)character;
     if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = code))
     {
         return 16u;

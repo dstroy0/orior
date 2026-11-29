@@ -8,6 +8,7 @@
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "executables_internal.h"
 
 // the max ranges of difference reported, and the max bytes of a tree's .env read
@@ -282,8 +283,8 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
             {
                 const char one = name[at];
                 // Explicit cast reads the byte as its code point
-                named = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)one}) ||
-                        (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)one})) || (one == '_') ||
+                named = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)one}) ||
+                        (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one})) || (one == '_') ||
                         ((unsigned char)one >= 0x80u);
                 at += 1ULL;
             }

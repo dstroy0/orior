@@ -3,6 +3,7 @@
 // noise_detector_flicker.cu: flicker
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
 
@@ -138,8 +139,8 @@ int noise_lanes_crossed(TesseraJobCells *cells, const unsigned short *volume, un
 void noise_exact_word(OriorExactInteger *value, unsigned long long word)
 {
     orior_exact_zero(value);
-    value->limb[0] = (uint32_t)(word & 0xFFFFFFFFULL);
-    value->limb[1] = (uint32_t)(word >> 32u);
+    value->limb[0] = (embed_u32)(word & 0xFFFFFFFFULL);
+    value->limb[1] = (embed_u32)(word >> 32u);
     value->sign = (word != 0ULL) ? 1 : 0;
 }
 

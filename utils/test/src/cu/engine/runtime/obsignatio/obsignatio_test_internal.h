@@ -6,10 +6,6 @@
 
 #include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <stdio.h>
-#include <stdlib.h>
 
 #define TEST_PATTERN_PERIOD 251u
 

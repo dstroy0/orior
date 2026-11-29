@@ -13,6 +13,7 @@
 // file in the folder the settings name with the defaults written there, and the rows located at the end written through
 // to its file; and the panel's menu, Split Terminal displayed on while a shell is beside the one displayed, opened
 // where it was asked for
+#include "embed_types.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
@@ -803,7 +804,7 @@ void test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_
     {
         found = found || (memor.cmp(&(MemoriaCfg){.src = history + at, .other = "place_folder", .bytes = 12u}) == 0);
     }
-    g_platform_guard->persistent_buf_release((void *)(uintptr_t)history, (g_cli_terminal_owner));
+    g_platform_guard->persistent_buf_release((void *)(embed_word)history, (g_cli_terminal_owner));
     TEST_ASSERT_TRUE_MESSAGE(found, "the rows located as the window ended are in the tab's history");
 }
 

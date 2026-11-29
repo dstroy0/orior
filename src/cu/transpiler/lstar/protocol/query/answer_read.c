@@ -3,7 +3,7 @@
 // answer_read.c: what the part answered of a query, read as P1 reads it
 #include "answer_read.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 AnswerRead answer_read(const AnswerBracket *host, unsigned int outcome, unsigned long long answered)
 {

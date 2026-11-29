@@ -4,7 +4,7 @@
 #ifndef LINE_READ_H
 #define LINE_READ_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -20,12 +20,13 @@ extern "C"
     // not fit
     int line_word(const char **at, char *word, size_t room);
 
-    // the text at `*at` up to the next `end` or the end of the line, into `text`, which has room for `room`. `*at` moves
-    // to the `end` that it stopped at. The result is 1, or 0 where no character is there or it does not fit
+    // the text at `*at` up to the next `end` or the end of the line, into `text`, which has room for `room`. `*at`
+    // moves to the `end` that it stopped at. The result is 1, or 0 where no character is there or it does not fit
     int line_until(const char **at, char end, char *text, size_t room);
 
-    // the number at `*at`, past the spaces and tabs before it, into `value`. It is in decimal, or with `hex` in hex, with
-    // or without 0x before it. `*at` moves past it. The result is 1, or 0 where no digit is there or it passes 64 bits
+    // the number at `*at`, past the spaces and tabs before it, into `value`. It is in decimal, or with `hex` in hex,
+    // with or without 0x before it. `*at` moves past it. The result is 1, or 0 where no digit is there or it passes 64
+    // bits
     int line_number(const char **at, int hex, unsigned long long *value);
 
     // the decimal number at `*at`, past the spaces and tabs before it, into `value`. `*at` moves past it. The result is
@@ -36,8 +37,8 @@ extern "C"
     // moves past it. The result is 1, or 0 where no digit is there or an int does not hold it
     int line_signed(const char **at, int *value);
 
-    // the characters `text` at `*at`, past the spaces and tabs before them, and `*at` moved past them: 1, or 0 where they
-    // are not there
+    // the characters `text` at `*at`, past the spaces and tabs before them, and `*at` moved past them: 1, or 0 where
+    // they are not there
     int line_characters(const char **at, const char *text);
 
 #ifdef __cplusplus

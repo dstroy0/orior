@@ -12,14 +12,11 @@
 
 #include "engine_config.h"
 
-#include <assert.h>
-#include <limits.h>
-#include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 /** The max leaf columns a parquet schema may carry. The competition files carry 12 and 18. */
@@ -47,11 +44,13 @@ extern "C" {
  */
 #define CASMI_RECORD_STEPS_MAX 1024u
 
-static_assert(CASMI_PARQUET_PATH_BYTES >= 64u, "CASMI_PARQUET_PATH_BYTES: the list columns' dotted paths need 41 bytes");
+    EMBED_STATIC_ASSERT(CASMI_PARQUET_PATH_BYTES >= 64u,
+                        "CASMI_PARQUET_PATH_BYTES: the list columns' dotted paths need 41 bytes");
 
-// Every byte count here is an unsigned long long and passes to memcpy, fread and malloc as a size_t
-// with no cast. The two must be one width.
-static_assert(sizeof(size_t) == sizeof(unsigned long long), "size_t: expected 64 bits, the width of every CASMI byte count");
+    // Every byte count here is an unsigned long long and passes to memcpy, fread and malloc as a size_t
+    // with no cast. The two must be one width.
+    EMBED_STATIC_ASSERT(sizeof(size_t) == sizeof(unsigned long long),
+                        "size_t: expected 64 bits, the width of every CASMI byte count");
 
 // __has_attribute is itself a compiler feature; it is tested once here and nowhere else.
 #if defined(__has_attribute)
@@ -66,15 +65,6 @@ static_assert(sizeof(size_t) == sizeof(unsigned long long), "size_t: expected 64
 #define CASMI_ALWAYS_INLINE static inline
 #endif
 
-// A file past 2 GiB needs a 64-bit seek. Windows defines long as 32 bits and names the 64-bit seek
-// _fseeki64; every other target this builds for is LP64, where fseek's long is already 64 bits.
-#if defined(_WIN32)
-#define CASMI_HAVE_WINDOWS_SEEK 1
-#else
-#define CASMI_HAVE_WINDOWS_SEEK 0
-static_assert(LONG_MAX == LLONG_MAX, "long: expected 64 bits, so fseek reaches every byte of a large parquet file");
-#endif
-
 /**
  * Call a backend with its argument struct built at the call as a compound literal.
  *
@@ -86,10 +76,10 @@ static_assert(LONG_MAX == LLONG_MAX, "long: expected 64 bits, so fseek reaches e
  * Emit a public entry that takes one const argument struct and passes it to its file-scope backend.
  * The entry tests nothing; every check belongs to the backend.
  */
-#define CASMI_ENTRY(entry_, arguments_, backend_) \
-    long long entry_(const arguments_ *args)      \
-    {                                             \
-        return backend_(args);                    \
+#define CASMI_ENTRY(entry_, arguments_, backend_)                                                                      \
+    long long entry_(const arguments_ *args)                                                                           \
+    {                                                                                                                  \
+        return backend_(args);                                                                                         \
     }
 
 #ifdef __cplusplus

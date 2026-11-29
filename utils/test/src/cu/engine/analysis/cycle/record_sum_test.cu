@@ -13,18 +13,15 @@
 // - every field at its max negative and at its max positive, the sums' two ends.
 // A request whose sums cannot represent the run's total, whose count is not a whole number of runs, or whose run passes
 // 2^32 records errors on both routes before a record is read. The test is one job on the device's tessera daemon.
+#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../../../../../../includes/platform/platform_device.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define SUM_TEST_LINE 8192ull
 
@@ -313,11 +310,25 @@ static void sum_program(SumResults *results)
                                           .other = expected, .bytes = SUM_TEST_SUM_LIMBS * sizeof(unsigned int)) == 0);
             }
             char what[160];
-            snprintf(what, sizeof(what), "sum of %s over %s: the device equals the host word for word", names[output],
-                     (cut == 0u) ? "all 2^22 lanes" : "each run of 2^16");
+            {
+                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                mmgr_line_put(&buffer_line, "sum of ");
+                mmgr_line_put(&buffer_line, names[output]);
+                mmgr_line_put(&buffer_line, " over ");
+                mmgr_line_put(&buffer_line, (cut == 0u) ? "all 2^22 lanes" : "each run of 2^16");
+                mmgr_line_put(&buffer_line, ": the device equals the host word for word");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             sum_check(results, same, what);
-            snprintf(what, sizeof(what), "sum of %s over %s equals its closed form", names[output],
-                     (cut == 0u) ? "all 2^22 lanes" : "each run of 2^16");
+            {
+                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                mmgr_line_put(&buffer_line, "sum of ");
+                mmgr_line_put(&buffer_line, names[output]);
+                mmgr_line_put(&buffer_line, " over ");
+                mmgr_line_put(&buffer_line, (cut == 0u) ? "all 2^22 lanes" : "each run of 2^16");
+                mmgr_line_put(&buffer_line, " equals its closed form");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             sum_check(results, closed, what);
         }
     }
@@ -382,9 +393,18 @@ static void sum_records(SumResults *results)
                     both && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_sums, .other = host_sums,
                                         .bytes = (size_t)runs * SUM_TEST_SUM_LIMBS * sizeof(unsigned int)) == 0);
                 char what[200];
-                snprintf(what, sizeof(what),
-                         "%s fields of %u bits at bit %u, runs of %llu: the device equals the host word for word",
-                         fills[fill], bits[field], offsets[field], groups[g]);
+                {
+                    VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                    mmgr_line_put(&buffer_line, fills[fill]);
+                    mmgr_line_put(&buffer_line, " fields of ");
+                    mmgr_line_decimal(&buffer_line, bits[field], 1u);
+                    mmgr_line_put(&buffer_line, " bits at bit ");
+                    mmgr_line_decimal(&buffer_line, offsets[field], 1u);
+                    mmgr_line_put(&buffer_line, ", runs of ");
+                    mmgr_line_decimal(&buffer_line, groups[g], 1u);
+                    mmgr_line_put(&buffer_line, ": the device equals the host word for word");
+                    (void)mmgr_line_finish(&buffer_line);
+                }
                 sum_check(results, same, what);
             }
         }

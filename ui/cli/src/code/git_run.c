@@ -5,6 +5,7 @@
 // fill. What git gave goes in a work state of the run's own, a cell taken for it
 #include "../command_line/pool.h"
 #include "../machine/trust.h"
+#include "embed_types.h"
 #include "git_internal.h"
 
 #include "../text/text.h"
@@ -494,7 +495,7 @@ int cli_git_seconds(const CliGitLengthTextCtx *args)
     for (; at < args->length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[at]})))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[at]})))
         {
             return 0;
         }

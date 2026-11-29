@@ -145,7 +145,6 @@ examples/0_experimental/exact_identities_spread_precision.py	21
 examples/0_experimental/exact_navier_stokes/build_exact_navier_stokes.sh	1
 examples/0_experimental/exact_residue_code_detects_uncertainty.py	20
 examples/0_experimental/exact_translation_by_ntt.py	22
-examples/0_experimental/exact_zeta/build_exact_zeta.sh	1
 examples/0_experimental/exact_zeta_arrival.cu	2
 examples/0_experimental/exact_zeta_lobes.cu	18
 examples/0_experimental/exact_zeta_spherical.cu	7
@@ -339,7 +338,7 @@ examples/navier_stokes/lean/CoreRadius/Principal.lean	8
 examples/navier_stokes/lean/CoreRadius/Record.lean	1
 examples/navier_stokes/lean/CoreRadius/Tail.lean	4
 examples/navier_stokes/lean/CoreRadius/Witness.lean	3
-examples/navier_stokes/src/core_radius/core_radius.cu	44
+examples/navier_stokes/src/core_radius/core_radius.cu	43
 examples/navier_stokes/src/core_radius_weights/core_radius_weights.h	24
 examples/navier_stokes/src/core_rule/core_rule.cu	12
 examples/navier_stokes/src/core_tangent/core_tangent.cu	29
@@ -413,7 +412,7 @@ examples/qasm/src/qasm_symbolic_function.c	2
 examples/qasm/src/qasm_symbolic_polynomial.c	4
 examples/qasm/src/qasm_trig.c	3
 examples/qasm/test/bell.qasm	2
-examples/qasm/test/qasm_exact_test_internal.h	2
+examples/qasm/test/qasm_exact_test_internal.h	1
 examples/qasm/test/qasm_self_test.cu	2
 examples/qasm/test/qasm_test_circuits.cu	1
 examples/qasm/test/qasm_test_internal.h	1
@@ -627,7 +626,6 @@ src/cu/engine/runtime/daemon/build.sh	1
 src/cu/engine/runtime/daemon/service/tessera.service	4
 src/cu/engine/runtime/daemon/service/tessera.socket	1
 src/cu/engine/runtime/daemon/tessera_ledger_core_heap.h	1
-src/cu/engine/runtime/daemon/tessera_run_common.c	1
 src/cu/scaffolding/record_vhdl_test.sh	3
 src/cu/scaffolding/vhdl_construction_set.sh	2
 src/cu/scaffolding/yosys_script.h	1
@@ -1189,7 +1187,7 @@ utils/maint/who/who_table.py	4
 utils/maint/who/who_table.sh	1
 utils/test/examples/c/cell_tracking/check_test.c	48
 utils/test/examples/c/cell_tracking/check_test.sh	3
-utils/test/examples/cu/cell_tracking/faces_test.cu	25
+utils/test/examples/cu/cell_tracking/faces_test.cu	23
 utils/test/examples/cu/cell_tracking/hessian_test.cu	9
 utils/test/examples/cu/cell_tracking/peaks_test.cu	7
 utils/test/examples/cu/cell_tracking/sort_test.cu	40
@@ -1334,7 +1332,7 @@ utils/test/src/cu/transpiler/lstar/protocol/frame_check.c	14
 utils/test/src/cu/transpiler/lstar/protocol/hadamard_order_check.c	11
 utils/test/src/cu/transpiler/lstar/protocol/host_entry_check.c	6
 utils/test/src/cu/transpiler/lstar/protocol/overseer_carrier.c	18
-utils/test/src/cu/transpiler/lstar/protocol/overseer_check.c	35
+utils/test/src/cu/transpiler/lstar/protocol/overseer_check.c	34
 utils/test/src/cu/transpiler/lstar/protocol/query_descent.h	23
 utils/test/src/cu/transpiler/lstar/protocol/query_interface_check.c	7
 utils/test/src/cu/transpiler/lstar/protocol/query_order_check.c	20
@@ -1349,7 +1347,7 @@ utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_read_check.c	7
 utils/test/src/cu/types/file_defs/kdecode_check.sh	7
 utils/test/src/cu/types/file_defs/kdm/kdm_check.c	9
 utils/test/src/cu/types/file_defs/kqr/kqr_check.c	27
-utils/test/src/cu/types/file_defs/krf/krf_check.c	6
+utils/test/src/cu/types/file_defs/krf/krf_check.c	5
 utils/test/src/cu/types/file_defs/ksc/ksc_check.c	9
 utils/test/src/cu/types/file_defs/qry/qry_rows_check.c	2
 utils/test/src/cu/types/file_defs/who/who_check.c	2

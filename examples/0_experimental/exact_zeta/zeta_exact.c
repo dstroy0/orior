@@ -5,13 +5,14 @@
  * @brief The exact arithmetic of the zeta examples. zeta_exact.h states each rule.
  */
 #include "zeta_exact.h"
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
-#include <stdlib.h>
 
 /** @brief The table of zeta zeros of Odlyzko, zeros1: the first forty ordinates as printed there. */
 const char *const ZETA_PUBLISHED_ZEROS[40] = {
@@ -29,15 +30,32 @@ void zeta_require(OriorExactStatus status, const char *what)
 {
     if (status != ORIOR_EXACT_OK)
     {
-        fprintf(stderr, "  the exact %s failed with status %d. The value does not fit the width.\n", what, (int)status);
-        exit(2);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  the exact ");
+            mmgr_line_put(&engine_note.line, what);
+            mmgr_line_put(&engine_note.line, " failed with status ");
+            mmgr_line_decimal_signed(&engine_note.line, (int)status);
+            mmgr_line_put(&engine_note.line, ". The value does not fit the width.");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
     }
 }
 
 void zeta_stop(const char *message)
 {
-    fprintf(stderr, "  %s\n", message);
-    exit(2);
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, message);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
+    platform_process_ended(2);
 }
 
 /**
@@ -55,7 +73,7 @@ static void *zeta_memory(void *block)
     return block;
 }
 
-void z_set(OriorExactInteger *value, int64_t number)
+void z_set(OriorExactInteger *value, embed_i64 number)
 {
     orior_exact_zero(value);
     if (number == 0)
@@ -63,14 +81,14 @@ void z_set(OriorExactInteger *value, int64_t number)
         return;
     }
     // The unsigned negation holds the magnitude of every int64_t, INT64_MIN included.
-    const uint64_t magnitude = (number < 0) ? (0u - (uint64_t)number) : (uint64_t)number;
+    const embed_u64 magnitude = (number < 0) ? (0u - (embed_u64)number) : (embed_u64)number;
     // Each limb holds 32 bits of the magnitude. The mask and the shift keep each part in range.
-    value->limb[0] = (uint32_t)(magnitude & 0xFFFFFFFFu);
-    value->limb[1] = (uint32_t)(magnitude >> 32u);
+    value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFu);
+    value->limb[1] = (embed_u32)(magnitude >> 32u);
     value->sign = (number < 0) ? -1 : 1;
 }
 
-int64_t z_small(const OriorExactInteger *value)
+embed_i64 z_small(const OriorExactInteger *value)
 {
     for (size_t at = 2u; at < ORIOR_EXACT_LIMBS; at += 1u)
     {
@@ -79,13 +97,13 @@ int64_t z_small(const OriorExactInteger *value)
             zeta_stop("a value does not fit a machine integer");
         }
     }
-    const uint64_t magnitude = ((uint64_t)value->limb[1] << 32u) | (uint64_t)value->limb[0];
-    if (magnitude > (uint64_t)INT64_MAX)
+    const embed_u64 magnitude = ((embed_u64)value->limb[1] << 32u) | (embed_u64)value->limb[0];
+    if (magnitude > (embed_u64)0x7FFFFFFFFFFFFFFFLL)
     {
         zeta_stop("a value does not fit a machine integer");
     }
     // The magnitude is at most INT64_MAX, and the signed value fits.
-    return (value->sign < 0) ? -(int64_t)magnitude : (int64_t)magnitude;
+    return (value->sign < 0) ? -(embed_i64)magnitude : (embed_i64)magnitude;
 }
 
 void z_add(const OriorExactInteger *left, const OriorExactInteger *right, OriorExactInteger *result)
@@ -103,7 +121,7 @@ void z_mul(const OriorExactInteger *left, const OriorExactInteger *right, OriorE
     zeta_require(orior_exact_multiply(left, right, result), "multiply");
 }
 
-void z_mul_small(const OriorExactInteger *value, int64_t factor, OriorExactInteger *result)
+void z_mul_small(const OriorExactInteger *value, embed_i64 factor, OriorExactInteger *result)
 {
     OriorExactInteger other;
     z_set(&other, factor);
@@ -152,7 +170,7 @@ void z_neg(const OriorExactInteger *value, OriorExactInteger *result)
     result->sign = -result->sign;
 }
 
-void z_ten_to(int32_t power, OriorExactInteger *result)
+void z_ten_to(embed_i32 power, OriorExactInteger *result)
 {
     if (power < 0)
     {
@@ -160,36 +178,36 @@ void z_ten_to(int32_t power, OriorExactInteger *result)
     }
     z_set(result, 1);
     // The power is at least zero, and fits a uint32_t.
-    zeta_require(orior_exact_scale_by_ten(result, (uint32_t)power), "scale");
+    zeta_require(orior_exact_scale_by_ten(result, (embed_u32)power), "scale");
 }
 
-void z_two_to(int64_t power, OriorExactInteger *result)
+void z_two_to(embed_i64 power, OriorExactInteger *result)
 {
-    if ((power < 0) || ((uint64_t)power >= (uint64_t)ORIOR_EXACT_BITS))
+    if ((power < 0) || ((embed_u64)power >= (embed_u64)ORIOR_EXACT_BITS))
     {
         zeta_stop("a power of two does not fit the width");
     }
     orior_exact_zero(result);
     // The power is in range, and the limb index and the bit within the limb follow from it.
-    result->limb[(size_t)power / 32u] = (uint32_t)1u << ((uint32_t)power % 32u);
+    result->limb[(size_t)power / 32u] = (embed_u32)1u << ((embed_u32)power % 32u);
     result->sign = 1;
 }
 
-int64_t z_bit_length(const OriorExactInteger *value)
+embed_i64 z_bit_length(const OriorExactInteger *value)
 {
     for (size_t at = ORIOR_EXACT_LIMBS; at > 0u; at -= 1u)
     {
-        uint32_t word = value->limb[at - 1u];
+        embed_u32 word = value->limb[at - 1u];
         if (word != 0u)
         {
-            int64_t bits = 0;
+            embed_i64 bits = 0;
             while (word != 0u)
             {
                 bits += 1;
                 word >>= 1u;
             }
             // The limb count is far below INT64_MAX / 32.
-            return ((int64_t)(at - 1u) * 32) + bits;
+            return ((embed_i64)(at - 1u) * 32) + bits;
         }
     }
     return 0;
@@ -240,14 +258,18 @@ void z_text(const OriorExactInteger *value, char *text, size_t capacity)
 {
     if (value->sign == 0)
     {
-        snprintf(text, capacity, "0");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+            mmgr_line_put(&buffer_line, "0");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
     enum
     {
         CHUNKS = 4096
     };
-    static uint32_t chunk[CHUNKS];
+    static embed_u32 chunk[CHUNKS];
     size_t chunks = 0u;
     OriorExactInteger rest;
     z_abs(value, &rest);
@@ -269,25 +291,34 @@ void z_text(const OriorExactInteger *value, char *text, size_t capacity)
     size_t used = 0u;
     if (value->sign < 0)
     {
-        used += (size_t)snprintf(text + used, capacity - used, "-");
+        VerbaLinea formed_line_1 = mmgr_line_over(text + used, capacity - used);
+        mmgr_line_put(&formed_line_1, "-");
+        (void)mmgr_line_finish(&formed_line_1);
+        used += (size_t)(int)formed_line_1.at;
     }
-    used += (size_t)snprintf(text + used, capacity - used, "%u", (unsigned)chunk[chunks - 1u]);
+    VerbaLinea formed_line_2 = mmgr_line_over(text + used, capacity - used);
+    mmgr_line_decimal(&formed_line_2, (unsigned)chunk[chunks - 1u], 1u);
+    (void)mmgr_line_finish(&formed_line_2);
+    used += (size_t)(int)formed_line_2.at;
     for (size_t at = chunks - 1u; (at > 0u) && (used < capacity); at -= 1u)
     {
-        used += (size_t)snprintf(text + used, capacity - used, "%09u", (unsigned)chunk[at - 1u]);
+        VerbaLinea formed_line_3 = mmgr_line_over(text + used, capacity - used);
+        mmgr_line_decimal(&formed_line_3, (unsigned)chunk[at - 1u], 9u);
+        (void)mmgr_line_finish(&formed_line_3);
+        used += (size_t)(int)formed_line_3.at;
     }
 }
 
-void z_print(const OriorExactInteger *value, FILE *out)
+void z_print(const OriorExactInteger *value, PlatformFile *out)
 {
     static char text[40000];
     z_text(value, text, sizeof(text));
-    fputs(text, out);
+    platform_file_text_put(text, out);
 }
 
 /* ---------------------------------------------------------------- decimal pairs */
 
-void pair_make(const OriorExactInteger *numerator, int32_t places, DecimalPair *pair)
+void pair_make(const OriorExactInteger *numerator, embed_i32 places, DecimalPair *pair)
 {
     if (numerator->sign == 0)
     {
@@ -298,7 +329,7 @@ void pair_make(const OriorExactInteger *numerator, int32_t places, DecimalPair *
     OriorExactInteger value = *numerator;
     OriorExactInteger ten;
     z_set(&ten, 10);
-    int32_t kept = places;
+    embed_i32 kept = places;
     while (kept > 0)
     {
         OriorExactInteger quotient;
@@ -315,22 +346,22 @@ void pair_make(const OriorExactInteger *numerator, int32_t places, DecimalPair *
     pair->places = kept;
 }
 
-void pair_small(int64_t numerator, int32_t places, DecimalPair *pair)
+void pair_small(embed_i64 numerator, embed_i32 places, DecimalPair *pair)
 {
     OriorExactInteger value;
     z_set(&value, numerator);
     pair_make(&value, places, pair);
 }
 
-int32_t pair_common(const DecimalPair *left, const DecimalPair *right, OriorExactInteger *left_value,
-                    OriorExactInteger *right_value)
+embed_i32 pair_common(const DecimalPair *left, const DecimalPair *right, OriorExactInteger *left_value,
+                      OriorExactInteger *right_value)
 {
-    const int32_t places = (left->places > right->places) ? left->places : right->places;
+    const embed_i32 places = (left->places > right->places) ? left->places : right->places;
     *left_value = left->numerator;
     *right_value = right->numerator;
     // Each difference is at least zero, and fits a uint32_t.
-    zeta_require(orior_exact_scale_by_ten(left_value, (uint32_t)(places - left->places)), "scale");
-    zeta_require(orior_exact_scale_by_ten(right_value, (uint32_t)(places - right->places)), "scale");
+    zeta_require(orior_exact_scale_by_ten(left_value, (embed_u32)(places - left->places)), "scale");
+    zeta_require(orior_exact_scale_by_ten(right_value, (embed_u32)(places - right->places)), "scale");
     return places;
 }
 
@@ -338,7 +369,7 @@ void pair_plus(const DecimalPair *left, const DecimalPair *right, DecimalPair *r
 {
     OriorExactInteger first;
     OriorExactInteger second;
-    const int32_t places = pair_common(left, right, &first, &second);
+    const embed_i32 places = pair_common(left, right, &first, &second);
     z_add(&first, &second, &first);
     pair_make(&first, places, result);
 }
@@ -347,7 +378,7 @@ void pair_minus(const DecimalPair *left, const DecimalPair *right, DecimalPair *
 {
     OriorExactInteger first;
     OriorExactInteger second;
-    const int32_t places = pair_common(left, right, &first, &second);
+    const embed_i32 places = pair_common(left, right, &first, &second);
     z_sub(&first, &second, &first);
     pair_make(&first, places, result);
 }
@@ -393,7 +424,7 @@ void pair_units(const char *text, DecimalPair *pair)
     OriorExactInteger ten;
     z_set(&ten, 10);
     int negative = 0;
-    int32_t places = 0;
+    embed_i32 places = 0;
     int after = 0;
     int digits = 0;
     const char *at = text + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -415,7 +446,7 @@ void pair_units(const char *text, DecimalPair *pair)
             continue;
         }
         // Explicit cast reads the byte as its code point
-        if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)*at))
+        if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*at))
         {
             zeta_stop("text that is not plain decimal");
         }
@@ -437,10 +468,10 @@ void pair_units(const char *text, DecimalPair *pair)
     pair_make(&value, places, pair);
 }
 
-void pair_text(const DecimalPair *value, int32_t places, char *text, size_t capacity)
+void pair_text(const DecimalPair *value, embed_i32 places, char *text, size_t capacity)
 {
     OriorExactInteger scaled = value->numerator;
-    zeta_require(orior_exact_scale_by_ten(&scaled, (uint32_t)places), "scale");
+    zeta_require(orior_exact_scale_by_ten(&scaled, (embed_u32)places), "scale");
     OriorExactInteger under;
     z_ten_to(value->places, &under);
     z_floor_div(&scaled, &under, &scaled);
@@ -459,25 +490,37 @@ void pair_text(const DecimalPair *value, int32_t places, char *text, size_t capa
     const int pad = (length < (size_t)places) ? (int)((size_t)places - length) : 0;
     if (pad == 0)
     {
-        snprintf(text, capacity, "%s.%s", whole_text, part_text);
+        VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+        mmgr_line_put(&buffer_line, whole_text);
+        mmgr_line_put(&buffer_line, ".");
+        mmgr_line_put(&buffer_line, part_text);
+        (void)mmgr_line_finish(&buffer_line);
     }
     else
     {
-        size_t used = (size_t)snprintf(text, capacity, "%s.", whole_text);
+        VerbaLinea formed_line_4 = mmgr_line_over(text, capacity);
+        mmgr_line_put(&formed_line_4, whole_text);
+        mmgr_line_put(&formed_line_4, ".");
+        (void)mmgr_line_finish(&formed_line_4);
+        size_t used = (size_t)(int)formed_line_4.at;
         for (int count = 0; (count < pad) && (used + 1u < capacity); count += 1)
         {
             text[used] = '0';
             used += 1u;
         }
-        snprintf(text + used, capacity - used, "%s", part_text);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text + used, capacity - used);
+            mmgr_line_put(&buffer_line, part_text);
+            (void)mmgr_line_finish(&buffer_line);
+        }
     }
 }
 
-void pair_print(const DecimalPair *value, int32_t places, FILE *out)
+void pair_print(const DecimalPair *value, embed_i32 places, PlatformFile *out)
 {
     static char text[8192];
     pair_text(value, places, text, sizeof(text));
-    fputs(text, out);
+    platform_file_text_put(text, out);
 }
 
 int pair_holds(const DecimalPair *low, const DecimalPair *high, const char *published)
@@ -503,7 +546,7 @@ int pair_holds(const DecimalPair *low, const DecimalPair *high, const char *publ
  * @param[out] result      The value [BORROWS].
  * @note Each term is an exact integer division of the scale. The walk stops when the running power floors to zero.
  */
-void zeta_arctan_inverse(int64_t denominator, const OriorExactInteger *scale, OriorExactInteger *result)
+void zeta_arctan_inverse(embed_i64 denominator, const OriorExactInteger *scale, OriorExactInteger *result)
 {
     orior_exact_zero(result);
     OriorExactInteger under;
@@ -512,7 +555,7 @@ void zeta_arctan_inverse(int64_t denominator, const OriorExactInteger *scale, Or
     z_floor_div(scale, &under, &power);
     OriorExactInteger squared;
     z_set(&squared, denominator * denominator);
-    for (int64_t step = 0; power.sign != 0; step += 1)
+    for (embed_i64 step = 0; power.sign != 0; step += 1)
     {
         OriorExactInteger odd;
         z_set(&odd, (2 * step) + 1);
@@ -573,7 +616,7 @@ void zeta_ln_two_artanh(const OriorExactInteger *scale, OriorExactInteger *resul
     z_set(&nine, 9);
     OriorExactInteger power;
     z_floor_div(scale, &three, &power);
-    for (int64_t step = 0; power.sign != 0; step += 1)
+    for (embed_i64 step = 0; power.sign != 0; step += 1)
     {
         OriorExactInteger odd;
         z_set(&odd, (2 * step) + 1);
@@ -596,7 +639,7 @@ void zeta_artanh(const OriorExactInteger *numerator, const OriorExactInteger *de
     OriorExactInteger under_square;
     z_mul(numerator, numerator, &top_square);
     z_mul(denominator, denominator, &under_square);
-    for (int64_t step = 0; power.sign != 0; step += 1)
+    for (embed_i64 step = 0; power.sign != 0; step += 1)
     {
         OriorExactInteger odd;
         z_set(&odd, (2 * step) + 1);
@@ -628,7 +671,7 @@ typedef void (*ConstantRoute)(const OriorExactInteger *argument, const OriorExac
  * @param[in]  name     The name of the constant, for the message [BORROWS].
  * @param[out] result   The agreed value [BORROWS].
  */
-static void agree(ConstantRoute first, ConstantRoute second, const OriorExactInteger *argument, int32_t places,
+static void agree(ConstantRoute first, ConstantRoute second, const OriorExactInteger *argument, embed_i32 places,
                   const char *name, OriorExactInteger *result)
 {
     if (places < 1)
@@ -647,8 +690,18 @@ static void agree(ConstantRoute first, ConstantRoute second, const OriorExactInt
     z_floor_div(&two, &drop, &two);
     if (!orior_exact_equal(&one, &two))
     {
-        fprintf(stderr, "  %s: the two routes disagree at %d places\n", name, (int)places);
-        exit(2);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_put(&engine_note.line, ": the two routes disagree at ");
+            mmgr_line_decimal_signed(&engine_note.line, (int)places);
+            mmgr_line_put(&engine_note.line, " places");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
     }
     *result = one;
 }
@@ -688,7 +741,7 @@ static void route_euler(const OriorExactInteger *argument, const OriorExactInteg
  */
 static void ln_by_two(const OriorExactInteger *argument, const OriorExactInteger *scale, OriorExactInteger *result)
 {
-    const int64_t k = z_bit_length(argument) - 1;
+    const embed_i64 k = z_bit_length(argument) - 1;
     OriorExactInteger power;
     z_two_to(k, &power);
     OriorExactInteger two;
@@ -713,7 +766,7 @@ static void ln_by_two(const OriorExactInteger *argument, const OriorExactInteger
  */
 static void ln_by_three(const OriorExactInteger *argument, const OriorExactInteger *scale, OriorExactInteger *result)
 {
-    int64_t j = 0;
+    embed_i64 j = 0;
     OriorExactInteger power;
     z_set(&power, 1);
     for (;;)
@@ -747,9 +800,9 @@ static void ln_by_three(const OriorExactInteger *argument, const OriorExactInteg
 /** @brief One kept value of a constant, at a key. */
 typedef struct
 {
-    int64_t key_number;      /**< The argument, where it fits a machine integer. */
+    embed_i64 key_number;    /**< The argument, where it fits a machine integer. */
     char *key_text;          /**< The argument as text, or NULL [OWNS]. */
-    int32_t key_places;      /**< The places. */
+    embed_i32 key_places;    /**< The places. */
     int used;                /**< Nonzero where the entry holds a value. */
     OriorExactInteger value; /**< The value. */
 } ConstantEntry;
@@ -770,12 +823,12 @@ typedef struct
  * @param[in] places The places.
  * @return           The hash.
  */
-static uint64_t constant_hash(int64_t number, const char *text, int32_t places)
+static embed_u64 constant_hash(embed_i64 number, const char *text, embed_i32 places)
 {
-    uint64_t hash = ((uint64_t)number * 1000003u) ^ (uint64_t)(uint32_t)places;
+    embed_u64 hash = ((embed_u64)number * 1000003u) ^ (embed_u64)(embed_u32)places;
     for (const char *at = text; (at != NULL) && (*at != '\0'); at += 1)
     {
-        hash = (hash ^ (uint64_t)(unsigned char)*at) * 1099511628211u;
+        hash = (hash ^ (embed_u64)(unsigned char)*at) * 1099511628211u;
     }
     return hash;
 }
@@ -789,7 +842,7 @@ static uint64_t constant_hash(int64_t number, const char *text, int32_t places)
  * @param[in] places The places.
  * @return           1 where the entry holds the key.
  */
-static int constant_matches(const ConstantEntry *entry, int64_t number, const char *text, int32_t places)
+static int constant_matches(const ConstantEntry *entry, embed_i64 number, const char *text, embed_i32 places)
 {
     if ((entry->key_number != number) || (entry->key_places != places))
     {
@@ -812,7 +865,7 @@ static int constant_matches(const ConstantEntry *entry, int64_t number, const ch
  * @param[in]     places The places.
  * @return               The entry [BORROWS].
  */
-static ConstantEntry *constant_slot(ConstantTable *table, int64_t number, const char *text, int32_t places)
+static ConstantEntry *constant_slot(ConstantTable *table, embed_i64 number, const char *text, embed_i32 places)
 {
     if ((table->count * 2u) >= table->capacity)
     {
@@ -853,7 +906,8 @@ static ConstantEntry *constant_slot(ConstantTable *table, int64_t number, const 
  * @param[in]     text   The argument as text, or NULL [BORROWS].
  * @param[in]     places The places.
  */
-static void constant_fill(ConstantTable *table, ConstantEntry *entry, int64_t number, const char *text, int32_t places)
+static void constant_fill(ConstantTable *table, ConstantEntry *entry, embed_i64 number, const char *text,
+                          embed_i32 places)
 {
     entry->key_number = number;
     entry->key_text = NULL;
@@ -871,7 +925,7 @@ static void constant_fill(ConstantTable *table, ConstantEntry *entry, int64_t nu
     table->count += 1u;
 }
 
-void zeta_pi(int32_t places, OriorExactInteger *result)
+void zeta_pi(embed_i32 places, OriorExactInteger *result)
 {
     static ConstantTable table = {NULL, 0u, 0u};
     ConstantEntry *const entry = constant_slot(&table, 0, NULL, places);
@@ -883,14 +937,19 @@ void zeta_pi(int32_t places, OriorExactInteger *result)
     *result = entry->value;
 }
 
-void zeta_ln(int64_t n, int32_t places, OriorExactInteger *result)
+void zeta_ln(embed_i64 n, embed_i32 places, OriorExactInteger *result)
 {
     static ConstantTable table = {NULL, 0u, 0u};
     ConstantEntry *const entry = constant_slot(&table, n, NULL, places);
     if (!entry->used)
     {
         char name[32];
-        snprintf(name, sizeof(name), "ln %lld", (long long)n);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&buffer_line, "ln ");
+            mmgr_line_decimal_signed(&buffer_line, (long long)n);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         OriorExactInteger argument;
         z_set(&argument, n);
         agree(ln_by_two, ln_by_three, &argument, places, name, &entry->value);
@@ -899,7 +958,7 @@ void zeta_ln(int64_t n, int32_t places, OriorExactInteger *result)
     *result = entry->value;
 }
 
-void zeta_ln_big(const OriorExactInteger *n, int32_t places, OriorExactInteger *result)
+void zeta_ln_big(const OriorExactInteger *n, embed_i32 places, OriorExactInteger *result)
 {
     if (z_bit_length(n) <= 62)
     {
@@ -927,7 +986,7 @@ void zeta_ln_big(const OriorExactInteger *n, int32_t places, OriorExactInteger *
  * @param[in]  digits The places.
  * @param[out] result The value [BORROWS].
  */
-static void exp_of(const OriorExactInteger *x, int32_t digits, OriorExactInteger *result)
+static void exp_of(const OriorExactInteger *x, embed_i32 digits, OriorExactInteger *result)
 {
     OriorExactInteger scale;
     z_ten_to(digits, &scale);
@@ -937,13 +996,13 @@ static void exp_of(const OriorExactInteger *x, int32_t digits, OriorExactInteger
     z_neg(x, &negative);
     OriorExactInteger count;
     z_floor_div(&negative, &ln_two, &count);
-    const int64_t k = z_small(&count) + 1;
+    const embed_i64 k = z_small(&count) + 1;
     OriorExactInteger r;
     z_mul_small(&ln_two, k, &r);
     z_add(x, &r, &r);
     OriorExactInteger total = scale;
     OriorExactInteger term = scale;
-    for (int64_t step = 1; term.sign != 0; step += 1)
+    for (embed_i64 step = 1; term.sign != 0; step += 1)
     {
         z_mul(&term, &r, &term);
         OriorExactInteger under;
@@ -959,7 +1018,7 @@ static void exp_of(const OriorExactInteger *x, int32_t digits, OriorExactInteger
     z_floor_div(&total, &down, result);
 }
 
-void zeta_cos_sin(const OriorExactInteger *y, int32_t digits, OriorExactInteger *cosine, OriorExactInteger *sine)
+void zeta_cos_sin(const OriorExactInteger *y, embed_i32 digits, OriorExactInteger *cosine, OriorExactInteger *sine)
 {
     static const int cos_sign[4] = {1, 0, -1, 0};
     static const int sin_sign[4] = {0, 1, 0, -1};
@@ -978,7 +1037,7 @@ void zeta_cos_sin(const OriorExactInteger *y, int32_t digits, OriorExactInteger 
     orior_exact_zero(cosine);
     orior_exact_zero(sine);
     OriorExactInteger term = scale;
-    for (int64_t step = 0; term.sign != 0;)
+    for (embed_i64 step = 0; term.sign != 0;)
     {
         if (cos_sign[step % 4] > 0)
         {
@@ -1004,7 +1063,7 @@ void zeta_cos_sin(const OriorExactInteger *y, int32_t digits, OriorExactInteger 
     }
 }
 
-void zeta_power_minus_s(int64_t n, const ZetaPoint *point, int32_t digits, OriorExactInteger out[4])
+void zeta_power_minus_s(embed_i64 n, const ZetaPoint *point, embed_i32 digits, OriorExactInteger out[4])
 {
     OriorExactInteger scale;
     z_ten_to(digits, &scale);
@@ -1053,10 +1112,10 @@ static size_t bernoulli_count = 0u;
  * @param[in]  column The column.
  * @param[out] result The binomial coefficient [BORROWS].
  */
-static void binomial_exact(int64_t row, int64_t column, OriorExactInteger *result)
+static void binomial_exact(embed_i64 row, embed_i64 column, OriorExactInteger *result)
 {
     z_set(result, 1);
-    for (int64_t index = 0; index < column; index += 1)
+    for (embed_i64 index = 0; index < column; index += 1)
     {
         z_mul_small(result, row - index, result);
         OriorExactInteger under;
@@ -1065,7 +1124,7 @@ static void binomial_exact(int64_t row, int64_t column, OriorExactInteger *resul
     }
 }
 
-void zeta_bernoulli(int64_t k, ZetaRational *result)
+void zeta_bernoulli(embed_i64 k, ZetaRational *result)
 {
     if (bernoulli_values == NULL)
     {
@@ -1077,7 +1136,7 @@ void zeta_bernoulli(int64_t k, ZetaRational *result)
     }
     while (bernoulli_count <= (size_t)(2 * k))
     {
-        const int64_t n = (int64_t)bernoulli_count;
+        const embed_i64 n = (embed_i64)bernoulli_count;
         OriorExactInteger top;
         OriorExactInteger under;
         z_set(&top, 0);
@@ -1085,7 +1144,7 @@ void zeta_bernoulli(int64_t k, ZetaRational *result)
         // C(n + 1, j), advanced one step per j: C(n + 1, j + 1) = C(n + 1, j) (n + 1 - j) / (j + 1).
         OriorExactInteger choose;
         binomial_exact(n + 1, 0, &choose);
-        for (int64_t j = 0; j < n; j += 1)
+        for (embed_i64 j = 0; j < n; j += 1)
         {
             const ZetaRational *const term = &bernoulli_values[j];
             OriorExactInteger first;
@@ -1119,7 +1178,7 @@ void zeta_bernoulli(int64_t k, ZetaRational *result)
     const ZetaRational *const value = &bernoulli_values[2 * k];
     OriorExactInteger factorial;
     z_set(&factorial, 1);
-    for (int64_t j = 2; j <= (2 * k); j += 1)
+    for (embed_i64 j = 2; j <= (2 * k); j += 1)
     {
         z_mul_small(&factorial, j, &factorial);
     }
@@ -1170,12 +1229,12 @@ static void complex_add(const OriorExactInteger left[3], const OriorExactInteger
  * @note C is N/(s-1), gated by the integral, plus 1/2, plus the sum of B_2k/(2k)! s(s+1)...(s+2k-2) N^(1-2k) for
  *       k = 1 .. N. The product s(s+1)...(s+2k-2) and its derivative advance together.
  */
-static void tail_coefficient(const ZetaPoint *point, int64_t n_sum, int integral, OriorExactInteger total[3],
+static void tail_coefficient(const ZetaPoint *point, embed_i64 n_sum, int integral, OriorExactInteger total[3],
                              OriorExactInteger slope[3])
 {
     OriorExactInteger xs;
     OriorExactInteger xt;
-    const int32_t places = pair_common(&point->sigma, &point->t, &xs, &xt);
+    const embed_i32 places = pair_common(&point->sigma, &point->t, &xs, &xt);
     OriorExactInteger unit;
     z_ten_to(places, &unit);
     OriorExactInteger shifted;
@@ -1187,7 +1246,7 @@ static void tail_coefficient(const ZetaPoint *point, int64_t n_sum, int integral
     z_add(&size, &product, &size);
 
     OriorExactInteger gated;
-    z_mul_small(&unit, (int64_t)integral * n_sum, &gated);
+    z_mul_small(&unit, (embed_i64)integral * n_sum, &gated);
     OriorExactInteger half[3];
     z_set(&half[0], 1);
     z_set(&half[1], 0);
@@ -1224,7 +1283,7 @@ static void tail_coefficient(const ZetaPoint *point, int64_t n_sum, int integral
     z_set(&n_value, n_sum);
     OriorExactInteger n_square;
     z_set(&n_square, n_sum * n_sum);
-    for (int64_t k = 1; k <= n_sum; k += 1)
+    for (embed_i64 k = 1; k <= n_sum; k += 1)
     {
         ZetaRational bernoulli;
         zeta_bernoulli(k, &bernoulli);
@@ -1242,7 +1301,7 @@ static void tail_coefficient(const ZetaPoint *point, int64_t n_sum, int integral
         z_mul(&bernoulli.top, &turning_im, &term[1]);
         complex_add(slope, term, sum);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slope, .src = sum, .bytes = sizeof(sum));
-        for (int64_t j = (2 * k) - 1; j <= (2 * k); j += 1)
+        for (embed_i64 j = (2 * k) - 1; j <= (2 * k); j += 1)
         {
             OriorExactInteger re;
             z_mul_small(&unit, j, &re);
@@ -1309,13 +1368,13 @@ static void times_rational(const OriorExactInteger *a, const OriorExactInteger *
  * @param[in]  powers   The powers, four values each [BORROWS].
  * @param[out] result   Re, Im, Re', Im' [BORROWS].
  */
-static void zeta_at(const ZetaPoint *point, int64_t n_sum, int integral, const OriorExactInteger (*powers)[4],
+static void zeta_at(const ZetaPoint *point, embed_i64 n_sum, int integral, const OriorExactInteger (*powers)[4],
                     OriorExactInteger result[4])
 {
     for (unsigned part = 0u; part < 4u; part += 1u)
     {
         orior_exact_zero(&result[part]);
-        for (int64_t n = 0; n < (n_sum - 1); n += 1)
+        for (embed_i64 n = 0; n < (n_sum - 1); n += 1)
         {
             z_add(&result[part], &powers[n][part], &result[part]);
         }
@@ -1338,14 +1397,14 @@ static void zeta_at(const ZetaPoint *point, int64_t n_sum, int integral, const O
     z_add(&result[3], &second_slope[1], &result[3]);
 }
 
-void zeta_routes(const ZetaPoint *point, int32_t places, int64_t n_sum, int integral, OriorExactInteger values[8])
+void zeta_routes(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int integral, OriorExactInteger values[8])
 {
-    const int32_t digits = places + ZETA_GUARD;
+    const embed_i32 digits = places + ZETA_GUARD;
     // The count of powers is 2N, which fits size_t.
     const size_t count = (size_t)(2 * n_sum);
     OriorExactInteger(*const powers)[4] = (OriorExactInteger(*)[4])zeta_memory(
         platform_cell_taken(count * sizeof(OriorExactInteger[4]), platform_place_g_program_owner, 0));
-    for (int64_t n = 1; n <= (2 * n_sum); n += 1)
+    for (embed_i64 n = 1; n <= (2 * n_sum); n += 1)
     {
         zeta_power_minus_s(n, point, digits, powers[n - 1]);
     }
@@ -1356,7 +1415,7 @@ void zeta_routes(const ZetaPoint *point, int32_t places, int64_t n_sum, int inte
     z_ten_to(ZETA_GUARD, &drop);
     for (unsigned at = 0u; at < 8u; at += 1u)
     {
-        const int32_t sign = values[at].sign;
+        const embed_i32 sign = values[at].sign;
         OriorExactInteger size;
         z_abs(&values[at], &size);
         z_floor_div(&size, &drop, &values[at]);
@@ -1367,7 +1426,7 @@ void zeta_routes(const ZetaPoint *point, int32_t places, int64_t n_sum, int inte
     }
 }
 
-void zeta_gap(const ZetaPoint *point, int32_t places, int64_t n_sum, int integral, OriorExactInteger *gap,
+void zeta_gap(const ZetaPoint *point, embed_i32 places, embed_i64 n_sum, int integral, OriorExactInteger *gap,
               OriorExactInteger value[2])
 {
     OriorExactInteger values[8];
@@ -1382,10 +1441,10 @@ void zeta_gap(const ZetaPoint *point, int32_t places, int64_t n_sum, int integra
     value[1] = values[1];
 }
 
-int64_t zeta_agreed_value(const ZetaPoint *point, int32_t places, OriorExactInteger value[2],
-                          OriorExactInteger gaps[64], size_t *count)
+embed_i64 zeta_agreed_value(const ZetaPoint *point, embed_i32 places, OriorExactInteger value[2],
+                            OriorExactInteger gaps[64], size_t *count)
 {
-    int64_t n_sum = 1;
+    embed_i64 n_sum = 1;
     *count = 0u;
     for (;;)
     {
@@ -1428,7 +1487,7 @@ void rational_make(const OriorExactInteger *top, const OriorExactInteger *under,
     z_div_exact(&denominator, &divisor, &result->under);
 }
 
-void rational_small(int64_t top, int64_t under, ZetaRational *result)
+void rational_small(embed_i64 top, embed_i64 under, ZetaRational *result)
 {
     OriorExactInteger numerator;
     OriorExactInteger denominator;
@@ -1492,7 +1551,7 @@ double rational_to_double(const ZetaRational *value)
     OriorExactInteger size;
     z_abs(&value->top, &size);
     // A quotient of 55 bits: 54 for the double and its rounding bit, and one more. The rest decides a tie.
-    const int64_t shift = 55 - (z_bit_length(&size) - z_bit_length(&value->under));
+    const embed_i64 shift = 55 - (z_bit_length(&size) - z_bit_length(&value->under));
     OriorExactInteger top = size;
     OriorExactInteger under = value->under;
     if (shift >= 0)
@@ -1510,11 +1569,11 @@ double rational_to_double(const ZetaRational *value)
     OriorExactInteger quotient;
     OriorExactInteger remainder;
     zeta_require(orior_exact_divide(&top, &under, &quotient, &remainder), "division");
-    int64_t mantissa = z_small(&quotient);
-    int64_t exponent = -shift;
+    embed_i64 mantissa = z_small(&quotient);
+    embed_i64 exponent = -shift;
     // The quotient has 55 or 56 bits. Bring it to 54: 53 bits and the rounding bit.
     int sticky = remainder.sign != 0;
-    while (mantissa >= ((int64_t)1 << 54))
+    while (mantissa >= ((embed_i64)1 << 54))
     {
         sticky = sticky || ((mantissa & 1) != 0);
         mantissa >>= 1;
@@ -1528,7 +1587,7 @@ double rational_to_double(const ZetaRational *value)
         mantissa += 1;
     }
     // The exponent of a value in this tree fits an int.
-    const double magnitude = ldexp((double)mantissa, (int)exponent);
+    const double magnitude = arith_ldexp((double)mantissa, (int)exponent);
     return (value->top.sign < 0) ? -magnitude : magnitude;
 }
 
@@ -1541,9 +1600,19 @@ void rational_text(const ZetaRational *value, char *text, size_t capacity)
     z_set(&one, 1);
     if (orior_exact_equal(&value->under, &one))
     {
-        snprintf(text, capacity, "%s", top_text);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+            mmgr_line_put(&buffer_line, top_text);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
     z_text(&value->under, under_text, sizeof(under_text));
-    snprintf(text, capacity, "%s/%s", top_text, under_text);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+        mmgr_line_put(&buffer_line, top_text);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, under_text);
+        (void)mmgr_line_finish(&buffer_line);
+    }
 }

@@ -55,90 +55,64 @@
  */
 #include "../../../../examples/0_experimental/exact_navier_stokes/torus_fields.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdarg.h>
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief The viscosity, 0.1, as the decimal text reads it. */
 static const Viscosity VISCOSITY = {1, 1u};
 
 /** @brief The deposit 1.234567, as a numerator at decimal places. */
-static const int64_t DEPOSIT_TOP = 1234567;
+static const embed_i64 DEPOSIT_TOP = 1234567;
 
 /** @brief The places of the deposit. */
-static const uint32_t DEPOSIT_PLACES = 6u;
+static const embed_u32 DEPOSIT_PLACES = 6u;
 
 /** @brief The stand-in for the true value that the deposit cuts, 1.2345671234567, as a numerator. */
-static const int64_t TRUTH_TOP = 12345671234567;
+static const embed_i64 TRUTH_TOP = 12345671234567;
 
 /** @brief The places of the stand-in. */
-static const uint32_t TRUTH_PLACES = 13u;
+static const embed_u32 TRUTH_PLACES = 13u;
 
 /* ---------------------------------------------------------------- text, the canonical form of a reach */
 
+/** @brief The bytes that a reach text grows to at most. */
+#define REACH_TEXT_MAX (1ULL << 26u)
+
 /** @brief A text that grows, the canonical form of the value that a probe reaches. */
-typedef struct
-{
-    char *bytes;     /**< The text, with a zero at the end [OWNS]. */
-    size_t length;   /**< Bytes before the zero. */
-    size_t capacity; /**< Bytes of the buffer. */
-} ReachText;
+typedef PlatformText ReachText;
 
 /**
- * @brief An empty text.
+ * @brief An empty text, on the temporary tier: the call that begins it ends it.
  *
  * @param[out] text The text [BORROWS].
  */
 static void text_begin(ReachText *text)
 {
-    text->capacity = 256u;
-    text->bytes = (char *)malloc(text->capacity);
-    if (text->bytes == NULL)
-    {
-        fprintf(stderr, "  out of memory\n");
-        exit(2);
-    }
-    text->bytes[0] = '\0';
-    text->length = 0u;
+    platform_text_begun(text, REACH_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
 /**
- * @brief Appends formatted text.
+ * @brief The bytes of a text, terminated. A text that passed its bound stops the proof.
  *
- * @param[in,out] text   The text [BORROWS].
- * @param[in]     format The format [BORROWS].
+ * @param[in,out] text The text [BORROWS].
+ * @return            The bytes [BORROWS].
  */
-static void text_put(ReachText *text, const char *format, ...)
+static const char *text_read(ReachText *text)
 {
-    for (;;)
+    const char *const bytes = mmgr_line_ok(&text->line) ? platform_text_bytes(text) : NULL;
+    if (bytes == NULL)
     {
-        va_list arguments;
-        va_start(arguments, format);
-        const int wrote = vsnprintf(text->bytes + text->length, text->capacity - text->length, format, arguments);
-        va_end(arguments);
-        // vsnprintf returns a negative count only on an encoding error, which no format here makes.
-        const size_t needed = (wrote < 0) ? 0u : (size_t)wrote;
-        if ((text->length + needed) < text->capacity)
-        {
-            text->length += needed;
-            return;
-        }
-        text->capacity = (text->capacity + needed) * 2u;
-        char *const grown = (char *)realloc(text->bytes, text->capacity);
-        if (grown == NULL)
-        {
-            fprintf(stderr, "  out of memory\n");
-            exit(2);
-        }
-        text->bytes = grown;
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  a reach text passed its bound");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        platform_process_ended(2);
     }
+    return bytes;
 }
 
 /**
@@ -151,7 +125,7 @@ static void text_big(ReachText *text, const OriorExactInteger *value)
 {
     static char digits[40000];
     big_text(value, digits, sizeof(digits));
-    text_put(text, "%s", digits);
+    mmgr_line_put(&text->line, digits);
 }
 
 /**
@@ -161,10 +135,7 @@ static void text_big(ReachText *text, const OriorExactInteger *value)
  */
 static void text_free(ReachText *text)
 {
-    free(text->bytes);
-    text->bytes = NULL;
-    text->length = 0u;
-    text->capacity = 0u;
+    platform_text_ended(text);
 }
 
 /* ---------------------------------------------------------------- exact pairs */
@@ -225,7 +196,7 @@ static void pair_reduced(const OriorExactInteger *top, const OriorExactInteger *
  * @param[in]  under The denominator. It is not zero.
  * @param[out] pair  The reduced pair [BORROWS].
  */
-static void pair_small(int64_t top, int64_t under, ExactPair *pair)
+static void pair_small(embed_i64 top, embed_i64 under, ExactPair *pair)
 {
     OriorExactInteger numerator;
     OriorExactInteger denominator;
@@ -262,7 +233,7 @@ static void pair_add(const ExactPair *left, const ExactPair *right, ExactPair *s
 static void text_pair(ReachText *text, const ExactPair *pair)
 {
     text_big(text, &pair->top);
-    text_put(text, "/");
+    mmgr_line_put(&text->line, "/");
     text_big(text, &pair->under);
 }
 
@@ -273,10 +244,10 @@ static void text_pair(ReachText *text, const ExactPair *pair)
  * @param[in]  exponent The power.
  * @param[out] result   The power of the base [BORROWS].
  */
-static void big_power(const OriorExactInteger *base, uint32_t exponent, OriorExactInteger *result)
+static void big_power(const OriorExactInteger *base, embed_u32 exponent, OriorExactInteger *result)
 {
     big_set(result, 1);
-    for (uint32_t step = 0u; step < exponent; step += 1u)
+    for (embed_u32 step = 0u; step < exponent; step += 1u)
     {
         ring_require(orior_exact_multiply(result, base, result), "multiply");
     }
@@ -288,7 +259,7 @@ static void big_power(const OriorExactInteger *base, uint32_t exponent, OriorExa
  * @param[in]  power  The power.
  * @param[out] result The value [BORROWS].
  */
-static void ten_to(uint32_t power, OriorExactInteger *result)
+static void ten_to(embed_u32 power, OriorExactInteger *result)
 {
     big_set(result, 1);
     ring_require(orior_exact_scale_by_ten(result, power), "scale");
@@ -304,7 +275,7 @@ static void ten_to(uint32_t power, OriorExactInteger *result)
  * @param[in]  horizon_level The horizon.
  * @param[out] reached       The canonical text [BORROWS].
  */
-typedef void (*ReachFunction)(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached);
+typedef void (*ReachFunction)(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached);
 
 /** @brief The verdict of the probes on one object. */
 typedef struct
@@ -325,8 +296,8 @@ typedef struct
  * @param[in] target        The canonical text of the target [BORROWS].
  * @return                  The verdict. A probe raises one setting by one.
  */
-static Verdict boundary_type(ReachFunction reach, const void *context, int64_t format_level, int64_t horizon_level,
-                             const ReachText *target)
+static Verdict boundary_type(ReachFunction reach, const void *context, embed_i64 format_level, embed_i64 horizon_level,
+                             ReachText *target)
 {
     ReachText here;
     ReachText by_format;
@@ -338,12 +309,14 @@ static Verdict boundary_type(ReachFunction reach, const void *context, int64_t f
     reach(context, format_level + 1, horizon_level, &by_format);
     reach(context, format_level, horizon_level + 1, &by_horizon);
     Verdict verdict;
-    verdict.gap = !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = here.bytes, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                              .other = target->bytes, .ci = EMBED_FALSE);
-    verdict.moved_by_format = !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = by_format.bytes,
-                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = here.bytes, .ci = EMBED_FALSE);
-    verdict.moved_by_horizon = !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = by_horizon.bytes,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = here.bytes, .ci = EMBED_FALSE);
+    verdict.gap = !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text_read(&here), .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                              .other = text_read(target), .ci = EMBED_FALSE);
+    verdict.moved_by_format =
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text_read(&by_format), .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = text_read(&here), .ci = EMBED_FALSE);
+    verdict.moved_by_horizon =
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text_read(&by_horizon), .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = text_read(&here), .ci = EMBED_FALSE);
     if (!verdict.gap)
     {
         verdict.type = "none";
@@ -388,10 +361,19 @@ static const char *truth(int value)
  * @param[in] name    The name of the object [BORROWS].
  * @param[in] verdict The verdict.
  */
-static void describe(FILE *out, const char *name, Verdict verdict)
+static void describe(PlatformFile *out, const char *name, Verdict verdict)
 {
-    fprintf(out, "    %-48s gap %-5s format %-5s horizon %-5s -> %s\n", name, truth(verdict.gap),
-            truth(verdict.moved_by_format), truth(verdict.moved_by_horizon), verdict.type);
+    mmgr_line_put(platform_file_line(out), "    ");
+    mmgr_line_put_columns(platform_file_line(out), name, 48u);
+    mmgr_line_put(platform_file_line(out), " gap ");
+    mmgr_line_put_columns(platform_file_line(out), truth(verdict.gap), 5u);
+    mmgr_line_put(platform_file_line(out), " format ");
+    mmgr_line_put_columns(platform_file_line(out), truth(verdict.moved_by_format), 5u);
+    mmgr_line_put(platform_file_line(out), " horizon ");
+    mmgr_line_put_columns(platform_file_line(out), truth(verdict.moved_by_horizon), 5u);
+    mmgr_line_put(platform_file_line(out), " -> ");
+    mmgr_line_put(platform_file_line(out), verdict.type);
+    mmgr_line_put(platform_file_line(out), "\n");
 }
 
 /**
@@ -401,14 +383,15 @@ static void describe(FILE *out, const char *name, Verdict verdict)
  * @param[in] values The values [BORROWS].
  * @param[in] count  How many.
  */
-static void print_truths(FILE *out, const int *values, size_t count)
+static void print_truths(PlatformFile *out, const int *values, size_t count)
 {
-    fputs("[", out);
+    platform_file_text_put("[", out);
     for (size_t at = 0u; at < count; at += 1u)
     {
-        fprintf(out, "%s%s", (at > 0u) ? ", " : "", truth(values[at]));
+        mmgr_line_put(platform_file_line(out), (at > 0u) ? ", " : "");
+        mmgr_line_put(platform_file_line(out), truth(values[at]));
     }
-    fputs("]", out);
+    platform_file_text_put("]", out);
 }
 
 /* ---------------------------------------------------------------- positive controls, type known by construction */
@@ -416,9 +399,9 @@ static void print_truths(FILE *out, const int *values, size_t count)
 /** @brief A prime for a number-theoretic transform, with the 2-adic order of p - 1 and a primitive root. */
 typedef struct
 {
-    uint64_t prime;     /**< The prime. */
-    uint64_t order;     /**< The 2-adic order of p - 1. */
-    uint64_t generator; /**< A primitive root. */
+    embed_u64 prime;     /**< The prime. */
+    embed_u64 order;     /**< The 2-adic order of p - 1. */
+    embed_u64 generator; /**< A primitive root. */
 } FormatPrime;
 
 /** @brief The two formats: 119 * 2^23 + 1, and 15 * 2^27 + 1. */
@@ -432,10 +415,10 @@ static const FormatPrime FORMAT_PRIMES[2] = {{998244353u, 23u, 3u}, {2013265921u
  * @param[in] prime    The modulus.
  * @return             base^exponent mod prime.
  */
-static uint64_t power_mod(uint64_t base, uint64_t exponent, uint64_t prime)
+static embed_u64 power_mod(embed_u64 base, embed_u64 exponent, embed_u64 prime)
 {
-    uint64_t result = 1u;
-    uint64_t square = base % prime;
+    embed_u64 result = 1u;
+    embed_u64 square = base % prime;
     while (exponent > 0u)
     {
         if ((exponent & 1u) != 0u)
@@ -456,13 +439,13 @@ static uint64_t power_mod(uint64_t base, uint64_t exponent, uint64_t prime)
  * @param[in] length    The order.
  * @return              1 where a root of exactly that order exists.
  */
-static int has_root_of_order(uint64_t prime, uint64_t generator, uint64_t length)
+static int has_root_of_order(embed_u64 prime, embed_u64 generator, embed_u64 length)
 {
     if (((prime - 1u) % length) != 0u)
     {
         return 0;
     }
-    const uint64_t root = power_mod(generator, (prime - 1u) / length, prime);
+    const embed_u64 root = power_mod(generator, (prime - 1u) / length, prime);
     return (power_mod(root, length, prime) == 1u) && (power_mod(root, length / 2u, prime) != 1u);
 }
 
@@ -474,16 +457,17 @@ static int has_root_of_order(uint64_t prime, uint64_t generator, uint64_t length
  * @param[in]  horizon_level The highest exponent.
  * @param[out] reached       The exponents [BORROWS].
  */
-static void ntt_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void ntt_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     (void)context;
     const FormatPrime *const format = &FORMAT_PRIMES[(format_level < 1) ? 0 : 1];
-    text_put(reached, "N:");
-    for (int64_t exponent = 1; exponent <= horizon_level; exponent += 1)
+    mmgr_line_put(&reached->line, "N:");
+    for (embed_i64 exponent = 1; exponent <= horizon_level; exponent += 1)
     {
-        if (has_root_of_order(format->prime, format->generator, (uint64_t)1u << (uint64_t)exponent))
+        if (has_root_of_order(format->prime, format->generator, (embed_u64)1u << (embed_u64)exponent))
         {
-            text_put(reached, "%lld,", (long long)exponent);
+            mmgr_line_decimal_signed(&reached->line, (long long)exponent);
+            mmgr_line_put(&reached->line, ",");
         }
     }
 }
@@ -494,12 +478,13 @@ static void ntt_reach(const void *context, int64_t format_level, int64_t horizon
  * @param[in]  count The largest member.
  * @param[out] text  The text [BORROWS].
  */
-static void ntt_target(int64_t count, ReachText *text)
+static void ntt_target(embed_i64 count, ReachText *text)
 {
-    text_put(text, "N:");
-    for (int64_t exponent = 1; exponent <= count; exponent += 1)
+    mmgr_line_put(&text->line, "N:");
+    for (embed_i64 exponent = 1; exponent <= count; exponent += 1)
     {
-        text_put(text, "%lld,", (long long)exponent);
+        mmgr_line_decimal_signed(&text->line, (long long)exponent);
+        mmgr_line_put(&text->line, ",");
     }
 }
 
@@ -511,16 +496,19 @@ static void ntt_target(int64_t count, ReachText *text)
  * @param[in]  horizon_level The horizon.
  * @param[out] reached       The count [BORROWS].
  */
-static void tree_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void tree_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     (void)context;
     (void)format_level;
-    int64_t count = 1;
-    for (int64_t depth = 0; depth < ((horizon_level < 12) ? horizon_level : 12); depth += 1)
+    embed_i64 count = 1;
+    for (embed_i64 depth = 0; depth < ((horizon_level < 12) ? horizon_level : 12); depth += 1)
     {
         count *= 3;
     }
-    text_put(reached, "T:%lld", (long long)count);
+    {
+        mmgr_line_put(&reached->line, "T:");
+        mmgr_line_decimal_signed(&reached->line, (long long)count);
+    }
 }
 
 /**
@@ -531,12 +519,15 @@ static void tree_reach(const void *context, int64_t format_level, int64_t horizo
  * @param[in]  horizon_level Unused.
  * @param[out] reached       The count [BORROWS].
  */
-static void blind_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void blind_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     (void)context;
     (void)format_level;
     (void)horizon_level;
-    text_put(reached, "T:%lld", 2187LL);
+    {
+        mmgr_line_put(&reached->line, "T:");
+        mmgr_line_decimal_signed(&reached->line, 2187LL);
+    }
 }
 
 /**
@@ -545,10 +536,10 @@ static void blind_reach(const void *context, int64_t format_level, int64_t horiz
  * @param[in]  places The places.
  * @param[out] pair   The value [BORROWS].
  */
-static void deposit_at(int64_t places, ExactPair *pair)
+static void deposit_at(embed_i64 places, ExactPair *pair)
 {
     // The places are small, and fit a uint32_t: a probe raises them by one from six or thirty.
-    const uint32_t digits = (places > (int64_t)DEPOSIT_PLACES) ? (uint32_t)places : DEPOSIT_PLACES;
+    const embed_u32 digits = (places > (embed_i64)DEPOSIT_PLACES) ? (embed_u32)places : DEPOSIT_PLACES;
     OriorExactInteger top;
     big_set(&top, DEPOSIT_TOP);
     ring_require(orior_exact_scale_by_ten(&top, digits - DEPOSIT_PLACES), "scale");
@@ -579,13 +570,13 @@ static void truth_value(ExactPair *pair)
  * @param[in]  horizon_level Unused.
  * @param[out] reached       The value [BORROWS].
  */
-static void deposit_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void deposit_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     (void)context;
     (void)horizon_level;
     ExactPair pair;
     deposit_at(format_level, &pair);
-    text_put(reached, "P:");
+    mmgr_line_put(&reached->line, "P:");
     text_pair(reached, &pair);
 }
 
@@ -597,14 +588,14 @@ static void deposit_reach(const void *context, int64_t format_level, int64_t hor
  * @param[in]  horizon_level Unused.
  * @param[out] reached       The value [BORROWS].
  */
-static void rational_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void rational_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     (void)context;
     (void)format_level;
     (void)horizon_level;
     ExactPair pair;
     pair_small(22, 7, &pair);
-    text_put(reached, "P:");
+    mmgr_line_put(&reached->line, "P:");
     text_pair(reached, &pair);
 }
 
@@ -614,9 +605,9 @@ static void rational_reach(const void *context, int64_t format_level, int64_t ho
  * @param[in] out The stream [BORROWS].
  * @return        1 where each object has its forced type.
  */
-static int report_controls(FILE *out)
+static int report_controls(PlatformFile *out)
 {
-    fputs("  positive controls: four objects whose type is fixed by construction\n", out);
+    platform_file_text_put("  positive controls: four objects whose type is fixed by construction\n", out);
     ReachText target;
     text_begin(&target);
     ntt_target(25, &target);
@@ -624,7 +615,10 @@ static int report_controls(FILE *out)
     text_free(&target);
 
     text_begin(&target);
-    text_put(&target, "T:%lld", 531441LL);
+    {
+        mmgr_line_put(&target.line, "T:");
+        mmgr_line_decimal_signed(&target.line, 531441LL);
+    }
     const Verdict tree = boundary_type(tree_reach, NULL, 0, 7, &target);
     const Verdict blind = boundary_type(blind_reach, NULL, 0, 7, &target);
     text_free(&target);
@@ -632,7 +626,7 @@ static int report_controls(FILE *out)
     ExactPair truth_pair;
     truth_value(&truth_pair);
     text_begin(&target);
-    text_put(&target, "P:");
+    mmgr_line_put(&target.line, "P:");
     text_pair(&target, &truth_pair);
     const Verdict deposit = boundary_type(deposit_reach, NULL, 6, 0, &target);
     text_free(&target);
@@ -648,7 +642,8 @@ static int report_controls(FILE *out)
     describe(out, "the rational 22/7 against itself", exact_value);
     // The null for the classifier: a probe that cannot move the object reports measurement.
     describe(out, "null: the tree count with the horizon probe cut", blind);
-    fputs("    the null shows the limit: measurement means unmoved by OUR probes, and only that\n\n", out);
+    platform_file_text_put("    the null shows the limit: measurement means unmoved by OUR probes, and only that\n\n",
+                           out);
     return (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ntt.type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "format", .ci = EMBED_FALSE)) &&
            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = tree.type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -670,7 +665,7 @@ static int report_controls(FILE *out)
  * @param[in]  scale  The scale [BORROWS].
  * @param[out] result The scaled arctangent [BORROWS].
  */
-static void arctan_reciprocal(int64_t whole, const OriorExactInteger *scale, OriorExactInteger *result)
+static void arctan_reciprocal(embed_i64 whole, const OriorExactInteger *scale, OriorExactInteger *result)
 {
     orior_exact_zero(result);
     OriorExactInteger power;
@@ -678,7 +673,7 @@ static void arctan_reciprocal(int64_t whole, const OriorExactInteger *scale, Ori
     OriorExactInteger whole_squared;
     big_set(&whole_squared, whole * whole);
     int sign = 1;
-    for (int64_t index = 0;; index += 1)
+    for (embed_i64 index = 0;; index += 1)
     {
         OriorExactInteger divisor;
         OriorExactInteger odd;
@@ -710,17 +705,17 @@ static void arctan_reciprocal(int64_t whole, const OriorExactInteger *scale, Ori
  * @param[in]  digits The decimal places.
  * @param[out] result The scaled pi [BORROWS].
  */
-static void pi_scaled(uint32_t digits, OriorExactInteger *result)
+static void pi_scaled(embed_u32 digits, OriorExactInteger *result)
 {
     // The last value, kept. Every call of a run asks for the same few places.
-    static uint32_t cached_digits = 0u;
+    static embed_u32 cached_digits = 0u;
     static OriorExactInteger cached;
     if (cached_digits == digits)
     {
         *result = cached;
         return;
     }
-    const uint32_t guard = 10u;
+    const embed_u32 guard = 10u;
     OriorExactInteger scale;
     ten_to(digits + guard, &scale);
     OriorExactInteger fifth;
@@ -753,10 +748,10 @@ static void pi_scaled(uint32_t digits, OriorExactInteger *result)
  * @note Pi enters as a scaled integer with 20 places past `digits`. The floor is exact, unless the true expansion
  *       runs twenty nines at that place. The probe compares values, and a value with pi in it moves.
  */
-static void evaluate_part(const PiPoly *poly, const OriorExactInteger *denominator, unsigned part, uint32_t digits,
+static void evaluate_part(const PiPoly *poly, const OriorExactInteger *denominator, unsigned part, embed_u32 digits,
                           OriorExactInteger *result)
 {
-    const uint32_t work = digits + 20u;
+    const embed_u32 work = digits + 20u;
     OriorExactInteger pi_value;
     pi_scaled(work, &pi_value);
     ExactPair total;
@@ -770,7 +765,7 @@ static void evaluate_part(const PiPoly *poly, const OriorExactInteger *denominat
             continue;
         }
         // The power is a small count of factors of pi. Its magnitude fits a uint32_t.
-        const uint32_t magnitude = (term->power < 0) ? (uint32_t)(-term->power) : (uint32_t)term->power;
+        const embed_u32 magnitude = (term->power < 0) ? (embed_u32)(-term->power) : (embed_u32)term->power;
         OriorExactInteger pi_power;
         big_power(&pi_value, magnitude, &pi_power);
         OriorExactInteger ten_power;
@@ -807,7 +802,7 @@ static void evaluate_part(const PiPoly *poly, const OriorExactInteger *denominat
  * @param[in]  radius The radius.
  * @param[out] result The field in the box [BORROWS].
  */
-static void within(const TorusVector *vector, int64_t radius, TorusVector *result)
+static void within(const TorusVector *vector, embed_i64 radius, TorusVector *result)
 {
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
@@ -823,24 +818,37 @@ static void within(const TorusVector *vector, int64_t radius, TorusVector *resul
  */
 static void exact_rows(const TorusVector *vector, ReachText *rows)
 {
-    text_put(rows, "E|");
+    mmgr_line_put(&rows->line, "E|");
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         const TorusScalar *const scalar = &vector->axis[axis];
         for (size_t at = 0u; at < scalar->count; at += 1u)
         {
             const ModeEntry *const entry = &scalar->entries[at];
-            text_put(rows, "%u(%d,%d,%d)", axis, (int)entry->mode[0], (int)entry->mode[1], (int)entry->mode[2]);
+            {
+                mmgr_line_decimal(&rows->line, axis, 1u);
+                mmgr_line_put(&rows->line, "(");
+                mmgr_line_decimal_signed(&rows->line, (int)entry->mode[0]);
+                mmgr_line_put(&rows->line, ",");
+                mmgr_line_decimal_signed(&rows->line, (int)entry->mode[1]);
+                mmgr_line_put(&rows->line, ",");
+                mmgr_line_decimal_signed(&rows->line, (int)entry->mode[2]);
+                mmgr_line_put(&rows->line, ")");
+            }
             text_big(rows, &scalar->denominator);
             for (size_t term = 0u; term < entry->poly.count; term += 1u)
             {
-                text_put(rows, "[%d:", (int)entry->poly.terms[term].power);
+                {
+                    mmgr_line_put(&rows->line, "[");
+                    mmgr_line_decimal_signed(&rows->line, (int)entry->poly.terms[term].power);
+                    mmgr_line_put(&rows->line, ":");
+                }
                 text_big(rows, &entry->poly.terms[term].real);
-                text_put(rows, ",");
+                mmgr_line_put(&rows->line, ",");
                 text_big(rows, &entry->poly.terms[term].imaginary);
-                text_put(rows, "]");
+                mmgr_line_put(&rows->line, "]");
             }
-            text_put(rows, ";");
+            mmgr_line_put(&rows->line, ";");
         }
     }
 }
@@ -855,33 +863,42 @@ static void exact_rows(const TorusVector *vector, ReachText *rows)
  * @note A cut decimal is a reduced pair. 1/2 read at one place and at two places is the same value. Only a value
  *       whose expansion goes on moves with the scale.
  */
-static void decimal_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void decimal_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     const TorusVector *const vector = (const TorusVector *)context;
     TorusVector held;
     within(vector, horizon_level, &held);
     // The scale is thirty or thirty-one places here, and fits a uint32_t.
-    const uint32_t digits = (uint32_t)format_level;
+    const embed_u32 digits = (embed_u32)format_level;
     OriorExactInteger scale;
     ten_to(digits, &scale);
-    text_put(reached, "D|");
+    mmgr_line_put(&reached->line, "D|");
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         const TorusScalar *const scalar = &held.axis[axis];
         for (size_t at = 0u; at < scalar->count; at += 1u)
         {
             const ModeEntry *const entry = &scalar->entries[at];
-            text_put(reached, "%u(%d,%d,%d)", axis, (int)entry->mode[0], (int)entry->mode[1], (int)entry->mode[2]);
+            {
+                mmgr_line_decimal(&reached->line, axis, 1u);
+                mmgr_line_put(&reached->line, "(");
+                mmgr_line_decimal_signed(&reached->line, (int)entry->mode[0]);
+                mmgr_line_put(&reached->line, ",");
+                mmgr_line_decimal_signed(&reached->line, (int)entry->mode[1]);
+                mmgr_line_put(&reached->line, ",");
+                mmgr_line_decimal_signed(&reached->line, (int)entry->mode[2]);
+                mmgr_line_put(&reached->line, ")");
+            }
             for (unsigned part = 0u; part < 2u; part += 1u)
             {
                 OriorExactInteger value;
                 evaluate_part(&entry->poly, &scalar->denominator, part, digits, &value);
                 ExactPair pair;
                 pair_reduced(&value, &scale, &pair);
-                text_put(reached, " ");
+                mmgr_line_put(&reached->line, " ");
                 text_pair(reached, &pair);
             }
-            text_put(reached, ";");
+            mmgr_line_put(&reached->line, ";");
         }
     }
     vec_free(&held);
@@ -895,7 +912,7 @@ static void decimal_reach(const void *context, int64_t format_level, int64_t hor
  * @param[in]  horizon_level The radius.
  * @param[out] reached       The rows [BORROWS].
  */
-static void ring_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void ring_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     (void)format_level;
     TorusVector held;
@@ -913,8 +930,8 @@ static void ring_reach(const void *context, int64_t format_level, int64_t horizo
 static void abc_with_amplitude(const ExactPair *amplitude, TorusVector *vector)
 {
     // The amplitudes here have at most thirteen places, and the pair fits int64_t.
-    const int64_t top = (int64_t)amplitude->top.limb[0] | ((int64_t)amplitude->top.limb[1] << 32);
-    const int64_t under = (int64_t)amplitude->under.limb[0] | ((int64_t)amplitude->under.limb[1] << 32);
+    const embed_i64 top = (embed_i64)amplitude->top.limb[0] | ((embed_i64)amplitude->top.limb[1] << 32);
+    const embed_i64 under = (embed_i64)amplitude->under.limb[0] | ((embed_i64)amplitude->under.limb[1] << 32);
     abc_field_fraction(amplitude->top.sign * top, under, 2, 3, vector);
 }
 
@@ -927,8 +944,8 @@ static void abc_with_amplitude(const ExactPair *amplitude, TorusVector *vector)
 static void generic_with_amplitude(const ExactPair *amplitude, TorusVector *vector)
 {
     // The amplitudes here have at most thirteen places, and the pair fits int64_t.
-    const int64_t top = (int64_t)amplitude->top.limb[0] | ((int64_t)amplitude->top.limb[1] << 32);
-    const int64_t under = (int64_t)amplitude->under.limb[0] | ((int64_t)amplitude->under.limb[1] << 32);
+    const embed_i64 top = (embed_i64)amplitude->top.limb[0] | ((embed_i64)amplitude->top.limb[1] << 32);
+    const embed_i64 under = (embed_i64)amplitude->under.limb[0] | ((embed_i64)amplitude->under.limb[1] << 32);
     generic_field_fraction(amplitude->top.sign * top, under, vector);
 }
 
@@ -954,7 +971,7 @@ static void vectors_free(TorusVector *vectors, size_t count)
  * @param[in]  horizon_level The radius.
  * @param[out] reached       The rows [BORROWS].
  */
-static void measured_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void measured_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     (void)context;
     ExactPair amplitude;
@@ -984,15 +1001,26 @@ static void ratio_rows(const TorusVector *coefficients, ReachText *rows)
     TorusVector expected;
     vec_times(&coefficients[0], &rate, &expected);
     ratio_free(&rate);
-    text_put(rows, "R|");
+    mmgr_line_put(&rows->line, "R|");
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         const int same = scalar_equal(&coefficients[1].axis[axis], &expected.axis[axis]);
         const TorusScalar *const scalar = &coefficients[0].axis[axis];
         for (size_t at = 0u; at < scalar->count; at += 1u)
         {
-            const int32_t *const mode = scalar->entries[at].mode;
-            text_put(rows, "%u(%d,%d,%d)%s;", axis, (int)mode[0], (int)mode[1], (int)mode[2], truth(same));
+            const embed_i32 *const mode = scalar->entries[at].mode;
+            {
+                mmgr_line_decimal(&rows->line, axis, 1u);
+                mmgr_line_put(&rows->line, "(");
+                mmgr_line_decimal_signed(&rows->line, (int)mode[0]);
+                mmgr_line_put(&rows->line, ",");
+                mmgr_line_decimal_signed(&rows->line, (int)mode[1]);
+                mmgr_line_put(&rows->line, ",");
+                mmgr_line_decimal_signed(&rows->line, (int)mode[2]);
+                mmgr_line_put(&rows->line, ")");
+                mmgr_line_put(&rows->line, truth(same));
+                mmgr_line_put(&rows->line, ";");
+            }
         }
     }
     vec_free(&expected);
@@ -1006,7 +1034,7 @@ static void ratio_rows(const TorusVector *coefficients, ReachText *rows)
  * @param[in]  horizon_level Unused.
  * @param[out] reached       The rows [BORROWS].
  */
-static void ratio_reach(const void *context, int64_t format_level, int64_t horizon_level, ReachText *reached)
+static void ratio_reach(const void *context, embed_i64 format_level, embed_i64 horizon_level, ReachText *reached)
 {
     (void)context;
     (void)horizon_level;
@@ -1027,9 +1055,9 @@ static void ratio_reach(const void *context, int64_t format_level, int64_t horiz
  * @param[in] out The stream [BORROWS].
  * @return        1 where each object has its forced type.
  */
-static int report_their_sets(FILE *out)
+static int report_their_sets(PlatformFile *out)
 {
-    fputs("  their sets: Taylor coefficients of (1)-(3) on the unit torus, read by the probes\n", out);
+    platform_file_text_put("  their sets: Taylor coefficients of (1)-(3) on the unit torus, read by the probes\n", out);
     TorusVector generic;
     generic_field(&generic);
     TorusVector velocities[4];
@@ -1068,11 +1096,15 @@ static int report_their_sets(FILE *out)
     ratio_rows(true_velocities, &target);
     const Verdict ratio = boundary_type(ratio_reach, NULL, 6, 1, &target);
     const int ratio_all_true =
-        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = target.bytes, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text_read(&target), .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "False", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL;
     text_free(&target);
     describe(out, "u_1/u_0 = -4 nu pi^2, deposit against true A", ratio);
-    fprintf(out, "    the ratio identity holds at every mode for the true amplitude: %s\n\n", truth(ratio_all_true));
+    {
+        mmgr_line_put(platform_file_line(out), "    the ratio identity holds at every mode for the true amplitude: ");
+        mmgr_line_put(platform_file_line(out), truth(ratio_all_true));
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
 
     vectors_free(true_velocities, 3u);
     vec_free(&true_datum);
@@ -1117,9 +1149,9 @@ static int differ(const TorusVector *left, const TorusVector *right)
  * @param[in] out The stream [BORROWS].
  * @return        1 where each inheritance has its forced outcome.
  */
-static int report_inheritance(FILE *out)
+static int report_inheritance(PlatformFile *out)
 {
-    fputs("  inheritance: which types the chain datum -> u_1 -> u_2 -> u_3 carries forward\n", out);
+    platform_file_text_put("  inheritance: which types the chain datum -> u_1 -> u_2 -> u_3 carries forward\n", out);
     enum
     {
         DEPTH = 3
@@ -1135,7 +1167,7 @@ static int report_inheritance(FILE *out)
     for (unsigned step = 0u; step <= DEPTH; step += 1u)
     {
         const TorusVector *const held = &velocities[step];
-        const int64_t radius = vec_mode_radius(held);
+        const embed_i64 radius = vec_mode_radius(held);
         ReachText target;
         text_begin(&target);
         exact_rows(held, &target);
@@ -1148,13 +1180,26 @@ static int report_inheritance(FILE *out)
     {
         decimal_pattern = decimal_pattern && decimal_moves[step];
     }
-    fprintf(out, "    format, ring:     scale probe silent at orders 0..%d: ", DEPTH);
+    {
+        mmgr_line_put(platform_file_line(out), "    format, ring:     scale probe silent at orders 0..");
+        mmgr_line_decimal_signed(platform_file_line(out), DEPTH);
+        mmgr_line_put(platform_file_line(out), ": ");
+    }
     print_truths(out, ring_silent, DEPTH + 1u);
-    fprintf(out, "\n    format, decimals: scale probe moves at orders 0..%d:  ", DEPTH);
+    {
+        mmgr_line_put(platform_file_line(out), "\n    format, decimals: scale probe moves at orders 0..");
+        mmgr_line_decimal_signed(platform_file_line(out), DEPTH);
+        mmgr_line_put(platform_file_line(out), ":  ");
+    }
     print_truths(out, decimal_moves, DEPTH + 1u);
-    fputs("\n      silent at the datum, whose coefficients are rational, and moving from order 1 on: the\n", out);
-    fprintf(out, "      derivative brings pi in, and a coefficient with pi has no last digit: %s\n",
-            truth(decimal_pattern));
+    platform_file_text_put(
+        "\n      silent at the datum, whose coefficients are rational, and moving from order 1 on: the\n", out);
+    {
+        mmgr_line_put(platform_file_line(out),
+                      "      derivative brings pi in, and a coefficient with pi has no last digit: ");
+        mmgr_line_put(platform_file_line(out), truth(decimal_pattern));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
 
     // Measurement: the gap of a deposit passes to every order. On the linear ABC solution it passes exactly,
     // gap_m = (-4 nu pi^2)^m gap_0. On the generic datum it is nonzero at every order.
@@ -1207,12 +1252,24 @@ static int report_inheritance(FILE *out)
     {
         gen_gaps[step] = differ(&gen_true[step], &gen_dep[step]);
     }
-    fprintf(out, "    measurement, ABC:     gap nonzero at orders 0..%d: ", DEPTH);
+    {
+        mmgr_line_put(platform_file_line(out), "    measurement, ABC:     gap nonzero at orders 0..");
+        mmgr_line_decimal_signed(platform_file_line(out), DEPTH);
+        mmgr_line_put(platform_file_line(out), ": ");
+    }
     print_truths(out, abc_gaps, DEPTH + 1u);
-    fprintf(out, " ; gap_m = (-4 nu pi^2)^m gap_0 exactly: %s\n", truth(abc_exact));
-    fprintf(out, "    measurement, generic: gap nonzero at orders 0..%d: ", DEPTH);
+    {
+        mmgr_line_put(platform_file_line(out), " ; gap_m = (-4 nu pi^2)^m gap_0 exactly: ");
+        mmgr_line_put(platform_file_line(out), truth(abc_exact));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    measurement, generic: gap nonzero at orders 0..");
+        mmgr_line_decimal_signed(platform_file_line(out), DEPTH);
+        mmgr_line_put(platform_file_line(out), ": ");
+    }
     print_truths(out, gen_gaps, DEPTH + 1u);
-    fputs(" (carried, not lowered by any order)\n", out);
+    platform_file_text_put(" (carried, not lowered by any order)\n", out);
 
     // Completeness: the modes outside a fixed horizon, per order, pass forward and grow.
     size_t outside[DEPTH + 1];
@@ -1225,12 +1282,21 @@ static int report_inheritance(FILE *out)
     {
         growing = growing && (outside[step + 1u] >= outside[step]);
     }
-    fprintf(out, "    completeness: modes outside |k|_inf <= 1 at orders 0..%d: [", DEPTH);
+    {
+        mmgr_line_put(platform_file_line(out), "    completeness: modes outside |k|_inf <= 1 at orders 0..");
+        mmgr_line_decimal_signed(platform_file_line(out), DEPTH);
+        mmgr_line_put(platform_file_line(out), ": [");
+    }
     for (unsigned step = 0u; step <= DEPTH; step += 1u)
     {
-        fprintf(out, "%s%llu", (step > 0u) ? ", " : "", (unsigned long long)outside[step]);
+        mmgr_line_put(platform_file_line(out), (step > 0u) ? ", " : "");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)outside[step], 1u);
     }
-    fprintf(out, "] ; carried and growing: %s\n\n", truth(growing));
+    {
+        mmgr_line_put(platform_file_line(out), "] ; carried and growing: ");
+        mmgr_line_put(platform_file_line(out), truth(growing));
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
 
     int all_ring_silent = 1;
     int all_abc_gaps = 1;
@@ -1265,9 +1331,9 @@ typedef struct
 /** @brief One piece of a piecewise polynomial: a polynomial on the cell [lower, upper]. */
 typedef struct
 {
-    int64_t lower; /**< The lower end of the cell. */
-    int64_t upper; /**< The upper end of the cell. */
-    LinePoly poly; /**< The polynomial on the cell. */
+    embed_i64 lower; /**< The lower end of the cell. */
+    embed_i64 upper; /**< The upper end of the cell. */
+    LinePoly poly;   /**< The polynomial on the cell. */
 } LinePiece;
 
 /** @brief A piecewise polynomial: pieces on integer cells. */
@@ -1285,11 +1351,18 @@ typedef struct
  */
 static void line_zero(size_t count, LinePoly *poly)
 {
-    poly->values = (OriorExactInteger *)calloc(count, sizeof(OriorExactInteger));
+    poly->values = (OriorExactInteger *)platform_cell_cleared(count, sizeof(OriorExactInteger),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (poly->values == NULL)
     {
-        fprintf(stderr, "  out of memory\n");
-        exit(2);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  out of memory");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
     }
     poly->count = count;
 }
@@ -1301,7 +1374,7 @@ static void line_zero(size_t count, LinePoly *poly)
  * @param[in]  count  How many.
  * @param[out] poly   The polynomial [BORROWS].
  */
-static void line_from(const int64_t *values, size_t count, LinePoly *poly)
+static void line_from(const embed_i64 *values, size_t count, LinePoly *poly)
 {
     line_zero(count, poly);
     for (size_t at = 0u; at < count; at += 1u)
@@ -1330,7 +1403,7 @@ static void line_copy(const LinePoly *source, LinePoly *copy)
  */
 static void line_free(LinePoly *poly)
 {
-    free(poly->values);
+    platform_cell_released(poly->values, platform_place_g_program_owner);
     poly->values = NULL;
     poly->count = 0u;
 }
@@ -1367,12 +1440,19 @@ static void line_accumulate(LinePoly *total, const LinePoly *poly)
 {
     if (poly->count > total->count)
     {
-        OriorExactInteger *const grown =
-            (OriorExactInteger *)realloc(total->values, poly->count * sizeof(OriorExactInteger));
+        OriorExactInteger *const grown = (OriorExactInteger *)platform_cell_grown(
+            total->values, total->count * sizeof(OriorExactInteger), poly->count * sizeof(OriorExactInteger),
+            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         if (grown == NULL)
         {
-            fprintf(stderr, "  out of memory\n");
-            exit(2);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  out of memory");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
+            platform_process_ended(2);
         }
         for (size_t at = total->count; at < poly->count; at += 1u)
         {
@@ -1404,7 +1484,7 @@ static void line_derivative(const LinePoly *poly, LinePoly *result)
     for (size_t at = 1u; at < poly->count; at += 1u)
     {
         OriorExactInteger factor;
-        big_set(&factor, 8 * (int64_t)at);
+        big_set(&factor, 8 * (embed_i64)at);
         ring_require(orior_exact_multiply(&poly->values[at], &factor, &result->values[at - 1u]), "multiply");
     }
 }
@@ -1435,7 +1515,7 @@ static int line_is_zero(const LinePoly *poly)
  * @param[in]  upper The upper end.
  * @param[out] total The integral [BORROWS].
  */
-static void line_integral(const LinePoly *poly, int64_t lower, int64_t upper, ExactPair *total)
+static void line_integral(const LinePoly *poly, embed_i64 lower, embed_i64 upper, ExactPair *total)
 {
     pair_small(0, 1, total);
     OriorExactInteger low;
@@ -1447,14 +1527,14 @@ static void line_integral(const LinePoly *poly, int64_t lower, int64_t upper, Ex
         // The exponent is at + 1, a count of coefficients, and fits a uint32_t.
         OriorExactInteger high_power;
         OriorExactInteger low_power;
-        big_power(&high, (uint32_t)(at + 1u), &high_power);
-        big_power(&low, (uint32_t)(at + 1u), &low_power);
+        big_power(&high, (embed_u32)(at + 1u), &high_power);
+        big_power(&low, (embed_u32)(at + 1u), &low_power);
         OriorExactInteger span;
         ring_require(orior_exact_subtract(&high_power, &low_power, &span), "subtract");
         OriorExactInteger top;
         ring_require(orior_exact_multiply(&poly->values[at], &span, &top), "multiply");
         OriorExactInteger under;
-        big_set(&under, (int64_t)at + 1);
+        big_set(&under, (embed_i64)at + 1);
         ExactPair piece;
         pair_reduced(&top, &under, &piece);
         ExactPair sum;
@@ -1474,7 +1554,7 @@ static void piecewise_free(Piecewise *pieces)
     {
         line_free(&pieces->pieces[at].poly);
     }
-    free(pieces->pieces);
+    platform_cell_released(pieces->pieces, platform_place_g_program_owner);
     pieces->pieces = NULL;
     pieces->count = 0u;
 }
@@ -1487,13 +1567,21 @@ static void piecewise_free(Piecewise *pieces)
  * @param[in]     upper  The upper end.
  * @param[in,out] poly   The polynomial. The pieces own it after the call [OWNS].
  */
-static void piecewise_push(Piecewise *pieces, int64_t lower, int64_t upper, LinePoly *poly)
+static void piecewise_push(Piecewise *pieces, embed_i64 lower, embed_i64 upper, LinePoly *poly)
 {
-    LinePiece *const grown = (LinePiece *)realloc(pieces->pieces, (pieces->count + 1u) * sizeof(LinePiece));
+    LinePiece *const grown = (LinePiece *)platform_cell_grown(pieces->pieces, pieces->count * sizeof(LinePiece),
+                                                              (pieces->count + 1u) * sizeof(LinePiece),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (grown == NULL)
     {
-        fprintf(stderr, "  out of memory\n");
-        exit(2);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  out of memory");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
     }
     pieces->pieces = grown;
     pieces->pieces[pieces->count].lower = lower;
@@ -1513,8 +1601,8 @@ static void piecewise_push(Piecewise *pieces, int64_t lower, int64_t upper, Line
  */
 static int point_order(const void *left, const void *right)
 {
-    const int64_t first = *(const int64_t *)left;
-    const int64_t second = *(const int64_t *)right;
+    const embed_i64 first = *(const embed_i64 *)left;
+    const embed_i64 second = *(const embed_i64 *)right;
     return (first < second) ? -1 : ((first > second) ? 1 : 0);
 }
 
@@ -1533,18 +1621,37 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
     {
         return;
     }
-    int64_t *const points = (int64_t *)malloc(total * sizeof(int64_t));
+    embed_i64 *const points = (embed_i64 *)platform_cell_taken(total * sizeof(embed_i64),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (points == NULL)
     {
-        fprintf(stderr, "  out of memory\n");
-        exit(2);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  out of memory");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
     }
     for (size_t at = 0u; at < pieces->count; at += 1u)
     {
         points[2u * at] = pieces->pieces[at].lower;
         points[(2u * at) + 1u] = pieces->pieces[at].upper;
     }
-    qsort(points, total, sizeof(int64_t), point_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(total) * (sizeof(embed_i64)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = points, .bytes = sizeof(embed_i64), .scratch = sort_scratch,
+                         .count = total, .order = point_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     size_t distinct = 0u;
     for (size_t at = 0u; at < total; at += 1u)
     {
@@ -1556,8 +1663,8 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
     }
     for (size_t at = 0u; (at + 1u) < distinct; at += 1u)
     {
-        const int64_t lower = points[at];
-        const int64_t upper = points[at + 1u];
+        const embed_i64 lower = points[at];
+        const embed_i64 upper = points[at + 1u];
         LinePoly sum;
         line_zero(1u, &sum);
         for (size_t which = 0u; which < pieces->count; which += 1u)
@@ -1574,7 +1681,7 @@ static void piecewise_canonical(const Piecewise *pieces, Piecewise *result)
         }
         piecewise_push(result, lower, upper, &sum);
     }
-    free(points);
+    platform_cell_released(points, platform_place_g_program_owner);
 }
 
 /**
@@ -1641,8 +1748,8 @@ static void piecewise_mul(const Piecewise *left, const Piecewise *right, Piecewi
         {
             const LinePiece *const one = &left->pieces[left_at];
             const LinePiece *const other = &right->pieces[right_at];
-            const int64_t lower = (one->lower > other->lower) ? one->lower : other->lower;
-            const int64_t upper = (one->upper < other->upper) ? one->upper : other->upper;
+            const embed_i64 lower = (one->lower > other->lower) ? one->lower : other->lower;
+            const embed_i64 upper = (one->upper < other->upper) ? one->upper : other->upper;
             if (lower < upper)
             {
                 LinePoly poly;
@@ -1730,10 +1837,10 @@ static void bilinear(const Piecewise *left, const Piecewise *right, Piecewise *r
  * @param[in]  upper  The upper end.
  * @param[out] pieces The piece [BORROWS].
  */
-static void bump(int64_t lower, int64_t upper, Piecewise *pieces)
+static void bump(embed_i64 lower, embed_i64 upper, Piecewise *pieces)
 {
-    const int64_t rising_values[2] = {-lower, 1};
-    const int64_t falling_values[2] = {upper, -1};
+    const embed_i64 rising_values[2] = {-lower, 1};
+    const embed_i64 falling_values[2] = {upper, -1};
     LinePoly rising;
     LinePoly falling;
     line_from(rising_values, 2u, &rising);
@@ -1824,11 +1931,12 @@ static SplitTest split_holds(const Piecewise *first, const Piecewise *second)
  * @param[in] out The stream [BORROWS].
  * @return        1 where each outcome is the forced one.
  */
-static int report_constructor(FILE *out)
+static int report_constructor(PlatformFile *out)
 {
-    fputs("  the disjoint-translate constructor: the bilinear term of a sum splits exactly when supports are "
-          "disjoint\n",
-          out);
+    platform_file_text_put(
+        "  the disjoint-translate constructor: the bilinear term of a sum splits exactly when supports are "
+        "disjoint\n",
+        out);
     Piecewise piece;
     Piecewise apart;
     Piecewise overlapping;
@@ -1856,23 +1964,46 @@ static int report_constructor(FILE *out)
     piecewise_add(&sum_slope, &negative, &difference);
     const int linear_inherits = piecewise_is_zero(&difference);
 
-    fputs("    pieces in eighths: (y-a)^2 (b-y)^2 on [0,2] and on [4,6] (disjoint), on [1,3] (overlapping)\n", out);
+    platform_file_text_put(
+        "    pieces in eighths: (y-a)^2 (b-y)^2 on [0,2] and on [4,6] (disjoint), on [1,3] (overlapping)\n", out);
     ReachText line;
     text_begin(&line);
-    text_put(&line, "    disjoint: split holds by coefficients %s, by integral %s ; int (cross)^2 dy = ",
-             truth(disjoint.by_coefficients), truth(disjoint.by_integral));
+    {
+        mmgr_line_put(&line.line, "    disjoint: split holds by coefficients ");
+        mmgr_line_put(&line.line, truth(disjoint.by_coefficients));
+        mmgr_line_put(&line.line, ", by integral ");
+        mmgr_line_put(&line.line, truth(disjoint.by_integral));
+        mmgr_line_put(&line.line, " ; int (cross)^2 dy = ");
+    }
     text_pair(&line, &disjoint.cross_mass);
-    fprintf(out, "%s\n", line.bytes);
+    {
+        mmgr_line_put(platform_file_line(out), text_read(&line));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
     text_free(&line);
     text_begin(&line);
-    text_put(&line, "    overlap (the null): split holds by coefficients %s, by integral %s ; int (cross)^2 dy = ",
-             truth(overlap.by_coefficients), truth(overlap.by_integral));
+    {
+        mmgr_line_put(&line.line, "    overlap (the null): split holds by coefficients ");
+        mmgr_line_put(&line.line, truth(overlap.by_coefficients));
+        mmgr_line_put(&line.line, ", by integral ");
+        mmgr_line_put(&line.line, truth(overlap.by_integral));
+        mmgr_line_put(&line.line, " ; int (cross)^2 dy = ");
+    }
     text_pair(&line, &overlap.cross_mass);
-    fprintf(out, "%s\n", line.bytes);
+    {
+        mmgr_line_put(platform_file_line(out), text_read(&line));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
     text_free(&line);
-    fprintf(out, "    the linear terms split regardless (derivative of the sum): %s\n", truth(linear_inherits));
-    fputs("   , a sum of disjoint translates inherits the equation from its pieces through the bilinear\n", out);
-    fputs("    term only because the cross terms vanish; the construction is theirs, this is its algebra.\n\n", out);
+    {
+        mmgr_line_put(platform_file_line(out), "    the linear terms split regardless (derivative of the sum): ");
+        mmgr_line_put(platform_file_line(out), truth(linear_inherits));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_text_put(
+        "   , a sum of disjoint translates inherits the equation from its pieces through the bilinear\n", out);
+    platform_file_text_put(
+        "    term only because the cross terms vanish; the construction is theirs, this is its algebra.\n\n", out);
 
     piecewise_free(&difference);
     piecewise_free(&negative);
@@ -1892,12 +2023,9 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-    FILE *const out = stdout;
-    fputs("  PROOF: the boundary function defined by probes, run on their sets, inheritance checked\n\n", out);
+    PlatformFile *const out = platform_file_output();
+    platform_file_text_put(
+        "  PROOF: the boundary function defined by probes, run on their sets, inheritance checked\n\n", out);
     const int controls = report_controls(out);
     const int sets = report_their_sets(out);
     const int inheritance = report_inheritance(out);
@@ -1905,14 +2033,16 @@ int program_main(int argc, char **argv)
     const int all = controls && sets && inheritance && constructor;
     if (all)
     {
-        fputs("  every part lands: the probes recover the known types, read their sets, and the chain carries\n", out);
-        fputs("  the measurement and completeness types forward while the ring carries no format type at all.\n", out);
-        fputs("  nothing here bears on whether (A), (B), (C) or (D) holds.\n", out);
+        platform_file_text_put(
+            "  every part lands: the probes recover the known types, read their sets, and the chain carries\n", out);
+        platform_file_text_put(
+            "  the measurement and completeness types forward while the ring carries no format type at all.\n", out);
+        platform_file_text_put("  nothing here bears on whether (A), (B), (C) or (D) holds.\n", out);
     }
     else
     {
-        fputs("  a part missed its forced outcome: refuted as stated.\n", out);
+        platform_file_text_put("  a part missed its forced outcome: refuted as stated.\n", out);
     }
-    fflush(out);
+    platform_file_flush(out);
     return all ? 0 : 1;
 }

@@ -24,6 +24,7 @@
 #include "../../../includes/platform/platform_device.h"
 #include "../game_record.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 /** @brief The bits of the scale of each irrational value. */
@@ -258,10 +259,21 @@ static int wythoff_error_text(const OriorExactInteger *top, const OriorExactInte
                 break;
             }
         }
-        snprintf(found[end], sizeof(found[end]), "%lld.%02llde%c%02d", mantissa / 100LL, mantissa % 100LL,
-                 (exponent < 0) ? '-' : '+', (exponent < 0) ? -exponent : exponent);
+        VerbaLinea found_line = mmgr_line_over(found[end], sizeof(found[end]));
+        // the mantissa, from 100 to 999, and the size of the exponent are not negative, and re-sign exactly
+        mmgr_line_decimal(&found_line, (unsigned long long)(mantissa / 100LL), 1u);
+        mmgr_line_ch(&found_line, '.');
+        mmgr_line_decimal(&found_line, (unsigned long long)(mantissa % 100LL), 2u);
+        mmgr_line_ch(&found_line, 'e');
+        mmgr_line_ch(&found_line, (exponent < 0) ? '-' : '+');
+        mmgr_line_decimal(&found_line, (unsigned long long)((exponent < 0) ? -exponent : exponent), 2u);
+        (void)mmgr_line_finish(&found_line);
     }
-    snprintf(text, room, "%s", found[0]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(text, room);
+        mmgr_line_put(&buffer_line, found[0]);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     return ok && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = found[0], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = found[1], .ci = EMBED_FALSE));
 }
@@ -437,7 +449,10 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     VerbaLinea *const line = &results.line;
     // the heap size is a small whole number
-    const unsigned int heap = (argc > 1) ? (unsigned int)strtoul(argv[1], NULL, 10) : 64u;
+    const unsigned int heap = (argc > 1)
+                                  ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                            .src = argv[1], .end = NULL, .base = 10)
+                                  : 64u;
     sim_check(&results, (heap >= 2u) && (heap <= 64u), "the heap size is from 2 to 64");
     if (results.failures != 0ULL)
     {
@@ -517,7 +532,23 @@ int program_main(int argc, char **argv)
             long long density = 0;
             ok = game_round_ratio(&top, &bottom, 5u, &density);
             char text[160];
-            snprintf(text, sizeof(text), "  %u heaps of %-3u  %6llu lines  counts seen [", heaps, side, cells / side);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                mmgr_line_put(&buffer_line, "  ");
+                mmgr_line_decimal(&buffer_line, heaps, 1u);
+                mmgr_line_put(&buffer_line, " heaps of ");
+                {
+                    char linea_piece[24u];
+                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                    mmgr_line_decimal(&linea_piece_line, (embed_u64)(side), 1u);
+                    (void)mmgr_line_finish(&linea_piece_line);
+                    mmgr_line_put_columns(&buffer_line, linea_piece, 3u);
+                }
+                mmgr_line_put(&buffer_line, "  ");
+                mmgr_line_decimal_columns(&buffer_line, cells / side, 6u);
+                mmgr_line_put(&buffer_line, " lines  counts seen [");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             mmgr_line_put(line, text);
             int first = 1;
             for (unsigned int count = 0u; count < 128u; count += 1u)
@@ -526,7 +557,12 @@ int program_main(int argc, char **argv)
                                                   : (((seen_high >> (count - 64u)) & 1ULL) != 0ULL);
                 if (present)
                 {
-                    snprintf(text, sizeof(text), "%s%u", first ? "" : ", ", count);
+                    {
+                        VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                        mmgr_line_put(&buffer_line, first ? "" : ", ");
+                        mmgr_line_decimal(&buffer_line, count, 1u);
+                        (void)mmgr_line_finish(&buffer_line);
+                    }
                     mmgr_line_put(line, text);
                     first = 0;
                 }
@@ -552,13 +588,24 @@ int program_main(int argc, char **argv)
         ok = game_power((long long)heap - 1LL, heap - 1u, &top) && game_power(heap, heap - 1u, &bottom) &&
              game_round_ratio(&top, &bottom, 3u, &chance);
         char text[200];
-        snprintf(text, sizeof(text),
-                 "  a set of the same density scattered over the same cells puts exactly one in a line\n  of %u with "
-                 "probability ",
-                 heap);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(
+                &buffer_line,
+                "  a set of the same density scattered over the same cells puts exactly one in a line\n  of ");
+            mmgr_line_decimal(&buffer_line, heap, 1u);
+            mmgr_line_put(&buffer_line, " with probability ");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
         game_put_decimal(line, chance, 3u);
-        snprintf(text, sizeof(text), ". All-ones over %u lines is not what a scatter gives\n", heap * heap);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, ". All-ones over ");
+            mmgr_line_decimal(&buffer_line, heap * heap, 1u);
+            mmgr_line_put(&buffer_line, " lines is not what a scatter gives\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
     }
     // Wythoff: the played-out grid against the closed form of 1907
@@ -600,8 +647,11 @@ int program_main(int argc, char **argv)
                 agree = agree && (low == (long long)left) && ((low + (long long)count) == (long long)right);
                 if (count <= 12u)
                 {
-                    used += (size_t)snprintf(gaps_text + used, sizeof(gaps_text) - used, "%s%u",
-                                             (count > 1u) ? ", " : "", right - left);
+                    VerbaLinea formed_line_1 = mmgr_line_over(gaps_text + used, sizeof(gaps_text) - used);
+                    mmgr_line_put(&formed_line_1, (count > 1u) ? ", " : "");
+                    mmgr_line_decimal(&formed_line_1, right - left, 1u);
+                    (void)mmgr_line_finish(&formed_line_1);
+                    used += (size_t)(int)formed_line_1.at;
                 }
                 last_left = left;
                 firsts[first_count] = left;
@@ -611,11 +661,25 @@ int program_main(int argc, char **argv)
         if (ok)
         {
             char text[200];
-            snprintf(text, sizeof(text),
-                     "  %3u square  %3u positions  played-out grid equals the 1907 closed form: %s\n", side, count,
-                     agree ? "True" : "False");
+            {
+                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                mmgr_line_put(&buffer_line, "  ");
+                mmgr_line_decimal_columns(&buffer_line, side, 3u);
+                mmgr_line_put(&buffer_line, " square  ");
+                mmgr_line_decimal_columns(&buffer_line, count, 3u);
+                mmgr_line_put(&buffer_line, " positions  played-out grid equals the 1907 closed form: ");
+                mmgr_line_put(&buffer_line, agree ? "True" : "False");
+                mmgr_line_put(&buffer_line, "\n");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             mmgr_line_put(line, text);
-            snprintf(text, sizeof(text), "              second minus first, first twelve: [%s]\n", gaps_text);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                mmgr_line_put(&buffer_line, "              second minus first, first twelve: [");
+                mmgr_line_put(&buffer_line, gaps_text);
+                mmgr_line_put(&buffer_line, "]\n");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             mmgr_line_put(line, text);
             // a_n / n at 2^-bits, an exact ratio, against phi
             OriorExactInteger top;

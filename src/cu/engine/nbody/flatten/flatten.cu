@@ -11,8 +11,6 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "../max_tree/max_tree.h"
 
-#include <stdio.h>
-
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define FLATTEN_STATUS_CHECK(call_, evacaddr_, error_)                                                                 \
     engine_status_check((int)(call_), ENGINE_MODULE_FLATTEN, (unsigned int)__LINE__, (const void *)(evacaddr_),        \
@@ -105,7 +103,7 @@ static int flatten_write_iapx(const char *path, const MaxTreeLayout *layout, cha
          FLATTEN_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = again, .other = magnitudes,
                                   .bytes = words * sizeof(unsigned int)) == 0,
                        again, error, ENGINE_ERROR_LOGIC) &&
-         FLATTEN_CHECK(platform_file_char_get(file) == EOF, file, error, ENGINE_ERROR_LOGIC);
+         FLATTEN_CHECK(platform_file_char_get(file) == PLATFORM_FILE_END, file, error, ENGINE_ERROR_LOGIC);
     if (file != NULL)
     {
         platform_file_close(file);
@@ -190,7 +188,7 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
            : NULL;
     ok = ok && FLATTEN_CHECK(resident->magnitudes != NULL, &resident->magnitudes, error, ENGINE_ERROR_RESOURCE) &&
          FLATTEN_IO(krep_limbs_read(file, resident->magnitudes, words) != 0, resident->magnitudes, error) &&
-         FLATTEN_CHECK(platform_file_char_get(file) == EOF, file, error, ENGINE_ERROR_LOGIC);
+         FLATTEN_CHECK(platform_file_char_get(file) == PLATFORM_FILE_END, file, error, ENGINE_ERROR_LOGIC);
     if (file != NULL)
     {
         platform_file_close(file);

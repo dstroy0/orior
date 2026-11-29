@@ -38,18 +38,14 @@
  * @note It sits in 0_experimental, and is an entry in the workbook of analytic number theory, on its rail. It proves
  *       nothing. It reads which curves of the zeros their gaps alone draw, and which only their order draws.
  */
-#include "zeta_machine.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
+#include "zeta_machine.h"
 #include "zeta_shuffle.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief The draws of each arm, the lags, and the bits by which a dip and a narrowing list finer. */
 #define DRAWS 31
@@ -60,7 +56,7 @@
 
 /** @brief The lengths of the windows, in units of u. */
 #define LENGTH_COUNT 9
-static const int64_t LENGTHS[LENGTH_COUNT] = {1, 2, 4, 8, 16, 32, 64, 128, 256};
+static const embed_i64 LENGTHS[LENGTH_COUNT] = {1, 2, 4, 8, 16, 32, 64, 128, 256};
 
 /** @brief The reach of the pairs, their bins a unit, the run of arm b, and the rounds of the narrowing. */
 #define REACH 8
@@ -102,7 +98,7 @@ static void show(const OriorExactInteger *num, const OriorExactInteger *den, int
     OriorExactInteger under;
     z_abs(num, &top);
     z_abs(den, &under);
-    zeta_require(orior_exact_scale_by_ten(&top, (uint32_t)places), "scale");
+    zeta_require(orior_exact_scale_by_ten(&top, (embed_u32)places), "scale");
     z_floor_div(&top, &under, &top);
     DecimalPair pair;
     pair.numerator = top;
@@ -121,7 +117,7 @@ static void show(const OriorExactInteger *num, const OriorExactInteger *den, int
  * @param[out] text     The buffer [BORROWS].
  * @param[in]  capacity Bytes of the buffer.
  */
-static void show_small(int64_t num, int64_t den, int places, char *text, size_t capacity)
+static void show_small(embed_i64 num, embed_i64 den, int places, char *text, size_t capacity)
 {
     OriorExactInteger top;
     OriorExactInteger under;
@@ -133,8 +129,8 @@ static void show_small(int64_t num, int64_t den, int places, char *text, size_t 
 /** @brief A listed point: its cell, its lane, its certified sign, Z, and theta / pi less and more its bound. */
 typedef struct
 {
-    int64_t nu;             /**< The cell. */
-    int64_t lane;           /**< The lane. */
+    embed_i64 nu;           /**< The cell. */
+    embed_i64 lane;         /**< The lane. */
     int sign;               /**< The certified sign. */
     OriorExactInteger z;    /**< Z. */
     OriorExactInteger low;  /**< theta / pi less its bound. */
@@ -146,10 +142,10 @@ typedef struct
 {
     OriorExactInteger low;  /**< The lower end. */
     OriorExactInteger high; /**< The upper end. */
-    int64_t nu;             /**< The cell. */
-    int64_t p;              /**< The lattice, or -1 where the two points are in different cells. */
-    int64_t ja;             /**< The lane of the first point. */
-    int64_t jb;             /**< The lane of the second point. */
+    embed_i64 nu;           /**< The cell. */
+    embed_i64 p;            /**< The lattice, or -1 where the two points are in different cells. */
+    embed_i64 ja;           /**< The lane of the first point. */
+    embed_i64 jb;           /**< The lane of the second point. */
 } ZeroRecord;
 
 /**
@@ -164,26 +160,26 @@ typedef struct
  * @param[out] points    The points [BORROWS]. Allocated.
  * @return               How many.
  */
-static size_t bracketed_points(const char *binary, const TuringConstants *constants, int64_t first, int64_t last,
-                               int64_t extra, TuringCell *cells, BracketedPoint **points)
+static size_t bracketed_points(const char *binary, const TuringConstants *constants, embed_i64 first, embed_i64 last,
+                               embed_i64 extra, TuringCell *cells, BracketedPoint **points)
 {
     size_t capacity = 4096u;
     size_t count = 0u;
     *points = (BracketedPoint *)demon_memory(
         platform_cell_taken(capacity * sizeof(BracketedPoint), platform_place_g_program_owner, 0));
-    for (int64_t nu = first; nu <= last; nu += 1)
+    for (embed_i64 nu = first; nu <= last; nu += 1)
     {
-        const int64_t p = turing_lattice(nu, 4) + extra;
+        const embed_i64 p = turing_lattice(nu, 4) + extra;
         OriorExactInteger bound;
         turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 3, &cells[nu], &bound);
-        FILE *const handle = fopen(cells[nu].path, "r");
+        PlatformFile *const handle = platform_file_open(cells[nu].path, "r");
         if (handle == NULL)
         {
             zeta_stop("the listing of the cell is gone");
         }
         static char line[1 << 16];
-        int64_t lane = 0;
-        while (fgets(line, sizeof(line), handle) != NULL)
+        embed_i64 lane = 0;
+        while (platform_file_text_read(line, sizeof(line), handle) != NULL)
         {
             if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "point", .ci = EMBED_FALSE))
@@ -235,8 +231,8 @@ static size_t bracketed_points(const char *binary, const TuringConstants *consta
             count += 1u;
             lane += 1;
         }
-        fclose(handle);
-        (void)remove(cells[nu].path);
+        platform_file_close(handle);
+        (void)platform_file_removed(cells[nu].path);
     }
     return count;
 }
@@ -300,8 +296,8 @@ static int record_order(const void *left, const void *right)
  * @return               How many.
  */
 static size_t zero_records(const char *binary, const TuringConstants *constants, const BracketedPoint *points,
-                           size_t start, size_t end, int64_t wanted, int64_t extra, ZeroRecord **records,
-                           int64_t *failed)
+                           size_t start, size_t end, embed_i64 wanted, embed_i64 extra, ZeroRecord **records,
+                           embed_i64 *failed)
 {
     OriorExactInteger one;
     z_two_to(TURING_SCALE_BITS, &one);
@@ -309,7 +305,7 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
     *records = (ZeroRecord *)demon_memory(
         platform_cell_taken(capacity * sizeof(ZeroRecord), platform_place_g_program_owner, 0));
     size_t count = 0u;
-    int64_t previous = -1;
+    embed_i64 previous = -1;
     for (size_t i = start; i <= end; i += 1u)
     {
         if (points[i].sign == 0)
@@ -330,7 +326,7 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
             count += 1u;
         }
         // The index of a point fits a machine integer.
-        previous = (int64_t)i;
+        previous = (embed_i64)i;
     }
     const size_t crossings = count;
     ExactDip *const dips = (ExactDip *)demon_memory(
@@ -354,36 +350,48 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
             dip_count += 1u;
         }
     }
-    qsort(dips, dip_count, sizeof(ExactDip), dip_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(dip_count) * (sizeof(ExactDip)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = dips, .bytes = sizeof(ExactDip), .scratch = sort_scratch,
+                         .count = dip_count, .order = dip_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     size_t added = 0u;
-    int64_t listed = 0;
+    embed_i64 listed = 0;
     *failed = 0;
     for (size_t at = 0u; (at < dip_count) && (at < DIPS); at += 1u)
     {
         // The counts of zeros fit a machine integer.
-        if ((int64_t)count >= wanted)
+        if ((embed_i64)count >= wanted)
         {
             break;
         }
         const BracketedPoint *const point = &points[dips[at].at];
-        const int64_t p = turing_lattice(point->nu, 4) + extra;
-        if ((point->lane == 0) || ((point->lane + 1) >= ((int64_t)1 << p)))
+        const embed_i64 p = turing_lattice(point->nu, 4) + extra;
+        if ((point->lane == 0) || ((point->lane + 1) >= ((embed_i64)1 << p)))
         {
             continue;
         }
         const size_t total = (size_t)2 << FINER;
-        int64_t *const js =
-            (int64_t *)demon_memory(platform_cell_taken(total * sizeof(int64_t), platform_place_g_program_owner, 0));
+        embed_i64 *const js = (embed_i64 *)demon_memory(
+            platform_cell_taken(total * sizeof(embed_i64), platform_place_g_program_owner, 0));
         for (size_t k = 0u; k < total; k += 1u)
         {
             // k is below 128.
-            js[k] = ((point->lane - 1) << FINER) + (int64_t)k;
+            js[k] = ((point->lane - 1) << FINER) + (embed_i64)k;
         }
         TuringPoint *const rows = (TuringPoint *)demon_memory(
             platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, 0));
         *failed += turing_run_points(binary, constants, point->nu, p + FINER, js, total, 1, rows);
         listed += 1;
-        int64_t last = -1;
+        embed_i64 last = -1;
         for (size_t k = 0u; k < total; k += 1u)
         {
             if (rows[k].sign.sign == 0)
@@ -410,7 +418,7 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
                 added += 1u;
             }
             // k is below 128.
-            last = (int64_t)k;
+            last = (embed_i64)k;
         }
         platform_cell_released(rows, platform_place_g_program_owner);
         platform_cell_released(js, platform_place_g_program_owner);
@@ -429,7 +437,19 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    qsort(*records, count, sizeof(ZeroRecord), record_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (sizeof(ZeroRecord)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = *records, .bytes = sizeof(ZeroRecord), .scratch = sort_scratch,
+                         .count = count, .order = record_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     return count;
 }
 
@@ -446,13 +466,13 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
  * @note Each takes the interval between the certified points about its one change of sign there. A zero whose two
  *       points are in different cells, or whose finer points change sign other than once, keeps its interval.
  */
-static int64_t narrowed(const char *binary, const TuringConstants *constants, ZeroRecord *records, const size_t *which,
-                        size_t count, int64_t *failed)
+static embed_i64 narrowed(const char *binary, const TuringConstants *constants, ZeroRecord *records,
+                          const size_t *which, size_t count, embed_i64 *failed)
 {
     OriorExactInteger one;
     z_two_to(TURING_SCALE_BITS, &one);
     *failed = 0;
-    int64_t retained = 0;
+    embed_i64 retained = 0;
     unsigned char *const grouped =
         (unsigned char *)demon_memory(platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, 0));
     // The original records stay as the source of every group, as the list of Python keeps them.
@@ -468,8 +488,8 @@ static int64_t narrowed(const char *binary, const TuringConstants *constants, Ze
         {
             continue;
         }
-        const int64_t nu = before[lead].nu;
-        const int64_t p = before[lead].p;
+        const embed_i64 nu = before[lead].nu;
+        const embed_i64 p = before[lead].p;
         size_t total = 0u;
         for (size_t at = lead; at < count; at += 1u)
         {
@@ -478,8 +498,8 @@ static int64_t narrowed(const char *binary, const TuringConstants *constants, Ze
                 total += (size_t)(((before[at].jb - before[at].ja) << NARROW) + 1);
             }
         }
-        int64_t *const js = (int64_t *)demon_memory(
-            platform_cell_taken((total + 1u) * sizeof(int64_t), platform_place_g_program_owner, 0));
+        embed_i64 *const js = (embed_i64 *)demon_memory(
+            platform_cell_taken((total + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
         size_t *const members = (size_t *)demon_memory(
             platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
         size_t *const starts = (size_t *)demon_memory(
@@ -498,7 +518,7 @@ static int64_t narrowed(const char *binary, const TuringConstants *constants, Ze
             members[member_count] = at;
             starts[member_count] = filled;
             spans[member_count] = (size_t)(((before[at].jb - before[at].ja) << NARROW) + 1);
-            for (int64_t j = before[at].ja << NARROW; j <= (before[at].jb << NARROW); j += 1)
+            for (embed_i64 j = before[at].ja << NARROW; j <= (before[at].jb << NARROW); j += 1)
             {
                 js[filled] = j;
                 filled += 1u;
@@ -513,7 +533,7 @@ static int64_t narrowed(const char *binary, const TuringConstants *constants, Ze
             size_t changes = 0u;
             size_t change_a = 0u;
             size_t change_b = 0u;
-            int64_t last = -1;
+            embed_i64 last = -1;
             for (size_t i = 0u; i < spans[m]; i += 1u)
             {
                 const size_t at = starts[m] + i;
@@ -528,7 +548,7 @@ static int64_t narrowed(const char *binary, const TuringConstants *constants, Ze
                     change_a = (size_t)last;
                     change_b = at;
                 }
-                last = (int64_t)at;
+                last = (embed_i64)at;
             }
             const int single = changes == 1u;
             retained += single ? 0 : 1;
@@ -561,9 +581,9 @@ typedef struct
     OriorExactInteger pull[2];                 /**< The pull, as a numerator and a denominator. */
     OriorExactInteger neighbors;               /**< The correlation of the gaps with their neighbors, its numerator. */
     OriorExactInteger variances[LENGTH_COUNT]; /**< The number variance at each length, its numerator. */
-    int64_t bins[REACH * BINS];                /**< The pair counts by eighths. */
-    int64_t windows;                           /**< The windows a length. */
-    int64_t n;                                 /**< The values of S. */
+    embed_i64 bins[REACH * BINS];              /**< The pair counts by eighths. */
+    embed_i64 windows;                         /**< The windows a length. */
+    embed_i64 n;                               /**< The values of S. */
 } Curves;
 
 /**
@@ -601,12 +621,12 @@ static size_t bisect_left(const OriorExactInteger *values, size_t count, const O
  * @param[in]  n_start   N at the first F.
  * @param[out] curves    The curves [BORROWS].
  */
-static void curves_of(const OriorExactInteger *positions, size_t count, int64_t n_start, Curves *curves)
+static void curves_of(const OriorExactInteger *positions, size_t count, embed_i64 n_start, Curves *curves)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = curves, .bytes = sizeof(*curves), .val = 0);
     const size_t n = count - 1u;
     // The count of zeros fits a machine integer.
-    curves->n = (int64_t)n;
+    curves->n = (embed_i64)n;
     OriorExactInteger wide;
     z_two_to(TURING_SCALE_BITS + 2, &wide);
     OriorExactInteger *const x = (OriorExactInteger *)demon_memory(
@@ -616,7 +636,7 @@ static void curves_of(const OriorExactInteger *positions, size_t count, int64_t 
     for (size_t k = 0u; k < n; k += 1u)
     {
         // k fits a machine integer.
-        z_mul_small(&wide, 2 * (n_start + (int64_t)k + 1), &x[k]);
+        z_mul_small(&wide, 2 * (n_start + (embed_i64)k + 1), &x[k]);
         z_sub(&x[k], &positions[k], &x[k]);
         z_sub(&x[k], &positions[k + 1u], &x[k]);
         z_add(&total, &x[k], &total);
@@ -691,12 +711,12 @@ static void curves_of(const OriorExactInteger *positions, size_t count, int64_t 
         z_add(&at, &step, &at);
     }
     // The count of windows fits a machine integer.
-    curves->windows = (int64_t)window_count;
+    curves->windows = (embed_i64)window_count;
     for (int length = 0; length < LENGTH_COUNT; length += 1)
     {
         OriorExactInteger reach;
         z_mul_small(&wide, LENGTHS[length], &reach);
-        int64_t sum = 0;
+        embed_i64 sum = 0;
         OriorExactInteger squares;
         orior_exact_zero(&squares);
         for (size_t w = 0u; w < window_count; w += 1u)
@@ -704,8 +724,8 @@ static void curves_of(const OriorExactInteger *positions, size_t count, int64_t 
             OriorExactInteger end;
             z_add(&starts[w], &reach, &end);
             // The counts of zeros fit a machine integer.
-            const int64_t c =
-                (int64_t)bisect_left(positions, count, &end) - (int64_t)bisect_left(positions, count, &starts[w]);
+            const embed_i64 c =
+                (embed_i64)bisect_left(positions, count, &end) - (embed_i64)bisect_left(positions, count, &starts[w]);
             sum += c;
             OriorExactInteger square;
             z_set(&square, c * c);
@@ -791,7 +811,7 @@ static void permuted(const OriorExactInteger *positions, size_t count, ZetaTwist
             for (size_t i = length - 1u; (length > 1u) && (i > 0u); i -= 1u)
             {
                 // The run is small, and the index fits a uint32_t.
-                const size_t other = twister_below(twister, (uint32_t)(i + 1u));
+                const size_t other = twister_below(twister, (embed_u32)(i + 1u));
                 const OriorExactInteger held = gaps[at + i];
                 gaps[at + i] = gaps[at + other];
                 gaps[at + other] = held;
@@ -843,8 +863,32 @@ static int runs_kept(const OriorExactInteger *positions, const OriorExactInteger
             z_sub(&positions[at + k + 1u], &positions[at + k], &one[k]);
             z_sub(&drawn[at + k + 1u], &drawn[at + k], &two[k]);
         }
-        qsort(one, length, sizeof(OriorExactInteger), exact_order);
-        qsort(two, length, sizeof(OriorExactInteger), exact_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(length) * (sizeof(OriorExactInteger)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = one, .bytes = sizeof(OriorExactInteger),
+                             .scratch = sort_scratch, .count = length, .order = exact_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(length) * (sizeof(OriorExactInteger)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = two, .bytes = sizeof(OriorExactInteger),
+                             .scratch = sort_scratch, .count = length, .order = exact_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
         for (size_t k = 0u; k < length; k += 1u)
         {
             kept = kept && orior_exact_equal(&one[k], &two[k]);
@@ -865,12 +909,12 @@ static int runs_kept(const OriorExactInteger *positions, const OriorExactInteger
  * @param[out] open      Which zeros belong to such a pair [BORROWS]. count of them.
  * @return               How many zeros belong to such a pair.
  */
-static size_t pair_ranges(const ZeroRecord *intervals, size_t count, int64_t decided[REACH * BINS],
-                          int64_t across[REACH * BINS], unsigned char *open)
+static size_t pair_ranges(const ZeroRecord *intervals, size_t count, embed_i64 decided[REACH * BINS],
+                          embed_i64 across[REACH * BINS], unsigned char *open)
 {
-    const int64_t last = (REACH * BINS) - 1;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = decided, .bytes = (size_t)(REACH * BINS) * sizeof(int64_t), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = across, .bytes = (size_t)(REACH * BINS) * sizeof(int64_t), .val = 0);
+    const embed_i64 last = (REACH * BINS) - 1;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = decided, .bytes = (size_t)(REACH * BINS) * sizeof(embed_i64), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = across, .bytes = (size_t)(REACH * BINS) * sizeof(embed_i64), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = open, .bytes = count, .val = 0);
     OriorExactInteger one;
     z_two_to(TURING_SCALE_BITS, &one);
@@ -897,13 +941,13 @@ static size_t pair_ranges(const ZeroRecord *intervals, size_t count, int64_t dec
             }
             z_mul_small(&value, BINS, &value);
             z_floor_div(&value, &one, &value);
-            const int64_t low = z_small(&value);
+            const embed_i64 low = z_small(&value);
             z_sub(&intervals[j].high, &intervals[i].low, &value);
             z_mul_small(&value, BINS, &value);
             z_floor_div(&value, &one, &value);
-            const int64_t high = z_small(&value);
+            const embed_i64 high = z_small(&value);
             const int whole = low == high;
-            for (int64_t at = low; at <= ((high < last) ? high : last); at += 1)
+            for (embed_i64 at = low; at <= ((high < last) ? high : last); at += 1)
             {
                 decided[at] += whole;
                 across[at] += 1 - whole;
@@ -1022,9 +1066,9 @@ static void mean_of(const ZetaRational *values, int count, OriorExactInteger *nu
  * @param[in] across    The pairs across bins [BORROWS].
  */
 static void report(const Curves *real, const Arm arms[2], const OriorExactInteger *positions, size_t count,
-                   const int64_t *decided, const int64_t *across)
+                   const embed_i64 *decided, const embed_i64 *across)
 {
-    const int64_t n = real->n;
+    const embed_i64 n = real->n;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the arms: a, ");
@@ -1060,7 +1104,7 @@ static void report(const Curves *real, const Arm arms[2], const OriorExactIntege
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)(lag);
+                const embed_i64 linea_value = (embed_i64)(lag);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 2u);
@@ -1086,7 +1130,13 @@ static void report(const Curves *real, const Arm arms[2], const OriorExactIntege
             if (reach == 0)
             {
                 char mark[16];
-                snprintf(mark, sizeof(mark), "%s%c%d", (outside[arm][0] != '\0') ? " " : "", side, lag);
+                {
+                    VerbaLinea buffer_line = mmgr_line_over(mark, sizeof(mark));
+                    mmgr_line_put(&buffer_line, (outside[arm][0] != '\0') ? " " : "");
+                    mmgr_line_ch(&buffer_line, (char)(side));
+                    mmgr_line_decimal_signed(&buffer_line, lag);
+                    (void)mmgr_line_finish(&buffer_line);
+                }
                 // the mark appended where the text ends, cut at the room that the text has
                 const size_t held =
                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = outside[arm], .cap = PLATFORM_TEXT_TO_TERMINATOR);
@@ -1103,7 +1153,7 @@ static void report(const Curves *real, const Arm arms[2], const OriorExactIntege
                 {
                     char linea_piece[24u];
                     VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                    const int64_t linea_value = (int64_t)(reach);
+                    const embed_i64 linea_value = (embed_i64)(reach);
                     mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                     (void)mmgr_line_finish(&linea_piece_line);
                     mmgr_line_put_right(output_line, linea_piece, 2u);
@@ -1221,7 +1271,7 @@ static void report(const Curves *real, const Arm arms[2], const OriorExactIntege
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const int64_t windows = real->windows;
+    const embed_i64 windows = real->windows;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  number variance over windows of L on u, ");
@@ -1241,7 +1291,7 @@ static void report(const Curves *real, const Arm arms[2], const OriorExactIntege
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)LENGTHS[at]);
+                const embed_i64 linea_value = (embed_i64)((long long)LENGTHS[at]);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 3u);
@@ -1271,7 +1321,7 @@ static void report(const Curves *real, const Arm arms[2], const OriorExactIntege
                 {
                     char linea_piece[24u];
                     VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                    const int64_t linea_value = (int64_t)(reach);
+                    const embed_i64 linea_value = (embed_i64)(reach);
                     mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                     (void)mmgr_line_finish(&linea_piece_line);
                     mmgr_line_put_right(output_line, linea_piece, 2u);
@@ -1311,18 +1361,38 @@ static void report(const Curves *real, const Arm arms[2], const OriorExactIntege
             const int reach = reach_of(real, arms[arm].draws, above_bin, b, &side);
             int all_below = 1;
             int all_above = 1;
-            int64_t total = 0;
+            embed_i64 total = 0;
             for (int d = 0; d < DRAWS; d += 1)
             {
-                const int64_t count_here = arms[arm].draws[d].bins[b];
+                const embed_i64 count_here = arms[arm].draws[d].bins[b];
                 all_below = all_below && (count_here < decided[b]);
                 all_above = all_above && (count_here > (decided[b] + across[b]));
                 total += count_here;
             }
             const int whole = all_below || all_above;
-            snprintf(marks[arm][b], sizeof(marks[arm][b]), "%c%c", side, whole ? '#' : ((reach == 0) ? '*' : ' '));
+            {
+                VerbaLinea buffer_line = mmgr_line_over(marks[arm][b], sizeof(marks[arm][b]));
+                mmgr_line_ch(&buffer_line, (char)(side));
+                mmgr_line_ch(&buffer_line, (char)(whole ? '#' : ((reach == 0) ? '*' : ' ')));
+                (void)mmgr_line_finish(&buffer_line);
+            }
             show_small(total, n * DRAWS, 4, text, sizeof(text));
-            snprintf(columns[arm], sizeof(columns[arm]), "%.100s %2d %c", text, reach, side);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(columns[arm], sizeof(columns[arm]));
+                mmgr_line_put_max(&buffer_line, text, 100u);
+                mmgr_line_put(&buffer_line, " ");
+                {
+                    char linea_piece[24u];
+                    VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                    const embed_i64 linea_value = (embed_i64)(reach);
+                    mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                    (void)mmgr_line_finish(&linea_piece_line);
+                    mmgr_line_put_right(&buffer_line, linea_piece, 2u);
+                }
+                mmgr_line_put(&buffer_line, " ");
+                mmgr_line_ch(&buffer_line, (char)(side));
+                (void)mmgr_line_finish(&buffer_line);
+            }
         }
         if ((b < (2 * BINS)) || ((b % BINS) == 0))
         {
@@ -1393,19 +1463,24 @@ static void report(const Curves *real, const Arm arms[2], const OriorExactIntege
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
     if (argument_count < 4)
     {
-        fprintf(stderr, "usage: exact_zeta_demon <binary> <first> <last> [extra] [N at first's F N at last's F]\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "usage: exact_zeta_demon <binary> <first> <last> [extra] [N at first's F N at last's F]");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     const char *const binary = arguments[1];
-    const int64_t first = atoll(arguments[2]);
-    const int64_t last = atoll(arguments[3]);
-    const int64_t extra = (argument_count > 4) ? atoll(arguments[4]) : 2;
+    const embed_i64 first = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL);
+    const embed_i64 last = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL);
+    const embed_i64 extra =
+        (argument_count > 4) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[4], .end = NULL)
+                             : 2;
     const int has_given = argument_count > 6;
     TuringConstants constants;
     turing_constants(&constants);
@@ -1413,21 +1488,21 @@ int program_main(int argument_count, char **arguments)
         platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, 0));
     BracketedPoint *points = NULL;
     const size_t point_count = bracketed_points(binary, &constants, first, last, extra, cells, &points);
-    int64_t start_nu = first;
-    int64_t end_nu = last;
-    int64_t n_start = 0;
-    int64_t n_end = 0;
+    embed_i64 start_nu = first;
+    embed_i64 end_nu = last;
+    embed_i64 n_start = 0;
+    embed_i64 n_end = 0;
     if (has_given)
     {
-        n_start = atoll(arguments[5]);
-        n_end = atoll(arguments[6]);
+        n_start = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[5], .end = NULL);
+        n_end = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[6], .end = NULL);
     }
     else
     {
-        int64_t tight[4096];
-        int64_t lows[4096];
+        embed_i64 tight[4096];
+        embed_i64 lows[4096];
         size_t tight_count = 0u;
-        for (int64_t nu = first + 1; nu < last; nu += 1)
+        for (embed_i64 nu = first + 1; nu < last; nu += 1)
         {
             ZetaRational low;
             ZetaRational high;
@@ -1448,7 +1523,14 @@ int program_main(int argument_count, char **arguments)
         }
         if (tight_count < 2u)
         {
-            fprintf(stderr, "  N is not held to one value at two F's; give N at the first and last cells' F\n");
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line,
+                              "  N is not held to one value at two F's; give N at the first and last cells' F");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             return 1;
         }
         start_nu = tight[0];
@@ -1475,22 +1557,30 @@ int program_main(int argument_count, char **arguments)
         }
     }
     ZeroRecord *records = NULL;
-    int64_t failed = 0;
+    embed_i64 failed = 0;
     const size_t count =
         zero_records(binary, &constants, points, start, end, n_end - n_start, extra, &records, &failed);
-    for (int64_t nu = first; nu <= last; nu += 1)
+    for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         failed += cells[nu].failed;
     }
     // The count of zeros fits a machine integer.
-    if ((int64_t)count != (n_end - n_start))
+    if ((embed_i64)count != (n_end - n_start))
     {
-        fprintf(stderr, "  the zeros placed, %llu, do not number N's difference, %lld\n", (unsigned long long)count,
-                (long long)(n_end - n_start));
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  the zeros placed, ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)count, 1u);
+            mmgr_line_put(&engine_note.line, ", do not number N's difference, ");
+            mmgr_line_decimal_signed(&engine_note.line, (long long)(n_end - n_start));
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
-    static int64_t decided[REACH * BINS];
-    static int64_t across[REACH * BINS];
+    static embed_i64 decided[REACH * BINS];
+    static embed_i64 across[REACH * BINS];
     unsigned char *const open =
         (unsigned char *)demon_memory(platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, 0));
     size_t *const which =
@@ -1498,7 +1588,7 @@ int program_main(int argument_count, char **arguments)
     for (int turn = 0; turn <= ROUNDS; turn += 1)
     {
         const size_t open_count = pair_ranges(records, count, decided, across, open);
-        int64_t decided_total = 0;
+        embed_i64 decided_total = 0;
         for (int b = 0; b < (REACH * BINS); b += 1)
         {
             decided_total += decided[b];
@@ -1530,8 +1620,8 @@ int program_main(int argument_count, char **arguments)
                 which_count += 1u;
             }
         }
-        int64_t bad = 0;
-        const int64_t retained = narrowed(binary, &constants, records, which, which_count, &bad);
+        embed_i64 bad = 0;
+        const embed_i64 retained = narrowed(binary, &constants, records, which, which_count, &bad);
         failed += bad;
         {
             VerbaLinea *const output_line = platform_line_out();

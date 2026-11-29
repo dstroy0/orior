@@ -8,10 +8,8 @@
 //   nothing    a run nothing came back from, on a case the host brackets
 //   gray       a case the host gives no bracket, whatever the part did there, and a query the gate blocked
 //   truthy     alike alone
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/query/answer_read.h"
 #include "../../../../../../../includes/platform/platform.h"
-
-#include <stdio.h>
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/query/answer_read.h"
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

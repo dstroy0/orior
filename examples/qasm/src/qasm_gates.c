@@ -469,6 +469,14 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
     {
         return qasm_lower_u3(parser, &angles[0], &angles[1], &angles[2], &angles[3], &qubits[0], 1u, qubits[1], token);
     }
-    qasm_error(parser, token, "the gate '%s' has no built-in form", name);
+    {
+        char formed[QASM_REASON_CAPACITY];
+        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        mmgr_line_put(&formed_line, "the gate '");
+        mmgr_line_put(&formed_line, name);
+        mmgr_line_put(&formed_line, "' has no built-in form");
+        (void)mmgr_line_finish(&formed_line);
+        qasm_error(parser, token, formed);
+    }
     return 0;
 }

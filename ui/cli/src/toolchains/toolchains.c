@@ -7,6 +7,7 @@
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "toolchains_internal.h"
 
 #define CLI_PATTERN_LEVELS 16u
@@ -347,7 +348,7 @@ int cli_toolchains_matches(const CliToolchainsPatternCtx *args)
 EMBED_INLINE int cli_natural_digit(const ToolchainsCtx *args)
 {
     // Explicit cast reads the byte as its code point
-    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[0]});
+    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[0]});
 }
 
 // the end of the run that starts `text`: of digits where it starts with one, else of what is no digit
@@ -394,9 +395,9 @@ EMBED_INLINE embed_iword cli_natural_characters(const ToolchainsCtx *args)
         const char left_read = (x < args->a_end) ? x[0] : '\0';
         const char right_read = (y < args->b_end) ? y[0] : '\0';
         // Explicit cast reads the byte as its code point
-        const char left = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)left_read});
+        const char left = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)left_read});
         // Explicit cast reads the byte as its code point
-        const char right = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)right_read});
+        const char right = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)right_read});
         if (left != right)
         {
             return (left < right) ? -1 : 1;

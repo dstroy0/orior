@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_run_common.c: tessera_run's clock, arguments, paths, limits, record and log
 // the internal header comes first, since it sets the macros of the system before any header
+#include "embed_types.h"
 #include "tessera_run_internal.h"
 
 #include "../../../../../includes/platform/platform.h"
@@ -208,7 +209,7 @@ static int run_record_fields(const char *line, char state[RUN_STATE_CAPACITY], u
     int count = 0;
     // Explicit cast reads the byte as its code point
     while ((count < RUN_NUMBERS) && (walk[0] == ' ') &&
-           EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)walk[1]))
+           EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)walk[1]))
     {
         const char *end = NULL;
         numbers[count] = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = walk + 1, .end = &end, .base = 10);

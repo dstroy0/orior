@@ -5,6 +5,7 @@
 // and the server's items after. The signature waits on a bracket or a comma, the tree's first and the server's over it.
 // Where each panel is on the screen is the window's. These carry what each panel shows
 #include "../text/sort.h"
+#include "embed_types.h"
 #include "servers.h"
 
 #include "../code/references.h"
@@ -325,8 +326,8 @@ EMBED_INLINE int panels_word_byte(const PanelsCtx *args)
 {
     const unsigned char value = (unsigned char)args->text[0];
     // Explicit cast reads the byte as its code point
-    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)value}) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)value})) || (value == '_') ||
+    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)value}) ||
+           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)value})) || (value == '_') ||
            (value == '$') || (value >= 0x80u);
 }
 
@@ -665,7 +666,8 @@ static void panels_hover_job(const CliServersJobCfg *args)
         g_platform_guard->movable_buf_alloc(sizeof(head) + asked.length, g_cli_servers_owner);
     if (landed != NULL)
     {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = landed, .src = &head, .bytes = sizeof(head)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = landed, .src = &head, .bytes = sizeof(head)});
         if (asked.length != 0ULL)
         {
             (void)g_platform_guard->movable_buf_write(
@@ -718,7 +720,8 @@ EMBED_INLINE void panels_hover_answers_taken(const PanelsCtx *args)
         }
         const CarcerMovableEntry *const landed = job;
         PanelsHoverLanded head;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = landed, .dst = &head, .bytes = sizeof(head)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = landed, .dst = &head, .bytes = sizeof(head)});
         if (head.ask == s_panels.hover_ask)
         {
             // the hide also stops the takes: the answer asked for is here
@@ -953,10 +956,11 @@ EMBED_INLINE void panels_completion_rank(const PanelsCtx *args)
             &(CarcerMovableCfg){.cell = list, .offset = item_at, .dst = &item, .bytes = sizeof(item)});
         char label[CLI_PANELS_LABEL_MAX];
         char lowered[CLI_PANELS_LABEL_MAX];
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = list,
-                                                                .offset = offsetof(PanelsCompletion, text) + item.label,
-                                                                .dst = label,
-                                                                .bytes = item.label_length});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = list,
+                                .offset = offsetof(PanelsCompletion, text) + item.label,
+                                .dst = label,
+                                .bytes = item.label_length});
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = list,
                                 .offset = offsetof(PanelsCompletion, text) + item.lowered,
@@ -965,9 +969,9 @@ EMBED_INLINE void panels_completion_rank(const PanelsCtx *args)
         item.score = EMBED_CALL(panels_item_score, PanelsCtx, .item = &item, .text = label, .lowered = lowered,
                                 .length = head.prefix_length, .prefix = head.prefix, .prefix_lowered = head.lowered);
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list,
-                                                                 .offset = item_at + offsetof(PanelsItem, score),
-                                                                 .src = &item.score,
-                                                                 .bytes = sizeof(item.score)});
+                                                                      .offset = item_at + offsetof(PanelsItem, score),
+                                                                      .src = &item.score,
+                                                                      .bytes = sizeof(item.score)});
         if (item.score > 0u)
         {
             ranked[head.count] = at;
@@ -989,9 +993,9 @@ EMBED_INLINE void panels_completion_rank(const PanelsCtx *args)
     if (head.count != 0u)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list,
-                                                                 .offset = offsetof(PanelsCompletion, ranked),
-                                                                 .src = ranked,
-                                                                 .bytes = head.count * sizeof(*ranked)});
+                                                                      .offset = offsetof(PanelsCompletion, ranked),
+                                                                      .src = ranked,
+                                                                      .bytes = head.count * sizeof(*ranked)});
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list, .src = &head, .bytes = sizeof(head)});
 }
@@ -1190,11 +1194,11 @@ EMBED_INLINE int panels_item_put(const PanelsCtx *args)
         head->text_used = used;
         return 0;
     }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list,
-                                                             .offset = offsetof(PanelsCompletion, item) +
-                                                                       ((unsigned long long)head->items * sizeof(item)),
-                                                             .src = &item,
-                                                             .bytes = sizeof(item)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+        .cell = list,
+        .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)head->items * sizeof(item)),
+        .src = &item,
+        .bytes = sizeof(item)});
     head->items += 1u;
     return 1;
 }
@@ -1548,9 +1552,9 @@ EMBED_INLINE void panels_completion_are(const PanelsCtx *args)
     {
         unsigned int ranked_at = 0u;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = built,
-                                                                .offset = offsetof(PanelsCompletion, ranked),
-                                                                .dst = &ranked_at,
-                                                                .bytes = sizeof(ranked_at)});
+                                                                     .offset = offsetof(PanelsCompletion, ranked),
+                                                                     .dst = &ranked_at,
+                                                                     .bytes = sizeof(ranked_at)});
         PanelsItem only;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = built,
@@ -2333,18 +2337,20 @@ int cli_servers_panels_completion_row(const CliServersPanelsCfg *args)
     }
     if (item.label_length != 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_panels.completion,
-                                                                .offset = offsetof(PanelsCompletion, text) + item.label,
-                                                                .dst = s_label[args->row],
-                                                                .bytes = item.label_length});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_panels.completion,
+                                .offset = offsetof(PanelsCompletion, text) + item.label,
+                                .dst = s_label[args->row],
+                                .bytes = item.label_length});
     }
     s_label[args->row][item.label_length] = '\0';
     if (item.type_length != 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_panels.completion,
-                                                                .offset = offsetof(PanelsCompletion, text) + item.type,
-                                                                .dst = s_type[args->row],
-                                                                .bytes = item.type_length});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_panels.completion,
+                                .offset = offsetof(PanelsCompletion, text) + item.type,
+                                .dst = s_type[args->row],
+                                .bytes = item.type_length});
     }
     s_type[args->row][item.type_length] = '\0';
     if (item.detail_length != 0u)

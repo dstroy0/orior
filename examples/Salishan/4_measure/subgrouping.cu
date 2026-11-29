@@ -49,19 +49,17 @@
 //   4. the device's sums of each run equal the host's;
 //   5. the records are written out.
 
+#include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "record_stages.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 // the pool of the host: the counts of every shuffle of every pair take a whole number each
 extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
@@ -206,12 +204,15 @@ static int group_read(const char *path, GroupSettings *settings, GroupInput *inp
         }
         if (at < 4ull)
         {
-            *values[at] = strtoull(fields.field[1], NULL, 10);
+            *values[at] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[1],
+                                                         .end = NULL, .base = 10);
         }
         else if (fields.count == 3u)
         {
-            settings->p_below[0] = strtoull(fields.field[1], NULL, 10);
-            settings->p_below[1] = strtoull(fields.field[2], NULL, 10);
+            settings->p_below[0] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                  .src = fields.field[1], .end = NULL, .base = 10);
+            settings->p_below[1] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                  .src = fields.field[2], .end = NULL, .base = 10);
         }
         else
         {
@@ -231,7 +232,8 @@ static int group_read(const char *path, GroupSettings *settings, GroupInput *inp
         language->branch = fields.field[1];
         language->name = fields.field[2];
         language->first = input->meanings;
-        const unsigned long long count = strtoull(fields.field[3], NULL, 10);
+        const unsigned long long count = (unsigned long long)EMBED_CALL(
+            cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[3], .end = NULL, .base = 10);
         at += 1ull;
         for (unsigned long long one = 0ull; one < count; one += 1ull, at += 1ull)
         {
@@ -242,7 +244,15 @@ static int group_read(const char *path, GroupSettings *settings, GroupInput *inp
             stage_split(input->lines.line[at], &fields);
             if (fields.count > STAGE_LINE_FIELDS)
             {
-                fprintf(stderr, "  subgrouping: a meaning's line holds more than %u fields\n", STAGE_LINE_FIELDS);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  subgrouping: a meaning's line holds more than ");
+                    mmgr_line_decimal(&engine_note.line, STAGE_LINE_FIELDS, 1u);
+                    mmgr_line_put(&engine_note.line, " fields");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 0;
             }
             GroupMeaning *const meaning = &input->meaning[input->meanings];
@@ -521,7 +531,13 @@ int program_main(int count, char **arguments)
     sim_open(&job, job_capacity);
     if (count != 3)
     {
-        fprintf(stderr, "  usage: subgrouping <input> <output>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  usage: subgrouping <input> <output>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     GroupSettings settings;
@@ -529,7 +545,15 @@ int program_main(int count, char **arguments)
     GroupInput input;
     if (!group_read(arguments[1], &settings, &input))
     {
-        fprintf(stderr, "  subgrouping: %s is not an input this program reads\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  subgrouping: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " is not an input this program reads");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -624,7 +648,15 @@ int program_main(int count, char **arguments)
     }
     if (pair_count == 0ull)
     {
-        fprintf(stderr, "  subgrouping: no pair of languages shares %llu meanings\n", settings.least_shared);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  subgrouping: no pair of languages shares ");
+            mmgr_line_decimal(&engine_note.line, settings.least_shared, 1u);
+            mmgr_line_put(&engine_note.line, " meanings");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -941,10 +973,19 @@ int program_main(int count, char **arguments)
             const unsigned long long best =
                 partner_of[left * language_count + partner_orders[left].sorted[partner_orders[left].count - 1ull]];
             const int in_group = in(best, group, group_count);
-            snprintf(verdicts[verdict_count].bytes, sizeof(verdicts[verdict_count].bytes),
-                     "(%c) %s best Salish partner %s %s", (pass == 0) ? 'a' : 'b',
-                     stage_displayed(languages[left].name, 18u, 1).bytes,
-                     stage_displayed(languages[best].name, 18u, 1).bytes, in_group ? "pass" : "FAIL");
+            {
+                VerbaLinea buffer_line =
+                    mmgr_line_over(verdicts[verdict_count].bytes, sizeof(verdicts[verdict_count].bytes));
+                mmgr_line_put(&buffer_line, "(");
+                mmgr_line_ch(&buffer_line, (char)((pass == 0) ? 'a' : 'b'));
+                mmgr_line_put(&buffer_line, ") ");
+                mmgr_line_put(&buffer_line, stage_displayed(languages[left].name, 18u, 1).bytes);
+                mmgr_line_put(&buffer_line, " best Salish partner ");
+                mmgr_line_put(&buffer_line, stage_displayed(languages[best].name, 18u, 1).bytes);
+                mmgr_line_put(&buffer_line, " ");
+                mmgr_line_put(&buffer_line, in_group ? "pass" : "FAIL");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             verdict_count += 1ull;
         }
     }
@@ -978,49 +1019,110 @@ int program_main(int count, char **arguments)
     }
     if (ok && !failures_fit)
     {
-        fprintf(stderr, "  subgrouping: a failure's text passes %u bytes\n", STAGE_TEXT_BYTES);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  subgrouping: a failure's text passes ");
+            mmgr_line_decimal(&engine_note.line, STAGE_TEXT_BYTES, 1u);
+            mmgr_line_put(&engine_note.line, " bytes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
 
-    FILE *out = ok ? fopen(arguments[2], "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
     if (out != NULL)
     {
-        fprintf(out, "permutations %llu seed %llu least_shared %llu least_meanings %llu p_below %llu/%llu\n",
-                settings.permutations, settings.seed, settings.least_shared, settings.least_meanings,
-                settings.p_below[0], settings.p_below[1]);
+        {
+            mmgr_line_put(platform_file_line(out), "permutations ");
+            mmgr_line_decimal(platform_file_line(out), settings.permutations, 1u);
+            mmgr_line_put(platform_file_line(out), " seed ");
+            mmgr_line_decimal(platform_file_line(out), settings.seed, 1u);
+            mmgr_line_put(platform_file_line(out), " least_shared ");
+            mmgr_line_decimal(platform_file_line(out), settings.least_shared, 1u);
+            mmgr_line_put(platform_file_line(out), " least_meanings ");
+            mmgr_line_decimal(platform_file_line(out), settings.least_meanings, 1u);
+            mmgr_line_put(platform_file_line(out), " p_below ");
+            mmgr_line_decimal(platform_file_line(out), settings.p_below[0], 1u);
+            mmgr_line_put(platform_file_line(out), "/");
+            mmgr_line_decimal(platform_file_line(out), settings.p_below[1], 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         for (unsigned long long at = 0ull; at < language_count; at += 1ull)
         {
-            fprintf(out, "language %s %s meanings %llu\n", languages[at].branch, languages[at].name,
-                    languages[at].count);
+            mmgr_line_put(platform_file_line(out), "language ");
+            mmgr_line_put(platform_file_line(out), languages[at].branch);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put(platform_file_line(out), languages[at].name);
+            mmgr_line_put(platform_file_line(out), " meanings ");
+            mmgr_line_decimal(platform_file_line(out), languages[at].count, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         for (unsigned long long at = 0ull; at < pair_count; at += 1ull)
         {
             const GroupPair &pair = pairs[at];
-            fprintf(
-                out, "pair %s | %s shared %llu matched %s shuffled_sum %s above %s excess+1 %s/%s p %s/%s excess %s\n",
-                languages[pair.left].name, languages[pair.right].name, pair.shared, stage_text_of(pair.matched).bytes,
-                stage_text_of(pair.shuffled_sum).bytes, stage_text_of(pair.above).bytes,
-                stage_text_of(pair.lifted.num).bytes, stage_text_of(pair.lifted.den).bytes,
-                stage_text_of(pair.chance.num).bytes, stage_text_of(pair.chance.den).bytes, pair.excess_text.bytes);
+            {
+                mmgr_line_put(platform_file_line(out), "pair ");
+                mmgr_line_put(platform_file_line(out), languages[pair.left].name);
+                mmgr_line_put(platform_file_line(out), " | ");
+                mmgr_line_put(platform_file_line(out), languages[pair.right].name);
+                mmgr_line_put(platform_file_line(out), " shared ");
+                mmgr_line_decimal(platform_file_line(out), pair.shared, 1u);
+                mmgr_line_put(platform_file_line(out), " matched ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(pair.matched).bytes);
+                mmgr_line_put(platform_file_line(out), " shuffled_sum ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(pair.shuffled_sum).bytes);
+                mmgr_line_put(platform_file_line(out), " above ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(pair.above).bytes);
+                mmgr_line_put(platform_file_line(out), " excess+1 ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(pair.lifted.num).bytes);
+                mmgr_line_put(platform_file_line(out), "/");
+                mmgr_line_put(platform_file_line(out), stage_text_of(pair.lifted.den).bytes);
+                mmgr_line_put(platform_file_line(out), " p ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(pair.chance.num).bytes);
+                mmgr_line_put(platform_file_line(out), "/");
+                mmgr_line_put(platform_file_line(out), stage_text_of(pair.chance.den).bytes);
+                mmgr_line_put(platform_file_line(out), " excess ");
+                mmgr_line_put(platform_file_line(out), pair.excess_text.bytes);
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
         for (unsigned long long at = 0ull; at < verdict_count; at += 1ull)
         {
-            fprintf(out, "%s\n", verdicts[at].bytes);
+            mmgr_line_put(platform_file_line(out), verdicts[at].bytes);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
-        fprintf(out, "(c) %s\n", means_agree ? "pass" : "FAIL");
-        fprintf(out, "(d) %s\n", (failure_count == 0ull) ? "pass" : "FAIL");
+        {
+            mmgr_line_put(platform_file_line(out), "(c) ");
+            mmgr_line_put(platform_file_line(out), means_agree ? "pass" : "FAIL");
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
+        {
+            mmgr_line_put(platform_file_line(out), "(d) ");
+            mmgr_line_put(platform_file_line(out), (failure_count == 0ull) ? "pass" : "FAIL");
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         const char *types[GROUP_MEANS] = {"interior",        "central",        "interior-central",
                                           "nuxalk-interior", "nuxalk-central", "nuxalk-tsamosan"};
         for (unsigned int group = 0u; group < GROUP_MEANS; group += 1u)
         {
             if (groups.count[group] != 0ull)
             {
-                fprintf(out, "mean %s pairs %llu excess+1 %s/%s excess %s\n", types[group], groups.count[group],
-                        stage_text_of(means[group].num).bytes, stage_text_of(means[group].den).bytes,
-                        displayed[means_at + group].bytes);
+                mmgr_line_put(platform_file_line(out), "mean ");
+                mmgr_line_put(platform_file_line(out), types[group]);
+                mmgr_line_put(platform_file_line(out), " pairs ");
+                mmgr_line_decimal(platform_file_line(out), groups.count[group], 1u);
+                mmgr_line_put(platform_file_line(out), " excess+1 ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(means[group].num).bytes);
+                mmgr_line_put(platform_file_line(out), "/");
+                mmgr_line_put(platform_file_line(out), stage_text_of(means[group].den).bytes);
+                mmgr_line_put(platform_file_line(out), " excess ");
+                mmgr_line_put(platform_file_line(out), displayed[means_at + group].bytes);
+                mmgr_line_put(platform_file_line(out), "\n");
             }
         }
-        fclose(out);
+        platform_file_close(out);
     }
     sim_check(&job, out != NULL, "the records are written out");
 

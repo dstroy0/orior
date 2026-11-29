@@ -8,6 +8,7 @@
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
 // the max addresses logged, and the bytes past the file that the call takes an address's written line with
 #define CLI_NET_LOG_MAX_LINES 1000u
@@ -163,7 +164,7 @@ int cli_net_local(const CliNetHostCfg *args)
         while ((at < to) && (length + 1ULL < sizeof(lower)))
         {
             // Explicit cast reads the byte as its code point
-            lower[length] = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)at[0]});
+            lower[length] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)at[0]});
             length += 1ULL;
             at += 1;
         }

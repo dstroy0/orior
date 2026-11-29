@@ -6,6 +6,7 @@
 #include "../../../../../engine/engine_note.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "writings_internal.h"
 
@@ -136,7 +137,7 @@ static int writings_put(const char *writing, const char *to, const char *left, c
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from[one], .cap = PLATFORM_TEXT_TO_TERMINATOR);
             // Explicit cast reads the byte as its code point
             if ((chains_text_order(walk, from[one], (size_t)(length)) == 0) &&
-                !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)walk[length]))
+                !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)walk[length]))
             {
                 which = one;
             }

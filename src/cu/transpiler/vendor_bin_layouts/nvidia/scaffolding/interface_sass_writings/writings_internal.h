@@ -6,18 +6,15 @@
 #ifndef WRITINGS_INTERNAL_H
 #define WRITINGS_INTERNAL_H
 
-#include "../../../../../engine/rmc/word_web.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/file_defs/kdm/kdm.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../engine/rmc/word_web.h"
 #include "../../../../lstar/protocol/counterexample/ladder.h"
 #include "../../cubin_safe.h"
 #include "../../cubin_write.h"
 #include "../../sass_assemble.h"
 #include "../../sass_machine.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 // the max bytes a cubin, its code and a text take, the max exits a code contains, and the registers every cubin
 // declares a thread

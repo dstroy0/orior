@@ -51,7 +51,7 @@ esac
 
 SOURCES=("$HERE/zeta_exact.c" "$HERE/zeta_gram_walk.c" "$HERE/zeta_riemann_siegel.c" "$HERE/zeta_search.c"
     "$HERE/zeta_shuffle.c" "$HERE/zeta_tension.c" "$HERE/zeta_theta.c" "$HERE/zeta_machine.c"
-    "$TOP/includes/arith/arith.c" "${EXACT_TYPES_ARITHMETIC[@]}")
+    "${EXACT_TYPES_ARITHMETIC[@]}")
 # A width below 4096 bits declares its own floor of decimal digits, as exact_integer_widths.h asks.
 DIGITS=()
 if [ "${LIMBS%u}" -lt 128 ]; then

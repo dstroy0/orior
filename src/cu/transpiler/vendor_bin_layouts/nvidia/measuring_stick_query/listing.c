@@ -5,6 +5,8 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_atomic.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "msq_internal.h"
 QryShared *s_run = NULL;
@@ -13,23 +15,13 @@ const char *s_architecture = NULL;
 
 // the time that the readings spent to give their runs to the streams of the writer, and the time that the vendor took
 // over them. The cross sums each over every reader, as its account of where its time went
-_Atomic unsigned long long s_streamed_nanoseconds;
-_Atomic unsigned long long s_vendor_nanoseconds;
+embed_atomic_u64 s_streamed_nanoseconds;
+embed_atomic_u64 s_vendor_nanoseconds;
 
 // the host's clock in nanoseconds, from a start of its own and only ever read against itself
 unsigned long long msq_now(void)
 {
-#if defined(_WIN32)
-    LARGE_INTEGER counter;
-    LARGE_INTEGER frequency;
-    QueryPerformanceCounter(&counter);
-    QueryPerformanceFrequency(&frequency);
-    return (unsigned long long)(((double)counter.QuadPart * 1000000000.0) / (double)frequency.QuadPart);
-#else
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    return ((unsigned long long)now.tv_sec * 1000000000ULL) + (unsigned long long)now.tv_nsec;
-#endif
+    return platform_clock_ns();
 }
 
 // the bytes `size` of them at `bytes` added to the end of `*memory`, which contains `*size_used` of `*room`: 1, or 0
@@ -85,7 +77,8 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
     const unsigned long long streamed_began = msq_now();
     const int streamed = joined && (qry_member_streamed(stream_name, reader->raw, (unsigned long long)reader->raw_size,
                                                         stream_path, sizeof(stream_path)) != 0ULL);
-    atomic_fetch_add(&s_streamed_nanoseconds, msq_now() - streamed_began);
+    EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_streamed_nanoseconds,
+               msq_now() - streamed_began);
     if (!streamed)
     {
         return -1;
@@ -121,7 +114,7 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
         reader->output = larger;
         reader->output_room = room;
     }
-    atomic_fetch_add(&s_vendor_nanoseconds, msq_now() - vendor_began);
+    EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_vendor_nanoseconds, msq_now() - vendor_began);
     reader->output_size =
         (answer.output_bytes < reader->output_room) ? answer.output_bytes : (reader->output_room - 1ULL);
     // what the vendor printed of the run, the cross's trace (qry_member.h)
@@ -144,13 +137,13 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
 // 1 where `c` is a space as the vendor's listing reads it. Explicit cast reads the byte as its code point
 int msq_space(char c)
 {
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_SPACE, .byte = (uint8_t)c);
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_SPACE, .byte = (embed_u8)c);
 }
 
 // 1 where `c` is a character, a digit or `_`. Explicit cast reads the byte as its code point
 int msq_word(char c)
 {
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (uint8_t)c) || (c == '_');
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)c) || (c == '_');
 }
 
 void msq_listing_free(MsqListing *listing)
@@ -199,7 +192,7 @@ int msq_listing_read(const char *printed, size_t length, MsqListing *listing)
         size_t digits = 0u;
         // Explicit cast reads the byte as its code point. The listing writes its offsets in lower case hex
         while ((walk < length) &&
-               (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)text[walk]) ||
+               (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[walk]) ||
                 ((text[walk] >= 'a') && (text[walk] <= 'f'))))
         {
             offset = (offset << 4u) |
@@ -319,7 +312,7 @@ int msq_stopped_at(const char *text, size_t length, unsigned long long *address)
         size_t digits = 0u;
         // Explicit cast reads the byte as its code point. The listing writes its offsets in lower case hex
         while ((walk < length) &&
-               (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)text[walk]) ||
+               (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[walk]) ||
                 ((text[walk] >= 'a') && (text[walk] <= 'f'))))
         {
             value = (value << 4u) |

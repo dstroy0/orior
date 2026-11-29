@@ -4,6 +4,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dicom_internal.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 static int dicom_decimal_parse(const unsigned char *text, unsigned long long length, DicomDecimal *out,
@@ -40,7 +41,7 @@ static int dicom_decimal_parse(const unsigned char *text, unsigned long long len
             const char digit_text = (char)text[at];
             OriorExactInteger digit;
             OriorExactInteger next;
-            if (!DICOM_CHECK((fraction < LLONG_MAX) &&
+            if (!DICOM_CHECK((fraction < 0x7FFFFFFFFFFFFFFFLL) &&
                                  (orior_exact_scale_by_ten(&out->mantissa, 1u) == ORIOR_EXACT_OK) &&
                                  (orior_exact_from_decimal(&digit_text, 1u, 0u, &digit) == ORIOR_EXACT_OK) &&
                                  (orior_exact_add(&out->mantissa, &digit, &next) == ORIOR_EXACT_OK),
@@ -67,7 +68,8 @@ static int dicom_decimal_parse(const unsigned char *text, unsigned long long len
         unsigned long long exponent_digits = 0ULL;
         while ((at < end) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = text[at]))
         {
-            if (!DICOM_CHECK(exponent <= (((LLONG_MAX / 4LL) - 9LL) / 10LL), text, error, ENGINE_ERROR_REQUEST))
+            if (!DICOM_CHECK(exponent <= (((0x7FFFFFFFFFFFFFFFLL / 4LL) - 9LL) / 10LL), text, error,
+                             ENGINE_ERROR_REQUEST))
             {
                 return 0;
             }
@@ -120,7 +122,7 @@ int dicom_decimal_align(DicomDecimal *value, long long exponent, EngineError *er
         return 0;
     }
     // the gap is at max ORIOR_EXACT_DIGITS. It fits a uint32_t exactly
-    const uint32_t power = (uint32_t)(value->exponent - exponent);
+    const embed_u32 power = (embed_u32)(value->exponent - exponent);
     if (!DICOM_CHECK(orior_exact_scale_by_ten(&value->mantissa, power) == ORIOR_EXACT_OK, value, error,
                      ENGINE_ERROR_REQUEST))
     {

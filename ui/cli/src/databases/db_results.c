@@ -8,6 +8,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_internal.h"
+#include "embed_types.h"
 
 typedef struct
 {
@@ -62,7 +63,7 @@ EMBED_INLINE int results_integer(const DbResultsCtx *args)
     for (; at < args->size; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[at]})))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[at]})))
         {
             return 0;
         }
@@ -87,7 +88,7 @@ EMBED_INLINE int results_real(const DbResultsCtx *args)
         {
             const char character = text[at + one];
             // Explicit cast reads the byte as its code point
-            same = ((char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)character})) == s_words[word_text][one];
+            same = ((char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)character})) == s_words[word_text][one];
             one += 1ULL;
         }
         if (same)

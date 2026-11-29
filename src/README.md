@@ -70,7 +70,7 @@ it:
 
 The sims pick the device architecture from `nvidia-smi` (`sm_<compute capability>`, else `sm_86`), or take it from
 `SIM_ARCHES`. On Windows each binary embeds `long_paths.manifest`, which lets it open paths past 260 characters.
-`ENGINE_PATH_CAPACITY` is 32,768 bytes on Windows and `PATH_MAX` elsewhere, taken from `<linux/limits.h>` on Linux.
+`ENGINE_PATH_CAPACITY` is `PLATFORM_ENVIRONMENT_PATH_BYTES`, 32,768 bytes on every system.
 
 **The tracker's modules are not here.** `bodies`, `group_objects`, `link_objects`, `relate_frames`, `run_cfg`,
 `run_log` and `answer_key` include `track.h`, the tracker's header, and live beside it in the tracker's tree

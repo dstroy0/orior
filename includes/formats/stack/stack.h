@@ -6,8 +6,6 @@
 #include "../../../src/cu/engine/engine_config.h"
 #include "../../platform/platform.h"
 
-#include <stdio.h>
-
 #ifdef __cplusplus
 extern "C"
 {

@@ -15,11 +15,11 @@
 // reaches the own routines of the C library through dlsym, which allocates while it finds them. Those first
 // allocations come from a static arena of its own, never freed.
 #define _GNU_SOURCE
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 #include <dlfcn.h>
-#include <stddef.h>
-#include <stdio.h>
+
 #include <unistd.h>
 
 #define TABLES_LEAST 4096u
@@ -87,11 +87,11 @@ static void tables_record(const void *at, const void *from, size_t size)
     // each address as 0x and its hex digits, 0x0 for none, as the funnel reads it (line_number)
     VerbaLinea formed_line = mmgr_line_over(head, sizeof(head));
     mmgr_line_put(&formed_line, "\n<0x");
-    mmgr_line_hex(&formed_line, (uint64_t)(uintptr_t)at, 1u);
+    mmgr_line_hex(&formed_line, (embed_u64)(embed_word)at, 1u);
     mmgr_line_put(&formed_line, " 0x");
-    mmgr_line_hex(&formed_line, (uint64_t)(uintptr_t)from, 1u);
+    mmgr_line_hex(&formed_line, (embed_u64)(embed_word)from, 1u);
     mmgr_line_ch(&formed_line, ' ');
-    mmgr_line_decimal(&formed_line, (uint64_t)size, 1u);
+    mmgr_line_decimal(&formed_line, (embed_u64)size, 1u);
     mmgr_line_put(&formed_line, ">\n");
     (void)mmgr_line_finish(&formed_line);
     const int length = mmgr_line_ok(&formed_line) ? (int)formed_line.at : 0;

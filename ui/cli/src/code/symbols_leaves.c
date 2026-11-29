@@ -7,6 +7,7 @@
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "symbols_internal.h"
 
 // the capacity the first cell of leaves holds
@@ -117,7 +118,7 @@ EMBED_INLINE unsigned char cli_leaf_segment_number(const SymbolsLeavesCtx *args)
     for (unsigned long long at = 0ULL; at < args->size; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[at]})) || (value > 25u))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[at]})) || (value > 25u))
         {
             return 0u;
         }

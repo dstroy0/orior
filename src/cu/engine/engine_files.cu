@@ -36,8 +36,10 @@ int entry_directories_make(const char *path, int include_last, unsigned int *mad
         }
         const char character = walk[at];
         walk[at] = '\0';
-        const int created = ENGINE_DIRECTORY_MAKE(walk) == 0;
-        ok = created || (errno == EEXIST);
+        // a folder there before the call is no folder that the call made
+        const int there = platform_folder_is(walk);
+        ok = platform_folder_made(walk);
+        const int created = ok && !there;
         *made += created ? 1u : 0u;
         walk[at] = character;
     }

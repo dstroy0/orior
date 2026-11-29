@@ -3,6 +3,7 @@
 // git_lines.c: the commit that last changed each line of a file as the editor has it, read from git blame's porcelain
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "git_internal.h"
 
 // A path git gives from the repository's folder made the tree's: `strip` taken from its start and `add` put there
@@ -42,7 +43,7 @@ EMBED_INLINE int cli_all_hex(const GitLinesCtx *args)
     {
         const char character = args->text[at];
         // Explicit cast reads the byte as its code point
-        if (!((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character})) ||
+        if (!((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character})) ||
               ((character >= 'a') && (character <= 'f')) || ((character >= 'A') && (character <= 'F'))))
         {
             return 0;

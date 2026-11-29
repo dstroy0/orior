@@ -5,10 +5,10 @@
  * @brief The compression function, the eight-lane arm, and the anchor that ends most nonces early.
  * @author dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
  *
- * @note The anchor here is the anchor sift construction, on a different domain. An occurrence is a nonce whose doubled digest lands at or below the share
- *       target. The domain is the digest's two hundred fifty six bits. The anchor is the most
- *       significant thirty two of them, which every target at difficulty one or above requires to be
- *       zero. A rejection there is exact and final. Thus the anchor never discards a nonce that wins.
+ * @note The anchor here is the anchor sift construction, on a different domain. An occurrence is a nonce whose doubled
+ * digest lands at or below the share target. The domain is the digest's two hundred fifty six bits. The anchor is the
+ * most significant thirty two of them, which every target at difficulty one or above requires to be zero. A rejection
+ * there is exact and final. Thus the anchor never discards a nonce that wins.
  * @note A pass of the anchor establishes nothing. A survivor still pays the full order against the
  *       target. That compare is in sha256_state_within_target, and no knowledge about the digest
  *       removes it.
@@ -19,9 +19,10 @@
  */
 
 #include "sha256_core.h"
+#include "../../../includes/arith/arith.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
 
 #if defined(__AVX2__)
 #include <immintrin.h>
@@ -53,22 +54,19 @@
 #endif
 
 /** @brief The standard's initial chaining value, the first thirty-two bits of the square roots. */
-static const uint32_t s_sha256_initial_state[SHA256_STATE_WORDS] = {
-    0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
-    0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+static const embed_u32 s_sha256_initial_state[SHA256_STATE_WORDS] = {
+    0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au, 0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
 
 /** @brief The standard's round constants, the first thirty-two bits of the cube roots. */
-static const uint32_t s_sha256_round_constant[64] = {
-    0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u,
-    0xab1c5ed5u, 0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu,
-    0x9bdc06a7u, 0xc19bf174u, 0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu,
-    0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau, 0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u,
-    0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u, 0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu,
-    0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u, 0xa2bfe8a1u, 0xa81a664bu,
-    0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u, 0x19a4c116u,
-    0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
-    0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u,
-    0xc67178f2u};
+static const embed_u32 s_sha256_round_constant[64] = {
+    0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
+    0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
+    0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,
+    0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,
+    0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,
+    0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
+    0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
+    0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
 /** @brief The message length field for an eighty byte header, in bits. */
 #define HEADER_LENGTH_BITS 0x00000280u
@@ -89,7 +87,7 @@ static const uint32_t s_sha256_round_constant[64] = {
  * @param[in] distance How far, between one and thirty-one.
  * @return             The rotated word.
  */
-static inline uint32_t rotate_right(uint32_t value, unsigned distance)
+static inline embed_u32 rotate_right(embed_u32 value, unsigned distance)
 {
     return (value >> distance) | (value << (32u - distance));
 }
@@ -100,10 +98,9 @@ static inline uint32_t rotate_right(uint32_t value, unsigned distance)
  * @param[in] bytes Four bytes to read [BORROWS].
  * @return          The word that they encode.
  */
-static inline uint32_t read_big_endian_word(const uint8_t *bytes)
+static inline embed_u32 read_big_endian_word(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) |
-           (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 /**
@@ -112,12 +109,12 @@ static inline uint32_t read_big_endian_word(const uint8_t *bytes)
  * @param[out] bytes Four bytes to write [BORROWS].
  * @param[in]  value The word to encode.
  */
-static inline void write_big_endian_word(uint8_t *bytes, uint32_t value)
+static inline void write_big_endian_word(embed_u8 *bytes, embed_u32 value)
 {
-    bytes[0] = (uint8_t)(value >> 24);
-    bytes[1] = (uint8_t)(value >> 16);
-    bytes[2] = (uint8_t)(value >> 8);
-    bytes[3] = (uint8_t)value;
+    bytes[0] = (embed_u8)(value >> 24);
+    bytes[1] = (embed_u8)(value >> 16);
+    bytes[2] = (embed_u8)(value >> 8);
+    bytes[3] = (embed_u8)value;
 }
 
 /**
@@ -126,10 +123,10 @@ static inline void write_big_endian_word(uint8_t *bytes, uint32_t value)
  * @param[in] value Word to reverse.
  * @return          The reversed word.
  */
-static inline uint32_t reverse_word_bytes(uint32_t value)
+static inline embed_u32 reverse_word_bytes(embed_u32 value)
 {
-    return ((value >> 24) & 0x000000FFu) | ((value >> 8) & 0x0000FF00u) |
-           ((value << 8) & 0x00FF0000u) | ((value << 24) & 0xFF000000u);
+    return ((value >> 24) & 0x000000FFu) | ((value >> 8) & 0x0000FF00u) | ((value << 8) & 0x00FF0000u) |
+           ((value << 24) & 0xFF000000u);
 }
 
 void sha256_state_init(Sha256State *state)
@@ -138,9 +135,9 @@ void sha256_state_init(Sha256State *state)
                .bytes = sizeof(s_sha256_initial_state));
 }
 
-void sha256_block_compress(Sha256State *state, const uint32_t *message_block)
+void sha256_block_compress(Sha256State *state, const embed_u32 *message_block)
 {
-    uint32_t schedule[64];
+    embed_u32 schedule[64];
 
     for (unsigned slot = 0u; slot < SHA256_BLOCK_WORDS; slot += 1u)
     {
@@ -148,35 +145,31 @@ void sha256_block_compress(Sha256State *state, const uint32_t *message_block)
     }
     for (unsigned slot = SHA256_BLOCK_WORDS; slot < 64u; slot += 1u)
     {
-        const uint32_t back_fifteen = schedule[slot - 15u];
-        const uint32_t back_two = schedule[slot - 2u];
-        const uint32_t spread_low = rotate_right(back_fifteen, 7u) ^ rotate_right(back_fifteen, 18u) ^
-                                    (back_fifteen >> 3u);
-        const uint32_t spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^
-                                     (back_two >> 10u);
+        const embed_u32 back_fifteen = schedule[slot - 15u];
+        const embed_u32 back_two = schedule[slot - 2u];
+        const embed_u32 spread_low =
+            rotate_right(back_fifteen, 7u) ^ rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
+        const embed_u32 spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^ (back_two >> 10u);
         schedule[slot] = spread_high + schedule[slot - 7u] + spread_low + schedule[slot - 16u];
     }
 
-    uint32_t state_a = state->word[0];
-    uint32_t state_b = state->word[1];
-    uint32_t state_c = state->word[2];
-    uint32_t state_d = state->word[3];
-    uint32_t state_e = state->word[4];
-    uint32_t state_f = state->word[5];
-    uint32_t state_g = state->word[6];
-    uint32_t state_h = state->word[7];
+    embed_u32 state_a = state->word[0];
+    embed_u32 state_b = state->word[1];
+    embed_u32 state_c = state->word[2];
+    embed_u32 state_d = state->word[3];
+    embed_u32 state_e = state->word[4];
+    embed_u32 state_f = state->word[5];
+    embed_u32 state_g = state->word[6];
+    embed_u32 state_h = state->word[7];
 
     for (unsigned round = 0u; round < 64u; round += 1u)
     {
-        const uint32_t mix_high = rotate_right(state_e, 6u) ^ rotate_right(state_e, 11u) ^
-                                  rotate_right(state_e, 25u);
-        const uint32_t choose = state_g ^ (state_e & (state_f ^ state_g));
-        const uint32_t carry_one = state_h + mix_high + choose + s_sha256_round_constant[round] +
-                                   schedule[round];
-        const uint32_t mix_low = rotate_right(state_a, 2u) ^ rotate_right(state_a, 13u) ^
-                                 rotate_right(state_a, 22u);
-        const uint32_t majority = (state_a & state_b) | (state_c & (state_a ^ state_b));
-        const uint32_t carry_two = mix_low + majority;
+        const embed_u32 mix_high = rotate_right(state_e, 6u) ^ rotate_right(state_e, 11u) ^ rotate_right(state_e, 25u);
+        const embed_u32 choose = state_g ^ (state_e & (state_f ^ state_g));
+        const embed_u32 carry_one = state_h + mix_high + choose + s_sha256_round_constant[round] + schedule[round];
+        const embed_u32 mix_low = rotate_right(state_a, 2u) ^ rotate_right(state_a, 13u) ^ rotate_right(state_a, 22u);
+        const embed_u32 majority = (state_a & state_b) | (state_c & (state_a ^ state_b));
+        const embed_u32 carry_two = mix_low + majority;
 
         state_h = state_g;
         state_g = state_f;
@@ -198,10 +191,9 @@ void sha256_block_compress(Sha256State *state, const uint32_t *message_block)
     state->word[7] += state_h;
 }
 
-void sha256_block_compress_partial(Sha256State *state, const uint32_t *message_block,
-                                   unsigned rounds)
+void sha256_block_compress_partial(Sha256State *state, const embed_u32 *message_block, unsigned rounds)
 {
-    uint32_t schedule[64];
+    embed_u32 schedule[64];
 
     if (rounds > 64u)
     {
@@ -214,35 +206,31 @@ void sha256_block_compress_partial(Sha256State *state, const uint32_t *message_b
     }
     for (unsigned slot = SHA256_BLOCK_WORDS; slot < 64u; slot += 1u)
     {
-        const uint32_t back_fifteen = schedule[slot - 15u];
-        const uint32_t back_two = schedule[slot - 2u];
-        const uint32_t spread_low = rotate_right(back_fifteen, 7u) ^ rotate_right(back_fifteen, 18u) ^
-                                    (back_fifteen >> 3u);
-        const uint32_t spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^
-                                     (back_two >> 10u);
+        const embed_u32 back_fifteen = schedule[slot - 15u];
+        const embed_u32 back_two = schedule[slot - 2u];
+        const embed_u32 spread_low =
+            rotate_right(back_fifteen, 7u) ^ rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
+        const embed_u32 spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^ (back_two >> 10u);
         schedule[slot] = spread_high + schedule[slot - 7u] + spread_low + schedule[slot - 16u];
     }
 
-    uint32_t state_a = state->word[0];
-    uint32_t state_b = state->word[1];
-    uint32_t state_c = state->word[2];
-    uint32_t state_d = state->word[3];
-    uint32_t state_e = state->word[4];
-    uint32_t state_f = state->word[5];
-    uint32_t state_g = state->word[6];
-    uint32_t state_h = state->word[7];
+    embed_u32 state_a = state->word[0];
+    embed_u32 state_b = state->word[1];
+    embed_u32 state_c = state->word[2];
+    embed_u32 state_d = state->word[3];
+    embed_u32 state_e = state->word[4];
+    embed_u32 state_f = state->word[5];
+    embed_u32 state_g = state->word[6];
+    embed_u32 state_h = state->word[7];
 
     for (unsigned round = 0u; round < rounds; round += 1u)
     {
-        const uint32_t mix_high = rotate_right(state_e, 6u) ^ rotate_right(state_e, 11u) ^
-                                  rotate_right(state_e, 25u);
-        const uint32_t choose = state_g ^ (state_e & (state_f ^ state_g));
-        const uint32_t carry_one = state_h + mix_high + choose + s_sha256_round_constant[round] +
-                                   schedule[round];
-        const uint32_t mix_low = rotate_right(state_a, 2u) ^ rotate_right(state_a, 13u) ^
-                                 rotate_right(state_a, 22u);
-        const uint32_t majority = (state_a & state_b) | (state_c & (state_a ^ state_b));
-        const uint32_t carry_two = mix_low + majority;
+        const embed_u32 mix_high = rotate_right(state_e, 6u) ^ rotate_right(state_e, 11u) ^ rotate_right(state_e, 25u);
+        const embed_u32 choose = state_g ^ (state_e & (state_f ^ state_g));
+        const embed_u32 carry_one = state_h + mix_high + choose + s_sha256_round_constant[round] + schedule[round];
+        const embed_u32 mix_low = rotate_right(state_a, 2u) ^ rotate_right(state_a, 13u) ^ rotate_right(state_a, 22u);
+        const embed_u32 majority = (state_a & state_b) | (state_c & (state_a ^ state_b));
+        const embed_u32 carry_two = mix_low + majority;
 
         state_h = state_g;
         state_g = state_f;
@@ -264,10 +252,10 @@ void sha256_block_compress_partial(Sha256State *state, const uint32_t *message_b
     state->word[7] += state_h;
 }
 
-void sha256_hash(const uint8_t *message, size_t message_len, uint8_t *digest)
+void sha256_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest)
 {
     Sha256State state;
-    uint32_t message_block[SHA256_BLOCK_WORDS];
+    embed_u32 message_block[SHA256_BLOCK_WORDS];
     size_t consumed = 0u;
 
     sha256_state_init(&state);
@@ -282,7 +270,7 @@ void sha256_hash(const uint8_t *message, size_t message_len, uint8_t *digest)
         consumed += SHA256_BLOCK_BYTES;
     }
 
-    uint8_t tail[SHA256_BLOCK_BYTES * 2u];
+    embed_u8 tail[SHA256_BLOCK_BYTES * 2u];
     const size_t remaining = message_len - consumed;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = sizeof(tail), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tail, .src = message + consumed, .bytes = remaining);
@@ -291,17 +279,16 @@ void sha256_hash(const uint8_t *message, size_t message_len, uint8_t *digest)
     // A message with more than fifty-five bytes left over pushes the length field into a second
     // padding block, and so the tail buffer holds two.
     const size_t tail_blocks = (remaining >= 56u) ? 2u : 1u;
-    const uint64_t message_bits = (uint64_t)message_len * 8u;
-    uint8_t *const length_field = tail + (tail_blocks * SHA256_BLOCK_BYTES) - 8u;
-    write_big_endian_word(length_field, (uint32_t)(message_bits >> 32));
-    write_big_endian_word(length_field + 4u, (uint32_t)message_bits);
+    const embed_u64 message_bits = (embed_u64)message_len * 8u;
+    embed_u8 *const length_field = tail + (tail_blocks * SHA256_BLOCK_BYTES) - 8u;
+    write_big_endian_word(length_field, (embed_u32)(message_bits >> 32));
+    write_big_endian_word(length_field + 4u, (embed_u32)message_bits);
 
     for (size_t block = 0u; block < tail_blocks; block += 1u)
     {
         for (unsigned slot = 0u; slot < SHA256_BLOCK_WORDS; slot += 1u)
         {
-            message_block[slot] =
-                read_big_endian_word(tail + (block * SHA256_BLOCK_BYTES) + (slot * 4u));
+            message_block[slot] = read_big_endian_word(tail + (block * SHA256_BLOCK_BYTES) + (slot * 4u));
         }
         sha256_block_compress(&state, message_block);
     }
@@ -312,17 +299,17 @@ void sha256_hash(const uint8_t *message, size_t message_len, uint8_t *digest)
     }
 }
 
-void sha256_double_hash(const uint8_t *message, size_t message_len, uint8_t *digest)
+void sha256_double_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest)
 {
-    uint8_t first_pass[32];
+    embed_u8 first_pass[32];
 
     sha256_hash(message, message_len, first_pass);
     sha256_hash(first_pass, sizeof(first_pass), digest);
 }
 
-void sha256_header_midstate(Sha256State *midstate, const uint8_t *header)
+void sha256_header_midstate(Sha256State *midstate, const embed_u8 *header)
 {
-    uint32_t message_block[SHA256_BLOCK_WORDS];
+    embed_u32 message_block[SHA256_BLOCK_WORDS];
 
     sha256_state_init(midstate);
     for (unsigned slot = 0u; slot < SHA256_BLOCK_WORDS; slot += 1u)
@@ -341,11 +328,11 @@ void sha256_header_midstate(Sha256State *midstate, const uint8_t *header)
  * @note The protocol reads the digest little-endian. Thus state word seven, byte-reversed, is the most
  *       significant word of the number. State word zero, byte-reversed, is the least significant.
  */
-static int sha256_state_within_target(const Sha256State *state, const uint32_t *threshold)
+static int sha256_state_within_target(const Sha256State *state, const embed_u32 *threshold)
 {
     for (unsigned rank = 0u; rank < SHA256_STATE_WORDS; rank += 1u)
     {
-        const uint32_t digest_word = reverse_word_bytes(state->word[7u - rank]);
+        const embed_u32 digest_word = reverse_word_bytes(state->word[7u - rank]);
 
         if (digest_word != threshold[rank])
         {
@@ -355,7 +342,7 @@ static int sha256_state_within_target(const Sha256State *state, const uint32_t *
     return 1;
 }
 
-int sha256_digest_within_target(const uint8_t *digest, const uint32_t *threshold)
+int sha256_digest_within_target(const embed_u8 *digest, const embed_u32 *threshold)
 {
     Sha256State state;
 
@@ -377,8 +364,7 @@ int sha256_digest_within_target(const uint8_t *digest, const uint32_t *threshold
  *       hashes the word 0x1dac2b7c. A counter that enters without the reversal hashes a different
  *       header. That header still produces digests, but never the recorded one.
  */
-static void fill_header_tail_block(uint32_t *message_block, const Sha256ScanRequest *request,
-                                   uint32_t nonce)
+static void fill_header_tail_block(embed_u32 *message_block, const Sha256ScanRequest *request, embed_u32 nonce)
 {
     message_block[0] = request->merkle_root_tail;
     message_block[1] = request->ntime;
@@ -398,7 +384,7 @@ static void fill_header_tail_block(uint32_t *message_block, const Sha256ScanRequ
  * @param[out] message_block Sixteen words to fill [BORROWS].
  * @param[in]  first_pass    Chaining value the first hash finished on [BORROWS].
  */
-static void fill_digest_block(uint32_t *message_block, const Sha256State *first_pass)
+static void fill_digest_block(embed_u32 *message_block, const Sha256State *first_pass)
 {
     for (unsigned slot = 0u; slot < SHA256_STATE_WORDS; slot += 1u)
     {
@@ -431,15 +417,15 @@ static void fill_digest_block(uint32_t *message_block, const Sha256State *first_
  */
 typedef struct
 {
-    uint32_t schedule[SHARED_SCHEDULE]; /**< The nonce-independent head of the schedule. */
-    uint32_t state[SHA256_STATE_WORDS]; /**< The chaining value after the shared rounds. */
+    embed_u32 schedule[SHARED_SCHEDULE]; /**< The nonce-independent head of the schedule. */
+    embed_u32 state[SHA256_STATE_WORDS]; /**< The chaining value after the shared rounds. */
 
     /** @brief The block's input chaining value, which the feedforward adds at the end.
      *  @note Not the same as state above. Davies-Meyer adds the value that the block *started* from.
      *        A resume from a partly advanced state does not change the value that it adds back. An
      *        addition of the advanced state produces a wrong digest. The anchor cannot see that
      *        error, because it is equal for almost every nonce. */
-    uint32_t feedforward[SHA256_STATE_WORDS];
+    embed_u32 feedforward[SHA256_STATE_WORDS];
 } PreparedHeader;
 
 /**
@@ -450,7 +436,7 @@ typedef struct
  */
 static void prepare_header(PreparedHeader *prepared, const Sha256ScanRequest *request)
 {
-    uint32_t message_block[SHA256_BLOCK_WORDS];
+    embed_u32 message_block[SHA256_BLOCK_WORDS];
     fill_header_tail_block(message_block, request, 0u);
 
     for (unsigned slot = 0u; slot < SHA256_BLOCK_WORDS; slot += 1u)
@@ -462,35 +448,32 @@ static void prepare_header(PreparedHeader *prepared, const Sha256ScanRequest *re
     // them too. Word eighteen draws on word three, and the per-nonce work must begin there.
     for (unsigned slot = SHA256_BLOCK_WORDS; slot < SHARED_SCHEDULE; slot += 1u)
     {
-        const uint32_t back_fifteen = prepared->schedule[slot - 15u];
-        const uint32_t back_two = prepared->schedule[slot - 2u];
-        const uint32_t spread_low = rotate_right(back_fifteen, 7u) ^
-                                    rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
-        const uint32_t spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^
-                                     (back_two >> 10u);
+        const embed_u32 back_fifteen = prepared->schedule[slot - 15u];
+        const embed_u32 back_two = prepared->schedule[slot - 2u];
+        const embed_u32 spread_low =
+            rotate_right(back_fifteen, 7u) ^ rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
+        const embed_u32 spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^ (back_two >> 10u);
         prepared->schedule[slot] =
             spread_high + prepared->schedule[slot - 7u] + spread_low + prepared->schedule[slot - 16u];
     }
 
-    uint32_t state_a = request->midstate.word[0];
-    uint32_t state_b = request->midstate.word[1];
-    uint32_t state_c = request->midstate.word[2];
-    uint32_t state_d = request->midstate.word[3];
-    uint32_t state_e = request->midstate.word[4];
-    uint32_t state_f = request->midstate.word[5];
-    uint32_t state_g = request->midstate.word[6];
-    uint32_t state_h = request->midstate.word[7];
+    embed_u32 state_a = request->midstate.word[0];
+    embed_u32 state_b = request->midstate.word[1];
+    embed_u32 state_c = request->midstate.word[2];
+    embed_u32 state_d = request->midstate.word[3];
+    embed_u32 state_e = request->midstate.word[4];
+    embed_u32 state_f = request->midstate.word[5];
+    embed_u32 state_g = request->midstate.word[6];
+    embed_u32 state_h = request->midstate.word[7];
 
     for (unsigned round = 0u; round < SHARED_ROUNDS; round += 1u)
     {
-        const uint32_t mix_high = rotate_right(state_e, 6u) ^ rotate_right(state_e, 11u) ^
-                                  rotate_right(state_e, 25u);
-        const uint32_t choose = state_g ^ (state_e & (state_f ^ state_g));
-        const uint32_t carry_one = state_h + mix_high + choose + s_sha256_round_constant[round] +
-                                   prepared->schedule[round];
-        const uint32_t mix_low = rotate_right(state_a, 2u) ^ rotate_right(state_a, 13u) ^
-                                 rotate_right(state_a, 22u);
-        const uint32_t majority = (state_a & state_b) | (state_c & (state_a ^ state_b));
+        const embed_u32 mix_high = rotate_right(state_e, 6u) ^ rotate_right(state_e, 11u) ^ rotate_right(state_e, 25u);
+        const embed_u32 choose = state_g ^ (state_e & (state_f ^ state_g));
+        const embed_u32 carry_one =
+            state_h + mix_high + choose + s_sha256_round_constant[round] + prepared->schedule[round];
+        const embed_u32 mix_low = rotate_right(state_a, 2u) ^ rotate_right(state_a, 13u) ^ rotate_right(state_a, 22u);
+        const embed_u32 majority = (state_a & state_b) | (state_c & (state_a ^ state_b));
 
         state_h = state_g;
         state_g = state_f;
@@ -530,9 +513,9 @@ static void prepare_header(PreparedHeader *prepared, const Sha256ScanRequest *re
  * @warning This returns the anchor word only. The caller must evaluate again, exactly, each nonce
  *          that passes it, before it trusts the result.
  */
-static uint32_t anchor_word_of(const PreparedHeader *prepared, uint32_t nonce)
+static embed_u32 anchor_word_of(const PreparedHeader *prepared, embed_u32 nonce)
 {
-    uint32_t schedule[64];
+    embed_u32 schedule[64];
     for (unsigned slot = 0u; slot < SHARED_SCHEDULE; slot += 1u)
     {
         schedule[slot] = prepared->schedule[slot];
@@ -542,34 +525,30 @@ static uint32_t anchor_word_of(const PreparedHeader *prepared, uint32_t nonce)
     // Word eighteen is the first word that the nonce reaches. Thus the loop computes it again first.
     for (unsigned slot = SHARED_SCHEDULE; slot < 64u; slot += 1u)
     {
-        const uint32_t back_fifteen = schedule[slot - 15u];
-        const uint32_t back_two = schedule[slot - 2u];
-        const uint32_t spread_low = rotate_right(back_fifteen, 7u) ^
-                                    rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
-        const uint32_t spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^
-                                     (back_two >> 10u);
+        const embed_u32 back_fifteen = schedule[slot - 15u];
+        const embed_u32 back_two = schedule[slot - 2u];
+        const embed_u32 spread_low =
+            rotate_right(back_fifteen, 7u) ^ rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
+        const embed_u32 spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^ (back_two >> 10u);
         schedule[slot] = spread_high + schedule[slot - 7u] + spread_low + schedule[slot - 16u];
     }
 
-    uint32_t state_a = prepared->state[0];
-    uint32_t state_b = prepared->state[1];
-    uint32_t state_c = prepared->state[2];
-    uint32_t state_d = prepared->state[3];
-    uint32_t state_e = prepared->state[4];
-    uint32_t state_f = prepared->state[5];
-    uint32_t state_g = prepared->state[6];
-    uint32_t state_h = prepared->state[7];
+    embed_u32 state_a = prepared->state[0];
+    embed_u32 state_b = prepared->state[1];
+    embed_u32 state_c = prepared->state[2];
+    embed_u32 state_d = prepared->state[3];
+    embed_u32 state_e = prepared->state[4];
+    embed_u32 state_f = prepared->state[5];
+    embed_u32 state_g = prepared->state[6];
+    embed_u32 state_h = prepared->state[7];
 
     for (unsigned round = SHARED_ROUNDS; round < 64u; round += 1u)
     {
-        const uint32_t mix_high = rotate_right(state_e, 6u) ^ rotate_right(state_e, 11u) ^
-                                  rotate_right(state_e, 25u);
-        const uint32_t choose = state_g ^ (state_e & (state_f ^ state_g));
-        const uint32_t carry_one = state_h + mix_high + choose + s_sha256_round_constant[round] +
-                                   schedule[round];
-        const uint32_t mix_low = rotate_right(state_a, 2u) ^ rotate_right(state_a, 13u) ^
-                                 rotate_right(state_a, 22u);
-        const uint32_t majority = (state_a & state_b) | (state_c & (state_a ^ state_b));
+        const embed_u32 mix_high = rotate_right(state_e, 6u) ^ rotate_right(state_e, 11u) ^ rotate_right(state_e, 25u);
+        const embed_u32 choose = state_g ^ (state_e & (state_f ^ state_g));
+        const embed_u32 carry_one = state_h + mix_high + choose + s_sha256_round_constant[round] + schedule[round];
+        const embed_u32 mix_low = rotate_right(state_a, 2u) ^ rotate_right(state_a, 13u) ^ rotate_right(state_a, 22u);
+        const embed_u32 majority = (state_a & state_b) | (state_c & (state_a ^ state_b));
 
         state_h = state_g;
         state_g = state_f;
@@ -583,7 +562,7 @@ static uint32_t anchor_word_of(const PreparedHeader *prepared, uint32_t nonce)
 
     // The code writes straight into the schedule of the second block. It does not write a block and
     // copy it in, because the copy costs sixteen words per nonce and buys nothing.
-    uint32_t second[64];
+    embed_u32 second[64];
     second[0] = prepared->feedforward[0] + state_a;
     second[1] = prepared->feedforward[1] + state_b;
     second[2] = prepared->feedforward[2] + state_c;
@@ -601,34 +580,30 @@ static uint32_t anchor_word_of(const PreparedHeader *prepared, uint32_t nonce)
 
     for (unsigned slot = SHA256_BLOCK_WORDS; slot < ANCHOR_ROUNDS; slot += 1u)
     {
-        const uint32_t back_fifteen = second[slot - 15u];
-        const uint32_t back_two = second[slot - 2u];
-        const uint32_t spread_low = rotate_right(back_fifteen, 7u) ^
-                                    rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
-        const uint32_t spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^
-                                     (back_two >> 10u);
+        const embed_u32 back_fifteen = second[slot - 15u];
+        const embed_u32 back_two = second[slot - 2u];
+        const embed_u32 spread_low =
+            rotate_right(back_fifteen, 7u) ^ rotate_right(back_fifteen, 18u) ^ (back_fifteen >> 3u);
+        const embed_u32 spread_high = rotate_right(back_two, 17u) ^ rotate_right(back_two, 19u) ^ (back_two >> 10u);
         second[slot] = spread_high + second[slot - 7u] + spread_low + second[slot - 16u];
     }
 
-    uint32_t pass_a = s_sha256_initial_state[0];
-    uint32_t pass_b = s_sha256_initial_state[1];
-    uint32_t pass_c = s_sha256_initial_state[2];
-    uint32_t pass_d = s_sha256_initial_state[3];
-    uint32_t pass_e = s_sha256_initial_state[4];
-    uint32_t pass_f = s_sha256_initial_state[5];
-    uint32_t pass_g = s_sha256_initial_state[6];
-    uint32_t pass_h = s_sha256_initial_state[7];
+    embed_u32 pass_a = s_sha256_initial_state[0];
+    embed_u32 pass_b = s_sha256_initial_state[1];
+    embed_u32 pass_c = s_sha256_initial_state[2];
+    embed_u32 pass_d = s_sha256_initial_state[3];
+    embed_u32 pass_e = s_sha256_initial_state[4];
+    embed_u32 pass_f = s_sha256_initial_state[5];
+    embed_u32 pass_g = s_sha256_initial_state[6];
+    embed_u32 pass_h = s_sha256_initial_state[7];
 
     for (unsigned round = 0u; round < ANCHOR_ROUNDS; round += 1u)
     {
-        const uint32_t mix_high = rotate_right(pass_e, 6u) ^ rotate_right(pass_e, 11u) ^
-                                  rotate_right(pass_e, 25u);
-        const uint32_t choose = pass_g ^ (pass_e & (pass_f ^ pass_g));
-        const uint32_t carry_one = pass_h + mix_high + choose + s_sha256_round_constant[round] +
-                                   second[round];
-        const uint32_t mix_low = rotate_right(pass_a, 2u) ^ rotate_right(pass_a, 13u) ^
-                                 rotate_right(pass_a, 22u);
-        const uint32_t majority = (pass_a & pass_b) | (pass_c & (pass_a ^ pass_b));
+        const embed_u32 mix_high = rotate_right(pass_e, 6u) ^ rotate_right(pass_e, 11u) ^ rotate_right(pass_e, 25u);
+        const embed_u32 choose = pass_g ^ (pass_e & (pass_f ^ pass_g));
+        const embed_u32 carry_one = pass_h + mix_high + choose + s_sha256_round_constant[round] + second[round];
+        const embed_u32 mix_low = rotate_right(pass_a, 2u) ^ rotate_right(pass_a, 13u) ^ rotate_right(pass_a, 22u);
+        const embed_u32 majority = (pass_a & pass_b) | (pass_c & (pass_a ^ pass_b));
 
         pass_h = pass_g;
         pass_g = pass_f;
@@ -645,7 +620,7 @@ static uint32_t anchor_word_of(const PreparedHeader *prepared, uint32_t nonce)
     return s_sha256_initial_state[7] + pass_e;
 }
 
-uint32_t sha256_anchor_word(const Sha256ScanRequest *request, uint32_t nonce)
+embed_u32 sha256_anchor_word(const Sha256ScanRequest *request, embed_u32 nonce)
 {
     PreparedHeader prepared;
     prepare_header(&prepared, request);
@@ -672,15 +647,14 @@ void sha256_scan_scalar_early(const Sha256ScanRequest *request, Sha256ScanResult
     PreparedHeader prepared;
     prepare_header(&prepared, request);
 
-    for (uint32_t step = 0u; step < request->nonce_count; step += 1u)
+    for (embed_u32 step = 0u; step < request->nonce_count; step += 1u)
     {
-        if (((step % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) &&
-            (*request->abandon != 0))
+        if (((step % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) && (*request->abandon != 0))
         {
             return;
         }
 
-        const uint32_t nonce = request->nonce_start + step;
+        const embed_u32 nonce = request->nonce_start + step;
         result->nonces_evaluated += 1u;
 
         if (anchor_word_of(&prepared, nonce) != 0u)
@@ -691,7 +665,7 @@ void sha256_scan_scalar_early(const Sha256ScanRequest *request, Sha256ScanResult
 
         // The shortcut stops here, and no result after this point trusts it. The arm without
         // optimization computes again everything that a share depends on.
-        uint32_t message_block[SHA256_BLOCK_WORDS];
+        embed_u32 message_block[SHA256_BLOCK_WORDS];
         Sha256State first_pass = request->midstate;
         fill_header_tail_block(message_block, request, nonce);
         sha256_block_compress(&first_pass, message_block);
@@ -722,16 +696,15 @@ void sha256_scan_scalar(const Sha256ScanRequest *request, Sha256ScanResult *resu
     result->winning_nonce = 0u;
     result->found = 0;
 
-    for (uint32_t step = 0u; step < request->nonce_count; step += 1u)
+    for (embed_u32 step = 0u; step < request->nonce_count; step += 1u)
     {
-        if (((step % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) &&
-            (*request->abandon != 0))
+        if (((step % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) && (*request->abandon != 0))
         {
             return;
         }
 
-        const uint32_t nonce = request->nonce_start + step;
-        uint32_t message_block[SHA256_BLOCK_WORDS];
+        const embed_u32 nonce = request->nonce_start + step;
+        embed_u32 message_block[SHA256_BLOCK_WORDS];
         Sha256State first_pass = request->midstate;
 
         fill_header_tail_block(message_block, request, nonce);
@@ -770,39 +743,36 @@ void sha256_scan_scalar(const Sha256ScanRequest *request, Sha256ScanResult *resu
  */
 static inline __m256i lane_rotate_right(__m256i value, int distance)
 {
-    return _mm256_or_si256(_mm256_srli_epi32(value, distance),
-                           _mm256_slli_epi32(value, 32 - distance));
+    return _mm256_or_si256(_mm256_srli_epi32(value, distance), _mm256_slli_epi32(value, 32 - distance));
 }
 
 /** @brief One round of the compression function across eight lanes. */
-#define LANE_ROUND(state_a_, state_b_, state_c_, state_d_, state_e_, state_f_, state_g_, state_h_,  \
-                   round_, schedule_word_)                                                          \
-    do                                                                                              \
-    {                                                                                               \
-        const __m256i mix_high = _mm256_xor_si256(                                                  \
-            _mm256_xor_si256(lane_rotate_right(state_e_, 6), lane_rotate_right(state_e_, 11)),      \
-            lane_rotate_right(state_e_, 25));                                                       \
-        const __m256i choose = _mm256_xor_si256(                                                    \
-            state_g_, _mm256_and_si256(state_e_, _mm256_xor_si256(state_f_, state_g_)));            \
-        const __m256i carry_one = _mm256_add_epi32(                                                 \
-            _mm256_add_epi32(_mm256_add_epi32(state_h_, mix_high),                                  \
-                             _mm256_add_epi32(choose, _mm256_set1_epi32(                            \
-                                                          (int)s_sha256_round_constant[round_]))),  \
-            schedule_word_);                                                                        \
-        const __m256i mix_low = _mm256_xor_si256(                                                   \
-            _mm256_xor_si256(lane_rotate_right(state_a_, 2), lane_rotate_right(state_a_, 13)),      \
-            lane_rotate_right(state_a_, 22));                                                       \
-        const __m256i majority = _mm256_or_si256(                                                   \
-            _mm256_and_si256(state_a_, state_b_),                                                   \
-            _mm256_and_si256(state_c_, _mm256_xor_si256(state_a_, state_b_)));                      \
-        state_h_ = state_g_;                                                                        \
-        state_g_ = state_f_;                                                                        \
-        state_f_ = state_e_;                                                                        \
-        state_e_ = _mm256_add_epi32(state_d_, carry_one);                                           \
-        state_d_ = state_c_;                                                                        \
-        state_c_ = state_b_;                                                                        \
-        state_b_ = state_a_;                                                                        \
-        state_a_ = _mm256_add_epi32(carry_one, _mm256_add_epi32(mix_low, majority));                \
+#define LANE_ROUND(state_a_, state_b_, state_c_, state_d_, state_e_, state_f_, state_g_, state_h_, round_,             \
+                   schedule_word_)                                                                                     \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        const __m256i mix_high =                                                                                       \
+            _mm256_xor_si256(_mm256_xor_si256(lane_rotate_right(state_e_, 6), lane_rotate_right(state_e_, 11)),        \
+                             lane_rotate_right(state_e_, 25));                                                         \
+        const __m256i choose =                                                                                         \
+            _mm256_xor_si256(state_g_, _mm256_and_si256(state_e_, _mm256_xor_si256(state_f_, state_g_)));              \
+        const __m256i carry_one = _mm256_add_epi32(                                                                    \
+            _mm256_add_epi32(_mm256_add_epi32(state_h_, mix_high),                                                     \
+                             _mm256_add_epi32(choose, _mm256_set1_epi32((int)s_sha256_round_constant[round_]))),       \
+            schedule_word_);                                                                                           \
+        const __m256i mix_low =                                                                                        \
+            _mm256_xor_si256(_mm256_xor_si256(lane_rotate_right(state_a_, 2), lane_rotate_right(state_a_, 13)),        \
+                             lane_rotate_right(state_a_, 22));                                                         \
+        const __m256i majority = _mm256_or_si256(_mm256_and_si256(state_a_, state_b_),                                 \
+                                                 _mm256_and_si256(state_c_, _mm256_xor_si256(state_a_, state_b_)));    \
+        state_h_ = state_g_;                                                                                           \
+        state_g_ = state_f_;                                                                                           \
+        state_f_ = state_e_;                                                                                           \
+        state_e_ = _mm256_add_epi32(state_d_, carry_one);                                                              \
+        state_d_ = state_c_;                                                                                           \
+        state_c_ = state_b_;                                                                                           \
+        state_b_ = state_a_;                                                                                           \
+        state_a_ = _mm256_add_epi32(carry_one, _mm256_add_epi32(mix_low, majority));                                   \
     } while (0)
 
 /**
@@ -816,12 +786,12 @@ static inline void lane_extend_schedule(__m256i *schedule)
     {
         const __m256i back_fifteen = schedule[slot - 15u];
         const __m256i back_two = schedule[slot - 2u];
-        const __m256i spread_low = _mm256_xor_si256(
-            _mm256_xor_si256(lane_rotate_right(back_fifteen, 7), lane_rotate_right(back_fifteen, 18)),
-            _mm256_srli_epi32(back_fifteen, 3));
-        const __m256i spread_high = _mm256_xor_si256(
-            _mm256_xor_si256(lane_rotate_right(back_two, 17), lane_rotate_right(back_two, 19)),
-            _mm256_srli_epi32(back_two, 10));
+        const __m256i spread_low =
+            _mm256_xor_si256(_mm256_xor_si256(lane_rotate_right(back_fifteen, 7), lane_rotate_right(back_fifteen, 18)),
+                             _mm256_srli_epi32(back_fifteen, 3));
+        const __m256i spread_high =
+            _mm256_xor_si256(_mm256_xor_si256(lane_rotate_right(back_two, 17), lane_rotate_right(back_two, 19)),
+                             _mm256_srli_epi32(back_two, 10));
         schedule[slot] = _mm256_add_epi32(_mm256_add_epi32(spread_high, schedule[slot - 7u]),
                                           _mm256_add_epi32(spread_low, schedule[slot - 16u]));
     }
@@ -846,8 +816,7 @@ static inline void lane_compress(__m256i *lane_state, const __m256i *schedule)
 
     for (unsigned round = 0u; round < 64u; round += 1u)
     {
-        LANE_ROUND(state_a, state_b, state_c, state_d, state_e, state_f, state_g, state_h, round,
-                   schedule[round]);
+        LANE_ROUND(state_a, state_b, state_c, state_d, state_e, state_f, state_g, state_h, round, schedule[round]);
     }
 
     lane_state[0] = _mm256_add_epi32(lane_state[0], state_a);
@@ -866,9 +835,8 @@ void sha256_scan_avx2(const Sha256ScanRequest *request, Sha256ScanResult *result
     const __m256i lane_offsets = _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7);
 
     // Reverses the four bytes of every thirty-two bit lane, applied to nonces on entry.
-    const __m256i byte_reversal =
-        _mm256_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12, 3, 2, 1, 0, 7, 6, 5,
-                         4, 11, 10, 9, 8, 15, 14, 13, 12);
+    const __m256i byte_reversal = _mm256_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12, 3, 2, 1, 0, 7,
+                                                   6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
 
     result->nonces_evaluated = 0u;
     result->anchors_survived = 0u;
@@ -895,23 +863,21 @@ void sha256_scan_avx2(const Sha256ScanRequest *request, Sha256ScanResult *result
     }
     second_schedule[15] = _mm256_set1_epi32((int)DIGEST_LENGTH_BITS);
 
-    const uint32_t whole_groups = request->nonce_count / SHA256_LANES;
+    const embed_u32 whole_groups = request->nonce_count / SHA256_LANES;
 
-    for (uint32_t group = 0u; group < whole_groups; group += 1u)
+    for (embed_u32 group = 0u; group < whole_groups; group += 1u)
     {
-        if (((group % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) &&
-            (*request->abandon != 0))
+        if (((group % ABANDON_POLL_GROUPS) == 0u) && (request->abandon != NULL) && (*request->abandon != 0))
         {
             return;
         }
 
-        const uint32_t group_base = request->nonce_start + (group * SHA256_LANES);
+        const embed_u32 group_base = request->nonce_start + (group * SHA256_LANES);
 
         // Byte-reverse each lane's nonce on the way into the schedule, for the reason
         // fill_header_tail_block states. One shuffle per eight nonces against a hundred and
         // twenty-eight rounds is a cost too small to avoid.
-        const __m256i lane_nonces =
-            _mm256_add_epi32(_mm256_set1_epi32((int)group_base), lane_offsets);
+        const __m256i lane_nonces = _mm256_add_epi32(_mm256_set1_epi32((int)group_base), lane_offsets);
         first_schedule[3] = _mm256_shuffle_epi8(lane_nonces, byte_reversal);
         lane_extend_schedule(first_schedule);
 
@@ -942,8 +908,7 @@ void sha256_scan_avx2(const Sha256ScanRequest *request, Sha256ScanResult *result
         int survivor_mask = 0xFF;
         if (anchor_is_sound)
         {
-            const __m256i anchor_hit =
-                _mm256_cmpeq_epi32(second_state[7], _mm256_setzero_si256());
+            const __m256i anchor_hit = _mm256_cmpeq_epi32(second_state[7], _mm256_setzero_si256());
             survivor_mask = _mm256_movemask_ps(_mm256_castsi256_ps(anchor_hit));
             if (survivor_mask == 0)
             {
@@ -952,7 +917,7 @@ void sha256_scan_avx2(const Sha256ScanRequest *request, Sha256ScanResult *result
         }
 
         // A survivor proves nothing. Thus every survivor pays the exact compare.
-        SHA256_ALIGN_32 uint32_t finished_state[SHA256_STATE_WORDS][SHA256_LANES];
+        SHA256_ALIGN_32 embed_u32 finished_state[SHA256_STATE_WORDS][SHA256_LANES];
         for (unsigned slot = 0u; slot < SHA256_STATE_WORDS; slot += 1u)
         {
             _mm256_store_si256((__m256i *)finished_state[slot], second_state[slot]);
@@ -982,8 +947,8 @@ void sha256_scan_avx2(const Sha256ScanRequest *request, Sha256ScanResult *result
         }
     }
 
-    const uint32_t tail_start = request->nonce_start + (whole_groups * SHA256_LANES);
-    const uint32_t tail_count = request->nonce_count - (whole_groups * SHA256_LANES);
+    const embed_u32 tail_start = request->nonce_start + (whole_groups * SHA256_LANES);
+    const embed_u32 tail_count = request->nonce_count - (whole_groups * SHA256_LANES);
     if (tail_count != 0u)
     {
         Sha256ScanRequest tail_request = *request;
@@ -1030,13 +995,13 @@ static void survey_absorb_digest(Sha256Survey *survey, const Sha256State *state)
 
     for (unsigned rank = 0u; rank < SHA256_STATE_WORDS; rank += 1u)
     {
-        const uint32_t digest_word = reverse_word_bytes(state->word[7u - rank]);
+        const embed_u32 digest_word = reverse_word_bytes(state->word[7u - rank]);
 
         for (unsigned bit = 0u; bit < 32u; bit += 1u)
         {
             // Bit 31 of the word is the most significant. The walk goes down from there.
             const unsigned position = (rank * 32u) + bit;
-            const uint32_t value = (digest_word >> (31u - bit)) & 1u;
+            const embed_u32 value = (digest_word >> (31u - bit)) & 1u;
 
             survey->bit_one_count[position] += value;
             if (still_leading != 0)
@@ -1055,7 +1020,7 @@ static void survey_absorb_digest(Sha256Survey *survey, const Sha256State *state)
         for (unsigned byte = 0u; byte < 4u; byte += 1u)
         {
             const unsigned position = (rank * 4u) + byte;
-            const uint8_t value = (uint8_t)(digest_word >> (24u - (byte * 8u)));
+            const embed_u8 value = (embed_u8)(digest_word >> (24u - (byte * 8u)));
 
             survey->byte_histogram[value] += 1u;
             survey->position_histogram[position][value] += 1u;
@@ -1071,15 +1036,15 @@ static void survey_absorb_digest(Sha256Survey *survey, const Sha256State *state)
 
 void sha256_survey_avx2(const Sha256ScanRequest *request, Sha256Survey *survey)
 {
-    const uint32_t whole_groups = request->nonce_count / SHA256_LANES;
+    const embed_u32 whole_groups = request->nonce_count / SHA256_LANES;
 
-    for (uint32_t group = 0u; group < whole_groups; group += 1u)
+    for (embed_u32 group = 0u; group < whole_groups; group += 1u)
     {
-        const uint32_t group_base = request->nonce_start + (group * SHA256_LANES);
+        const embed_u32 group_base = request->nonce_start + (group * SHA256_LANES);
 
         for (unsigned lane = 0u; lane < SHA256_LANES; lane += 1u)
         {
-            uint32_t message_block[SHA256_BLOCK_WORDS];
+            embed_u32 message_block[SHA256_BLOCK_WORDS];
             Sha256State first_pass = request->midstate;
 
             fill_header_tail_block(message_block, request, group_base + lane);
@@ -1128,10 +1093,10 @@ int sha256_has_avx2(void)
 #endif
 }
 
-void sha256_target_from_nbits(uint32_t *block_target, uint32_t nbits)
+void sha256_target_from_nbits(embed_u32 *block_target, embed_u32 nbits)
 {
-    const uint32_t exponent = nbits >> 24;
-    const uint32_t mantissa = nbits & 0x007FFFFFu;
+    const embed_u32 exponent = nbits >> 24;
+    const embed_u32 mantissa = nbits & 0x007FFFFFu;
 
     for (unsigned rank = 0u; rank < SHA256_STATE_WORDS; rank += 1u)
     {
@@ -1145,20 +1110,20 @@ void sha256_target_from_nbits(uint32_t *block_target, uint32_t nbits)
     // The mantissa occupies three bytes that end at byte offset exponent from the low end. Thus its
     // low bit sits at bit position eight times exponent, minus twenty-four.
     const unsigned low_bit = (unsigned)((exponent - 3u) * 8u);
-    const uint64_t widened = (uint64_t)mantissa << (low_bit % 32u);
+    const embed_u64 widened = (embed_u64)mantissa << (low_bit % 32u);
     const unsigned low_word_index = low_bit / 32u;
 
     if (low_word_index < SHA256_STATE_WORDS)
     {
-        block_target[7u - low_word_index] |= (uint32_t)widened;
+        block_target[7u - low_word_index] |= (embed_u32)widened;
     }
     if ((low_word_index + 1u) < SHA256_STATE_WORDS)
     {
-        block_target[7u - (low_word_index + 1u)] |= (uint32_t)(widened >> 32);
+        block_target[7u - (low_word_index + 1u)] |= (embed_u32)(widened >> 32);
     }
 }
 
-void sha256_share_target_from_difficulty(uint32_t *share_target, double difficulty)
+void sha256_share_target_from_difficulty(embed_u32 *share_target, double difficulty)
 {
     for (unsigned rank = 0u; rank < SHA256_STATE_WORDS; rank += 1u)
     {
@@ -1173,8 +1138,8 @@ void sha256_share_target_from_difficulty(uint32_t *share_target, double difficul
     // difficulty divides it. Carry the quotient as a mantissa and an exponent any difficulty far
     // from one neither overflows nor rounds to nothing.
     int quotient_exponent = 0;
-    const double quotient_mantissa = frexp(65535.0 / difficulty, &quotient_exponent);
-    const uint64_t mantissa_bits = (uint64_t)(quotient_mantissa * 9007199254740992.0);
+    const double quotient_mantissa = arith_frexp(65535.0 / difficulty, &quotient_exponent);
+    const embed_u64 mantissa_bits = (embed_u64)(quotient_mantissa * 9007199254740992.0);
     const int shift = (quotient_exponent + 208) - 53;
 
     if (shift <= -64)

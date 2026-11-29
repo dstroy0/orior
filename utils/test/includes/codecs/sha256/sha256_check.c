@@ -12,11 +12,10 @@
 // not, 2 where a file did not read.
 #include "../../../../../includes/codecs/sha256/sha256.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../src/cu/engine/engine_note.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 // the longest line a vector file contains, a long message's hex with its name
 #define CHECK_LINE_BYTES 1048576u
@@ -34,7 +33,8 @@ static size_t check_hex(const char *text, unsigned char *bytes, size_t room)
     while ((written < room) && (text[0] != '\0') && (text[1] != '\0'))
     {
         unsigned int value = 0u;
-        if (sscanf(text, "%2x", &value) != 1)
+        PlatformFields scanned;
+        if (!(platform_fields_text(&scanned, text) && platform_field_hex(&scanned, &value, 2u)))
         {
             break;
         }
@@ -63,7 +63,7 @@ static const char *check_value(const char *line, const char *name)
 // did not through `failed`. 1, or 0 where the file did not read
 static int check_messages(const char *path, unsigned int *passed, unsigned int *failed)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     if (file == NULL)
     {
         return 0;
@@ -73,14 +73,15 @@ static int check_messages(const char *path, unsigned int *passed, unsigned int *
     size_t message_bytes = 0u;
     int have_length = 0;
     int have_message = 0;
-    while (fgets(s_line, sizeof(s_line), file) != NULL)
+    while (platform_file_text_read(s_line, sizeof(s_line), file) != NULL)
     {
         s_line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s_line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "\r\n")] = '\0';
         const char *value = check_value(s_line, "Len");
         if (value != NULL)
         {
-            bits = strtoull(value, NULL, 10);
+            bits = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = value, .end = NULL,
+                                                  .base = 10);
             have_length = 1;
             have_message = 0;
             continue;
@@ -126,7 +127,7 @@ static int check_messages(const char *path, unsigned int *passed, unsigned int *
             have_message = 0;
         }
     }
-    fclose(file);
+    platform_file_close(file);
     return 1;
 }
 
@@ -134,7 +135,7 @@ static int check_messages(const char *path, unsigned int *passed, unsigned int *
 // digest of the three before it, the chain begun again from that digest. 1, or 0 where the file did not read
 static int check_monte(const char *path, unsigned int *passed, unsigned int *failed)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     if (file == NULL)
     {
         return 0;
@@ -142,7 +143,7 @@ static int check_monte(const char *path, unsigned int *passed, unsigned int *fai
     unsigned char seed[SHA256_BYTES];
     int have_seed = 0;
     unsigned int point = 0u;
-    while (fgets(s_line, sizeof(s_line), file) != NULL)
+    while (platform_file_text_read(s_line, sizeof(s_line), file) != NULL)
     {
         s_line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s_line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "\r\n")] = '\0';
@@ -193,7 +194,7 @@ static int check_monte(const char *path, unsigned int *passed, unsigned int *fai
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = next, .bytes = SHA256_BYTES);
         point += 1u;
     }
-    fclose(file);
+    platform_file_close(file);
     return 1;
 }
 
@@ -215,7 +216,15 @@ int program_main(int count, char **words)
         const int read = monte ? check_monte(words[at], &passed, &failed) : check_messages(words[at], &passed, &failed);
         if (!read)
         {
-            fprintf(stderr, "  %s did not read\n", words[at]);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  ");
+                mmgr_line_put(&engine_note.line, words[at]);
+                mmgr_line_put(&engine_note.line, " did not read");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             return 2;
         }
         {

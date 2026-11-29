@@ -5,13 +5,8 @@
 #ifndef ENGINE_CONFIG_PLATFORM_H
 #define ENGINE_CONFIG_PLATFORM_H
 
-#include <errno.h>
 #include "../../../includes/platform/platform.h"
-#include <limits.h>
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdlib.h>
-#include <time.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -20,16 +15,8 @@ extern "C"
 
 #define ENGINE_AXES 3u
 
-#if defined(_WIN32)
-#define ENGINE_PATH_CAPACITY 32768u
-#else
-#if defined(__linux__)
-// strict C11 leaves PATH_MAX out of limits.h; the kernel's header states it
-#include <linux/limits.h>
-#endif
-// PATH_MAX is a positive int, which fits in an unsigned int
-#define ENGINE_PATH_CAPACITY ((unsigned int)PATH_MAX)
-#endif
+// the bytes of the longest path, as the platform bounds a path of the environment
+#define ENGINE_PATH_CAPACITY PLATFORM_ENVIRONMENT_PATH_BYTES
 
 #if defined(__has_builtin)
 #define ENGINE_HAS_BUILTIN(builtin_) __has_builtin(builtin_)
@@ -64,10 +51,7 @@ extern "C"
 
     static inline unsigned long long engine_clock_microseconds(void)
     {
-        struct timespec now;
-        timespec_get(&now, TIME_UTC);
-        // tv_sec and tv_nsec are non-negative after timespec_get. They re-sign to unsigned long long exactly
-        return ((unsigned long long)now.tv_sec * 1000000ULL) + ((unsigned long long)now.tv_nsec / 1000ULL);
+        return platform_epoch_microseconds();
     }
 
     static inline unsigned int engine_word_population(unsigned long long word)
@@ -92,7 +76,7 @@ extern "C"
         return larger;
     }
 
-    static inline bool engine_object_reserve(unsigned int **words, size_t *capacity, size_t wanted, size_t width)
+    static inline embed_bool engine_object_reserve(unsigned int **words, size_t *capacity, size_t wanted, size_t width)
     {
         const size_t held = (*capacity + 1u) * width * sizeof(unsigned int);
         *capacity += (size_t)(wanted > *capacity) * ((2u * wanted) - *capacity);
@@ -273,7 +257,8 @@ extern const char __ehdr_start;
     {
         if (condition == 0)
         {
-            engine_error_raise(error, ENGINE_ERROR_RESOURCE, module, site, errno, ENGINE_RETURN_ADDRESS(), evacaddr);
+            engine_error_raise(error, ENGINE_ERROR_RESOURCE, module, site, platform_error_last(),
+                               ENGINE_RETURN_ADDRESS(), evacaddr);
         }
         return (condition != 0) ? 1 : 0;
     }

@@ -36,6 +36,7 @@
 
 #include "../../../../../includes/platform/platform.h"
 #include "../../runtime/daemon/tessera_job.h"
+#include "embed_types.h"
 #include "orior.h"
 
 #include "../../../../../includes/platform/platform_device.h"
@@ -131,8 +132,8 @@ static size_t scan_host_fallback(const unsigned char *corpus, size_t alignments,
     return located;
 }
 
-extern "C" size_t orior_steer_truthy_after_cuda(const uint8_t *corpus, size_t alignments, const uint8_t *alive,
-                                                uint8_t wanted, size_t offset)
+extern "C" size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
+                                                embed_u8 wanted, size_t offset)
 {
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it

@@ -1,13 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// core_tangent.cu: the axis core's tangent along the pressure datum in the direction e^(mu eta), every order exactly e^(mu
-// eta) times a polynomial in mu whose coefficients are exact Chebyshev weights in xi = eta / a
+// core_tangent.cu: the axis core's tangent along the pressure datum in the direction e^(mu eta), every order exactly
+// e^(mu eta) times a polynomial in mu whose coefficients are exact Chebyshev weights in xi = eta / a
+#include "../../../../src/cu/engine/engine_note.h"
 #include "run_cfg.h"
 
 #include "record.h"
 
-#include "core_radius_weights.h"
 #include "../../../../includes/platform/platform.h"
+#include "core_radius_weights.h"
 
 // The datum enters the core through Z_{-2A} Pi alone, and the tangent of the rule of core_radius_weights.h along a
 // datum direction p is the same rule taken once in the tangent of each field: with j = k - i,
@@ -269,8 +270,8 @@ static unsigned int core_tangent_degree(const CoreTangentPowers *powers)
 // every e_k exact. The record contains each value whole.
 
 // The parts of the full tangent the principal system leaves out: the slope, P_eta in d/deta (e^(mu eta) P). The plain
-// terms, every term that takes no derivative; and the pressure, dp_k past k = 0. With every part off the full tangent is
-// the principal one, and with every part on it is the full one.
+// terms, every term that takes no derivative; and the pressure, dp_k past k = 0. With every part off the full tangent
+// is the principal one, and with every part on it is the full one.
 typedef struct
 {
     int slope;
@@ -294,7 +295,8 @@ static void core_tangent_slope_at(const CoreRadiusWeights *weights, SimRational 
     }
 }
 
-// (Z_b g)_j for mu fixed: L d (mu g + g_eta), and the plain -(c + 2 j) eta L g + 8 h j eta d g where the plain terms are on
+// (Z_b g)_j for mu fixed: L d (mu g + g_eta), and the plain -(c + 2 j) eta L g + 8 h j eta d g where the plain terms
+// are on
 static void core_tangent_turned_at(const CoreRadiusWeights *g, SimRational c, unsigned int j, SimRational mu,
                                    const CoreRadiusScale *scale, const CoreTangentParts *parts, CoreRadiusWeights *out)
 {
@@ -309,7 +311,8 @@ static void core_tangent_turned_at(const CoreRadiusWeights *g, SimRational c, un
     core_radius_released(&slope_d);
     if (parts->plain)
     {
-        const SimRational eta_turn = core_radius_times(minus, core_radius_plus(c, core_radius_times(core_radius_number(2ll, 1ll), order_j)));
+        const SimRational eta_turn =
+            core_radius_times(minus, core_radius_plus(c, core_radius_times(core_radius_number(2ll, 1ll), order_j)));
         CoreRadiusWeights first;
         CoreRadiusWeights second;
         CoreRadiusWeights third;
@@ -319,7 +322,8 @@ static void core_tangent_turned_at(const CoreRadiusWeights *g, SimRational c, un
         core_tangent_sum_into(out, &third);
         core_radius_released(&first);
         core_radius_released(&second);
-        const SimRational eight_h_j = core_radius_times(core_radius_times(core_radius_number(8ll, 1ll), scale->h), order_j);
+        const SimRational eight_h_j =
+            core_radius_times(core_radius_times(core_radius_number(8ll, 1ll), scale->h), order_j);
         core_radius_d(g, scale, minus, &first);
         core_radius_eta(&first, &second);
         core_radius_scaled(&second, core_radius_times(eight_h_j, scale->cut), &third);
@@ -381,8 +385,9 @@ static void core_tangent_plain_into(CoreRadiusWeights *into, const CoreRadiusWei
 }
 
 // the tangent's axial and swirl numerators at the point, order by order to `last`, for mu fixed, with the parts given
-static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int last, SimRational mu, const CoreRadiusScale *scale, SimRational xi,
-                                 const CoreTangentParts *parts, CoreRadiusSequence *axial_at, CoreRadiusSequence *swirl_at)
+static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int last, SimRational mu,
+                                 const CoreRadiusScale *scale, SimRational xi, const CoreTangentParts *parts,
+                                 CoreRadiusSequence *axial_at, CoreRadiusSequence *swirl_at)
 {
     const SimRational one = core_radius_number(1ll, 1ll);
     const SimRational two = core_radius_number(2ll, 1ll);
@@ -521,9 +526,9 @@ static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int las
 }
 
 // the principal tangent at the point for mu fixed: the axial y_k and the swirl g_k to `last`
-static void core_tangent_principal_at(const CoreRadiusSequence &u, const CoreRadiusSequence &f, SimRational l_point, SimRational d_point,
-                                      SimRational eta_point, SimRational dd, unsigned int last, SimRational mu, CoreRadiusSequence *axial_at,
-                                      CoreRadiusSequence *swirl_at)
+static void core_tangent_principal_at(const CoreRadiusSequence &u, const CoreRadiusSequence &f, SimRational l_point,
+                                      SimRational d_point, SimRational eta_point, SimRational dd, unsigned int last,
+                                      SimRational mu, CoreRadiusSequence *axial_at, CoreRadiusSequence *swirl_at)
 {
     const SimRational one = core_radius_number(1ll, 1ll);
     const SimRational two = core_radius_number(2ll, 1ll);
@@ -637,7 +642,8 @@ static void core_tangent_quotient(const CoreRadiusSequence &top, const CoreRadiu
 }
 
 // the coefficient of Y^power in (sum left_n Y^n) (sum right_n Y^n)
-static SimRational core_tangent_cauchy(const CoreRadiusSequence &left, const CoreRadiusSequence &right, unsigned int power)
+static SimRational core_tangent_cauchy(const CoreRadiusSequence &left, const CoreRadiusSequence &right,
+                                       unsigned int power)
 {
     SimRational sum = core_radius_number(0ll, 1ll);
     for (unsigned int first = 0u; first <= power; first += 1u)
@@ -736,7 +742,7 @@ static void core_tangent_over_transport(const CoreRadiusSequence &series, const 
 }
 
 // the line "mu <mu>" of the record
-static void core_tangent_mu_recorded(FILE *record, SimRational mu)
+static void core_tangent_mu_recorded(PlatformFile *record, SimRational mu)
 {
     PlatformText line;
     record_line_begun(&line);
@@ -746,7 +752,7 @@ static void core_tangent_mu_recorded(FILE *record, SimRational mu)
 }
 
 // the line "  <power> <coefficient>" of the record
-static void core_tangent_power_recorded(FILE *record, unsigned int power, SimRational coefficient)
+static void core_tangent_power_recorded(PlatformFile *record, unsigned int power, SimRational coefficient)
 {
     PlatformText line;
     record_line_begun(&line);
@@ -812,24 +818,32 @@ int program_main(int count, char **arguments)
     pressure.room = pressure.count;
     if (!read)
     {
-        run_cfg_missing(&results.line, "core anisotropy, axis angular, axial and pressure, an ellipse cut, a tangent order at least 2 and a tangent eta");
+        run_cfg_missing(&results.line, "core anisotropy, axis angular, axial and pressure, an ellipse cut, a tangent "
+                                       "order at least 2 and a tangent eta");
         sim_flush(&results);
-        fprintf(stderr, "core_tangent <cfg>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "core_tangent <cfg>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     const SimRational one = core_radius_number(1ll, 1ll);
     const SimRational two = core_radius_number(2ll, 1ll);
     const SimRational half = core_radius_number(1ll, 2ll);
     const SimRational minus = core_radius_number(-1ll, 1ll);
-    FILE *const record = record_open(arguments[1], &cfg, "report.record");
+    PlatformFile *const record = record_open(arguments[1], &cfg, "report.record");
     CoreRadiusScale scale;
     scale.h = h;
     scale.cut = cut;
     scale.d = sim_rational_difference(half, h);
     scale.a = core_radius_plus(half, h);
     const SimRational xi = core_radius_over(eta_point, cut);
-    const int legal = (sim_rational_sign(h) >= 0) && (sim_rational_sign(sim_rational_difference(half, h)) >= 0) && (sim_rational_sign(cut) > 0) &&
-                      (sim_rational_sign(sim_rational_difference(one, cut)) >= 0) && (sim_rational_sign(core_radius_plus(xi, one)) > 0) &&
+    const int legal = (sim_rational_sign(h) >= 0) && (sim_rational_sign(sim_rational_difference(half, h)) >= 0) &&
+                      (sim_rational_sign(cut) > 0) && (sim_rational_sign(sim_rational_difference(one, cut)) >= 0) &&
+                      (sim_rational_sign(core_radius_plus(xi, one)) > 0) &&
                       (sim_rational_sign(sim_rational_difference(one, xi)) > 0);
     sim_check(&results, legal, "the anisotropy in [0, 1/2], the cut in (0, 1], and the eta inside the cut");
     const unsigned int last = (unsigned int)order;
@@ -1028,7 +1042,8 @@ int program_main(int count, char **arguments)
     const SimRational l_point = sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_square));
     const SimRational d_point = sim_rational_difference(one, eta_square);
     const SimRational u0_point = core_radius_value(&u0, xi);
-    const SimRational sigma_point = core_radius_plus(core_radius_times(scale.d, eta_point), core_radius_times(u0_point, d_point));
+    const SimRational sigma_point =
+        core_radius_plus(core_radius_times(scale.d, eta_point), core_radius_times(u0_point, d_point));
     int sign = 0;
     int one_sign = taken && (sim_rational_sign(sigma_point) > 0) && (sim_rational_sign(d_point) > 0) &&
                    (sim_rational_sign(l_point) > 0);
@@ -1069,7 +1084,8 @@ int program_main(int count, char **arguments)
             sign = top_sign;
         }
     }
-    sim_check(&results, one_sign, "sigma, d and L past 0 at the eta, and the top coefficient of dF_k of one sign at every order");
+    sim_check(&results, one_sign,
+              "sigma, d and L past 0 at the eta, and the top coefficient of dF_k of one sign at every order");
     mmgr_line_put(&results.line, "  sigma at the eta: ");
     sim_rational_print(&results.line, sigma_point);
     mmgr_line_put(&results.line, (sign < 0) ? ", the top coefficients below 0\n" : ", the top coefficients past 0\n");
@@ -1102,10 +1118,12 @@ int program_main(int count, char **arguments)
         const unsigned int reach = (unsigned int)measure_order;
         CoreRadiusOrders base;
         core_radius_weights(&scale, &angular, &axial, &pressure, reach, minus, &base);
-        const SimRational xi_v = core_radius_over(core_radius_plus(measure_rho, sim_rational_reciprocal(measure_rho)), two);
+        const SimRational xi_v =
+            core_radius_over(core_radius_plus(measure_rho, sim_rational_reciprocal(measure_rho)), two);
         const SimRational eta_v = core_radius_times(cut, xi_v);
         const SimRational eta_v_square = core_radius_times(eta_v, eta_v);
-        const SimRational l_v = sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_v_square));
+        const SimRational l_v =
+            sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_v_square));
         const SimRational d_v = sim_rational_difference(one, eta_v_square);
         CoreRadiusSequence u_v = CORE_TANGENT_NONE;
         CoreRadiusSequence f_v = CORE_TANGENT_NONE;
@@ -1165,13 +1183,15 @@ int program_main(int count, char **arguments)
             core_tangent_full_at(&base, reach, mu, &scale, xi_v, &every, &axial_full, &swirl_full);
             CoreRadiusSequence axial_principal = CORE_TANGENT_NONE;
             CoreRadiusSequence swirl_principal = CORE_TANGENT_NONE;
-            core_tangent_principal_at(u_v, f_v, l_v, d_v, eta_v, scale.d, reach, mu, &axial_principal, &swirl_principal);
+            core_tangent_principal_at(u_v, f_v, l_v, d_v, eta_v, scale.d, reach, mu, &axial_principal,
+                                      &swirl_principal);
             if (record != NULL)
             {
                 core_tangent_mu_recorded(record, mu);
                 for (unsigned long long index = 1ull; index <= measure_count; index += 1ull)
                 {
-                    const SimRational y_point = core_radius_times(measure_step, core_radius_number((long long)index, 1ll));
+                    const SimRational y_point =
+                        core_radius_times(measure_step, core_radius_number((long long)index, 1ll));
                     PlatformText line;
                     record_line_begun(&line);
                     mmgr_line_put(&line.line, "  ");
@@ -1217,7 +1237,8 @@ int program_main(int count, char **arguments)
         const SimRational xi_v = core_radius_over(core_radius_plus(apart_rho, sim_rational_reciprocal(apart_rho)), two);
         const SimRational eta_v = core_radius_times(cut, xi_v);
         const SimRational eta_v_square = core_radius_times(eta_v, eta_v);
-        const SimRational l_v = sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_v_square));
+        const SimRational l_v =
+            sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_v_square));
         const SimRational d_v = sim_rational_difference(one, eta_v_square);
         CoreRadiusSequence u_v = CORE_TANGENT_NONE;
         CoreRadiusSequence f_v = CORE_TANGENT_NONE;
@@ -1248,11 +1269,13 @@ int program_main(int count, char **arguments)
                                                  CORE_TANGENT_NONE, CORE_TANGENT_NONE};
             for (unsigned int choice = 0u; choice < 5u; choice += 1u)
             {
-                core_tangent_full_at(&base, reach, mu, &scale, xi_v, &choices[choice], &axial_parts[choice], &swirl_parts[choice]);
+                core_tangent_full_at(&base, reach, mu, &scale, xi_v, &choices[choice], &axial_parts[choice],
+                                     &swirl_parts[choice]);
             }
             CoreRadiusSequence axial_principal = CORE_TANGENT_NONE;
             CoreRadiusSequence swirl_principal = CORE_TANGENT_NONE;
-            core_tangent_principal_at(u_v, f_v, l_v, d_v, eta_v, scale.d, reach, mu, &axial_principal, &swirl_principal);
+            core_tangent_principal_at(u_v, f_v, l_v, d_v, eta_v, scale.d, reach, mu, &axial_principal,
+                                      &swirl_principal);
             for (unsigned int k = 0u; k <= reach; k += 1u)
             {
                 principal_same =
@@ -1268,7 +1291,8 @@ int program_main(int count, char **arguments)
                 core_tangent_mu_recorded(record, mu);
                 for (unsigned long long index = 1ull; index <= apart_count; index += 1ull)
                 {
-                    const SimRational y_point = core_radius_times(apart_step, core_radius_number((long long)index, 1ll));
+                    const SimRational y_point =
+                        core_radius_times(apart_step, core_radius_number((long long)index, 1ll));
                     PlatformText line;
                     record_line_begun(&line);
                     mmgr_line_put(&line.line, "  ");
@@ -1294,7 +1318,9 @@ int program_main(int count, char **arguments)
             core_radius_released(&axial_principal);
             core_radius_released(&swirl_principal);
         }
-        sim_check(&results, principal_same, "with every part off the tangent's weights read at the vertex are the principal system's, order by order");
+        sim_check(
+            &results, principal_same,
+            "with every part off the tangent's weights read at the vertex are the principal system's, order by order");
         core_radius_released(&u_v);
         core_radius_released(&f_v);
         core_radius_orders_released(&base);
@@ -1321,7 +1347,8 @@ int program_main(int count, char **arguments)
         const SimRational xi_v = core_radius_over(core_radius_plus(slope_rho, sim_rational_reciprocal(slope_rho)), two);
         const SimRational eta_v = core_radius_times(cut, xi_v);
         const SimRational eta_v_square = core_radius_times(eta_v, eta_v);
-        const SimRational l_v = sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_v_square));
+        const SimRational l_v =
+            sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_v_square));
         const SimRational d_v = sim_rational_difference(one, eta_v_square);
         CoreRadiusSequence u_v = CORE_TANGENT_NONE;
         CoreRadiusSequence f_v = CORE_TANGENT_NONE;
@@ -1349,7 +1376,8 @@ int program_main(int count, char **arguments)
             core_tangent_full_at(&base, reach, mu, &scale, xi_v, &slope_alone, &axial_slope, &swirl_slope);
             CoreRadiusSequence axial_principal = CORE_TANGENT_NONE;
             CoreRadiusSequence swirl_principal = CORE_TANGENT_NONE;
-            core_tangent_principal_at(u_v, f_v, l_v, d_v, eta_v, scale.d, reach, mu, &axial_principal, &swirl_principal);
+            core_tangent_principal_at(u_v, f_v, l_v, d_v, eta_v, scale.d, reach, mu, &axial_principal,
+                                      &swirl_principal);
             if (record != NULL)
             {
                 core_tangent_mu_recorded(record, mu);
@@ -1365,7 +1393,8 @@ int program_main(int count, char **arguments)
                     record_line_begun(&line);
                     mmgr_line_put(&line.line, "  ");
                     record_rational(&line.line, y_point);
-                    const CoreRadiusSequence *const series[4] = {&axial_principal, &axial_slope, &swirl_principal, &swirl_slope};
+                    const CoreRadiusSequence *const series[4] = {&axial_principal, &axial_slope, &swirl_principal,
+                                                                 &swirl_slope};
                     for (unsigned int which = 0u; which < 4u; which += 1u)
                     {
                         const SimRational sum = core_tangent_sum_at(*series[which], y_point);
@@ -1411,7 +1440,8 @@ int program_main(int count, char **arguments)
         const SimRational xi_v = core_radius_over(core_radius_plus(phase_rho, sim_rational_reciprocal(phase_rho)), two);
         const SimRational eta_v = core_radius_times(cut, xi_v);
         const SimRational eta_v_square = core_radius_times(eta_v, eta_v);
-        const SimRational l_v = sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_v_square));
+        const SimRational l_v =
+            sim_rational_difference(one, core_radius_times(core_radius_times(two, h), eta_v_square));
         const SimRational d_v = sim_rational_difference(one, eta_v_square);
         // L_eta = -4 h eta, L_eta_eta = -4 h, d_eta = -2 eta and d_eta_eta = -2, and U_eta = (1 / a) U_xi
         const SimRational l_eta = core_radius_times(core_radius_times(core_radius_number(-4ll, 1ll), h), eta_v);
@@ -1497,7 +1527,8 @@ int program_main(int count, char **arguments)
         CoreRadiusSequence &transport_eta_eta = s_series[TRANSPORT_ETA_ETA];
         CoreRadiusSequence &part = s_series[PART];
         CoreRadiusSequence &other = s_series[OTHER];
-        // U and U_eta, F and F_eta, and s, the transport's coefficient, with its first two eta-derivatives, each as a series in Y
+        // U and U_eta, F and F_eta, and s, the transport's coefficient, with its first two eta-derivatives, each as a
+        // series in Y
         CoreRadiusSequence *const filled[7] = {&along_series, &along_eta_series, &swirl_series,     &swirl_eta_series,
                                                &transport,    &transport_eta,    &transport_eta_eta};
         for (unsigned int each = 0u; each < 7u; each += 1u)
@@ -1517,9 +1548,12 @@ int program_main(int count, char **arguments)
             const SimRational along_eta_eta =
                 core_radius_over(core_radius_value(&along_xi_xi, xi_v), core_radius_times(cut, cut));
             SimRational inner = core_radius_times(d_v, along);
-            SimRational inner_eta = core_radius_plus(core_radius_times(d_eta, along), core_radius_times(d_v, along_eta));
-            const SimRational inner_eta_eta = core_radius_plus(core_radius_plus(core_radius_times(d_eta_eta, along), core_radius_times(core_radius_times(two, d_eta), along_eta)),
-                                                               core_radius_times(d_v, along_eta_eta));
+            SimRational inner_eta =
+                core_radius_plus(core_radius_times(d_eta, along), core_radius_times(d_v, along_eta));
+            const SimRational inner_eta_eta =
+                core_radius_plus(core_radius_plus(core_radius_times(d_eta_eta, along),
+                                                  core_radius_times(core_radius_times(two, d_eta), along_eta)),
+                                 core_radius_times(d_v, along_eta_eta));
             if (power == 0u)
             {
                 inner = core_radius_plus(inner, core_radius_times(scale.d, eta_v));
@@ -1559,7 +1593,8 @@ int program_main(int count, char **arguments)
             core_radius_pushed(&phi_eta, core_radius_over(quotient.value[power],
                                                           core_radius_number(2ll * (long long)power + 1ll, 1ll)));
         }
-        sim_check(&results, multiplied, "the root squared is s / s_0 and the root times the quotient is s_eta at every order");
+        sim_check(&results, multiplied,
+                  "the root squared is s / s_0 and the root times the quotient is s_eta at every order");
         CoreRadiusSequence &phi_slope = s_series[PHI_SLOPE];
         core_tangent_series_begun(&phi_slope, reach + 1u, core_radius_number(0ll, 1ll));
         for (unsigned int power = 1u; power <= reach; power += 1u)
@@ -1568,14 +1603,17 @@ int program_main(int count, char **arguments)
             core_radius_pushed(&phi_slope, core_radius_over(core_tangent_cauchy(root, phi_eta, power - 1u),
                                                             core_radius_number(4ll * (long long)power, 1ll)));
         }
-        // The amplitude past Phi_1. With y = e^(sqrt(mu) Phi) (A_0 + A_1 / sqrt(mu) + ...), the terms of order 1 / mu give
-        // 4 Y Phi' (A_1 / A_0)' = R / A_0, and the slope's part of A_1 / A_0 less the principal's is D(Y) = int_0^Y dR / (4 Y Phi') dY,
+        // The amplitude past Phi_1. With y = e^(sqrt(mu) Phi) (A_0 + A_1 / sqrt(mu) + ...), the terms of order 1 / mu
+        // give 4 Y Phi' (A_1 / A_0)' = R / A_0, and the slope's part of A_1 / A_0 less the principal's is D(Y) =
+        // int_0^Y dR / (4 Y Phi') dY,
         //     dR = -P / 2 - Y E (P / E)' - Y P^2 / 2 + s (ln A_0)_eta,   P = Phi' Phi_eta = E H / 2,
-        // E = sum e_n Y^n and H = sum g_n Y^n / (2n + 1), the inflow's terms canceling. A_0 starts from the Bessel solution
-        // (L d / s_0) (I_0(sqrt(2 s_0 mu Y)) - 1) near Y = 0: A_0 = K Y^(-1/4) e^(-int_0^Y (q - 1 / (4 Y))), K = (L d / s_0) (2 pi)^(-1/2) (2 s_0 mu)^(-1/4),
-        // q = 1 / (4 Y) + s' / (4 s) + L d U' / (2 s) - P / 2, and (ln A_0)_eta = L_eta / L + d_eta / d - (5/4) s_eta / s_0 at Y = 0 less
-        // int_0^Y q_eta. With 4 Y Phi' = 2 sqrt(2 s_0 Y) E,
-        //     D(Y) = sqrt(Y / (2 s_0)) sum r_n Y^n / (2n + 1),   r = dR / E = -H / 4 - Y H' / 2 - Y E H^2 / 8 + s_0 E (ln A_0)_eta,
+        // E = sum e_n Y^n and H = sum g_n Y^n / (2n + 1), the inflow's terms canceling. A_0 starts from the Bessel
+        // solution (L d / s_0) (I_0(sqrt(2 s_0 mu Y)) - 1) near Y = 0: A_0 = K Y^(-1/4) e^(-int_0^Y (q - 1 / (4 Y))), K
+        // = (L d / s_0) (2 pi)^(-1/2) (2 s_0 mu)^(-1/4), q = 1 / (4 Y) + s' / (4 s) + L d U' / (2 s) - P / 2, and (ln
+        // A_0)_eta = L_eta / L + d_eta / d - (5/4) s_eta / s_0 at Y = 0 less int_0^Y q_eta. With 4 Y Phi' = 2 sqrt(2
+        // s_0 Y) E,
+        //     D(Y) = sqrt(Y / (2 s_0)) sum r_n Y^n / (2n + 1),   r = dR / E = -H / 4 - Y H' / 2 - Y E H^2 / 8 + s_0 E
+        //     (ln A_0)_eta,
         // and the slope's share nears e^(Phi_1) (1 + D / sqrt(mu)) - 1.
         const SimRational quarter = core_radius_number(1ll, 4ll);
         // E_eta = (s_eta s_0 - s s_eta(0)) / (2 s_0^2 E), and with G = s_eta / E, G_eta = (s_eta_eta - G E_eta) / E
@@ -1611,7 +1649,8 @@ int program_main(int count, char **arguments)
         core_tangent_series_product(root, phi_eta_eta, reach, &other);
         core_tangent_series_sum(part, other, &part);
         core_tangent_series_scaled(part, half, &phi_product_eta);
-        // q_eta = [(s'_eta s - s' s_eta) / 4 + (N_eta s - N s_eta) / 2] / s^2 - P_eta / 2, N = L d U', and s^2 = s_0^2 E^4
+        // q_eta = [(s'_eta s - s' s_eta) / 4 + (N_eta s - N s_eta) / 2] / s^2 - P_eta / 2, N = L d U', and s^2 = s_0^2
+        // E^4
         CoreRadiusSequence &transport_prime = s_series[TRANSPORT_PRIME];
         CoreRadiusSequence &transport_eta_prime = s_series[TRANSPORT_ETA_PRIME];
         CoreRadiusSequence &along_prime = s_series[ALONG_PRIME];
@@ -1621,7 +1660,8 @@ int program_main(int count, char **arguments)
         core_tangent_series_derivative(along_series, reach, &along_prime);
         core_tangent_series_derivative(along_eta_series, reach, &along_eta_prime);
         const SimRational inflow_factor = core_radius_times(l_v, d_v);
-        const SimRational inflow_factor_eta = core_radius_plus(core_radius_times(l_eta, d_v), core_radius_times(l_v, d_eta));
+        const SimRational inflow_factor_eta =
+            core_radius_plus(core_radius_times(l_eta, d_v), core_radius_times(l_v, d_eta));
         CoreRadiusSequence &inflow_coefficient = s_series[INFLOW_COEFFICIENT];
         CoreRadiusSequence &inflow_coefficient_eta = s_series[INFLOW_COEFFICIENT_ETA];
         core_tangent_series_scaled(along_prime, inflow_factor, &inflow_coefficient);
@@ -1665,7 +1705,8 @@ int program_main(int count, char **arguments)
                                core_radius_over(core_radius_times(minus, amplitude_rate_eta.value[power - 1u]),
                                                 core_radius_number((long long)power, 1ll)));
         }
-        // r_n = -(2n + 1) H_n / 4 - (Y E H^2)_n / 8 + s_0 (E (ln A_0)_eta)_n, and the amplitude's coefficient r_n / (2n + 1)
+        // r_n = -(2n + 1) H_n / 4 - (Y E H^2)_n / 8 + s_0 (E (ln A_0)_eta)_n, and the amplitude's coefficient r_n / (2n
+        // + 1)
         CoreRadiusSequence &root_phi_square = s_series[ROOT_PHI_SQUARE];
         core_tangent_series_product(phi_eta, phi_eta, reach, &part);
         core_tangent_series_product(root, part, reach, &root_phi_square);
@@ -1757,7 +1798,8 @@ int program_main(int count, char **arguments)
         core_tangent_over_transport(other, root, transport.value[0], span, &other);
         core_tangent_series_scaled(other, minus, &other);
         core_tangent_series_sum(part, other, &swirl_forcing_eta);
-        // b_0 = -I / J and b_0_eta = (w_eta I - I_eta) / J, with I = sum 2 (J Fs)_n Y^n / (2n + 1) and I_eta from J (w_eta Fs + Fs_eta)
+        // b_0 = -I / J and b_0_eta = (w_eta I - I_eta) / J, with I = sum 2 (J Fs)_n Y^n / (2n + 1) and I_eta from J
+        // (w_eta Fs + Fs_eta)
         CoreRadiusSequence &swirl_carried = s_series[SWIRL_CARRIED];
         CoreRadiusSequence &swirl_carried_eta = s_series[SWIRL_CARRIED_ETA];
         core_tangent_series_product(inflow_exponential, swirl_forcing, span, &swirl_carried);
@@ -1802,8 +1844,8 @@ int program_main(int count, char **arguments)
         core_tangent_series_product(root, phi_eta, span, &part);
         core_tangent_series_scaled(part, half, &phi_product);
         core_tangent_series_derivative(phi_product, reach, &phi_product_prime);
-        // dS term by term: (Y b_0)' + b_0 Y l, Y b_0 (P' + P^2 / 2), s ((ln A_0)_eta b_0 + b_0_eta), and Fs (E sum d_n Y^n + P)
-        // (Y A_0 b_0)' / A_0 = (Y b_0)' + b_0 Y l
+        // dS term by term: (Y b_0)' + b_0 Y l, Y b_0 (P' + P^2 / 2), s ((ln A_0)_eta b_0 + b_0_eta), and Fs (E sum d_n
+        // Y^n + P) (Y A_0 b_0)' / A_0 = (Y b_0)' + b_0 Y l
         CoreRadiusSequence &swirl_moment_prime = s_series[SWIRL_MOMENT_PRIME];
         core_tangent_series_product(swirl_ratio, amplitude_log_rate, reach, &swirl_moment_prime);
         for (unsigned int power = 0u; power <= reach; power += 1u)
@@ -1856,10 +1898,12 @@ int program_main(int count, char **arguments)
         core_tangent_series_product(inflow_exponential, swirl_ratio, reach, &other);
         core_tangent_series_scaled(other, sim_rational_reciprocal(ratio_zero), &other);
         core_tangent_quotient(part, other, reach, &swirl_slope);
-        // b_0 and c_0 by hand at Y = 0: -L d f_0 / s_0 and (3/2) s_0 (L_eta / L + d_eta / d) + (1/2) s_0 f_eta / f_0 - 2 s_eta
+        // b_0 and c_0 by hand at Y = 0: -L d f_0 / s_0 and (3/2) s_0 (L_eta / L + d_eta / d) + (1/2) s_0 f_eta / f_0 -
+        // 2 s_eta
         const SimRational ratio_by_hand = core_radius_over(
             core_radius_times(minus, core_radius_times(inflow_factor, swirl_series.value[0])), transport.value[0]);
-        const SimRational inflow_factor_log_eta = core_radius_plus(core_radius_over(l_eta, l_v), core_radius_over(d_eta, d_v));
+        const SimRational inflow_factor_log_eta =
+            core_radius_plus(core_radius_over(l_eta, l_v), core_radius_over(d_eta, d_v));
         const SimRational swirl_by_hand = sim_rational_difference(
             core_radius_plus(core_radius_times(core_radius_times(core_radius_number(3ll, 2ll), transport.value[0]),
                                                inflow_factor_log_eta),
@@ -1911,7 +1955,9 @@ int program_main(int count, char **arguments)
                                 core_radius_over(core_radius_times(phi_slope.value[reach], last_power), sum));
                 record_line_ended(record, &line);
             }
-            record_text(record, "the amplitude past Phi_1, D(Y) = sqrt(Y / (2 s_0)) sum d_n Y^n: for each n the coefficient d_n");
+            record_text(
+                record,
+                "the amplitude past Phi_1, D(Y) = sqrt(Y / (2 s_0)) sum d_n Y^n: for each n the coefficient d_n");
             for (unsigned int power = 0u; power <= reach; power += 1u)
             {
                 core_tangent_power_recorded(record, power, amplitude_slope.value[power]);
@@ -1936,7 +1982,8 @@ int program_main(int count, char **arguments)
                                 core_radius_over(core_radius_times(amplitude_slope.value[reach], last_power), sum));
                 record_line_ended(record, &line);
             }
-            record_text(record, "the swirl's amplitude past Phi_1, C(Y) = e^(Phi_1) sqrt(Y / (2 s_0)) sum c_n Y^n: for each n the coefficient c_n");
+            record_text(record, "the swirl's amplitude past Phi_1, C(Y) = e^(Phi_1) sqrt(Y / (2 s_0)) sum c_n Y^n: for "
+                                "each n the coefficient c_n");
             for (unsigned int power = 0u; power <= reach; power += 1u)
             {
                 core_tangent_power_recorded(record, power, swirl_slope.value[power]);
@@ -1978,7 +2025,7 @@ int program_main(int count, char **arguments)
     }
     const int fits = !run_cfg_short() && !record_short() && (g_sim_rational_wide == 0) && !core_radius_unmet();
     mmgr_line_put(&results.line, fits ? "  every value is exact and stored in the build's width\n"
-                                       : "  a value outgrew the build's width: run with a larger SIM_EXACT_LIMBS\n");
+                                      : "  a value outgrew the build's width: run with a larger SIM_EXACT_LIMBS\n");
     sim_check(&results, fits, "every value stored");
     const int recorded = (record != NULL) && record_close(record);
     sim_check(&results, recorded, "record written");

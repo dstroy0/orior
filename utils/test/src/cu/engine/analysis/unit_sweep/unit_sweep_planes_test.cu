@@ -9,13 +9,12 @@
 // volume path's lanes exactly, a constant added to every reading changes no lane, a bit past the declared width errors
 // and leaves the sweep usable, and a malformed request errors. The test is one job on the device's tessera daemon,
 // submitted before its first device work.
-#include "sim.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/unit_sweep/unit_sweep.h"
+#include "sim.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 #define PLANES_TEST_EXTENTS 4u
 

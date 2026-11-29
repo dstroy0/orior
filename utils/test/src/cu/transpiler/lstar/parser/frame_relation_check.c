@@ -9,12 +9,11 @@
 //   carrier    the words the channel names for the carrier's fill and its block are the carrier's own
 //
 //     frame_relation_check
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/cubin_run_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

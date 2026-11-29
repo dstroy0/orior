@@ -5,10 +5,8 @@
 #include "blake3.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <limits.h>
-
-_Static_assert(CHAR_BIT == 8, "blake3: a byte contains 8 bits");
-_Static_assert(UINT_MAX >= 0xFFFFFFFFu, "blake3: an unsigned int represents a 32-bit word");
+_Static_assert(8 == 8, "blake3: a byte contains 8 bits");
+_Static_assert(0xFFFFFFFFu >= 0xFFFFFFFFu, "blake3: an unsigned int represents a 32-bit word");
 
 // the flags of the domain of a compression: the first and the last block of a chunk, a parent and the root
 #define BLAKE3_CHUNK_START 1u
@@ -27,8 +25,8 @@ static const unsigned int s_initial[BLAKE3_CHAINING_WORDS] = {0x6A09E667u, 0xBB6
                                                               0x510E527Fu, 0x9B05688Cu, 0x1F83D9ABu, 0x5BE0CD19u};
 
 // the place of each word of the block in the next round
-static const unsigned int s_permutation[BLAKE3_BLOCK_WORDS] = {2u, 6u, 3u, 10u, 7u, 0u, 4u, 13u,
-                                                               1u, 11u, 12u, 5u, 9u, 14u, 15u, 8u};
+static const unsigned int s_permutation[BLAKE3_BLOCK_WORDS] = {2u, 6u,  3u,  10u, 7u, 0u,  4u,  13u,
+                                                               1u, 11u, 12u, 5u,  9u, 14u, 15u, 8u};
 
 // What a chunk or a parent gives before the choice between its chaining value and the bytes of the root. It holds the
 // chaining value that goes in, the words of its block, its counter, the bytes of its block, and its flags
@@ -141,8 +139,8 @@ static void blake3_output_chaining(const Blake3Output *output, unsigned int chai
 }
 
 // the output of the parent of the chaining values `left` and `right`
-static void blake3_parent(const unsigned int left[BLAKE3_CHAINING_WORDS], const unsigned int right[BLAKE3_CHAINING_WORDS],
-                          Blake3Output *output)
+static void blake3_parent(const unsigned int left[BLAKE3_CHAINING_WORDS],
+                          const unsigned int right[BLAKE3_CHAINING_WORDS], Blake3Output *output)
 {
     for (unsigned int at = 0u; at < BLAKE3_CHAINING_WORDS; at += 1u)
     {

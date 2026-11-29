@@ -22,6 +22,7 @@
  */
 
 #include "arm.h"
+#include "embed_types.h"
 
 #if defined(__aarch64__) || defined(__ARM_NEON) || defined(_M_ARM64)
 #include <arm_neon.h>
@@ -45,7 +46,7 @@
  * @note Walks from the top limb down. At a scale of 1024 decimal digits a deposited value carries
  *       hundreds of zero digits at its end. The low limbs are zero on both sides and carry nothing.
  */
-static int neon_magnitude_equal(const uint32_t *left, const uint32_t *right)
+static int neon_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
 {
     size_t at = (size_t)ORIOR_EXACT_LIMBS;
     while (at >= (size_t)ORIOR_NEON_LANES)
@@ -80,7 +81,7 @@ static int neon_magnitude_equal(const uint32_t *left, const uint32_t *right)
  *       block with the highest difference backward one limb at a time. That runs at max four scalar
  *       steps, once per comparison.
  */
-static int neon_magnitude_compare(const uint32_t *left, const uint32_t *right)
+static int neon_magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
     size_t at = (size_t)ORIOR_EXACT_LIMBS;
     while (at >= (size_t)ORIOR_NEON_LANES)
@@ -159,7 +160,7 @@ static int arm_compare(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in] lag       The offset to test [BORROWS].
  * @return              How many positions agree with the place one lag above them.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const uint64_t *values, size_t count,
+static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                             const OriorExactInteger *lag)
 {
     // The shared search, with only the equality test swapped. A time of it then measures the instruction

@@ -19,8 +19,6 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdint.h>
-#include <stdlib.h>
 
 /** @brief The nodes a document holds at max. Node 0 is the absent value. */
 #define JSON_NODES_MAX 4096u
@@ -274,8 +272,7 @@ inline bool parse_string(JsonParse *parse, unsigned int *text)
         case 'f':
             decoded = '\f';
             break;
-        case 'u':
-        {
+        case 'u': {
             if ((parse->at + 4u) > parse->size)
             {
                 return false;
@@ -283,7 +280,8 @@ inline bool parse_string(JsonParse *parse, unsigned int *text)
             char digits[5];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = &source[parse->at], .bytes = 4u);
             digits[4] = '\0';
-            const unsigned code = (unsigned)strtoul(digits, NULL, 16);
+            const unsigned code = (unsigned)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits,
+                                                                      .end = NULL, .base = 16);
             parse->at += 4u;
             // Stratum carries hex and ASCII identifiers. The parser folds anything above the basic
             // range to a placeholder. It has no UTF-8 encoder, because that encoder would never run.
@@ -423,7 +421,7 @@ inline bool parse_value(JsonParse *parse, unsigned int out)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = &source[number_start], .bytes = length);
     digits[length] = '\0';
     char *end = NULL;
-    const double number = strtod(digits, &end);
+    const double number = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = (const char **)(&end));
     if (end == digits)
     {
         return false;

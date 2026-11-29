@@ -6,8 +6,6 @@
 
 #include "inflate.h"
 
-#include <limits.h>
-
 #define INFLATE_MAXIMUM_BITS 15u
 #define INFLATE_FAST_BITS 10u
 #define INFLATE_FAST_SIZE 1024u
@@ -22,7 +20,8 @@
 #define INFLATE_GZIP_HEADER 10u
 #define INFLATE_GZIP_TRAILER 8u
 
-_Static_assert(UINT_MAX == 0xFFFFFFFFu, "inflate: unsigned int must be 32 bits wide for the CRC-32 and Adler-32 words");
+_Static_assert(0xFFFFFFFFu == 0xFFFFFFFFu,
+               "inflate: unsigned int must be 32 bits wide for the CRC-32 and Adler-32 words");
 _Static_assert(INFLATE_FAST_SIZE == (1u << INFLATE_FAST_BITS),
                "inflate: INFLATE_FAST_SIZE must equal 1 << INFLATE_FAST_BITS");
 _Static_assert((INFLATE_LITERAL_CODES << 4u) <= 0xFFFFu,

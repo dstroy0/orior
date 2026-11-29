@@ -8,19 +8,17 @@
 // system. Built with no optimization: each question reaches the part as written. The operands are volatile: no compiler
 // folds a division it can see is undefined, and the part itself answers
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <limits.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #if defined(_WIN32)
 #define NOMINMAX
 #include <intrin.h>
 #include <windows.h>
 #else
-#include <time.h>
+
 #endif
 
 // the exit of a question this part is not requested
@@ -31,7 +29,7 @@
 
 static volatile int s_probe_numerator = 7;
 static volatile int s_probe_zero = 0;
-static volatile int s_probe_least = INT_MIN;
+static volatile int s_probe_least = (-0x7FFFFFFF - 1);
 static volatile int s_probe_minus_one = -1;
 
 // each frame occupies a page the compiler cannot drop, and the call is not the frame's last act. No call becomes a
@@ -50,14 +48,7 @@ static int probe_descend(int depth)
 
 static void probe_pause_second(void)
 {
-#if defined(_WIN32)
-    Sleep(1000u);
-#else
-    struct timespec second;
-    second.tv_sec = 1;
-    second.tv_nsec = 0L;
-    nanosleep(&second, NULL);
-#endif
+    platform_paused(1000ULL);
 }
 
 int program_main(int count, char **arguments)
@@ -67,7 +58,8 @@ int program_main(int count, char **arguments)
                     .ci = EMBED_FALSE)) &&
         (count > 2))
     {
-        return atoi(arguments[2]);
+        // Explicit cast narrows the code of the exit, which the probe names below 256
+        return (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL);
     }
     if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "write",
                     .ci = EMBED_FALSE)) &&
@@ -97,7 +89,8 @@ int program_main(int count, char **arguments)
         // written blocks the probe here
         char piece[4096];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = piece, .bytes = sizeof(piece), .val = 'x');
-        unsigned long left = strtoul(arguments[2], NULL, 10);
+        unsigned long left =
+            (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = NULL, .base = 10);
         while (left != 0ul)
         {
             const size_t now = (left < sizeof(piece)) ? (size_t)left : sizeof(piece);
@@ -137,7 +130,7 @@ int program_main(int count, char **arguments)
                    .other = "read_address", .ci = EMBED_FALSE))
     {
         // the sixteenth byte of the address space, in the first page, which no process maps
-        volatile const int *const address = (volatile const int *)(uintptr_t)16u;
+        volatile const int *const address = (volatile const int *)(embed_word)16u;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_decimal_signed(output_line, *address);
@@ -182,7 +175,7 @@ int program_main(int count, char **arguments)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "abort",
                    .ci = EMBED_FALSE))
     {
-        abort();
+        platform_process_aborted();
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = question, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "hang",
                    .ci = EMBED_FALSE))
@@ -192,6 +185,14 @@ int program_main(int count, char **arguments)
             probe_pause_second();
         }
     }
-    fprintf(stderr, "interface_probe: no question \"%s\"\n", question);
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "interface_probe: no question \"");
+        mmgr_line_put(&engine_note.line, question);
+        mmgr_line_put(&engine_note.line, "\"");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     return PROBE_UNKNOWN;
 }

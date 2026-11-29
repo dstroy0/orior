@@ -7,8 +7,6 @@
 #include "../../../../../ui/gui/src/tabs.h"
 #include "../cli/cli_check.h"
 
-#include <math.h>
-
 // whether any pixel of `rect` is `color`
 static int colored(const GuiRaster *raster, GuiRect rect, GuiColor color)
 {

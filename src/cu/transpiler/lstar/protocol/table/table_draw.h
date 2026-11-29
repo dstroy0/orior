@@ -12,8 +12,6 @@
 #ifndef TABLE_DRAW_H
 #define TABLE_DRAW_H
 
-#include <stddef.h>
-
 // the state of the twister: its 624 words and the place of the next
 #define TABLE_DRAW_WORDS 624u
 

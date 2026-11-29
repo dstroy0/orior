@@ -5,6 +5,7 @@
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_test_internal.h"
 
@@ -20,20 +21,20 @@ void test_count(TestResults *results, int passed)
 
 static char *test_file_read(const char *path)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     if (file == NULL)
     {
         return NULL;
     }
-    const int sought = fseek(file, 0L, SEEK_END);
-    const long size = (sought == 0) ? ftell(file) : -1L;
+    const int sought = platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END);
+    const long size = (sought == 0) ? platform_file_tell(file) : -1L;
     // a size of zero or more from ftell converts to size_t exactly
     char *const text =
         (size >= 0L) ? (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0) : NULL;
-    const int rewound = (text != NULL) ? fseek(file, 0L, SEEK_SET) : -1;
+    const int rewound = (text != NULL) ? platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) : -1;
     // a size of zero or more from ftell converts to size_t exactly
-    const size_t read = (rewound == 0) ? fread(text, 1u, (size_t)size, file) : 0u;
-    fclose(file);
+    const size_t read = (rewound == 0) ? platform_file_read_items(text, 1u, (size_t)size, file) : 0u;
+    platform_file_close(file);
     // a size of zero or more from ftell converts to size_t exactly
     if ((text == NULL) || (read != (size_t)size))
     {
@@ -68,7 +69,7 @@ static const char *test_string_after(const char *from, const char *key, unsigned
 static int test_hex_nibble(char digit, unsigned int *value)
 {
     // Explicit cast reads the byte as its code point. The vectors write their hex in lower case
-    if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)digit))
+    if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)digit))
     {
         // a decimal digit less '0' lies in 0 to 9
         *value = (unsigned int)(digit - '0');
@@ -165,9 +166,11 @@ int test_vectors_load(const char *path, TestVectors *vectors)
                         .other = "\"input_len\": ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         TestCase *const one = &vectors->cases[index];
         char *after = NULL;
-        one->length = strtoull(
-            at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "\"input_len\": ", .cap = PLATFORM_TEXT_TO_TERMINATOR),
-            &after, 10);
+        one->length = (unsigned long long)EMBED_CALL(
+            cellul.to_ulong_in, TransfiguroCfg,
+            .src = at + EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                   .src = "\"input_len\": ", .cap = PLATFORM_TEXT_TO_TERMINATOR),
+            .end = (const char **)(&after), .base = 10);
         unsigned long long hash_digits = 0ull;
         unsigned long long keyed_digits = 0ull;
         unsigned long long derived_digits = 0ull;

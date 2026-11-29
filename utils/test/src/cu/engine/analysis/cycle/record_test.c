@@ -9,15 +9,13 @@
 // same oracle on the x86 host. A part that matches x86 here matches the device too. It also checks that a
 // positioned-out program with its registers reused writes the records the unreused one does, and that a zero divisor
 // and an inexact division error on the run.
-#include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
+#include "../../../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../../../../../includes/exact_types/integers/exact_integer.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "record_programs.h"
 
@@ -106,8 +104,15 @@ static int host_run(HostResults *results, const HostProgram *program, int reuse,
         platform_line_out_ended();
     }
     char what[160];
-    snprintf(what, sizeof(what), "%s%s runs its %u lanes on the host", program->name,
-             reuse ? " (registers reused)" : "", HOST_TEST_LANES);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, program->name);
+        mmgr_line_put(&buffer_line, reuse ? " (registers reused)" : "");
+        mmgr_line_put(&buffer_line, " runs its ");
+        mmgr_line_decimal(&buffer_line, HOST_TEST_LANES, 1u);
+        mmgr_line_put(&buffer_line, " lanes on the host");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     host_check(results, ran == (long)HOST_TEST_LANES, what);
     host_free(&loaded);
     *records = out;

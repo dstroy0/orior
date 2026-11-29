@@ -5,6 +5,7 @@
 // time, with its findings in their own capacity
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "gradle_internal.h"
 #include "maven_internal.h"
 #include "scons_internal.h"
@@ -28,7 +29,7 @@ unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
     for (embed_word at = 0u; at <= length; at += 1u)
     {
         // Explicit cast reads the byte as its code point
-        lower[at] = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)name[at]});
+        lower[at] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)name[at]});
     }
     if (EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = lower, .size = length,
                    .suffix = ".gradle") ||

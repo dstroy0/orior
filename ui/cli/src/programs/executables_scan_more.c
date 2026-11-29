@@ -5,6 +5,7 @@
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "executables_internal.h"
 
 int cli_go_package(const CliExecutablesTextOutCtx *args)
@@ -126,7 +127,7 @@ EMBED_INLINE int cli_same(const ExecutablesScanMoreCtx *args)
     for (unsigned long long at = 0ULL; at < args->length_value; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        const char character = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->text[at]}))
+        const char character = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->text[at]}))
                                    ? (char)(args->text[at] + ('a' - 'A'))
                                    : args->text[at];
         if (character != args->word_text[at])
@@ -205,8 +206,8 @@ int cli_keyword(const CliExecutablesLengthCtx *args)
         from = at + key_length;
         const char before = (at > 0ULL) ? args->call[at - 1ULL] : ' ';
         // Explicit cast reads the byte as its code point
-        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)before}) ||
-            (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)before})) || (before == '_') ||
+        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)before}) ||
+            (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)before})) || (before == '_') ||
             ((unsigned char)before >= 0x80u))
         {
             continue;
@@ -283,7 +284,8 @@ void cli_zig_exes(const CliExecutablesNamesCtx *args)
     {
         const char *call = calls[at].text;
         unsigned long long length = calls[at].length;
-        while ((length > 0ULL) && EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = call[0]))
+        while ((length > 0ULL) &&
+               EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = call[0]))
         {
             call += 1;
             length -= 1ULL;

@@ -5,6 +5,7 @@
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "sql.h"
 
 // a word at no place among a statement's words
@@ -460,7 +461,7 @@ EMBED_INLINE void cli_lower_into(const SqlDoesCtx *args)
     {
         const char character = args->statement[at];
         // Explicit cast reads the byte as its code point
-        mmgr_line_ch(&line, (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)character}));
+        mmgr_line_ch(&line, (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)character}));
     }
     mmgr_line_finish(&line);
 }

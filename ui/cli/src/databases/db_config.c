@@ -7,6 +7,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_internal.h"
+#include "embed_types.h"
 
 // The writing of one connection: where it goes, whether it goes a member to a line, and the indent of its braces. Also
 // whether the call wrote a member yet
@@ -114,7 +115,7 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
     for (unsigned long long at = 0ULL; (digits != NULL) && whole && (at < args->json->node[port].length); at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digits[at]});
+        whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digits[at]});
         value = (value * 10ULL) + (unsigned long long)(digits[at] - '0');
     }
     const unsigned int matters = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,

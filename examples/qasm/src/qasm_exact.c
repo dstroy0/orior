@@ -1,28 +1,32 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_exact.c: exact fractions, angles and fixed point
+#include "../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "qasm_internal.h"
 #include "qasm_pi.h"
 
 _Static_assert(QASM_PI_BITS >= QASM_GUARD_BITS,
                "qasm_pi.h stores pi for fewer guard bits than QASM_GUARD_BITS: run utils/maint/engine/emit_qasm_pi.py");
 
-void qasm_error(QasmParser *parser, const QasmToken *token, const char *format, ...)
+void qasm_error(QasmParser *parser, const QasmToken *token, const char *message)
 {
     if (parser->failed != 0)
     {
         return;
     }
     parser->failed = 1;
-    char message[QASM_REASON_CAPACITY];
-    va_list list;
-    va_start(list, format);
-    vsnprintf(message, sizeof(message), format, list);
-    va_end(list);
     if ((parser->reason != NULL) && (parser->reason_capacity != 0u))
     {
-        snprintf(parser->reason, parser->reason_capacity, "%s:%u:%u: %s", parser->path,
-                 (token != NULL) ? token->line : 0u, (token != NULL) ? token->column : 0u, message);
+        VerbaLinea buffer_line = mmgr_line_over(parser->reason, parser->reason_capacity);
+        mmgr_line_put(&buffer_line, parser->path);
+        mmgr_line_put(&buffer_line, ":");
+        mmgr_line_decimal(&buffer_line, (token != NULL) ? token->line : 0u, 1u);
+        mmgr_line_put(&buffer_line, ":");
+        mmgr_line_decimal(&buffer_line, (token != NULL) ? token->column : 0u, 1u);
+        mmgr_line_put(&buffer_line, ": ");
+        mmgr_line_put(&buffer_line, message);
+        (void)mmgr_line_finish(&buffer_line);
     }
     QASM_CHECK(0, token, parser->error);
 }
@@ -35,7 +39,7 @@ int qasm_exact_ok(QasmParser *parser, OriorExactStatus status)
     if (status != ORIOR_EXACT_OK)
     {
         qasm_error(parser, (parser->at < parser->token_count) ? &parser->tokens[parser->at] : NULL,
-                    "a value outgrew the exact integer's width");
+                   "a value outgrew the exact integer's width");
         return 0;
     }
     return 1;
@@ -44,8 +48,8 @@ int qasm_exact_ok(QasmParser *parser, OriorExactStatus status)
 void qasm_exact_set(OriorExactInteger *value, unsigned long long magnitude, int negative)
 {
     orior_exact_zero(value);
-    value->limb[0] = (uint32_t)(magnitude & 0xFFFFFFFFull);
-    value->limb[1] = (uint32_t)(magnitude >> 32u);
+    value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFull);
+    value->limb[1] = (embed_u32)(magnitude >> 32u);
     value->sign = (magnitude == 0ull) ? 0 : ((negative != 0) ? -1 : 1);
 }
 

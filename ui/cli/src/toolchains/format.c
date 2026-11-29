@@ -4,6 +4,7 @@
 #include "../plugins/plugins.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "format_internal.h"
 
 CliFormatWorkState g_cli_format;
@@ -38,9 +39,9 @@ EMBED_INLINE int cli_same_case_aside(const FormatCtx *args)
     for (unsigned long long at = 0ULL; at < args->one_length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        const char left = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)args->one[at]});
+        const char left = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)args->one[at]});
         // Explicit cast reads the byte as its code point
-        const char right = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)args->other[at]});
+        const char right = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)args->other[at]});
         if (left != right)
         {
             return 0;

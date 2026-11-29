@@ -8,7 +8,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // The folder `rest` names from the folder `ups` folders above the one that holds the source file `file`, into
 // `folder`, `bytes` of it, its separators `/`. Where `file` holds no separator, the folder climbs from where the

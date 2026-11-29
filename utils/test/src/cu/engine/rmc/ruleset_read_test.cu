@@ -15,8 +15,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "target_internal.h"
 
-#include <stdio.h>
-
 static unsigned int s_checks;
 static unsigned int s_failed;
 

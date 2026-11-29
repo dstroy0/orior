@@ -94,7 +94,7 @@ static unsigned int scheduler_behind_earlier(unsigned int writer, unsigned int r
             }
         }
     }
-    return UINT_MAX;
+    return 0xFFFFFFFFu;
 }
 
 // each instruction of a section that writes a register, followed to the first instruction that reads it. Where the
@@ -129,7 +129,7 @@ static void scheduler_follow(unsigned int count)
                 {
                     operation->readers_behind_later += 1ULL;
                 }
-                else if (scheduler_behind_earlier(at, next) != UINT_MAX)
+                else if (scheduler_behind_earlier(at, next) != 0xFFFFFFFFu)
                 {
                     const unsigned int after = scheduler_behind_earlier(at, next);
                     operation->readers_behind_earlier += 1ULL;

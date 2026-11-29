@@ -11,9 +11,6 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "../../runtime/device_pool/device_pool.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <stdlib.h>
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define PERIOD_STATUS_CHECK(call_, evacaddr_, error_)                                                                  \

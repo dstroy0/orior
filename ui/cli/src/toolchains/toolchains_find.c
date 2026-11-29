@@ -6,6 +6,7 @@
 #include "../machine/report.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "toolchains_internal.h"
 
 // how long a program may take to report its version before it is stopped, in milliseconds
@@ -279,8 +280,8 @@ EMBED_INLINE int cli_version_dotted(const ToolchainsFindCtx *args)
     {
         const char *const three = args->text + at;
         // Explicit cast reads the byte as its code point
-        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)three[0]}) && (three[1] == '.') &&
-            ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)three[2]}))
+        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)three[0]}) && (three[1] == '.') &&
+            ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)three[2]}))
         {
             return 1;
         }

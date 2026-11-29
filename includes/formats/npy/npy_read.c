@@ -4,6 +4,7 @@
 #include "../../../src/cu/engine/engine_note.h"
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "npy_internal.h"
 
@@ -207,7 +208,7 @@ static void npy_zip_list(const EngineIngestTools *tools, const char *path, const
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, (axis == 0u) ? "" : ", ");
-            mmgr_line_decimal(&engine_note.line, (uint64_t)layout.extent.sizes[axis], 1u);
+            mmgr_line_decimal(&engine_note.line, (embed_u64)layout.extent.sizes[axis], 1u);
             engine_note_written(&engine_note);
         }
         {

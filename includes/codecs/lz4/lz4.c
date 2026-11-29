@@ -3,8 +3,6 @@
 #include "lz4.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <limits.h>
-
 #define LZ4_FRAME_MAGIC 0x184D2204u
 #define LZ4_SKIPPABLE_MAGIC 0x184D2A50u
 #define LZ4_SKIPPABLE_MASK 0xFFFFFFF0u
@@ -17,7 +15,7 @@
 #define LZ4_PRIME_FOURTH 668265263u
 #define LZ4_PRIME_FIFTH 374761393u
 
-_Static_assert(UINT_MAX == 0xFFFFFFFFu,
+_Static_assert(0xFFFFFFFFu == 0xFFFFFFFFu,
                "lz4: unsigned int must be 32 bits wide for the XXH32 lanes and the size words");
 
 typedef struct

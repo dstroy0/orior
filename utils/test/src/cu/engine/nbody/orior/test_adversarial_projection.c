@@ -1,7 +1,8 @@
 
 // test_adversarial_projection.c: the joint projection and main
-#include "test_adversarial_internal.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "embed_types.h"
+#include "test_adversarial_internal.h"
 
 /**
  * @brief Case 13. A corpus and needle projected apart lose true occurrences; projected together
@@ -36,20 +37,20 @@
 static int adversarial_case_joint_projection(void)
 {
     const size_t buffer_positions = ADVERSARIAL_PROJECTED + ADVERSARIAL_PROJECTED_NEEDLE;
-    uint32_t *const corpus =
-        (uint32_t *)platform_cell_taken(ADVERSARIAL_PROJECTED * sizeof(uint32_t), platform_place_g_program_owner, 0);
-    uint8_t *const corpus_ranks =
-        (uint8_t *)platform_cell_taken(ADVERSARIAL_PROJECTED, platform_place_g_program_owner, 0);
+    embed_u32 *const corpus =
+        (embed_u32 *)platform_cell_taken(ADVERSARIAL_PROJECTED * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u8 *const corpus_ranks =
+        (embed_u8 *)platform_cell_taken(ADVERSARIAL_PROJECTED, platform_place_g_program_owner, 0);
     const AdversarialClassBuffers buffers = {
         .class_of_position =
-            (uint32_t *)platform_cell_taken(buffer_positions * sizeof(uint32_t), platform_place_g_program_owner, 0),
+            (embed_u32 *)platform_cell_taken(buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, 0),
         .members_in_class =
-            (uint32_t *)platform_cell_taken(buffer_positions * sizeof(uint32_t), platform_place_g_program_owner, 0),
+            (embed_u32 *)platform_cell_taken(buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, 0),
         .rarity_place_of_class =
-            (uint32_t *)platform_cell_taken(buffer_positions * sizeof(uint32_t), platform_place_g_program_owner, 0),
+            (embed_u32 *)platform_cell_taken(buffer_positions * sizeof(embed_u32), platform_place_g_program_owner, 0),
         .classes_length = buffer_positions};
-    uint32_t needle[ADVERSARIAL_PROJECTED_NEEDLE];
-    uint8_t needle_ranks[ADVERSARIAL_PROJECTED_NEEDLE];
+    embed_u32 needle[ADVERSARIAL_PROJECTED_NEEDLE];
+    embed_u8 needle_ranks[ADVERSARIAL_PROJECTED_NEEDLE];
     int failed = 0;
 
     if ((corpus == NULL) || (corpus_ranks == NULL) || (buffers.class_of_position == NULL) ||
@@ -71,9 +72,9 @@ static int adversarial_case_joint_projection(void)
 
     // PART ONE. The counterexample as reported: one rare symbol, ten of a middle one, a hundred of a
     // common one, and the needle common common middle rare occurring once, at 98.
-    const uint32_t symbol_rare = 0x000A0001u;
-    const uint32_t symbol_middle = 0x000B0002u;
-    const uint32_t symbol_common = 0x000C0003u;
+    const embed_u32 symbol_rare = 0x000A0001u;
+    const embed_u32 symbol_middle = 0x000B0002u;
+    const embed_u32 symbol_common = 0x000C0003u;
     const size_t reported_length = 1u + 10u + 100u;
     const size_t reported_needle_length = 4u;
 
@@ -172,14 +173,14 @@ static int adversarial_case_joint_projection(void)
 
     // PART TWO. A seeded sweep. Alphabets run from 2 to 399 symbols, which puts 512 positions both
     // under and over 256 classes.
-    uint64_t state = 0x9E3779B97F4A7C15ULL;
+    embed_u64 state = 0x9E3779B97F4A7C15ULL;
     size_t exact_regime = 0u;
     size_t clamped_regime = 0u;
     size_t apart_losses = 0u;
 
     for (size_t seed = 0u; seed < ADVERSARIAL_SEEDS; seed += 1u)
     {
-        const uint32_t alphabet = 2u + (adversarial_next(&state) % 398u);
+        const embed_u32 alphabet = 2u + (adversarial_next(&state) % 398u);
         const size_t needle_length = 1u + (adversarial_next(&state) % ADVERSARIAL_PROJECTED_NEEDLE);
 
         for (size_t at = 0u; at < ADVERSARIAL_PROJECTED; at += 1u)
@@ -336,7 +337,7 @@ static int adversarial_case_joint_projection(void)
     for (size_t at = 0u; at < singleton_length; at += 1u)
     {
         // Narrows a position below 300 into 32 bits, which represents it.
-        corpus[at] = 0x00200000u + (uint32_t)at;
+        corpus[at] = 0x00200000u + (embed_u32)at;
     }
     needle[0] = corpus[260];
     needle[1] = corpus[261];

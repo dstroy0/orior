@@ -938,3 +938,31 @@ unsigned long long platform_clock_ns(void)
 {
     return (unsigned long long)embed_clock_ns();
 }
+
+const void *platform_sorted_found(const void *key, const void *base, size_t count, size_t size,
+                                  int (*order)(const void *key, const void *element))
+{
+    // the elements from `low` to below `high` hold the key where any element does
+    size_t low = 0u;
+    size_t high = count;
+    while (low < high)
+    {
+        const size_t middle = low + ((high - low) / 2u);
+        // Explicit cast reads the base as its bytes, to step to the element at the middle
+        const void *const element = (const unsigned char *)base + (middle * size);
+        const int answer = order(key, element);
+        if (answer == 0)
+        {
+            return element;
+        }
+        if (answer < 0)
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle + 1u;
+        }
+    }
+    return NULL;
+}

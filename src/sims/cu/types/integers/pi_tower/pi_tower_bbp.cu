@@ -64,7 +64,8 @@ int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, PiTowerBb
          sim_status_check(results, !platform_device_copied(total, landed, sum_bytes), "engine: the total");
     const unsigned long long start = platform_clock_ns();
     double next_report = 1.0;
-    while ((ok != 0) && (g_pi_tower_stopped == 0) && (pi_tower_compare(pi_tower_unsigned(run->done), bbp->terms) < 0))
+    while ((ok != 0) && (EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &g_pi_tower_stopped) == 0u) &&
+           (pi_tower_compare(pi_tower_unsigned(run->done), bbp->terms) < 0))
     {
         const PiWide left = pi_tower_difference(bbp->terms, pi_tower_unsigned(run->done));
         const unsigned long long sweep =

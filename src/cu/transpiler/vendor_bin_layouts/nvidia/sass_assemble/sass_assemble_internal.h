@@ -8,9 +8,6 @@
 
 #include "../sass_assemble.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 // the guard predicate: three bits its number and the fourth the negation
 #define SASS_GUARD_FIRST 12u
 
@@ -70,11 +67,12 @@ typedef struct
 // the max forms that match one encoding, which the reader weighs
 #define SASS_HOLDERS 32u
 
-
-void sass_bits_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int bits, unsigned long long value);
+void sass_bits_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int bits,
+                     unsigned long long value);
 unsigned long long sass_register_value(const char *text);
 unsigned long long sass_constant_value(const char *text, unsigned long long *bank);
-int sass_operand_value(const SassInstructionParts *parts, unsigned int place, unsigned long long address, unsigned long long target, unsigned long long *value, unsigned long long *offset);
+int sass_operand_value(const SassInstructionParts *parts, unsigned int place, unsigned long long address,
+                       unsigned long long target, unsigned long long *value, unsigned long long *offset);
 int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unplaced);
 void sass_control_safe(const SassMachine *machine, const SassForm *form, unsigned long long *high);
 

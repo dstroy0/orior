@@ -12,10 +12,6 @@
 #include "../obsignatio/obsignatio.h"
 #include "tessera.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
@@ -172,7 +168,8 @@ char **run_channel_open(RunChannel *channel, const RunRequest *request, char *co
 
 void run_channel_close(RunChannel *channel);
 
-void run_wait(PlatformProgram *child, RunChannel *channel, TesseraClient *client, TesseraTicket *ticket, EngineError *error);
+void run_wait(PlatformProgram *child, RunChannel *channel, TesseraClient *client, TesseraTicket *ticket,
+              EngineError *error);
 
 int run_child(const RunRequest *request, char **arguments, int count, unsigned long long mask, const char *label);
 

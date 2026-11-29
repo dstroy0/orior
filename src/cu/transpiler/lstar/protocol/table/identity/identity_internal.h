@@ -31,8 +31,7 @@
 #include "target_internal.h"
 #include "word_web.h"
 
-#include <limits.h>
-#include <stddef.h>
+#include "embed_types.h"
 
 #include "../../../../../../../includes/parsers/who.h"
 #include "identity_settings.h"

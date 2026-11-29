@@ -22,6 +22,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "callback_cfg.h"
 #include "command_line_internal.h"
+#include "embed_types.h"
 
 static char s_line[1u << 16u];
 static char s_err_buf[1u << 14u];
@@ -379,7 +380,8 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
              cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-serve", .cap = CLI_POOL_BYTES}))
     {
         VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
-        const int host = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-host", .cap = CLI_POOL_BYTES});
+        const int host =
+            cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-host", .cap = CLI_POOL_BYTES});
         const int ran = host ? EMBED_CALL(cli_remote_host_table.run, CliRemoteCfg, .err_msg = &err_msg)
                              : EMBED_CALL(cli_remote_host_table.serve, CliRemoteCfg, .err_msg = &err_msg);
         if (!ran)
@@ -666,7 +668,7 @@ int cli_file_word(const CliCommandLineOutCtx *args)
             while ((at < path) && digits)
             {
                 // Explicit cast reads the byte as its code point
-                digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->word_text[at]});
+                digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->word_text[at]});
                 at += 1u;
             }
         }

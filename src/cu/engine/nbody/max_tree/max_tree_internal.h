@@ -7,9 +7,6 @@
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
 #include "max_tree.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #if defined(__cplusplus)
 static_assert(ORIOR_EXACT_LIMBS >= ENGINE_RESIDUAL_LIMBS,
               "the exact type must be at least as wide as the residual it is queried about");

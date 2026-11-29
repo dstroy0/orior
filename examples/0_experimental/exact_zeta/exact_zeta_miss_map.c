@@ -57,18 +57,16 @@
  *       against. The floating point of the host follows that of CPython. That covers its complex division, its float
  *       repr, its compensated sum, its hypot and its round to even.
  */
-#include "zeta_machine.h"
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
+#include "zeta_machine.h"
 #include "zeta_shuffle.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
-#include <stdarg.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #ifdef _WIN32
 #include <direct.h>
@@ -157,8 +155,8 @@ static Complex c_mul(Complex left, Complex right)
  */
 static Complex c_div(Complex left, Complex right)
 {
-    const double abs_re = fabs(right.re);
-    const double abs_im = fabs(right.im);
+    const double abs_re = arith_abs(right.re);
+    const double abs_im = arith_abs(right.im);
     if (abs_re >= abs_im)
     {
         if (abs_re == 0.0)
@@ -201,13 +199,13 @@ static Complex c_real_less(double real, Complex value)
 /** @brief The size of a complex, as abs of a complex in CPython takes it, by hypot of the C library. */
 static double c_abs(Complex value)
 {
-    return hypot(value.re, value.im);
+    return arith_hypot(value.re, value.im);
 }
 
 /** @brief The phase of a complex, by atan2. */
 static double c_angle(Complex value)
 {
-    return atan2(value.im, value.re);
+    return arith_atan2(value.im, value.re);
 }
 
 /** @brief Whether a complex is 0, as a comparison with 0j of Python tests it. */
@@ -237,7 +235,7 @@ static double radians(double value)
  */
 static double py_mod(double dividend, double divisor)
 {
-    double remainder = fmod(dividend, divisor);
+    double remainder = arith_remainder(dividend, divisor);
     if (remainder != 0.0)
     {
         if ((divisor < 0.0) != (remainder < 0.0))
@@ -247,7 +245,7 @@ static double py_mod(double dividend, double divisor)
     }
     else
     {
-        remainder = copysign(0.0, divisor);
+        remainder = arith_copysign(0.0, divisor);
     }
     return remainder;
 }
@@ -261,7 +259,7 @@ static double py_mod(double dividend, double divisor)
  */
 static double py_floordiv(double dividend, double divisor)
 {
-    const double remainder = fmod(dividend, divisor);
+    const double remainder = arith_remainder(dividend, divisor);
     double quotient = (dividend - remainder) / divisor;
     if ((remainder != 0.0) && ((divisor < 0.0) != (remainder < 0.0)))
     {
@@ -269,9 +267,9 @@ static double py_floordiv(double dividend, double divisor)
     }
     if (quotient == 0.0)
     {
-        return copysign(0.0, dividend / divisor);
+        return arith_copysign(0.0, dividend / divisor);
     }
-    double whole = floor(quotient);
+    double whole = arith_floor(quotient);
     if ((quotient - whole) > 0.5)
     {
         whole += 1.0;
@@ -285,10 +283,10 @@ static double py_floordiv(double dividend, double divisor)
  * @param[in] value The value.
  * @return          The whole number.
  */
-static int64_t py_round(double value)
+static embed_i64 py_round(double value)
 {
     // The values that the run rounds are counts and places, far below 2^63.
-    return (int64_t)nearbyint(value);
+    return (embed_i64)nearbyint(value);
 }
 
 /**
@@ -301,51 +299,102 @@ static int64_t py_round(double value)
  */
 static void py_repr(double value, int dot_zero, char *text, size_t capacity)
 {
-    if (isnan(value))
+    if (arith_is_nan(value))
     {
-        snprintf(text, capacity, "nan");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+            mmgr_line_put(&buffer_line, "nan");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
-    if (isinf(value))
+    if (arith_is_infinite(value))
     {
-        snprintf(text, capacity, (value < 0.0) ? "-inf" : "inf");
+        VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+        mmgr_line_put(&buffer_line, (value < 0.0) ? "-inf" : "inf");
+        (void)mmgr_line_finish(&buffer_line);
         return;
     }
     if (value == 0.0)
     {
-        snprintf(text, capacity, "%s%s", signbit(value) ? "-0" : "0", dot_zero ? ".0" : "");
+        // the sign bit of the zero, the top bit of its 64 bits
+        embed_u64 bits = 0ULL;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &value, .bytes = sizeof(bits));
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+            mmgr_line_put(&buffer_line, ((bits >> 63u) != 0ULL) ? "-0" : "0");
+            mmgr_line_put(&buffer_line, dot_zero ? ".0" : "");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
     char digits[64];
     int precision = 1;
     for (; precision <= 17; precision += 1)
     {
-        snprintf(digits, sizeof(digits), "%.*e", precision - 1, value);
-        if (strtod(digits, NULL) == value)
+        VerbaLinea digits_line = mmgr_line_over(digits, sizeof(digits));
+        // Explicit cast takes the count of decimals, from 0 to 16, as unsigned
+        mmgr_line_exponent(&digits_line, value, (unsigned int)(precision - 1), 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&digits_line);
+        if (EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = NULL) == value)
         {
             break;
         }
     }
     const char *const mark =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = digits, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = 'e');
-    const int exponent = (mark != NULL) ? atoi(mark + 1) : 0;
+    const int exponent =
+        (mark != NULL) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = mark + 1, .end = NULL) : 0;
     if ((exponent < -4) || (exponent >= 16))
     {
-        snprintf(text, capacity, "%s", digits);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+            mmgr_line_put(&buffer_line, digits);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
-    const int decimals = ((precision - 1 - exponent) > 0) ? (precision - 1 - exponent) : 0;
-    snprintf(digits, sizeof(digits), "%.*f", decimals, value);
-    if ((EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = digits, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.') ==
-         NULL) &&
-        dot_zero)
+    // The plain form has the same significant digits as the exponent form, at a point that the exponent moves. The
+    // digits are the one before the point of the exponent form and the precision less one after it.
+    const int negative = digits[0] == '-';
+    char significant[24];
+    significant[0] = digits[negative];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = significant + 1, .src = digits + negative + 2,
+               // Explicit cast takes the count of the digits after the point, from 0 to 16, as unsigned
+               .bytes = (precision > 1) ? (size_t)(precision - 1) : 0u);
+    VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+    mmgr_line_put(&buffer_line, negative ? "-" : "");
+    if (exponent < 0)
     {
-        snprintf(text, capacity, "%.60s.0", digits);
+        // a value below 1: a zero, the point, the zeros that the exponent names, and the digits
+        mmgr_line_put(&buffer_line, "0.");
+        for (int zero = 0; zero < (-exponent - 1); zero += 1)
+        {
+            mmgr_line_ch(&buffer_line, '0');
+        }
+        // Explicit cast takes the count of the digits, from 1 to 17, as unsigned
+        (void)mmgr_line_put_n(&buffer_line, significant, (size_t)precision);
     }
     else
     {
-        snprintf(text, capacity, "%s", digits);
+        // a value of 1 or more: the digits of the whole part, zeros where the digits run out, then the rest after a
+        // point
+        for (int at = 0; at <= exponent; at += 1)
+        {
+            mmgr_line_ch(&buffer_line, (at < precision) ? significant[at] : '0');
+        }
+        if (exponent < (precision - 1))
+        {
+            mmgr_line_ch(&buffer_line, '.');
+            // Explicit cast takes the count of the digits after the point, from 1 to 16, as unsigned
+            (void)mmgr_line_put_n(&buffer_line, significant + exponent + 1, (size_t)(precision - 1 - exponent));
+        }
+        else if (dot_zero)
+        {
+            mmgr_line_put(&buffer_line, ".0");
+        }
     }
+    (void)mmgr_line_finish(&buffer_line);
 }
 
 /**
@@ -360,14 +409,27 @@ static void complex_repr(Complex value, char *text, size_t capacity)
     char re[64];
     char im[64];
     py_repr(value.im, 0, im, sizeof(im));
-    if ((value.re == 0.0) && !signbit(value.re))
+    if ((value.re == 0.0) && !arith_sign_bit(value.re))
     {
-        snprintf(text, capacity, "%sj", im);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+            mmgr_line_put(&buffer_line, im);
+            mmgr_line_put(&buffer_line, "j");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return;
     }
     py_repr(value.re, 0, re, sizeof(re));
-    const int plus = !signbit(value.im) && !isnan(value.im);
-    snprintf(text, capacity, "(%s%s%sj)", re, plus ? "+" : "", im);
+    const int plus = !arith_sign_bit(value.im) && !arith_is_nan(value.im);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+        mmgr_line_put(&buffer_line, "(");
+        mmgr_line_put(&buffer_line, re);
+        mmgr_line_put(&buffer_line, plus ? "+" : "");
+        mmgr_line_put(&buffer_line, im);
+        mmgr_line_put(&buffer_line, "j)");
+        (void)mmgr_line_finish(&buffer_line);
+    }
 }
 
 /** @brief A double and the error that its sum drops, as CPython holds them. */
@@ -403,14 +465,14 @@ static DoubleLength length_fast_sum(double left, double right)
  */
 static double py_hypot(double first, double second)
 {
-    double values[2] = {fabs(first), fabs(second)};
-    if (isinf(values[0]) || isinf(values[1]))
+    double values[2] = {arith_abs(first), arith_abs(second)};
+    if (arith_is_infinite(values[0]) || arith_is_infinite(values[1]))
     {
-        return INFINITY;
+        return arith_infinity();
     }
-    if (isnan(values[0]) || isnan(values[1]))
+    if (arith_is_nan(values[0]) || arith_is_nan(values[1]))
     {
-        return NAN;
+        return arith_nan();
     }
     const double most = (values[0] > values[1]) ? values[0] : values[1];
     if (most == 0.0)
@@ -418,14 +480,14 @@ static double py_hypot(double first, double second)
         return most;
     }
     int max_e = 0;
-    (void)frexp(most, &max_e);
+    (void)arith_frexp(most, &max_e);
     if (max_e < -1023)
     {
         values[0] /= 2.2250738585072014e-308;
         values[1] /= 2.2250738585072014e-308;
         return 2.2250738585072014e-308 * py_hypot(values[0], values[1]);
     }
-    const double scale = ldexp(1.0, -max_e);
+    const double scale = arith_ldexp(1.0, -max_e);
     double csum = 1.0;
     double frac1 = 0.0;
     double frac2 = 0.0;
@@ -438,7 +500,7 @@ static double py_hypot(double first, double second)
         frac1 += square.low;
         frac2 += sum.low;
     }
-    double root = sqrt((csum - 1.0) + (frac1 + frac2));
+    double root = arith_root((csum - 1.0) + (frac1 + frac2));
     const DoubleLength square = length_mul(-root, root);
     const DoubleLength sum = length_fast_sum(csum, square.high);
     csum = sum.high;
@@ -465,7 +527,7 @@ typedef struct
 static void sum_add(Sum *sum, double value)
 {
     const double total = sum->high + value;
-    if (fabs(sum->high) >= fabs(value))
+    if (arith_abs(sum->high) >= arith_abs(value))
     {
         sum->low += (sum->high - total) + value;
     }
@@ -479,7 +541,7 @@ static void sum_add(Sum *sum, double value)
 /** @brief The double of a compensated sum. */
 static double sum_value(const Sum *sum)
 {
-    if ((sum->low != 0.0) && isfinite(sum->low))
+    if ((sum->low != 0.0) && arith_finite(sum->low))
     {
         return sum->high + sum->low;
     }
@@ -528,7 +590,19 @@ static void doubles_sort(Doubles *list)
 {
     if (list->count > 1u)
     {
-        qsort(list->values, list->count, sizeof(double), double_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(list->count) * (sizeof(double)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = list->values, .bytes = sizeof(double),
+                             .scratch = sort_scratch, .count = list->count, .order = double_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
     }
 }
 
@@ -546,7 +620,19 @@ static double *sorted_copy(const double *values, size_t count)
     if (count > 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = values, .bytes = count * sizeof(double));
-        qsort(copy, count, sizeof(double), double_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (sizeof(double)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = copy, .bytes = sizeof(double), .scratch = sort_scratch,
+                             .count = count, .order = double_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
     }
     return copy;
 }
@@ -630,8 +716,8 @@ static void places_push(Places *list, size_t value)
 /** @brief A listed point: its sign, S, Z, w, and, with the twist, F'/F. */
 typedef struct
 {
-    int64_t sign;      /**< The certified sign. */
-    int64_t s;         /**< S. */
+    embed_i64 sign;    /**< The certified sign. */
+    embed_i64 s;       /**< S. */
     double z;          /**< Z. */
     Complex w;         /**< w. */
     Complex ratio;     /**< F'/F, with the listing word 2. */
@@ -643,7 +729,7 @@ typedef struct
 {
     MapPoint *points; /**< The points [OWNS]. */
     size_t count;     /**< How many. */
-    int64_t shift;    /**< The shift of the twist. */
+    embed_i64 shift;  /**< The shift of the twist. */
 } Listing;
 
 /**
@@ -655,18 +741,18 @@ typedef struct
 static double hex_double(const char *text)
 {
     const int negative = text[0] == '-';
-    uint64_t high = 0u;
-    uint64_t low = 0u;
+    embed_u64 high = 0u;
+    embed_u64 low = 0u;
     // each hex digit is a step of the 128-bit value. The loop ends at the first byte that is not a hex digit. Explicit
     // cast reads the byte as its code point
     for (const char *at = text + (negative ? 1 : 0);
-         EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (uint8_t)*at); at += 1)
+         EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (embed_u8)*at); at += 1)
     {
         // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-        const uint8_t letter = (uint8_t)*at;
-        const uint64_t digit = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = letter)
-                                   ? (uint64_t)(letter - '0')
-                                   : 10u + (uint64_t)(EMBED_CALL(ascii.lower, AsciiCfg, .byte = letter) - 'a');
+        const embed_u8 letter = (embed_u8)*at;
+        const embed_u64 digit = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = letter)
+                                    ? (embed_u64)(letter - '0')
+                                    : 10u + (embed_u64)(EMBED_CALL(ascii.lower, AsciiCfg, .byte = letter) - 'a');
         high = (high << 4u) | (low >> 60u);
         low = (low << 4u) | digit;
     }
@@ -684,10 +770,10 @@ static double hex_double(const char *text)
             bits -= 1u;
         }
         // The top 64 bits of the value, and one sticky bit for the bits below them. The value then rounds once.
-        const uint64_t top = (bits == 64u) ? high : ((high << (64u - bits)) | (low >> bits));
-        const uint64_t rest = (bits == 64u) ? low : (low & ((1ull << bits) - 1u));
+        const embed_u64 top = (bits == 64u) ? high : ((high << (64u - bits)) | (low >> bits));
+        const embed_u64 rest = (bits == 64u) ? low : (low & ((1ull << bits) - 1u));
         // The count of bits is at most 64.
-        value = ldexp((double)(top | ((rest != 0u) ? 1u : 0u)), (int)bits);
+        value = arith_ldexp((double)(top | ((rest != 0u) ? 1u : 0u)), (int)bits);
     }
     return negative ? -value : value;
 }
@@ -731,7 +817,7 @@ static size_t words_of(char *line, char *words[16])
  */
 static void read_listing(const char *path, int listing, Listing *out)
 {
-    FILE *const handle = fopen(path, "r");
+    PlatformFile *const handle = platform_file_open(path, "r");
     if (handle == NULL)
     {
         zeta_stop("the listing of the cell is gone");
@@ -742,7 +828,7 @@ static void read_listing(const char *path, int listing, Listing *out)
     out->count = 0u;
     out->shift = 0;
     static char line[1 << 16];
-    while (fgets(line, sizeof(line), handle) != NULL)
+    while (platform_file_text_read(line, sizeof(line), handle) != NULL)
     {
         const int twist = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                      .other = "twist", .ci = EMBED_FALSE);
@@ -755,7 +841,8 @@ static void read_listing(const char *path, int listing, Listing *out)
         const size_t found = words_of(line, words);
         if (twist)
         {
-            out->shift = (found > 1u) ? atoll(words[1]) : 0;
+            out->shift =
+                (found > 1u) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = words[1], .end = NULL) : 0;
             continue;
         }
         if (found < 6u)
@@ -772,25 +859,27 @@ static void read_listing(const char *path, int listing, Listing *out)
         MapPoint *const point = &out->points[out->count];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = point, .bytes = sizeof(*point), .val = 0);
         // The sign and S are small whole numbers, exact as doubles.
-        point->sign = (int64_t)hex_double(words[1]);
-        point->s = (int64_t)hex_double(words[2]);
+        point->sign = (embed_i64)hex_double(words[1]);
+        point->s = (embed_i64)hex_double(words[2]);
         point->z = hex_double(words[3]) / UNIT;
         point->w = cx(hex_double(words[4]) / UNIT, hex_double(words[5]) / UNIT);
         if ((listing == 2) && (found > 7u))
         {
             // The shift is a small count of bits.
-            const double power = ldexp(1.0, (int)out->shift);
+            const double power = arith_ldexp(1.0, (int)out->shift);
             const Complex turned = c_scale(cx(hex_double(words[6]) / UNIT, hex_double(words[7]) / UNIT), power);
             point->ratio = (c_abs(point->w) != 0.0) ? c_div(turned, point->w) : cx(0.0, 0.0);
             point->s = 0;
         }
         if ((listing == 3) && (found > 6u))
         {
-            snprintf(point->low_text, sizeof(point->low_text), "%s", words[6]);
+            VerbaLinea buffer_line = mmgr_line_over(point->low_text, sizeof(point->low_text));
+            mmgr_line_put(&buffer_line, words[6]);
+            (void)mmgr_line_finish(&buffer_line);
         }
         out->count += 1u;
     }
-    fclose(handle);
+    platform_file_close(handle);
 }
 
 /**
@@ -804,8 +893,8 @@ static void read_listing(const char *path, int listing, Listing *out)
  * @param[out] out       The points [BORROWS].
  * @return               The failed host checks.
  */
-static int64_t run_listed(const char *binary, const TuringConstants *constants, int64_t nu, int64_t bits, int listing,
-                          Listing *out)
+static embed_i64 run_listed(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 bits,
+                            int listing, Listing *out)
 {
     platform_line_flushed();
     TuringCell *const cell =
@@ -813,24 +902,24 @@ static int64_t run_listed(const char *binary, const TuringConstants *constants, 
     OriorExactInteger bound;
     turing_run_cell(binary, constants, nu, bits, TURING_TRANSFORM, 0, listing, cell, &bound);
     read_listing(cell->path, listing, out);
-    (void)remove(cell->path);
-    const int64_t failed = cell->failed;
+    (void)platform_file_removed(cell->path);
+    const embed_i64 failed = cell->failed;
     platform_cell_released(cell, platform_place_g_program_owner);
     return failed;
 }
 
 /** @brief The bits of the fine lattice for a cell at a rate, ceil(log2(8 rate z)). */
-static int64_t fine_bits(double rate, double rise)
+static embed_i64 fine_bits(double rate, double rise)
 {
     // The bits of a lattice are a small count.
-    return (int64_t)ceil(log2((8.0 * rate) * rise));
+    return (embed_i64)arith_ceil(arith_log2((8.0 * rate) * rise));
 }
 
 /** @brief The step of the coarse lattice for a cell at a rate, max(2, round(2^fine / (rate z))). */
-static int64_t coarse_step(int64_t bits, double rate, double rise)
+static embed_i64 coarse_step(embed_i64 bits, double rate, double rise)
 {
     // The bits of a lattice are a small count.
-    const int64_t step = py_round(ldexp(1.0, (int)bits) / (rate * rise));
+    const embed_i64 step = py_round(arith_ldexp(1.0, (int)bits) / (rate * rise));
     return (step > 2) ? step : 2;
 }
 
@@ -841,14 +930,14 @@ static int64_t coarse_step(int64_t bits, double rate, double rise)
  * @param[in] count The fine points.
  * @return          The values [OWNS].
  */
-static double *squares_of(int64_t nu, size_t count)
+static double *squares_of(embed_i64 nu, size_t count)
 {
     double *const values =
         (double *)map_memory(platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
     for (size_t lane = 0u; lane < count; lane += 1u)
     {
         // The numerator stays below 2^53, and the quotient rounds once.
-        const double part = (double)((int64_t)lane * ((2 * nu) + 1)) / (double)count;
+        const double part = (double)((embed_i64)lane * ((2 * nu) + 1)) / (double)count;
         values[lane] = (double)(nu * nu) + part;
     }
     return values;
@@ -940,8 +1029,8 @@ typedef struct
 /** @brief A gap between two fine zeros in a step, by its size, for a stable sort. */
 typedef struct
 {
-    int64_t size; /**< The gap. */
-    size_t at;    /**< Its place. */
+    embed_i64 size; /**< The gap. */
+    size_t at;      /**< Its place. */
 } Gap;
 
 /** @brief The order of two gaps: by size, then by place, as the stable sort of Python keeps them. */
@@ -1002,9 +1091,9 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
             }
             at += 1u;
         }
-        const int64_t seen = coarse[start].sign != coarse[finish].sign;
+        const embed_i64 seen = coarse[start].sign != coarse[finish].sign;
         // The count of zeros in a step is small.
-        const int64_t extra = (int64_t)inside_count - seen;
+        const embed_i64 extra = (embed_i64)inside_count - seen;
         if (extra < 2)
         {
             continue;
@@ -1012,12 +1101,24 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
         for (size_t gap = 0u; (gap + 1u) < inside_count; gap += 1u)
         {
             // The lanes are below 2^63.
-            gaps[gap].size = (int64_t)inside[gap + 1u].before - (int64_t)inside[gap].before;
+            gaps[gap].size = (embed_i64)inside[gap + 1u].before - (embed_i64)inside[gap].before;
             gaps[gap].at = gap;
         }
-        qsort(gaps, inside_count - 1u, sizeof(Gap), gap_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(inside_count - 1u) * (sizeof(Gap)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = gaps, .bytes = sizeof(Gap), .scratch = sort_scratch,
+                             .count = inside_count - 1u, .order = gap_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = inside_count + 1u, .val = 0);
-        int64_t taken_count = 0;
+        embed_i64 taken_count = 0;
         for (size_t gap = 0u; gap < (inside_count - 1u); gap += 1u)
         {
             const size_t first = gaps[gap].at;
@@ -1109,7 +1210,7 @@ static size_t dip_of(const MapPoint *fine, const Miss *miss)
     size_t dip = miss->first.after;
     for (size_t lane = miss->first.after; lane <= miss->second.before; lane += 1u)
     {
-        if (fabs(fine[lane].z) > fabs(fine[dip].z))
+        if (arith_abs(fine[lane].z) > arith_abs(fine[dip].z))
         {
             dip = lane;
         }
@@ -1128,8 +1229,8 @@ static double direction_degrees(Complex value)
 /** @brief A miss placed from the center at its coarse point. */
 typedef struct
 {
-    int64_t nu;            /**< The cell. */
-    int64_t dip_s;         /**< S at the dip. */
+    embed_i64 nu;          /**< The cell. */
+    embed_i64 dip_s;       /**< S at the dip. */
     double step_place;     /**< The place u of the dip in the step. */
     double angle;          /**< Its direction from the heading. */
     double radii;          /**< Its distance in radii. */
@@ -1187,7 +1288,7 @@ static double placed_field(const Placed *placed, PlacedField field)
     case FIELD_SPIN:
         return placed->spin;
     case FIELD_SPIN_SIZE:
-        return fabs(placed->spin);
+        return arith_abs(placed->spin);
     case FIELD_DIP_RADIUS:
         return placed->dip_radius;
     default:
@@ -1325,12 +1426,12 @@ static Complex in_frame(const Frame *frame, Complex value)
 static Complex track_of(const Frame *frame, double step_place)
 {
     const double rate = frame->rate;
-    if (fabs(rate) > 1e-12)
+    if (arith_abs(rate) > 1e-12)
     {
-        const double arc = (rate / 2.0) / sin(rate / 2.0);
-        Complex track = c_mul(frame->heading, cx(cos(rate / 2.0), sin(rate / 2.0)));
+        const double arc = (rate / 2.0) / arith_sin(rate / 2.0);
+        Complex track = c_mul(frame->heading, cx(arith_cos(rate / 2.0), arith_sin(rate / 2.0)));
         track = c_scale(track, arc);
-        track = c_mul(track, cx(cos(rate * step_place) - 1.0, sin(rate * step_place)));
+        track = c_mul(track, cx(arith_cos(rate * step_place) - 1.0, arith_sin(rate * step_place)));
         return c_div(track, cx(0.0, rate));
     }
     return c_scale(frame->heading, step_place);
@@ -1350,7 +1451,7 @@ static Complex track_of(const Frame *frame, double step_place)
  * @note It also gives the radius, the spin and the speed. Last, it gives the curve of fine points across the step in
  *       the frame of the center. The height of that curve is the change in Z toward zero.
  */
-static void place(int64_t nu, const MapPoint *coarse, const MapPoint *fine, const Miss *miss, size_t lift,
+static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, const Miss *miss, size_t lift,
                   Placed *placed)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = placed, .bytes = sizeof(*placed), .val = 0);
@@ -1358,10 +1459,10 @@ static void place(int64_t nu, const MapPoint *coarse, const MapPoint *fine, cons
     const size_t finish = miss->finish;
     Frame frame;
     frame_at(coarse, start, &frame);
-    const int64_t toward = (coarse[start].sign > 0) ? -1 : 1;
+    const embed_i64 toward = (coarse[start].sign > 0) ? -1 : 1;
     const size_t dip = dip_of(fine, miss);
     // The lanes are below 2^53, exact as doubles.
-    const double step_place = (double)((int64_t)dip - (int64_t)(start * lift)) / (double)lift;
+    const double step_place = (double)((embed_i64)dip - (embed_i64)(start * lift)) / (double)lift;
     const Complex track = track_of(&frame, step_place);
     const Complex offset = c_sub(fine[dip].w, frame.center);
     const Complex from_center = in_frame(&frame, offset);
@@ -1423,7 +1524,7 @@ static void place(int64_t nu, const MapPoint *coarse, const MapPoint *fine, cons
  * @note It gives the dip from the steady arc that the last two coarse points turn along. The dip splits into the parts
  *       along the track and across it, in steps of the last coarse chord.
  */
-static void place_on(int64_t nu, const Places *places, const MapPoint *fine, const Miss *miss, Placed *placed)
+static void place_on(embed_i64 nu, const Places *places, const MapPoint *fine, const Miss *miss, Placed *placed)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = placed, .bytes = sizeof(*placed), .val = 0);
     const size_t start = miss->start;
@@ -1436,11 +1537,12 @@ static void place_on(int64_t nu, const Places *places, const MapPoint *fine, con
     Frame frame;
     frame_at(window, start - first, &frame);
     // The places are below 2^53.
-    const int64_t step_size = (start > 0u) ? ((int64_t)places->values[start] - (int64_t)places->values[start - 1u])
-                                           : ((int64_t)places->values[start + 1u] - (int64_t)places->values[start]);
+    const embed_i64 step_size = (start > 0u)
+                                    ? ((embed_i64)places->values[start] - (embed_i64)places->values[start - 1u])
+                                    : ((embed_i64)places->values[start + 1u] - (embed_i64)places->values[start]);
     const size_t dip = dip_of(fine, miss);
     const double step_place =
-        (step_size != 0) ? ((double)((int64_t)dip - (int64_t)places->values[start]) / (double)step_size) : 0.0;
+        (step_size != 0) ? ((double)((embed_i64)dip - (embed_i64)places->values[start]) / (double)step_size) : 0.0;
     const Complex track = track_of(&frame, step_place);
     const Complex offset = c_sub(fine[dip].w, frame.center);
     const Complex from_center = in_frame(&frame, offset);
@@ -1451,8 +1553,8 @@ static void place_on(int64_t nu, const Places *places, const MapPoint *fine, con
     placed->residual_angle = direction_degrees(residual);
     placed->residual_steps = steps;
     placed->radius = frame.radius;
-    placed->along = steps * cos(angle);
-    placed->cross = steps * sin(angle);
+    placed->along = steps * arith_cos(angle);
+    placed->cross = steps * arith_sin(angle);
     placed->d_steps = (frame.heading_size > 0.0) ? (c_abs(from_center) / frame.heading_size) : 0.0;
 }
 
@@ -1467,7 +1569,13 @@ static void join_path(char path[PATH_BYTES], const char *folder, const char *nam
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folder, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     const int ends = (length > 0u) && ((folder[length - 1u] == '/') || (folder[length - 1u] == '\\'));
-    snprintf(path, PATH_BYTES, "%s%s%s", folder, ends ? "" : PATH_JOIN, name);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, PATH_BYTES);
+        mmgr_line_put(&buffer_line, folder);
+        mmgr_line_put(&buffer_line, ends ? "" : PATH_JOIN);
+        mmgr_line_put(&buffer_line, name);
+        (void)mmgr_line_finish(&buffer_line);
+    }
 }
 
 /**
@@ -1478,14 +1586,15 @@ static void join_path(char path[PATH_BYTES], const char *folder, const char *nam
  */
 static void write_misses(const Placements *misses, const char *path)
 {
-    FILE *const handle = fopen(path, "w");
+    PlatformFile *const handle = platform_file_open(path, "w");
     if (handle == NULL)
     {
         zeta_stop("cannot write the table of misses");
     }
-    fputs("nu\tdip_s\tu\tangle\tradii\tunits\tresidual_angle\tresidual_radii\tresidual_steps\tradius\tspin\tseen_turn\t"
-          "true_turn\tspeed\tdip_radius\n",
-          handle);
+    platform_file_text_put(
+        "nu\tdip_s\tu\tangle\tradii\tunits\tresidual_angle\tresidual_radii\tresidual_steps\tradius\tspin\tseen_turn\t"
+        "true_turn\tspeed\tdip_radius\n",
+        handle);
     for (size_t at = 0u; at < misses->count; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
@@ -1493,16 +1602,23 @@ static void write_misses(const Placements *misses, const char *path)
                                    miss->residual_angle, miss->residual_radii, miss->residual_steps, miss->radius,
                                    miss->spin,           miss->seen_turn,      miss->true_turn,      miss->speed,
                                    miss->dip_radius};
-        fprintf(handle, "%lld\t%lld", (long long)miss->nu, (long long)miss->dip_s);
+        {
+            mmgr_line_decimal_signed(platform_file_line(handle), (long long)miss->nu);
+            mmgr_line_put(platform_file_line(handle), "\t");
+            mmgr_line_decimal_signed(platform_file_line(handle), (long long)miss->dip_s);
+        }
         for (int field = 0; field < 13; field += 1)
         {
             char text[64];
             py_repr(fields[field], 1, text, sizeof(text));
-            fprintf(handle, "\t%s", text);
+            {
+                mmgr_line_put(platform_file_line(handle), "\t");
+                mmgr_line_put(platform_file_line(handle), text);
+            }
         }
-        fputs("\n", handle);
+        platform_file_text_put("\n", handle);
     }
-    fclose(handle);
+    platform_file_close(handle);
 }
 
 /**
@@ -1568,11 +1684,11 @@ static void summary(const Placements *misses, const Doubles *radii)
     const PlacedField fields[2] = {FIELD_ANGLE, FIELD_RESIDUAL_ANGLE};
     for (int which = 0; which < 2; which += 1)
     {
-        int64_t sectors[8] = {0};
+        embed_i64 sectors[8] = {0};
         for (size_t at = 0u; at < misses->count; at += 1u)
         {
             // The sector of a direction from 0 to 360 is a whole number from 0 to 8.
-            const int64_t sector = (int64_t)py_floordiv(placed_field(&misses->values[at], fields[which]), 45.0);
+            const embed_i64 sector = (embed_i64)py_floordiv(placed_field(&misses->values[at], fields[which]), 45.0);
             sectors[((sector % 8) + 8) % 8] += 1;
         }
         {
@@ -1618,47 +1734,45 @@ static void summary(const Placements *misses, const Doubles *radii)
 
 /* ---------------------------------------------------------------- the figures */
 
-/** @brief A growable text of the figure, one line after another. */
-typedef struct
-{
-    char *text;      /**< The text [OWNS]. */
-    size_t length;   /**< Its length. */
-    size_t capacity; /**< The size of the buffer. */
-} Figure;
+/** @brief The bytes that a figure grows to at most. */
+#define FIGURE_MAX (1ULL << 28u)
+
+/** @brief The bytes that the points of one polyline grow to at most. */
+#define POINTS_MAX (1ULL << 24u)
+
+/** @brief A text of the figure, one line after another, each with a line feed at its end. */
+typedef PlatformText Figure;
+
+/** @brief A text of the points of a polyline, joined by spaces. */
+typedef PlatformText Points;
 
 /**
- * @brief Adds a line to the figure.
+ * @brief The bytes of a figure or of its points, terminated. A text that passed its bound stops the run.
  *
- * @param[in,out] figure The figure [BORROWS].
- * @param[in]     format The format of the line [BORROWS].
+ * @param[in,out] text The text [BORROWS].
+ * @return            The bytes [BORROWS].
  */
-static void line_of(Figure *figure, const char *format, ...) __attribute__((format(printf, 2, 3)));
-
-static void line_of(Figure *figure, const char *format, ...)
+static const char *text_read(PlatformText *text)
 {
-    va_list list;
-    va_start(list, format);
-    va_list copy;
-    va_copy(copy, list);
-    const int written = vsnprintf(NULL, 0u, format, copy);
-    va_end(copy);
-    // A line holds at most a few megabytes.
-    const size_t length = (size_t)((written > 0) ? written : 0);
-    if ((figure->length + length + 2u) > figure->capacity)
+    const char *const bytes = mmgr_line_ok(&text->line) ? platform_text_bytes(text) : NULL;
+    if (bytes == NULL)
     {
-        figure->capacity = (figure->capacity + length + 2u) * 2u;
-        figure->text = (char *)map_memory(platform_cell_grown(figure->text, (figure->capacity / 2u) - length - 2u,
-                                                              figure->capacity, platform_place_g_program_owner, 0));
+        zeta_stop("a text of a figure passed its bound");
     }
-    if (figure->length > 0u)
+    return bytes;
+}
+
+/**
+ * @brief The space before a point, where a point comes before it.
+ *
+ * @param[in,out] points The text [BORROWS].
+ */
+static void points_spaced(Points *points)
+{
+    if (platform_text_size(points) > 0ULL)
     {
-        figure->text[figure->length] = '\n';
-        figure->length += 1u;
+        mmgr_line_ch(&points->line, ' ');
     }
-    (void)vsnprintf(figure->text + figure->length, length + 1u, format, list);
-    va_end(list);
-    figure->length += length;
-    figure->text[figure->length] = '\0';
 }
 
 /**
@@ -1667,57 +1781,15 @@ static void line_of(Figure *figure, const char *format, ...)
  * @param[in] figure The figure [BORROWS].
  * @param[in] path   The path [BORROWS].
  */
-static void figure_write(const Figure *figure, const char *path)
+static void figure_write(Figure *figure, const char *path)
 {
-    FILE *const handle = fopen(path, "w");
+    PlatformFile *const handle = platform_file_open(path, "w");
     if (handle == NULL)
     {
         zeta_stop("cannot write the figure");
     }
-    fputs(figure->text, handle);
-    fputs("\n", handle);
-    fclose(handle);
-}
-
-/** @brief A growable text of the points of a polyline, joined by spaces. */
-typedef struct
-{
-    char *text;      /**< The text [OWNS]. */
-    size_t length;   /**< Its length. */
-    size_t capacity; /**< The size of the buffer. */
-} Points;
-
-/**
- * @brief Adds one point, or a pair of points, to the text of a polyline.
- *
- * @param[in,out] points The text [BORROWS].
- * @param[in]     format The format of the point [BORROWS].
- */
-static void point_of(Points *points, const char *format, ...) __attribute__((format(printf, 2, 3)));
-
-static void point_of(Points *points, const char *format, ...)
-{
-    char buffer[128];
-    va_list list;
-    va_start(list, format);
-    const int written = vsnprintf(buffer, sizeof(buffer), format, list);
-    va_end(list);
-    // A point holds a few dozen characters.
-    const size_t length = (size_t)((written > 0) ? written : 0);
-    if ((points->length + length + 2u) > points->capacity)
-    {
-        points->capacity = (points->capacity + length + 2u) * 2u;
-        points->text = (char *)map_memory(platform_cell_grown(points->text, (points->capacity / 2u) - length - 2u,
-                                                              points->capacity, platform_place_g_program_owner, 0));
-    }
-    if (points->length > 0u)
-    {
-        points->text[points->length] = ' ';
-        points->length += 1u;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = points->text + points->length, .src = buffer, .bytes = length);
-    points->length += length;
-    points->text[points->length] = '\0';
+    platform_file_text_put(text_read(figure), handle);
+    platform_file_close(handle);
 }
 
 /**
@@ -1738,8 +1810,17 @@ static void shade(char *text, size_t capacity, double value, double top)
         share = (share > 0.0) ? share : 0.0;
     }
     // The parts of a color are from 0 to 255.
-    snprintf(text, capacity, "rgb(%d,%d,%d)", (int)(40.0 + (213.0 * share)), (int)(20.0 + (211.0 * share)),
-             (int)(110.0 - (75.0 * share)));
+    {
+        VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+        mmgr_line_put(&buffer_line, "rgb(");
+        mmgr_line_decimal_signed(&buffer_line, (int)(40.0 + (213.0 * share)));
+        mmgr_line_put(&buffer_line, ",");
+        mmgr_line_decimal_signed(&buffer_line, (int)(20.0 + (211.0 * share)));
+        mmgr_line_put(&buffer_line, ",");
+        mmgr_line_decimal_signed(&buffer_line, (int)(110.0 - (75.0 * share)));
+        mmgr_line_put(&buffer_line, ")");
+        (void)mmgr_line_finish(&buffer_line);
+    }
 }
 
 /**
@@ -1762,21 +1843,65 @@ static void polar(Figure *out, int panel_left, int panel_top, const Placements *
     const double rim = (PANEL / 2.0) - MARGIN;
     double reach = field_ninety_fifth(misses, distance);
     reach = (reach != 0.0) ? reach : 1.0;
-    line_of(out, "<text x=\"%d\" y=\"%d\" font-size=\"13\">%s</text>", panel_left + 10, panel_top + 18, title);
+    {
+        mmgr_line_put(&out->line, "<text x=\"");
+        mmgr_line_decimal_signed(&out->line, panel_left + 10);
+        mmgr_line_put(&out->line, "\" y=\"");
+        mmgr_line_decimal_signed(&out->line, panel_top + 18);
+        mmgr_line_put(&out->line, "\" font-size=\"13\">");
+        mmgr_line_put(&out->line, title);
+        mmgr_line_put(&out->line, "</text>");
+        mmgr_line_ch(&out->line, '\n');
+    }
     for (int ring = 1; ring <= 4; ring += 1)
     {
-        line_of(out, "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%.1f\" fill=\"none\" stroke=\"#ccc\"/>", middle_x, middle_y,
-                (rim * ring) / 4.0);
-        line_of(out, "<text x=\"%.1f\" y=\"%.1f\" font-size=\"10\" fill=\"#666\">%.3g</text>", middle_x + 3.0,
-                (middle_y - ((rim * ring) / 4.0)) - 2.0, (reach * ring) / 4.0);
+        {
+            mmgr_line_put(&out->line, "<circle cx=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_x), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" cy=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_y), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" r=\"");
+            mmgr_line_fixed(&out->line, (double)((rim * ring) / 4.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" fill=\"none\" stroke=\"#ccc\"/>");
+            mmgr_line_ch(&out->line, '\n');
+        }
+        {
+            mmgr_line_put(&out->line, "<text x=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_x + 3.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" y=\"");
+            mmgr_line_fixed(&out->line, (double)((middle_y - ((rim * ring) / 4.0)) - 2.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" font-size=\"10\" fill=\"#666\">");
+            mmgr_line_general(&out->line, (double)((reach * ring) / 4.0), 3u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "</text>");
+            mmgr_line_ch(&out->line, '\n');
+        }
     }
     for (int spoke = 0; spoke < 360; spoke += 45)
     {
         const double turn = radians((double)spoke);
-        line_of(out, "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#ddd\"/>", middle_x, middle_y,
-                middle_x + (rim * sin(turn)), middle_y - (rim * cos(turn)));
-        line_of(out, "<text x=\"%.1f\" y=\"%.1f\" font-size=\"10\" text-anchor=\"middle\">%d</text>",
-                middle_x + ((rim + 14.0) * sin(turn)), (middle_y - ((rim + 14.0) * cos(turn))) + 4.0, spoke);
+        {
+            mmgr_line_put(&out->line, "<line x1=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_x), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" y1=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_y), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" x2=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_x + (rim * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" y2=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_y - (rim * arith_cos(turn))), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" stroke=\"#ddd\"/>");
+            mmgr_line_ch(&out->line, '\n');
+        }
+        {
+            mmgr_line_put(&out->line, "<text x=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_x + ((rim + 14.0) * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" y=\"");
+            mmgr_line_fixed(&out->line, (double)((middle_y - ((rim + 14.0) * arith_cos(turn))) + 4.0), 1u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" font-size=\"10\" text-anchor=\"middle\">");
+            mmgr_line_decimal_signed(&out->line, spoke);
+            mmgr_line_put(&out->line, "</text>");
+            mmgr_line_ch(&out->line, '\n');
+        }
     }
     for (size_t at = 0u; at < misses->count; at += 1u)
     {
@@ -1786,8 +1911,16 @@ static void polar(Figure *out, int panel_left, int panel_top, const Placements *
         const double reach_out = ((ratio < 1.0) ? ratio : 1.0) * rim;
         char color[64];
         shade(color, sizeof(color), miss->radius, top_radius);
-        line_of(out, "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2\" fill=\"%s\"/>", middle_x + (reach_out * sin(turn)),
-                middle_y - (reach_out * cos(turn)), color);
+        {
+            mmgr_line_put(&out->line, "<circle cx=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_x + (reach_out * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" cy=\"");
+            mmgr_line_fixed(&out->line, (double)(middle_y - (reach_out * arith_cos(turn))), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out->line, "\" r=\"2\" fill=\"");
+            mmgr_line_put(&out->line, color);
+            mmgr_line_put(&out->line, "\"/>");
+            mmgr_line_ch(&out->line, '\n');
+        }
     }
 }
 
@@ -1815,27 +1948,83 @@ static Box axes(Figure *out, int panel_left, int panel_top, const char *title, c
 {
     const Box box = {panel_left + MARGIN + 10, (panel_top + PANEL) - MARGIN, (panel_left + PANEL) - 10,
                      panel_top + MARGIN};
-    line_of(out, "<text x=\"%d\" y=\"%d\" font-size=\"13\">%s</text>", panel_left + 10, panel_top + 18, title);
-    line_of(out, "<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"#000\"/>", box.left, box.bottom, box.right,
-            box.bottom);
-    line_of(out, "<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"#000\"/>", box.left, box.bottom, box.left,
-            box.top);
+    {
+        mmgr_line_put(&out->line, "<text x=\"");
+        mmgr_line_decimal_signed(&out->line, panel_left + 10);
+        mmgr_line_put(&out->line, "\" y=\"");
+        mmgr_line_decimal_signed(&out->line, panel_top + 18);
+        mmgr_line_put(&out->line, "\" font-size=\"13\">");
+        mmgr_line_put(&out->line, title);
+        mmgr_line_put(&out->line, "</text>");
+        mmgr_line_ch(&out->line, '\n');
+    }
+    {
+        mmgr_line_put(&out->line, "<line x1=\"");
+        mmgr_line_decimal_signed(&out->line, box.left);
+        mmgr_line_put(&out->line, "\" y1=\"");
+        mmgr_line_decimal_signed(&out->line, box.bottom);
+        mmgr_line_put(&out->line, "\" x2=\"");
+        mmgr_line_decimal_signed(&out->line, box.right);
+        mmgr_line_put(&out->line, "\" y2=\"");
+        mmgr_line_decimal_signed(&out->line, box.bottom);
+        mmgr_line_put(&out->line, "\" stroke=\"#000\"/>");
+        mmgr_line_ch(&out->line, '\n');
+    }
+    {
+        mmgr_line_put(&out->line, "<line x1=\"");
+        mmgr_line_decimal_signed(&out->line, box.left);
+        mmgr_line_put(&out->line, "\" y1=\"");
+        mmgr_line_decimal_signed(&out->line, box.bottom);
+        mmgr_line_put(&out->line, "\" x2=\"");
+        mmgr_line_decimal_signed(&out->line, box.left);
+        mmgr_line_put(&out->line, "\" y2=\"");
+        mmgr_line_decimal_signed(&out->line, box.top);
+        mmgr_line_put(&out->line, "\" stroke=\"#000\"/>");
+        mmgr_line_ch(&out->line, '\n');
+    }
     // The %d of Python cuts a float toward zero, and these halves are positive.
-    line_of(out, "<text x=\"%d\" y=\"%d\" font-size=\"11\" text-anchor=\"middle\">%s</text>",
-            (int)((box.left + box.right) / 2.0), box.bottom + 28, xlabel);
-    line_of(out,
-            "<text x=\"%d\" y=\"%d\" font-size=\"11\" transform=\"rotate(-90 %d %d)\" text-anchor=\"middle\">%s</text>",
-            panel_left + 14, (int)((box.top + box.bottom) / 2.0), panel_left + 14, (int)((box.top + box.bottom) / 2.0),
-            ylabel);
+    {
+        mmgr_line_put(&out->line, "<text x=\"");
+        mmgr_line_decimal_signed(&out->line, (int)((box.left + box.right) / 2.0));
+        mmgr_line_put(&out->line, "\" y=\"");
+        mmgr_line_decimal_signed(&out->line, box.bottom + 28);
+        mmgr_line_put(&out->line, "\" font-size=\"11\" text-anchor=\"middle\">");
+        mmgr_line_put(&out->line, xlabel);
+        mmgr_line_put(&out->line, "</text>");
+        mmgr_line_ch(&out->line, '\n');
+    }
+    {
+        mmgr_line_put(&out->line, "<text x=\"");
+        mmgr_line_decimal_signed(&out->line, panel_left + 14);
+        mmgr_line_put(&out->line, "\" y=\"");
+        mmgr_line_decimal_signed(&out->line, (int)((box.top + box.bottom) / 2.0));
+        mmgr_line_put(&out->line, "\" font-size=\"11\" transform=\"rotate(-90 ");
+        mmgr_line_decimal_signed(&out->line, panel_left + 14);
+        mmgr_line_put(&out->line, " ");
+        mmgr_line_decimal_signed(&out->line, (int)((box.top + box.bottom) / 2.0));
+        mmgr_line_put(&out->line, ")\" text-anchor=\"middle\">");
+        mmgr_line_put(&out->line, ylabel);
+        mmgr_line_put(&out->line, "</text>");
+        mmgr_line_ch(&out->line, '\n');
+    }
     return box;
 }
 
 /** @brief The open tag of a figure, with its white ground. */
 static void figure_begin(Figure *out, int width, int height)
 {
-    line_of(out, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" font-family=\"sans-serif\">",
-            width, height);
-    line_of(out, "%s", "<rect width=\"100%\" height=\"100%\" fill=\"white\"/>");
+    {
+        mmgr_line_put(&out->line, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"");
+        mmgr_line_decimal_signed(&out->line, width);
+        mmgr_line_put(&out->line, "\" height=\"");
+        mmgr_line_decimal_signed(&out->line, height);
+        mmgr_line_put(&out->line, "\" font-family=\"sans-serif\">");
+        mmgr_line_ch(&out->line, '\n');
+    }
+    {
+        mmgr_line_put(&out->line, "<rect width=\"100%\" height=\"100%\" fill=\"white\"/>");
+        mmgr_line_ch(&out->line, '\n');
+    }
 }
 
 /**
@@ -1849,7 +2038,8 @@ static void figure_begin(Figure *out, int width, int height)
  */
 static void draw(const Placements *misses, const Doubles *radii, const char *folder, char path[PATH_BYTES])
 {
-    Figure out = {NULL, 0u, 0u};
+    Figure out;
+    platform_text_begun(&out, FIGURE_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     figure_begin(&out, 3 * PANEL, 2 * PANEL);
     const double top_radius = field_ninety_fifth(misses, FIELD_RADIUS);
     polar(&out, 0, 0, misses, FIELD_ANGLE, FIELD_RADII, "from the center, heading at 0, in radii", top_radius);
@@ -1876,7 +2066,16 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
         const double up = box.bottom - ((double)(box.bottom - box.top) * ((ratio < 1.0) ? ratio : 1.0));
         char color[64];
         shade(color, sizeof(color), miss->radius, top_radius);
-        line_of(&out, "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"2\" fill=\"%s\"/>", across, up, color);
+        {
+            mmgr_line_put(&out.line, "<circle cx=\"");
+            mmgr_line_fixed(&out.line, (double)(across), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" cy=\"");
+            mmgr_line_fixed(&out.line, (double)(up), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" r=\"2\" fill=\"");
+            mmgr_line_put(&out.line, color);
+            mmgr_line_put(&out.line, "\"/>");
+            mmgr_line_ch(&out.line, '\n');
+        }
     }
     box = axes(&out, PANEL, PANEL, "the ball's radius", "|w|, out to the 99th percentile", "share in each of 40 bins");
     const double limit = sorted_at(radii->values, radii->count, (99u * radii->count) / 100u);
@@ -1896,7 +2095,7 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
         {
             field_values(misses, (series == 1) ? FIELD_RADIUS : FIELD_DIP_RADIUS, &values);
         }
-        int64_t bins[40] = {0};
+        embed_i64 bins[40] = {0};
         for (size_t at = 0u; at < values.count; at += 1u)
         {
             if (values.values[at] < limit)
@@ -1916,28 +2115,58 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
     tallest = (tallest != 0.0) ? tallest : 1.0;
     for (int series = 0; series < 3; series += 1)
     {
-        Points points = {NULL, 0u, 0u};
+        Points points;
+        platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         for (int bin = 0; bin < 40; bin += 1)
         {
             const double from_x = box.left + (((double)(box.right - box.left) * bin) / 40.0);
             const double to_x = box.left + (((double)(box.right - box.left) * (bin + 1)) / 40.0);
             const double up = box.bottom - (((double)(box.bottom - box.top) * shares[series][bin]) / tallest);
-            point_of(&points, "%.1f,%.1f %.1f,%.1f", from_x, up, to_x, up);
+            {
+                points_spaced(&points);
+                mmgr_line_fixed(&points.line, (double)(from_x), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(&points.line, ",");
+                mmgr_line_fixed(&points.line, (double)(up), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(&points.line, " ");
+                mmgr_line_fixed(&points.line, (double)(to_x), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(&points.line, ",");
+                mmgr_line_fixed(&points.line, (double)(up), 1u, 0u, EMBED_FALSE);
+            }
         }
-        line_of(&out, "<polyline points=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.6\"/>", points.text,
-                COLORS[series]);
-        platform_cell_released(points.text, platform_place_g_program_owner);
+        {
+            mmgr_line_put(&out.line, "<polyline points=\"");
+            mmgr_line_put(&out.line, text_read(&points));
+            mmgr_line_put(&out.line, "\" fill=\"none\" stroke=\"");
+            mmgr_line_put(&out.line, COLORS[series]);
+            mmgr_line_put(&out.line, "\" stroke-width=\"1.6\"/>");
+            mmgr_line_ch(&out.line, '\n');
+        }
+        platform_text_ended(&points);
     }
     static const char *const LEGEND[3] = {"every coarse point", "misses' centers", "misses' dips"};
     for (int at = 0; at < 3; at += 1)
     {
-        line_of(&out, "<text x=\"%d\" y=\"%d\" font-size=\"11\" fill=\"%s\">%s</text>", box.right - 130,
-                box.top + 14 + (14 * at), COLORS[at], LEGEND[at]);
+        mmgr_line_put(&out.line, "<text x=\"");
+        mmgr_line_decimal_signed(&out.line, box.right - 130);
+        mmgr_line_put(&out.line, "\" y=\"");
+        mmgr_line_decimal_signed(&out.line, box.top + 14 + (14 * at));
+        mmgr_line_put(&out.line, "\" font-size=\"11\" fill=\"");
+        mmgr_line_put(&out.line, COLORS[at]);
+        mmgr_line_put(&out.line, "\">");
+        mmgr_line_put(&out.line, LEGEND[at]);
+        mmgr_line_put(&out.line, "</text>");
+        mmgr_line_ch(&out.line, '\n');
     }
     const int panel_left = 2 * PANEL;
     const int panel_top = PANEL;
-    line_of(&out, "<text x=\"%d\" y=\"%d\" font-size=\"13\">each miss's curve over and under the center's plane</text>",
-            panel_left + 10, panel_top + 18);
+    {
+        mmgr_line_put(&out.line, "<text x=\"");
+        mmgr_line_decimal_signed(&out.line, panel_left + 10);
+        mmgr_line_put(&out.line, "\" y=\"");
+        mmgr_line_decimal_signed(&out.line, panel_top + 18);
+        mmgr_line_put(&out.line, "\" font-size=\"13\">each miss's curve over and under the center's plane</text>");
+        mmgr_line_ch(&out.line, '\n');
+    }
     const size_t displayed = (misses->count < 200u) ? misses->count : 200u;
     double span = 0.0;
     int any = 0;
@@ -1949,12 +2178,13 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
         double height = 0.0;
         for (size_t row = 0u; row < miss->curve_count; row += 1u)
         {
-            double size = fabs(miss->curve[row][0]);
-            size = (fabs(miss->curve[row][1]) > size) ? fabs(miss->curve[row][1]) : size;
-            size = (fabs(miss->curve[row][2]) > size) ? fabs(miss->curve[row][2]) : size;
+            double size = arith_abs(miss->curve[row][0]);
+            size = (arith_abs(miss->curve[row][1]) > size) ? arith_abs(miss->curve[row][1]) : size;
+            size = (arith_abs(miss->curve[row][2]) > size) ? arith_abs(miss->curve[row][2]) : size;
             span = (!any || (size > span)) ? size : span;
             any = 1;
-            height = ((row == 0u) || (fabs(miss->curve[row][2]) > height)) ? fabs(miss->curve[row][2]) : height;
+            height =
+                ((row == 0u) || (arith_abs(miss->curve[row][2]) > height)) ? arith_abs(miss->curve[row][2]) : height;
         }
         heights[at] = height;
     }
@@ -1969,49 +2199,80 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
     const double middle_x = panel_left + (PANEL / 2.0);
     const double middle_y = (panel_top + (PANEL / 2.0)) + 20.0;
     const double scale = ((PANEL / 2.0) - MARGIN) / ((span != 0.0) ? span : 1.0);
-    const double slant[2] = {cos(radians(30.0)) * 0.5, sin(radians(30.0)) * 0.5};
+    const double slant[2] = {arith_cos(radians(30.0)) * 0.5, arith_sin(radians(30.0)) * 0.5};
     const double corners[4][2] = {{-span, -span}, {span, -span}, {span, span}, {-span, span}};
-    Points plane = {NULL, 0u, 0u};
+    Points plane;
+    platform_text_begun(&plane, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (int corner = 0; corner < 4; corner += 1)
     {
-        point_of(&plane, "%.1f,%.1f", middle_x + (scale * (corners[corner][0] + (slant[0] * corners[corner][1]))),
-                 middle_y - (scale * (slant[1] * corners[corner][1])));
+        points_spaced(&plane);
+        mmgr_line_fixed(&plane.line,
+                        (double)(middle_x + (scale * (corners[corner][0] + (slant[0] * corners[corner][1])))), 1u, 0u,
+                        EMBED_FALSE);
+        mmgr_line_put(&plane.line, ",");
+        mmgr_line_fixed(&plane.line, (double)(middle_y - (scale * (slant[1] * corners[corner][1]))), 1u, 0u,
+                        EMBED_FALSE);
     }
-    line_of(&out, "<polygon points=\"%s\" fill=\"#eef\" stroke=\"#99a\"/>", plane.text);
-    platform_cell_released(plane.text, platform_place_g_program_owner);
+    {
+        mmgr_line_put(&out.line, "<polygon points=\"");
+        mmgr_line_put(&out.line, text_read(&plane));
+        mmgr_line_put(&out.line, "\" fill=\"#eef\" stroke=\"#99a\"/>");
+        mmgr_line_ch(&out.line, '\n');
+    }
+    platform_text_ended(&plane);
     for (size_t at = 0u; at < displayed; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
-        Points points = {NULL, 0u, 0u};
+        Points points;
+        platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         for (size_t row = 0u; row < miss->curve_count; row += 1u)
         {
-            point_of(&points, "%.1f,%.1f",
-                     middle_x + (scale * (miss->curve[row][0] + (slant[0] * miss->curve[row][1]))),
-                     middle_y - (scale * (miss->curve[row][2] + (slant[1] * miss->curve[row][1]))));
+            points_spaced(&points);
+            mmgr_line_fixed(&points.line,
+                            (double)(middle_x + (scale * (miss->curve[row][0] + (slant[0] * miss->curve[row][1])))), 1u,
+                            0u, EMBED_FALSE);
+            mmgr_line_put(&points.line, ",");
+            mmgr_line_fixed(&points.line,
+                            (double)(middle_y - (scale * (miss->curve[row][2] + (slant[1] * miss->curve[row][1])))), 1u,
+                            0u, EMBED_FALSE);
         }
         // The hue is from 0 to 359.
-        line_of(&out, "<polyline points=\"%s\" fill=\"none\" stroke=\"hsl(%d,60%%,45%%)\" stroke-width=\"0.7\"/>",
-                points.text, (int)((at * 47u) % 360u));
-        platform_cell_released(points.text, platform_place_g_program_owner);
+        {
+            mmgr_line_put(&out.line, "<polyline points=\"");
+            mmgr_line_put(&out.line, text_read(&points));
+            mmgr_line_put(&out.line, "\" fill=\"none\" stroke=\"hsl(");
+            mmgr_line_decimal_signed(&out.line, (int)((at * 47u) % 360u));
+            mmgr_line_put(&out.line, ",60");
+            mmgr_line_ch(&out.line, '%');
+            mmgr_line_put(&out.line, ",45");
+            mmgr_line_ch(&out.line, '%');
+            mmgr_line_put(&out.line, ")\" stroke-width=\"0.7\"/>");
+            mmgr_line_ch(&out.line, '\n');
+        }
+        platform_text_ended(&points);
     }
-    line_of(&out,
-            "<text x=\"%d\" y=\"%d\" font-size=\"11\">along the heading to the right, across it into the page, up away "
-            "from zero; radii</text>",
-            panel_left + 10, (panel_top + PANEL) - 12);
-    line_of(&out, "%s", "</svg>");
+    {
+        mmgr_line_put(&out.line, "<text x=\"");
+        mmgr_line_decimal_signed(&out.line, panel_left + 10);
+        mmgr_line_put(&out.line, "\" y=\"");
+        mmgr_line_decimal_signed(&out.line, (panel_top + PANEL) - 12);
+        mmgr_line_put(&out.line, "\" font-size=\"11\">along the heading to the right, across it into the page, up away "
+                                 "from zero; radii</text>");
+        mmgr_line_ch(&out.line, '\n');
+    }
+    {
+        mmgr_line_put(&out.line, "</svg>");
+        mmgr_line_ch(&out.line, '\n');
+    }
     join_path(path, folder, "miss_map.svg");
     figure_write(&out, path);
-    platform_cell_released(out.text, platform_place_g_program_owner);
+    platform_text_ended(&out);
 }
 
 /** @brief Makes one folder, where it is absent. */
 static void make_one_folder(const char *path)
 {
-#ifdef _WIN32
-    (void)_mkdir(path);
-#else
-    (void)mkdir(path, 0777);
-#endif
+    (void)platform_folder_made(path);
 }
 
 /**
@@ -2022,7 +2283,11 @@ static void make_one_folder(const char *path)
 static void make_folder(const char *path)
 {
     char partial[PATH_BYTES];
-    snprintf(partial, sizeof(partial), "%s", path);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(partial, sizeof(partial));
+        mmgr_line_put(&buffer_line, path);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     // each separator after the first byte, reached from the one before it
     for (size_t at = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &partial[1],
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/\\");
@@ -2048,11 +2313,16 @@ static void folder_of(char folder[PATH_BYTES], const char *given, const char *na
 {
     if (given != NULL)
     {
-        snprintf(folder, PATH_BYTES, "%s", given);
+        VerbaLinea buffer_line = mmgr_line_over(folder, PATH_BYTES);
+        mmgr_line_put(&buffer_line, given);
+        (void)mmgr_line_finish(&buffer_line);
     }
     else
     {
-        snprintf(folder, PATH_BYTES, "build/miss_map/%s", name);
+        VerbaLinea buffer_line = mmgr_line_over(folder, PATH_BYTES);
+        mmgr_line_put(&buffer_line, "build/miss_map/");
+        mmgr_line_put(&buffer_line, name);
+        (void)mmgr_line_finish(&buffer_line);
     }
     make_folder(folder);
 }
@@ -2065,17 +2335,18 @@ static void folder_of(char folder[PATH_BYTES], const char *given, const char *na
  */
 static void write_column(const Doubles *values, const char *path)
 {
-    FILE *const handle = fopen(path, "w");
+    PlatformFile *const handle = platform_file_open(path, "w");
     if (handle == NULL)
     {
         zeta_stop("cannot write a column");
     }
     for (size_t at = 0u; at < values->count; at += 1u)
     {
-        fprintf(handle, "%s%.6f", (at > 0u) ? "\n" : "", values->values[at]);
+        mmgr_line_put(platform_file_line(handle), (at > 0u) ? "\n" : "");
+        mmgr_line_fixed(platform_file_line(handle), (double)(values->values[at]), 6u, 0u, EMBED_FALSE);
     }
-    fputs("\n", handle);
-    fclose(handle);
+    platform_file_text_put("\n", handle);
+    platform_file_close(handle);
 }
 
 /** @brief The turn of the heading over the last step at each coarse point past the second, into a list. */
@@ -2088,7 +2359,7 @@ static void turns_of(const MapPoint *coarse, size_t count, int size, Doubles *tu
         if ((c_abs(heading) > 0.0) && (c_abs(last) > 0.0))
         {
             const double turn = c_angle(c_div(heading, last));
-            doubles_push(turns, size ? fabs(turn) : turn);
+            doubles_push(turns, size ? arith_abs(turn) : turn);
         }
     }
 }
@@ -2104,7 +2375,7 @@ static void turns_of(const MapPoint *coarse, size_t count, int size, Doubles *tu
  * @param[in] given       The folder, or NULL [BORROWS].
  * @return                0 where every host check passes, else 1.
  */
-static int main_map(const char *binary, int64_t first, int64_t last, int64_t coarse_bits, int64_t fine_p,
+static int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coarse_bits, embed_i64 fine_p,
                     const char *given)
 {
     char folder[PATH_BYTES];
@@ -2116,8 +2387,8 @@ static int main_map(const char *binary, int64_t first, int64_t last, int64_t coa
     Placements misses = {NULL, 0u, 0u};
     Doubles radii = {NULL, 0u, 0u};
     Doubles spins = {NULL, 0u, 0u};
-    int64_t failed = 0;
-    for (int64_t nu = first; nu <= last; nu += 1)
+    embed_i64 failed = 0;
+    for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         Listing coarse;
         Listing fine;
@@ -2186,14 +2457,14 @@ static int main_map(const char *binary, int64_t first, int64_t last, int64_t coa
         size_t steps_past = 0u;
         for (size_t at = 0u; at < spins.count; at += 1u)
         {
-            steps_past += (fabs(spins.values[at]) > sixth) ? 1u : 0u;
+            steps_past += (arith_abs(spins.values[at]) > sixth) ? 1u : 0u;
         }
         size_t seen_past = 0u;
         size_t true_past = 0u;
         for (size_t at = 0u; at < misses.count; at += 1u)
         {
-            seen_past += (fabs(misses.values[at].seen_turn) > sixth) ? 1u : 0u;
-            true_past += (fabs(misses.values[at].true_turn) > sixth) ? 1u : 0u;
+            seen_past += (arith_abs(misses.values[at].seen_turn) > sixth) ? 1u : 0u;
+            true_past += (arith_abs(misses.values[at].true_turn) > sixth) ? 1u : 0u;
         }
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -2217,9 +2488,21 @@ static int main_map(const char *binary, int64_t first, int64_t last, int64_t coa
             platform_cell_taken((misses.count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
         for (size_t at = 0u; at < misses.count; at += 1u)
         {
-            own[at] = fabs(misses.values[at].true_turn);
+            own[at] = arith_abs(misses.values[at].true_turn);
         }
-        qsort(own, misses.count, sizeof(double), double_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(misses.count) * (sizeof(double)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = own, .bytes = sizeof(double), .scratch = sort_scratch,
+                             .count = misses.count, .order = double_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
         const size_t tenth = misses.count / 10u;
         const size_t stride = (tenth > 1u) ? tenth : 1u;
         {
@@ -2286,9 +2569,9 @@ typedef struct
     Doubles radii;     /**< The radius of every coarse point. */
     Doubles turns;     /**< The size of the turn at every coarse point. */
     double rate;       /**< The mean rate kept. */
-    int64_t zeros;     /**< The zeros of the fine lattices. */
-    int64_t failed;    /**< The failed host checks. */
-    int64_t nu;        /**< The first cell. */
+    embed_i64 zeros;   /**< The zeros of the fine lattices. */
+    embed_i64 failed;  /**< The failed host checks. */
+    embed_i64 nu;      /**< The first cell. */
     double time;       /**< t at the first cell. */
     double harmonic;   /**< The mean of the sum of 1/n to nu over the cells. */
 } Fold;
@@ -2304,16 +2587,16 @@ typedef struct
  * @param[out] fold      The fields [BORROWS].
  * @note The code chooses k for rate points a zero.
  */
-static void fold_cells(const char *binary, const TuringConstants *constants, int64_t nu, int64_t count, double rate,
+static void fold_cells(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 count, double rate,
                        Fold *fold)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = fold, .bytes = sizeof(*fold), .val = 0);
     Sum rates = {0.0, 0.0};
-    for (int64_t at = nu; at < (nu + count); at += 1)
+    for (embed_i64 at = nu; at < (nu + count); at += 1)
     {
         const double rise = turing_rises(at);
-        const int64_t fine_p = fine_bits(rate, rise);
-        const int64_t step = coarse_step(fine_p, rate, rise);
+        const embed_i64 fine_p = fine_bits(rate, rise);
+        const embed_i64 step = coarse_step(fine_p, rate, rise);
         Listing fine;
         fold->failed += run_listed(binary, constants, at, fine_p, 1, &fine);
         // The step is a small positive count.
@@ -2326,9 +2609,9 @@ static void fold_cells(const char *binary, const TuringConstants *constants, int
             coarse[point] = fine.points[point * lift];
         }
         // The count of zeros fits a machine integer.
-        fold->zeros += (int64_t)zero_count(fine.points, fine.count);
+        fold->zeros += (embed_i64)zero_count(fine.points, fine.count);
         // The bits of a lattice are a small count.
-        sum_add(&rates, ldexp(1.0, (int)fine_p) / ((double)step * rise));
+        sum_add(&rates, arith_ldexp(1.0, (int)fine_p) / ((double)step * rise));
         for (size_t point = 0u; point < coarse_count; point += 1u)
         {
             doubles_push(&fold->radii, c_abs(coarse[point].w));
@@ -2347,10 +2630,10 @@ static void fold_cells(const char *binary, const TuringConstants *constants, int
         platform_cell_released(fine.points, platform_place_g_program_owner);
     }
     Sum harmonic = {0.0, 0.0};
-    for (int64_t at = nu; at < (nu + count); at += 1)
+    for (embed_i64 at = nu; at < (nu + count); at += 1)
     {
         Sum inner = {0.0, 0.0};
-        for (int64_t term = 1; term <= at; term += 1)
+        for (embed_i64 term = 1; term <= at; term += 1)
         {
             sum_add(&inner, 1.0 / (double)term);
         }
@@ -2426,8 +2709,8 @@ static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
     {
         const Placed *const miss = &misses->values[at];
         const double angle = radians(miss->residual_angle);
-        sum_add(&pull_re, cos(angle));
-        sum_add(&pull_im, sin(angle));
+        sum_add(&pull_re, arith_cos(angle));
+        sum_add(&pull_im, arith_sin(angle));
         doubles_push(&scatter, miss->residual_steps);
         if (miss->residual_steps <= 1.0)
         {
@@ -2437,20 +2720,20 @@ static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
         {
             doubles_push(&far_steps, miss->residual_steps);
             doubles_push(&far_radius, miss->radius);
-            doubles_push(&far_spin, fabs(miss->spin));
+            doubles_push(&far_spin, arith_abs(miss->spin));
             doubles_push(&far_dip, miss->dip_radius);
         }
-        const double along = miss->residual_steps * cos(angle);
-        const double cross = miss->residual_steps * sin(angle);
+        const double along = miss->residual_steps * arith_cos(angle);
+        const double cross = miss->residual_steps * arith_sin(angle);
         sum_add(&along_square, along * along);
         sum_add(&cross_square, cross * cross);
         small_radius += (miss->radius <= r_tenth) ? 1u : 0u;
-        large_turn += (fabs(miss->spin) >= t_tenth) ? 1u : 0u;
+        large_turn += (arith_abs(miss->spin) >= t_tenth) ? 1u : 0u;
     }
     const Complex pull = c_over(cx(sum_value(&pull_re), sum_value(&pull_im)), denominator);
     doubles_sort(&scatter);
-    const double cross_rms = sqrt(sum_value(&cross_square) / denominator);
-    const double along_rms = sqrt(sum_value(&along_square) / denominator);
+    const double cross_rms = arith_root(sum_value(&cross_square) / denominator);
+    const double along_rms = arith_root(sum_value(&along_square) / denominator);
     Sum inertia = {0.0, 0.0};
     for (size_t at = 0u; at < fold->radii.count; at += 1u)
     {
@@ -2459,63 +2742,187 @@ static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
     const double radii_count = (double)((fold->radii.count > 0u) ? fold->radii.count : 1u);
     // The zeros are a count, exact as a double.
     const double zeros = (double)((fold->zeros > 0) ? fold->zeros : 1);
-    snprintf(rows[0], 64u, "%.4g", fold->time);
-    snprintf(rows[1], 64u, "%.3f", fold->rate);
-    snprintf(rows[2], 64u, "%.3f", ((1000.0 * 2.0) * (double)count) / zeros);
-    snprintf(rows[3], 64u, "%.4f", r_mid);
-    snprintf(rows[4], 64u, "%.4f", sum_value(&inertia) / radii_count);
-    snprintf(rows[5], 64u, "%.4f", fold->harmonic);
-    snprintf(rows[6], 64u, "%.3f", field_median(misses, FIELD_RADIUS) / r_mid);
-    snprintf(rows[7], 64u, "%.1f%%", (100.0 * (double)small_radius) / denominator);
-    snprintf(rows[8], 64u, "%.3f", t_mid);
-    snprintf(rows[9], 64u, "%.3f", field_median(misses, FIELD_SPIN_SIZE) / t_mid);
-    snprintf(rows[10], 64u, "%.1f%%", (100.0 * (double)large_turn) / denominator);
-    snprintf(rows[11], 64u, "%.1f", field_median(misses, FIELD_ANGLE));
-    snprintf(rows[12], 64u, "%.3f", field_median(misses, FIELD_RESIDUAL_STEPS));
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[0], 64u);
+        mmgr_line_general(&buffer_line, (double)(fold->time), 4u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[1], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(fold->rate), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[2], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(((1000.0 * 2.0) * (double)count) / zeros), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[3], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(r_mid), 4u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[4], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(sum_value(&inertia) / radii_count), 4u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[5], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(fold->harmonic), 4u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[6], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(field_median(misses, FIELD_RADIUS) / r_mid), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[7], 64u);
+        mmgr_line_fixed(&buffer_line, (double)((100.0 * (double)small_radius) / denominator), 1u, 0u, EMBED_FALSE);
+        mmgr_line_ch(&buffer_line, '%');
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[8], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(t_mid), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[9], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(field_median(misses, FIELD_SPIN_SIZE) / t_mid), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[10], 64u);
+        mmgr_line_fixed(&buffer_line, (double)((100.0 * (double)large_turn) / denominator), 1u, 0u, EMBED_FALSE);
+        mmgr_line_ch(&buffer_line, '%');
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[11], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(field_median(misses, FIELD_ANGLE)), 1u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[12], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(field_median(misses, FIELD_RESIDUAL_STEPS)), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if (scatter.count > 0u)
     {
-        snprintf(rows[13], 64u, "%.3f", scatter.values[scatter.count / 10u]);
-        snprintf(rows[14], 64u, "%.3f", scatter.values[(9u * scatter.count) / 10u]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[13], 64u);
+            mmgr_line_fixed(&buffer_line, (double)(scatter.values[scatter.count / 10u]), 3u, 0u, EMBED_FALSE);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[14], 64u);
+            mmgr_line_fixed(&buffer_line, (double)(scatter.values[(9u * scatter.count) / 10u]), 3u, 0u, EMBED_FALSE);
+            (void)mmgr_line_finish(&buffer_line);
+        }
     }
     else
     {
-        snprintf(rows[13], 64u, "-");
-        snprintf(rows[14], 64u, "-");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[13], 64u);
+            mmgr_line_put(&buffer_line, "-");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[14], 64u);
+            mmgr_line_put(&buffer_line, "-");
+            (void)mmgr_line_finish(&buffer_line);
+        }
     }
-    snprintf(rows[15], 64u, "%.3f at %.0f", c_abs(pull), py_mod(degrees(c_angle(pull)), 360.0));
-    snprintf(rows[16], 64u, "%.3f", 1.0 - c_abs(pull));
-    snprintf(rows[17], 64u, "%.3f", cross_rms);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[15], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(c_abs(pull)), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(&buffer_line, " at ");
+        mmgr_line_fixed(&buffer_line, (double)(py_mod(degrees(c_angle(pull)), 360.0)), 0u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[16], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(1.0 - c_abs(pull)), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[17], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(cross_rms), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if (along_rms != 0.0)
     {
-        snprintf(rows[18], 64u, "%.3f", cross_rms / along_rms);
+        VerbaLinea buffer_line = mmgr_line_over(rows[18], 64u);
+        mmgr_line_fixed(&buffer_line, (double)(cross_rms / along_rms), 3u, 0u, EMBED_FALSE);
+        (void)mmgr_line_finish(&buffer_line);
     }
     else
     {
-        snprintf(rows[18], 64u, "-");
+        VerbaLinea buffer_line = mmgr_line_over(rows[18], 64u);
+        mmgr_line_put(&buffer_line, "-");
+        (void)mmgr_line_finish(&buffer_line);
     }
-    snprintf(rows[19], 64u, "%.3f%%", (100.0 * (double)near_steps.count) / denominator);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[19], 64u);
+        mmgr_line_fixed(&buffer_line, (double)((100.0 * (double)near_steps.count) / denominator), 3u, 0u, EMBED_FALSE);
+        mmgr_line_ch(&buffer_line, '%');
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if (far_steps.count > 0u)
     {
-        snprintf(rows[20], 64u, "%.3f, %.3f", median_of(far_radius.values, far_radius.count) / r_mid,
-                 median_of(far_spin.values, far_spin.count) / t_mid);
-        snprintf(rows[21], 64u, "%.3f", median_of(far_dip.values, far_dip.count) / r_mid);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[20], 64u);
+            mmgr_line_fixed(&buffer_line, (double)(median_of(far_radius.values, far_radius.count) / r_mid), 3u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_put(&buffer_line, ", ");
+            mmgr_line_fixed(&buffer_line, (double)(median_of(far_spin.values, far_spin.count) / t_mid), 3u, 0u,
+                            EMBED_FALSE);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[21], 64u);
+            mmgr_line_fixed(&buffer_line, (double)(median_of(far_dip.values, far_dip.count) / r_mid), 3u, 0u,
+                            EMBED_FALSE);
+            (void)mmgr_line_finish(&buffer_line);
+        }
     }
     else
     {
-        snprintf(rows[20], 64u, "-");
-        snprintf(rows[21], 64u, "-");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[20], 64u);
+            mmgr_line_put(&buffer_line, "-");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[21], 64u);
+            mmgr_line_put(&buffer_line, "-");
+            (void)mmgr_line_finish(&buffer_line);
+        }
     }
     if ((far_steps.count > 0u) && (near_steps.count > 0u))
     {
         double core = sorted_at(near_steps.values, near_steps.count, (9u * near_steps.count) / 10u);
         core = (core != 0.0) ? core : 1.0;
-        snprintf(rows[22], 64u, "%.2f", median_of(far_steps.values, far_steps.count) / core);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(rows[22], 64u);
+            mmgr_line_fixed(&buffer_line, (double)(median_of(far_steps.values, far_steps.count) / core), 2u, 0u,
+                            EMBED_FALSE);
+            (void)mmgr_line_finish(&buffer_line);
+        }
     }
     else
     {
-        snprintf(rows[22], 64u, "-");
+        VerbaLinea buffer_line = mmgr_line_over(rows[22], 64u);
+        mmgr_line_put(&buffer_line, "-");
+        (void)mmgr_line_finish(&buffer_line);
     }
-    snprintf(rows[23], 64u, "%llu", (unsigned long long)count);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(rows[23], 64u);
+        mmgr_line_decimal(&buffer_line, (unsigned long long)count, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     platform_cell_released(scatter.values, platform_place_g_program_owner);
     platform_cell_released(near_steps.values, platform_place_g_program_owner);
     platform_cell_released(far_steps.values, platform_place_g_program_owner);
@@ -2539,7 +2946,8 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
     static const char *const COLORS[5] = {"#4a7fb5", "#e08a2c", "#3a9a3a", "#a03ab0", "#b03a3a"};
     const size_t shown = (count < 5u) ? count : 5u;
     const int width = 3 * PANEL;
-    Figure out = {NULL, 0u, 0u};
+    Figure out;
+    platform_text_begun(&out, FIGURE_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     figure_begin(&out, width, PANEL);
     const double middle_x = PANEL / 2.0;
     const double middle_y = (PANEL / 2.0) + 10.0;
@@ -2555,21 +2963,50 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
     double reach = ninety_fifth(every_steps.values, every_steps.count);
     reach = (reach != 0.0) ? reach : 1.0;
     platform_cell_released(every_steps.values, platform_place_g_program_owner);
-    line_of(&out, "%s",
+    {
+        mmgr_line_put(
+            &out.line,
             "<text x=\"10\" y=\"18\" font-size=\"13\">from the steady arc, heading at 0, in steps; out to the 95th "
             "percentile</text>");
+        mmgr_line_ch(&out.line, '\n');
+    }
     for (int ring = 1; ring <= 4; ring += 1)
     {
-        line_of(&out, "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%.1f\" fill=\"none\" stroke=\"#ccc\"/>", middle_x, middle_y,
-                (rim * ring) / 4.0);
-        line_of(&out, "<text x=\"%.1f\" y=\"%.1f\" font-size=\"10\" fill=\"#666\">%.3g</text>", middle_x + 3.0,
-                (middle_y - ((rim * ring) / 4.0)) - 2.0, (reach * ring) / 4.0);
+        {
+            mmgr_line_put(&out.line, "<circle cx=\"");
+            mmgr_line_fixed(&out.line, (double)(middle_x), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" cy=\"");
+            mmgr_line_fixed(&out.line, (double)(middle_y), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" r=\"");
+            mmgr_line_fixed(&out.line, (double)((rim * ring) / 4.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" fill=\"none\" stroke=\"#ccc\"/>");
+            mmgr_line_ch(&out.line, '\n');
+        }
+        {
+            mmgr_line_put(&out.line, "<text x=\"");
+            mmgr_line_fixed(&out.line, (double)(middle_x + 3.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" y=\"");
+            mmgr_line_fixed(&out.line, (double)((middle_y - ((rim * ring) / 4.0)) - 2.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" font-size=\"10\" fill=\"#666\">");
+            mmgr_line_general(&out.line, (double)((reach * ring) / 4.0), 3u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "</text>");
+            mmgr_line_ch(&out.line, '\n');
+        }
     }
     for (int spoke = 0; spoke < 360; spoke += 45)
     {
         const double turn = radians((double)spoke);
-        line_of(&out, "<text x=\"%.1f\" y=\"%.1f\" font-size=\"10\" text-anchor=\"middle\">%d</text>",
-                middle_x + ((rim + 14.0) * sin(turn)), (middle_y - ((rim + 14.0) * cos(turn))) + 4.0, spoke);
+        {
+            mmgr_line_put(&out.line, "<text x=\"");
+            mmgr_line_fixed(&out.line, (double)(middle_x + ((rim + 14.0) * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" y=\"");
+            mmgr_line_fixed(&out.line, (double)((middle_y - ((rim + 14.0) * arith_cos(turn))) + 4.0), 1u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" font-size=\"10\" text-anchor=\"middle\">");
+            mmgr_line_decimal_signed(&out.line, spoke);
+            mmgr_line_put(&out.line, "</text>");
+            mmgr_line_ch(&out.line, '\n');
+        }
     }
     for (size_t fold = 0u; fold < shown; fold += 1u)
     {
@@ -2579,8 +3016,16 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
             const double turn = radians(miss->residual_angle);
             const double ratio = miss->residual_steps / reach;
             const double reach_out = ((ratio < 1.0) ? ratio : 1.0) * rim;
-            line_of(&out, "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"1.6\" fill=\"%s\" fill-opacity=\"0.6\"/>",
-                    middle_x + (reach_out * sin(turn)), middle_y - (reach_out * cos(turn)), COLORS[fold]);
+            {
+                mmgr_line_put(&out.line, "<circle cx=\"");
+                mmgr_line_fixed(&out.line, (double)(middle_x + (reach_out * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(&out.line, "\" cy=\"");
+                mmgr_line_fixed(&out.line, (double)(middle_y - (reach_out * arith_cos(turn))), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(&out.line, "\" r=\"1.6\" fill=\"");
+                mmgr_line_put(&out.line, COLORS[fold]);
+                mmgr_line_put(&out.line, "\" fill-opacity=\"0.6\"/>");
+                mmgr_line_ch(&out.line, '\n');
+            }
         }
     }
     static const char *const TITLES[2] = {"the radius over its median", "the turn a step over its median"};
@@ -2602,7 +3047,7 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
             for (int series = 0; series < 2; series += 1)
             {
                 const Doubles *const values = (series == 0) ? every : &ours;
-                int64_t bins[40] = {0};
+                embed_i64 bins[40] = {0};
                 for (size_t at = 0u; at < values->count; at += 1u)
                 {
                     const double scaled = values->values[at] / middle;
@@ -2626,29 +3071,58 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
         tallest = (tallest != 0.0) ? tallest : 1.0;
         for (size_t curve = 0u; curve < curve_count; curve += 1u)
         {
-            Points points = {NULL, 0u, 0u};
+            Points points;
+            platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
             for (int bin = 0; bin < 40; bin += 1)
             {
-                point_of(&points, "%.1f,%.1f", box.left + (((double)(box.right - box.left) * (bin + 0.5)) / 40.0),
-                         box.bottom - (((double)(box.bottom - box.top) * curves[curve][bin]) / tallest));
+                points_spaced(&points);
+                mmgr_line_fixed(&points.line,
+                                (double)(box.left + (((double)(box.right - box.left) * (bin + 0.5)) / 40.0)), 1u, 0u,
+                                EMBED_FALSE);
+                mmgr_line_put(&points.line, ",");
+                mmgr_line_fixed(
+                    &points.line,
+                    (double)(box.bottom - (((double)(box.bottom - box.top) * curves[curve][bin]) / tallest)), 1u, 0u,
+                    EMBED_FALSE);
             }
             const int dashed = (curve % 2u) == 0u;
-            line_of(&out, "<polyline points=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"1.4\"%s/>", points.text,
-                    COLORS[curve / 2u], dashed ? " stroke-dasharray=\"4,3\"" : "");
-            platform_cell_released(points.text, platform_place_g_program_owner);
+            {
+                mmgr_line_put(&out.line, "<polyline points=\"");
+                mmgr_line_put(&out.line, text_read(&points));
+                mmgr_line_put(&out.line, "\" fill=\"none\" stroke=\"");
+                mmgr_line_put(&out.line, COLORS[curve / 2u]);
+                mmgr_line_put(&out.line, "\" stroke-width=\"1.4\"");
+                mmgr_line_put(&out.line, dashed ? " stroke-dasharray=\"4,3\"" : "");
+                mmgr_line_put(&out.line, "/>");
+                mmgr_line_ch(&out.line, '\n');
+            }
+            platform_text_ended(&points);
         }
         platform_cell_released(curves, platform_place_g_program_owner);
     }
     for (size_t fold = 0u; fold < shown; fold += 1u)
     {
         // The place of a legend line is a small count.
-        line_of(&out, "<text x=\"%d\" y=\"%d\" font-size=\"11\" fill=\"%s\">t from %.3g</text>", width - 120,
-                40 + (14 * (int)fold), COLORS[fold], folds[fold].time);
+        {
+            mmgr_line_put(&out.line, "<text x=\"");
+            mmgr_line_decimal_signed(&out.line, width - 120);
+            mmgr_line_put(&out.line, "\" y=\"");
+            mmgr_line_decimal_signed(&out.line, 40 + (14 * (int)fold));
+            mmgr_line_put(&out.line, "\" font-size=\"11\" fill=\"");
+            mmgr_line_put(&out.line, COLORS[fold]);
+            mmgr_line_put(&out.line, "\">t from ");
+            mmgr_line_general(&out.line, (double)(folds[fold].time), 3u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "</text>");
+            mmgr_line_ch(&out.line, '\n');
+        }
     }
-    line_of(&out, "%s", "</svg>");
+    {
+        mmgr_line_put(&out.line, "</svg>");
+        mmgr_line_ch(&out.line, '\n');
+    }
     join_path(path, folder, "folds.svg");
     figure_write(&out, path);
-    platform_cell_released(out.text, platform_place_g_program_owner);
+    platform_text_ended(&out);
 }
 
 /**
@@ -2662,7 +3136,8 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
  * @param[in] given  The folder, or NULL [BORROWS].
  * @return           0 where every host check passes, else 1.
  */
-static int main_folds(const char *binary, int64_t base, int64_t count, int64_t folds, double rate, const char *given)
+static int main_folds(const char *binary, embed_i64 base, embed_i64 count, embed_i64 folds, double rate,
+                      const char *given)
 {
     char folder[PATH_BYTES];
     folder_of(folder, given, "folds");
@@ -2672,13 +3147,19 @@ static int main_folds(const char *binary, int64_t base, int64_t count, int64_t f
     const size_t height_count = (size_t)folds;
     Fold *const found =
         (Fold *)map_memory(platform_cell_cleared(height_count + 1u, sizeof(Fold), platform_place_g_program_owner, 0));
-    int64_t failed = 0;
+    embed_i64 failed = 0;
     for (size_t height = 0u; height < height_count; height += 1u)
     {
-        const int64_t nu = py_round((double)base * exp((double)height / 2.0));
+        const embed_i64 nu = py_round((double)base * arith_exp((double)height / 2.0));
         fold_cells(binary, &constants, nu, count, rate, &found[height]);
         char name[64];
-        snprintf(name, sizeof(name), "misses_%lld.tsv", (long long)nu);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&buffer_line, "misses_");
+            mmgr_line_decimal_signed(&buffer_line, (long long)nu);
+            mmgr_line_put(&buffer_line, ".tsv");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         char path[PATH_BYTES];
         join_path(path, folder, name);
         write_misses(&found[height].misses, path);
@@ -2716,7 +3197,12 @@ static int main_folds(const char *binary, int64_t base, int64_t count, int64_t f
     for (size_t height = 0u; height < height_count; height += 1u)
     {
         char label[32];
-        snprintf(label, sizeof(label), "e^%llu", (unsigned long long)height);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            mmgr_line_put(&buffer_line, "e^");
+            mmgr_line_decimal(&buffer_line, (unsigned long long)height, 1u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put_right(output_line, label, 18u);
@@ -2785,15 +3271,15 @@ static int main_folds(const char *binary, int64_t base, int64_t count, int64_t f
  * @param[out] out           The places [BORROWS].
  * @note A uniform lattice is the pattern (1,), and {1,1,2} is a kick of period 3.
  */
-static void comb_indices(size_t count_fine, int64_t step, const int64_t *pattern, size_t pattern_count, Places *out)
+static void comb_indices(size_t count_fine, embed_i64 step, const embed_i64 *pattern, size_t pattern_count, Places *out)
 {
-    int64_t total = 0;
+    embed_i64 total = 0;
     for (size_t at = 0u; at < pattern_count; at += 1u)
     {
         total += pattern[at];
     }
     // The step and the pattern are small counts.
-    const double scale = (double)(step * (int64_t)pattern_count) / (double)total;
+    const double scale = (double)(step * (embed_i64)pattern_count) / (double)total;
     const size_t stride = (size_t)((step > 1) ? step : 1);
     const size_t characters = (((count_fine / stride) + pattern_count) * 2u) + 8u;
     places_push(out, 0u);
@@ -2801,7 +3287,7 @@ static void comb_indices(size_t count_fine, int64_t step, const int64_t *pattern
     for (size_t at = 0u; at < characters; at += 1u)
     {
         acc += (double)pattern[at % pattern_count] * scale;
-        const int64_t lane = py_round(acc);
+        const embed_i64 lane = py_round(acc);
         // The lane is not negative.
         if ((size_t)lane >= count_fine)
         {
@@ -2824,10 +3310,10 @@ static void comb_indices(size_t count_fine, int64_t step, const int64_t *pattern
  * @note Beta is the metallic mean (n + sqrt(n^2 + 4)) / 2. The word has two gaps in ratio beta, scaled to the mean
  *       step.
  */
-static void metallic_indices(size_t count_fine, int64_t step, int64_t metal, Places *out)
+static void metallic_indices(size_t count_fine, embed_i64 step, embed_i64 metal, Places *out)
 {
     // The metal is a small count.
-    const double beta = ((double)metal + sqrt((double)((metal * metal) + 4))) / 2.0;
+    const double beta = ((double)metal + arith_root((double)((metal * metal) + 4))) / 2.0;
     const double omega = 1.0 / beta;
     const double short_gap = (double)step / ((1.0 - omega) + (beta * omega));
     const double long_gap = beta * short_gap;
@@ -2837,9 +3323,9 @@ static void metallic_indices(size_t count_fine, int64_t step, int64_t metal, Pla
     double acc = 0.0;
     for (size_t at = 0u; at < count; at += 1u)
     {
-        const double bit = floor((double)(at + 1u) * omega) - floor((double)at * omega);
+        const double bit = arith_floor((double)(at + 1u) * omega) - arith_floor((double)at * omega);
         acc += (bit != 0.0) ? long_gap : short_gap;
-        const int64_t lane = py_round(acc);
+        const embed_i64 lane = py_round(acc);
         // The lane is not negative.
         if ((size_t)lane >= count_fine)
         {
@@ -2868,7 +3354,8 @@ static void antinode_indices(const MapPoint *fine, size_t count, Places *out)
     {
         if ((fine[lane - 1u].w.im <= 0.0) != (fine[lane].w.im <= 0.0))
         {
-            const size_t near_lane = (fabs(fine[lane].w.im) <= fabs(fine[lane - 1u].w.im)) ? lane : (lane - 1u);
+            const size_t near_lane =
+                (arith_abs(fine[lane].w.im) <= arith_abs(fine[lane - 1u].w.im)) ? lane : (lane - 1u);
             if (near_lane > out->values[out->count - 1u])
             {
                 places_push(out, near_lane);
@@ -2909,9 +3396,9 @@ static void extremum_indices(const MapPoint *fine, size_t count, Places *out)
  * @param[in] fine   The fine points [BORROWS].
  * @return           How many.
  */
-static int64_t wiggles_of(const Places *places, const MapPoint *fine)
+static embed_i64 wiggles_of(const Places *places, const MapPoint *fine)
 {
-    int64_t count = 0;
+    embed_i64 count = 0;
     for (size_t at = 1u; (at + 1u) < places->count; at += 1u)
     {
         const size_t lane = places->values[at];
@@ -2955,13 +3442,13 @@ static void exact_rate(double rate, ExactRate *exact)
     py_repr(rate, 1, text, sizeof(text));
     char digits[64];
     size_t length = 0u;
-    int32_t places = 0;
-    int32_t after = 0;
-    int32_t power = 0;
+    embed_i32 places = 0;
+    embed_i32 after = 0;
+    embed_i32 power = 0;
     for (const char *at = text; *at != '\0'; at += 1)
     {
         // Explicit cast reads the byte as its code point
-        if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)*at))
+        if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*at))
         {
             digits[length] = *at;
             length += 1u;
@@ -2973,7 +3460,7 @@ static void exact_rate(double rate, ExactRate *exact)
         }
         else if ((*at == 'e') || (*at == 'E'))
         {
-            power = (int32_t)atoi(at + 1);
+            power = (embed_i32)(int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = at + 1, .end = NULL);
             break;
         }
     }
@@ -2986,7 +3473,7 @@ static void exact_rate(double rate, ExactRate *exact)
         z_set(&digit, digits[at] - '0');
         z_add(&exact->num, &digit, &exact->num);
     }
-    const int32_t shift = places - power;
+    const embed_i32 shift = places - power;
     if (shift >= 0)
     {
         z_ten_to(shift, &exact->den);
@@ -3062,11 +3549,11 @@ static const char *const CARRIER_NAMES[CARRIER_COUNT] = {
  * @note Each trap comes with a uniform lattice of its own point count, for a comparison at the same density. The
  *       {1,1,2} and golden combs at the rate come for reference.
  */
-static void carrier_lattices(const MapPoint *fine, size_t count, int64_t step, double rate,
+static void carrier_lattices(const MapPoint *fine, size_t count, embed_i64 step, double rate,
                              Places schemes[CARRIER_COUNT])
 {
-    static const int64_t UNIFORM[1] = {1};
-    static const int64_t KICK[3] = {1, 1, 2};
+    static const embed_i64 UNIFORM[1] = {1};
+    static const embed_i64 KICK[3] = {1, 1, 2};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = schemes, .bytes = CARRIER_COUNT * sizeof(Places), .val = 0);
     comb_indices(count, step, UNIFORM, 1u, &schemes[0]);
     theta_indices(fine, count, rate, &schemes[1]);
@@ -3101,12 +3588,12 @@ static Pickle pickle_of(const Placements *misses)
     size_t under = 0u;
     for (size_t at = 0u; at < misses->count; at += 1u)
     {
-        sum_add(&cross, pow(misses->values[at].cross, 2.0));
-        sum_add(&along, pow(misses->values[at].along, 2.0));
+        sum_add(&cross, arith_pow(misses->values[at].cross, 2.0));
+        sum_add(&along, arith_pow(misses->values[at].along, 2.0));
         under += (misses->values[at].d_steps <= 1.0) ? 1u : 0u;
     }
-    pickle.cross = sqrt(sum_value(&cross) / count);
-    pickle.along = sqrt(sum_value(&along) / count);
+    pickle.cross = arith_root(sum_value(&cross) / count);
+    pickle.along = arith_root(sum_value(&along) / count);
     pickle.under = (100.0 * (double)under) / count;
     pickle.count = misses->count;
     return pickle;
@@ -3125,7 +3612,7 @@ static Pickle pickle_of(const Placements *misses)
  *       width of the pickle and the share under us. The antinode lattice traps a zero between each pair of peaks. The
  *       uniform lattice of the same count is the fair baseline for it.
  */
-static int main_carrier(const char *binary, int64_t base, int64_t count, double rate, const char *given)
+static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, double rate, const char *given)
 {
     char folder[PATH_BYTES];
     folder_of(folder, given, "carrier");
@@ -3133,20 +3620,20 @@ static int main_carrier(const char *binary, int64_t base, int64_t count, double 
     turing_constants(&constants);
     Placements tally[CARRIER_COUNT];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = sizeof(tally), .val = 0);
-    int64_t points[CARRIER_COUNT] = {0};
-    int64_t floor_count[CARRIER_COUNT] = {0};
-    int64_t zeros_total = 0;
-    int64_t failed = 0;
-    int64_t wiggles = 0;
-    for (int64_t at = base; at < (base + count); at += 1)
+    embed_i64 points[CARRIER_COUNT] = {0};
+    embed_i64 floor_count[CARRIER_COUNT] = {0};
+    embed_i64 zeros_total = 0;
+    embed_i64 failed = 0;
+    embed_i64 wiggles = 0;
+    for (embed_i64 at = base; at < (base + count); at += 1)
     {
         const double rise = turing_rises(at);
-        const int64_t fine_p = fine_bits(rate, rise);
-        const int64_t step = coarse_step(fine_p, rate, rise);
+        const embed_i64 fine_p = fine_bits(rate, rise);
+        const embed_i64 step = coarse_step(fine_p, rate, rise);
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 3, &fine);
         // The count of zeros fits a machine integer.
-        const int64_t zeros = (int64_t)zero_count(fine.points, fine.count);
+        const embed_i64 zeros = (embed_i64)zero_count(fine.points, fine.count);
         zeros_total += zeros;
         Places schemes[CARRIER_COUNT];
         carrier_lattices(fine.points, fine.count, step, rate, schemes);
@@ -3162,9 +3649,9 @@ static int main_carrier(const char *binary, int64_t base, int64_t count, double 
             }
             platform_cell_released(found.values, platform_place_g_program_owner);
             // The count of places fits a machine integer.
-            const int64_t size = (int64_t)schemes[scheme].count;
+            const embed_i64 size = (embed_i64)schemes[scheme].count;
             points[scheme] += size;
-            const int64_t past = zeros - (size - 1);
+            const embed_i64 past = zeros - (size - 1);
             floor_count[scheme] += (past > 0) ? past : 0;
             if (scheme == CARRIER_TURNING)
             {
@@ -3217,7 +3704,7 @@ static int main_carrier(const char *binary, int64_t base, int64_t count, double 
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)points[scheme]);
+                const embed_i64 linea_value = (embed_i64)((long long)points[scheme]);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 8u);
@@ -3260,8 +3747,8 @@ static int main_carrier(const char *binary, int64_t base, int64_t count, double 
 
 /** @brief The beats ln(n / m) that the ripple and the source modes lock the times on, and the nulls between them. */
 #define RIPPLE_PAIR_COUNT 8
-static const int64_t RIPPLE_PAIRS[RIPPLE_PAIR_COUNT][2] = {{1, 2}, {1, 3}, {2, 3}, {1, 4},
-                                                           {3, 4}, {1, 5}, {2, 5}, {1, 6}};
+static const embed_i64 RIPPLE_PAIRS[RIPPLE_PAIR_COUNT][2] = {{1, 2}, {1, 3}, {2, 3}, {1, 4},
+                                                             {3, 4}, {1, 5}, {2, 5}, {1, 6}};
 #define RIPPLE_NULL_COUNT 5
 static const double RIPPLE_NULLS[RIPPLE_NULL_COUNT] = {0.5, 0.9, 1.3, 1.9, 2.3};
 
@@ -3290,14 +3777,15 @@ static Ripple ripple_at(const MapPoint *fine, size_t count, const double *square
     const Complex before = fine[low].w;
     const Complex after = fine[high].w;
     const double dt = TWO_PI * (squares[high] - squares[low]);
-    const double clock = 0.5 * log(squares[lane]);
+    const double clock = 0.5 * arith_log(squares[lane]);
     if ((c_abs(before) == 0.0) || (c_abs(after) == 0.0) || (dt == 0.0))
     {
         const Ripple still = {1.0, 0.0};
         return still;
     }
     const Complex turn = c_div(after, before);
-    const Ripple ripple = {(c_angle(turn) / dt) / clock, ((log(c_abs(after)) - log(c_abs(before))) / dt) / clock};
+    const Ripple ripple = {(c_angle(turn) / dt) / clock,
+                           ((arith_log(c_abs(after)) - arith_log(c_abs(before))) / dt) / clock};
     return ripple;
 }
 
@@ -3328,17 +3816,17 @@ static Lock rayleigh(const Doubles *times, double omega)
     Sum sine = {0.0, 0.0};
     for (size_t at = 0u; at < times->count; at += 1u)
     {
-        sum_add(&cosine, cos(omega * times->values[at]));
+        sum_add(&cosine, arith_cos(omega * times->values[at]));
     }
     for (size_t at = 0u; at < times->count; at += 1u)
     {
-        sum_add(&sine, sin(omega * times->values[at]));
+        sum_add(&sine, arith_sin(omega * times->values[at]));
     }
     const double count = (double)times->count;
     const double c_mean = sum_value(&cosine) / count;
     const double s_mean = sum_value(&sine) / count;
     lock.length = py_hypot(c_mean, s_mean);
-    lock.direction = py_mod(degrees(atan2(s_mean, c_mean)), 360.0);
+    lock.direction = py_mod(degrees(arith_atan2(s_mean, c_mean)), 360.0);
     lock.z = (count * lock.length) * lock.length;
     return lock;
 }
@@ -3363,11 +3851,18 @@ static void lock_rows(const Doubles *times)
     }
     for (int pair = 0; pair < RIPPLE_PAIR_COUNT; pair += 1)
     {
-        const double omega = log((double)RIPPLE_PAIRS[pair][1] / (double)RIPPLE_PAIRS[pair][0]);
+        const double omega = arith_log((double)RIPPLE_PAIRS[pair][1] / (double)RIPPLE_PAIRS[pair][0]);
         const Lock lock = rayleigh(times, omega);
         char label[32];
-        snprintf(label, sizeof(label), "ln(%lld/%lld)", (long long)RIPPLE_PAIRS[pair][1],
-                 (long long)RIPPLE_PAIRS[pair][0]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            mmgr_line_put(&buffer_line, "ln(");
+            mmgr_line_decimal_signed(&buffer_line, (long long)RIPPLE_PAIRS[pair][1]);
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_decimal_signed(&buffer_line, (long long)RIPPLE_PAIRS[pair][0]);
+            mmgr_line_put(&buffer_line, ")");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  ");
@@ -3409,11 +3904,13 @@ static void lock_rows(const Doubles *times)
  * @brief The 10th, 50th and 90th places of the sorted values, each in a format, joined by spaces.
  *
  * @param[in]  values   The values [BORROWS].
- * @param[in]  format   The format of each [BORROWS].
+ * @param[in]  decimals The digits after the point of each.
+ * @param[in]  columns  The columns that each fills, with spaces before it.
  * @param[out] text     The text [BORROWS].
  * @param[in]  capacity Bytes of the text.
  */
-static void deciles_text(const Doubles *values, const char *format, char *text, size_t capacity)
+static void deciles_text(const Doubles *values, unsigned int decimals, unsigned int columns, char *text,
+                         size_t capacity)
 {
     double *const ordered = sorted_copy(values->values, values->count);
     static const double FRACTIONS[3] = {0.1, 0.5, 0.9};
@@ -3422,9 +3919,15 @@ static void deciles_text(const Doubles *values, const char *format, char *text, 
     for (int at = 0; at < 3; at += 1)
     {
         char part[64];
-        snprintf(part, sizeof(part), format, ordered[quantile_at(FRACTIONS[at], values->count)]);
+        VerbaLinea part_line = mmgr_line_over(part, sizeof(part));
+        mmgr_line_fixed(&part_line, ordered[quantile_at(FRACTIONS[at], values->count)], decimals, columns, EMBED_FALSE);
+        (void)mmgr_line_finish(&part_line);
         // The text holds a few dozen characters.
-        used += (size_t)snprintf(text + used, capacity - used, "%s%s", (at > 0) ? " " : "", part);
+        VerbaLinea formed_line_1 = mmgr_line_over(text + used, capacity - used);
+        mmgr_line_put(&formed_line_1, (at > 0) ? " " : "");
+        mmgr_line_put(&formed_line_1, part);
+        (void)mmgr_line_finish(&formed_line_1);
+        used += (size_t)(int)formed_line_1.at;
     }
     platform_cell_released(ordered, platform_place_g_program_owner);
 }
@@ -3440,7 +3943,7 @@ static void deciles_text(const Doubles *values, const char *format, char *text, 
  * @note The code locks the times of the misses at the frequencies ln(n / m), and at null frequencies between them. It
  *       reads the drag and swell of F at the dips of the misses against those of every fine point.
  */
-static int main_ripple(const char *binary, int64_t base, int64_t count, double rate)
+static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, double rate)
 {
     TuringConstants constants;
     turing_constants(&constants);
@@ -3449,13 +3952,13 @@ static int main_ripple(const char *binary, int64_t base, int64_t count, double r
     Doubles dip_swells = {NULL, 0u, 0u};
     Doubles every_drags = {NULL, 0u, 0u};
     Doubles every_swells = {NULL, 0u, 0u};
-    int64_t failed = 0;
-    static const int64_t UNIFORM[1] = {1};
-    for (int64_t at = base; at < (base + count); at += 1)
+    embed_i64 failed = 0;
+    static const embed_i64 UNIFORM[1] = {1};
+    for (embed_i64 at = base; at < (base + count); at += 1)
     {
         const double rise = turing_rises(at);
-        const int64_t fine_p = fine_bits(rate, rise);
-        const int64_t step = coarse_step(fine_p, rate, rise);
+        const embed_i64 fine_p = fine_bits(rate, rise);
+        const embed_i64 step = coarse_step(fine_p, rate, rise);
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
@@ -3463,7 +3966,7 @@ static int main_ripple(const char *binary, int64_t base, int64_t count, double r
         {
             const Ripple ripple = ripple_at(fine.points, fine.count, squares, lane);
             doubles_push(&every_drags, ripple.drag);
-            doubles_push(&every_swells, fabs(ripple.swell));
+            doubles_push(&every_swells, arith_abs(ripple.swell));
         }
         Places idx = {NULL, 0u, 0u};
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
@@ -3475,7 +3978,7 @@ static int main_ripple(const char *binary, int64_t base, int64_t count, double r
             const Ripple ripple = ripple_at(fine.points, fine.count, squares, dip);
             doubles_push(&times, TWO_PI * squares[dip]);
             doubles_push(&dip_drags, ripple.drag);
-            doubles_push(&dip_swells, fabs(ripple.swell));
+            doubles_push(&dip_swells, arith_abs(ripple.swell));
         }
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -3514,8 +4017,8 @@ static int main_ripple(const char *binary, int64_t base, int64_t count, double r
     }
     char every_text[128];
     char dip_text[128];
-    deciles_text(&every_drags, "%9.3f", every_text, sizeof(every_text));
-    deciles_text(&dip_drags, "%9.3f", dip_text, sizeof(dip_text));
+    deciles_text(&every_drags, 3u, 9u, every_text, sizeof(every_text));
+    deciles_text(&dip_drags, 3u, 9u, dip_text, sizeof(dip_text));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -3527,8 +4030,8 @@ static int main_ripple(const char *binary, int64_t base, int64_t count, double r
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    deciles_text(&every_swells, "%9.3f", every_text, sizeof(every_text));
-    deciles_text(&dip_swells, "%9.3f", dip_text, sizeof(dip_text));
+    deciles_text(&every_swells, 3u, 9u, every_text, sizeof(every_text));
+    deciles_text(&dip_swells, 3u, 9u, dip_text, sizeof(dip_text));
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -3652,7 +4155,7 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         {
             continue;
         }
-        const double clock = 0.5 * log(squares[lane]);
+        const double clock = 0.5 * arith_log(squares[lane]);
         const double f_prime = c_abs(derivative_at(fine, lane, dt, clock));
         if (f_prime == 0.0)
         {
@@ -3660,21 +4163,21 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         }
         const double delta = c_abs(fine[lane].w) / f_prime;
         // The window is a small positive count of fine steps.
-        const int64_t span = (int64_t)ceil((reach * delta) / dt);
+        const embed_i64 span = (embed_i64)arith_ceil((reach * delta) / dt);
         // The lanes are below 2^63.
-        const int64_t here = (int64_t)lane;
+        const embed_i64 here = (embed_i64)lane;
         if ((delta < (least * dt)) || ((delta * clock) >= 1.0) || ((here - span) < 1) ||
-            ((here + span) > ((int64_t)count - 2)))
+            ((here + span) > ((embed_i64)count - 2)))
         {
             continue;
         }
         swells.count = 0u;
         twists.count = 0u;
-        for (int64_t at = here - span; at <= (here + span); at += 1)
+        for (embed_i64 at = here - span; at <= (here + span); at += 1)
         {
             const Complex turn = c_div(fine[at + 1].w, fine[at - 1].w);
-            doubles_push(&twists, (c_angle(turn) / (2.0 * dt)) - (0.5 * log(squares[at])));
-            doubles_push(&swells, (log(c_abs(fine[at + 1].w)) - log(c_abs(fine[at - 1].w))) / (2.0 * dt));
+            doubles_push(&twists, (c_angle(turn) / (2.0 * dt)) - (0.5 * arith_log(squares[at])));
+            doubles_push(&swells, (arith_log(c_abs(fine[at + 1].w)) - arith_log(c_abs(fine[at - 1].w))) / (2.0 * dt));
         }
         // The window is a small positive count of fine steps.
         const size_t middle = (size_t)span;
@@ -3728,7 +4231,7 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         pulse->loop_low = (loop.count > 0u) ? loop.values[loop.count / 10u] : 0.0;
         pulse->loop_high = (loop.count > 0u) ? loop.values[(9u * loop.count) / 10u] : 0.0;
         pulse->egg = (trail > 0.0) ? (lead / trail) : 0.0;
-        pulse->turn = ((sign * sum_value(&total)) * dt) / (2.0 * atan(reach));
+        pulse->turn = ((sign * sum_value(&total)) * dt) / (2.0 * arith_atan(reach));
         // The window lies inside the lattice, and its ends are not negative.
         pulse->low = (size_t)(here - span);
         pulse->high = (size_t)(here + span);
@@ -3751,26 +4254,26 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
  *       phi' < 0. Else they want it to sweep pi inside the step, with phi' at least the rate times theta'. R moves the
  *       level by R / (2 |F|), the way left.
  */
-static int main_pulse(const char *binary, int64_t base, int64_t count, double rate)
+static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, double rate)
 {
     TuringConstants constants;
     turing_constants(&constants);
     Pulses pulses = {NULL, 0u, 0u};
-    int64_t misses = 0;
-    int64_t inside = 0;
-    int64_t covered = 0;
-    int64_t total = 0;
-    int64_t failed = 0;
-    int64_t back = 0;
-    int64_t spin = 0;
-    int64_t neither = 0;
+    embed_i64 misses = 0;
+    embed_i64 inside = 0;
+    embed_i64 covered = 0;
+    embed_i64 total = 0;
+    embed_i64 failed = 0;
+    embed_i64 back = 0;
+    embed_i64 spin = 0;
+    embed_i64 neither = 0;
     double neither_max = 0.0;
-    static const int64_t UNIFORM[1] = {1};
-    for (int64_t at = base; at < (base + count); at += 1)
+    static const embed_i64 UNIFORM[1] = {1};
+    for (embed_i64 at = base; at < (base + count); at += 1)
     {
         const double rise = turing_rises(at);
-        const int64_t fine_p = fine_bits(rate, rise);
-        const int64_t step = coarse_step(fine_p, rate, rise);
+        const embed_i64 fine_p = fine_bits(rate, rise);
+        const embed_i64 step = coarse_step(fine_p, rate, rise);
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
@@ -3790,7 +4293,7 @@ static int main_pulse(const char *binary, int64_t base, int64_t count, double ra
             covered += marks[lane];
         }
         // The count of fine points fits a machine integer.
-        total += (int64_t)fine.count;
+        total += (embed_i64)fine.count;
         Places idx = {NULL, 0u, 0u};
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
         Misses found;
@@ -3839,7 +4342,7 @@ static int main_pulse(const char *binary, int64_t base, int64_t count, double ra
         platform_cell_released(squares, platform_place_g_program_owner);
         platform_cell_released(fine.points, platform_place_g_program_owner);
     }
-    int64_t against = 0;
+    embed_i64 against = 0;
     for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
     {
         against += (pulses.values[pulse].sign < 0.0) ? 1 : 0;
@@ -3881,11 +4384,13 @@ static int main_pulse(const char *binary, int64_t base, int64_t count, double ra
         char text[128];
         if (values.count > 0u)
         {
-            deciles_text(&values, "%8.3f", text, sizeof(text));
+            deciles_text(&values, 3u, 8u, text, sizeof(text));
         }
         else
         {
-            snprintf(text, sizeof(text), "-");
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, "-");
+            (void)mmgr_line_finish(&buffer_line);
         }
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -3950,7 +4455,7 @@ static int main_pulse(const char *binary, int64_t base, int64_t count, double ra
 #define SOURCE_BAND_COUNT 5
 static const double SOURCE_BANDS[SOURCE_BAND_COUNT] = {0.25, 0.5, 1.0, 2.0, 4.0};
 #define SOURCE_HARMONIC_COUNT 7
-static const int64_t SOURCE_HARMONICS[SOURCE_HARMONIC_COUNT] = {2, 3, 4, 6, 10, 20, 40};
+static const embed_i64 SOURCE_HARMONICS[SOURCE_HARMONIC_COUNT] = {2, 3, 4, 6, 10, 20, 40};
 
 /**
  * @brief |F_k(t)|, F cut to its first k harmonics, the sum over n to k of n^(-1/2) exp(-i t ln n).
@@ -3959,34 +4464,34 @@ static const int64_t SOURCE_HARMONICS[SOURCE_HARMONIC_COUNT] = {2, 3, 4, 6, 10, 
  * @param[in] harmonics k.
  * @return              The size.
  */
-static double harmonic_size(double time, int64_t harmonics)
+static double harmonic_size(double time, embed_i64 harmonics)
 {
     Sum re = {0.0, 0.0};
     Sum im = {0.0, 0.0};
-    for (int64_t term = 1; term <= harmonics; term += 1)
+    for (embed_i64 term = 1; term <= harmonics; term += 1)
     {
-        sum_add(&re, cos(time * log((double)term)) / sqrt((double)term));
+        sum_add(&re, arith_cos(time * arith_log((double)term)) / arith_root((double)term));
     }
-    for (int64_t term = 1; term <= harmonics; term += 1)
+    for (embed_i64 term = 1; term <= harmonics; term += 1)
     {
-        sum_add(&im, sin(time * log((double)term)) / sqrt((double)term));
+        sum_add(&im, arith_sin(time * arith_log((double)term)) / arith_root((double)term));
     }
     return py_hypot(sum_value(&re), sum_value(&im));
 }
 
 /** @brief Lambda(n): ln p where n is a power of the prime p, else 0. */
-static double mangoldt(int64_t value)
+static double mangoldt(embed_i64 value)
 {
-    for (int64_t prime = 2; prime <= value; prime += 1)
+    for (embed_i64 prime = 2; prime <= value; prime += 1)
     {
         if ((value % prime) == 0)
         {
-            int64_t rest = value;
+            embed_i64 rest = value;
             while ((rest % prime) == 0)
             {
                 rest /= prime;
             }
-            return (rest == 1) ? log((double)prime) : 0.0;
+            return (rest == 1) ? arith_log((double)prime) : 0.0;
         }
     }
     return 0.0;
@@ -4001,12 +4506,12 @@ static double mangoldt(int64_t value)
  * @note The density is -(sum over n to k of Lambda(n) n^(-1/2) cos(t ln n)).
  * @note These are the lines that log F shares with log zeta for every n to N.
  */
-static double source_density(double time, int64_t harmonics)
+static double source_density(double time, embed_i64 harmonics)
 {
     Sum total = {0.0, 0.0};
-    for (int64_t term = 2; term <= harmonics; term += 1)
+    for (embed_i64 term = 2; term <= harmonics; term += 1)
     {
-        sum_add(&total, (mangoldt(term) * cos(time * log((double)term))) / sqrt((double)term));
+        sum_add(&total, (mangoldt(term) * arith_cos(time * arith_log((double)term))) / arith_root((double)term));
     }
     return -sum_value(&total);
 }
@@ -4020,7 +4525,7 @@ typedef struct
 } Source;
 
 /** @brief Whether a time falls in the fifth of a measure at a cut. */
-static int in_fifth(double time, int64_t harmonics, double cut, int lowest)
+static int in_fifth(double time, embed_i64 harmonics, double cut, int lowest)
 {
     return lowest ? (harmonic_size(time, harmonics) <= cut) : (source_density(time, harmonics) >= cut);
 }
@@ -4037,7 +4542,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
 {
     for (int harmonic = 0; harmonic < SOURCE_HARMONIC_COUNT; harmonic += 1)
     {
-        const int64_t harmonics = SOURCE_HARMONICS[harmonic];
+        const embed_i64 harmonics = SOURCE_HARMONICS[harmonic];
         Doubles measured = {NULL, 0u, 0u};
         for (size_t at = 0u; at < sample->count; at += 1u)
         {
@@ -4047,12 +4552,12 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
         const size_t place_at = lowest ? (sample->count / 5u) : ((4u * sample->count) / 5u);
         const double cut = sorted_at(measured.values, measured.count, place_at);
         platform_cell_released(measured.values, platform_place_g_program_owner);
-        int64_t hit_dips = 0;
+        embed_i64 hit_dips = 0;
         for (size_t at = 0u; at < dips->count; at += 1u)
         {
             hit_dips += in_fifth(dips->values[at], harmonics, cut, lowest) ? 1 : 0;
         }
-        int64_t hit_near = 0;
+        embed_i64 hit_near = 0;
         for (size_t at = 0u; at < near->count; at += 1u)
         {
             hit_near += in_fifth(near->values[at], harmonics, cut, lowest) ? 1 : 0;
@@ -4065,7 +4570,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)harmonics);
+                const embed_i64 linea_value = (embed_i64)((long long)harmonics);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 10u);
@@ -4076,7 +4581,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)hit_dips);
+                const embed_i64 linea_value = (embed_i64)((long long)hit_dips);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 14u);
@@ -4088,7 +4593,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)hit_near);
+                const embed_i64 linea_value = (embed_i64)((long long)hit_near);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 16u);
@@ -4117,7 +4622,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
  *       sources past the clock. That is the share of each in the lowest fifth of |F_k|, a fifth where the harmonics
  * place no source.
  */
-static int main_source(const char *binary, int64_t base, int64_t count, double rate)
+static int main_source(const char *binary, embed_i64 base, embed_i64 count, double rate)
 {
     TuringConstants constants;
     turing_constants(&constants);
@@ -4126,18 +4631,18 @@ static int main_source(const char *binary, int64_t base, int64_t count, double r
     size_t source_capacity = 0u;
     Doubles dips = {NULL, 0u, 0u};
     Doubles sample = {NULL, 0u, 0u};
-    int64_t zeros_total = 0;
-    int64_t failed = 0;
-    static const int64_t UNIFORM[1] = {1};
-    for (int64_t at = base; at < (base + count); at += 1)
+    embed_i64 zeros_total = 0;
+    embed_i64 failed = 0;
+    static const embed_i64 UNIFORM[1] = {1};
+    for (embed_i64 at = base; at < (base + count); at += 1)
     {
         const double rise = turing_rises(at);
-        const int64_t fine_p = fine_bits(rate, rise);
-        const int64_t step = coarse_step(fine_p, rate, rise);
+        const embed_i64 fine_p = fine_bits(rate, rise);
+        const embed_i64 step = coarse_step(fine_p, rate, rise);
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         // The count of zeros fits a machine integer.
-        zeros_total += (int64_t)zero_count(fine.points, fine.count);
+        zeros_total += (embed_i64)zero_count(fine.points, fine.count);
         double *const squares = squares_of(at, fine.count);
         const double dt = TWO_PI * (squares[1] - squares[0]);
         for (size_t lane = 1u; (lane + 1u) < fine.count; lane += 1u)
@@ -4147,14 +4652,14 @@ static int main_source(const char *binary, int64_t base, int64_t count, double r
             {
                 continue;
             }
-            const double clock = 0.5 * log(squares[lane]);
+            const double clock = 0.5 * arith_log(squares[lane]);
             const Complex f_rel =
                 (c_abs(w) != 0.0) ? c_div(derivative_at(fine.points, lane, dt, clock), w) : cx(0.0, 0.0);
             if (c_zero(f_rel))
             {
                 continue;
             }
-            const double delta = copysign(1.0 / c_abs(f_rel), f_rel.im);
+            const double delta = arith_copysign(1.0 / c_abs(f_rel), f_rel.im);
             if (source_count >= source_capacity)
             {
                 source_capacity = (source_capacity == 0u) ? 256u : (source_capacity * 2u);
@@ -4164,7 +4669,7 @@ static int main_source(const char *binary, int64_t base, int64_t count, double r
             }
             sources[source_count].time = TWO_PI * squares[lane];
             sources[source_count].delta = delta;
-            sources[source_count].clock_delta = fabs(delta) * clock;
+            sources[source_count].clock_delta = arith_abs(delta) * clock;
             source_count += 1u;
         }
         for (size_t lane = 0u; lane < fine.count; lane += 64u)
@@ -4318,7 +4823,7 @@ static int main_source(const char *binary, int64_t base, int64_t count, double r
  * @param[in] top The top.
  * @return        The values, top + 1 of them [OWNS].
  */
-static double *sieve_mangoldt(int64_t top)
+static double *sieve_mangoldt(embed_i64 top)
 {
     // The top is a small count, and a negative top holds no values.
     const size_t size = (size_t)((top > 0) ? top : 0) + 1u;
@@ -4338,7 +4843,7 @@ static double *sieve_mangoldt(int64_t top)
         }
         for (size_t power = prime; power < size; power *= prime)
         {
-            out[power] = log((double)prime);
+            out[power] = arith_log((double)prime);
         }
     }
     platform_cell_released(composite, platform_place_g_program_owner);
@@ -4346,15 +4851,15 @@ static double *sieve_mangoldt(int64_t top)
 }
 
 /** @brief The product of two residues modulo m below 2^63, with no overflow. */
-static uint64_t mul_mod(uint64_t left, uint64_t right, uint64_t modulus)
+static embed_u64 mul_mod(embed_u64 left, embed_u64 right, embed_u64 modulus)
 {
-    if (modulus <= UINT32_MAX)
+    if (modulus <= 0xFFFFFFFFu)
     {
         return (left * right) % modulus;
     }
-    uint64_t result = 0u;
-    uint64_t base = left % modulus;
-    uint64_t rest = right;
+    embed_u64 result = 0u;
+    embed_u64 base = left % modulus;
+    embed_u64 rest = right;
     while (rest > 0u)
     {
         if ((rest & 1u) != 0u)
@@ -4368,11 +4873,11 @@ static uint64_t mul_mod(uint64_t left, uint64_t right, uint64_t modulus)
 }
 
 /** @brief A power of a residue modulo m, as pow(a, e, m) of Python takes it. */
-static uint64_t pow_mod(uint64_t base, uint64_t exponent, uint64_t modulus)
+static embed_u64 pow_mod(embed_u64 base, embed_u64 exponent, embed_u64 modulus)
 {
-    uint64_t result = 1u % modulus;
-    uint64_t square = base % modulus;
-    uint64_t rest = exponent;
+    embed_u64 result = 1u % modulus;
+    embed_u64 square = base % modulus;
+    embed_u64 rest = exponent;
     while (rest > 0u)
     {
         if ((rest & 1u) != 0u)
@@ -4402,13 +4907,13 @@ typedef enum
  * @note n = k 2^m + 1 with k odd and k below 2^m. A witness a with a^((n-1)/2) = -1 proves n prime, by Proth. An a with
  *       a^((n-1)/2) neither 1 nor -1 proves it composite, by Fermat. The code tries the witnesses 2 to 999.
  */
-static ProthVerdict proth_verdict(uint64_t value)
+static ProthVerdict proth_verdict(embed_u64 value)
 {
     if ((value < 3u) || ((value % 2u) == 0u))
     {
         return PROTH_UNREACHED;
     }
-    uint64_t odd = value - 1u;
+    embed_u64 odd = value - 1u;
     unsigned power = 0u;
     while ((odd % 2u) == 0u)
     {
@@ -4419,10 +4924,10 @@ static ProthVerdict proth_verdict(uint64_t value)
     {
         return PROTH_UNREACHED;
     }
-    const uint64_t half = (value - 1u) / 2u;
-    for (uint64_t candidate = 2u; candidate < 1000u; candidate += 1u)
+    const embed_u64 half = (value - 1u) / 2u;
+    for (embed_u64 candidate = 2u; candidate < 1000u; candidate += 1u)
     {
-        const uint64_t lifted = pow_mod(candidate, half, value);
+        const embed_u64 lifted = pow_mod(candidate, half, value);
         if (lifted == (value - 1u))
         {
             return PROTH_PRIME;
@@ -4436,10 +4941,10 @@ static ProthVerdict proth_verdict(uint64_t value)
 }
 
 /** @brief The whole square root of n, as math.isqrt of Python takes it. */
-static uint64_t whole_root(uint64_t value)
+static embed_u64 whole_root(embed_u64 value)
 {
     // The value is far below 2^52. The root of the double is near, and the loops correct it.
-    uint64_t root = (uint64_t)sqrt((double)value);
+    embed_u64 root = (embed_u64)arith_root((double)value);
     while ((root * root) > value)
     {
         root -= 1u;
@@ -4483,18 +4988,18 @@ static void zeros_located(const MapPoint *fine, size_t count, const double *squa
  * @note The code calls each x that reads past ln 2 / 2 a prime power. The sieve grades the calls, and the witness of
  *       Proth proves every one that his theorem reaches. The code reads the sum of D to x against psi(x).
  */
-static int main_primes(const char *binary, int64_t base, int64_t count, double rate)
+static int main_primes(const char *binary, embed_i64 base, embed_i64 count, double rate)
 {
     TuringConstants constants;
     turing_constants(&constants);
     Doubles sources = {NULL, 0u, 0u};
     Doubles gammas = {NULL, 0u, 0u};
-    int64_t failed = 0;
-    int64_t top_n = 0;
-    for (int64_t at = base; at < (base + count); at += 1)
+    embed_i64 failed = 0;
+    embed_i64 top_n = 0;
+    for (embed_i64 at = base; at < (base + count); at += 1)
     {
         const double rise = turing_rises(at);
-        const int64_t fine_p = fine_bits(rate, rise);
+        const embed_i64 fine_p = fine_bits(rate, rise);
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
@@ -4506,7 +5011,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             {
                 continue;
             }
-            const double clock = 0.5 * log(squares[lane]);
+            const double clock = 0.5 * arith_log(squares[lane]);
             const Complex f_rel = c_div(derivative_at(fine.points, lane, dt, clock), w);
             if (!c_zero(f_rel) && ((clock / c_abs(f_rel)) < 1.0))
             {
@@ -4544,14 +5049,14 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
     Doubles other_z = {NULL, 0u, 0u};
     Doubles ratio = {NULL, 0u, 0u};
     Doubles power_directions = {NULL, 0u, 0u};
-    for (int64_t term = 2; term <= top_n; term += 1)
+    for (embed_i64 term = 2; term <= top_n; term += 1)
     {
-        const Lock lock = rayleigh(&sources, log((double)term));
+        const Lock lock = rayleigh(&sources, arith_log((double)term));
         if (lam_n[term] > 0.0)
         {
             doubles_push(&power_z, lock.z);
             doubles_push(&power_directions, lock.direction);
-            doubles_push(&ratio, lock.length / (lam_n[term] / sqrt((double)term)));
+            doubles_push(&ratio, lock.length / (lam_n[term] / arith_root((double)term)));
         }
         else
         {
@@ -4564,13 +5069,13 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
         cut = (other_z.values[at] > cut) ? other_z.values[at] : cut;
     }
     double least = power_z.values[0];
-    int64_t locked = 0;
-    int64_t opposed = 0;
+    embed_i64 locked = 0;
+    embed_i64 opposed = 0;
     for (size_t at = 0u; at < power_z.count; at += 1u)
     {
         least = (power_z.values[at] < least) ? power_z.values[at] : least;
         locked += (power_z.values[at] > cut) ? 1 : 0;
-        opposed += (fabs(power_directions.values[at] - 180.0) <= 30.0) ? 1 : 0;
+        opposed += (arith_abs(power_directions.values[at] - 180.0) <= 30.0) ? 1 : 0;
     }
     const size_t power_count = power_z.count;
     const size_t other_count = other_z.count;
@@ -4625,13 +5130,13 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
     }
     const double span = t_high - t_low;
     // The reach is a small positive count.
-    const int64_t reach = (int64_t)(span / (4.0 * PI_DOUBLE));
+    const embed_i64 reach = (embed_i64)(span / (4.0 * PI_DOUBLE));
     double *const lam = sieve_mangoldt(reach);
     double *const weights = (double *)map_memory(
         platform_cell_taken((gammas.count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
     for (size_t at = 0u; at < gammas.count; at += 1u)
     {
-        weights[at] = pow(sin((PI_DOUBLE * (gammas.values[at] - t_low)) / span), 2.0);
+        weights[at] = arith_pow(arith_sin((PI_DOUBLE * (gammas.values[at] - t_low)) / span), 2.0);
     }
     const double scale = (4.0 * PI_DOUBLE) / span;
     {
@@ -4650,15 +5155,15 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
     // The reach is a small positive count.
     double *const reading = (double *)map_memory(platform_cell_cleared(
         (size_t)((reach > 0) ? reach : 0) + 2u, sizeof(double), platform_place_g_program_owner, 0));
-    for (int64_t integer = 2; integer <= reach; integer += 1)
+    for (embed_i64 integer = 2; integer <= reach; integer += 1)
     {
-        const double lx = log((double)integer);
+        const double lx = arith_log((double)integer);
         double total = 0.0;
         for (size_t at = 0u; at < gammas.count; at += 1u)
         {
-            total += weights[at] * cos(gammas.values[at] * lx);
+            total += weights[at] * arith_cos(gammas.values[at] * lx);
         }
-        reading[integer] = ((-scale) * sqrt((double)integer)) * total;
+        reading[integer] = ((-scale) * arith_root((double)integer)) * total;
         if ((integer % 500) == 0)
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -4668,7 +5173,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             platform_line_out_ended();
         }
     }
-    const double threshold = log(2.0) / 2.0;
+    const double threshold = arith_log(2.0) / 2.0;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -4688,21 +5193,21 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const int64_t bands[4][2] = {
+    const embed_i64 bands[4][2] = {
         {2, top_n}, {top_n + 1, (reach < 1000) ? reach : 1000}, {1001, (reach < 2000) ? reach : 2000}, {2001, reach}};
     for (int band = 0; band < 4; band += 1)
     {
-        const int64_t low = bands[band][0];
-        const int64_t high = bands[band][1];
+        const embed_i64 low = bands[band][0];
+        const embed_i64 high = bands[band][1];
         if (low > high)
         {
             continue;
         }
-        int64_t truth = 0;
-        int64_t called = 0;
-        int64_t right = 0;
+        embed_i64 truth = 0;
+        embed_i64 called = 0;
+        embed_i64 right = 0;
         Doubles ratios = {NULL, 0u, 0u};
-        for (int64_t integer = low; integer <= high; integer += 1)
+        for (embed_i64 integer = low; integer <= high; integer += 1)
         {
             const int is_power = lam[integer] > 0.0;
             const int is_called = reading[integer] > threshold;
@@ -4715,7 +5220,13 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             }
         }
         char label[48];
-        snprintf(label, sizeof(label), "%lld to %lld", (long long)low, (long long)high);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            mmgr_line_decimal_signed(&buffer_line, (long long)low);
+            mmgr_line_put(&buffer_line, " to ");
+            mmgr_line_decimal_signed(&buffer_line, (long long)high);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         const double middle = (ratios.count > 0u) ? sorted_place(&ratios, ratios.count / 2u) : 0.0;
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -4725,7 +5236,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)truth);
+                const embed_i64 linea_value = (embed_i64)((long long)truth);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 8u);
@@ -4734,7 +5245,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)called);
+                const embed_i64 linea_value = (embed_i64)((long long)called);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 8u);
@@ -4743,7 +5254,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)right);
+                const embed_i64 linea_value = (embed_i64)((long long)right);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 8u);
@@ -4752,7 +5263,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)(called - right));
+                const embed_i64 linea_value = (embed_i64)((long long)(called - right));
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 8u);
@@ -4761,7 +5272,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)(truth - right));
+                const embed_i64 linea_value = (embed_i64)((long long)(truth - right));
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 8u);
@@ -4779,7 +5290,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
         platform_line_out_ended();
     }
     int first_wrong = 1;
-    for (int64_t integer = 2; integer <= reach; integer += 1)
+    for (embed_i64 integer = 2; integer <= reach; integer += 1)
     {
         if ((reading[integer] > threshold) != (lam[integer] > 0.0))
         {
@@ -4804,7 +5315,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
     }
     Doubles all_ratio = {NULL, 0u, 0u};
     Doubles rest = {NULL, 0u, 0u};
-    for (int64_t integer = 2; integer <= reach; integer += 1)
+    for (embed_i64 integer = 2; integer <= reach; integer += 1)
     {
         if (lam[integer] > 0.0)
         {
@@ -4812,7 +5323,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
         }
         else
         {
-            doubles_push(&rest, fabs(reading[integer]));
+            doubles_push(&rest, arith_abs(reading[integer]));
         }
     }
     doubles_sort(&all_ratio);
@@ -4850,18 +5361,18 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    int64_t proved_prime = 0;
-    int64_t proved_composite = 0;
-    int64_t proved_other = 0;
-    int64_t disagree = 0;
-    for (int64_t integer = top_n + 1; integer <= reach; integer += 1)
+    embed_i64 proved_prime = 0;
+    embed_i64 proved_composite = 0;
+    embed_i64 proved_other = 0;
+    embed_i64 disagree = 0;
+    for (embed_i64 integer = top_n + 1; integer <= reach; integer += 1)
     {
         if (reading[integer] <= threshold)
         {
             continue;
         }
         // The calls are positive and far below 2^63.
-        const ProthVerdict verdict = proth_verdict((uint64_t)integer);
+        const ProthVerdict verdict = proth_verdict((embed_u64)integer);
         if (verdict == PROTH_UNREACHED)
         {
             continue;
@@ -4871,8 +5382,8 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
         proved_other += (verdict == PROTH_INCONCLUSIVE) ? 1 : 0;
         int is_prime = lam[integer] > 0.0;
         // The divisors stay below the root of the call, a small count.
-        const int64_t root = (int64_t)whole_root((uint64_t)integer);
-        for (int64_t divisor = 2; is_prime && (divisor <= root); divisor += 1)
+        const embed_i64 root = (embed_i64)whole_root((embed_u64)integer);
+        for (embed_i64 divisor = 2; is_prime && (divisor <= root); divisor += 1)
         {
             is_prime = (integer % divisor) != 0;
         }
@@ -4908,21 +5419,21 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    static const int64_t PSI_AT[8] = {100, 300, 500, 1000, 1500, 2000, 2500, 3000};
+    static const embed_i64 PSI_AT[8] = {100, 300, 500, 1000, 1500, 2000, 2500, 3000};
     for (int at = 0; at < 8; at += 1)
     {
-        const int64_t integer = PSI_AT[at];
+        const embed_i64 integer = PSI_AT[at];
         if (integer > reach)
         {
             continue;
         }
         Sum psi = {0.0, 0.0};
         Sum read = {0.0, 0.0};
-        for (int64_t term = 2; term <= integer; term += 1)
+        for (embed_i64 term = 2; term <= integer; term += 1)
         {
             sum_add(&psi, lam[term]);
         }
-        for (int64_t term = 2; term <= integer; term += 1)
+        for (embed_i64 term = 2; term <= integer; term += 1)
         {
             sum_add(&read, reading[term]);
         }
@@ -4932,7 +5443,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)integer);
+                const embed_i64 linea_value = (embed_i64)((long long)integer);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 8u);
@@ -4945,7 +5456,7 @@ static int main_primes(const char *binary, int64_t base, int64_t count, double r
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)((long long)integer);
+                const embed_i64 linea_value = (embed_i64)((long long)integer);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 12u);
@@ -5014,7 +5525,7 @@ static int model_turns(Complex w, Complex ratio, double z_end, double clock, dou
     {
         const double elapsed = (t_a + (((t_b - t_a) * sample) / samples)) - t_end;
         const Complex grown = c_plus_real(1.0, c_scale(ratio, elapsed));
-        const Complex value = c_mul(c_mul(w, grown), cx(cos(clock * elapsed), sin(clock * elapsed)));
+        const Complex value = c_mul(c_mul(w, grown), cx(arith_cos(clock * elapsed), arith_sin(clock * elapsed)));
         if ((((2.0 * value.re) + rest) > 0.0) != sign)
         {
             return 1;
@@ -5045,8 +5556,8 @@ static int hermite_turns(double z_start, double z_finish, double slope_start, do
     for (int sample = 1; sample < samples; sample += 1)
     {
         const double share = (double)sample / samples;
-        const double square = pow(share, 2.0);
-        const double cube = pow(share, 3.0);
+        const double square = arith_pow(share, 2.0);
+        const double cube = arith_pow(share, 3.0);
         const double value =
             (((((2.0 * cube) - (3.0 * square)) + 1.0) * z_start) + (((cube - (2.0 * square)) + share) * lean_start)) +
             (((-2.0 * cube) + (3.0 * square)) * z_finish) + ((cube - square) * lean_finish);
@@ -5087,7 +5598,7 @@ static int pole_passes(Complex source, double clock, double rate, double *low, d
     {
         return 0;
     }
-    const double half = sqrt(room);
+    const double half = arith_root(room);
     *low = source.re - half;
     *high = source.re + half;
     return 1;
@@ -5106,9 +5617,9 @@ static double side_of(Complex first, Complex second, Complex third)
  * @param[in] count How many.
  * @return          The count.
  */
-static int64_t crossings_of(const Complex *path, size_t count)
+static embed_i64 crossings_of(const Complex *path, size_t count)
 {
-    int64_t crossings = 0;
+    embed_i64 crossings = 0;
     for (size_t first = 0u; (first + 1u) < count; first += 1u)
     {
         for (size_t second = first + 2u; (second + 1u) < count; second += 1u)
@@ -5131,16 +5642,16 @@ static int64_t crossings_of(const Complex *path, size_t count)
 /** @brief theta(t) = (t / 2) ln(t / 2 pi) - t / 2 - pi / 8 + 1 / (48 t), in floating point. */
 static double theta_at(double time)
 {
-    return ((((0.5 * time) * log(time / TWO_PI)) - (0.5 * time)) - (PI_DOUBLE / 8.0)) + (1.0 / (48.0 * time));
+    return ((((0.5 * time) * arith_log(time / TWO_PI)) - (0.5 * time)) - (PI_DOUBLE / 8.0)) + (1.0 / (48.0 * time));
 }
 
 /** @brief The figure of a window: the crossings in w, in F and in the portrait, and the runs of the signs of L. */
 typedef struct
 {
-    int64_t in_w;        /**< The crossings of the track of w. */
-    int64_t in_f;        /**< The crossings of the track of F. */
-    char *signs;         /**< The signs of L, one a run [OWNS]. */
-    int64_t in_portrait; /**< The crossings of (Z, Z' / theta'). */
+    embed_i64 in_w;        /**< The crossings of the track of w. */
+    embed_i64 in_f;        /**< The crossings of the track of F. */
+    char *signs;           /**< The signs of L, one a run [OWNS]. */
+    embed_i64 in_portrait; /**< The crossings of (Z, Z' / theta'). */
 } Shape;
 
 /** @brief A growable list of shapes. */
@@ -5180,11 +5691,11 @@ static void figure_of(const MapPoint *fine, const double *squares, size_t low, s
         (Complex *)map_memory(platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, 0));
     for (size_t lane = low; lane <= high; lane += 1u)
     {
-        const double clock = 0.5 * log(squares[lane]);
+        const double clock = 0.5 * arith_log(squares[lane]);
         portrait[lane - low] = cx(fine[lane].z, slope_at(&fine[lane], clock) / clock);
         track[lane - low] = fine[lane].w;
         const double phase = -theta_at(TWO_PI * squares[lane]);
-        frame[lane - low] = c_mul(fine[lane].w, cx(cos(phase), sin(phase)));
+        frame[lane - low] = c_mul(fine[lane].w, cx(arith_cos(phase), arith_sin(phase)));
     }
     char *const signs = (char *)map_memory(platform_cell_taken(count + 2u, platform_place_g_program_owner, 0));
     size_t sign_count = 0u;
@@ -5231,12 +5742,12 @@ static void shapes_free(Shapes *shapes)
 /** @brief The slip at the dip of a miss, and what goes with it. */
 typedef struct
 {
-    double depth;  /**< |Z| / (2 |F|). */
-    double cosine; /**< cos(phi). */
-    double drag;   /**< The drag. */
-    int64_t apart; /**< The zeros apart in fine steps. */
-    double time;   /**< t at the dip. */
-    double level;  /**< |R| / (2 |F|). */
+    double depth;    /**< |Z| / (2 |F|). */
+    double cosine;   /**< cos(phi). */
+    double drag;     /**< The drag. */
+    embed_i64 apart; /**< The zeros apart in fine steps. */
+    double time;     /**< t at the dip. */
+    double level;    /**< |R| / (2 |F|). */
 } Slip;
 
 /** @brief The order of two doubles, -1, 0 or 1. */
@@ -5291,7 +5802,7 @@ static void complexes_push(Complexes *list, Complex value)
 /** @brief The coupling zeta = 1 + (F'/F) / (i theta') at a fine point. */
 static Complex coupling_at(const MapPoint *fine, const double *squares, size_t lane)
 {
-    return c_plus_real(1.0, c_div(fine[lane].ratio, cx(0.0, 0.5 * log(squares[lane]))));
+    return c_plus_real(1.0, c_div(fine[lane].ratio, cx(0.0, 0.5 * arith_log(squares[lane]))));
 }
 
 /** @brief The distance of a coupling from 1, as abs(zeta - 1) of Python takes it. */
@@ -5338,8 +5849,8 @@ static void shape_rows(const char *label, const Shapes *rows)
     size_t in_portrait = 0u;
     const char **const keys = (const char **)map_memory(
         platform_cell_taken((rows->count + 1u) * sizeof(char *), platform_place_g_program_owner, 0));
-    int64_t *const tallies = (int64_t *)map_memory(
-        platform_cell_taken((rows->count + 1u) * sizeof(int64_t), platform_place_g_program_owner, 0));
+    embed_i64 *const tallies = (embed_i64 *)map_memory(
+        platform_cell_taken((rows->count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
     size_t key_count = 0u;
     for (size_t at = 0u; at < rows->count; at += 1u)
     {
@@ -5465,8 +5976,8 @@ static void hermite_left(const MapPoint *fine, size_t count, const double *squar
     complex_repr(least, least_text, sizeof(least_text));
     complex_repr(farthest, farthest_text, sizeof(farthest_text));
     // The places are below 2^53.
-    const int64_t width = (int64_t)idx->values[miss->finish] - (int64_t)idx->values[miss->start];
-    const int64_t apart = (int64_t)miss->second.before - (int64_t)miss->first.after;
+    const embed_i64 width = (embed_i64)idx->values[miss->finish] - (embed_i64)idx->values[miss->start];
+    const embed_i64 apart = (embed_i64)miss->second.before - (embed_i64)miss->first.after;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "    Hermite leaves: steps ");
@@ -5546,10 +6057,10 @@ static void coupling_row(const char *label, const Complexes *values, double rate
         doubles_push(&far, off_one(value));
         negative += (value.re < 0.0) ? 1u : 0u;
         large += (c_abs(value) > rate) ? 1u : 0u;
-        turned += (fabs(degrees(atan2(value.im, value.re))) > 60.0) ? 1u : 0u;
+        turned += (arith_abs(degrees(arith_atan2(value.im, value.re))) > 60.0) ? 1u : 0u;
     }
     char text[128];
-    deciles_text(&far, "%.3f", text, sizeof(text));
+    deciles_text(&far, 3u, 0u, text, sizeof(text));
     const double count = (double)((values->count > 0u) ? values->count : 1u);
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -5590,23 +6101,23 @@ static int miss_marked(const Miss *miss, const unsigned char (*marked)[TWIST_RUL
 /** @brief The work lists of the twist mode, over every cell. */
 typedef struct
 {
-    Doubles diffs;                     /**< |F'/F of the device less the differences| / theta'. */
-    Doubles courses;                   /**< The course off the tangent at every 97th point. */
-    Doubles miss_courses;              /**< The course at the dips. */
-    Complexes coupling;                /**< The coupling at every 97th point. */
-    Complexes miss_coupling;           /**< The coupling farthest from 1 across each miss. */
-    Shapes figures;                    /**< The figures of the misses. */
-    Shapes lots;                       /**< The figures of the windows by lot. */
-    Half *halves;                      /**< The passes of the half twist [OWNS]. */
-    size_t half_count;                 /**< How many. */
-    size_t half_capacity;              /**< How many the array holds. */
-    Slip *slips;                       /**< The slips [OWNS]. */
-    size_t slip_count;                 /**< How many. */
-    size_t slip_capacity;              /**< How many the array holds. */
-    int64_t caught[TWIST_RULE_COUNT];  /**< The misses each rule catches. */
-    int64_t flagged[TWIST_RULE_COUNT]; /**< The steps each rule flags. */
-    int64_t misses;                    /**< The misses. */
-    int64_t steps;                     /**< The coarse steps. */
+    Doubles diffs;                       /**< |F'/F of the device less the differences| / theta'. */
+    Doubles courses;                     /**< The course off the tangent at every 97th point. */
+    Doubles miss_courses;                /**< The course at the dips. */
+    Complexes coupling;                  /**< The coupling at every 97th point. */
+    Complexes miss_coupling;             /**< The coupling farthest from 1 across each miss. */
+    Shapes figures;                      /**< The figures of the misses. */
+    Shapes lots;                         /**< The figures of the windows by lot. */
+    Half *halves;                        /**< The passes of the half twist [OWNS]. */
+    size_t half_count;                   /**< How many. */
+    size_t half_capacity;                /**< How many the array holds. */
+    Slip *slips;                         /**< The slips [OWNS]. */
+    size_t slip_count;                   /**< How many. */
+    size_t slip_capacity;                /**< How many the array holds. */
+    embed_i64 caught[TWIST_RULE_COUNT];  /**< The misses each rule catches. */
+    embed_i64 flagged[TWIST_RULE_COUNT]; /**< The steps each rule flags. */
+    embed_i64 misses;                    /**< The misses. */
+    embed_i64 steps;                     /**< The coarse steps. */
 } TwistTally;
 
 /**
@@ -5623,7 +6134,7 @@ static void twist_check(const MapPoint *fine, size_t count, const double *square
     for (size_t lane = 1u; (lane + 1u) < count; lane += 97u)
     {
         const Ripple ripple = ripple_at(fine, count, squares, lane);
-        doubles_push(&tally->courses, fabs(degrees(atan2(ripple.swell, ripple.drag))));
+        doubles_push(&tally->courses, arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag))));
         complexes_push(&tally->coupling, coupling_at(fine, squares, lane));
         const Complex before = fine[lane - 1u].w;
         const Complex after = fine[lane + 1u].w;
@@ -5632,9 +6143,9 @@ static void twist_check(const MapPoint *fine, size_t count, const double *square
             continue;
         }
         const Complex ratio = c_div(after, before);
-        const double clock = 0.5 * log(squares[lane]);
+        const double clock = 0.5 * arith_log(squares[lane]);
         const Complex seen =
-            c_sub(c_over(cx(log(c_abs(after) / c_abs(before)), c_angle(ratio)), 2.0 * dt), cx(0.0, clock));
+            c_sub(c_over(cx(arith_log(c_abs(after) / c_abs(before)), c_angle(ratio)), 2.0 * dt), cx(0.0, clock));
         doubles_push(&tally->diffs, c_abs(c_sub(fine[lane].ratio, seen)) / clock);
     }
 }
@@ -5660,17 +6171,17 @@ static void twist_halves(const MapPoint *fine, size_t count, const double *squar
         }
         const Complex source = newton_source(fine, squares, lane);
         const double delta = source.im;
-        const double clock = 0.5 * log(squares[lane]);
+        const double clock = 0.5 * arith_log(squares[lane]);
         // The reach and the center are small counts of fine steps.
-        const int64_t reach = (int64_t)ceil((3.0 * fabs(delta)) / dt);
-        const int64_t centre = (int64_t)lane + py_round((source.re - (TWO_PI * squares[lane])) / dt);
-        if (((fabs(delta) * clock) >= 1.0) || (reach < 4) || ((centre - reach) < 0) ||
-            ((centre + reach) >= (int64_t)count))
+        const embed_i64 reach = (embed_i64)arith_ceil((3.0 * arith_abs(delta)) / dt);
+        const embed_i64 centre = (embed_i64)lane + py_round((source.re - (TWO_PI * squares[lane])) / dt);
+        if (((arith_abs(delta) * clock) >= 1.0) || (reach < 4) || ((centre - reach) < 0) ||
+            ((centre + reach) >= (embed_i64)count))
         {
             continue;
         }
         Sum turn = {0.0, 0.0};
-        for (int64_t near_lane = centre - reach; near_lane <= (centre + reach); near_lane += 1)
+        for (embed_i64 near_lane = centre - reach; near_lane <= (centre + reach); near_lane += 1)
         {
             sum_add(&turn, fine[near_lane].ratio.im);
         }
@@ -5682,8 +6193,8 @@ static void twist_halves(const MapPoint *fine, size_t count, const double *squar
                                                                    platform_place_g_program_owner, 0));
         }
         Half *const half = &tally->halves[tally->half_count];
-        half->depth = fabs(delta) * clock;
-        half->turn = (sum_value(&turn) * dt) / ((2.0 * atan(3.0)) * copysign(1.0, delta));
+        half->depth = arith_abs(delta) * clock;
+        half->turn = (sum_value(&turn) * dt) / ((2.0 * arith_atan(3.0)) * arith_copysign(1.0, delta));
         tally->half_count += 1u;
     }
 }
@@ -5709,7 +6220,7 @@ static void twist_slips(const MapPoint *fine, size_t count, const double *square
         const Miss *const pair = &found->values[miss];
         const size_t dip = dip_of(fine, pair);
         const Ripple ripple = ripple_at(fine, count, squares, dip);
-        doubles_push(&tally->miss_courses, fabs(degrees(atan2(ripple.swell, ripple.drag))));
+        doubles_push(&tally->miss_courses, arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag))));
         if (tally->slip_count >= tally->slip_capacity)
         {
             tally->slip_capacity = (tally->slip_capacity == 0u) ? 64u : (tally->slip_capacity * 2u);
@@ -5719,13 +6230,13 @@ static void twist_slips(const MapPoint *fine, size_t count, const double *square
         }
         const double size = c_abs(fine[dip].w);
         Slip *const slip = &tally->slips[tally->slip_count];
-        slip->depth = fabs(fine[dip].z) / (2.0 * size);
+        slip->depth = arith_abs(fine[dip].z) / (2.0 * size);
         slip->cosine = fine[dip].w.re / size;
         slip->drag = ripple.drag;
         // The lanes are below 2^63.
-        slip->apart = (int64_t)pair->second.before - (int64_t)pair->first.after;
+        slip->apart = (embed_i64)pair->second.before - (embed_i64)pair->first.after;
         slip->time = TWO_PI * squares[dip];
-        slip->level = fabs(fine[dip].z - (2.0 * fine[dip].w.re)) / (2.0 * size);
+        slip->level = arith_abs(fine[dip].z - (2.0 * fine[dip].w.re)) / (2.0 * size);
         tally->slip_count += 1u;
         complexes_push(&tally->miss_coupling, coupling_farthest(fine, squares, pair->first.before, pair->second.after));
     }
@@ -5751,7 +6262,7 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
         const size_t ends[2] = {idx->values[coarse], idx->values[coarse + 1u]};
         const double t_a = TWO_PI * squares[ends[0]];
         const double t_b = TWO_PI * squares[ends[1]];
-        const double clock = 0.5 * log(squares[ends[0]]);
+        const double clock = 0.5 * arith_log(squares[ends[0]]);
         Complex places[2];
         size_t place_count = 0u;
         for (int end = 0; end < 2; end += 1)
@@ -5768,14 +6279,14 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
             for (size_t source = 0u; source < place_count; source += 1u)
             {
                 const Complex one = places[source];
-                if ((t_a <= one.re) && (one.re <= t_b) && ((fabs(one.im) * clock) < TWIST_REACH[reach]))
+                if ((t_a <= one.re) && (one.re <= t_b) && ((arith_abs(one.im) * clock) < TWIST_REACH[reach]))
                 {
                     hits[reach] = 1;
                 }
             }
         }
-        const double slopes[2] = {slope_at(&fine[ends[0]], 0.5 * log(squares[ends[0]])),
-                                  slope_at(&fine[ends[1]], 0.5 * log(squares[ends[1]]))};
+        const double slopes[2] = {slope_at(&fine[ends[0]], 0.5 * arith_log(squares[ends[0]])),
+                                  slope_at(&fine[ends[1]], 0.5 * arith_log(squares[ends[1]]))};
         const int hermite = hermite_turns(fine[ends[0]].z, fine[ends[1]].z, slopes[0], slopes[1], t_b - t_a);
         hits[TWIST_HERMITE] = hermite;
         const int same = (fine[ends[0]].z > 0.0) == (fine[ends[1]].z > 0.0);
@@ -5783,7 +6294,7 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
         for (int end = 0; same && !model && (end < 2); end += 1)
         {
             const MapPoint *const point = &fine[ends[end]];
-            model = model_turns(point->w, point->ratio, point->z, 0.5 * log(squares[ends[end]]),
+            model = model_turns(point->w, point->ratio, point->z, 0.5 * arith_log(squares[ends[end]]),
                                 TWO_PI * squares[ends[end]], t_a, t_b);
         }
         hits[TWIST_MODEL] = same && model;
@@ -5822,15 +6333,15 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
  * @param[in,out] tally     The work lists [BORROWS].
  * @return                  The failed host checks.
  */
-static int64_t twist_cell(const char *binary, const TuringConstants *constants, int64_t nu, double rate,
-                          ZetaTwister *lot, TwistTally *tally)
+static embed_i64 twist_cell(const char *binary, const TuringConstants *constants, embed_i64 nu, double rate,
+                            ZetaTwister *lot, TwistTally *tally)
 {
-    static const int64_t UNIFORM[1] = {1};
+    static const embed_i64 UNIFORM[1] = {1};
     const double rise = turing_rises(nu);
-    const int64_t fine_p = fine_bits(rate, rise);
-    const int64_t step = coarse_step(fine_p, rate, rise);
+    const embed_i64 fine_p = fine_bits(rate, rise);
+    const embed_i64 step = coarse_step(fine_p, rate, rise);
     Listing listed;
-    const int64_t failed = run_listed(binary, constants, nu, fine_p, 2, &listed);
+    const embed_i64 failed = run_listed(binary, constants, nu, fine_p, 2, &listed);
     const MapPoint *const fine = listed.points;
     const size_t count = listed.count;
     double *const squares = squares_of(nu, count);
@@ -5843,7 +6354,7 @@ static int64_t twist_cell(const char *binary, const TuringConstants *constants, 
     misses_on(&idx, fine, count, &found);
     twist_slips(fine, count, squares, &found, tally);
     // The count of misses fits a machine integer.
-    tally->misses += (int64_t)found.count;
+    tally->misses += (embed_i64)found.count;
     // The figure: the track of each miss over its steps and one step each side, against windows as long, by lot.
     for (size_t miss = 0u; miss < found.count; miss += 1u)
     {
@@ -5858,7 +6369,7 @@ static int64_t twist_cell(const char *binary, const TuringConstants *constants, 
     for (int window = 0; window < 60; window += 1)
     {
         // The width of the lot is far below 2^32.
-        const size_t low = (size_t)twister_below(lot, (uint32_t)(count - span - 1u));
+        const size_t low = (size_t)twister_below(lot, (embed_u32)(count - span - 1u));
         figure_of(fine, squares, low, low + span, &tally->lots);
     }
     unsigned char (*const marked)[TWIST_RULE_COUNT] = (unsigned char (*)[TWIST_RULE_COUNT])map_memory(
@@ -5910,7 +6421,19 @@ static void slip_rows(TwistTally *tally)
     const size_t slip_count = tally->slip_count;
     if (slip_count > 1u)
     {
-        qsort(slips, slip_count, sizeof(Slip), slip_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(slip_count) * (sizeof(Slip)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = slips, .bytes = sizeof(Slip), .scratch = sort_scratch,
+                             .count = slip_count, .order = slip_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
     }
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -5971,8 +6494,8 @@ static void slip_rows(TwistTally *tally)
         Doubles over = {NULL, 0u, 0u};
         for (size_t at = 0u; at < row_count; at += 1u)
         {
-            doubles_push(&cosine, fabs(rows[at].cosine));
-            doubles_push(&drag, fabs(rows[at].drag));
+            doubles_push(&cosine, arith_abs(rows[at].cosine));
+            doubles_push(&drag, arith_abs(rows[at].drag));
             // The zeros apart are a small count, exact as a double.
             doubles_push(&apart, (double)rows[at].apart);
             doubles_push(&level, rows[at].level);
@@ -6028,7 +6551,7 @@ static void half_rows(const TwistTally *tally)
         if (rows.count > 0u)
         {
             char text[128];
-            deciles_text(&rows, "%.3f", text, sizeof(text));
+            deciles_text(&rows, 3u, 0u, text, sizeof(text));
             size_t positive = 0u;
             for (size_t at = 0u; at < rows.count; at += 1u)
             {
@@ -6072,16 +6595,16 @@ static void half_rows(const TwistTally *tally)
  * pulse that can pass the clock.
  * @note The run reads the misses in flagged steps, and the share of steps flagged.
  */
-static int main_twist(const char *binary, int64_t base, int64_t count, double rate)
+static int main_twist(const char *binary, embed_i64 base, embed_i64 count, double rate)
 {
     TuringConstants constants;
     turing_constants(&constants);
     static TwistTally tally;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &tally, .bytes = sizeof(tally), .val = 0);
-    int64_t failed = 0;
+    embed_i64 failed = 0;
     ZetaTwister lot;
     twister_seed(&lot, 20261003u);
-    for (int64_t nu = base; nu < (base + count); nu += 1)
+    for (embed_i64 nu = base; nu < (base + count); nu += 1)
     {
         failed += twist_cell(binary, &constants, nu, rate, &lot, &tally);
     }
@@ -6133,7 +6656,7 @@ static int main_twist(const char *binary, int64_t base, int64_t count, double ra
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)((long long)tally.caught[rule]);
+            const embed_i64 linea_value = (embed_i64)((long long)tally.caught[rule]);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 9u);
@@ -6152,7 +6675,7 @@ static int main_twist(const char *binary, int64_t base, int64_t count, double ra
         Doubles *const values = course_sets[set];
         doubles_sort(values);
         char text[128];
-        deciles_text(values, "%.1f", text, sizeof(text));
+        deciles_text(values, 1u, 0u, text, sizeof(text));
         size_t past = 0u;
         for (size_t at = 0u; at < values->count; at += 1u)
         {
@@ -6225,13 +6748,13 @@ static int main_twist(const char *binary, int64_t base, int64_t count, double ra
 /* ---------------------------------------------------------------- the entry */
 
 /** @brief An argument as a whole number, as int() of Python reads it. */
-static int64_t whole_of(const char *text)
+static embed_i64 whole_of(const char *text)
 {
-    return (int64_t)strtoll(text, NULL, 10);
+    return (embed_i64)(long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = text, .end = NULL);
 }
 
 /** @brief A mode that takes a base, a count of cells and a rate. */
-typedef int (*RatedMode)(const char *binary, int64_t base, int64_t count, double rate);
+typedef int (*RatedMode)(const char *binary, embed_i64 base, embed_i64 count, double rate);
 
 /**
  * @brief Runs the mode that the arguments name.
@@ -6242,15 +6765,19 @@ typedef int (*RatedMode)(const char *binary, int64_t base, int64_t count, double
  */
 int program_main(int argc, char **argv)
 {
-#ifdef _WIN32
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
     if (argc < 2)
     {
-        fprintf(stderr, "usage: exact_zeta_miss_map <binary> [first] [last] [coarse] [fine] [folder]\n"
-                        "       exact_zeta_miss_map <binary> e <base> <cells> <heights> <rate> [folder]\n"
-                        "       exact_zeta_miss_map <binary> carrier <base> <cells> <rate> [folder]\n"
-                        "       exact_zeta_miss_map <binary> ripple|pulse|source|primes|twist <base> <cells> <rate>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "usage: exact_zeta_miss_map <binary> [first] [last] [coarse] [fine] [folder]\n       "
+                          "exact_zeta_miss_map <binary> e <base> <cells> <heights> <rate> [folder]\n       "
+                          "exact_zeta_miss_map <binary> carrier <base> <cells> <rate> [folder]\n       "
+                          "exact_zeta_miss_map <binary> ripple|pulse|source|primes|twist <base> <cells> <rate>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     const char *const binary = argv[1];
@@ -6264,10 +6791,19 @@ int program_main(int argc, char **argv)
         {
             if (argc < 6)
             {
-                fprintf(stderr, "usage: exact_zeta_miss_map <binary> %s <base> <cells> <rate>\n", RATED[at]);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "usage: exact_zeta_miss_map <binary> ");
+                    mmgr_line_put(&engine_note.line, RATED[at]);
+                    mmgr_line_put(&engine_note.line, " <base> <cells> <rate>");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 2;
             }
-            return RUNS[at](binary, whole_of(argv[3]), whole_of(argv[4]), strtod(argv[5], NULL));
+            return RUNS[at](binary, whole_of(argv[3]), whole_of(argv[4]),
+                            EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL));
         }
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "e",
@@ -6275,10 +6811,18 @@ int program_main(int argc, char **argv)
     {
         if (argc < 7)
         {
-            fprintf(stderr, "usage: exact_zeta_miss_map <binary> e <base> <cells> <heights> <rate> [folder]\n");
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line,
+                              "usage: exact_zeta_miss_map <binary> e <base> <cells> <heights> <rate> [folder]");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             return 2;
         }
-        return main_folds(binary, whole_of(argv[3]), whole_of(argv[4]), whole_of(argv[5]), strtod(argv[6], NULL),
+        return main_folds(binary, whole_of(argv[3]), whole_of(argv[4]), whole_of(argv[5]),
+                          EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[6], .end = NULL),
                           (argc > 7) ? argv[7] : NULL);
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "carrier",
@@ -6286,15 +6830,23 @@ int program_main(int argc, char **argv)
     {
         if (argc < 6)
         {
-            fprintf(stderr, "usage: exact_zeta_miss_map <binary> carrier <base> <cells> <rate> [folder]\n");
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line,
+                              "usage: exact_zeta_miss_map <binary> carrier <base> <cells> <rate> [folder]");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             return 2;
         }
-        return main_carrier(binary, whole_of(argv[3]), whole_of(argv[4]), strtod(argv[5], NULL),
+        return main_carrier(binary, whole_of(argv[3]), whole_of(argv[4]),
+                            EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL),
                             (argc > 6) ? argv[6] : NULL);
     }
-    const int64_t first = (argc > 2) ? whole_of(argv[2]) : 300;
-    const int64_t last = (argc > 3) ? whole_of(argv[3]) : 304;
-    const int64_t coarse_bits = (argc > 4) ? whole_of(argv[4]) : 15;
-    const int64_t fine_p = (argc > 5) ? whole_of(argv[5]) : 18;
+    const embed_i64 first = (argc > 2) ? whole_of(argv[2]) : 300;
+    const embed_i64 last = (argc > 3) ? whole_of(argv[3]) : 304;
+    const embed_i64 coarse_bits = (argc > 4) ? whole_of(argv[4]) : 15;
+    const embed_i64 fine_p = (argc > 5) ? whole_of(argv[5]) : 18;
     return main_map(binary, first, last, coarse_bits, fine_p, (argc > 6) ? argv[6] : NULL);
 }

@@ -6,9 +6,8 @@
 #ifndef QRY_WRITER_INTERNAL_H
 #define QRY_WRITER_INTERNAL_H
 
+#include "embed_atomic.h"
 #include "qry_member.h"
-
-#include <stdatomic.h>
 
 // The shared region of the run takes its layout from the bytes that the writer starts with, the request. The writer
 // makes it whole:
@@ -51,9 +50,9 @@ _Static_assert((QRY_WRITER_PIECE_BYTES != 0ULL) && (QRY_WRITER_PIECE_BYTES <= (1
 // Only the member moves `tail`, and only the writer moves `head`
 struct QryRing
 {
-    _Atomic unsigned long long owner;
-    _Atomic unsigned long long head;
-    _Atomic unsigned long long tail;
+    embed_atomic_u64 owner;
+    embed_atomic_u64 head;
+    embed_atomic_u64 tail;
     unsigned long long unused[5];
     unsigned char bytes[QRY_WRITER_RING_BYTES];
 };
@@ -76,27 +75,27 @@ struct QryRing
 struct QryShared
 {
     char top[QRY_WRITER_TOP_MAX_LEN];
-    _Atomic unsigned int stop;
+    embed_atomic_u32 stop;
     unsigned int unused;
-    _Atomic unsigned long long corrupt;
-    _Atomic unsigned long long unplaced;
-    _Atomic unsigned long long scheduled;
-    _Atomic unsigned long long tail;
-    _Atomic unsigned long long panicked;
-    _Atomic unsigned long long closed;
+    embed_atomic_u64 corrupt;
+    embed_atomic_u64 unplaced;
+    embed_atomic_u64 scheduled;
+    embed_atomic_u64 tail;
+    embed_atomic_u64 panicked;
+    embed_atomic_u64 closed;
     unsigned long long members;
     unsigned long long places;
     unsigned long long run_bytes;
     unsigned long long rings_at;
     unsigned long long schedule_at;
     unsigned long long records_at;
-    _Atomic unsigned long long whole;
+    embed_atomic_u64 whole;
 };
 
 // The layout of the region from the requested bytes. That is the members, the places and the bytes of the records into
 // each, and the whole that the region takes. The head and each part are on a 64-byte boundary
 static inline unsigned long long qry_shared_positioned(unsigned long long requested, unsigned long long *members,
-                                                 unsigned long long *places, unsigned long long *run_bytes)
+                                                       unsigned long long *places, unsigned long long *run_bytes)
 {
     const unsigned long long head = (sizeof(QryShared) + 63ULL) & ~63ULL;
     const unsigned long long rings = (requested / 2ULL) / sizeof(QryRing);

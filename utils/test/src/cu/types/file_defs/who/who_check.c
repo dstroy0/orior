@@ -17,7 +17,6 @@
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/table_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -67,13 +66,24 @@ int program_main(int count, char **words)
 
     char named[2400];
     char expected[128];
-    snprintf(expected, sizeof(expected), "utils/test/src/cu/types/file_defs/who/who_check.c:%u ", line);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&buffer_line, "utils/test/src/cu/types/file_defs/who/who_check.c:");
+        mmgr_line_decimal(&buffer_line, line, 1u);
+        mmgr_line_put(&buffer_line, " ");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(who_named(here, named, sizeof(named)) &&
                    (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = expected, .ci = EMBED_FALSE)),
                "a who named gives this file's path and line");
     char program[160];
-    snprintf(program, sizeof(program), " utils/test/src/cu/types/file_defs/who/who_check.c %llu", here.time);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(program, sizeof(program));
+        mmgr_line_put(&buffer_line, " utils/test/src/cu/types/file_defs/who/who_check.c ");
+        mmgr_line_decimal(&buffer_line, here.time, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = program, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL,
                "and the program's source, and the time");
@@ -88,7 +98,12 @@ int program_main(int count, char **words)
     }
 
     char path[1024];
-    snprintf(path, sizeof(path), "%s/who_check.txt", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/who_check.txt");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(qry_member_filed(path, "who\n", 4u) != 0ull, "a file is written through the run's writer");
     qry_member_settled();
     const unsigned char *bytes = NULL;

@@ -7,6 +7,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "disasm_verify.h"
+#include "embed_types.h"
 
 typedef struct
 {
@@ -52,11 +53,11 @@ EMBED_INLINE unsigned long long read_line_end(const DisasmVerifyReadCtx *args)
 EMBED_INLINE int read_by_name(const DisasmVerifyReadCtx *args)
 {
     // Explicit cast reads the byte as its code point
-    const int lower = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)args->character});
+    const int lower = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->character});
     // Explicit cast reads the byte as its code point
-    const int upper = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->character});
+    const int upper = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character});
     // Explicit cast reads the byte as its code point
-    const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->character});
+    const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character});
     return lower || upper || digit || (args->character == '_') || (args->character == '.') || (args->character == '$');
 }
 
@@ -162,7 +163,7 @@ EMBED_INLINE int read_hex(const DisasmVerifyReadCtx *args)
         const char character = args->text[*at];
         unsigned long long digit = 16ULL;
         // Explicit cast reads the byte as its code point
-        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character}))
+        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}))
         {
             digit = (unsigned long long)(character - '0');
         }

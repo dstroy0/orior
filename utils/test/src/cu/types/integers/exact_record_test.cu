@@ -10,17 +10,15 @@
 //   two by select.
 // The test is one job on the device's tessera daemon.
 #include "../../../../../../includes/exact_types/integers/exact_record/exact_record.h"
+#include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../../../../../includes/platform/platform_device.h"
-#include <stdlib.h>
 
 #define RECORD_TEST_LINE 8192ull
 

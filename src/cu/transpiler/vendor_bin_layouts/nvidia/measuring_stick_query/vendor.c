@@ -3,6 +3,7 @@
 // vendor.c: the vendor's instruction set for the part the cross reads for, and whether its disassembler reads a piece
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "msq_internal.h"
 
@@ -30,11 +31,11 @@ int msq_tables_read(void)
     for (const char *at = s_architecture; (*at != '\0') && (length < (sizeof(part) - 2u)); at += 1)
     {
         // Explicit cast reads the byte as its code point
-        const char c = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)*at);
+        const char c = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)*at);
         // the part's name puts an underscore between its characters and its digits
         // Explicit cast reads the byte as its code point
-        if ((length != 0u) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)c) &&
-            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)part[length - 1u]))
+        if ((length != 0u) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)c) &&
+            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)part[length - 1u]))
         {
             part[length] = '_';
             length += 1u;

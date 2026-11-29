@@ -1,13 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "vis_png.h"
 #include "../../../../includes/platform/platform.h"
+#include "vis_png.h"
 
 #include "track.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define VIS_CROP 64u
 
@@ -30,21 +28,21 @@ static unsigned int png_crc(const unsigned char *bytes, size_t count, unsigned i
     return crc;
 }
 
-static void png_chunk(FILE *handle, const char *type, const unsigned char *data, size_t length)
+static void png_chunk(PlatformFile *handle, const char *type, const unsigned char *data, size_t length)
 {
     const unsigned char size[4] = {(unsigned char)(length >> 24u), (unsigned char)(length >> 16u),
                                    (unsigned char)(length >> 8u), (unsigned char)length};
-    fwrite(size, 1u, 4u, handle);
-    fwrite(type, 1u, 4u, handle);
+    platform_file_write_items(size, 1u, 4u, handle);
+    platform_file_write_items(type, 1u, 4u, handle);
     if (length > 0u)
     {
-        fwrite(data, 1u, length, handle);
+        platform_file_write_items(data, 1u, length, handle);
     }
     unsigned int crc = png_crc((const unsigned char *)type, 4u, 0xFFFFFFFFu);
     crc = png_crc(data, length, crc) ^ 0xFFFFFFFFu;
     const unsigned char tail[4] = {(unsigned char)(crc >> 24u), (unsigned char)(crc >> 16u), (unsigned char)(crc >> 8u),
                                    (unsigned char)crc};
-    fwrite(tail, 1u, 4u, handle);
+    platform_file_write_items(tail, 1u, 4u, handle);
 }
 
 static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned int width, unsigned int height)
@@ -54,13 +52,13 @@ static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned in
     const size_t blocks = (raw + 65534u) / 65535u;
     const size_t stream_bytes = 2u + blocks * 5u + raw + 4u;
     unsigned char *const stream = (unsigned char *)platform_cell_taken(stream_bytes, platform_place_g_program_owner, 0);
-    FILE *const handle = fopen(path, "wb");
+    PlatformFile *const handle = platform_file_open(path, "wb");
     if ((stream == NULL) || (handle == NULL))
     {
         platform_cell_released(stream, platform_place_g_program_owner);
         if (handle != NULL)
         {
-            fclose(handle);
+            platform_file_close(handle);
         }
         return 0;
     }
@@ -103,7 +101,7 @@ static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned in
     stream[at + 3u] = (unsigned char)adler;
     at += 4u;
     static const unsigned char signature[8] = {137u, 80u, 78u, 71u, 13u, 10u, 26u, 10u};
-    fwrite(signature, 1u, 8u, handle);
+    platform_file_write_items(signature, 1u, 8u, handle);
     const unsigned char header[13] = {(unsigned char)(width >> 24u),
                                       (unsigned char)(width >> 16u),
                                       (unsigned char)(width >> 8u),
@@ -120,8 +118,8 @@ static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned in
     png_chunk(handle, "IHDR", header, 13u);
     png_chunk(handle, "IDAT", stream, at);
     png_chunk(handle, "IEND", NULL, 0u);
-    const int ok = (ferror(handle) == 0);
-    fclose(handle);
+    const int ok = (platform_file_failed(handle) == 0);
+    platform_file_close(handle);
     platform_cell_released(stream, platform_place_g_program_owner);
     return ok;
 }
@@ -328,8 +326,17 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
                      magenta);
 
         char path[ENGINE_PATH_CAPACITY];
-        const int written = snprintf(path, sizeof(path), "%s/%s_t%u_edge%u.png", inputs->vis_directory, inputs->sample,
-                                     view->earlier->time, view->edge);
+        VerbaLinea formed_line_1 = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&formed_line_1, inputs->vis_directory);
+        mmgr_line_put(&formed_line_1, "/");
+        mmgr_line_put(&formed_line_1, inputs->sample);
+        mmgr_line_put(&formed_line_1, "_t");
+        mmgr_line_decimal(&formed_line_1, view->earlier->time, 1u);
+        mmgr_line_put(&formed_line_1, "_edge");
+        mmgr_line_decimal(&formed_line_1, view->edge, 1u);
+        mmgr_line_put(&formed_line_1, ".png");
+        (void)mmgr_line_finish(&formed_line_1);
+        const int written = (int)formed_line_1.at;
         ok = (written > 0) && ((size_t)written < sizeof(path)) && write_png_rgb(path, rgb, width, height);
         unsigned int linked_count = links_begin[1] - links_begin[0];
         int linked_true = 0;
@@ -346,21 +353,85 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
             (view->agree_view > 0ULL)
                 ? ((unsigned long long)view->land_true * 200ULL + view->agree_view) / (2ULL * view->agree_view)
                 : 0ULL;
-        fprintf(inputs->vis_index,
-                "<figure><img src=\"%s_t%u_edge%u.png\"><figcaption><b>%s</b> %s frame %u&rarr;%u &middot; "
-                "source node z%d y%d x%d, target node z%d y%d x%d (step %d %d %d) &middot; peak z%d y%d x%d carried by "
-                "lag %d %d %d to z%d &middot; view lag %d %d %d &middot; cell %zu voxels in %u bodies, true target %u "
-                "voxels &middot; agrees %llu%% at view lag, %llu%% at true step &middot; at view lag %llu%% lands in "
-                "true target, spread over %u objects &middot; tree linked it to %u object%s%s</figcaption></figure>\n",
-                inputs->sample, view->earlier->time, view->edge, EDGE_STATUS_NAMES[view->status], inputs->sample,
-                view->earlier->time, view->later->time, view->from[1], view->from[2], view->from[3], view->to[1],
-                view->to[2], view->to[3], view->to[1] - view->from[1], view->to[2] - view->from[2],
-                view->to[3] - view->from[3], peak_place[0], peak_place[1], peak_place[2], lag[0], lag[1], lag[2],
-                peak_place[0] + lag[0], view->earlier->lag_to_next[0], view->earlier->lag_to_next[1],
-                view->earlier->lag_to_next[2], view->cell_size, view->leaves, view->target_size, view_share, true_share,
-                landing_share, view->land_objects, linked_count, (linked_count == 1u) ? "" : "s",
-                (linked_true != 0) ? ", including the true target" : "");
-        fflush(inputs->vis_index);
+        {
+            mmgr_line_put(platform_file_line(inputs->vis_index), "<figure><img src=\"");
+            mmgr_line_put(platform_file_line(inputs->vis_index), inputs->sample);
+            mmgr_line_put(platform_file_line(inputs->vis_index), "_t");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view->earlier->time, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), "_edge");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view->edge, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), ".png\"><figcaption><b>");
+            mmgr_line_put(platform_file_line(inputs->vis_index), EDGE_STATUS_NAMES[view->status]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), "</b> ");
+            mmgr_line_put(platform_file_line(inputs->vis_index), inputs->sample);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " frame ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view->earlier->time, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), "&rarr;");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view->later->time, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " &middot; source node z");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->from[1]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " y");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->from[2]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " x");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->from[3]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), ", target node z");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->to[1]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " y");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->to[2]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " x");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->to[3]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " (step ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->to[1] - view->from[1]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->to[2] - view->from[2]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->to[3] - view->from[3]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), ") &middot; peak z");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), peak_place[0]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " y");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), peak_place[1]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " x");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), peak_place[2]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " carried by lag ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), lag[0]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), lag[1]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), lag[2]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " to z");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), peak_place[0] + lag[0]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " &middot; view lag ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->earlier->lag_to_next[0]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->earlier->lag_to_next[1]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " ");
+            mmgr_line_decimal_signed(platform_file_line(inputs->vis_index), view->earlier->lag_to_next[2]);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " &middot; cell ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view->cell_size, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " voxels in ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view->leaves, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " bodies, true target ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view->target_size, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " voxels &middot; agrees ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view_share, 1u);
+            mmgr_line_ch(platform_file_line(inputs->vis_index), '%');
+            mmgr_line_put(platform_file_line(inputs->vis_index), " at view lag, ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), true_share, 1u);
+            mmgr_line_ch(platform_file_line(inputs->vis_index), '%');
+            mmgr_line_put(platform_file_line(inputs->vis_index), " at true step &middot; at view lag ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), landing_share, 1u);
+            mmgr_line_ch(platform_file_line(inputs->vis_index), '%');
+            mmgr_line_put(platform_file_line(inputs->vis_index), " lands in true target, spread over ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), view->land_objects, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " objects &middot; tree linked it to ");
+            mmgr_line_decimal(platform_file_line(inputs->vis_index), linked_count, 1u);
+            mmgr_line_put(platform_file_line(inputs->vis_index), " object");
+            mmgr_line_put(platform_file_line(inputs->vis_index), (linked_count == 1u) ? "" : "s");
+            mmgr_line_put(platform_file_line(inputs->vis_index),
+                          (linked_true != 0) ? ", including the true target" : "");
+            mmgr_line_put(platform_file_line(inputs->vis_index), "</figcaption></figure>\n");
+        }
+        platform_file_flush(inputs->vis_index);
     }
     platform_cell_released(rgb, platform_place_g_program_owner);
     platform_cell_released(raw[0], platform_place_g_program_owner);

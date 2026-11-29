@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "drift.h"
-#include "../../../../includes/platform/platform.h"
 #include "../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../includes/platform/platform.h"
+#include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
+#include "../../../../src/cu/engine/engine_note.h"
+#include "drift.h"
+#include "embed_types.h"
 #include "hessian.h"
 #include "peaks.h"
 #include "scan.h"
-#include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define SCAN_MEASUREMENT_MAX 65535u
 
@@ -96,9 +96,9 @@ static void scan_exact_unsigned(OriorExactInteger *value, unsigned long long num
 {
     orior_exact_zero(value);
     // the low half of a 64-bit word fits one 32-bit limb
-    value->limb[0] = (uint32_t)(number & 0xFFFFFFFFull);
+    value->limb[0] = (embed_u32)(number & 0xFFFFFFFFull);
     // the high half, shifted down, is below 2^32
-    value->limb[1] = (uint32_t)(number >> 32u);
+    value->limb[1] = (embed_u32)(number >> 32u);
     value->sign = (number == 0ull) ? 0 : 1;
 }
 
@@ -226,8 +226,17 @@ static int scan_load(const ScanRequest *request, const char *sample, ScanVolume 
         sized && (volume->extent[0] <= ((0xFFFFFFFFFFFFFFFFull / SCAN_MEASUREMENT_MAX) / volume->voxels));
     if (summed == 0)
     {
-        fprintf(stderr, "  scan: %s: its .iapx in %s did not load, or its frames are too wide to scan\n", sample,
-                request->set);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  scan: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .iapx in ");
+            mmgr_line_put(&engine_note.line, request->set);
+            mmgr_line_put(&engine_note.line, " did not load, or its frames are too wide to scan");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         platform_cell_released(volume->lanes, platform_place_g_program_owner);
         volume->lanes = NULL;
     }
@@ -308,26 +317,33 @@ static unsigned long long scan_on_face(const unsigned int *voxels, unsigned int 
     return on_face;
 }
 
-static int scan_write(FILE *file, const void *words, size_t bytes)
+static int scan_write(PlatformFile *file, const void *words, size_t bytes)
 {
-    return (bytes == 0u) || (fwrite(words, 1u, bytes, file) == bytes);
+    return (bytes == 0u) || (platform_file_write_items(words, 1u, bytes, file) == bytes);
 }
 
 static int scan_readings_write(const char *set, const char *sample, const unsigned long long *counts,
                                const ScanFooting *footing)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, ".readings") ? fopen(path, "wb") : NULL;
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, ".readings") ? platform_file_open(path, "wb") : NULL;
     const int written = (file != NULL) && scan_write(file, counts, SCAN_READINGS * sizeof(unsigned long long)) &&
                         scan_write(file, footing, sizeof(*footing));
-    const int closed = (file != NULL) && (fclose(file) == 0);
+    const int closed = (file != NULL) && (platform_file_close(file) == 0);
     if ((written == 0) || (closed == 0))
     {
-        fprintf(stderr, "  scan: %s: the readings could not be written\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  scan: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the readings could not be written");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     if ((file != NULL) && ((written == 0) || (closed == 0)))
     {
-        (void)remove(path);
+        (void)platform_file_removed(path);
     }
     return written && closed;
 }
@@ -335,23 +351,43 @@ static int scan_readings_write(const char *set, const char *sample, const unsign
 static int scan_set_write(const ScanRequest *request, const ScanContrast *contrast)
 {
     char path[ENGINE_PATH_CAPACITY];
-    const int written = snprintf(path, sizeof(path), "%s/scan.set", request->set);
+    VerbaLinea formed_line_1 = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&formed_line_1, request->set);
+    mmgr_line_put(&formed_line_1, "/scan.set");
+    (void)mmgr_line_finish(&formed_line_1);
+    const int written = (int)formed_line_1.at;
     // a non-negative length is compared whole against the capacity
-    FILE *const file = ((written > 0) && ((size_t)written < sizeof(path))) ? fopen(path, "wb") : NULL;
-    int ok = (file != NULL) && (fprintf(file, "readings %llu\nbits %u\nsamples %u\n", contrast->readings,
-                                        contrast->bits, request->count) > 0);
+    PlatformFile *const file =
+        ((written > 0) && ((size_t)written < sizeof(path))) ? platform_file_open(path, "wb") : NULL;
+    unsigned long long formed_mark_1;
+    int ok = (file != NULL) &&
+             ((formed_mark_1 = platform_file_mark(file), mmgr_line_put(platform_file_line(file), "readings "),
+               mmgr_line_decimal(platform_file_line(file), contrast->readings, 1u),
+               mmgr_line_put(platform_file_line(file), "\nbits "),
+               mmgr_line_decimal(platform_file_line(file), contrast->bits, 1u),
+               mmgr_line_put(platform_file_line(file), "\nsamples "),
+               mmgr_line_decimal(platform_file_line(file), request->count, 1u),
+               mmgr_line_put(platform_file_line(file), "\n"), platform_file_written_since(file, formed_mark_1)) > 0);
     for (unsigned int at = 0u; ok && (at < request->count); at += 1u)
     {
-        ok = (fprintf(file, "%s\n", request->samples[at]) > 0);
+        unsigned long long formed_mark_2;
+        ok = ((formed_mark_2 = platform_file_mark(file), mmgr_line_put(platform_file_line(file), request->samples[at]),
+               mmgr_line_put(platform_file_line(file), "\n"), platform_file_written_since(file, formed_mark_2)) > 0);
     }
-    const int closed = (file != NULL) && (fclose(file) == 0);
+    const int closed = (file != NULL) && (platform_file_close(file) == 0);
     if ((ok == 0) || (closed == 0))
     {
-        fprintf(stderr, "  scan: the set's contrast could not be written to %s/scan.set\n", request->set);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  scan: the set's contrast could not be written to ");
+        mmgr_line_put(&engine_note.line, request->set);
+        mmgr_line_put(&engine_note.line, "/scan.set");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     if ((file != NULL) && ((ok == 0) || (closed == 0)))
     {
-        (void)remove(path);
+        (void)platform_file_removed(path);
     }
     return ok && closed;
 }
@@ -450,18 +486,19 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
     contrast->plane_capacity =
         ((planes != NULL) && (plane_words > contrast->plane_capacity)) ? plane_words : contrast->plane_capacity;
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = ((planes != NULL) && engine_sample_path(path, sizeof(path), request->set, sample, ".points"))
-                           ? fopen(path, "wb")
-                           : NULL;
+    PlatformFile *const file =
+        ((planes != NULL) && engine_sample_path(path, sizeof(path), request->set, sample, ".points"))
+            ? platform_file_open(path, "wb")
+            : NULL;
     char hessian_path[ENGINE_PATH_CAPACITY];
-    FILE *const hessian_file =
+    PlatformFile *const hessian_file =
         ((file != NULL) && engine_sample_path(hessian_path, sizeof(hessian_path), request->set, sample, ".shape"))
-            ? fopen(hessian_path, "wb")
+            ? platform_file_open(hessian_path, "wb")
             : NULL;
     char drift_path[ENGINE_PATH_CAPACITY];
-    FILE *const drift_file =
+    PlatformFile *const drift_file =
         ((hessian_file != NULL) && engine_sample_path(drift_path, sizeof(drift_path), request->set, sample, ".drift"))
-            ? fopen(drift_path, "wb")
+            ? platform_file_open(drift_path, "wb")
             : NULL;
     int ok = (file != NULL) && (hessian_file != NULL) && (drift_file != NULL) &&
              scan_positive_reserve(points, (size_t)DRIFT_WORDS(voxels)) && scan_write(file, header, sizeof(header)) &&
@@ -533,8 +570,21 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         }
         if (ok && (faced != on_face))
         {
-            fprintf(stderr, "  scan: %s: frame %u: %llu points have faces from the device, %llu are on a face\n",
-                    sample, frame, faced, on_face);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  scan: ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, ": frame ");
+                mmgr_line_decimal(&engine_note.line, frame, 1u);
+                mmgr_line_put(&engine_note.line, ": ");
+                mmgr_line_decimal(&engine_note.line, faced, 1u);
+                mmgr_line_put(&engine_note.line, " points have faces from the device, ");
+                mmgr_line_decimal(&engine_note.line, on_face, 1u);
+                mmgr_line_put(&engine_note.line, " are on a face");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             ok = 0;
         }
         // S2: the frame's positive set, and the lag that best carries the previous frame's onto it
@@ -560,7 +610,16 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
             const long agreed = shift_agreement_run(&agreement);
             if (agreed != 0L)
             {
-                fprintf(stderr, "  scan: %s: the drift errored frames %u and %u\n", sample, frame - 1u, frame);
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  scan: ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, ": the drift errored frames ");
+                mmgr_line_decimal(&engine_note.line, frame - 1u, 1u);
+                mmgr_line_put(&engine_note.line, " and ");
+                mmgr_line_decimal(&engine_note.line, frame, 1u);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
             }
             ok = (agreed == 0L) && scan_write(drift_file, agreement.lag, ENGINE_AXES * sizeof(int)) &&
                  scan_write(drift_file, &agreement.agreement, sizeof(agreement.agreement));
@@ -578,25 +637,34 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         results->least = (ok && (count < results->least)) ? count : results->least;
         results->on_face += ok ? on_face : 0ull;
     }
-    const int closed = (file != NULL) && (fclose(file) == 0);
-    const int hessian_closed = (hessian_file != NULL) && (fclose(hessian_file) == 0);
-    const int drift_closed = (drift_file != NULL) && (fclose(drift_file) == 0);
+    const int closed = (file != NULL) && (platform_file_close(file) == 0);
+    const int hessian_closed = (hessian_file != NULL) && (platform_file_close(hessian_file) == 0);
+    const int drift_closed = (drift_file != NULL) && (platform_file_close(drift_file) == 0);
     const int complete = ok && closed && hessian_closed && drift_closed;
     if (complete == 0)
     {
-        fprintf(stderr, "  scan: %s: the points stopped at frame %llu of %u\n", sample, results->frames, header[0]);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  scan: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the points stopped at frame ");
+        mmgr_line_decimal(&engine_note.line, results->frames, 1u);
+        mmgr_line_put(&engine_note.line, " of ");
+        mmgr_line_decimal(&engine_note.line, header[0], 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     if ((file != NULL) && (complete == 0))
     {
-        (void)remove(path);
+        (void)platform_file_removed(path);
     }
     if ((hessian_file != NULL) && (complete == 0))
     {
-        (void)remove(hessian_path);
+        (void)platform_file_removed(hessian_path);
     }
     if ((drift_file != NULL) && (complete == 0))
     {
-        (void)remove(drift_path);
+        (void)platform_file_removed(drift_path);
     }
     return complete;
 }
@@ -636,10 +704,20 @@ extern "C" long scan_set(const ScanRequest *request)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &contrast, .bytes = sizeof(contrast), .val = 0);
     if (drift_weights(request->voxel_pm, contrast.weights) == 0)
     {
-        fprintf(stderr,
-                "  scan: voxel_pm %llu, %llu, %llu gives the drift no weights: a size is zero, or a size over"
-                " their greatest common divisor squares past 32 bits\n",
-                request->voxel_pm[0], request->voxel_pm[1], request->voxel_pm[2]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  scan: voxel_pm ");
+            mmgr_line_decimal(&engine_note.line, request->voxel_pm[0], 1u);
+            mmgr_line_put(&engine_note.line, ", ");
+            mmgr_line_decimal(&engine_note.line, request->voxel_pm[1], 1u);
+            mmgr_line_put(&engine_note.line, ", ");
+            mmgr_line_decimal(&engine_note.line, request->voxel_pm[2], 1u);
+            mmgr_line_put(&engine_note.line, " gives the drift no weights: a size is zero, or a size over their "
+                                             "greatest common divisor squares past 32 bits");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return SCAN_ERROR;
     }
     {
@@ -685,7 +763,13 @@ extern "C" long scan_set(const ScanRequest *request)
     ok = ok && (contrast.bits != 0u) && (contrast.residual_limbs != 0u) && scan_set_write(request, &contrast);
     if (ok == 0)
     {
-        fprintf(stderr, "  scan: the set was not ingested whole, so no frame is scanned\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  scan: the set was not ingested whole, so no frame is scanned");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         platform_cell_released(cumulative, platform_place_g_program_owner);
         platform_cell_released(sample_counts, platform_place_g_program_owner);
         return SCAN_ERROR;
@@ -730,7 +814,15 @@ extern "C" long scan_set(const ScanRequest *request)
         const char *const sample = request->samples[at];
         if (scan_sample(request, sample, &contrast, &points, &results) == 0)
         {
-            fprintf(stderr, "  scan: %s failed\n", sample);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  scan: ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, " failed");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             failed += 1u;
             continue;
         }

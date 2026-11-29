@@ -4,6 +4,7 @@
 // the check. Also the axioms that a theorem rests on, and the copy of a file that the call checks
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "validate_internal.h"
 
 // the max bytes of the lines of a check's output that are no message, recorded as one error
@@ -91,7 +92,7 @@ EMBED_INLINE int messages_position(const ValidateMessagesCtx *args)
     {
         const unsigned long long digit = (unsigned long long)(text[at] - '0');
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]})) ||
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]})) ||
             (sum > (~0ULL - digit) / 10ULL))
         {
             return 0;

@@ -10,9 +10,6 @@
 #include "../../sass_assemble.h"
 #include "../interface_sass_probe.h"
 
-#include <ctype.h>
-#include <stdlib.h>
-
 // the max bytes a cubin read for cubin_safe takes
 #define SASS_SAFE_CUBIN 1048576u
 

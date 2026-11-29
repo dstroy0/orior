@@ -9,7 +9,7 @@
 #define QUERY_H
 #include "../../cli/src/command_line/callback_cfg.h"
 #include "embed_dispatch_layout.h"
-#include <stddef.h>
+#include "embed_types.h"
 
 typedef struct QueryCfg QueryCfg;
 

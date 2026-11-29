@@ -11,6 +11,7 @@
 // end. The word moves to the next line where it passes the width. A run of characters of one mark on one line is one
 // item.
 #include "preview_markdown.h"
+#include "embed_types.h"
 
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -511,8 +512,8 @@ EMBED_INLINE int character_word(const MarkdownCtx *args)
 {
     const unsigned char character = args->character;
     // Explicit cast reads the byte as its code point
-    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)character}) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character})) || (character >= 0x80u);
+    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)character}) ||
+           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character})) || (character >= 0x80u);
 }
 
 // whether the bytes from `from` to before `to` start with the `length` bytes of `bytes`, in any case
@@ -526,7 +527,7 @@ EMBED_INLINE int starts_with(const MarkdownCtx *args)
     {
         const unsigned char one = (unsigned char)args->text[args->from + at];
         // Explicit cast reads the byte as its code point
-        const unsigned char lower = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+        const unsigned char lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
         if (lower != (unsigned char)args->bytes[at])
         {
             return 0;
@@ -1018,7 +1019,7 @@ EMBED_INLINE int slice_item(const MarkdownCtx *args)
     unsigned long long number = 0ULL;
     unsigned int digits = 0u;
     // Explicit cast reads the byte as its code point
-    while ((at < to) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]}) && (digits < 9u))
+    while ((at < to) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]}) && (digits < 9u))
     {
         // a digit's value is its byte less the zero's
         number = (number * 10ULL) + (unsigned long long)(unsigned char)(text[at] - '0');

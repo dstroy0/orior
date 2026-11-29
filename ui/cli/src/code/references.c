@@ -12,6 +12,7 @@
 #include "../servers/servers.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "symbols.h"
 
 // the max bytes the paths, the texts and the records each grow to as the tree answers
@@ -314,9 +315,9 @@ EMBED_INLINE int references_is_name(const ReferencesCtx *args)
     {
         const char byte = args->name[at];
         // Explicit cast reads the byte as its code point
-        const int letter = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)byte}) || (byte == '_');
+        const int letter = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)byte}) || (byte == '_');
         // Explicit cast reads the byte as its code point
-        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)byte});
+        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)byte});
         if (!letter && !(digit && (at != 0ULL)))
         {
             return 0;

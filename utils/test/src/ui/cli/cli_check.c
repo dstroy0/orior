@@ -3,6 +3,7 @@
 // cli_check.c: the checks of orior's C side, each printed on the output as it is made, and their count last
 #include "cli_check.h"
 #include "../../../../../ui/cli/src/command_line/pool.h"
+#include "embed_types.h"
 
 #include "../../../../../ui/cli/src/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -236,7 +237,7 @@ void cli_check_server(const char *name, unsigned int port, char *host, unsigned 
     for (const char *character = (colon != NULL) ? colon + 1 : ""; digits && (character[0] != '\0'); character += 1)
     {
         // Explicit cast reads the byte as its code point
-        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character[0]}) && (number < 65536ull);
+        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character[0]}) && (number < 65536ull);
         number = (number * 10ull) + (unsigned long long)(character[0] - '0');
     }
     if (digits && (number < 65536ull))

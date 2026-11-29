@@ -47,12 +47,11 @@
  *       plain loop over orior_steer_spawn_coarms with resume set after the first call.
  */
 
-#include "../../../../../../../src/cu/engine/nbody/orior/orior.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/nbody/orior/orior.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 /** @brief Corpus bytes every field carries. */
 #define O2_CORPUS 2048u
@@ -66,14 +65,14 @@
  * @param[in,out] state Generator state, advanced in place [BORROWS].
  * @return              A value in the low 32 bits.
  */
-static uint32_t o2_next(uint64_t *const state)
+static embed_u32 o2_next(embed_u64 *const state)
 {
     *state = (*state * 6364136223846793005ULL) + 1442695040888963407ULL;
-    return (uint32_t)(*state >> 33);
+    return (embed_u32)(*state >> 33);
 }
 
 /** @brief Located alignments in a survivor buffer. */
-static size_t o2_alive(const uint8_t *const survivors, const size_t alignments)
+static size_t o2_alive(const embed_u8 *const survivors, const size_t alignments)
 {
     size_t alive = 0u;
     for (size_t at = 0u; at < alignments; at += 1u)
@@ -100,12 +99,12 @@ static size_t o2_alive(const uint8_t *const survivors, const size_t alignments)
  * @note The first call resets, every later call resumes. The loop stops when a level prunes nothing,
  *       the destroy rule, or when one alignment is left, or at the depth ceiling.
  */
-static size_t o2_compose(const uint8_t *const corpus, const uint8_t *const needle, uint8_t *const survivors,
+static size_t o2_compose(const embed_u8 *const corpus, const embed_u8 *const needle, embed_u8 *const survivors,
                          const size_t alignments, const size_t max_depth, size_t *const depth_out,
-                         uint64_t *const sum_out)
+                         embed_u64 *const sum_out)
 {
     size_t depth = 0u;
-    uint64_t survivor_sum = 0u;
+    embed_u64 survivor_sum = 0u;
     int resume = 0;
     size_t alive = alignments;
 
@@ -127,7 +126,7 @@ static size_t o2_compose(const uint8_t *const corpus, const uint8_t *const needl
             break;
         }
         depth += 1u;
-        survivor_sum += (uint64_t)located;
+        survivor_sum += (embed_u64)located;
         if (alive <= 1u)
         {
             break;
@@ -140,11 +139,11 @@ static size_t o2_compose(const uint8_t *const corpus, const uint8_t *const needl
 }
 
 /** @brief Fills a corpus over an alphabet of the given size, least value usual where skewed. */
-static void o2_fill(uint8_t *const corpus, const uint32_t alphabet, uint64_t *const state)
+static void o2_fill(embed_u8 *const corpus, const embed_u32 alphabet, embed_u64 *const state)
 {
     for (size_t at = 0u; at < O2_CORPUS; at += 1u)
     {
-        corpus[at] = (uint8_t)(o2_next(state) % alphabet);
+        corpus[at] = (embed_u8)(o2_next(state) % alphabet);
     }
 }
 
@@ -156,9 +155,9 @@ static void o2_fill(uint8_t *const corpus, const uint32_t alphabet, uint64_t *co
  */
 static int o2_case_found_past_cap(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
     const size_t alignments = (O2_CORPUS - O2_NEEDLE) + 1u;
-    uint8_t *const survivors = (uint8_t *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
     int failed = 0;
 
     if ((corpus == NULL) || (survivors == NULL))
@@ -176,7 +175,7 @@ static int o2_case_found_past_cap(void)
 
     // A binary field, where a probe retains the survivors whose byte at one offset is the needle's,
     // about half of them: isolating one of N alignments takes more probes than one descent allows.
-    uint64_t state = 0x0123456789ABCDEFULL;
+    embed_u64 state = 0x0123456789ABCDEFULL;
     o2_fill(corpus, 2u, &state);
 
     // The target is the first alignment whose needle occurs exactly once, searched for and not
@@ -204,10 +203,10 @@ static int o2_case_found_past_cap(void)
         return 1;
     }
 
-    const uint8_t *const needle = corpus + origin;
+    const embed_u8 *const needle = corpus + origin;
 
     size_t depth = 0u;
-    uint64_t survivor_sum = 0u;
+    embed_u64 survivor_sum = 0u;
     const size_t left = o2_compose(corpus, needle, survivors, alignments, O2_NEEDLE + 1u, &depth, &survivor_sum);
 
     if (left != 1u)
@@ -281,9 +280,9 @@ static int o2_case_found_past_cap(void)
  */
 static int o2_case_flat_errors(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
     const size_t alignments = (O2_CORPUS - O2_NEEDLE) + 1u;
-    uint8_t *const survivors = (uint8_t *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
     int failed = 0;
 
     if ((corpus == NULL) || (survivors == NULL))
@@ -301,12 +300,12 @@ static int o2_case_flat_errors(void)
 
     // One repeated symbol. The needle matches at every alignment. Every probe agrees everywhere
     // and prunes nothing.
-    uint8_t needle[O2_NEEDLE];
+    embed_u8 needle[O2_NEEDLE];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = corpus, .bytes = O2_CORPUS, .val = 'q');
     EMBED_CALL(memor.set, MemoriaCfg, .dst = needle, .bytes = sizeof(needle), .val = 'q');
 
     size_t depth = 0u;
-    uint64_t survivor_sum = 0u;
+    embed_u64 survivor_sum = 0u;
     const size_t left = o2_compose(corpus, needle, survivors, alignments, O2_NEEDLE + 1u, &depth, &survivor_sum);
 
     if (depth != 0u)
@@ -358,9 +357,9 @@ static int o2_case_flat_errors(void)
  */
 static int o2_case_anytime_superset(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
     const size_t alignments = (O2_CORPUS - O2_NEEDLE) + 1u;
-    uint8_t *const survivors = (uint8_t *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
     int failed = 0;
 
     if ((corpus == NULL) || (survivors == NULL))
@@ -376,7 +375,7 @@ static int o2_case_anytime_superset(void)
         return 1;
     }
 
-    uint64_t state = 0x0123456789ABCDEFULL;
+    embed_u64 state = 0x0123456789ABCDEFULL;
     o2_fill(corpus, 2u, &state);
 
     size_t origin = alignments;
@@ -404,7 +403,7 @@ static int o2_case_anytime_superset(void)
     // Three levels, too few to isolate the target on this field, which the premise check below
     // confirms. The target sits inside a superset larger than one.
     size_t depth = 0u;
-    uint64_t survivor_sum = 0u;
+    embed_u64 survivor_sum = 0u;
     const size_t left = o2_compose(corpus, corpus + origin, survivors, alignments, 3u, &depth, &survivor_sum);
 
     if (left <= 1u)
@@ -457,9 +456,9 @@ static int o2_case_anytime_superset(void)
  */
 static int o2_case_cost_boundary(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(O2_CORPUS, platform_place_g_program_owner, 0);
     const size_t alignments = (O2_CORPUS - O2_NEEDLE) + 1u;
-    uint8_t *const survivors = (uint8_t *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
 
     if ((corpus == NULL) || (survivors == NULL))
     {
@@ -475,7 +474,7 @@ static int o2_case_cost_boundary(void)
     }
 
     // Pruning field: a balanced binary alphabet, where each probe removes about half the survivors.
-    uint64_t state = 0x0123456789ABCDEFULL;
+    embed_u64 state = 0x0123456789ABCDEFULL;
     o2_fill(corpus, 2u, &state);
     size_t prune_origin = alignments;
     for (size_t candidate = 0u; candidate < alignments; candidate += 1u)
@@ -488,7 +487,7 @@ static int o2_case_cost_boundary(void)
     }
 
     size_t prune_depth = 0u;
-    uint64_t prune_sum = 0u;
+    embed_u64 prune_sum = 0u;
     if (prune_origin != alignments)
     {
         (void)o2_compose(corpus, corpus + prune_origin, survivors, alignments, O2_NEEDLE + 1u, &prune_depth,
@@ -497,21 +496,21 @@ static int o2_case_cost_boundary(void)
 
     // Barely pruning field: the least symbol dominates and the needle is all of it. Max
     // alignments agree at max positions and each probe removes few.
-    uint64_t skew_state = 0x0BADC0DE0BADC0DEULL;
+    embed_u64 skew_state = 0x0BADC0DE0BADC0DEULL;
     for (size_t at = 0u; at < O2_CORPUS; at += 1u)
     {
         // Nine tenths the common symbol, one tenth a rare one.
-        corpus[at] = (uint8_t)(((o2_next(&skew_state) % 10u) == 0u) ? 1u : 0u);
+        corpus[at] = (embed_u8)(((o2_next(&skew_state) % 10u) == 0u) ? 1u : 0u);
     }
-    uint8_t common_needle[O2_NEEDLE];
+    embed_u8 common_needle[O2_NEEDLE];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = common_needle, .bytes = sizeof(common_needle), .val = 0);
 
     size_t skew_depth = 0u;
-    uint64_t skew_sum = 0u;
+    embed_u64 skew_sum = 0u;
     (void)o2_compose(corpus, common_needle, survivors, alignments, O2_NEEDLE + 1u, &skew_depth, &skew_sum);
 
-    const uint64_t rescan_prune = (uint64_t)alignments * (uint64_t)prune_depth;
-    const uint64_t rescan_skew = (uint64_t)alignments * (uint64_t)skew_depth;
+    const embed_u64 rescan_prune = (embed_u64)alignments * (embed_u64)prune_depth;
+    const embed_u64 rescan_skew = (embed_u64)alignments * (embed_u64)skew_depth;
 
     {
         VerbaLinea *const output_line = platform_line_out();

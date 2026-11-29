@@ -20,17 +20,15 @@
 // one job on the device's tessera daemon.
 #include "../../../../../../../includes/exact_types/integerfloats/edouble/edouble_record.h"
 #include "../../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../../../../../../includes/platform/platform_device.h"
-#include <stdlib.h>
 
 #define EDOUBLE_TEST_LINE 8192ull
 

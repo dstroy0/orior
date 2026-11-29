@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // hdf5_chunks.c: decoding and placing chunks
 #include "../../platform/platform.h"
+#include "embed_types.h"
 #include "hdf5_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -84,9 +85,9 @@ static long long hdf5_fletcher(const unsigned char *in, size_t length, unsigned 
         return -1LL;
     }
     const size_t body = length - HDF5_SEAL_BYTES;
-    const uint32_t stored = (uint32_t)hdf5_little(&in[body], 4u);
-    const uint32_t computed = hdf5_fletcher32(in, body);
-    const uint32_t swapped = ((computed & 0x00FF00FFu) << 8u) | ((computed >> 8u) & 0x00FF00FFu);
+    const embed_u32 stored = (embed_u32)hdf5_little(&in[body], 4u);
+    const embed_u32 computed = hdf5_fletcher32(in, body);
+    const embed_u32 swapped = ((computed & 0x00FF00FFu) << 8u) | ((computed >> 8u) & 0x00FF00FFu);
     if ((stored != computed) && (stored != swapped))
     {
         return -1LL;

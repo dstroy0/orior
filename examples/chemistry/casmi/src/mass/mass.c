@@ -8,6 +8,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "isotope_table.h"
@@ -109,7 +110,7 @@ static int mass_count_read(const char *text, unsigned long long length, unsigned
     long long value = 0ll;
     int seen = 0;
     // Explicit cast reads the byte of the text as its code point
-    while ((*at < length) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)text[*at]))
+    while ((*at < length) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[*at]))
     {
         value = (value * 10ll) + (long long)(text[*at] - '0');
         if (value > (1ll << 31))
@@ -135,14 +136,14 @@ static int mass_formula_add(const char *text, unsigned long long start, unsigned
     while (at < end)
     {
         // Explicit cast reads the byte of the text as its code point
-        if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_UPPER, .byte = (uint8_t)text[at]))
+        if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_UPPER, .byte = (embed_u8)text[at]))
         {
             return 0;
         }
         const unsigned long long symbol_start = at;
         at += 1ull;
         // Explicit cast reads the byte of the text as its code point
-        if ((at < end) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_LOWER, .byte = (uint8_t)text[at]))
+        if ((at < end) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_LOWER, .byte = (embed_u8)text[at]))
         {
             at += 1ull;
         }
@@ -291,7 +292,8 @@ long long casmi_ion_numerator(long long neutral_mass, const CasmiAdduct *adduct)
     {
         return ENGINE_BYTES_ERROR;
     }
-    const long long numerator = (adduct->molecules * neutral_mass) + adduct->added - (adduct->charge * CASMI_ELECTRON_MASS);
+    const long long numerator =
+        (adduct->molecules * neutral_mass) + adduct->added - (adduct->charge * CASMI_ELECTRON_MASS);
     if ((numerator <= 0ll) || (numerator > MASS_LIMIT))
     {
         return ENGINE_BYTES_ERROR;

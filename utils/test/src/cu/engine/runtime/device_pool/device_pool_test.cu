@@ -12,11 +12,11 @@
 // four allocations. The test is one job on the device's tessera daemon, submitted before its first device work.
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_measure.h"
 #include "../../../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
-#include <stdint.h>
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -220,7 +220,7 @@ static void device_pool_test_slices(SimResults *results)
     // a device address read as an integer, for its alignment only
     sim_check(results,
               ok && (pool.base != NULL) && (pool.bytes == 2097152ull) && (pool.used == 0ull) &&
-                  ((((uintptr_t)pool.base) % 256u) == 0u),
+                  ((((embed_word)pool.base) % 256u) == 0u),
               "the plan's pool is reserved as one allocation of 2 MiB on a 256-byte boundary, nothing taken");
     if (!ok)
     {
@@ -405,7 +405,7 @@ int program_main(int count, char **arguments)
     SimResults results;
     sim_open(&results, line_buffer);
     mmgr_line_put(&results.line,
-                   "  the device pool: a job's buffers as slices of one allocation, rounded to the page once\n");
+                  "  the device pool: a job's buffers as slices of one allocation, rounded to the page once\n");
     device_pool_test_plan(&results);
     if (sim_job_submit(&results, "device_pool_test", count, arguments, DEVICE_POOL_TEST_DECLARED) != 0)
     {

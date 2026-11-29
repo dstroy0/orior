@@ -5,6 +5,7 @@
 #include "../tests/test_runs.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "recording_internal.h"
 
 // the bytes of one line of the run's output reported
@@ -263,7 +264,7 @@ void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
     for (unsigned long long at = negative ? 1ULL : 0ULL; !recording->has_code && has_code && (at < digits); at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        has_code = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)written[at]});
+        has_code = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)written[at]});
         code = (code * 10LL) + (long long)(written[at] - '0');
     }
     if (recording->has_code)

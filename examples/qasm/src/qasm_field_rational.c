@@ -3,6 +3,7 @@
 // qasm_field_rational.c: text and rationals
 #include "../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_field_internal.h"
 
@@ -146,8 +147,8 @@ static void qasm_integer_set(OriorExactInteger *value, long long signed_value)
     const unsigned long long magnitude =
         (signed_value < 0LL) ? (0ull - (unsigned long long)signed_value) : (unsigned long long)signed_value;
     // each limb takes 32 bits of the magnitude
-    value->limb[0] = (uint32_t)(magnitude & 0xFFFFFFFFull);
-    value->limb[1] = (uint32_t)(magnitude >> 32u);
+    value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFull);
+    value->limb[1] = (embed_u32)(magnitude >> 32u);
     value->sign = (signed_value < 0LL) ? -1 : ((signed_value > 0LL) ? 1 : 0);
 }
 
@@ -217,8 +218,7 @@ long qasm_rational_divide(const QasmRational *numerator, const QasmRational *div
     OriorExactInteger top;
     OriorExactInteger bottom;
     const int ok =
-        QASM_STATUS_CHECK(orior_exact_multiply(&numerator->numerator, &divisor->denominator, &top), numerator,
-                          error) &&
+        QASM_STATUS_CHECK(orior_exact_multiply(&numerator->numerator, &divisor->denominator, &top), numerator, error) &&
         QASM_STATUS_CHECK(orior_exact_multiply(&numerator->denominator, &divisor->numerator, &bottom), divisor, error);
     return (ok != 0) ? qasm_rational_reduce(&top, &bottom, quotient, error) : QASM_ERROR;
 }

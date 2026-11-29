@@ -8,6 +8,7 @@
 
 #include "../../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -106,8 +107,8 @@ static int ladder_matches(const OriorExactInteger *left, const OriorExactInteger
 {
     const size_t left_used = ladder_used(left);
     const size_t right_used = ladder_used(right);
-    uint32_t *const wide = (uint32_t *)platform_cell_cleared(left_used + right_used + 1u, sizeof(uint32_t),
-                                                             platform_place_g_program_owner, 0);
+    embed_u32 *const wide = (embed_u32 *)platform_cell_cleared(left_used + right_used + 1u, sizeof(embed_u32),
+                                                               platform_place_g_program_owner, 0);
     if (wide == NULL)
     {
         return 0;
@@ -120,16 +121,16 @@ static int ladder_matches(const OriorExactInteger *left, const OriorExactInteger
             const unsigned long long total =
                 ((unsigned long long)left->limb[low] * right->limb[high]) + wide[low + high] + carry;
             // the low word; the high word carries on
-            wide[low + high] = (uint32_t)total;
+            wide[low + high] = (embed_u32)total;
             carry = total >> 32u;
         }
         // the carry is below 2^32
-        wide[low + right_used] = (uint32_t)carry;
+        wide[low + right_used] = (embed_u32)carry;
     }
     int same = (product->sign == ((left->sign == right->sign) ? 1 : -1));
     for (size_t at = 0u; (at < (size_t)ORIOR_EXACT_LIMBS) && (same != 0); at++)
     {
-        const uint32_t expected = (at < (left_used + right_used)) ? wide[at] : 0u;
+        const embed_u32 expected = (at < (left_used + right_used)) ? wide[at] : 0u;
         same = (product->limb[at] == expected);
     }
     platform_cell_released(wide, platform_place_g_program_owner);
@@ -199,11 +200,11 @@ static OriorExactStatus ladder_long(const OriorExactInteger *left, const OriorEx
             const unsigned long long total =
                 ((unsigned long long)left->limb[low] * right->limb[high]) + result->limb[low + high] + carry;
             // the low word; the high word carries on
-            result->limb[low + high] = (uint32_t)total;
+            result->limb[low + high] = (embed_u32)total;
             carry = total >> 32u;
         }
         // the carry is below 2^32
-        result->limb[low + right_used] = (uint32_t)carry;
+        result->limb[low + right_used] = (embed_u32)carry;
     }
     result->sign = 1;
     return ORIOR_EXACT_OK;

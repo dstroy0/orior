@@ -9,6 +9,7 @@
 // text set out. A binary search over the blocks' starts finds a block. They are in order by top and by line, as the
 // layout sets them out in the source's order.
 #include "preview.h"
+#include "embed_types.h"
 
 #include "../editor/document.h"
 #include "../editor/view.h"
@@ -218,14 +219,14 @@ EMBED_INLINE unsigned char slug_character(const PreviewCtx *args)
 {
     const unsigned char one = (unsigned char)args->text[args->at];
     // Explicit cast reads the byte as its code point
-    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)one}))
+    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)one}))
     {
         // a capital lowered stays a byte
         return (unsigned char)(one + 32u);
     }
     // Explicit cast reads the byte as its code point
-    if ((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)one})) ||
-        (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)one})) || (one == '-') || (one == '_') ||
+    if ((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)one})) ||
+        (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one})) || (one == '-') || (one == '_') ||
         (one >= 0x80u))
     {
         return one;
@@ -310,8 +311,8 @@ EMBED_INLINE int address_out(const PreviewCtx *args)
             return at != 0u;
         }
         // Explicit cast reads the byte as its code point
-        const int scheme = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)one}) ||
-                           ((at != 0u) && ((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)one})) ||
+        const int scheme = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)one}) ||
+                           ((at != 0u) && ((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one})) ||
                                            (one == '+') || (one == '.') || (one == '-')));
         if (!scheme)
         {
@@ -468,7 +469,7 @@ unsigned int cli_preview_type(const CliPreviewCfg *args)
         const char one = path[at];
         // a capital lowered stays a byte
         // Explicit cast reads the byte as its code point
-        ending[ending_length] = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+        ending[ending_length] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
         ending_length += 1u;
     }
     ending[ending_length] = '\0';

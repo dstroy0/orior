@@ -18,9 +18,10 @@
 #include <errno.h>
 #include <execinfo.h>
 #include <fcntl.h>
-#include <limits.h>
+
 #include <pthread.h>
 #include <sched.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -267,6 +268,17 @@ unsigned long long platform_environment(const char *name, char *out, unsigned lo
     return length;
 }
 
+int platform_file_modified(const char *path, unsigned long long *microseconds)
+{
+    struct stat status;
+    const int read = stat(path, &status) == 0;
+    // the time of a file of this tree comes after 1970, and its seconds and nanoseconds are not negative
+    *microseconds = read ? (((unsigned long long)status.st_mtim.tv_sec * 1000000ULL) +
+                            ((unsigned long long)status.st_mtim.tv_nsec / 1000ULL))
+                         : 0ULL;
+    return read;
+}
+
 int platform_file_size(const char *path, unsigned long long *bytes)
 {
     struct stat status;
@@ -504,6 +516,32 @@ void *platform_library_symbol(void *library, const char *name)
 void platform_library_closed(void *library)
 {
     (void)dlclose(library);
+}
+
+void platform_process_aborted(void)
+{
+    (void)raise(SIGABRT);
+    _exit(134);
+}
+
+int platform_error_last(void)
+{
+    return errno;
+}
+
+int platform_calendar_read(PlatformCalendar *calendar)
+{
+    const time_t now = time(NULL);
+    struct tm local;
+    if (localtime_r(&now, &local) == NULL)
+    {
+        return 0;
+    }
+    // the fields of the calendar are not negative: the year counts from 1900 and the month from 0
+    *calendar = (PlatformCalendar){(unsigned int)(local.tm_year + 1900), (unsigned int)(local.tm_mon + 1),
+                                   (unsigned int)local.tm_mday,          (unsigned int)local.tm_hour,
+                                   (unsigned int)local.tm_min,           (unsigned int)local.tm_sec};
+    return 1;
 }
 
 size_t platform_module_path(char *path, size_t room)

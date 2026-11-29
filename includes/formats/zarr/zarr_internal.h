@@ -6,9 +6,6 @@
 
 #include "zarr.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #define ZARR_PATH_CAPACITY ENGINE_PATH_CAPACITY
 
 #define ZARR_N5_HEAD_MAX (4u + (4u * ENGINE_ARRAY_RANK))

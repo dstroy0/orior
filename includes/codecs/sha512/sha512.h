@@ -4,7 +4,7 @@
 #ifndef SHA512_H
 #define SHA512_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"
