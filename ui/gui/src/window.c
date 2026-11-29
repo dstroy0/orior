@@ -64,6 +64,7 @@
 #include "git.h"
 #include "gutter.h"
 #include "preview.h"
+#include "printform.h"
 #include "quick.h"
 #include "run.h"
 #include "runs.h"
@@ -122,6 +123,7 @@ static const char *const s_view_commands[] = {"sort-ascending", "sort-descending
 static const char *const s_own_commands[] = {"exit",
                                              "breakpoint",
                                              "mark-file",
+                                             "print-here",
                                              "mark-1",
                                              "mark-2",
                                              "mark-3",
@@ -3930,6 +3932,48 @@ EMBED_INLINE int window_marks_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// Print and Print Here for the displayed file. Print opens the print's form over the editor, its path the file's own
+// with .pdf after it where the form has none. Print Here prints with the form's settings, and a notice tells where the
+// PDF went or why it failed. 1 where `name` is one of them
+EMBED_INLINE int window_print_run(const GuiWindowCtx *args)
+{
+    const int here = EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "print-here");
+    if (!here && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "print"))
+    {
+        return 0;
+    }
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    if ((key == NULL) || !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window,
+                                     .value_out = path, .row_out = &row))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Open a file to print.", .failed = 1});
+        return 1;
+    }
+    char whole[CLI_PATH_MAX_LEN];
+    VerbaLinea pdf = {whole, sizeof(whole), 0ULL};
+    mmgr_line_put(&pdf, (cli_command_line_root() != NULL) ? cli_command_line_root() : "");
+    mmgr_line_ch(&pdf, '/');
+    mmgr_line_put(&pdf, path);
+    mmgr_line_put(&pdf, ".pdf");
+    EMBED_CALL(gui_printform_set, GuiPrintformCfg, .key = key, .title = path,
+               .path = (mmgr_line_finish(&pdf) != 0ULL) ? whole : NULL);
+    if (!here)
+    {
+        EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &s_work, .table = &gui_printform_table,
+                   .frame = &args->window->frame);
+        return 1;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int printed = EMBED_CALL(gui_printform_print, GuiPrintformCfg, .err_msg = &err_msg);
+    cli_notice_post(&(CliNoticesCfg){
+        .text = printed ? whole : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : "The print failed."),
+        .failed = !printed});
+    return 1;
+}
+
 // whether `name` is a command that the quick open reads, each with the box it opens
 EMBED_INLINE int window_quick_is(const GuiWindowCtx *args)
 {
@@ -6417,6 +6461,11 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
                         .count = args->count))
     {
         // a marked files' command ran
+        window->pending = 1;
+    }
+    else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name))
+    {
+        // a print command ran
         window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "debug"))

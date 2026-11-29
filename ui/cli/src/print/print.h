@@ -172,6 +172,28 @@ const CliPrintLaid *cli_print_position_out(const CliPrintLayoutListingOutCfg *ar
 // the listing as a PDF, as the layout specifies, into `out`, the count of pages written into `pages` (pdf.c)
 void cli_print_pdf(const CliPrintLayoutListingOutCfg *args);
 
+// `size` bytes of `text` printed as a listing titled `title`, a tab `tab` spaces wide. The paper is `paper`, a4 or
+// letter, on its side where `landscape`, in gray where `gray`, its `pages` as 1-3,5 and `copies` of it. The PDF goes
+// to the printer at the ipp:// address `uri` where that is not empty, else to the file at the whole path `path`. Its
+// pages go into `pages_out` where it is not NULL. 1, or 0 with why given (print_text.c)
+typedef struct
+{
+    const char *title;
+    const char *text;
+    unsigned long long size;
+    unsigned int tab;
+    const char *paper;
+    int landscape;
+    int gray;
+    const char *pages;
+    unsigned int copies;
+    const char *uri;
+    const char *path;
+    unsigned long long *pages_out;
+    VerbaLinea *err_msg;
+} CliPrintTextOutCfg;
+int cli_print_document(const CliPrintTextOutCfg *args);
+
 // the system's monospace faces read: 1, or 0 with why given; and each page the layout prints drawn at `dpi`, passed to
 // `each` with its place among those printed and their count (raster.c)
 int cli_print_faces(const CliPrintJsonCfg *args);
