@@ -981,7 +981,6 @@ ui/query/src/runs/retention_internal.h	13
 ui/query/src/runs/retention_part.c	8
 ui/query/src/runs/sweep.c	9
 ui/query/src/runs/write.c	13
-ui/query/src/runs/writer_records.c	2
 ui/query/src/tools/tools.c	10
 ui/test/cli_sweep.py	32
 ui/test/docker/Dockerfile	10

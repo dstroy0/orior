@@ -50,7 +50,7 @@ int query_writer_latest(const QueryCountNameCtx *args)
                      : latest;
     }
     g_platform_guard->persistent_buf_release(s_read, g_query_owner);
-    // one byte past the blob, so an empty blob is a cell too
+    // one byte past the blob. Thus an empty blob is a cell too
     s_read =
         (latest != NULL) ? g_platform_guard->persistent_buf_alloc(latest->blob_length + 1ULL, g_query_owner) : NULL;
     if (s_read != NULL)
