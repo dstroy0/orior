@@ -1,24 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_recv.c: what a server sends unprompted, and the answer where it requests: a file's diagnostics stored and
-// passed on, a sliced file's moved to its own lines first, unless they come empty for a file the tree's check lets go,
-// are of a slice it was given before its last, or are a window's of a file the check gathers them for; an edit it
-// requests passed on and marked to be
-// made; each setting it requests left to its own default but Python's; and its hints and its tokens requested again.
+// servers_recv.c: what a server sends unprompted, and the answer where it requests. The call stores a file's
+// diagnostics and passes them on, a sliced file's moved to its own lines first. It skips them where they come empty for
+// a file that the tree's check lets go. It skips them too where they are of a slice that it got before its last. It
+// also skips them where they
+// are a window's of a file that the check gathers them for.
 //
-// Python's settings name the tree's environment's Python, where the tree has one, and, as its analysis, the folders
-// the tree's scripts put on `sys.path` as they run, for their imports to be found. Pyright requests the analysis
-// within `python`, and other servers for `python.analysis` alone. A setting the analysis leaves out is taken as off:
-// the ones on by default are given
+// It passes on an edit that the server requests, and marks it to make. It leaves each setting that the server requests
+// to its own default but Python's. Also its hints and its tokens, requested again.
+//
+// Python's settings name the tree's environment's Python, where the tree has one. As its analysis, they name the
+// folders that the tree's scripts put on `sys.path` as they run, for the call to find their imports. Pyright requests
+// the analysis within `python`, and other servers for `python.analysis` alone. A setting that the analysis leaves out
+// counts as off, and the call gives the ones on by default
 #include "../code/python_paths.h"
 #include "../command_line/callback_cfg.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 
-// the max folders the analysis is given
+// the max folders that the analysis gets
 #define CLI_SERVERS_EXTRA_PATHS 256u
 
-// what is received read, under the reading's lock
+// what the call receives, read, under the reading's lock
 static CliServersReadState s_read_state = {0};
 
 typedef struct
@@ -135,7 +138,7 @@ EMBED_INLINE void recv_edit(const ServersRecvCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
-// One folder of the analysis written: where it is written and whether one is
+// One folder of the analysis written: where the call writes it, and whether it wrote one
 typedef struct
 {
     VerbaLinea *answer;

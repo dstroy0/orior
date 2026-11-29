@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// install.c: orior installed from the folder its programs are in, and taken out again: the license displayed and
-// accepted, the programs and the license texts copied, imp and tab put on the PATH where neither name is taken, the
-// defaults written, and the record retained that the uninstall reads. Each system's part is in its platform file,
-// windows_install.c and posix_install.c
+// install.c: orior installed from the folder that its programs are in, and taken out again. That is the license shown
+// and accepted, and the programs and the license texts copied. Also imp and tab put on the PATH where neither name is
+// in use, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform
+// file, windows_install.c and posix_install.c
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "../toolchains/toolchains_internal.h"
@@ -206,8 +206,8 @@ EMBED_INLINE int install_own_folder(const InstallCtx *args)
                       .folder = args->cfg->folder_out, .on_path = &on_path, .err_msg = args->cfg->err_msg);
 }
 
-// the license displayed from LICENSE beside the program, else its one line, and the reader's acceptance taken unless
-// the words accepted it: 1, or 0 where it was not accepted
+// the license shown from LICENSE beside the program, else its one line. Also the reader's acceptance, taken unless the
+// words accepted it. 1, or 0 where the reader did not accept it
 EMBED_INLINE int install_license(const InstallCtx *args)
 {
     char path[CLI_PATH_MAX_LEN];
@@ -253,8 +253,8 @@ static void install_license_copied(const CliEachNameIsFolderCfg *args)
     (void)EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to);
 }
 
-// the programs and the license texts copied from `folder` into `into`, `present` marked for each program found; a
-// missing impero refuses, a missing tabvla installs the command line alone
+// the programs and the license texts copied from `folder` into `into`, with `present` marked for each program found.
+// An absent impero refuses, and an absent tabvla installs the command line alone
 EMBED_INLINE int install_copied(InstallCtx *args)
 {
     const int same = EMBED_CALL(install_same_folder, InstallCtx, .folder = args->folder, .other = args->into);
@@ -330,8 +330,8 @@ EMBED_INLINE int install_copied(InstallCtx *args)
     return 1;
 }
 
-// imp and tab put on the PATH, each name that is wanted, present and not taken by another program's folder; then the
-// folder they answer from put on the PATH where it is not on it
+// imp and tab put on the PATH: each name that the install wants and has, and that no other program's folder takes. Then
+// the folder that they answer from goes on the PATH where it is not on it
 EMBED_INLINE int install_placed(InstallCtx *args)
 {
     const unsigned int count = cli_toolchains_find_path();
@@ -387,8 +387,8 @@ EMBED_INLINE int install_placed(InstallCtx *args)
     return whole;
 }
 
-// the reader's orior folder made, where the settings, themes and terminal logs go; and the Linux host the window's
-// checks run on saved as the setting checks.host where the install named one
+// the reader's orior folder made, where the settings, themes and terminal logs go. Also the Linux host that the
+// window's checks run on, saved as the setting checks.host where the install named one
 EMBED_INLINE int install_defaults(const InstallCtx *args)
 {
     char home[CLI_PATH_MAX_LEN];

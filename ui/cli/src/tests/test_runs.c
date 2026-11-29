@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_runs.c: a run of a tree's tests: started with its Python's and cargo's processes over the machine's cores,
-// what each process receives reported, and the run ended once its processes are, its coverage and its counts reported
+// test_runs.c: a run of a tree's tests, started with its Python's and cargo's processes over the machine's cores. The
+// call reports what each process receives. The run ends once its processes do, with its coverage and its counts
+// reported
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../machine/cores.h"
@@ -75,8 +76,8 @@ typedef struct
     int *pytest;
     VerbaLinea *err_msg;
 } TestRunsCtx;
-// the place a process's name is received at in the run's table, or the empty place it would take; CLI_TEST_SEEN_MAX
-// where the table is full
+// the place in the run's table where the call receives a process's name, or the empty place that it would take.
+// CLI_TEST_SEEN_MAX where the table is full
 EMBED_INLINE unsigned int test_seen_position(const TestRunsCtx *args)
 {
     unsigned long long hash = 1469598103934665603ULL ^ args->worker;
@@ -182,8 +183,8 @@ void cli_test_result_emit(const CliTestRunsOutcomeCtx *args)
     }
 }
 
-// a run ended once each of its threads has: its coverage reported, its processes waited for, its counts and what it
-// reports reported, its folder taken away, and its place given back
+// a run ended once each of its threads did. That is its coverage reported, its processes waited for, and its counts and
+// what it reports reported. Also its folder taken away, and its place given back
 static void test_end(void *context)
 {
     CliTestRun *const run = (CliTestRun *)context;
@@ -247,8 +248,8 @@ void cli_test_runs_stop(void)
     s_going = NULL;
 }
 
-// a place for a run taken once one is free, the run a cell given back as it ends, made empty, its number the next: it,
-// or NULL where no capacity for it is left
+// a place for a run taken once one is free, the run a cell given back as it ends, made empty, its number the next. The
+// run, or NULL where no capacity for it remains
 static CliTestRun *test_run_alloc(void)
 {
     CliTestRun *run = NULL;
@@ -266,8 +267,8 @@ static CliTestRun *test_run_alloc(void)
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_runs_wake, .seen = wake_seen);
         }
     }
-    // a run's record holds the wake its workers wait on, so the records are fixed outside the pool, one for each
-    // run place, where they punch no hole in the persistent tier
+    // a run's record holds the wake that its workers wait on. Thus the records stay fixed outside the pool, one for
+    // each run place. There they punch no hole in the persistent tier
     static CliTestRun s_places[CLI_TEST_RUNS];
     run = &s_places[at];
     run->place = at;
@@ -292,8 +293,8 @@ static CliTestRun *test_run_alloc(void)
     return run;
 }
 
-// what is wrong with the tests given before a run starts reported: 1 where nothing is, with the Python into `python`
-// where Python's tests are given and whether it has pytest into `pytest`
+// what is wrong with the given tests before a run starts, reported. 1 where nothing is, with the Python into `python`
+// where the caller gives Python's tests. Also whether it has pytest, into `pytest`
 EMBED_INLINE int test_check(const TestRunsCtx *args)
 {
     const char *root = args->root;
@@ -431,7 +432,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     going = going && ((python_count == 0u) ||
                       EMBED_CALL(cli_test_runs_run_internal.python_workers_start, CliTestRunsRunCtx, .run = run,
                                  .python = python, .pytest = pytest, .cover = args->cover, .err_msg = args->err_msg));
-    // a run that could not start each of its processes is stopped, and ends as one that was
+    // the call stops a run that could not start each of its processes, and it ends as one that stopped
     if (!going)
     {
         cli_test_runs_stop();

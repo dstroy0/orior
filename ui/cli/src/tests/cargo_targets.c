@@ -1,18 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cargo_targets.c: a Cargo.toml read as the search for tests reads it: its lines and values, its package's name, and
-// its package's targets, each with its first file, as Cargo finds them
+// cargo_targets.c: a Cargo.toml read as the search for tests reads it. That is its lines and values, its package's
+// name, and its package's targets, each with its first file, as Cargo finds them
 #include "../command_line/callback_cfg.h"
 #include "../text/sort.h"
 #include "cargo_tests_internal.h"
 
 #include "../text/text.h"
 
-// the max targets of a package and entries of a folder Cargo finds targets in, and those each list is taken with
+// the max targets of a package and entries of a folder that Cargo finds targets in, and those that the call takes each
+// list with
 #define CLI_CARGO_TARGETS 1024u
 #define CLI_CARGO_ENTRIES 1024u
 
-// The tables of a manifest that list a binary or a test, as they are read
+// The tables of a manifest that list a binary or a test, as the call reads them
 typedef struct
 {
     int bin;
@@ -179,7 +180,7 @@ void cli_cargo_join(const CliCargoTestsACtx *args)
     mmgr_line_finish(&line);
 }
 
-// The targets of one package and what Cargo finds on its own in a folder of it, each list a cell of its capacity at
+// The targets of one package, and what Cargo finds on its own in a folder of it. Each list is a cell of its capacity at
 // their max
 typedef struct
 {
@@ -223,7 +224,7 @@ EMBED_INLINE void found_first(const CargoTargetsCtx *args)
     }
 }
 
-// whether a target's first file is taken already by one the manifest lists, from `from` to `to`
+// whether one that the manifest lists, from `from` to `to`, already takes a target's first file
 EMBED_INLINE int found_alloc(const CargoTargetsCtx *args)
 {
     for (unsigned int at = args->from; at < args->to; at += 1u)
@@ -288,8 +289,8 @@ static int found_entry_order(const void *left, const void *right)
                : EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = one->path, .other_pointer = other->path);
 }
 
-// the files Cargo finds on its own in `dir` of the package's folder, by their names, each put as a target of `type`
-// where the manifest lists none with that first file
+// the files that Cargo finds on its own in `dir` of the package's folder, by their names. The call puts each as a
+// target of `type`, where the manifest lists none with that first file
 EMBED_INLINE void found_auto(const CargoTargetsCtx *args)
 {
     const char *dir = args->dir;
@@ -349,8 +350,8 @@ EMBED_INLINE int found_header(const CargoTargetsCtx *args)
                        (cellul.eq(&(CatenaFinitaCfg){.src = args->out, .other = "test", .cap = CLI_POOL_BYTES})));
 }
 
-// a `key = value` line read under the table `table`: the package's autobins and autotests into `autobins_out` and
-// `autotests_out`, the lib's path into `path_out`, and a listed target's name and path into the last of the `count`
+// a `key = value` line read under the table `table`. The package's autobins and autotests go into `autobins_out` and
+// `autotests_out`, and the lib's path into `path_out`. A listed target's name and path go into the last of the `count`
 // tables listed in `tables`
 EMBED_INLINE void found_setting_put(const CargoTargetsCtx *args)
 {
@@ -388,9 +389,9 @@ EMBED_INLINE void found_setting_put(const CargoTargetsCtx *args)
     }
 }
 
-// the manifest, the `length` bytes at `text`, read: the [[bin]] and [[test]] tables it lists into `tables`, at max
-// `capacity` of them, the package's autobins and autotests into `autobins_out` and `autotests_out` and the lib's path
-// into `path_out`; the count of tables listed
+// the manifest, the `length` bytes at `text`, read. The [[bin]] and [[test]] tables that it lists go into `tables`, at
+// max `capacity` of them. The package's autobins and autotests go into `autobins_out` and `autotests_out`, and the
+// lib's path into `path_out`. The count of tables listed
 EMBED_INLINE unsigned int found_manifest_read(const CargoTargetsCtx *args)
 {
     char table[CLI_NAME_MAX_LEN] = "";
@@ -430,8 +431,8 @@ EMBED_INLINE unsigned int found_manifest_read(const CargoTargetsCtx *args)
     return list_entries;
 }
 
-// the target `listing` lists put among the targets with its first file: the path it gives, or src/main.rs for a binary
-// named as the `package` is, or else its name under src/bin or tests
+// the target that `listing` lists, put among the targets with its first file. That is the path that it gives, or
+// src/main.rs for a binary with the name of the `package`. Else it is its name under src/bin or tests
 EMBED_INLINE void found_listed(const CargoTargetsCtx *args)
 {
     const CliCargoListing *const entry = args->listing;
@@ -467,7 +468,7 @@ const CliCargoFirst *cli_cargo_targets(const CliCargoTestsTextSizeCtx *args)
     s_targets.firsts = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)CLI_CARGO_TARGETS * sizeof(CliCargoFirst), g_cli_cargo_owner);
     s_targets.capacity = (s_targets.firsts != NULL) ? CLI_CARGO_TARGETS : 0u;
-    // the folder's entries and the tables the manifest lists, given back as the targets are found
+    // the folder's entries and the tables that the manifest lists, given back as the call finds the targets
     const unsigned long long entry_bytes = (unsigned long long)CLI_CARGO_ENTRIES * sizeof(CliCargoFirst);
     char *const work = g_platform_guard->temporary_buf_alloc(
         entry_bytes + ((unsigned long long)CLI_CARGO_TARGETS * sizeof(CliCargoListing)), g_cli_cargo_owner);

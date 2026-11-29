@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// report_file.c: a report filed: through the reporter's GitHub CLI where it is signed in, as nothing where its error is
-// already an open issue, and otherwise as the new-issue page filled in, opened in the browser
+// report_file.c: a report filed. That is through the reporter's GitHub CLI where the CLI holds a sign-in, and as
+// nothing where its error is already an open issue. Otherwise it is the new-issue page filled in, opened in the browser
 #include "../text/text.h"
 #include "net.h"
 #include "report_internal.h"
 
-// the max reports a run files on its own, and the bytes a struck field of a report is written in
+// the max reports that a run files on its own, and the bytes that the call writes a struck field of a report in
 #define CLI_REPORT_AUTO 5u
 
 #define CLI_REPORT_FIELD_CAPACITY (4ULL << 20u)
@@ -31,8 +31,8 @@ typedef struct
     const CliReport *supplied;
     int open;
 } ReportFileCtx;
-// the GitHub CLI run with `args`, `count` of them, `input` on its standard input where it is given: what it wrote,
-// trimmed, into `out`, sized for `capacity`, 1 where it ends well, or 0
+// the GitHub CLI run with `args`, `count` of them, with `input` on its standard input where the caller gives it. What
+// it wrote, trimmed, goes into `out`, sized for `capacity`. 1 where it ends well, or 0
 EMBED_INLINE int cli_gh(const ReportFileCtx *args)
 {
     unsigned int count = args->count;
@@ -102,10 +102,10 @@ int cli_report_open_url(const CliReportErrMsgCfg *args)
     return 1;
 }
 
-// the lock a report is struck and filed under, one at a time
+// the lock that the call strikes and files a report under, one at a time
 
-// a field of a report struck into `into`, a line begun here, grown to the field, and ended with platform_text_ended:
-// the field, "" where its cells are refused
+// a field of a report struck into `into`, a line begun here, grown to the field, and ended with platform_text_ended.
+// The field, "" where the pool refuses its cells
 EMBED_INLINE const char *cli_on_strike(const ReportFileCtx *args)
 {
     const char *text = args->text;
@@ -120,8 +120,8 @@ EMBED_INLINE const char *cli_on_strike(const ReportFileCtx *args)
     return (mmgr_line_finish(&into->line) != 0ULL) ? into->cell : "";
 }
 
-// the report struck as `report` filed through the reporter's GitHub CLI, as nothing where its error is already an
-// open issue, the lock acquired: 1 with `filed` set, or 0 where the CLI is not signed in or did not file it
+// the report struck as `report`, filed through the reporter's GitHub CLI, under the lock. Where its error is already an
+// open issue, it files as nothing. 1 with `filed` set, or 0 where the CLI holds no sign-in or did not file it
 EMBED_INLINE int cli_file_by_gh(const ReportFileCtx *args)
 {
     const CliReport *report = args->report;

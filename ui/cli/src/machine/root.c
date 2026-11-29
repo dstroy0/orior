@@ -1,18 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// root.c: the orior tree the app works on, and the rule that confines every path inside it. A window can contain
-// folders from other places, or single files from them, beside its tree: each is mounted under a name of its own, and a
-// path that starts `@name/` is under that folder, or `@name` is that file. The rule that confines a path to the tree
+// root.c: the orior tree that the app works on, and the rule that confines every path inside it. A window can contain
+// folders from other places, or single files from them, beside its tree. Each goes under a name of its own as a mount.
+// A path that starts `@name/` is under that folder, or `@name` is that file. The rule that confines a path to the tree
 // confines one under a mount inside the mount
 #include "../command_line/cli_internal.h"
 #include "../text/text.h"
 
-// the file whose presence marks the top of the engine's tree, which the command line finds by walking up where no
-// tree is named
+// the file whose presence marks the top of the engine's tree. The command line finds it by a walk up, where the caller
+// names no tree
 #define CLI_TREE_MARKER "src/cu/engine/engine_config.h"
 
-// the folders and files mounted beside the tree, each under its name, in the order they were mounted: records in a
-// movable cell the process holds, grown as mounts fill it, its token handed to readers
+// the folders and files mounted beside the tree, each under its name, in the order of their mounts. They are records in
+// a movable cell that the process holds, grown as mounts fill it, with its token handed to readers
 #define CLI_MOUNTS_FIRST (4ULL * sizeof(CliMount))
 
 static const CarcerMovableEntry *s_mounts_cell;
@@ -59,8 +59,8 @@ typedef struct
     unsigned long long needed;
 } RootCtx;
 
-// the mounts' cell grown to `needed` bytes where it is less, doubled from its size, the mounts copied over, the cell
-// before given back: 1, or 0 where the cells cannot meet it
+// the mounts' cell grown to `needed` bytes where it is less, doubled from its size. The call copies the mounts over and
+// gives the cell before back. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int cli_mounts_grown(const RootCtx *args)
 {
     if (args->needed <= s_mounts_bytes)
@@ -90,7 +90,7 @@ EMBED_INLINE int cli_mounts_grown(const RootCtx *args)
     s_mounts_bytes = bytes;
     return 1;
 }
-// the first folder from `start` up containing the tree into `tree`: 1, or 0 where none does
+// the first folder from `start` up that contains the tree, into `tree`. 1, or 0 where none does
 EMBED_INLINE int cli_tree_above(const RootCtx *args)
 {
     char folder[CLI_PATH_MAX_LEN];
@@ -330,7 +330,8 @@ int cli_inside(const CliRootCtx *args)
         mmgr_line_put(args->err_msg, "no folder is open in this window");
         return 0;
     }
-    // each part a name or `.`: one that climbs out, or a root of its own, is refused before anything touches the disk
+    // each part a name or `.`. The call refuses one that climbs out, or a root of its own, before anything touches the
+    // disk
     const int rooted = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = rest) != 0ULL;
     const char *part = rest;
     while (!rooted && (*part != '\0'))
@@ -364,7 +365,7 @@ void cli_full(const CliRootCtx *args)
     if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = args->root, .relative = args->relative,
                     .joined = args->joined, .err_msg = &err_msg))
     {
-        // a whole path is the path it names, and any other is written under the tree
+        // a whole path is the path that it names, and the call writes any other under the tree
         const int whole = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = args->relative) != 0ULL;
         VerbaLinea line = {args->joined, CLI_PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, whole ? "" : args->root);

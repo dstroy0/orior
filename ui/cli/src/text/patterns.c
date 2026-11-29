@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// patterns.c: the patterns of a part read from their lines, matched against a path, written as git's pathspecs, and
-// stored for each part of the window
+// patterns.c: the patterns of a part read from their lines, and matched against a path. Also written as git's
+// pathspecs, and stored for each part of the window
 #include "patterns.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "text.h"
 
-// the patterns of each part, 1 in `s_created` where they were set, and the lock that is acquired while one is read or
-// set
+// the patterns of each part, 1 in `s_created` where the call set them, and the lock that the call takes while it reads
+// or sets one
 static CliPatterns s_set[CLI_PARTS];
 static int s_created[CLI_PARTS];
 
@@ -141,8 +141,9 @@ EMBED_INLINE int cli_hits(const PatternsCtx *args)
                       .path = args->path, .length = args->length);
 }
 
-// One pattern's line read into the hiding or the including ones: trimmed, `./` before it left off, a trailing `/`
-// naming folders only, and `**/` put before one that has no `/` of its own. An empty one names nothing
+// One pattern's line read into the patterns that hide or those that include. The call trims it, leaves off a `./`
+// before it, and lets a `/` at its end name only folders. It puts `**/` before one that has no `/` of its own. An empty
+// one names nothing
 EMBED_INLINE void cli_pattern_read(const PatternsCtx *args)
 {
     const char *from = args->from;
@@ -200,8 +201,8 @@ EMBED_INLINE void cli_pattern_read(const PatternsCtx *args)
     args->patterns_out->used = first + (unsigned int)length;
 }
 
-// one line of the patterns read: trimmed, nothing where it is empty or starts with `#`, a including pattern where it
-// starts with `!`
+// one line of the patterns read: trimmed, and nothing where it is empty or starts with `#`. A pattern that includes,
+// where it starts with `!`
 EMBED_INLINE void cli_line_read(const PatternsCtx *args)
 {
     const char *from = args->line;
@@ -235,8 +236,8 @@ void cli_patterns_read(const CliPatternsLinesCfg *args)
     }
 }
 
-// one line of a set read, `size` bytes of `line`: trimmed, nothing where it is empty or starts with `#`, and turned
-// about: one that takes out is a pattern that hides, and one that matches includes
+// one line of a set read, `size` bytes of `line`: trimmed, and nothing where it is empty or starts with `#`. The call
+// turns it about: one that takes out is a pattern that hides, and one that matches includes
 EMBED_INLINE void cli_set_line_read(const PatternsCtx *args)
 {
     const char *from = args->line;
