@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_internal.h: what the database sources share: a connection's place, its two links and what stops each, its ssh
-// tunnel, SQLite's process, and the rows a statement gave, buffered in a file of their own as they are read
+// db_internal.h: what the database sources share. That is a connection's place, its two links and what stops each, its
+// ssh tunnel, and SQLite's process. Also the rows that a statement gave, buffered in a file of their own as the code
+// reads them
 #ifndef DB_INTERNAL_H
 #define DB_INTERNAL_H
 #include "../command_line/callback_cfg.h"
@@ -31,17 +32,18 @@ typedef struct CliDbStopCtx CliDbStopCtx;
 
 // what the connections and SQLite's processes occupy in the cellblock, each a cell taken as it opens and given back as
 
-// the max connections open at once; how long, in milliseconds, a connection, a tunnel or a sign-in is waited for; how
-// many statements a connection's history stores; and how often, in rows, the place of a row buffered is marked, and how
-// many marks are stored
+// the max connections open at once, and how long, in milliseconds, the code waits for a connection, a tunnel or a
+// sign-in. Also how many statements a connection's history stores. Also how often, in rows, the code marks the place of
+// a buffered row, and how many marks it stores
 #define CLI_DB_OPENS 4u
 #define CLI_DB_WAIT 15000ULL
 #define CLI_DB_HISTORY 1000u
 #define CLI_DB_RESULTS_EVERY 64u
 #define CLI_DB_RESULTS_MARKS (1u << 18u)
 
-// the SQLite processes at once, two links for each connection; the bytes SQLite's process is read in at a time, the
-// max bytes of a line it prints, and of the texts of the rows of one line; and the rows requested from it in one line
+// the SQLite processes at once, two links for each connection, and the bytes that the code reads of SQLite's process at
+// a time. Also the max bytes of a line that it prints, and of the texts of the rows of one line. Also the rows that the
+// code asks of it in one line
 #define CLI_DB_LITES (CLI_DB_OPENS * 2u)
 #define CLI_DB_LITE_READ (1u << 16u)
 #define CLI_DB_LITE_LINE (1u << 20u)
@@ -65,10 +67,10 @@ typedef struct
     int open;
 } CliDbTunnel;
 
-// A SQLite database open in a process of the tree's Python: the process, what it printed read a line at a time, whether
-// a transaction is open, whether the statement running has rows left, how many it gave, the sqlite3 module's version,
-// the lock its input is guarded by, the texts of the rows of a line, how the statement began, the values of a row, and
-// the PATH its process runs with
+// A SQLite database open in a process of the tree's Python: the process, and what it printed, read a line at a time.
+// Also whether a transaction is open, whether the statement that runs has rows left, how many it gave, and the sqlite3
+// module's version. Also the texts of the rows of a line, how the statement began, and the values of a row. Also the
+// PATH that its process runs with
 typedef struct
 {
     PlatformProgram child;
@@ -105,9 +107,10 @@ typedef struct
     CliDbLite *lite;
 } CliDbStop;
 
-// The rows of the last statement run that gave rows, as they have been read: their columns, the file they are buffered
-// in a line each, how many are buffered and the bytes they take, the place of every CLI_DB_RESULTS_EVERYth, the tag the
-// statement ended with where it has, and the rows read past those buffered, as an export wrote them out
+// The rows of the last statement run that gave rows, as far as the code read them. That is their columns, the file that
+// buffers them a line each, how many it buffers, and the bytes they take. Also the place of every
+// CLI_DB_RESULTS_EVERYth, and the tag that the statement ended with where it has one. Also the rows read past those
+// buffered, as an export wrote them out
 typedef struct
 {
     int has_columns;
@@ -142,29 +145,37 @@ struct CliDbOpen
     char zone[CLI_NAME_MAX_LEN];
 };
 
-// a link opened to `config`'s database at `host`:`port`, read-only where `read_only`: 1, or 0 with the failure given;
-// how a statement began on it, its head, stored by the link; up to `count` rows more passed to `each_row`; every row a
-// statement gives passed to `each_row`; the transaction's state, idle, open or failed; what stops it into `stop`: 1, or
-// 0 where nothing does; what the server noted while the last statement ran, each passed to `each`; the link ended; and
-// a stop sent (db_link.c)
+// a link opened to `config`'s database at `host`:`port`, read-only where `read_only`: 1, or 0 with the failure given
+// (db_link.c)
 int cli_db_link_open(const CliDbLinkCtx *args);
+// a statement started on the link (db_link.c)
 int cli_db_link_start(const CliDbLinkFailureStatementCtx *args);
+// how the last statement began on the link, its head, which the link stores (db_link.c)
 const CliDbHead *cli_db_link_head(const CliDbCtx *args);
+// up to `count` rows more passed to `each_row` (db_link.c)
 int cli_db_link_rows(const CliDbLinkFailureCtx *args);
+// every row that a statement gives, passed to `each_row` (db_link.c)
 int cli_db_link_all(const CliDbLinkFailureStatementCtx *args);
+// the transaction's state: idle, open or failed (db_link.c)
 const char *cli_db_link_transaction(const CliDbCtx *args);
+// what stops the link, into `stop`: 1, or 0 where nothing does (db_link.c)
 int cli_db_link_cancel_thread(const CliDbCtx *args);
+// what the server noted while the last statement ran, each passed to `each` (db_link.c)
 void cli_db_link_notices(const CliDbLinkContextCtx *args);
+// the link ended (db_link.c)
 void cli_db_link_close(const CliDbLinkCtx *args);
+// a stop sent (db_link.c)
 int cli_db_stop_send(const CliDbStopCtx *args);
 
-// SQLite's process started on the database `file`, read-only where `read_only`; a statement started on it; up to
-// `count` rows more of it; whether a transaction is open; an interrupt sent to the statement it runs; and the process
-// ended (db_lite.c)
+// SQLite's process started on the database `file`, read-only where `read_only` (db_lite.c)
 CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args);
+// a statement started on SQLite's process (db_lite.c)
 int cli_db_lite_start(const CliDbFailureStatementCtx *args);
+// up to `count` rows more of the statement (db_lite.c)
 int cli_db_lite_rows(const CliDbFailureCtx *args);
+// an interrupt sent to the statement that the process runs (db_lite.c)
 int cli_db_lite_interrupt(const CliDbErrMsgCtx *args);
+// the process ended (db_lite.c)
 void cli_db_lite_close(const CliDbErrMsgCtx *args);
 
 // the shim SQLite's process runs (db_lite_shim.c)
@@ -190,13 +201,14 @@ int cli_db_with_meta(const CliDbFailureContextCtx *args);
 // the zone the session reads times in read again (db_open.c)
 void cli_db_zone_read(const CliDbFailureContextCtx *args);
 
-// the rows of a statement that began on the query link buffered anew, its first `page` rows read into the file and
-// written into `out` as a JSON array: 1, or 0 with the failure given; and the statement recorded in the connection's
-// history with how long it took and its tag, or the failure where `failed` (db_results.c, db_history.c)
+// the rows of a statement that began on the query link, buffered anew. The code reads its first `page` rows into the
+// file and writes them into `out` as a JSON array: 1, or 0 with the failure given (db_results.c)
 int cli_db_results_begin(const CliDbLinkFailureDoneCtx *args);
-// the lines of the rows buffered from `start` to `end`, each a JSON array of the row's values, passed to `each`, under
-// the buffered rows' lock (db_results.c)
+// the lines of the rows buffered from `start` to `end`, each a JSON array of the row's values, passed to `each`
+// (db_results.c)
 void cli_db_results_lines(const CliDbContextCtx *args);
+// the statement recorded in the connection's history with how long it took and its tag, or the failure where `failed`
+// (db_history.c)
 void cli_db_remembered(const CliDbStatementCtx *args);
 
 // `name` quoted as the dialect quotes a name, and `text` as a string it reads back as itself (db_children.c)
