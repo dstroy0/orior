@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// jupyter.c: a kernel started with a connection file of orior's, its sockets connected while it starts, its readers
-// on threads of their own, and the kernel referenced while it is used and let go with its last reference
+// jupyter.c: a kernel started with a connection file of orior's, with its sockets connected while it starts and its
+// readers on threads of their own. The code references the kernel while it is in use, and lets it go with its last
+// reference
 #include "../command_line/pool.h"
 #include "jupyter_internal.h"
 
@@ -38,9 +39,9 @@ typedef struct
     unsigned int *ports_out;
 } JupyterCtx;
 
-// a kernel let go with its last reference: its process ended where it runs, its sockets ended, its readers waited for,
-// and its place given back once they have ended. A reader that does not end, as one reading a pipe a child of the
-// kernel still references, retains the place taken
+// a kernel let go with its last reference: its process ended where it runs, its sockets ended, and its readers waited
+// for. Its place goes back once they end. A reader that does not end, as one that reads a pipe that a child of the
+// kernel still references, keeps the place
 EMBED_INLINE void jupyter_let_go(const JupyterCtx *args)
 {
     CliKernel *kernel = args->kernel;
@@ -87,8 +88,8 @@ void cli_jupyter_free(const CliJupyterErrMsgKernelFileCfg *args)
     ((unsigned long long)CLI_KERNEL_CONTENT + (3ULL * CLI_KERNEL_REPLY_CAPACITY) + CLI_KERNEL_IOPUB_CAPACITY +         \
      (2ULL * CLI_KERNEL_LINE * 8ULL))
 
-// a free kernel place taken, referenced once and made empty: the kernel, or NULL where every place is taken. The
-// places and their wire buffers are fixed, outside the pool, where they punch no hole in the persistent tier
+// a free kernel place taken, referenced once and made empty: the kernel, or NULL where every place is in use. The
+// places and their wire buffers stay fixed, outside the pool, where they punch no hole in the persistent tier
 static CliKernel *jupyter_position_alloc(void)
 {
     static CliKernel s_kernels[CLI_KERNELS_MAX];
@@ -138,8 +139,8 @@ EMBED_INLINE void jupyter_status_write(const JupyterCtx *args)
     EMBED_CALL(cli_jupyter_system.status, CliJupyterSystemCtx, .err_msg = args->err_msg, .code = args->code);
 }
 
-// a socket of the kernel's connected, tried again while the kernel starts and its process is: 1, or 0 with why
-// reported where the process ended or the time ran out
+// a socket of the kernel's connected, and tried again while the kernel starts and its process exists. The call gives 1,
+// or 0 with why reported where the process ended or the time ran out
 static int jupyter_connected_while(const JupyterCtx *args)
 {
     CliSocket *socket = args->socket;
@@ -195,10 +196,10 @@ EMBED_INLINE void jupyter_replace(const JupyterCtx *args)
     mmgr_line_finish(&line);
 }
 
-// The program word `text` as the kernel runs it, written into `out`. A spec under <prefix>/share/jupyter/kernels/<name>
-// that names python, as python, python3 or python3.12, runs the Python of that prefix, as the Jupyter client does. The
-// PATH can hold another python first, as a system alias that a parent process cannot start. Any other word, or a
-// prefix with no Python in it, stays as the spec writes it
+// The program word `text` as the kernel runs it, written into `out`. Where a spec under
+// <prefix>/share/jupyter/kernels/<name> names python, as python, python3 or python3.12, it runs the Python of that
+// prefix. The Jupyter client does the same. The PATH can hold another python first, as a system alias that a parent
+// process cannot start. Any other word, or a prefix with no Python in it, stays as the spec writes it
 EMBED_INLINE void jupyter_program(const JupyterCtx *args)
 {
     const char *const given = args->text;
@@ -231,8 +232,8 @@ EMBED_INLINE void jupyter_program(const JupyterCtx *args)
     mmgr_line_finish(&line);
 }
 
-// the connection file written and the kernel's process started with its words, its settings and the PATH every step
-// runs with, its output and its errors read as the log channel: 1, or 0 with why given
+// the connection file written, and the kernel's process started with its words, its settings and the PATH that every
+// step runs with. Its output and its errors read as the log channel: 1, or 0 with why given
 EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
 {
     CliKernel *kernel = args->kernel;
@@ -340,9 +341,8 @@ EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
     return 1;
 }
 
-// the ports the kernel bound, read back from its connection file once the kernel has written them there, each
-// looked for every CLI_KERNEL_PORTS_EVERY milliseconds until `until`: 1 with the five into `ports`, or 0 with why
-// given
+// the ports that the kernel bound, read back from its connection file once the kernel wrote them there. The code looks
+// for each every CLI_KERNEL_PORTS_EVERY milliseconds until `until`: 1 with the five into `ports`, or 0 with why given
 #define CLI_KERNEL_PORTS_EVERY 20u
 EMBED_INLINE int jupyter_ports_read(const JupyterCtx *args)
 {
@@ -434,8 +434,9 @@ CliKernel *cli_jupyter_start(const CliJupyterSpecCfg *args)
         mmgr_line_put(args->err_msg, " installs it");
         return NULL;
     }
-    // the kernel binds ports of its own choosing, each written 0 in its connection file, and writes the file again
-    // with the ports it bound, which are read back from it: no port is probed and let go for another process to take
+    // the kernel binds ports that it chooses itself, each written 0 in its connection file. Then it writes the file
+    // again with the ports it bound, which the code reads back from it. Thus the code probes no port and lets none go
+    // for another process to take
     unsigned int ports[5] = {0u, 0u, 0u, 0u, 0u};
     CliKernel *const kernel = jupyter_position_alloc();
     if (kernel == NULL)
@@ -479,7 +480,7 @@ CliKernel *cli_jupyter_start(const CliJupyterSpecCfg *args)
     }
     if (!ready)
     {
-        // a kernel that did not start is ended, its place given back once its readers end
+        // the code ends a kernel that did not start, and gives its place back once its readers end
         EMBED_CALL(cli_jupyter_err_msg_kernel_file.free, CliJupyterErrMsgKernelFileCfg, .kernel = kernel);
         return NULL;
     }

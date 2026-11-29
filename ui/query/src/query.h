@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// query.h: the query: the run's lifecycle and every loop of the protocol, each a command of `imp protocol`. The
-// writer, the carrier, the cross and the teacher are C programs the query builds when their sources are newer and
-// runs as processes, the run a database they share; the query records which program runs after which and with what
-// words. Every program it needs comes by role through QueryPrograms, which the command line gives over its
+// query.h: the query, that is the run's lifecycle and every loop of the protocol, each a command of `imp protocol`. The
+// writer, the carrier, the cross and the teacher are C programs. The query builds them where their sources are newer,
+// and runs them as processes, with the run a database they share. The query records which program runs after which and
+// with what words. Every program it needs comes by role through QueryPrograms, which the command line gives over its
 // toolchains.
 #ifndef QUERY_H
 #define QUERY_H
@@ -26,9 +26,9 @@ extern "C"
     // A program by what it is for
     typedef enum
     {
-        // the C compiler the tree's C programs are built with: cc or gcc, or clang
+        // the C compiler that builds the tree's C programs: cc or gcc, or clang
         QUERY_ROLE_C,
-        // the C++ compiler the code generator's .cu files are compiled with as C++
+        // the C++ compiler that compiles the code generator's .cu files as C++
         QUERY_ROLE_CXX,
         // nvcc, the vendor's compiler, and nvdisasm and cuobjdump beside it
         QUERY_ROLE_NVCC,
@@ -56,9 +56,9 @@ extern "C"
         VerbaLinea *err_msg;
     } QueryEachRolePathCapacityErrMsgCfg;
 
-    // Where the query's programs are found: the program of a role into `path`, sized for `capacity`, 1, or 0 with why
-    // it is not found written into `err_msg` in words that explain what to do; and the PATH every program the query
-    // starts runs with
+    // Where the code finds the query's programs. The program of a role goes into `path`, sized for `capacity`: 1, or 0
+    // with why written into `err_msg`. That why says in words what to do where the code did not find the program. Also
+    // the PATH that every program the query starts runs with
     typedef struct
     {
         int (*program)(const QueryEachRolePathCapacityErrMsgCfg *args);
@@ -73,7 +73,7 @@ extern "C"
         void *context;
     } QuerySink;
 
-    // Whether a run's files are left as it leaves them: every one, none, or each confirmed
+    // Which of a run's files stay as the run leaves them: every one, none, or each confirmed
     typedef enum
     {
         QUERY_LEAVE_ALL,
@@ -81,7 +81,7 @@ extern "C"
         QUERY_LEAVE_PROMPT
     } QueryLeave;
 
-    // what is answered of one file: this one left or not, or every one from here on
+    // the answer for one file: this one left or not, or every one from here on
     typedef enum
     {
         QUERY_ANSWER_YES,
@@ -90,7 +90,7 @@ extern "C"
         QUERY_ANSWER_NONE
     } QueryAnswer;
 
-    // whoever answers for a file: whether the file at `path` is left as the run leaves it, its difference displayed
+    // whoever answers for a file: whether the file at `path` stays as the run leaves it, its difference displayed
     typedef struct
     {
         QueryAnswer (*prompt)(const CliEachPathCfg *args);
@@ -107,10 +107,11 @@ extern "C"
         int required;
     } QueryParam;
 
-    // How a command's words are made from the values given, as the catalog makes a step's arguments: written as it
-    // is (`first`); the value of the param `first` where one is given; the flag `first` and then the value of the
-    // param `second` where one is given; the flag `first` before each value chosen of the param `second`; the words of
-    // the param `first`, split as a shell splits them; or the word `third` where the param `first`'s value is `second`
+    // How the code makes a command's words from the values given, as the catalog makes a step's arguments. Either the
+    // text as it stands (`first`), or the value of the param `first` where it has one. Or the flag `first` and then the
+    // value of the param `second` where it has one. Or the flag `first` before each value chosen of the param `second`.
+    // Or the words of the param `first`, split as a shell splits them. Or the word `third` where the value of the param
+    // `first` is `second`
     typedef enum
     {
         QUERY_WORD_LITERAL,
@@ -141,8 +142,8 @@ extern "C"
         unsigned int word_count;
     } QueryCommand;
 
-    // the commands, each with its params and the words that run it, the languages and the parts the bridge's folder
-    // under `root` contains whole offered as its choices: their count, the list at `commands`
+    // the commands, each with its params and the words that run it: their count, the list at `commands`. The choices
+    // that it offers are the languages and the parts that the bridge's folder under `root` contains whole
     unsigned int query_commands(const QueryCfg *args);
 
     // the role as a person reads it in a message
@@ -154,9 +155,9 @@ extern "C"
     // the person at the terminal
     QueryPrompter query_terminal(void);
 
-    // The words `words`, `count` of them, run under the tree at `root`, every program found through `programs`, each
-    // line printed through `sink`: the code to exit with, or -1 with why the words could not be run printed through
-    // `sink`
+    // The words `words`, `count` of them, run under the tree at `root`, with every program found through `programs`.
+    // Each line goes out through `sink`. The call gives the code to exit with, or -1 with why the words could not run,
+    // printed through `sink`
     int query_run(const QueryCfg *args);
 
     struct QueryCfg

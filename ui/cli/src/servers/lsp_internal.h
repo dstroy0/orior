@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lsp_internal.h: what the language server sources share: the servers running, each with its process, its readers,
-// the requests waiting on answers, what it reported it can do and what it wrote to its errors
+// lsp_internal.h: what the language server sources share. That is the running servers, each with its process, its
+// readers, and the requests that wait on answers. Also what each server reported it can do, and what it wrote to its
+// errors
 #ifndef LSP_INTERNAL_H
 #define LSP_INTERNAL_H
 #include "../machine/overseer.h"
@@ -16,8 +17,8 @@
 typedef struct CliLspCtx CliLspCtx;
 typedef struct CliLspTypeCtx CliLspTypeCtx;
 
-// A request waiting on its answer: its id, where its answer is passed over, whether it came, and the error it came
-// with, empty where none did
+// A request that waits on its answer: its id, the place where its answer goes, and whether the answer came. Also the
+// error it came with, empty where none did
 typedef struct
 {
     int waiting;
@@ -27,12 +28,13 @@ typedef struct
     char error[1024];
 } CliLspWaiter;
 
-// A server: whether its place is taken and how many reference it; its words, settings and process, whether it ended;
-// the lock its input is written under, and the writer of its input; under its lock, the next id, the requests waiting,
-// what it wrote to its errors, and its readers still reading, woken by its wake; what it reported it can do, in a
-// movable cell of its size given back with the server, and its bytes; its receiver; and its readers. Last are its name
-// for the overseer, empty for none, and whether a stop or a let-go is under way. Then the methods that its receiver
-// takes, in the order of memor.cmp, each name zero-filled to its width, and their count
+// A server: whether its place is in use, how many reference it, its words, settings and process, and whether it ended.
+// Also the writer of its input, the next id, the requests that wait, and what it wrote to its errors. Also its readers
+// that still read, woken by its wake. Also what it reported it can do, in a movable cell of its size that goes back
+// with the server, and its bytes. Also its receiver and its readers.
+//
+// Last are its name for the overseer, empty for none, and whether a stop or a let-go is under way. Then the methods
+// that its receiver takes, in the order of memor.cmp, each name zero-filled to its width, and their count
 struct CliLsp
 {
     int reserved;
@@ -63,19 +65,15 @@ struct CliLsp
     unsigned int methods;
 };
 
-// the lock a server's number and references are counted under; each server is a cell of its own, taken as it starts and
-// given back once its readers end (lsp.c)
-
-// the server's readers started: what it writes read on a thread of its own, each answer passed to the request waiting
-// on it and what it sends unprompted to its receiver; and what it writes to its errors retained, its last
-// CLI_LSP_COMPLAINT bytes (lsp.c)
+// the server's readers started. A thread of its own reads what the server writes. It passes each answer to the request
+// that waits on it, and what the server sends unprompted to its receiver. It also keeps the last CLI_LSP_COMPLAINT
+// bytes of what the server writes to its errors (lsp.c)
 void cli_lsp_readers_start(const CliLspCtx *args);
 // the server's process ended where it runs, and waited on (lsp.c)
 void cli_lsp_end(const CliLspCtx *args);
 // the event `event` of the server reported to the overseer under its name, where it has one (lsp.c)
 void cli_lsp_overseen(const CliLspCtx *args);
-// each file a server has open let go, as it is let go; and the cells the files open are allocated in, counted: the
-// table of them, each one's URI while it is open, and the copies one walk over a server's files takes (lsp_files.c)
+// each file that a server has open let go, as the code lets the server go (lsp_files.c)
 void cli_lsp_files_let_go(const CliLspTypeCtx *args);
 
 struct CliLspCtx

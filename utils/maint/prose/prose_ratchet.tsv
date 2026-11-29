@@ -699,7 +699,7 @@ ui/cli/src/code/python_paths_internal.h	25
 ui/cli/src/code/references.c	1
 ui/cli/src/code/schema.c	1
 ui/cli/src/code/schema.h	1
-ui/cli/src/code/schema_complete.c	18
+ui/cli/src/code/schema_complete.c	1
 ui/cli/src/code/schema_internal.h	31
 ui/cli/src/code/shape.c	1
 ui/cli/src/code/structure.h	1
@@ -726,7 +726,6 @@ ui/cli/src/comms/interface_serve.c	37
 ui/cli/src/comms/interface_serve.h	3
 ui/cli/src/comms/sessions.c	20
 ui/cli/src/comms/sessions.h	25
-ui/cli/src/comms/transfer.h	17
 ui/cli/src/databases/db.h	28
 ui/cli/src/databases/db_children.c	4
 ui/cli/src/databases/db_grid.c	21
@@ -769,7 +768,6 @@ ui/cli/src/machine/reach.h	5
 ui/cli/src/machine/report.h	17
 ui/cli/src/machine/state_save.c	19
 ui/cli/src/machine/trust.h	22
-ui/cli/src/notebooks/jupyter.c	16
 ui/cli/src/notebooks/jupyter.h	23
 ui/cli/src/notebooks/jupyter_internal.h	28
 ui/cli/src/notebooks/notebook_cells.c	30
@@ -779,7 +777,7 @@ ui/cli/src/plugins/validate_internal.h	19
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/page.c	25
 ui/cli/src/print/raster.c	21
-ui/cli/src/programs/disasm_verify_read.c	25
+ui/cli/src/programs/disasm_verify_read.c	2
 ui/cli/src/programs/executables_cmake.c	1
 ui/cli/src/programs/executables_internal.h	31
 ui/cli/src/programs/executables_steps.c	1
@@ -793,7 +791,6 @@ ui/cli/src/runs/runner.c	2
 ui/cli/src/runs/runner_run.c	21
 ui/cli/src/scripts/scripts.c	2
 ui/cli/src/servers/lsp_files.c	23
-ui/cli/src/servers/lsp_internal.h	16
 ui/cli/src/servers/servers_check_one.c	1
 ui/cli/src/servers/servers_check_room.c	2
 ui/cli/src/servers/servers_emit.c	1
@@ -807,7 +804,6 @@ ui/cli/src/tests/cargo_run.c	18
 ui/cli/src/tests/cargo_tests.h	18
 ui/cli/src/tests/test_runs_internal.h	27
 ui/cli/src/text/json_tree.c	2
-ui/cli/src/text/patterns.h	16
 ui/cli/src/text/sift.c	2
 ui/cli/src/text/text.c	22
 ui/cli/src/text/text.h	21
@@ -829,7 +825,6 @@ ui/plugins/sonarqube/bindings.js	1
 ui/plugins/sonarqube/files.js	1
 ui/plugins/sonarqube/status.js	3
 ui/query/src/learn/tables_internal.h	1
-ui/query/src/query.h	16
 ui/query/src/query_internal.h	27
 ui/query/src/runs/leaves.c	1
 ui/test/cli_sweep.py	32

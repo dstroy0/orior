@@ -1,16 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// transfer.h: the container's transfer layer: what is too large for a message, a file's text, a statement's rows, a
-// run's output, goes through memory shared with the process it is for, and the message carries only its length and the
-// means to reach it.
+// transfer.h: the container's transfer layer. What is too large for a message goes through memory shared with the
+// process that it is for. That is a file's text, a statement's rows, or a run's output. The message carries only its
+// length and the means to reach it.
 //
-// A region has no name another process could find. On Windows it is a section of the paging file, and the container
-// makes its handle in the other process itself, as a broker does: a process of the container's passes over a region by
-// the handle it has, and is passed one by a handle made for it, which reads the region and cannot write it. On Linux a
-// region is a memory file sealed against every change once written, and on macOS a file in the reader's own temporary
-// folder, unlinked as soon as it is made; either goes over the interface's socket with the frame that names it, and a
-// region from another process is read only once its seals are applied, or on macOS copied whole into a region of this
-// process's own (platform/windows_transfer.c, platform/posix_transfer.c, platform/posix_descriptors.c)
+// A region has no name that another process could find. On Windows it is a section of the paging file, and the
+// container makes its handle in the other process itself, as a broker does. A process of the container's passes over a
+// region by the handle it has. It gets one by a handle made for it, which reads the region and cannot write it.
+//
+// On Linux a region is a memory file sealed against every change once written. On macOS it is a file in the reader's
+// own temporary folder, unlinked as soon as the code makes it. Either goes over the interface's socket with the frame
+// that names it. The code reads a region from another process only once its seals apply. On macOS the code copies it
+// whole into a region of this process's own (windows_transfer.c, posix_transfer.c, posix_descriptors.c)
 #ifndef TRANSFER_H
 #define TRANSFER_H
 #include "../command_line/cli_internal.h"
@@ -22,13 +23,13 @@ typedef struct CliTransferRegionBytesCfg CliTransferRegionBytesCfg;
 typedef struct CliTransferSocketCfg CliTransferSocketCfg;
 typedef struct CliTransferSizeCfg CliTransferSizeCfg;
 
-// the least body, in bytes, that goes through the transfer layer, a smaller one going in its frame; and the max a
-// region contains
+// the least body, in bytes, that goes through the transfer layer, and a smaller one goes in its frame. Also the max
+// that a region contains
 #define CLI_TRANSFER_SMALL (64u << 10u)
 #define CLI_TRANSFER_MAX (1ULL << 30u)
 
-// A region of memory shared with another process: its section's handle on Windows, its descriptor elsewhere, this
-// process's view of it, its length, and whether it contains one
+// A region of memory shared with another process: its section's handle on Windows, and its descriptor elsewhere. Also
+// this process's view of it, its length, and whether it contains one
 typedef struct
 {
     unsigned long long section;
@@ -37,24 +38,27 @@ typedef struct
     int mapped;
 } CliRegion;
 
-// a region containing `size` bytes of `bytes`, sealed on Linux against every change from now on; the region of `length`
-// bytes the container made in this process as `handle`, or whose descriptor `handle` came from another process; and
-// the region let go. Each 1, or 0 with why given
+// a region that contains `size` bytes of `bytes`, sealed on Linux against every change from now on: 1, or 0 with why
+// given (posix_transfer.c, windows_transfer.c)
 int cli_region_with(const CliTransferRegionBytesCfg *args);
+// the region of `length` bytes that the container made in this process as `handle`, or whose descriptor `handle` came
+// from another process: 1, or 0 with why given (posix_transfer.c, windows_transfer.c)
 int cli_region_receive(const CliTransferRegionCfg *args);
+// the region let go (posix_transfer.c, windows_transfer.c)
 void cli_region_close(const CliTransferRegionBytesCfg *args);
 
-// a handle to the region made in the process `process`, which reads the region and cannot write it, its value there
-// into `theirs`; and the region of `length` bytes the process `process` names by its handle `handle` there, taken into
-// this process to be read. Each 1, or 0 with why given. Windows alone has them (platform/windows_transfer.c)
+// a handle to the region, made in the process `process`, which reads the region and cannot write it. Its value there
+// goes into `theirs`: 1, or 0 with why given. Windows alone has it (windows_transfer.c)
 int cli_region_free(const CliTransferCfg *args);
+// the region of `length` bytes that the process `process` names by its handle `handle` there, taken into this process
+// for reads: 1, or 0 with why given. Windows alone has it (windows_transfer.c)
 int cli_region_alloc(const CliTransferRegionCfg *args);
 
-// the max descriptors retained that came with bytes read and are not yet taken
+// the max descriptors kept that came with bytes read and are not yet taken
 #define CLI_DESCRIPTORS_PENDING_MAX 64u
 
-// The descriptors that came with the bytes read from a socket and are not yet taken, in the order they came, and their
-// lock; those never taken are closed with them
+// The descriptors that came with the bytes read from a socket and are not yet taken, in the order they came. The code
+// closes those that it never takes with them
 typedef struct
 {
     int fd[CLI_DESCRIPTORS_PENDING_MAX];
@@ -62,13 +66,16 @@ typedef struct
     unsigned int count;
 } CliDescriptors;
 
-// `size` bytes of `frame` written to `socket`, the descriptor `fd` going with the first byte: 1, or 0 where it could
-// not be; what came on `socket` read into `buffer`, sized for `capacity`, each descriptor that came with it stored in
-// `pending`: the count read, 0 at the end, -1 where the read failed; the first descriptor stored taken, -1 where none
-// is; and every descriptor pending closed. Linux and macOS alone have them (platform/posix_descriptors.c)
+// the `size` bytes of `frame` written to `socket`, with the descriptor `fd` sent with the first byte: 1, or 0 where the
+// write failed. Linux and macOS alone have it (posix_transfer.c)
 int cli_socket_sent_with(const CliTransferSizeCfg *args);
+// what came on `socket` read into `buffer`, sized for `capacity`, with each descriptor that came with it stored in
+// `pending`. The call gives the count read, 0 at the end, or -1 where the read failed. Linux and macOS alone have it
+// (posix_descriptors.c)
 long long cli_socket_receive(const CliTransferSocketCfg *args);
+// the first descriptor stored, taken: -1 where none is. Linux and macOS alone have it (posix_descriptors.c)
 int cli_descriptor_alloc(const CliTransferSocketCfg *args);
+// every pending descriptor closed. Linux and macOS alone have it (posix_descriptors.c)
 void cli_descriptors_close(const CliTransferSocketCfg *args);
 
 struct CliTransferRegionCfg
