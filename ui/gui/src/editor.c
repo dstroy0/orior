@@ -86,9 +86,12 @@ EMBED_INLINE unsigned int editor_digits(const EditorCtx *args)
 int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
 {
     int scale = args->scale;
+    // Line History's column goes before the numbers while it is on
+    const unsigned int history = (args->editor_read->history != NULL) ? GUI_EDITOR_HISTORY_CELLS : 0u;
     const float numbers =
-        (float)EMBED_CALL(editor_digits, EditorCtx,
-                          .lines_u64 = (args->editor_read->frame != NULL) ? args->editor_read->frame->lines : 0ULL) *
+        (float)(EMBED_CALL(editor_digits, EditorCtx,
+                           .lines_u64 = (args->editor_read->frame != NULL) ? args->editor_read->frame->lines : 0ULL) +
+                history) *
         args->cell;
     return (int)(numbers + 0.5f) + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                                               .pixels = GUI_GUTTER_BEFORE + GUI_GUTTER_AFTER, .scale = scale);
@@ -911,9 +914,52 @@ EMBED_INLINE void editor_pair_draw(const EditorCtx *args)
     }
 }
 
-// the row `row_rect` of `line`, its stored row at `stored_line` and the frame's row `at`: its ground and selection,
-// the find's matches under it, its number ending at `numbers_right`, its fold's mark, its text from `text_x` with its
-// baseline at `y`, what a closed fold hides after it, the bracket pair's boxes and the matches boxed over it
+// Line History's column for the line `line`, at the gutter's left with its baseline at `y`. It shows the author of the
+// line's commit, cut to GUI_EDITOR_HISTORY_AUTHOR bytes, and its day as year, month and day. A line that no commit
+// holds shows nothing, and so does every line while Line History is off
+EMBED_INLINE void editor_history_draw(const EditorCtx *args)
+{
+    const CliLineHistory *const history = args->editor->history;
+    if ((history == NULL) || (args->line >= history->lines) || (history->line[args->line] < 0))
+    {
+        return;
+    }
+    // a line's commit is among the commits where it is not negative
+    const CliLineCommit *const commit = &history->commit[(unsigned int)history->line[args->line]];
+    const char *const author =
+        EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &history->text, .at = commit->author);
+    CliCivil civil = {1970u, 1u, 1u, 0u, 0u};
+    EMBED_CALL(cli_clock_civil, CliClockCivilCtx, .seconds = commit->when, .civil_out = &civil);
+    char said[GUI_EDITOR_HISTORY_AUTHOR + 16u];
+    VerbaLinea line = {said, sizeof(said), 0ULL};
+    // the author's name ends where a second name in brackets starts after it
+    const char *const bracket =
+        cellul.find(&(CatenaFinitaCfg){.src = author, .cap = CLI_POOL_BYTES, .other = " (", .other_cap = 3ULL});
+    const unsigned long long length = (bracket != NULL) ? (unsigned long long)(bracket - author)
+                                                        : cellul.len(&(CatenaFinitaCfg){.src = author,
+                                                                                         .cap = CLI_POOL_BYTES});
+    mmgr_line_put_n(&line, author, (length < GUI_EDITOR_HISTORY_AUTHOR) ? length : GUI_EDITOR_HISTORY_AUTHOR);
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_decimal(&line, civil.year, 4u);
+    mmgr_line_ch(&line, '-');
+    mmgr_line_decimal(&line, civil.month, 2u);
+    mmgr_line_ch(&line, '-');
+    mmgr_line_decimal(&line, civil.day, 2u);
+    const int left = args->place.x + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                                .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
+    const float width = (float)GUI_EDITOR_HISTORY_CELLS * args->cell;
+    const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place,
+                                    .other = (GuiRect){left, args->place.y, (int)width, args->place.height});
+    (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
+                     .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = args->size, .x_f32 = (float)left,
+                     .y = args->y, .text = said, .length = mmgr_line_ok(&line) ? line.at : 0ULL,
+                     .color = args->palette->text_3, .clip = clip);
+}
+
+// The row `row_rect` of `line`, its stored row at `stored_line` and the frame's row `at`. It draws the row's ground and
+// selection, and the find's matches under it. Then its number, which ends at `numbers_right`, and Line History's
+// column. Then its fold's mark, and its text from `text_x` with its baseline at `y`. Last, what a closed fold hides
+// after it, the bracket pair's boxes and the matches boxed over it
 EMBED_INLINE void editor_row_draw(const EditorCtx *args)
 {
     GuiRaster *const raster = args->raster;
@@ -941,6 +987,9 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
                .face = GUI_FACE_CODE, .size = args->size, .x_f32 = (float)args->numbers_right - number_width,
                .y = args->y, .text = digits, .length = number.at, .color = args->palette->number, .clip = args->place);
+    EMBED_CALL(editor_history_draw, EditorCtx, .editor = args->editor, .raster = raster, .glyphs = args->glyphs,
+               .palette = args->palette, .line = line, .size = args->size, .cell = args->cell, .y = args->y,
+               .scale = args->scale, .place = args->place);
     if (folded)
     {
         EMBED_CALL(editor_fold_mark, EditorCtx, .raster = raster,

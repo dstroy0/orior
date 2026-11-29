@@ -3595,6 +3595,93 @@ EMBED_INLINE int window_quick_is(const GuiWindowCtx *args)
                       .count = sizeof(s_quick_commands) / sizeof(s_quick_commands[0]));
 }
 
+// Line History's history of the displayed view's file, NULL while the switch is off. It is a cell of the persistent
+// tier, unzeroed, because it lives across frames while the switch is on, and no caller holds it. Then the key of the
+// view the history is for, empty where the next step reads it again
+static CliLineHistory *s_line_history;
+static char s_line_history_key[CLI_NAME_MAX_LEN];
+
+// Line History turned `on` or off. Off gives the history's cells back. On takes the history's cell, and the next step
+// fills it. 1, or 0 where the cellblock cannot meet the cell
+EMBED_INLINE int window_line_history_set(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    window->editor.history = NULL;
+    s_line_history_key[0] = '\0';
+    if (!args->on)
+    {
+        if (s_line_history != NULL)
+        {
+            EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_line_history->text);
+            g_platform_guard->persistent_buf_release(s_line_history, g_cli_view_owner);
+        }
+        s_line_history = NULL;
+        return 1;
+    }
+    if (s_line_history == NULL)
+    {
+        s_line_history = g_platform_guard->persistent_buf_alloc(sizeof(*s_line_history), g_cli_view_owner);
+        if (s_line_history == NULL)
+        {
+            return 0;
+        }
+        s_line_history->text = (CliGitText){0};
+    }
+    return 1;
+}
+
+// The file's path under the tree, and whether git read its history
+typedef struct
+{
+    const char *path;
+    int read;
+} WindowLineHistoryRead;
+
+// The view's whole text, as the editor holds it, read by git into Line History's history. A file that git cannot read
+// has none, and a notice tells why
+static void window_line_history_text(const CliEachTextLengthCfg *args)
+{
+    WindowLineHistoryRead *const read = args->context;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    read->read = EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = cli_command_line_root(),
+                            .file = read->path, .text_text = args->text, .length = args->length,
+                            .found_line_history_pointer = s_line_history, .err_msg = &err_msg);
+    if (!read->read && (mmgr_line_finish(&err_msg) != 0ULL))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+    }
+}
+
+// Line History's history read again where the displayed view is not the one it is for
+EMBED_INLINE void window_line_history_step(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    if ((s_line_history == NULL) || (key == NULL) ||
+        cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_line_history_key, .cap = CLI_NAME_MAX_LEN}))
+    {
+        window->editor.history = (key == NULL) ? NULL : window->editor.history;
+        return;
+    }
+    VerbaLinea kept = {s_line_history_key, sizeof(s_line_history_key), 0ULL};
+    mmgr_line_put(&kept, key);
+    (void)mmgr_line_finish(&kept);
+    window->editor.history = NULL;
+    window->pending = 1;
+    char path[CLI_PATH_MAX_LEN];
+    // the view displayed is among the views
+    if (!cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)cli_view_displayed(), .path_out = path}))
+    {
+        return;
+    }
+    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_line_history->text);
+    WindowLineHistoryRead read = {path, 0};
+    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = window_line_history_text,
+                     .context = &read);
+    window->editor.history = read.read ? s_line_history : NULL;
+}
+
 // The File menu's commands: a folder or a repository made in the tree, and a folder opened in a window of its own.
 // Then a project begun from a template, and the tree kept as one. Then the trust question, and auto save as a switch
 // and setting. Last, the plugins read again and the tree's environment set, whether `name` is one of them
@@ -4877,6 +4964,8 @@ EMBED_INLINE void window_tab_save(const GuiWindowCtx *args)
     {
         return;
     }
+    // Line History reads the saved file again at the next step
+    s_line_history_key[0] = '\0';
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = full);
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -5164,6 +5253,10 @@ static int window_item_checked(const CliItem *item)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FUZZY_KEY))
     {
         return cli_quick_fuzzy();
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "line-history"))
+    {
+        return s_line_history != NULL;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "smooth-scroll"))
     {
@@ -5666,6 +5759,16 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
                          .length = cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = CLI_QUICK_TEXT_MAX}),
                          .displayed = EMBED_CALL(gui_quick.displayed, GuiQuickCfg, .frame = &window->frame),
                          .now_ms = cli_clock_milliseconds());
+        window->pending = 1;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "line-history"))
+    {
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = s_line_history != NULL);
+        if (!EMBED_CALL(window_line_history_set, GuiWindowCtx, .window = window, .on = on))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "Line History could not take its cell.", .failed = 1});
+        }
         window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "fuzzy-files"))
@@ -7006,6 +7109,8 @@ static void window_step_called(const GuiWindowCfg *args)
         window->pending;
     // the quick open's rows asked for again while the read of the tree runs
     window->pending = EMBED_CALL(cli_quick.again, CliQuickCfg, .now_ms = now_ms) || window->pending;
+    // Line History follows the displayed view
+    EMBED_CALL(window_line_history_step, GuiWindowCtx, .window = window);
     window->pending = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = cli_command_line_root(), .now_ms = now_ms,
                                  .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                   .table_read = &gui_git_table)) ||
