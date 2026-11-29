@@ -744,7 +744,6 @@ ui/cli/src/command_line/command_line_run.c	11
 ui/cli/src/command_line/commands.c	30
 ui/cli/src/command_line/commands.h	34
 ui/cli/src/command_line/pool.c	9
-ui/cli/src/command_line/prompt.h	8
 ui/cli/src/command_line/rings.h	11
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.c	13
@@ -756,7 +755,6 @@ ui/cli/src/comms/interface_client.c	24
 ui/cli/src/comms/interface_internal.h	27
 ui/cli/src/comms/interface_serve.c	37
 ui/cli/src/comms/interface_serve.h	18
-ui/cli/src/comms/macro.c	8
 ui/cli/src/comms/macro.h	16
 ui/cli/src/comms/sessions.c	20
 ui/cli/src/comms/sessions.h	25
@@ -768,8 +766,6 @@ ui/cli/src/databases/db_export.c	12
 ui/cli/src/databases/db_grid.c	21
 ui/cli/src/databases/db_grid.h	21
 ui/cli/src/databases/db_internal.h	18
-ui/cli/src/databases/db_lite.c	10
-ui/cli/src/databases/db_open.c	10
 ui/cli/src/databases/db_pane.c	15
 ui/cli/src/databases/db_pane.h	19
 ui/cli/src/databases/db_pane_internal.h	21
@@ -777,12 +773,9 @@ ui/cli/src/databases/db_pane_tree.c	2
 ui/cli/src/databases/db_results.c	11
 ui/cli/src/databases/db_wire.h	1
 ui/cli/src/databases/mysql.h	11
-ui/cli/src/databases/mysql_internal.h	9
 ui/cli/src/databases/mysql_sign.c	10
 ui/cli/src/databases/pg.h	9
-ui/cli/src/databases/sql.c	8
 ui/cli/src/databases/sql.h	8
-ui/cli/src/databases/sql_does.c	8
 ui/cli/src/debug/dap.c	9
 ui/cli/src/debug/dap_internal.h	18
 ui/cli/src/debug/dap_within.c	6

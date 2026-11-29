@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// macro.c: the door macros (macro.h). The macros stand in one movable cell of CLI_DOOR_MACROS records, taken on the
-// first recording. A record holds its name, its steps' offsets into its bytes, and the bytes: each step is its menu,
-// its command and its words, each ended by a 0. A send keeps a cursor, the macro, the step and the round, and sends
-// one step through the sessions at a time
+// macro.c: the door macros (macro.h). The macros stand in one movable cell of CLI_DOOR_MACROS records, taken as the
+// first record starts. A record holds its name, its steps' offsets into its bytes, and the bytes. Each step is its
+// menu, its command and its words, each ended by a 0. A send keeps a cursor, the macro, the step and the round, and
+// sends one step through the sessions at a time
 #include "macro.h"
 #include "../command_line/commands.h"
 #include "sessions.h"
 
-// A macro: whether its record is in use, its name, the steps and where each starts in the bytes, the bytes in use,
-// and the bytes
+// A macro: whether its record is in use, its name, and the steps and where each starts in the bytes. Also the bytes in
+// use, and the bytes
 typedef struct
 {
     int used;
@@ -20,9 +20,9 @@ typedef struct
     char bytes[CLI_DOOR_MACRO_BYTES];
 } DoorMacro;
 
-// The macros: the cell of records; the recording, the record it fills and whether it is on; the send, the record,
-// the step and the round it is at, the rounds asked, the sender's name and how many steps ran; and the answer that
-// waits, `pending` while one does, its text and whether every host ran every step
+// The macros: the cell of records, and the record in progress, the record that it fills, and whether it is on. Also the
+// send, and the record, the step and the round that it is at. Then the asked rounds, the sender's name, and how many
+// steps ran. Last, the answer that waits, `pending` while one does, its text, and whether every host ran every step
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -300,9 +300,9 @@ int cli_door_macro_forget(const CliDoorMacroCfg *args)
     return 1;
 }
 
-// The step the cursor is at sent to every host through the sessions: the step's fields read off the macro's bytes,
-// `--as` and the sender put before a pointer step's words where it has none. 1, or 0 with why given where the
-// sessions took no request
+// The step that the cursor is at, sent to every host through the sessions. The call reads the step's fields off the
+// macro's bytes. It puts `--as` and the sender before a pointer step's words where it has none. 1, or 0 with why given
+// where the sessions took no request
 EMBED_INLINE int macro_step_sent(const DoorMacroOpCtx *args)
 {
     DoorMacro macro;
@@ -433,7 +433,7 @@ int cli_door_macro_step(const CliDoorMacroCfg *args)
         s_macros.ran += 1ULL;
         if (!done)
         {
-            // the hosts' lines of a step that was refused somewhere, after the step's number
+            // the hosts' lines of a step that some host refused, after the step's number
             mmgr_line_put(&s_macros.line, "\nstep ");
             mmgr_line_decimal(&s_macros.line, s_macros.step + 1u, 1u);
             mmgr_line_put(&s_macros.line, ": ");
@@ -453,7 +453,7 @@ int cli_door_macro_step(const CliDoorMacroCfg *args)
             return 0;
         }
         s_macros.sending = 0;
-        // the count goes before the lines gathered: the text is moved up by the count's length
+        // the count goes before the gathered lines: the call moves the text up by the count's length
         char head[64];
         VerbaLinea count = {head, sizeof(head), 0ULL};
         mmgr_line_decimal(&count, s_macros.ran, 1u);

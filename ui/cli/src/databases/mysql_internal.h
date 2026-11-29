@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// mysql_internal.h: what the MySQL sources share: a connection's place, its socket, the packet read off it, and the
-// columns of the result being read
+// mysql_internal.h: what the MySQL sources share: a connection's place, its socket, and the packet read off it. Also
+// the columns of the result that the call reads
 #ifndef MYSQL_INTERNAL_H
 #define MYSQL_INTERNAL_H
 #include "embed_dispatch_layout.h"
@@ -21,8 +21,8 @@ typedef struct CliMysqlACtx CliMysqlACtx;
 typedef struct CliMysqlBigCtx CliMysqlBigCtx;
 typedef struct CliMysqlBigOutCtx CliMysqlBigOutCtx;
 
-// the max connections at once; the bytes read off the socket at a time; the max bytes of one packet; and the bytes a
-// row's values written in hex take
+// the max connections at once, and the bytes that the call reads off the socket at a time. Also the max bytes of one
+// packet, and the bytes that a row's values take in hex
 #define CLI_MYSQL_LINKS 8u
 #define CLI_MYSQL_READ (1u << 16u)
 #define CLI_MYSQL_PACKET (1u << 22u)
@@ -64,14 +64,16 @@ struct CliMysql
     char hex[CLI_MYSQL_HEX];
 };
 
-// a packet read, its payloads joined where it spans more than one, into the connection's capacity: 1, or 0 with the
-// failure given; `size` bytes of `payload` sent as packets of the connection's sequence: 1, or 0 with the failure
-// given; what a server reported went wrong read from an error packet; a length-encoded number at `at`, moving past it:
-// 1, or 0 where it is NULL or runs past the end; and a length-encoded string's start and length (mysql.c)
+// a packet read into the connection's capacity, with its payloads joined where it spans more than one. 1, or 0 with the
+// failure given (mysql.c)
 int cli_mysql_packet(const CliMysqlFailureCtx *args);
+// `size` bytes of `payload` sent as packets of the connection's sequence. 1, or 0 with the failure given
 int cli_mysql_send(const CliMysqlFailureCtx *args);
+// what a server reported that went wrong, read from an error packet
 void cli_mysql_failure_get(const CliMysqlFailureCtx *args);
+// a length-encoded number at `at`, with `at` moved past it. 1, or 0 where it is NULL or runs past the end
 int cli_mysql_lenenc(const CliMysqlSizeBytesAtCtx *args);
+// a length-encoded string's start and length
 int cli_mysql_lenenc_bytes(const CliMysqlSizeBytesCtx *args);
 // the answer to the scramble `size` bytes long the password gives, caching_sha2_password's where `caching`, else
 // mysql_native_password's, into `answer`, sized for 32 bytes: its length, 0 for an empty password (mysql.c)
@@ -83,28 +85,30 @@ int cli_mysql_signed_in(const CliMysqlFailurePasswordCtx *args);
 // the words of a number's capacity
 #define CLI_BIG_WORDS 520u
 
-// A number: its words, least first, and how many of them are used, the top one not 0
+// A number: its words, least first, and how many of them it uses, the top one not 0
 typedef struct
 {
     unsigned int word_text[CLI_BIG_WORDS];
     unsigned int count;
 } CliBig;
 
-// a number read from `size` bytes, most significant first: 1, or 0 where it does not fit its capacity; a number written
-// into `length` bytes, most significant first; the product of two: 1, or 0 where it does not fit; the remainder of a
-// number by `modulus`; and `base` to the power `exponent` by `modulus`, while no sealing runs: 1, or 0 where a product
-// does not fit; the `length` bytes of the mask MGF1 makes of `size` bytes of `seed` with SHA-1; and `size` bytes of
-// `message` padded by OAEP with SHA-1 to `length` bytes with the 20 bytes of `seed`, into `padded` (mysql_rsa.c)
+// a number read from `size` bytes, most significant first. 1, or 0 where it does not fit its capacity (mysql_rsa.c)
 int cli_big_from_be(const CliMysqlCtx *args);
+// a number written into `length` bytes, most significant first
 void cli_big_to_be(const CliMysqlBigOutCtx *args);
+// the product of two numbers. 1, or 0 where it does not fit
 int cli_big_mul(const CliMysqlACtx *args);
+// the remainder of a number by `modulus`
 void cli_big_rem(const CliMysqlBigCtx *args);
+// `base` to the power `exponent` by `modulus`, while no other seal runs. 1, or 0 where a product does not fit
 int cli_big_pow_mod(const CliMysqlOutBigCtx *args);
+// the `length` bytes of the mask that MGF1 makes of `size` bytes of `seed` with SHA-1
 void cli_mysql_mgf1(const CliMysqlSizeOutCtx *args);
+// `size` bytes of `message` padded by OAEP with SHA-1 to `length` bytes with the 20 bytes of `seed`, into `padded`
 void cli_mysql_oaep(const CliMysqlSizeLengthCtx *args);
 
-// `size` bytes of `message` encrypted by the RSA key `pem` contains, `pem_size` bytes, with OAEP padding by SHA-1, into
-// `out`, sized for 1024 bytes, their count into `out_size`: 1, or 0 with why given (mysql_rsa.c)
+// `size` bytes of `message` encrypted by the RSA key that `pem` contains, `pem_size` bytes, with OAEP padding by SHA-1.
+// It goes into `out`, sized for 1024 bytes, with their count into `out_size`. 1, or 0 with why given (mysql_rsa.c)
 int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args);
 
 struct CliMysqlSizeCtx

@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_open.c: a connection opened as two links, the one that runs the reader's statements and the one that reads the
-// schema, through an ssh tunnel where it goes through one; each link acquired for its work and made again, tunnel and
-// all, where its connection broke; the session's zone; and the statement each link runs stopped from another thread.
+// db_open.c: a connection opened as two links: the one that runs the reader's statements, and the one that reads the
+// schema. That goes through an ssh tunnel where the connection goes through one. The call takes each link for its work,
+// and makes it again, tunnel and all, where its connection broke. Also the session's zone, and the statement that each
+// link runs, stopped from another thread.
+//
 // Each connection is a cell taken as it opens and given back as it closes, its place here empty while none is open in
-// it. A stop is sent under the stop lock, and a link's stop is let go under it before the link closes, so no stop
-// reaches a link closed
+// it. The call sends a stop under the stop lock, and lets a link's stop go under it before the link closes. Thus no
+// stop reaches a closed link
 #include "db_internal.h"
 
 static CliDbOpen *s_opens[CLI_DB_OPENS];
@@ -102,8 +104,8 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
     {
         entry_at += 1u;
     }
-    // a connection's record holds its link and its password, so the records are fixed outside the pool, one for each
-    // connection open at once, where they punch no hole in the persistent tier
+    // a connection's record holds its link and its password. Thus the records stay fixed outside the pool, one for each
+    // connection open at once. There they punch no hole in the persistent tier
     static CliDbOpen s_places[CLI_DB_OPENS];
     if (entry_at < CLI_DB_OPENS)
     {
@@ -181,7 +183,7 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
 
 void cli_db_close(const CliDbErrMsgCfg *args)
 {
-    // no stop reaches the links once they close: one sent finishes first, and none is sent after
+    // no stop reaches the links once they close: one sent finishes first, and the call sends none after
     args->open->has_stop = 0;
     args->open->has_meta_stop = 0;
     EMBED_CALL(cli_db_link_internal.link_close, CliDbLinkCtx, .link = &args->open->query);
@@ -199,8 +201,8 @@ void cli_db_close(const CliDbErrMsgCfg *args)
     mmgr_zero_buf(args->open, sizeof(*args->open));
 }
 
-// a link acquired and passed to `work`, made first where it is none, and let go where its connection broke, the next
-// statement connecting again
+// a link taken and passed to `work`, made first where it is none, and let go where its connection broke. The next
+// statement connects again
 static int open_with(const DbOpenCtx *args)
 {
     CliDbLink *link = args->link;

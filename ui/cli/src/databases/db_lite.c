@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_lite.c: a SQLite database open in a process of the tree's Python, the shim stored in a file of orior's own
-// temporary folder and run from it; a request written a line at a time and its answer read back a line, its rows read a
-// few lines at a time, and an interrupt sent from another thread. Each process's place is a cell taken as it opens and
-// given back as it closes, its place here empty while none is open in it
+// db_lite.c: a SQLite database open in a process of the tree's Python. The shim is in a file of orior's own temporary
+// folder, and runs from it. Also a request written a line at a time, and its answer read back a line. The call reads
+// its rows a few lines at a time, and sends an interrupt from another thread. Each process's place is a cell taken as
+// it opens and given back as it closes. Its place here is empty while none is open in it
 #include "../command_line/callback_cfg.h"
 #include "../servers/lsp.h"
 #include "../tests/test_runs.h"
@@ -202,8 +202,8 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
     {
         entry_at += 1u;
     }
-    // a database's record holds its child process, so the records are fixed outside the pool, one for each database
-    // open at once, where they punch no hole in the persistent tier
+    // a database's record holds its child process. Thus the records stay fixed outside the pool, one for each database
+    // open at once. There they punch no hole in the persistent tier
     static CliDbLite s_places[CLI_DB_LITES];
     if (entry_at < CLI_DB_LITES)
     {
@@ -393,8 +393,8 @@ int cli_db_lite_start(const CliDbFailureStatementCtx *args)
             return 0;
         }
     }
-    // the request a cell of the statement's quoted size, six bytes at max for each of its bytes, and no more than a
-    // line SQLite's process reads
+    // the request is a cell of the statement's quoted size, six bytes at max for each of its bytes. It is no more than
+    // a line that SQLite's process reads
     const unsigned long long quoted = (6ULL * args->size) + 16ULL;
     const unsigned long long capacity = (quoted < CLI_DB_LITE_LINE) ? quoted : CLI_DB_LITE_LINE;
     char *const request = g_platform_guard->temporary_buf_alloc(capacity, g_cli_db_owner);
@@ -442,8 +442,8 @@ int cli_db_lite_start(const CliDbFailureStatementCtx *args)
     return 1;
 }
 
-// The reading of one line's rows: the process, the text its values are decoded into so far, how many values a row has
-// so far, where its rows go, and whether they are wanted still
+// The reading of one line's rows: the process, and the text that the call decodes its values into so far. Also how many
+// values a row has so far, where its rows go, and whether the caller wants them still
 typedef struct
 {
     CliDbLite *lite;

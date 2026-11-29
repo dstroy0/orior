@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sql_does.c: what a statement does by its first word, the query that counts the rows an unbounded write reaches, and
-// the object a statement that shapes the schema names
+// sql_does.c: what a statement does by its first word, and the query that counts the rows that an unbounded write
+// reaches. Also the object that a statement that shapes the schema names
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -18,11 +18,11 @@ typedef struct
     long long depth;
 } CliSqlWord;
 
-// the words of a statement, in a cell of its tokens' count, and its tokens, a reading's list, each guarded by the lock
-// while one is read
+// the words of a statement, in a cell of its tokens' count, and its tokens, a reading's list. The lock guards each
+// while the call reads one
 static CliSqlWord *s_words;
 static const CliSqlToken *s_tokens;
-// the tokens the words are read off, given back after the words
+// the tokens that the call reads the words off, given back after the words
 static CliSqlTokens s_words_tokens;
 
 typedef struct
@@ -107,7 +107,7 @@ EMBED_INLINE unsigned int cli_words_get(const SqlDoesCtx *args)
             count += 1u;
         }
     }
-    // the tokens' cell stands under the words' until the words are given back: the tier takes no hole
+    // the tokens' cell stands under the words' until the call gives the words back: the tier takes no hole
     s_words_tokens = tokens;
     return count;
 }
@@ -305,9 +305,9 @@ EMBED_INLINE void cli_counts_added(const SqlDoesCtx *args)
     }
 }
 
-// The table an UPDATE or a DELETE with no WHERE at its own level reaches every row of, or each a TRUNCATE names, put
-// after `SELECT count(*) FROM`; or the sum of each table's count where a TRUNCATE names more than one. The tables'
-// text is gathered in `out_capacity`, sized for `capacity`
+// The table that an UPDATE or a DELETE with no WHERE at its own level reaches every row of, or each that a TRUNCATE
+// names. It goes after `SELECT count(*) FROM`. Where a TRUNCATE names more than one, it is the sum of each table's
+// count. The call gathers the tables' text in `out_capacity`, sized for `capacity`
 EMBED_INLINE int cli_unbounded_lock(const SqlDoesCtx *args)
 {
     static const char *const s_delete_stops[4] = {"using", "returning", "order", "limit"};
@@ -379,7 +379,7 @@ EMBED_INLINE int cli_unbounded_lock(const SqlDoesCtx *args)
         }
         if (list_entries)
         {
-            // Each table a TRUNCATE names is counted alone and the counts added
+            // the call counts each table that a TRUNCATE names alone, and adds the counts
             EMBED_CALL(cli_counts_added, SqlDoesCtx, .out = args->out, .statement = args->out_capacity,
                        .length = names);
             return 1;

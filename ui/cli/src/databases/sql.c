@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sql.c: a text's tokens off the leaves the SQL grammar plugin's walk saves, begun in the state of the dialect the
-// database writes; its statements; and the statement a place is in
+// sql.c: a text's tokens off the leaves that the SQL grammar plugin's walk saves, begun in the state of the dialect
+// that the database writes. Also its statements, and the statement that a place is in
 #include "sql.h"
 #include "../code/symbols_internal.h"
 #include "../command_line/pool.h"
@@ -25,9 +25,9 @@ static const char *const s_states[3] = {"postgres", "mysql", "sqlite"};
 // a type no token takes: a leaf that is no token
 #define CLI_SQL_UNREAD 0xffffffffu
 
-// A statement as its tokens are read: where its first and last tokens start and end, whether one is read; how many of
-// its first words are read, whether the first is CREATE and whether one of the first eight names a body; and the depth
-// of BEGIN and CASE in a body and an END not yet known to close one of them
+// A statement as the call reads its tokens: where its first and last tokens start and end, and whether it read one.
+// Also how many of its first words it read, whether the first is CREATE, and whether one of the first eight names a
+// body. Last, the depth of BEGIN and CASE in a body, and an END not yet known to close one of them
 typedef struct
 {
     unsigned long long first;
@@ -58,7 +58,7 @@ EMBED_INLINE int cli_space(const SqlCtx *args)
            (args->byte == '\r');
 }
 
-// what a leaf is to the reader, by its bits: a quoted name, a string, a number, a bare word, or any other mark;
+// what a leaf is to the reader, by its bits: a quoted name, a string, a number, a bare word, or any other mark.
 // CLI_SQL_UNREAD for a mark of no bytes, a blank or a comment
 EMBED_INLINE unsigned int cli_leaf_type(const SqlCtx *args)
 {
@@ -136,10 +136,10 @@ EMBED_INLINE int cli_word_in(const SqlCtx *args)
     return 0;
 }
 
-// a word, `length` bytes of `text`, read in the statement: in a body, an END closing BEGIN or CASE where no block word
-// follows it, and BEGIN and CASE opening one; and among the statement's first words, whether the first is CREATE and
-// whether one of the first eight names a body. END IF, END LOOP, END WHILE and END REPEAT close blocks that are not
-// counted
+// a word, `length` bytes of `text`, read in the statement. In a body, an END closes BEGIN or CASE where no block word
+// follows it, and BEGIN and CASE open one. Among the statement's first words, the call notes whether the first is
+// CREATE, and whether one of the first eight names a body. END IF, END LOOP, END WHILE and END REPEAT close blocks that
+// the call does not count
 EMBED_INLINE void cli_sql_word_read(const SqlCtx *args)
 {
     static const char *const s_blocks[4] = {"if", "loop", "while", "repeat"};
