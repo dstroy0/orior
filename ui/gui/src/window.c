@@ -35,6 +35,7 @@
 #include "../../cli/src/debug/debug_pane.h"
 #include "../../cli/src/editor/document.h"
 #include "../../cli/src/editor/files.h"
+#include "../../cli/src/editor/marks.h"
 #include "../../cli/src/editor/history.h"
 #include "../../cli/src/editor/view_edits.h"
 #include "../../cli/src/editor/view_tidy.h"
@@ -119,6 +120,16 @@ static const char *const s_view_commands[] = {"sort-ascending", "sort-descending
                                               "lower-case",     "title-case",      "fill-paragraph"};
 static const char *const s_own_commands[] = {"exit",
                                              "breakpoint",
+                                             "mark-file",
+                                             "mark-1",
+                                             "mark-2",
+                                             "mark-3",
+                                             "mark-4",
+                                             "mark-5",
+                                             "mark-6",
+                                             "mark-7",
+                                             "mark-8",
+                                             "mark-9",
                                              "debug",
                                              "definition",
                                              "usages",
@@ -2622,6 +2633,7 @@ EMBED_INLINE int window_editor_menu(const GuiWindowCtx *args);
 EMBED_INLINE void window_editing(const GuiWindowCtx *args);
 EMBED_INLINE void window_view_input(const GuiWindowCtx *args);
 EMBED_INLINE void window_file_open(const GuiWindowCtx *args);
+EMBED_INLINE void window_menus_positioned(const GuiWindowCtx *args);
 EMBED_INLINE void window_editor_bar_numbers(const GuiWindowCtx *args);
 EMBED_INLINE void window_editor_bar_layout(const GuiWindowCtx *args);
 EMBED_INLINE void window_tabs_bar_numbers(const GuiWindowCtx *args);
@@ -3830,6 +3842,84 @@ EMBED_INLINE void window_debug_started(const GuiWindowCtx *args)
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
     window->pending = 1;
+}
+
+// The marked files' commands with their `words`, `count` of them. Mark File turns the displayed file's mark, and the
+// tab's Mark File its file's. Move Up and Let Go move or let go a file's mark. Marked File 1 to 9 open the file at that
+// place. Marked Files lists the marks in a menu at the editor's top, a row each, which opens its file. 1 where `name`
+// is one of them
+EMBED_INLINE int window_marks_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const name = args->name;
+    const char *const first = (args->count != 0u) ? args->words[0] : NULL;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "mark-file") ||
+        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-mark"))
+    {
+        const int named = (first != NULL) || EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window,
+                                                        .value_out = path, .row_out = &row);
+        if (named && (EMBED_CALL(cli_marks.toggle, CliMarksCfg, .path = (first != NULL) ? first : path,
+                                 .err_msg = &err_msg) < 0))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The mark was refused.",
+                                             .failed = 1});
+        }
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "mark-up") ||
+        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "mark-let-go"))
+    {
+        if (first != NULL)
+        {
+            (void)(EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "mark-up")
+                       ? EMBED_CALL(cli_marks.up, CliMarksCfg, .path = first, .err_msg = &err_msg)
+                       : EMBED_CALL(cli_marks.let_go, CliMarksCfg, .path = first, .err_msg = &err_msg));
+        }
+        return 1;
+    }
+    // Marked File 1 to 9: the digit after `mark-` is the place, counted from 1
+    if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "mark-", .cap = CLI_LABEL_MAX_LEN}) &&
+        (name[5] >= '1') && (name[5] <= '9') && (name[6] == '\0'))
+    {
+        // the digit's place is 0 to 8, far inside what an unsigned int counts
+        if (EMBED_CALL(cli_marks.at, CliMarksCfg, .at = (unsigned int)(name[5] - '1'), .path_out = path))
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = path, .place = NULL);
+        }
+        return 1;
+    }
+    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "marked-files"))
+    {
+        return 0;
+    }
+    if (cli_marks_count() == 0u)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "No file is marked.", .failed = 0});
+        return 1;
+    }
+    cli_menus_own_begin();
+    for (unsigned int at = 0u; EMBED_CALL(cli_marks.at, CliMarksCfg, .at = at, .path_out = path); at += 1u)
+    {
+        // the row's label is its place, counted from 1, then its path
+        char label[CLI_PATH_MAX_LEN + 8u];
+        VerbaLinea line = {label, sizeof(label), 0ULL};
+        mmgr_line_decimal(&line, at + 1u, 1u);
+        mmgr_line_put(&line, "  ");
+        mmgr_line_put(&line, path);
+        (void)mmgr_line_finish(&line);
+        cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){label, "file-open", "", path, "", "", 0, 0, 0, 0, 0u}});
+    }
+    cli_menus_own_open(&(CliMenusCfg){.rows = NULL,
+                                      .count = cli_menus_own_count(),
+                                      .place = CLI_MENU_PLACE_POINT,
+                                      .x = window->frame.editor.x,
+                                      .y = window->frame.editor.y});
+    EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
+    return 1;
 }
 
 // whether `name` is a command that the quick open reads, each with the box it opens
@@ -6142,6 +6232,12 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
     {
         // a breakpoint command ran
     }
+    else if (EMBED_CALL(window_marks_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                        .count = args->count))
+    {
+        // a marked files' command ran
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "debug"))
     {
         EMBED_CALL(window_debug_started, GuiWindowCtx, .window = window,
@@ -7341,6 +7437,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_comms_pane.begin, CliCommsPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = root, .entries = entries);
+    EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
     EMBED_CALL(window_settings_read, GuiWindowCtx, .window = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window = window, .entries = entries);
