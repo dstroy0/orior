@@ -1,14 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// container.c: orior's container: the one process every process impero starts is under, the language servers,
-// kernels, debuggers, shells, database links and runs, and every process those start. On Windows the process puts
-// itself in a job object as it starts: every process it starts joins the job on its own, and so does every process
-// those start; the job lists them, and ends them all with the container, however the container ends. On Linux and
-// macOS the container reads its descendants from the system's list of processes, and ends them as it ends. What orior
-// opens for the reader to retain, a page in the browser, a folder in the file manager or another window of orior's, is
-// started outside the container and outlives it: on Windows it breaks away from the job; on Linux and macOS it is its
-// own process group, and the container leaves it and every process under it out of its members. The calls the system
-// gives are in platform/windows.c and platform/posix.c
+// container.c: orior's container: the one process that every process that impero starts is under. That is the language
+// servers, kernels, debuggers, shells, database links and runs, and every process that those start.
+//
+// On Windows the process puts itself in a job object as it starts. Every process that it starts joins the job on its
+// own, and so does every process that those start. The job lists them, and ends them all with the container, however
+// the container ends. On Linux and macOS the container reads its descendants from the system's list of processes, and
+// ends them as it ends.
+//
+// What orior opens for the reader to keep starts outside the container and outlives it. That is a page in the browser,
+// a folder in the file manager, or another window of orior's. On Windows it breaks away from the job. On Linux and
+// macOS it is its own process group, and the container leaves it and every process under it out of its members. The
+// calls that the system gives are in platform/windows.c and platform/posix.c
 #include "container.h"
 
 CliProcess *cli_processes_alloc(const CliContainerCfg *args)
@@ -25,8 +28,8 @@ CliProcess *cli_processes_alloc(const CliContainerCfg *args)
 int cli_under(const CliContainerRootIdCfg *args)
 {
     unsigned int at = args->id;
-    // a parent's id the system has given again to a later process can close a loop, and the walk ends after as many
-    // steps as the tree has processes
+    // a parent's id that the system gave again to a later process can close a loop. The walk ends after as many steps
+    // as the tree has processes
     for (unsigned int step = 0u; step < args->count; step += 1u)
     {
         if (at == args->root)
@@ -50,7 +53,7 @@ int cli_under(const CliContainerRootIdCfg *args)
 unsigned int cli_descendants(const CliContainerRootCfg *args)
 {
     unsigned int founds = 0u;
-    // the frontier stored at the end of `found` past what it contains: a process found is walked from in turn
+    // the frontier stored at the end of `found`, past what it contains. The walk goes from each found process in turn
     unsigned int walked = 0u;
     unsigned int frontier = args->root;
     for (;;)

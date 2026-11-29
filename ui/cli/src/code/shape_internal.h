@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// shape_internal.h: what the structural search's sources share: the tokens of a text, each its type, its roles and its
-// bytes; the placeholders of a pattern; and the match of the pattern's parts against the code's tokens
+// shape_internal.h: what the structural search's sources share. That is the tokens of a text, each its type, its roles
+// and its bytes, and the placeholders of a pattern. Also the match of the pattern's parts against the code's tokens
 #ifndef SHAPE_INTERNAL_H
 #define SHAPE_INTERNAL_H
 #include "../command_line/pool.h"
@@ -13,8 +13,8 @@ typedef struct CliShapeLanguagesCtx CliShapeLanguagesCtx;
 typedef struct CliShapeMatcherCtx CliShapeMatcherCtx;
 typedef struct CliShapeCtx CliShapeCtx;
 
-// the types of a token: a name, a number, a string, a mark, and, in a language whose plugin says a line's end ends a
-// statement, the end of a statement at a line's end
+// the types of a token: a name, a number, a string, and a mark. In a language whose plugin says that a line's end ends
+// a statement, also the end of a statement at a line's end
 #define CLI_SHAPE_NAME 0u
 #define CLI_SHAPE_NUMBER 1u
 #define CLI_SHAPE_STR 2u
@@ -38,8 +38,8 @@ typedef struct CliShapeCtx CliShapeCtx;
 #define CLI_SHAPE_PATTERN 4096u
 #define CLI_SHAPE_HOLES 256u
 
-// The tokens of a text, in the storage its holder gives: each its type, its roles and where it starts and ends; 1 in
-// `full` where one did not fit
+// The tokens of a text, in the storage that its holder gives: each its type, its roles, and where it starts and ends.
+// Also 1 in `full` where one did not fit
 typedef struct
 {
     unsigned char *type;
@@ -67,15 +67,15 @@ typedef struct
     unsigned int count;
 } CliShapeHoles;
 
-// the tokens of `size` bytes of `src` in the language `language` read by `languages` into `tokens`, and, where `holes`
-// is not NULL, each placeholder as a name token whose place is stored there: 1, or 0 where the language is none read
-// here or the cells cannot meet its leaves (shape.c)
+// the tokens of `size` bytes of `src` in the language `language`, read by `languages` into `tokens`. Where `holes` is
+// not NULL, each placeholder goes as a name token whose place goes there. 1, or 0 where no language here is that one,
+// or the cells cannot meet its leaves (shape.c)
 int cli_shape_tokens(const CliShapeLanguagesCtx *args);
 
-// The match of a pattern against the code: the code and its tokens; the pattern and its tokens, each part a word to
-// match as written or the placeholder at `hole_of`, CLI_SHAPE_HOLES for none; the steps taken; the placeholders bound
-// so far, each its name and the tokens it took; and the stack of ends tried, `ends_top` of them in a cell of
-// `ends_capacity`, released through persistent_buf_release
+// The match of a pattern against the code: the code and its tokens, and the pattern and its tokens. Each part is a word
+// to match as written, or the placeholder at `hole_of`, CLI_SHAPE_HOLES for none. Also the steps taken, and the
+// placeholders bound so far, each its name and the tokens that it took. Last, the stack of ends tried, `ends_top` of
+// them in a cell of `ends_capacity`, released through persistent_buf_release
 typedef struct
 {
     const char *src;
@@ -99,8 +99,8 @@ typedef struct
 
 // the matcher's stack of ends given back (shape_match.c)
 
-// the end of a match of the parts from `part` on at the token `at`, the placeholders bound so far still bound: 1 with
-// it into `end`, or 0 where none matches (shape_match.c)
+// the end of a match of the parts from `part` on at the token `at`, with the placeholders bound so far still bound. 1
+// with it into `end`, or 0 where none matches (shape_match.c)
 int cli_shape_from(const CliShapeMatcherCtx *args);
 
 // the bound placeholder named `size` bytes of `name`: its place among the bound, CLI_SHAPE_HOLES where none is

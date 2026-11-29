@@ -1,16 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_store.c: the schemas a check reaches: each read once, by its URL among the meta-schemas impero bundles or
-// those stored from a fetch, or by its path, its file mapped where it lies, its comments taken out in a cell of its
-// size and read in a cell of the tokens it contains, into one tree. A document larger than CLI_SCHEMA_DOCUMENT_TEXT, of
-// more tokens than CLI_SCHEMA_TOKENS, or whose values the tree cannot represent, is one that could not be read
+// schema_store.c: the schemas that a check reaches, each read once. The call finds one by its URL among the
+// meta-schemas that impero bundles or those stored from a fetch, or by its path. It maps its file where it lies, and
+// takes its comments out in a cell of its size. It reads it in a cell of the tokens that it contains, into one tree.
+// The call cannot read a document larger than CLI_SCHEMA_DOCUMENT_TEXT, or of more tokens than CLI_SCHEMA_TOKENS. Nor
+// can it read one whose values the tree cannot represent
 #include "../command_line/pool.h"
 #include "schema_internal.h"
 
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// the max bytes of a schema read, and the max tokens it is read in
+// the max bytes of a schema that the call reads, and the max tokens that it reads it in
 #define CLI_SCHEMA_DOCUMENT_TEXT (1u << 22u)
 #define CLI_SCHEMA_TOKENS (1u << 18u)
 
@@ -82,8 +83,8 @@ int cli_schema_cache_path(const CliSchemaUrlCtx *args)
     return 1;
 }
 
-// `size` bytes of JSON with their comments taken out, each by spaces and a block's lines preserved, into `stripped`,
-// which is sized for `size` bytes
+// `size` bytes of JSON with their comments taken out, each by spaces, with a block's lines kept, into `stripped`, which
+// has room for `size` bytes
 EMBED_INLINE void store_strip(const SchemaStoreCtx *args)
 {
     const char *text = args->text;
@@ -162,8 +163,8 @@ EMBED_INLINE void store_missed(const SchemaStoreCtx *args)
     }
 }
 
-// the text of the document at `key`, the bundled meta-schemas first for a URL, and otherwise its file mapped where it
-// lies, with 1 in `mapped`: its bytes and size, NULL where none is or its file is larger than CLI_SCHEMA_DOCUMENT_TEXT
+// the text of the document at `key`: the bundled meta-schemas first for a URL, and otherwise its file mapped where it
+// lies, with 1 in `mapped`. Its bytes and size, NULL where none is or its file is larger than CLI_SCHEMA_DOCUMENT_TEXT
 EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
 {
     unsigned long long *size = args->size_pointer;
@@ -206,8 +207,9 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
     return (const char *)bytes;
 }
 
-// `size` bytes of a schema's `text` read into the store's tree, its comments taken out in a cell of its size and its
-// tokens in a cell of their count, both given back after: its root, CLI_JSON_NONE where it could not be read
+// `size` bytes of a schema's `text` read into the store's tree. The call takes its comments out in a cell of its size,
+// and its tokens in a cell of their count. It gives both back after. Its root, CLI_JSON_NONE where the call could not
+// read it
 EMBED_INLINE unsigned int store_read(const SchemaStoreCtx *args)
 {
     const char *text = args->text;

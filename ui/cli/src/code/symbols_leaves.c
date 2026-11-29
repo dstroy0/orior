@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_leaves.c: a text's leaves saved for a walk over them, in a cell at their max: each leaf's line, its bytes in
-// the text and what it is, read off its token's name's segments alone. No language is read here but by its plugin's
-// grammar
+// symbols_leaves.c: a text's leaves saved for a walk over them, in a cell at their max. That is each leaf's line, its
+// bytes in the text, and its kind, which the call reads off its token's name's segments alone. The call reads no
+// language here but by its plugin's grammar
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
@@ -13,8 +13,8 @@
 #define CLI_LEAVES_MARKS 256ULL
 #define CLI_LEAVES_MAX (1u << 19u)
 
-// what each segment of a leaf's name says the leaf is, by where in the name it is: the first, one after
-// `directive`, or any other; and those that say so of a type alone
+// what each segment of a leaf's name tells of the leaf, by where in the name it is: the first, one after `directive`,
+// or any other. Also the segments that tell this of a type alone
 typedef struct
 {
     const char *segment;
@@ -127,9 +127,9 @@ EMBED_INLINE unsigned char cli_leaf_segment_number(const SymbolsLeavesCtx *args)
     return (value < 256u) ? (unsigned char)value : 0u;
 }
 
-// what a leaf whose token is `name` is, by its name's segments, into `leaf`: the first says what the leaf is, the
-// others what it declares, what a type it names is or what role it plays, the segment after `binds` or `base` the
-// number it binds with or its digits' base, and in an operator's name the operation it does
+// what a leaf whose token is `name` is, by its name's segments, into `leaf`. The first says what the leaf is, and the
+// others what it declares, what a type that it names is, or what role it plays. The segment after `binds` or `base` is
+// the number that it binds with or its digits' base. In an operator's name, it is the operation that it does
 static void cli_leaf_get(const SymbolsLeavesCtx *args)
 {
     args->leaf->is = 0ULL;
@@ -231,9 +231,9 @@ unsigned int cli_symbols_name_roles(const CliSymbolsQueryCfg *args)
                 : 0u);
 }
 
-// the leaves' cell grown as the leaves come: CLI_LEAVES_MARKS leaves first, then twice the leaves it holds, the leaves
-// moved into the new cell and the old given back, at max CLI_LEAVES_MAX: 1, or 0 where it is full or the cells
-// cannot meet it
+// the leaves' cell grown as the leaves come: CLI_LEAVES_MARKS leaves first, then twice the leaves that it holds, at max
+// CLI_LEAVES_MAX. The call moves the leaves into the new cell and gives the old back. 1, or 0 where it is full or the
+// cells cannot meet it
 EMBED_INLINE int cli_leaves_alloc(const SymbolsLeavesCtx *args)
 {
     CliLeafRead *const read = args->read;
@@ -261,8 +261,8 @@ EMBED_INLINE int cli_leaves_alloc(const SymbolsLeavesCtx *args)
     return 1;
 }
 
-// One line's leaves saved after those before, each at its bytes in the text, a mark a leaf of no bytes: the copy the
-// colorer reads holds each line at the text's own bytes, its first line at the copy's first byte
+// One line's leaves saved after those before, each at its bytes in the text, and a mark for a leaf of no bytes. The
+// copy that the colorer reads holds each line at the text's own bytes, its first line at the copy's first byte
 static void cli_leaves_line(const CliLeavesEachCfg *args)
 {
     CliLeafRead *const read = (CliLeafRead *)args->context;

@@ -1,22 +1,22 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_help.c: the help, made from the menus: a line for each command, the ones that act in the window marked,
-// its usage in a left column and what it does wrapped beside it; the keys of every command that has some, by menu;
-// the words that can follow a menu, its commands and its jobs or their subjects; and the completion script for bash,
-// zsh, fish or PowerShell, which queries impero itself for the words after the first
+// command_line_help.c: the help, made from the menus. That is a line for each command, with the ones that act in the
+// window marked. Its usage goes in a left column, and what it does wraps beside it. Also the keys of every command that
+// has some, by menu. Then the words that can follow a menu: its commands and its jobs or their subjects. Last, the
+// completion script for bash, zsh, fish or PowerShell, which queries impero itself for the words after the first
 #include "../text/text.h"
 #include "callback_cfg.h"
 #include "command_line_internal.h"
 #include "commands.h"
 
-// What the help is made into: the widest usage the left column takes, and where the help is written
+// What the call makes the help into: the widest usage that the left column takes, and where the call writes the help
 typedef struct
 {
     unsigned long long pad;
     VerbaLinea *out;
 } CliHelpCreated;
-// the widest a usage in the help's left column is; a wider one is on lines of its own, its label under it in the
-// column
+// the widest that a usage in the help's left column is. A wider one goes on lines of its own, with its label under it
+// in the column
 #define CLI_HELP_COLUMN 44ULL
 
 // the max groups one menu of jobs names
@@ -25,8 +25,8 @@ typedef struct
 // the longest row of the help, its usage or what it describes
 #define CLI_HELP_ROW 4096u
 
-// A row's lines as wrapped makes them: the row's usage, written to the left of its first, where it is not
-// alone; and the help made
+// A row's lines as the wrap makes them: the row's usage, written to the left of its first line, where it is not alone.
+// Also the help made
 typedef struct
 {
     const char *left;
@@ -402,8 +402,8 @@ void cli_next_words(const CliCommandLineNamedCtx *args)
     }
 }
 
-// the first words, every menu's then the command line's own, joined by spaces; each quoted for PowerShell where
-// `quoted` is 1, joined by a comma and a space
+// the first words, every menu's then the command line's own, joined by spaces. Where `quoted` is 1, the call quotes
+// each for PowerShell and joins them by a comma and a space
 EMBED_INLINE void help_first(const CommandLineHelpCtx *args)
 {
     const unsigned int count = cli_rows_count(&(CliMenusCfg){.list = cli_line_list()});

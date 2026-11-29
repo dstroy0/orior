@@ -1,13 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// shape.c: a text read as tokens, the leaves its language's grammar reads it into, past blanks and comments: a name
-// where its leaf is a name, a keyword or a type, a number, a string, the leaves of one string one token, else a mark;
-// each with the roles its grammar names, a bracket that opens or closes a pair, a region's bracket, and a statement's
-// end. A statement's end the leaves' reading puts at a line's end is a statement's end token, and a block's close it
-// puts where an indent returns a mark with its roles, each located where the token before it ends. A pattern's
-// placeholders, `$name$` or `$name:type$`, are the search's own and read off its text first, its grammar reading it
-// with their bytes blank, each a name token at its bytes among the leaves'. Tokens past what their storage fits are not
-// read
+// shape.c: a text read as tokens, the leaves that its language's grammar reads it into, past blanks and comments. A
+// token is a name where its leaf is a name, a keyword or a type. It is also a number, a string, with the leaves of one
+// string as one token, or else a mark. Each has the roles that its grammar names: a bracket that opens or closes a
+// pair, a region's bracket, and a statement's end.
+//
+// A statement's end that the leaves' reading puts at a line's end is a statement's end token. A block's close that it
+// puts where an indent returns is a mark with its roles. Each goes where the token before it ends.
+//
+// A pattern's placeholders, `$name$` or `$name:type$`, are the search's own, and the call reads them off its text
+// first. Its grammar reads it with their bytes blank, and each is a name token at its bytes among the leaves'. The call
+// does not read tokens past what their storage fits
 #include "shape_internal.h"
 #include "symbols_internal.h"
 
@@ -111,8 +114,8 @@ EMBED_INLINE int shape_hole_at(const ShapeCtx *args)
     return 1;
 }
 
-// the placeholders of the pattern, CLI_SHAPE_HOLES at max, each put among the holes with its bytes into
-// `positions` and its bytes made blank in `blank`, the pattern's copy
+// the placeholders of the pattern, CLI_SHAPE_HOLES at max. The call puts each among the holes with its bytes into
+// `positions`, and makes its bytes blank in `blank`, the pattern's copy
 EMBED_INLINE void shape_holes_find(const ShapeCtx *args)
 {
     args->holes->count = 0u;
@@ -136,8 +139,8 @@ EMBED_INLINE void shape_holes_find(const ShapeCtx *args)
     }
 }
 
-// what the leaf `leaf` of `read` is as a token: a string, a number, a name where it is a name, a keyword or a type,
-// else a mark
+// what the leaf `leaf` of `read` is as a token. That is a string, a number, or a name where it is a name, a keyword or
+// a type. Else a mark
 EMBED_INLINE unsigned char shape_type_get(const ShapeCtx *args)
 {
     const unsigned long long is = args->read->leaf[args->leaf].is;
@@ -194,10 +197,10 @@ EMBED_INLINE int shape_join(const ShapeCtx *args)
     return 1;
 }
 
-// each leaf of `read`, the leaves of `size` bytes of `src`, past blanks and comments put as a token, a string's leaves
-// one token and a leaf with no bytes located where the token before it ends, a statement's end a statement's end
-// token; and before each the placeholders that start before it, or at it where it has bytes, each hole given its
-// token's place; and those left after the last
+// each leaf of `read`, the leaves of `size` bytes of `src`, past blanks and comments, put as a token. A string's leaves
+// are one token, and a leaf with no bytes goes where the token before it ends. A statement's end is a statement's end
+// token. Before each go the placeholders that start before it, or at it where it has bytes, each hole given its token's
+// place. Also those left after the last
 EMBED_INLINE void shape_leaves_append(const ShapeCtx *args)
 {
     const CliLeafRead *read = args->read;

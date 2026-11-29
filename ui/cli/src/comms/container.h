@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// container.h: orior's container read: whether a process is under another in the system's tree, the processes
-// under one, and how often a supervised process may die and be started again (container.c); and the calls the
-// system gives for the container itself (cli_internal.h, the platform files)
+// container.h: orior's container, read. That is whether a process is under another in the system's tree, and the
+// processes under one. Also how often a supervised process can die and start again (container.c). Last, the calls that
+// the system gives for the container itself (cli_internal.h, the platform files)
 #ifndef CONTAINER_H
 #define CONTAINER_H
 #include "../command_line/cli_internal.h"
@@ -18,9 +18,9 @@ typedef struct CliContainerRestartsAtCfg CliContainerRestartsAtCfg;
 // the max deaths a supervisor counts
 #define CLI_RESTARTS_MAX 64u
 
-// How often a supervised process may die and be started again: at max `max` deaths in any span of `within`
-// milliseconds, the deaths' moments stored oldest first. One past that is stopped and reported, as a supervisor of
-// Erlang's stops a child that fails faster than starting it again can help
+// How often a supervised process can die and start again: at max `max` deaths in any span of `within` milliseconds, the
+// deaths' moments stored oldest first. The call stops and reports one past that. A supervisor of Erlang's does the same
+// to a child that fails faster than a new start can help
 typedef struct
 {
     unsigned int max;
@@ -29,9 +29,9 @@ typedef struct
     unsigned int deaths;
 } CliRestarts;
 
-// the processes the system lists, a cell counted to `owner`, their count into `count`, listed again in a cell twice as
-// large while a list fills its cell, up to CLI_PROCESSES_MAX: the cell, or NULL with none counted where the cellblock
-// could not meet it
+// the processes that the system lists, a cell counted to `owner`, with their count into `count`. While a list fills its
+// cell, the call lists them again in a cell twice as large, up to CLI_PROCESSES_MAX. The cell, or NULL with none
+// counted where the cellblock could not meet it
 CliProcess *cli_processes_alloc(const CliContainerCfg *args);
 // 1 where the process `id` is `root` or is under it in the tree `parents` gives, `count` of them
 int cli_under(const CliContainerRootIdCfg *args);
@@ -39,7 +39,7 @@ int cli_under(const CliContainerRootIdCfg *args);
 // parents, into `found`: their count
 unsigned int cli_descendants(const CliContainerRootCfg *args);
 void cli_restarts_init(const CliContainerRestartsCfg *args);
-// a death counted at the moment `at`, in milliseconds: 1 where the process may be started again
+// a death counted at the moment `at`, in milliseconds. 1 where the process can start again
 int cli_restarts_dy(const CliContainerRestartsAtCfg *args);
 // the deaths counted within the span ending at `at`
 unsigned int cli_restarts_count(const CliContainerAtCfg *args);
