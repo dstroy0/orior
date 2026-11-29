@@ -7,6 +7,7 @@
 // The call reads the menus' commands once into a cell with their size. It finds the best rows of a type in one pass,
 // into a bounded list in score order. A binary search finds a row's place in it.
 #include "quick.h"
+#include "embed_types.h"
 
 #include "../code/symbols.h"
 #include "../command_line/cli_internal.h"
@@ -321,7 +322,7 @@ EMBED_INLINE void quick_place(const QuickCtx *args)
         unsigned long long scale = 1ULL;
         // Explicit cast reads the byte as its code point
         while ((digits > 0ULL) &&
-               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[digits - 1ULL]}) &&
+               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[digits - 1ULL]}) &&
                ((end - digits) < 9ULL))
         {
             // a digit's value is below ten
@@ -671,7 +672,7 @@ EMBED_INLINE void quick_line(const QuickCtx *args)
     {
         const char character = args->text[at];
         // Explicit cast reads the byte as its code point
-        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character}) &&
+        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}) &&
                           (numbers[found] < 1000000000ULL);
         const int colon = (character == ':') && (found == 0u) && (at != 0ULL);
         // a digit's value is below ten

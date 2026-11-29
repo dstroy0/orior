@@ -47,8 +47,10 @@ static int row_is(unsigned int at, unsigned int type, const char *name, CliTests
            (memor.cmp(&(MemoriaCfg){.src = row->name, .other = name, .bytes = row->name_length}) == 0);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -77,7 +79,8 @@ int main(void)
     EMBED_CALL(cli_tests_pane.begin, CliTestsPaneCfg, .woken = NULL, .entries = NULL);
     cli_check(!EMBED_CALL(cli_tests_pane.loaded, CliTestsPaneCfg, .at = 0u), "the tests begin not read");
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = s_root);
-    cli_check(EMBED_CALL(cli_tests_pane.loaded, CliTestsPaneCfg, .at = 0u), "the pane displayed reads the tree's tests");
+    cli_check(EMBED_CALL(cli_tests_pane.loaded, CliTestsPaneCfg, .at = 0u),
+              "the pane displayed reads the tree's tests");
     cli_check(EMBED_CALL(cli_tests_pane.rows, CliTestsPaneCfg, .at = 0u) == 5u,
               "two files and three tests are five rows");
     CliTestsRow row;
@@ -127,14 +130,13 @@ int main(void)
     reported("{\"type\":\"done\",\"run\":1,\"passed\":1,\"failed\":1,\"skipped\":0,\"seconds\":1.66,\"message\":\"\"}");
     char summary[CLI_TESTS_SUMMARY];
     int failed = 0;
-    cli_check(EMBED_CALL(cli_tests_pane.said, CliTestsPaneCfg, .at = 0u) &&
-                  (EMBED_CALL(cli_tests_pane.summary, CliTestsPaneCfg, .text = summary, .failed_out = &failed) != 0ULL) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = summary,
-                                               .cap = sizeof(summary),
-                                               .other = "1 passed, 1 failed in 1.7 s",
-                                               .other_cap = 28u}) &&
-                  failed,
-              "the run's end is summed up with its seconds to a tenth");
+    cli_check(
+        EMBED_CALL(cli_tests_pane.said, CliTestsPaneCfg, .at = 0u) &&
+            (EMBED_CALL(cli_tests_pane.summary, CliTestsPaneCfg, .text = summary, .failed_out = &failed) != 0ULL) &&
+            cellul.eq(&(CatenaFinitaCfg){
+                .src = summary, .cap = sizeof(summary), .other = "1 passed, 1 failed in 1.7 s", .other_cap = 28u}) &&
+            failed,
+        "the run's end is summed up with its seconds to a tenth");
     reported("{\"type\":\"coverage\",\"run\":1,\"files\":[{\"file\":\"pkg/c.py\",\"ran\":[1,2,3],\"missed\":[9,5]}]}");
     cli_check(EMBED_CALL(cli_tests_pane.rows, CliTestsPaneCfg, .at = 0u) == 8u, "the coverage takes a head and a row");
     cli_check(EMBED_CALL(cli_tests_pane.row, CliTestsPaneCfg, .at = 6u, .row = &row) &&
@@ -147,16 +149,16 @@ int main(void)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame);
-    cli_check(rows_top == frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + GUI_TESTS_BAR +
-                              GUI_TESTS_SAID,
+    cli_check(rows_top ==
+                  frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + GUI_TESTS_BAR + GUI_TESTS_SAID,
               "the rows are under the pane's head, the bar and the summary");
     const int top_menu_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_TESTS_BAR / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + GUI_TESTS_ACTION_PAD + 4, .y = top_menu_y) == CLI_TESTS_RUN,
+                         .glyphs = &glyphs, .x = frame.side.x + GUI_TESTS_ACTION_PAD + 4,
+                         .y = top_menu_y) == CLI_TESTS_RUN,
               "a press at the bar's left lands on Run All");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                          .glyphs = &glyphs, .x = frame.side.x + frame.side.width - GUI_TESTS_ACTION_PAD - 4,
@@ -169,8 +171,8 @@ int main(void)
     const GuiRect first =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
     unsigned int hit_row = 0u;
-    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .x = first.x + 20,
-                         .y = first.y + 3, .row_pointer = &hit_row) &&
+    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+                         .x = first.x + 20, .y = first.y + 3, .row_pointer = &hit_row) &&
                   (hit_row == 0u),
               "a press on the first row lands on it");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,

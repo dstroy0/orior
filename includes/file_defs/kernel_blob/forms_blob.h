@@ -5,7 +5,7 @@
 #ifndef FORMS_BLOB_H
 #define FORMS_BLOB_H
 
-#include <assert.h>
+#include "embed_types.h"
 
 // the record's name the vendor's writer appends the forms under
 #define FORMS_BLOB_NAME "forms_blob"
@@ -21,6 +21,6 @@ typedef struct
     char text[176];
 } FormsBlobRow;
 
-static_assert(sizeof(FormsBlobRow) == 256u, "FormsBlobRow must be the 256 bytes of a row");
+EMBED_STATIC_ASSERT(sizeof(FormsBlobRow) == 256u, "FormsBlobRow must be the 256 bytes of a row");
 
 #endif

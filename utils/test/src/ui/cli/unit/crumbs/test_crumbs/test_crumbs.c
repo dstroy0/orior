@@ -4,16 +4,11 @@
 // first, for a nested outline; none of the declarations before the first; the declarations beside one, those at its
 // depth under the one it is in and at the top those of the file, each running symbol-go with its line; the line a
 // word reads as; and the setting set off answering no crumbs, located across the state's save and read
-#if !defined(_WIN32)
-// setenv is POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
-#endif
+#include "includes/platform/platform.h"
 #include "ui/cli/src/code/crumbs.h"
 #include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
-
-#include <stdlib.h>
 
 static const char s_key[] = "crumbs_check";
 static const char s_path[] = "src/code/a.py";
@@ -150,11 +145,7 @@ void test_the_setting_off_lists_none_and_is_across_the_save_and_read(void)
 {
     char home[CLI_PATH_MAX_LEN];
     cli_unity_folder("crumbs_home", home);
-#if defined(_WIN32)
-    TEST_ASSERT_EQUAL_INT(0, _putenv_s("ORIOR_HOME", home));
-#else
-    TEST_ASSERT_EQUAL_INT(0, setenv("ORIOR_HOME", home, 1));
-#endif
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("ORIOR_HOME", home));
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = s_key, .path = s_path, .line = 4ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_crumbs.displayed, CliCrumbsCfg, .at = 0u));
     EMBED_CALL(cli_crumbs.displayed_set, CliCrumbsCfg, .on = 0);

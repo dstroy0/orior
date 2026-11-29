@@ -16,9 +16,11 @@ source "$EXACT_TYPES_REPO/includes/file_defs/file_defs.sh"
 EXACT_TYPES_INTEGERS=("$EXACT_TYPES_TOP"/integers/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c)
 EXACT_TYPES_RECORD=("$EXACT_TYPES_TOP/integers/exact_record/exact_record.c")
 
-# the platform of a library: the pool, the owners, and the calls into the system (platform.sh). The process that loads
-# the library runs the process stage, platform_open of platform.h, before its first call into it
-EXACT_TYPES_PLATFORM_LIBRARY=("$PLATFORM_TOP/platform_pool.c" "$PLATFORM_TOP/platform_file.c" "${PLATFORM_SYSTEM[@]}")
+# the platform of a library: the pool, the owners, the calls into the system (platform.sh), and the math of the host
+# (arith). The process that loads the library runs the process stage, platform_open of platform.h, before its first
+# call into it
+EXACT_TYPES_PLATFORM_LIBRARY=("$PLATFORM_TOP/platform_pool.c" "$PLATFORM_TOP/platform_file.c" "${PLATFORM_SYSTEM[@]}"
+    "$PLATFORM_TOP/../arith/arith.c")
 
 # the platform of a program: main and the process stage, and the platform of a library. A program that links them
 # defines program_main (platform.h) and no main
@@ -143,7 +145,7 @@ exact_types_split_built()
     local host_words
     case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*)
-        host_words=(nvcc "${host[@]}" -x c++ -Xcompiler "/std:c++20 /Zc:__cplusplus /EHsc /O2" "${flags[@]+"${flags[@]}"}")
+        host_words=(nvcc "${host[@]}" -x c++ -Xcompiler "/std:c++20 /Zc:__cplusplus /EHs-c- /O2" "${flags[@]+"${flags[@]}"}")
         ;;
     *) host_words=(nvcc "${host[@]}" -x c++ -std=c++20 -O2 -Xcompiler -fPIC "${flags[@]+"${flags[@]}"}") ;;
     esac
@@ -153,7 +155,9 @@ exact_types_split_built()
     local arch
     local index
     for arch in "${EXACT_TYPES_ARCHES[@]}"; do
-        local device_words=(nvcc "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
+        # a device link takes one setting of -fmad, and so each device object takes the caller's words of the device
+        local device_words=(nvcc "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}"
+            "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}")
         SHARED_OBJECTS_PHASE=-dc SHARED_OBJECTS_SUFFIX="lto.$SHARED_OBJECTS_EXTENSION" shared_objects_built device_words "$@" || return 1
         for index in "${!objects[@]}"; do
             EXACT_TYPES_SPLIT_DEVICE_OF["$arch|${objects[$index]}"]="${SHARED_OBJECTS[$index]}"
@@ -183,7 +187,9 @@ exact_types_split_device_added()
     local arch
     local index
     for arch in "${EXACT_TYPES_ARCHES[@]}"; do
-        local device_words=(nvcc "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
+        # a device link takes one setting of -fmad, and so each device object takes the caller's words of the device
+        local device_words=(nvcc "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}"
+            "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}")
         SHARED_OBJECTS_PHASE=-dc SHARED_OBJECTS_SUFFIX="lto.$SHARED_OBJECTS_EXTENSION" shared_objects_built device_words "$@" || return 1
         for index in "${!objects[@]}"; do
             EXACT_TYPES_SPLIT_DEVICE_OF["$arch|${objects[$index]}"]="${SHARED_OBJECTS[$index]}"
@@ -228,16 +234,44 @@ exact_types_split_link()
     local sources=()
     local items=()
     local item
+    local c_sources=()
+    local cpp_sources=()
     for item in "$@"; do
         case "$item" in
         *.cu) sources+=("$item") ;;
+        *.c) c_sources+=("$item") ;;
+        *.cpp) cpp_sources+=("$item") ;;
         *) items+=("$item") ;;
         esac
     done
     local flags=(nvcc "${EXACT_TYPES_PROGRAM_FLAGS[@]+"${EXACT_TYPES_PROGRAM_FLAGS[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
     exact_types_split_built flags "${sources[@]+"${sources[@]}"}" || return 1
-    items=("${SHARED_OBJECTS[@]+"${SHARED_OBJECTS[@]}"}" "${items[@]+"${items[@]}"}")
+    local built=("${SHARED_OBJECTS[@]+"${SHARED_OBJECTS[@]}"}")
     local host=("${HOST_FLAGS[@]+"${HOST_FLAGS[@]}"}")
+    # Each C and C++ source of the program compiles with the words of the program, as its sources of CUDA do, through
+    # the shared objects. A source that the link line compiled would take none of the includes of the program
+    local program_words=("${EXACT_TYPES_PROGRAM_FLAGS[@]+"${EXACT_TYPES_PROGRAM_FLAGS[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
+    local c_words
+    local cpp_words
+    case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*)
+        c_words=(nvcc "${host[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${program_words[@]}")
+        cpp_words=(nvcc "${host[@]}" -x c++ -Xcompiler "/std:c++20 /Zc:__cplusplus /EHs-c- /O2" "${program_words[@]}")
+        ;;
+    *)
+        c_words=(nvcc "${host[@]}" -O2 -Xcompiler -fPIC "${program_words[@]}")
+        cpp_words=(nvcc "${host[@]}" -x c++ -std=c++20 -O2 -Xcompiler -fPIC "${program_words[@]}")
+        ;;
+    esac
+    if [ "${#c_sources[@]}" -gt 0 ]; then
+        shared_objects_built c_words "${c_sources[@]}" || return 1
+        built+=("${SHARED_OBJECTS[@]}")
+    fi
+    if [ "${#cpp_sources[@]}" -gt 0 ]; then
+        shared_objects_built cpp_words "${cpp_sources[@]}" || return 1
+        built+=("${SHARED_OBJECTS[@]}")
+    fi
+    items=("${built[@]+"${built[@]}"}" "${items[@]+"${items[@]}"}")
     # the stem of the cubin: the path past the extension of the file name, where the name has one
     local stem="$program"
     local file_name="${program##*/}"
@@ -249,6 +283,8 @@ exact_types_split_link()
         for item in "${items[@]}"; do
             [ -n "${EXACT_TYPES_SPLIT_DEVICE_OF["$arch|$item"]+set}" ] && cubins+=("${EXACT_TYPES_SPLIT_DEVICE_OF["$arch|$item"]}")
         done
+        # a program with no device object has no cubin to link
+        [ "${#cubins[@]}" -gt 0 ] || continue
         nvcc "${host[@]}" -dlink -dlto -cubin "-arch=sm_$arch" -o "$stem.sm_$arch.cubin" "${cubins[@]}" || return 1
     done
     nvcc "${host[@]}" -cudart none -o "$program" "${items[@]}" || return 1

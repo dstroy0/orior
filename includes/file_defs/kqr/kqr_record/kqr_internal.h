@@ -9,7 +9,6 @@
 
 #include "../../../parsers/who.h"
 #include "verba_scribo/verba_scribo.h"
-#include <stdlib.h>
 
 // the queries a record holds at max, and no record
 #define KQR_QUERIES_MAX 524288u

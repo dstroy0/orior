@@ -3,9 +3,7 @@
 #include "decimal_double.h"
 #include "../../../platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-
-#include <limits.h>
-#include <stdint.h>
+#include "embed_types.h"
 
 #define DECIMAL_DOUBLE_CHECK(condition_, evacaddr_, error_, type_)                                                     \
     engine_error_check((condition_), (type_), ENGINE_MODULE_DECIMAL_DOUBLE, (unsigned int)__LINE__,                    \
@@ -19,27 +17,27 @@
 
 #define DECIMAL_DOUBLE_SLACK_LIMBS 3ULL
 
-_Static_assert(sizeof(uint32_t) * 8u == DECIMAL_DOUBLE_LIMB_BITS, "a work limb is the 32 bits an exact limb contains");
+_Static_assert(sizeof(embed_u32) * 8u == DECIMAL_DOUBLE_LIMB_BITS, "a work limb is the 32 bits an exact limb contains");
 _Static_assert(10ULL <= (1ULL << DECIMAL_DOUBLE_DIGIT_BITS), "a decimal digit multiplies a value by at max 2^4");
 _Static_assert(5ULL < (1ULL << DECIMAL_DOUBLE_FIVE_BITS), "a five multiplies a value by less than 2^3");
 
 typedef struct
 {
-    uint32_t *limb;
+    embed_u32 *limb;
     size_t capacity;
     size_t used;
 } DecimalDoubleWork;
 
 typedef struct
 {
-    uint32_t factor;
+    embed_u32 factor;
     unsigned long long power;
 } DecimalDoubleFive;
 
 static inline DecimalDoubleFive decimal_double_five_widest(void)
 {
     DecimalDoubleFive five = {.factor = 1u, .power = 0ULL};
-    while (five.factor <= (UINT32_MAX / 5u))
+    while (five.factor <= (0xFFFFFFFFu / 5u))
     {
         five.factor *= 5u;
         five.power += 1ULL;
@@ -47,9 +45,9 @@ static inline DecimalDoubleFive decimal_double_five_widest(void)
     return five;
 }
 
-static inline uint32_t decimal_double_five_power(unsigned long long power)
+static inline embed_u32 decimal_double_five_power(unsigned long long power)
 {
-    uint32_t factor = 1u;
+    embed_u32 factor = 1u;
     for (unsigned long long step = 0ULL; step < power; step += 1ULL)
     {
         factor *= 5u;
@@ -65,15 +63,15 @@ static inline void decimal_double_trim(DecimalDoubleWork *work)
     }
 }
 
-static inline int decimal_double_multiply(DecimalDoubleWork *work, uint32_t factor, uint32_t addend)
+static inline int decimal_double_multiply(DecimalDoubleWork *work, embed_u32 factor, embed_u32 addend)
 {
-    uint64_t carry = addend;
+    embed_u64 carry = addend;
     for (size_t index = 0u; index < work->used; index += 1u)
     {
         // the limb widens to 64 bits. A 32 by 32 product plus a 32-bit carry stays below 2^64
-        const uint64_t product = ((uint64_t)work->limb[index] * factor) + carry;
+        const embed_u64 product = ((embed_u64)work->limb[index] * factor) + carry;
         // the low 32 bits of the product are this limb, and the high 32 carry upward
-        work->limb[index] = (uint32_t)product;
+        work->limb[index] = (embed_u32)product;
         carry = product >> DECIMAL_DOUBLE_LIMB_BITS;
     }
     if (carry == 0u)
@@ -85,30 +83,30 @@ static inline int decimal_double_multiply(DecimalDoubleWork *work, uint32_t fact
         return 0;
     }
     // the carry is below 2^32 since the product is below 2^64. It narrows to one limb exactly
-    work->limb[work->used] = (uint32_t)carry;
+    work->limb[work->used] = (embed_u32)carry;
     work->used += 1u;
     return 1;
 }
 
-static inline uint32_t decimal_double_remainder(const DecimalDoubleWork *work, uint32_t divisor)
+static inline embed_u32 decimal_double_remainder(const DecimalDoubleWork *work, embed_u32 divisor)
 {
-    uint64_t remainder = 0u;
+    embed_u64 remainder = 0u;
     for (size_t index = work->used; index > 0u; index -= 1u)
     {
         remainder = ((remainder << DECIMAL_DOUBLE_LIMB_BITS) | work->limb[index - 1u]) % divisor;
     }
     // the remainder is below the 32-bit divisor. It narrows exactly
-    return (uint32_t)remainder;
+    return (embed_u32)remainder;
 }
 
-static inline void decimal_double_divide(DecimalDoubleWork *work, uint32_t divisor)
+static inline void decimal_double_divide(DecimalDoubleWork *work, embed_u32 divisor)
 {
-    uint64_t remainder = 0u;
+    embed_u64 remainder = 0u;
     for (size_t index = work->used; index > 0u; index -= 1u)
     {
-        const uint64_t dividend = (remainder << DECIMAL_DOUBLE_LIMB_BITS) | work->limb[index - 1u];
+        const embed_u64 dividend = (remainder << DECIMAL_DOUBLE_LIMB_BITS) | work->limb[index - 1u];
         // the remainder is below the divisor. The quotient is below 2^32 and narrows to one limb exactly
-        work->limb[index - 1u] = (uint32_t)(dividend / divisor);
+        work->limb[index - 1u] = (embed_u32)(dividend / divisor);
         remainder = dividend % divisor;
     }
     decimal_double_trim(work);
@@ -120,7 +118,7 @@ static inline unsigned long long decimal_double_bits(const DecimalDoubleWork *wo
     {
         return 0ULL;
     }
-    uint32_t top = work->limb[work->used - 1u];
+    embed_u32 top = work->limb[work->used - 1u];
     // the used limb count widens to the unsigned long long that stores the bit count
     unsigned long long bits = (unsigned long long)(work->used - 1u) * DECIMAL_DOUBLE_LIMB_BITS;
     while (top != 0u)
@@ -138,7 +136,7 @@ static inline unsigned long long decimal_double_trailing_zeros(const DecimalDoub
     {
         index += 1u;
     }
-    uint32_t low = work->limb[index];
+    embed_u32 low = work->limb[index];
     // the limb index widens to the unsigned long long that stores the bit count
     unsigned long long zeros = (unsigned long long)index * DECIMAL_DOUBLE_LIMB_BITS;
     while ((low & 1u) == 0u)
@@ -162,14 +160,14 @@ static inline void decimal_double_shift_right(DecimalDoubleWork *work, unsigned 
     }
     for (size_t index = 0u; (index + limbs) < work->used; index += 1u)
     {
-        uint64_t window = work->limb[index + limbs];
+        embed_u64 window = work->limb[index + limbs];
         if ((index + limbs + 1u) < work->used)
         {
             // the next limb widens to 64 bits so it can sit above this one in the window
-            window |= (uint64_t)work->limb[index + limbs + 1u] << DECIMAL_DOUBLE_LIMB_BITS;
+            window |= (embed_u64)work->limb[index + limbs + 1u] << DECIMAL_DOUBLE_LIMB_BITS;
         }
         // the window shifted by less than 32 retains this limb in its low 32 bits
-        work->limb[index] = (uint32_t)(window >> part);
+        work->limb[index] = (embed_u32)(window >> part);
     }
     work->used -= limbs;
     decimal_double_trim(work);
@@ -190,13 +188,13 @@ static inline int decimal_double_shift_left(DecimalDoubleWork *work, unsigned lo
     {
         const size_t high = source - 1u;
         // the high limb widens to 64 bits so the limb below it can sit under it in the window
-        uint64_t window = (high < work->used) ? ((uint64_t)work->limb[high] << DECIMAL_DOUBLE_LIMB_BITS) : 0u;
+        embed_u64 window = (high < work->used) ? ((embed_u64)work->limb[high] << DECIMAL_DOUBLE_LIMB_BITS) : 0u;
         if (high > 0u)
         {
             window |= work->limb[high - 1u];
         }
         // the window shifted right by 32 less the part leaves this limb in its low 32 bits
-        work->limb[high + limbs] = (uint32_t)(window >> (DECIMAL_DOUBLE_LIMB_BITS - part));
+        work->limb[high + limbs] = (embed_u32)(window >> (DECIMAL_DOUBLE_LIMB_BITS - part));
     }
     for (size_t index = 0u; index < limbs; index += 1u)
     {
@@ -256,13 +254,13 @@ static int decimal_double_expand_work(const DecimalDoubleRequest *request, Decim
     {
         // Explicit cast reads the byte as its code point
         const char digit = request->digits[index];
-        if (!DECIMAL_DOUBLE_CHECK(EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)digit),
+        if (!DECIMAL_DOUBLE_CHECK(EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)digit),
                                   &request->digits[index], error, ENGINE_ERROR_REQUEST))
         {
             return 0;
         }
         // the digit is 0 to 9 after the test above. It converts to uint32_t exactly
-        if (!DECIMAL_DOUBLE_CHECK(decimal_double_multiply(work, 10u, (uint32_t)(digit - '0')), work->limb, error,
+        if (!DECIMAL_DOUBLE_CHECK(decimal_double_multiply(work, 10u, (embed_u32)(digit - '0')), work->limb, error,
                                   ENGINE_ERROR_LOGIC))
         {
             return 0;
@@ -351,7 +349,7 @@ int decimal_double_expand(const DecimalDoubleRequest *request)
     const unsigned long long places = (unsigned long long)((request->ex < 0) ? -(long long)request->ex : request->ex);
     const unsigned long long tail_bits = (DECIMAL_DOUBLE_FIVE_BITS * places) + ORIOR_EXACT_BITS + 1ULL +
                                          (DECIMAL_DOUBLE_SLACK_LIMBS * DECIMAL_DOUBLE_LIMB_BITS);
-    if (!DECIMAL_DOUBLE_CHECK(request->digit_count <= ((ULLONG_MAX - tail_bits) / DECIMAL_DOUBLE_DIGIT_BITS),
+    if (!DECIMAL_DOUBLE_CHECK(request->digit_count <= ((0xFFFFFFFFFFFFFFFFULL - tail_bits) / DECIMAL_DOUBLE_DIGIT_BITS),
                               request->digits, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
@@ -360,13 +358,14 @@ int decimal_double_expand(const DecimalDoubleRequest *request)
     const unsigned long long capacity_bits =
         (DECIMAL_DOUBLE_DIGIT_BITS * (unsigned long long)request->digit_count) + tail_bits;
     const unsigned long long capacity_limbs = capacity_bits / DECIMAL_DOUBLE_LIMB_BITS;
-    if (!DECIMAL_DOUBLE_CHECK(capacity_limbs <= (SIZE_MAX / sizeof(uint32_t)), request, error, ENGINE_ERROR_REQUEST))
+    if (!DECIMAL_DOUBLE_CHECK(capacity_limbs <= ((~(size_t)0) / sizeof(embed_u32)), request, error,
+                              ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
     // the code above bounded the capacity below SIZE_MAX over the limb size. It narrows to size_t exactly
-    DecimalDoubleWork work = {.limb = (uint32_t *)platform_cell_taken((size_t)capacity_limbs * sizeof(uint32_t),
-                                                                      platform_place_g_program_owner, 0),
+    DecimalDoubleWork work = {.limb = (embed_u32 *)platform_cell_taken((size_t)capacity_limbs * sizeof(embed_u32),
+                                                                       platform_place_g_program_owner, 0),
                               .capacity = (size_t)capacity_limbs,
                               .used = 0u};
     if (!DECIMAL_DOUBLE_CHECK(work.limb != NULL, &work, error, ENGINE_ERROR_RESOURCE))

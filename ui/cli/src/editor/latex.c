@@ -7,6 +7,7 @@
 #include "../text/text.h"
 #include "archive.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "latex_internal.h"
 
 typedef struct
@@ -63,8 +64,8 @@ void cli_latex_job_get(const CliLatexFileCtx *args)
     {
         const char character = args->file_read[at];
         // Explicit cast reads the byte as its code point
-        plain = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)character}) ||
-                (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character})) || (character == '-') ||
+        plain = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)character}) ||
+                (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character})) || (character == '-') ||
                 (character == '_');
         at += 1ULL;
     }

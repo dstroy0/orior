@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_unity.c: what impero's Unity suites share
 #include "cli_unity.h"
+#include "../../../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/text/text.h"
-
-#include <stdlib.h>
 
 // ORIOR_CELLS_OWNERS set: the pool's report and MMgr's owner table written as the process ends, each owner's bytes now
 // and its peak
@@ -37,7 +37,7 @@ void cli_unity_begun(void)
     if (!s_begun)
     {
         (void)cli_pool_made(CLI_POOL_BYTES);
-        (void)atexit(owners_written);
+        (void)platform_at_close(owners_written);
         s_begun = 1;
     }
 }
@@ -195,7 +195,7 @@ void cli_unity_server(const char *name, unsigned int port, char *host, unsigned 
     for (const char *character = (colon != NULL) ? colon + 1 : ""; digits && (character[0] != '\0'); character += 1)
     {
         // Explicit cast reads the byte as its code point
-        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character[0]}) && (number < 65536ull);
+        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character[0]}) && (number < 65536ull);
         number = (number * 10ull) + (unsigned long long)(character[0] - '0');
     }
     if (digits && (number < 65536ull))
@@ -217,4 +217,15 @@ const CliViewFrame *cli_unity_frame(const char *key)
     return (bytes != 0ULL) ? cli_view_frame_read(&(CliViewAtCfg){
                                  .key = key, .frame_out = s_unity_frame, .capacity = sizeof(s_unity_frame)})
                            : NULL;
+}
+
+// One character of Unity's report onto the output line of the platform, which goes out at each end of a line
+void cli_unity_output_char(int character)
+{
+    // Explicit cast takes the character of the report, which Unity gives from 0 to 255
+    mmgr_line_ch(platform_line_out(), (char)character);
+    if (character == '\n')
+    {
+        platform_line_out_ended();
+    }
 }

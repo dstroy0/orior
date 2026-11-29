@@ -8,7 +8,7 @@
 #include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does

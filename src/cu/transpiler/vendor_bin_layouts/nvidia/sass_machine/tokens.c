@@ -5,6 +5,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sass_machine_internal.h"
 
@@ -34,7 +35,7 @@ static int sass_all_digits(const char *text, size_t at)
 {
     const size_t first = at;
     // Explicit cast reads the byte as its code point
-    while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]))
+    while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]))
     {
         at += 1u;
     }

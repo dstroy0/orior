@@ -1,3 +1,4 @@
+#include "embed_types.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 /*
@@ -39,9 +40,6 @@
 #ifndef ORIOR_RASTER_H
 #define ORIOR_RASTER_H
 
-#include <stddef.h>
-#include <stdint.h>
-
 #ifdef __cplusplus
 /* nvcc compiles the device rasterizer as C++, and it calls these, which the C compiler builds. */
 extern "C"
@@ -68,7 +66,7 @@ extern "C"
     {
         ORIOR_LAYOUT_ROWS = 0,       /**< Row major. Corpus order runs left to right, top to bottom. */
         ORIOR_LAYOUT_SERPENTINE = 1, /**< Row major with odd rows reversed. Neighbors stay adjacent
-                                       *   across a row boundary. */
+                                      *   across a row boundary. */
         ORIOR_LAYOUT_COLUMNS = 2,    /**< Column major. A period near the width is up as a stripe. */
         ORIOR_LAYOUT_DIAGONAL = 3    /**< Diagonal striping, which breaks up both axis alignments. */
     } OriorRasterLayout;
@@ -85,7 +83,7 @@ extern "C"
         ORIOR_CHANNEL_DEATH_LEVEL = 0, /**< Probe index that rejected the alignment. Brighter is later. */
         ORIOR_CHANNEL_SURVIVED = 1,    /**< Binary. Bright where every probe agreed, dark otherwise. */
         ORIOR_CHANNEL_RARITY = 2,      /**< Rarity rank of the corpus byte at the alignment, from the
-                                         *   census the engine steers by. */
+                                        *   census the engine steers by. */
         ORIOR_CHANNEL_BYTE = 3,        /**< The corpus byte itself, which renders the object raw. */
         ORIOR_CHANNEL_PROVEN = 4       /**< Two valued. Proven to contain no occurrence, or undetermined. */
     } OriorRasterChannel;
@@ -119,13 +117,13 @@ extern "C"
      */
     typedef struct
     {
-        size_t width;                /**< Pixels across. Non-zero. */
-        size_t height;               /**< Pixel rows. Non-zero. */
+        size_t width;               /**< Pixels across. Non-zero. */
+        size_t height;              /**< Pixel rows. Non-zero. */
         OriorRasterLayout layout;   /**< How an alignment index becomes a pixel position. */
         OriorRasterChannel channel; /**< What quantity a pixel carries. */
         OriorRasterReduce reduce;   /**< How collisions resolve. */
-        uint8_t gain;                /**< Multiplier on a death level before it reaches the ramp. The code
-                                      *   reads zero as one. A zeroed configuration still renders. */
+        embed_u8 gain;              /**< Multiplier on a death level before it reaches the ramp. The code
+                                     *   reads zero as one. A zeroed configuration still renders. */
     } OriorRasterConfig;
 
 /** @brief Number of layouts, for a caller sweeping every one. */
@@ -190,20 +188,20 @@ extern "C"
     typedef enum
     {
         ORIOR_VOLUME_SLABS = 0,   /**< Slab major. Fills a sheet, then the next sheet behind it. The
-                                    *   three dimensional reading of ORIOR_LAYOUT_ROWS. */
+                                   *   three dimensional reading of ORIOR_LAYOUT_ROWS. */
         ORIOR_VOLUME_BOUSTRO = 1, /**< Slab major with every other row and every other slab reversed.
-                                    *   Consecutive alignments stay adjacent across both boundaries. */
+                                   *   Consecutive alignments stay adjacent across both boundaries. */
         ORIOR_VOLUME_MORTON = 2,  /**< Morton order, which interleaves the bits of x, y and z. It
-                                    *   keeps locality on all three axes at once. A linear index set needs
-                                    *   that to read as a solid and not as stacked sheets.
-                                    *   Requires the extents to be powers of two. A caller that gives
-                                    *   others gets an error, and not a silent remap. */
+                                   *   keeps locality on all three axes at once. A linear index set needs
+                                   *   that to read as a solid and not as stacked sheets.
+                                   *   Requires the extents to be powers of two. A caller that gives
+                                   *   others gets an error, and not a silent remap. */
         ORIOR_VOLUME_HELIX = 3    /**< Slab major with each slab's rows shifted by its depth index.
-                                    *   A feature at a fixed corpus offset winds through the block, and
-                                    *   does not stack. It is a shear, and not a rotation. A true helix
-                                    *   needs trigonometry, and this renderer is integer throughout. The
-                                    *   host and a device then agree exactly. A shear is the bijection
-                                    *   that gives the same reading inside the integers. */
+                                   *   A feature at a fixed corpus offset winds through the block, and
+                                   *   does not stack. It is a shear, and not a rotation. A true helix
+                                   *   needs trigonometry, and this renderer is integer throughout. The
+                                   *   host and a device then agree exactly. A shear is the bijection
+                                   *   that gives the same reading inside the integers. */
     } OriorVolumeLayout;
 
 /** @brief Number of volume layouts, for a caller sweeping every one. */
@@ -220,13 +218,13 @@ extern "C"
      */
     typedef struct
     {
-        size_t width;                /**< Voxels across. Non-zero. */
-        size_t height;               /**< Voxel rows. Non-zero. */
-        size_t depth;                /**< Voxel slabs. Non-zero, and one errors and not flattened. */
+        size_t width;               /**< Voxels across. Non-zero. */
+        size_t height;              /**< Voxel rows. Non-zero. */
+        size_t depth;               /**< Voxel slabs. Non-zero, and one errors and not flattened. */
         OriorVolumeLayout layout;   /**< How an alignment index becomes a voxel position. */
         OriorRasterChannel channel; /**< What quantity a voxel carries. Same set as the raster. */
         OriorRasterReduce reduce;   /**< How collisions resolve. Same set as the raster. */
-        uint8_t gain;                /**< Multiplier on a death level. The code reads zero as one. */
+        embed_u8 gain;              /**< Multiplier on a death level. The code reads zero as one. */
     } OriorVolumeConfig;
 
     /**
@@ -266,9 +264,9 @@ extern "C"
      *       orior_volume_device stay public because a grader has to call one specific arm and compare
      *       it against the other. That comparison is the only check on the device copy.
      */
-    int orior_volume_render_host(uint8_t *voxels, const OriorVolumeConfig *config, const uint8_t *corpus,
-                                  size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                                  const OriorRasterProbe *probes, size_t probe_count, const void *census);
+    int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
+                                 size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                                 const OriorRasterProbe *probes, size_t probe_count, const void *census);
 
     /**
      * @brief Renders a volume on whichever arm this machine has, with the device first.
@@ -288,9 +286,9 @@ extern "C"
      * same bytes. The choice between them is a performance decision, and never a correctness one. This
      * queries the device first and falls back to the host. A render happens if either arm can do it.
      */
-    int orior_volume_render(uint8_t *voxels, const OriorVolumeConfig *config, const uint8_t *corpus,
-                             size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                             const OriorRasterProbe *probes, size_t probe_count, const void *census);
+    int orior_volume_render(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
+                            size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                            const OriorRasterProbe *probes, size_t probe_count, const void *census);
 
     /**
      * @brief Renders the object under examination into a volume, on the device.
@@ -302,9 +300,9 @@ extern "C"
      * @note Always returns 0 in a build compiled without the device renderer. A caller written
      *       against both arms links and runs either way.
      */
-    int orior_volume_device(uint8_t *voxels, const OriorVolumeConfig *config, const uint8_t *corpus,
-                             size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                             const OriorRasterProbe *probes, size_t probe_count, const void *census);
+    int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
+                            size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                            const OriorRasterProbe *probes, size_t probe_count, const void *census);
 
     /**
      * @brief Whether a usable CUDA device is present for the device volume renderer.
@@ -327,7 +325,7 @@ extern "C"
      *       and does not invent a container. A generated file states that a generator made it, and names
      *       that generator, as the sidecar does.
      */
-    int orior_volume_write_raw(const char *path, const uint8_t *voxels, const OriorVolumeConfig *config);
+    int orior_volume_write_raw(const char *path, const embed_u8 *voxels, const OriorVolumeConfig *config);
 
     /** @brief Name of a volume layout, for a caller that prints a row. Never null. */
     const char *orior_volume_layout_name(OriorVolumeLayout layout);
@@ -351,9 +349,9 @@ extern "C"
      * @note Rejects and writes nothing where a pointer is null, where `width` or `height` is zero,
      *       where `needle_len` is zero, or where `needle_len` exceeds `corpus_len`.
      */
-    int orior_raster_host(uint8_t *pixels, const OriorRasterConfig *config, const uint8_t *corpus, size_t corpus_len,
-                           const uint8_t *needle, size_t needle_len, const OriorRasterProbe *probes,
-                           size_t probe_count);
+    int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, size_t corpus_len,
+                          const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes,
+                          size_t probe_count);
 
     /**
      * @brief Pixel index an alignment lands on under a configuration's layout.
@@ -375,9 +373,9 @@ extern "C"
      * @return                The pixel value before reduction.
      * @note Shared with the device for the same reason orior_raster_cell is.
      */
-    uint8_t orior_raster_sample(const OriorRasterConfig *config, const uint8_t *corpus, const uint8_t *needle,
+    embed_u8 orior_raster_sample(const OriorRasterConfig *config, const embed_u8 *corpus, const embed_u8 *needle,
                                  size_t needle_len, const OriorRasterProbe *probes, size_t probe_count, size_t at,
-                                 const uint64_t *occurrences, uint64_t total);
+                                 const embed_u64 *occurrences, embed_u64 total);
 
     /** @brief Name of a layout, for a caller that prints a row. Never null. */
     const char *orior_raster_layout_name(OriorRasterLayout layout);
@@ -397,7 +395,7 @@ extern "C"
      * @note P5 because the format is a short text header and then the bytes. No encoding applies. A
      *       reader who compares two rasters compares the same bytes that the rasterizer produced.
      */
-    int orior_raster_write_pgm(const char *path, const uint8_t *pixels, size_t width, size_t height);
+    int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, size_t width, size_t height);
 
     /**
      * @brief Renders on whichever arm this machine has, with the device first.
@@ -421,9 +419,9 @@ extern "C"
      * @note orior_raster_host and orior_raster_device stay public because a grader has to be able to
      *       call one specific arm and compare. A caller that does not care should not have to.
      */
-    int orior_raster_render(uint8_t *pixels, const OriorRasterConfig *config, const uint8_t *corpus,
-                             size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                             const OriorRasterProbe *probes, size_t probe_count);
+    int orior_raster_render(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
+                            size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                            const OriorRasterProbe *probes, size_t probe_count);
 
     /**
      * @brief Whether a usable CUDA device is present for the device rasterizer.
@@ -453,9 +451,9 @@ extern "C"
      * @note One thread per alignment, which reduces into the raster with atomicMin. The minimum rule
      *       lets that reduction run in any order and still agree with the host.
      */
-    int orior_raster_device(uint8_t *pixels, const OriorRasterConfig *config, const uint8_t *corpus,
-                             size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                             const OriorRasterProbe *probes, size_t probe_count);
+    int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus,
+                            size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                            const OriorRasterProbe *probes, size_t probe_count);
 
 #ifdef __cplusplus
 }

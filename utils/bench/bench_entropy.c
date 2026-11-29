@@ -1,10 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../includes/arith/arith.h"
 #include "../../includes/codecs/sha256/sha256.h"
-
-#include <math.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "../../includes/platform/platform.h"
+#include "embed_types.h"
 
 #define ALPHABET 256u
 
@@ -43,7 +42,7 @@ static void source_zipf(Source *source, const char *name, double exponent)
 
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
-        source->weight[symbol] = 1.0 / pow((double)(symbol + 1u), exponent);
+        source->weight[symbol] = 1.0 / arith_pow((double)(symbol + 1u), exponent);
         total += source->weight[symbol];
     }
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
@@ -76,13 +75,13 @@ static double true_collision(const Source *source)
     return total;
 }
 
-static void draw_from(const Source *source, uint8_t *into, size_t length, uint64_t salt)
+static void draw_from(const Source *source, embed_u8 *into, size_t length, embed_u64 salt)
 {
-    uint8_t seed[16];
-    uint8_t digest[SHA256_BYTES];
+    embed_u8 seed[16];
+    embed_u8 digest[SHA256_BYTES];
     size_t written = 0u;
     unsigned spent = SHA256_BYTES;
-    uint64_t block = 0u;
+    embed_u64 block = 0u;
 
     while (written < length)
     {
@@ -90,16 +89,16 @@ static void draw_from(const Source *source, uint8_t *into, size_t length, uint64
         {
             for (unsigned index = 0u; index < 8u; index++)
             {
-                seed[index] = (uint8_t)((salt >> (56u - (index * 8u))) & 0xFFu);
-                seed[8u + index] = (uint8_t)((block >> (56u - (index * 8u))) & 0xFFu);
+                seed[index] = (embed_u8)((salt >> (56u - (index * 8u))) & 0xFFu);
+                seed[8u + index] = (embed_u8)((block >> (56u - (index * 8u))) & 0xFFu);
             }
             sha256(seed, sizeof seed, digest);
             spent = 0u;
             block++;
         }
 
-        const uint32_t raw = ((uint32_t)digest[spent] << 24) | ((uint32_t)digest[spent + 1u] << 16) |
-                             ((uint32_t)digest[spent + 2u] << 8) | (uint32_t)digest[spent + 3u];
+        const embed_u32 raw = ((embed_u32)digest[spent] << 24) | ((embed_u32)digest[spent + 1u] << 16) |
+                              ((embed_u32)digest[spent + 2u] << 8) | (embed_u32)digest[spent + 3u];
         const double point = (double)raw / 4294967296.0;
         double running = 0.0;
         unsigned chosen = 0u;
@@ -115,12 +114,12 @@ static void draw_from(const Source *source, uint8_t *into, size_t length, uint64
                 break;
             }
         }
-        into[written] = (uint8_t)chosen;
+        into[written] = (embed_u8)chosen;
         written++;
     }
 }
 
-static void tally(const uint8_t *corpus, size_t length, uint32_t *counts)
+static void tally(const embed_u8 *corpus, size_t length, embed_u32 *counts)
 {
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
@@ -132,7 +131,7 @@ static void tally(const uint8_t *corpus, size_t length, uint32_t *counts)
     }
 }
 
-static double estimate_plug_in(const uint32_t *counts, size_t length)
+static double estimate_plug_in(const embed_u32 *counts, size_t length)
 {
     double total = 0.0;
 
@@ -145,7 +144,7 @@ static double estimate_plug_in(const uint32_t *counts, size_t length)
     return total;
 }
 
-static double estimate_unbiased(const uint32_t *counts, size_t length)
+static double estimate_unbiased(const embed_u32 *counts, size_t length)
 {
     double pairs = 0.0;
 
@@ -158,7 +157,7 @@ static double estimate_unbiased(const uint32_t *counts, size_t length)
     return pairs / ((double)length * ((double)length - 1.0));
 }
 
-static double estimate_probe_with_self(const uint8_t *corpus, size_t length, size_t samples)
+static double estimate_probe_with_self(const embed_u8 *corpus, size_t length, size_t samples)
 {
     const size_t step = (length > samples) ? (length / samples) : 1u;
     double total = 0.0;
@@ -166,7 +165,7 @@ static double estimate_probe_with_self(const uint8_t *corpus, size_t length, siz
 
     for (size_t at = 0u; at < length; at += step)
     {
-        uint32_t matching = 0u;
+        embed_u32 matching = 0u;
 
         for (size_t index = 0u; index < length; index++)
         {
@@ -181,7 +180,7 @@ static double estimate_probe_with_self(const uint8_t *corpus, size_t length, siz
     return (taken == 0u) ? 0.0 : (total / (double)taken);
 }
 
-static double estimate_probe_without_self(const uint8_t *corpus, size_t length, size_t samples)
+static double estimate_probe_without_self(const embed_u8 *corpus, size_t length, size_t samples)
 {
     const size_t step = (length > samples) ? (length / samples) : 1u;
     double total = 0.0;
@@ -189,7 +188,7 @@ static double estimate_probe_without_self(const uint8_t *corpus, size_t length, 
 
     for (size_t at = 0u; at < length; at += step)
     {
-        uint32_t matching = 0u;
+        embed_u32 matching = 0u;
 
         for (size_t index = 0u; index < length; index++)
         {
@@ -204,9 +203,9 @@ static double estimate_probe_without_self(const uint8_t *corpus, size_t length, 
     return (taken == 0u) ? 0.0 : (total / (double)taken);
 }
 
-static double estimate_min_entropy(const uint32_t *counts, size_t length)
+static double estimate_min_entropy(const embed_u32 *counts, size_t length)
 {
-    uint32_t highest = 0u;
+    embed_u32 highest = 0u;
 
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
@@ -217,7 +216,7 @@ static double estimate_min_entropy(const uint32_t *counts, size_t length)
     }
 
     const double share = (double)highest / (double)length;
-    const double bound = share + (2.576 * sqrt((share * (1.0 - share)) / ((double)length - 1.0)));
+    const double bound = share + (2.576 * arith_root((share * (1.0 - share)) / ((double)length - 1.0)));
     const double capped = (bound > 1.0) ? 1.0 : bound;
 
     return -log2(capped);
@@ -231,23 +230,23 @@ static double true_renyi(const Source *source, unsigned order)
 
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
-        total += pow(source->weight[symbol], (double)order);
+        total += arith_pow(source->weight[symbol], (double)order);
     }
     return log2(total) / (1.0 - (double)order);
 }
 
-static double plug_in_power(const uint32_t *counts, size_t length, unsigned order)
+static double plug_in_power(const embed_u32 *counts, size_t length, unsigned order)
 {
     double total = 0.0;
 
     for (unsigned symbol = 0u; symbol < ALPHABET; symbol++)
     {
-        total += pow((double)counts[symbol] / (double)length, (double)order);
+        total += arith_pow((double)counts[symbol] / (double)length, (double)order);
     }
     return total;
 }
 
-static double unbiased_power(const uint32_t *counts, size_t length, unsigned order)
+static double unbiased_power(const embed_u32 *counts, size_t length, unsigned order)
 {
     double tuples = 0.0;
     double available = 1.0;
@@ -274,8 +273,8 @@ static double unbiased_power(const uint32_t *counts, size_t length, unsigned ord
 
 static void score_ladder(const Source *source, size_t length)
 {
-    static uint8_t corpus[MAX_CORPUS];
-    uint32_t counts[ALPHABET];
+    static embed_u8 corpus[MAX_CORPUS];
+    embed_u32 counts[ALPHABET];
 
     for (unsigned order = 2u; order <= MAX_ORDER; order++)
     {
@@ -295,18 +294,37 @@ static void score_ladder(const Source *source, size_t length)
 
             plug_bias += plug - truth;
             free_bias += freed - truth;
-            correction += fabs(freed - plug);
+            correction += arith_abs(freed - plug);
         }
 
-        printf("ancorae_ladder,%s,%u,%u,%u,%.4f,%.4f,%.4f,%.4f\n", source->name, (unsigned)length, order, TRIALS,
-               truth, plug_bias / (double)TRIALS, free_bias / (double)TRIALS, correction / (double)TRIALS);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "ancorae_ladder,");
+            mmgr_line_put(output_line, source->name);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, (unsigned)length, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, order, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, TRIALS, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)(truth), 4u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)(plug_bias / (double)TRIALS), 4u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)(free_bias / (double)TRIALS), 4u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_fixed(output_line, (double)(correction / (double)TRIALS), 4u, 0u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 }
 
 static void score(const Source *source, size_t length)
 {
-    static uint8_t corpus[MAX_CORPUS];
-    uint32_t counts[ALPHABET];
+    static embed_u8 corpus[MAX_CORPUS];
+    embed_u32 counts[ALPHABET];
 
     const double truth = -log2(true_collision(source));
 
@@ -336,16 +354,40 @@ static void score(const Source *source, size_t length)
         min_entropy += estimate_min_entropy(counts, length);
     }
 
-    printf("ancorae_entropy,%s,%u,%u,%.4f", source->name, (unsigned)length, TRIALS, truth);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "ancorae_entropy,");
+        mmgr_line_put(output_line, source->name);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, (unsigned)length, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_decimal(output_line, TRIALS, 1u);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(truth), 4u, 0u, EMBED_FALSE);
+        platform_line_out_ended();
+    }
     for (unsigned which = 0u; which < 4u; which++)
     {
-        printf(",%.4f,%.4f", bias[which] / (double)TRIALS, sqrt(squares[which] / (double)TRIALS));
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(bias[which] / (double)TRIALS), 4u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(arith_root(squares[which] / (double)TRIALS)), 4u, 0u, EMBED_FALSE);
+        platform_line_out_ended();
     }
-    printf(",%.4f\n", min_entropy / (double)TRIALS);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, ",");
+        mmgr_line_fixed(output_line, (double)(min_entropy / (double)TRIALS), 4u, 0u, EMBED_FALSE);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     Source sources[10];
     unsigned made = 0u;
 
@@ -370,9 +412,14 @@ int main(void)
 
     static const size_t lengths[] = {256u, 1024u, 4096u, 16384u};
 
-    printf("bench,source,length,trials,true_h2,"
-           "plugin_bias,plugin_rmse,unbiased_bias,unbiased_rmse,"
-           "probe_self_bias,probe_self_rmse,probe_nonself_bias,probe_nonself_rmse,mcv_min_entropy\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "bench,source,length,trials,true_h2,plugin_bias,plugin_rmse,unbiased_bias,unbiased_rmse,probe_"
+                      "self_bias,probe_self_rmse,probe_nonself_bias,probe_nonself_rmse,mcv_min_entropy");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     for (unsigned which = 0u; which < made; which++)
     {
@@ -382,7 +429,13 @@ int main(void)
         }
     }
 
-    printf("bench,source,length,order,trials,true_renyi,plugin_bias,unbiased_bias,correction_bits\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "bench,source,length,order,trials,true_renyi,plugin_bias,unbiased_bias,correction_bits");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     for (unsigned which = 0u; which < made; which++)
     {

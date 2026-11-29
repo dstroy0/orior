@@ -10,8 +10,10 @@
 #include "../../../../../includes/window/palette.h"
 #include "../cli/cli_check.h"
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -26,8 +28,8 @@ int main(void)
     static GuiBusy s_busy;
     EMBED_CALL(gui_busy_still_table.init, GuiBusyStillCfg, .busy = &s_busy, .still = 0);
     unsigned long long since = 0ULL;
-    cli_check(!s_busy.displayed && !EMBED_CALL(gui_busy_since.waiting, GuiBusySinceCfg, .busy_read = &s_busy,
-                                               .since = &since),
+    cli_check(!s_busy.displayed &&
+                  !EMBED_CALL(gui_busy_since.waiting, GuiBusySinceCfg, .busy_read = &s_busy, .since = &since),
               "a circle with nothing asked is not displayed and locates no ask");
 
     const unsigned long long begun = 10000ULL;
@@ -44,11 +46,11 @@ int main(void)
                   s_busy.displayed,
               "the circle comes once the ask is past the wait");
 
-    const unsigned int first = EMBED_CALL(gui_busy.stage_at, GuiBusyCfg, .now_ms = s_busy.visible_start_ms,
-                                          .busy_read = &s_busy);
-    const unsigned int third = EMBED_CALL(gui_busy.stage_at, GuiBusyCfg,
-                                          .now_ms = s_busy.visible_start_ms + (3ULL * GUI_BUSY_STAGE_MS),
-                                          .busy_read = &s_busy);
+    const unsigned int first =
+        EMBED_CALL(gui_busy.stage_at, GuiBusyCfg, .now_ms = s_busy.visible_start_ms, .busy_read = &s_busy);
+    const unsigned int third =
+        EMBED_CALL(gui_busy.stage_at, GuiBusyCfg, .now_ms = s_busy.visible_start_ms + (3ULL * GUI_BUSY_STAGE_MS),
+                   .busy_read = &s_busy);
     cli_check((first < GUI_BUSY_STAGES) && (third == ((first + 3u) % GUI_BUSY_STAGES)),
               "the stage steps one a stage's milliseconds");
     EMBED_CALL(gui_busy_still_table.still, GuiBusyStillCfg, .busy = &s_busy, .still = 1);

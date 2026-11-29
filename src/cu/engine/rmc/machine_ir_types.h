@@ -8,9 +8,8 @@
 // Then the forms that it writes into the sink of a lane, and what it reads of the step table of the program
 // (codegen_core.h)
 
+#include "../../../../includes/platform/platform.h"
 #include "target.h"
-
-#include <stddef.h>
 
 #if defined(__CUDACC__)
 #define CODEGEN_CORE __host__ __device__ static inline

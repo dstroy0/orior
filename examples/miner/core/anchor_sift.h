@@ -1,3 +1,4 @@
+#include "embed_types.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 /**
@@ -16,8 +17,6 @@
 extern "C"
 {
 #endif
-#include <stddef.h>
-#include <stdint.h>
 
 /** @brief Anchors the sift arms place. The cascade depth log2(N)/H2 sits near five on these corpora. */
 #define ANCHOR_SIFT_ANCHORS 4u
@@ -31,7 +30,8 @@ extern "C"
      * @param[in] needle_len How many.
      * @return               How many alignments match exactly.
      */
-    typedef size_t (*AnchorSiftArm)(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+    typedef size_t (*AnchorSiftArm)(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
+                                    size_t needle_len);
 
     /**
      * @brief Counts occurrences with a comparison at every alignment.
@@ -43,7 +43,7 @@ extern "C"
      * @return               How many alignments match exactly.
      * @note The reference. Every other arm has to agree with it or its measurement is void.
      */
-    size_t anchor_sift_naive(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+    size_t anchor_sift_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
     /**
      * @brief Counts occurrences. It tests anchors in order and stops at the first that refutes.
@@ -56,7 +56,7 @@ extern "C"
      * @note Short circuiting makes each probe wait on the one before it. Measured, this wins on a
      *       memoryless corpus, where the first probe rejects almost every alignment on its own.
      */
-    size_t anchor_sift_inorder(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+    size_t anchor_sift_inorder(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
     /**
      * @brief Counts occurrences. It tests every anchor unconditionally and combines the results.
@@ -70,7 +70,7 @@ extern "C"
      *       result. Measured, this is 2.8 to 3.1 times faster than the in order arm on a skewed corpus
      *       and 1.6 times slower on a memoryless one.
      */
-    size_t anchor_sift_free(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+    size_t anchor_sift_free(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
     /** @brief What the dispatcher needs to choose an arm, both of it cheap to obtain. */
     typedef struct

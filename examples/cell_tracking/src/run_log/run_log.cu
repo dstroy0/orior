@@ -6,8 +6,6 @@
 #include "track.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 const char *g_log_path = NULL;
 
@@ -21,8 +19,15 @@ static const char *log_path(void)
     }
     char directory[sizeof(s_log_default)];
     const int found = engine_program_directory(directory, sizeof(directory));
-    const int written = found ? snprintf(s_log_default, sizeof(s_log_default), "%s/logs/track_driver.log", directory)
-                              : snprintf(s_log_default, sizeof(s_log_default), "logs/track_driver.log");
+    VerbaLinea formed_line_1;
+    VerbaLinea formed_line_2;
+    const int written =
+        found ? (formed_line_1 = mmgr_line_over(s_log_default, sizeof(s_log_default)),
+                 mmgr_line_put(&formed_line_1, directory), mmgr_line_put(&formed_line_1, "/logs/track_driver.log"),
+                 (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at)
+              : (formed_line_2 = mmgr_line_over(s_log_default, sizeof(s_log_default)),
+                 mmgr_line_put(&formed_line_2, "logs/track_driver.log"), (void)mmgr_line_finish(&formed_line_2),
+                 (int)formed_line_2.at);
     return ((written > 0) && ((size_t)written < sizeof(s_log_default))) ? s_log_default : "logs/track_driver.log";
 }
 
@@ -74,35 +79,50 @@ void rules_line(const TreeRules *rules, char *line, size_t capacity)
               2u) < capacity);
         if (fits != 0)
         {
-            snprintf(&line[at], capacity - at, " %s", every[index].name);
+            VerbaLinea buffer_line = mmgr_line_over(&line[at], capacity - at);
+            mmgr_line_put(&buffer_line, " ");
+            mmgr_line_put(&buffer_line, every[index].name);
+            (void)mmgr_line_finish(&buffer_line);
         }
     }
 }
 
-FILE *log_open(void)
+PlatformFile *log_open(void)
 {
     const char *const path = log_path();
-    FILE *const log = engine_directories_make(path, 0) ? fopen(path, "a") : NULL;
-    const int sought = (log != NULL) ? fseek(log, 0L, SEEK_END) : -1;
-    if ((sought == 0) && (ftell(log) <= 0L))
+    PlatformFile *const log = engine_directories_make(path, 0) ? platform_file_open(path, "a") : NULL;
+    const int sought = (log != NULL) ? platform_file_seek(log, 0L, PLATFORM_FILE_FROM_END) : -1;
+    if ((sought == 0) && (platform_file_tell(log) <= 0L))
     {
-        fprintf(log, "when\ttype\trules\tsample\tframes\tobjects\tleaves\tlargest\trejoined"
-                     "\tedges\tcorrect\tbranched\twrong\tno_link\tmissed"
-                     "\tread_ms\tbodies_ms\tstore_ms\tties_ms\tmotion_ms\tlanding_ms\toverlap_ms\tclimb_ms"
-                     "\tengines_ms\ttree_ms\tweb_queried\tweb_moved\tweb_capped\tweb_members"
-                     "\tdamp_leaves\tdamp_landings\tdamp_deviations\n");
+        mmgr_line_put(platform_file_line(log),
+                      "when\ttype\trules\tsample\tframes\tobjects\tleaves\tlargest\trejoined\tedges\tcorrect\tbranched"
+                      "\twrong\tno_link\tmissed\tread_ms\tbodies_ms\tstore_ms\tties_ms\tmotion_ms\tlanding_ms\toverlap_"
+                      "ms\tclimb_ms\tengines_ms\ttree_ms\tweb_queried\tweb_moved\tweb_capped\tweb_members\tdamp_"
+                      "leaves\tdamp_landings\tdamp_deviations\n");
     }
     return log;
 }
 
 void log_when(char *when, size_t capacity)
 {
-    const time_t now = time(NULL);
-    const struct tm *const broken = localtime(&now);
+    PlatformCalendar now;
     when[0] = '\0';
-    if (broken != NULL)
+    if (platform_calendar_read(&now))
     {
-        strftime(when, capacity, "%Y-%m-%dT%H:%M:%S", broken);
+        // the local date and time as year-month-dayThour:minute:second, each field of two digits but the year
+        VerbaLinea line = mmgr_line_over(when, capacity);
+        mmgr_line_decimal(&line, now.year, 4u);
+        mmgr_line_ch(&line, '-');
+        mmgr_line_decimal(&line, now.month, 2u);
+        mmgr_line_ch(&line, '-');
+        mmgr_line_decimal(&line, now.day, 2u);
+        mmgr_line_ch(&line, 'T');
+        mmgr_line_decimal(&line, now.hour, 2u);
+        mmgr_line_ch(&line, ':');
+        mmgr_line_decimal(&line, now.minute, 2u);
+        mmgr_line_ch(&line, ':');
+        mmgr_line_decimal(&line, now.second, 2u);
+        (void)mmgr_line_finish(&line);
     }
 }
 

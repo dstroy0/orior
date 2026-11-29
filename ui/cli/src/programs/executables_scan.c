@@ -5,6 +5,7 @@
 // out of it (executables_scan_more.c reads the rest)
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "executables_internal.h"
 
 char *cli_uncommented_alloc(const CliExecutablesTextCtx *args)
@@ -57,8 +58,8 @@ EMBED_INLINE int cli_wordy(const ExecutablesScanCtx *args)
 {
     const unsigned char byte = (unsigned char)args->character;
     // Explicit cast reads the byte as its code point
-    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)byte}) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)byte})) || (byte == '_') || (byte >= 0x80u);
+    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)byte}) ||
+           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)byte})) || (byte == '_') || (byte >= 0x80u);
 }
 
 void cli_scan_trim(const CliExecutablesTextLengthCtx *args)

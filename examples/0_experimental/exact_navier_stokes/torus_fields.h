@@ -20,10 +20,8 @@
 #define TORUS_FIELDS_H
 
 #include "../../../includes/exact_types/integers/exact_integer.h"
-
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
+#include "../../../includes/platform/platform.h"
+#include "embed_types.h"
 
 /** @brief The three axes of the torus. */
 #define TORUS_AXES 3u
@@ -31,7 +29,7 @@
 /** @brief One term of a Laurent polynomial in pi: a Gaussian integer at a power of pi. */
 typedef struct
 {
-    int32_t power;               /**< The power of pi. It can be negative. */
+    embed_i32 power;             /**< The power of pi. It can be negative. */
     OriorExactInteger real;      /**< The real part of the coefficient. */
     OriorExactInteger imaginary; /**< The imaginary part of the coefficient. */
 } PiTerm;
@@ -54,8 +52,8 @@ typedef struct
 /** @brief One mode of a field and the polynomial that it carries. */
 typedef struct
 {
-    int32_t mode[TORUS_AXES]; /**< The wave vector k. */
-    PiPoly poly;              /**< The coefficient, never zero. */
+    embed_i32 mode[TORUS_AXES]; /**< The wave vector k. */
+    PiPoly poly;                /**< The coefficient, never zero. */
 } ModeEntry;
 
 /** @brief A scalar field: modes in ascending order of k, and one positive denominator, normalized. */
@@ -76,15 +74,15 @@ typedef struct
 /** @brief A viscosity as decimal text reads it: a numerator at a count of decimal places. */
 typedef struct
 {
-    int64_t numerator; /**< The digits of the viscosity. */
-    uint32_t places;   /**< The decimal places. The viscosity is numerator / 10^places. */
+    embed_i64 numerator; /**< The digits of the viscosity. */
+    embed_u32 places;    /**< The decimal places. The viscosity is numerator / 10^places. */
 } Viscosity;
 
 /** @brief A list of modes, in ascending order, with no repeat. */
 typedef struct
 {
-    int32_t (*modes)[TORUS_AXES]; /**< The modes [OWNS]. */
-    size_t count;                 /**< How many modes. */
+    embed_i32 (*modes)[TORUS_AXES]; /**< The modes [OWNS]. */
+    size_t count;                   /**< How many modes. */
 } ModeList;
 
 /* ---------------------------------------------------------------- exact integers */
@@ -103,7 +101,7 @@ void ring_require(OriorExactStatus status, const char *what);
  * @param[out] value  The integer [BORROWS].
  * @param[in]  number The value.
  */
-void big_set(OriorExactInteger *value, int64_t number);
+void big_set(OriorExactInteger *value, embed_i64 number);
 
 /**
  * @brief Writes the decimal text of an exact integer into a buffer.
@@ -132,7 +130,7 @@ void poly_free(PiPoly *poly);
  * @param[in]  real      The real part.
  * @param[in]  imaginary The imaginary part.
  */
-void poly_term(PiPoly *poly, int32_t power, int64_t real, int64_t imaginary);
+void poly_term(PiPoly *poly, embed_i32 power, embed_i64 real, embed_i64 imaginary);
 
 /**
  * @brief Multiplies two polynomials.
@@ -158,7 +156,7 @@ int poly_equal(const PiPoly *left, const PiPoly *right);
  * @param[in] poly The polynomial [BORROWS].
  * @param[in] out  The stream [BORROWS].
  */
-void poly_print(const PiPoly *poly, FILE *out);
+void poly_print(const PiPoly *poly, PlatformFile *out);
 
 /**
  * @brief Frees a ratio and leaves it empty.
@@ -219,7 +217,7 @@ void ratio_mul(const RingRatio *left, const RingRatio *right, RingRatio *product
  * @param[in]  denominator The denominator of the factor. It is not zero.
  * @param[out] result      The product [BORROWS].
  */
-void ratio_scale(const RingRatio *ratio, int64_t numerator, int64_t denominator, RingRatio *result);
+void ratio_scale(const RingRatio *ratio, embed_i64 numerator, embed_i64 denominator, RingRatio *result);
 
 /**
  * @brief A ratio raised to a power of at least zero.
@@ -228,7 +226,7 @@ void ratio_scale(const RingRatio *ratio, int64_t numerator, int64_t denominator,
  * @param[in]  exponent The power.
  * @param[out] result   The power of the ratio [BORROWS].
  */
-void ratio_power(const RingRatio *ratio, uint32_t exponent, RingRatio *result);
+void ratio_power(const RingRatio *ratio, embed_u32 exponent, RingRatio *result);
 
 /**
  * @brief The highest power of pi in a ratio.
@@ -236,7 +234,7 @@ void ratio_power(const RingRatio *ratio, uint32_t exponent, RingRatio *result);
  * @param[in] ratio The ratio, not zero [BORROWS].
  * @return          The highest power.
  */
-int32_t ratio_pi_degree(const RingRatio *ratio);
+embed_i32 ratio_pi_degree(const RingRatio *ratio);
 
 /**
  * @brief Writes a ratio as the reports print it.
@@ -244,7 +242,7 @@ int32_t ratio_pi_degree(const RingRatio *ratio);
  * @param[in] ratio The ratio [BORROWS].
  * @param[in] out   The stream [BORROWS].
  */
-void ratio_print(const RingRatio *ratio, FILE *out);
+void ratio_print(const RingRatio *ratio, PlatformFile *out);
 
 /**
  * @brief The ratio (factor * nu) pi^2: -4 nu pi^2 for the velocity, -8 nu pi^2 for the pressure.
@@ -253,7 +251,7 @@ void ratio_print(const RingRatio *ratio, FILE *out);
  * @param[in]  factor    The integer factor.
  * @param[out] rate      The ratio [BORROWS].
  */
-void decay_rate(Viscosity viscosity, int64_t factor, RingRatio *rate);
+void decay_rate(Viscosity viscosity, embed_i64 factor, RingRatio *rate);
 
 /* ---------------------------------------------------------------- scalar and vector fields */
 
@@ -321,7 +319,7 @@ void scalar_neg(const TorusScalar *scalar, TorusScalar *result);
  * @param[in]  denominator The denominator of the factor. It is not zero.
  * @param[out] result      The product [BORROWS].
  */
-void scalar_scale(const TorusScalar *scalar, int64_t numerator, int64_t denominator, TorusScalar *result);
+void scalar_scale(const TorusScalar *scalar, embed_i64 numerator, embed_i64 denominator, TorusScalar *result);
 
 /**
  * @brief A scalar field times a ratio.
@@ -356,7 +354,7 @@ void scalar_without_mean(const TorusScalar *scalar, TorusScalar *result);
  * @param[in]  shell  The value of |k|^2.
  * @param[out] result The masked field [BORROWS].
  */
-void scalar_in_shell(const TorusScalar *scalar, int64_t shell, TorusScalar *result);
+void scalar_in_shell(const TorusScalar *scalar, embed_i64 shell, TorusScalar *result);
 
 /**
  * @brief The scalar field without one mode.
@@ -365,7 +363,7 @@ void scalar_in_shell(const TorusScalar *scalar, int64_t shell, TorusScalar *resu
  * @param[in]  mode   The mode to drop [BORROWS].
  * @param[out] result The field without that mode [BORROWS].
  */
-void scalar_without_mode(const TorusScalar *scalar, const int32_t mode[TORUS_AXES], TorusScalar *result);
+void scalar_without_mode(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES], TorusScalar *result);
 
 /**
  * @brief Whether a scalar field carries a mode.
@@ -374,7 +372,7 @@ void scalar_without_mode(const TorusScalar *scalar, const int32_t mode[TORUS_AXE
  * @param[in] mode   The mode [BORROWS].
  * @return           1 where the field carries it, else 0.
  */
-int scalar_has_mode(const TorusScalar *scalar, const int32_t mode[TORUS_AXES]);
+int scalar_has_mode(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES]);
 
 /**
  * @brief Frees a vector field and leaves it empty.
@@ -424,7 +422,7 @@ void vec_sub(const TorusVector *left, const TorusVector *right, TorusVector *dif
  * @param[in]  denominator The denominator of the factor. It is not zero.
  * @param[out] result      The product [BORROWS].
  */
-void vec_scale(const TorusVector *vector, int64_t numerator, int64_t denominator, TorusVector *result);
+void vec_scale(const TorusVector *vector, embed_i64 numerator, embed_i64 denominator, TorusVector *result);
 
 /**
  * @brief A vector field times a ratio.
@@ -549,7 +547,7 @@ void modes_of(const TorusVector *vector, ModeList *list);
  * @param[in] mode The mode [BORROWS].
  * @return         The value.
  */
-int64_t norm_of(const int32_t mode[TORUS_AXES]);
+embed_i64 norm_of(const embed_i32 mode[TORUS_AXES]);
 
 /**
  * @brief Whether a vector field is real: the coefficient at -k is the conjugate of the one at k.
@@ -604,7 +602,7 @@ void residual(const TorusVector *velocities, const TorusScalar *pressures, Visco
  * @param[in] column The column.
  * @return           The binomial coefficient.
  */
-int64_t binomial(int64_t row, int64_t column);
+embed_i64 binomial(embed_i64 row, embed_i64 column);
 
 /* ---------------------------------------------------------------- data */
 
@@ -616,7 +614,7 @@ int64_t binomial(int64_t row, int64_t column);
  * @param[in]  denominator The denominator of the amplitude.
  * @param[out] scalar      The field [BORROWS].
  */
-void sine(unsigned axis, int64_t numerator, int64_t denominator, TorusScalar *scalar);
+void sine(unsigned axis, embed_i64 numerator, embed_i64 denominator, TorusScalar *scalar);
 
 /**
  * @brief (numerator / denominator) cos(2 pi k.x) for a mode k.
@@ -626,7 +624,7 @@ void sine(unsigned axis, int64_t numerator, int64_t denominator, TorusScalar *sc
  * @param[in]  denominator The denominator of the amplitude.
  * @param[out] scalar      The field [BORROWS].
  */
-void harmonic(const int32_t mode[TORUS_AXES], int64_t numerator, int64_t denominator, TorusScalar *scalar);
+void harmonic(const embed_i32 mode[TORUS_AXES], embed_i64 numerator, embed_i64 denominator, TorusScalar *scalar);
 
 /**
  * @brief (numerator / denominator) cos(2 pi x_axis).
@@ -636,7 +634,7 @@ void harmonic(const int32_t mode[TORUS_AXES], int64_t numerator, int64_t denomin
  * @param[in]  denominator The denominator of the amplitude.
  * @param[out] scalar      The field [BORROWS].
  */
-void cosine(unsigned axis, int64_t numerator, int64_t denominator, TorusScalar *scalar);
+void cosine(unsigned axis, embed_i64 numerator, embed_i64 denominator, TorusScalar *scalar);
 
 /**
  * @brief The Arnold-Beltrami-Childress field on the unit torus with amplitudes A, B and C, curl u = 2 pi u.
@@ -646,7 +644,7 @@ void cosine(unsigned axis, int64_t numerator, int64_t denominator, TorusScalar *
  * @param[in]  amplitude_c The amplitude C, a whole number.
  * @param[out] vector      The field [BORROWS].
  */
-void abc_field(int64_t amplitude_a, int64_t amplitude_b, int64_t amplitude_c, TorusVector *vector);
+void abc_field(embed_i64 amplitude_a, embed_i64 amplitude_b, embed_i64 amplitude_c, TorusVector *vector);
 
 /**
  * @brief The ABC field with the amplitude A a fraction, and B and C whole numbers.
@@ -657,7 +655,8 @@ void abc_field(int64_t amplitude_a, int64_t amplitude_b, int64_t amplitude_c, To
  * @param[in]  amplitude_c The amplitude C.
  * @param[out] vector      The field [BORROWS].
  */
-void abc_field_fraction(int64_t top_a, int64_t under_a, int64_t amplitude_b, int64_t amplitude_c, TorusVector *vector);
+void abc_field_fraction(embed_i64 top_a, embed_i64 under_a, embed_i64 amplitude_b, embed_i64 amplitude_c,
+                        TorusVector *vector);
 
 /**
  * @brief A divergence-free field that is not Beltrami, and whose nonlinear term is not a gradient.
@@ -673,7 +672,7 @@ void generic_field(TorusVector *vector);
  * @param[in]  under  The denominator of the amplitude.
  * @param[out] vector The field [BORROWS].
  */
-void generic_field_fraction(int64_t top, int64_t under, TorusVector *vector);
+void generic_field_fraction(embed_i64 top, embed_i64 under, TorusVector *vector);
 
 /**
  * @brief The scalar field that keeps only the modes with |k|_inf at most a radius.
@@ -682,7 +681,7 @@ void generic_field_fraction(int64_t top, int64_t under, TorusVector *vector);
  * @param[in]  radius The radius.
  * @param[out] result The field in the box [BORROWS].
  */
-void scalar_within_box(const TorusScalar *scalar, int64_t radius, TorusScalar *result);
+void scalar_within_box(const TorusScalar *scalar, embed_i64 radius, TorusScalar *result);
 
 /**
  * @brief The largest |k|_inf over the modes of a field: the box horizon that the field needs.
@@ -690,7 +689,7 @@ void scalar_within_box(const TorusScalar *scalar, int64_t radius, TorusScalar *r
  * @param[in] vector The field [BORROWS].
  * @return           The radius.
  */
-int64_t vec_mode_radius(const TorusVector *vector);
+embed_i64 vec_mode_radius(const TorusVector *vector);
 
 /**
  * @brief How many modes of a field lie outside |k|_inf <= radius.
@@ -699,7 +698,7 @@ int64_t vec_mode_radius(const TorusVector *vector);
  * @param[in] radius The radius.
  * @return           The count.
  */
-size_t vec_modes_outside(const TorusVector *vector, int64_t radius);
+size_t vec_modes_outside(const TorusVector *vector, embed_i64 radius);
 
 /**
  * @brief The field v(factor x) times factor: every mode index times the factor, and the amplitude too.
@@ -708,6 +707,6 @@ size_t vec_modes_outside(const TorusVector *vector, int64_t radius);
  * @param[in]  factor The integer factor.
  * @param[out] result The stretched field [BORROWS].
  */
-void vec_stretched(const TorusVector *vector, int32_t factor, TorusVector *result);
+void vec_stretched(const TorusVector *vector, embed_i32 factor, TorusVector *result);
 
 #endif

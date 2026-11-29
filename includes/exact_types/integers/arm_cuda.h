@@ -23,6 +23,7 @@
 #ifndef ORIOR_EXACT_GPU_H
 #define ORIOR_EXACT_GPU_H
 
+#include "embed_types.h"
 #include "exact_integer.h"
 
 #ifdef __cplusplus
@@ -60,8 +61,8 @@ extern "C"
      * @note Returns the same count the portable arm returns. Where it does not, one of the two has a
      *       defect and the difference is never a tradeoff.
      */
-    size_t orior_exact_agreement_cuda(const OriorExactInteger *positions, const uint64_t *values, size_t count,
-                                       const OriorExactInteger *lag);
+    size_t orior_exact_agreement_cuda(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
+                                      const OriorExactInteger *lag);
 
 #ifdef __cplusplus
 }

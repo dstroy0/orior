@@ -50,11 +50,14 @@ static int report_is(const char *text)
 {
     unsigned long long length = 0ULL;
     const char *const report = EMBED_CALL(cli_search_pane.report, CliSearchPaneCfg, .length_out = &length);
-    return cellul.eq(&(CatenaFinitaCfg){.src = report, .cap = CLI_POOL_BYTES, .other = text, .other_cap = CLI_POOL_BYTES});
+    return cellul.eq(
+        &(CatenaFinitaCfg){.src = report, .cap = CLI_POOL_BYTES, .other = text, .other_cap = CLI_POOL_BYTES});
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -101,18 +104,19 @@ int main(void)
     cli_check(EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 5u,
               "two files with three lines found are five rows");
     CliSearchRow row;
-    cli_check(row_is(0u, CLI_SEARCH_ROW_FILE, "a.txt", &row) && (row.count == 2u) && row.open &&
-                  (row.folder_length == 0ULL) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = row.path, .cap = CLI_POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
-              "the first file's row carries its name, count and path, its lines showing");
+    cli_check(
+        row_is(0u, CLI_SEARCH_ROW_FILE, "a.txt", &row) && (row.count == 2u) && row.open &&
+            (row.folder_length == 0ULL) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = row.path, .cap = CLI_POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
+        "the first file's row carries its name, count and path, its lines showing");
     cli_check(row_is(1u, CLI_SEARCH_ROW_HIT, "alpha beta", &row) && (row.line == 1ULL) && (row.col == 1ULL) &&
                   (row.match_at == 0ULL) && (row.match_length == 5ULL),
               "the first line found carries its line, column and the match's place and bytes");
     cli_check(row_is(2u, CLI_SEARCH_ROW_HIT, "gamma alpha", &row) && (row.line == 2ULL) && (row.match_at == 6ULL),
               "the second line found is under the same file");
     cli_check(row_is(3u, CLI_SEARCH_ROW_FILE, "b.txt", &row) && (row.folder_length == 3ULL) &&
-                  cellul.starts(&(CatenaFinitaCfg){
-                      .src = row.path, .cap = CLI_POOL_BYTES, .other = "sub", .other_cap = 4u}) &&
+                  cellul.starts(
+                      &(CatenaFinitaCfg){.src = row.path, .cap = CLI_POOL_BYTES, .other = "sub", .other_cap = 4u}) &&
                   (row.count == 1u),
               "the second file's row carries its folder");
     cli_check(row_is(4u, CLI_SEARCH_ROW_HIT, "Alpha", &row), "a line of another case is found while case is off");
@@ -124,7 +128,8 @@ int main(void)
                   !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD),
               "the case choice flipped is on, the others off");
     cli_check(EMBED_CALL(cli_search_pane.step, CliSearchPaneCfg, .root = s_root, .now_ms = 2000ULL) &&
-                  (EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 3u) && report_is("2 results in 1 file"),
+                  (EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 3u) &&
+                  report_is("2 results in 1 file"),
               "a choice flipped searches at once and the other case's line drops");
     EMBED_CALL(cli_search_pane.toggle, CliSearchPaneCfg, .at = 0u);
     cli_check((EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 1u) &&
@@ -162,16 +167,16 @@ int main(void)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame);
-    cli_check(rows_top == frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + GUI_PANE_BOX +
-                              GUI_SEARCH_REPORT,
+    cli_check(rows_top ==
+                  frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + GUI_PANE_BOX + GUI_SEARCH_REPORT,
               "the rows are under the pane's head, the field and the report, no set listed");
     const int field_y = frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + (GUI_PANE_BOX / 2);
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = frame.side.x + GUI_PANE_PAD_LEFT + 20, .y = field_y) == CLI_SEARCH_FIELD,
+                         .glyphs = &glyphs, .x = frame.side.x + GUI_PANE_PAD_LEFT + 20,
+                         .y = field_y) == CLI_SEARCH_FIELD,
               "a press in the field lands on it");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                          .glyphs = &glyphs, .x = frame.side.x + frame.side.width - GUI_PANE_PAD_LEFT - 8,
@@ -179,12 +184,12 @@ int main(void)
               "a press at the field's right end lands on the regular expression choice");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_FIELD, .root = s_root);
     cli_check(pane.keys, "the field pressed takes the keys");
-    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = " beta", .length = 5ULL,
-                         .root = s_root) &&
-                  (EMBED_CALL(cli_search_pane.query, CliSearchPaneCfg, .text_out = query) == 10ULL) &&
-                  cellul.eq(&(CatenaFinitaCfg){
-                      .src = query, .cap = sizeof(query), .other = "alpha beta", .other_cap = 11u}),
-              "text typed while the field has the keys reaches the query");
+    cli_check(
+        EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = " beta", .length = 5ULL,
+                   .root = s_root) &&
+            (EMBED_CALL(cli_search_pane.query, CliSearchPaneCfg, .text_out = query) == 10ULL) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = sizeof(query), .other = "alpha beta", .other_cap = 11u}),
+        "text typed while the field has the keys reaches the query");
     cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape", .root = s_root) &&
                   !pane.keys,
               "Escape lets the keys go");
@@ -198,11 +203,11 @@ int main(void)
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Search", .tree = "");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
-    cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = open.path, .cap = CLI_POOL_BYTES, .other = "a.txt", .other_cap = 6u}) &&
-                  open.placed && (open.place.line == 0ULL) &&
-                  (open.place.col == 0ULL),
-              "a line's row pressed opens the file at the match, counted from zero");
+    cli_check(
+        EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = open.path, .cap = CLI_POOL_BYTES, .other = "a.txt", .other_cap = 6u}) &&
+            open.placed && (open.place.line == 0ULL) && (open.place.col == 0ULL),
+        "a line's row pressed opens the file at the match, counted from zero");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .open_out = &open) &&
                   (EMBED_CALL(cli_search_pane.rows, CliSearchPaneCfg, .at = 0u) == 1u),
               "a file's row pressed closes its lines and opens no file");

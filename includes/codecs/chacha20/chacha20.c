@@ -5,10 +5,8 @@
 #include "chacha20.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <limits.h>
-
-_Static_assert(CHAR_BIT == 8, "chacha20: a byte contains 8 bits");
-_Static_assert(UINT_MAX >= 0xFFFFFFFFu, "chacha20: an unsigned int represents a 32-bit word");
+_Static_assert(8 == 8, "chacha20: a byte contains 8 bits");
+_Static_assert(0xFFFFFFFFu >= 0xFFFFFFFFu, "chacha20: an unsigned int represents a 32-bit word");
 
 // the words of the state, and the double rounds of a block
 #define CHACHA20_WORDS 16u

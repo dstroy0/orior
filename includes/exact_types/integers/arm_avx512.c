@@ -30,6 +30,7 @@
  */
 
 #include "arm.h"
+#include "embed_types.h"
 
 #if defined(ORIOR_EXACT_HAVE_AVX512) && ORIOR_EXACT_HAVE_AVX512
 
@@ -87,7 +88,7 @@ static int avx512_present(void)
  * @note Walks from the top limb down. A value scaled to 1024 decimal digits has hundreds of zero
  *       digits at its end. The low limbs are zero on both sides and hold no information.
  */
-static int avx512_magnitude_equal(const uint32_t *left, const uint32_t *right)
+static int avx512_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
 {
     size_t at = (size_t)ORIOR_EXACT_LIMBS;
     while (at >= (size_t)ORIOR_AVX512_LANES)
@@ -125,7 +126,7 @@ static int avx512_magnitude_equal(const uint32_t *left, const uint32_t *right)
  *       with the highest difference. The call then walks it back one limb at a time. That is sixteen
  *       scalar steps at max, once per comparison.
  */
-static int avx512_magnitude_compare(const uint32_t *left, const uint32_t *right)
+static int avx512_magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
     size_t at = (size_t)ORIOR_EXACT_LIMBS;
     while (at >= (size_t)ORIOR_AVX512_LANES)
@@ -204,7 +205,7 @@ static int arm_compare(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in] lag       The offset to test [BORROWS].
  * @return              How many positions agree with the place one lag above them.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const uint64_t *values, size_t count,
+static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                             const OriorExactInteger *lag)
 {
     // The shared search, with only the equality test swapped. A time of it then measures the instruction

@@ -1,19 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_emit.c: each file's diagnostics as its server last gave them, the checkers' findings, what a build tool
-// gives a file and what each Python class's family sets; and a file's diagnostics passed on whole: its server's, less
-// its reports of an attribute a class's family sets and of a name a build tool gives it, then each checker's, the
-// checkers by their ids in order
+// servers_emit.c: each file's diagnostics as its server last gave them, and the checkers' findings. Also what a build
+// tool gives a file, and what each Python class's family sets. Also a file's diagnostics passed on whole. First come
+// its server's, less its reports of an attribute that a class's family sets and of a name that a build tool gives it.
+// Then come each checker's, the checkers in the order of their ids
 #include "../builds/builds.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "embed_types.h"
 #include "servers_internal.h"
 
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// the max files whose diagnostics are stored, and the max bytes a report writes for each byte of it stored: an empty
-// report and its comma are 3 bytes, and it writes every member of a diagnostic
+// the max files whose diagnostics the code stores, and the max bytes that a report writes for each stored byte of it.
+// An empty report and its comma are 3 bytes, and it writes every member of a diagnostic
 #define CLI_SERVERS_PUBLISHED_MAX (1u << 16u)
 #define CLI_SERVERS_EMIT_WIDER 64ULL
 
@@ -22,7 +23,7 @@ CliKeyed g_cli_servers_checked = {"checkers' findings", {NULL}, 0u, CLI_SERVERS_
 CliKeyed g_cli_servers_input = {"names build tools give", {NULL}, 0u, 4096u};
 CliKeyed g_cli_servers_supplied = {"names supplied", {NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
 
-// the stores a file's report is read from, in the order its diagnostics are: its server's and its checkers'
+// the stores that the code reads a file's report from, in the order of its diagnostics: its server's and its checkers'
 #define SERVERS_EMIT_STORES 2u
 
 void cli_servers_uri_get(const CliServersPathUriCtx *args)
@@ -129,7 +130,7 @@ EMBED_INLINE const char *emit_message_get(const ServersEmitCtx *args)
                             .length_pointer = args->size_pointer);
 }
 
-// the bytes of a text stored as an entry read at a time, as its lines are looked through
+// the bytes of a text stored as an entry that the code reads at a time, as it looks through the text's lines
 #define SERVERS_EMIT_WINDOW 256u
 
 // the end of the line from `at` of the text stored as `entry`: where its break is, or the text's end
@@ -156,8 +157,8 @@ EMBED_INLINE unsigned long long emit_line_end(const ServersEmitCtx *args)
     return args->entry.text_size;
 }
 
-// whether the text stored as `entry`, names one to a line, contains the line `length` bytes of `required` and then
-// `also`, where it is given, read in its cell
+// whether the text stored as `entry`, names one to a line, contains a certain line. That line is `length` bytes of
+// `required`, then `also` where the caller gives it, read in its cell
 EMBED_INLINE int emit_has_line(const ServersEmitCtx *args)
 {
     unsigned long long at = 0ULL;
@@ -226,8 +227,8 @@ int cli_servers_attribute_get(const CliServersLengthCtx *args)
     return 1;
 }
 
-// whether a server's report that a class has no such attribute names an attribute the class's family sets; what the
-// file's family sets stored one to a line as `class attribute`
+// whether a server's report that a class has no such attribute names an attribute that the class's family sets. The
+// code keeps what the file's family sets one to a line, as `class attribute`
 EMBED_INLINE int emit_supplied(const ServersEmitCtx *args)
 {
     unsigned long long length = 0ULL;
@@ -254,8 +255,8 @@ EMBED_INLINE int emit_supplied(const ServersEmitCtx *args)
                       .also = s_attribute, .also_length = name_size + 1ULL);
 }
 
-// whether a server's report that a name is undefined names one of `names`, as pyright writes it: `"name" is not
-// defined`
+// whether a server's report that a name has no definition names one of `names`, as pyright writes it:
+// `"name" is not defined`
 EMBED_INLINE int emit_free(const ServersEmitCtx *args)
 {
     unsigned long long length = 0ULL;
@@ -279,9 +280,9 @@ static void emit_name_append(const CliEachNameSizeCfg *args)
     mmgr_line_ch(names, '\n');
 }
 
-// the names a build tool gives the file of `key` and `uri`, recorded as its text was checked or read from the disk for
-// a file the editor does not have open, one to a line: 1 with their entry into `entry_out`, or 0 for a file of no build
-// tool that gives names; under the checks' lock
+// the names that a build tool gives the file of `key` and `uri`, one to a line. The call gives 1 with their entry into
+// `entry_out`, or 0 for a file of no build tool that gives names. The code records them as it checks the text. For a
+// file that the editor does not have open, it records them as it reads the text from the disk
 EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
 {
     const char *key = args->key;
@@ -298,7 +299,7 @@ EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
         {
             const char one = uri[length - (sizeof(s_construct) - 1u) + at];
             // Explicit cast reads the byte as its code point
-            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
             construct = (lower == s_construct[at]);
             at += 1u;
         }
@@ -309,7 +310,7 @@ EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
         {
             const char one = uri[length - (sizeof(s_script) - 1u) + at];
             // Explicit cast reads the byte as its code point
-            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+            const char lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
             script = (lower == s_script[at]);
             at += 1u;
         }
@@ -445,8 +446,8 @@ void cli_servers_emit_file(const CliServersSinkKeyCtx *args)
     EMBED_CALL(cli_servers_path_err_msg_internal.tree_path, CliServersPathErrMsgCtx, .tree = args->sink->tree,
                .path = path, .out = &where);
     const unsigned long long displayed_length = mmgr_line_finish(&where);
-    // the file's stored texts, the server's and the checkers', and the nodes and bytes the tree they are read into
-    // takes, a node for each token and the bytes of each text, as a tree read whole takes
+    // the file's stored texts, the server's and the checkers', and the nodes and bytes of the tree that the code reads
+    // them into. That is a node for each token and the bytes of each text, as a tree read whole takes
     CliKeyed *const stores[SERVERS_EMIT_STORES] = {&g_cli_servers_published, &g_cli_servers_checked};
     char *stored[SERVERS_EMIT_STORES];
     unsigned long long sizes[SERVERS_EMIT_STORES];
@@ -488,7 +489,7 @@ void cli_servers_emit_file(const CliServersSinkKeyCtx *args)
         bytes += (tokens[store] != 0u) ? sizes[store] : 0ULL;
         tokens_max = (tokens[store] > tokens_max) ? tokens[store] : tokens_max;
     }
-    // the texts decoded once into one tree of the report's own, each read appending to it
+    // the texts decoded once into one tree of the report's own, each read added to its end
     CliJson json;
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -612,8 +613,8 @@ void cli_servers_report_release(const CliServersReportCfg *args)
     }
 }
 
-// a file recorded among those whose server reports an attribute, where it does, put on the line that is `context`: its
-// key then its URI, each ended by a 0
+// a file recorded among those whose server reports an attribute, where it does. The code puts its key, then its URI,
+// each ended by a 0, on the line that is `context`
 static void emit_reporting(const CliEachKeyedEntryCfg *args)
 {
     VerbaLinea *const reporting = args->context;

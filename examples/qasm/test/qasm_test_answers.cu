@@ -9,13 +9,8 @@
 unsigned int g_passed = 0u;
 unsigned int g_failed = 0u;
 
-void check(int passed, const char *format, ...)
+void check(int passed, const char *what)
 {
-    char what[1024];
-    va_list list;
-    va_start(list, format);
-    vsnprintf(what, sizeof(what), format, list);
-    va_end(list);
     if (passed != 0)
     {
         g_passed += 1u;
@@ -40,16 +35,11 @@ void check(int passed, const char *format, ...)
     }
 }
 
-void text_add(Text *text, const char *format, ...)
+void text_add(Text *text, const char *piece)
 {
-    va_list list;
-    va_start(list, format);
-    const int written = vsnprintf(text->text + text->length, TEXT_CAPACITY - text->length, format, list);
-    va_end(list);
-    if (written > 0)
-    {
-        text->length += (size_t)written;
-    }
+    VerbaLinea line = mmgr_line_over(text->text + text->length, TEXT_CAPACITY - text->length);
+    mmgr_line_put(&line, piece);
+    text->length += mmgr_line_finish(&line);
 }
 
 int read_text(const char *name, const char *text, QasmCircuit *circuit, char *reason, size_t capacity)
@@ -201,12 +191,32 @@ void known_answers(void)
     {
         const KnownAnswer *const known = &KNOWN[at];
         Text built = {text, 0u};
-        text_add(&built, "%sqreg q[%u];\ncreg c[%u];\n%s\nmeasure q -> c;\n", HEADER, known->qubits, known->qubits,
-                 known->body);
+        {
+            VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+            mmgr_line_put(&formed_line, HEADER);
+            mmgr_line_put(&formed_line, "qreg q[");
+            mmgr_line_decimal(&formed_line, known->qubits, 1u);
+            mmgr_line_put(&formed_line, "];\ncreg c[");
+            mmgr_line_decimal(&formed_line, known->qubits, 1u);
+            mmgr_line_put(&formed_line, "];\n");
+            mmgr_line_put(&formed_line, known->body);
+            mmgr_line_put(&formed_line, "\nmeasure q -> c;\n");
+            built.length += mmgr_line_finish(&formed_line);
+        }
         QasmCircuit circuit;
         if (!read_text("known.qasm", text, &circuit, reason, sizeof(reason)))
         {
-            check(0, "known answer '%s' reads (%s)", known->body, reason);
+            {
+                char formed[1024];
+                VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                mmgr_line_put(&formed_line, "known answer '");
+                mmgr_line_put(&formed_line, known->body);
+                mmgr_line_put(&formed_line, "' reads (");
+                mmgr_line_put(&formed_line, reason);
+                mmgr_line_put(&formed_line, ")");
+                (void)mmgr_line_finish(&formed_line);
+                check(0, formed);
+            }
             continue;
         }
         QasmOutcome device;
@@ -219,14 +229,27 @@ void known_answers(void)
         const int ran = run(&circuit, 0, &device, device_state) && run(&circuit, 1, &host, host_state);
         char bitstring[QASM_CLBITS_MAX + 1u];
         qasm_bitstring(&circuit, ran ? device.peak : 0ull, bitstring, sizeof(bitstring));
-        check(ran && (device.proved != 0u) &&
-                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                              .other = known->expected, .ci = EMBED_FALSE)) &&
-                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_state, .other = host_state,
-                              .bytes = (size_t)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
-                  (host.peak == device.peak) && (host.proved == device.proved),
-              "known answer %-78s -> %s (wanted %s, %s, device = host)", known->body, bitstring, known->expected,
-              (ran && device.proved) ? "proved" : "not proved");
+        {
+            char formed[1024];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "known answer ");
+            mmgr_line_put_columns(&formed_line, known->body, 78u);
+            mmgr_line_put(&formed_line, " -> ");
+            mmgr_line_put(&formed_line, bitstring);
+            mmgr_line_put(&formed_line, " (wanted ");
+            mmgr_line_put(&formed_line, known->expected);
+            mmgr_line_put(&formed_line, ", ");
+            mmgr_line_put(&formed_line, (ran && device.proved) ? "proved" : "not proved");
+            mmgr_line_put(&formed_line, ", device = host)");
+            (void)mmgr_line_finish(&formed_line);
+            check(ran && (device.proved != 0u) &&
+                      (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = known->expected, .ci = EMBED_FALSE)) &&
+                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_state, .other = host_state,
+                                  .bytes = (size_t)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
+                      (host.peak == device.peak) && (host.proved == device.proved),
+                  formed);
+        }
         platform_cell_released(device_state, platform_place_g_program_owner);
         platform_cell_released(host_state, platform_place_g_program_owner);
         qasm_release(&circuit);
@@ -272,13 +295,20 @@ void errors(void)
         {
             qasm_release(&circuit);
         }
-        check(!read &&
-                  (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                              .other = ERRORS[at].prefix, .ci = EMBED_FALSE)) &&
-                  (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                              .other = ERRORS[at].fragment, .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                              .ci = EMBED_FALSE) != NULL),
-              "errored: %s", read ? "(it was read)" : reason);
+        {
+            char formed[1024];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "errored: ");
+            mmgr_line_put(&formed_line, read ? "(it was read)" : reason);
+            (void)mmgr_line_finish(&formed_line);
+            check(!read &&
+                      (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = ERRORS[at].prefix, .ci = EMBED_FALSE)) &&
+                      (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = ERRORS[at].fragment, .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .ci = EMBED_FALSE) != NULL),
+                  formed);
+        }
     }
 }
 
@@ -302,8 +332,18 @@ void ties(void)
     for (size_t at = 0u; at < (sizeof(TIES) / sizeof(TIES[0])); at += 1u)
     {
         Text built = {text, 0u};
-        text_add(&built, "%sqreg q[%u];\ncreg c[%u];\n%s\nmeasure q -> c;\n", HEADER, TIES[at].qubits, TIES[at].qubits,
-                 TIES[at].body);
+        {
+            VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+            mmgr_line_put(&formed_line, HEADER);
+            mmgr_line_put(&formed_line, "qreg q[");
+            mmgr_line_decimal(&formed_line, TIES[at].qubits, 1u);
+            mmgr_line_put(&formed_line, "];\ncreg c[");
+            mmgr_line_decimal(&formed_line, TIES[at].qubits, 1u);
+            mmgr_line_put(&formed_line, "];\n");
+            mmgr_line_put(&formed_line, TIES[at].body);
+            mmgr_line_put(&formed_line, "\nmeasure q -> c;\n");
+            built.length += mmgr_line_finish(&formed_line);
+        }
         QasmCircuit circuit;
         QasmOutcome outcome;
         const int ran =
@@ -320,10 +360,20 @@ void ties(void)
                                       .other = TIES[at].other, .ci = EMBED_FALSE)) &&
                           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                       .other = TIES[at].one, .ci = EMBED_FALSE)));
-        check(ran && pair && (outcome.proved == 0u) &&
-                  within(outcome.peak_units, 1u, (2u * QASM_FRACTION_BITS) - 1u, outcome.slack_units) &&
-                  within(outcome.runner_up_units, 1u, (2u * QASM_FRACTION_BITS) - 1u, outcome.slack_units),
-              "tie %s / %s at 1/2 within the slack, not proved", peak, second);
+        {
+            char formed[1024];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "tie ");
+            mmgr_line_put(&formed_line, peak);
+            mmgr_line_put(&formed_line, " / ");
+            mmgr_line_put(&formed_line, second);
+            mmgr_line_put(&formed_line, " at 1/2 within the slack, not proved");
+            (void)mmgr_line_finish(&formed_line);
+            check(ran && pair && (outcome.proved == 0u) &&
+                      within(outcome.peak_units, 1u, (2u * QASM_FRACTION_BITS) - 1u, outcome.slack_units) &&
+                      within(outcome.runner_up_units, 1u, (2u * QASM_FRACTION_BITS) - 1u, outcome.slack_units),
+                  formed);
+        }
         if (ran)
         {
             qasm_release(&circuit);

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_field_number.c: numbers of the field and their bytes
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_field_internal.h"
 
@@ -169,7 +170,7 @@ int qasm_number_is_zero(const QasmNumber *value)
            qasm_rational_is_zero(&value->imaginary.rational) && qasm_rational_is_zero(&value->imaginary.sqrt2);
 }
 
-static void qasm_word_bytes(uint32_t word, unsigned char *bytes)
+static void qasm_word_bytes(embed_u32 word, unsigned char *bytes)
 {
     for (unsigned int byte = 0u; byte < 4u; byte += 1u)
     {
@@ -181,7 +182,7 @@ static void qasm_word_bytes(uint32_t word, unsigned char *bytes)
 static size_t qasm_integer_bytes(const OriorExactInteger *value, unsigned char *bytes)
 {
     // the limb count fits in 32 bits, as the assert at the top of this file requires
-    uint32_t used = (uint32_t)ORIOR_EXACT_LIMBS;
+    embed_u32 used = (embed_u32)ORIOR_EXACT_LIMBS;
     while ((used > 0u) && (value->limb[used - 1u] == 0u))
     {
         used -= 1u;
@@ -189,9 +190,9 @@ static size_t qasm_integer_bytes(const OriorExactInteger *value, unsigned char *
     if (bytes != NULL)
     {
         // the sign is -1, 0 or 1; its two's complement bits are what the seal takes
-        qasm_word_bytes((uint32_t)value->sign, &bytes[0]);
+        qasm_word_bytes((embed_u32)value->sign, &bytes[0]);
         qasm_word_bytes(used, &bytes[4]);
-        for (uint32_t limb = 0u; limb < used; limb += 1u)
+        for (embed_u32 limb = 0u; limb < used; limb += 1u)
         {
             // a 32-bit limb index widens to size_t exactly
             qasm_word_bytes(value->limb[limb], &bytes[8u + (4u * (size_t)limb)]);

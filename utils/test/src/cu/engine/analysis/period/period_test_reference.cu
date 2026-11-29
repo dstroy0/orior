@@ -257,7 +257,20 @@ int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, co
     PeriodMargin tops[ENGINE_ARRAY_RANK];
     for (unsigned int axis = 0u; ok && (axis < rank); axis += 1u)
     {
-        qsort(&drawn[axis * TEST_DRAWS], (size_t)drawn_counts[axis], sizeof(PeriodMargin), test_margin_before);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch =
+                platform_cell_taken((unsigned long long)((size_t)drawn_counts[axis]) * (sizeof(PeriodMargin)),
+                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = &drawn[axis * TEST_DRAWS], .bytes = sizeof(PeriodMargin),
+                             .scratch = sort_scratch, .count = (size_t)drawn_counts[axis], .order = test_margin_before);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
         ok = (drawn_counts[axis] == measurement->axis[axis].band_count) &&
              ((drawn_counts[axis] == 0ull) ||
               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &drawn[axis * TEST_DRAWS], .other = &band[axis * TEST_DRAWS],

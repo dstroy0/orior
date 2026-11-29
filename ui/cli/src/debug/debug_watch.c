@@ -6,6 +6,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
+#include "embed_types.h"
 
 typedef struct
 {
@@ -50,7 +51,7 @@ EMBED_INLINE int watch_number(const DebugWatchCtx *args)
         for (unsigned long long at = first; digits && (at < last); at += 1ULL)
         {
             // Explicit cast reads the byte as its code point
-            digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]});
+            digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]});
             value = (value * 10ULL) + (unsigned long long)(text[at] - '0');
         }
         if (digits && (value <= 0xffffffffULL))

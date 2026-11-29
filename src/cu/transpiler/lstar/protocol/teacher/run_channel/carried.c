@@ -3,17 +3,10 @@
 // carried.c: the round carried: one question or many passed critical, carried by the carrier and answered
 #include "run_channel_internal.h"
 
-#include <time.h>
-
 unsigned long long run_channel_now(void)
 {
-    struct timespec now;
-    if (timespec_get(&now, TIME_UTC) != TIME_UTC)
-    {
-        return 0ULL;
-    }
-    // a clock's seconds and nanoseconds are not negative
-    return ((unsigned long long)now.tv_sec * 1000000000ULL) + (unsigned long long)now.tv_nsec;
+    // the nanoseconds of the calendar, at the step of its microseconds
+    return platform_epoch_microseconds() * 1000ULL;
 }
 
 void run_channel_clocks(unsigned long long *airlock, unsigned long long *pop, unsigned long long *cross,

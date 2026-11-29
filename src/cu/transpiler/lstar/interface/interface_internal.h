@@ -9,8 +9,6 @@
 #include "../../../../../includes/platform/platform.h"
 #include "interface.h"
 
-#include <stdlib.h>
-
 #define INTERFACE_MILLION 1000000ULL
 #define INTERFACE_THOUSAND 1000ULL
 // how often the interface reads the pipe of its probe and checks whether the probe ended
@@ -20,9 +18,9 @@
 // the max that the pipe's reader waits once the probe and every process that it started ended
 #define INTERFACE_DRAIN_MILLISECONDS 5000ULL
 
-#define INTERFACE_CHECK(condition_, evacaddr_, error_, type_)                                                               \
-    engine_error_check((condition_), (type_), ENGINE_MODULE_INTERFACE, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
-                       (error_))
+#define INTERFACE_CHECK(condition_, evacaddr_, error_, type_)                                                          \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_INTERFACE, (unsigned int)__LINE__,                         \
+                       (const void *)(evacaddr_), (error_))
 
 // the probe's output stored in the answer piece by piece and ended whole, and the host's clock in microseconds
 void interface_output_appended(InterfaceAnswer *answer, unsigned long long *total, const char *piece,

@@ -6,6 +6,7 @@
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "../../../../../../includes/parsers/line_read.h"
@@ -267,7 +268,7 @@ static void tables_name_before(const char *text, const char *end, char *name)
     // Explicit cast reads the byte as its code point
     while (
         (at + length < end) && (length + 1u < TABLES_NAME) &&
-        (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (uint8_t)at[length]) || (at[length] == '_')))
+        (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)at[length]) || (at[length] == '_')))
     {
         name[length] = at[length];
         length += 1u;
@@ -504,7 +505,7 @@ int tables_set_read(TablesSet *set, const unsigned char *text, size_t size)
             continue;
         }
         // Explicit cast reads the byte as its code point
-        else if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_UPPER, .byte = (uint8_t)line[0]) &&
+        else if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_UPPER, .byte = (embed_u8)line[0]) &&
                  (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = "ABCDEFGHIJKLMNOPQRSTUVWXYZ_") == length))
         {
@@ -711,7 +712,7 @@ static int tables_condition_word(TablesCondition *condition, const char *word)
 static int tables_condition_name_char(char character)
 {
     // Explicit cast reads the byte as its code point
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (uint8_t)character) || (character == '_');
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)character) || (character == '_');
 }
 
 // a constant after the backquote, `` `Register@RZ ``, `` `SZ_U8_S8_U16_S16_32_64@"64" ``. It is the own constant of the
@@ -841,7 +842,7 @@ static long long tables_condition_primary(TablesCondition *condition)
         return value;
     }
     // Explicit cast reads the byte as its code point
-    if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)*condition->at))
+    if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*condition->at))
     {
         const char *end = NULL;
         // The text opens with a digit, and so the read has no sign. Explicit cast carries the unsigned word to the

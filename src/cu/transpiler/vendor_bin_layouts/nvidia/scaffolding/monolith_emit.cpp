@@ -27,6 +27,7 @@ extern "C"
 #include "../sass_machine.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 }
 
@@ -34,8 +35,6 @@ extern "C"
 #include "../../../../engine/rmc/word_web.h"
 #include "sass_target.h"
 #include "target.h"
-
-#include <stddef.h>
 
 // ENGINE_IMAGE_BASE reads the ELF header that the linker marks with __ehdr_start (engine_config_platform.h). The link
 // makes this program a PE, which has no such header. Nothing here asks for the image base, and the name only lets the
@@ -346,7 +345,7 @@ static unsigned int emit_operands(const char *text, EmitName *operands)
 static int emit_register(const char *operand)
 {
     // Explicit cast reads the byte as its code point
-    return (operand[0] == 'R') && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)operand[1]);
+    return (operand[0] == 'R') && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)operand[1]);
 }
 
 // the alphabet web's tree for `precept` written into `tree`: 1, or 0 where it has none
@@ -504,7 +503,7 @@ static void emit_bits_apart(unsigned long long nvidia_low, unsigned long long nv
         {
             const size_t before = numbers.at;
             // Explicit cast widens a bit number of 0 to 127 to the unsigned word of the writer
-            mmgr_line_decimal(&numbers, (uint64_t)bit, 1u);
+            mmgr_line_decimal(&numbers, (embed_u64)bit, 1u);
             while ((numbers.at - before) < 9u)
             {
                 mmgr_line_ch(&numbers, ' ');
@@ -654,7 +653,7 @@ static void emit_unread_read(const char *path, const SassMachine *machine)
         at = end + 1u;
         // Explicit cast reads the byte as its code point
         if ((length < 3u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = "| ", .bytes = 2u) != 0) ||
-            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)line[2]))
+            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)line[2]))
         {
             continue;
         }

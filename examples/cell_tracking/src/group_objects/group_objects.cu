@@ -1,15 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "group_objects.h"
 #include "../../../../includes/platform/platform.h"
+#include "group_objects.h"
 
 #include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
 #include "../../../../src/cu/engine/runtime/radix_keys/radix_keys.h"
 #include "track.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned long long s_cohere_joined = 0ull;
 

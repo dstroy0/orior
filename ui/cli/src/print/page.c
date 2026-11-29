@@ -8,6 +8,7 @@
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "print.h"
 
 // The listing, its layout and the characters a run is arranged from, sized to the longest run: the work state, a cell
@@ -318,7 +319,7 @@ EMBED_INLINE int cli_parse(const PageCtx *args)
     {
         const unsigned long long digit = (unsigned long long)(at[0] - '0');
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)at[0]})) ||
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)at[0]})) ||
             (total > ((args->max - digit) / 10ULL)))
         {
             return 0;

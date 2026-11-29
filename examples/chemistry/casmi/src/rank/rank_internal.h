@@ -12,7 +12,6 @@
 #include "../../../../../src/cu/engine/analysis/keymath/keymath.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 // the text columns the ranker reads
 #define RANK_TEXTS 7u

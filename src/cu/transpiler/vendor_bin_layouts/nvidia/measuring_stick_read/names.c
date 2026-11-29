@@ -3,6 +3,7 @@
 // names.c: the names. They are a refusal, the order of two texts and a sort, a file read and its lines, and the space.
 // Also a guard and a form's guard, the operation of a line, and a text put in its record. Last, the cells of a line,
 // and the table of names made.
+#include "embed_types.h"
 #include "stick_internal.h"
 
 StickName *s_name = NULL;
@@ -202,7 +203,7 @@ int stick_operation_of(StickPiece line, StickPiece *word)
     const size_t space = stick_spaced(&text[at], length - at);
     at += space;
     const char *const semicolon =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .byte = (uint8_t)';');
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .byte = (embed_u8)';');
     if ((space == 0u) || (semicolon == NULL))
     {
         return 0;

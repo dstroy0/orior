@@ -6,9 +6,6 @@
 
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_ledger.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #define TEST_EVENTS 64u
 #define TEST_SCENARIO_JOBS 12u
 #define TEST_NEVER 0xFFFFFFFFFFFFFFFFull

@@ -18,6 +18,7 @@
  *       C11 compiler builds this and gets the right answer, and the vectorized arms exist only to
  *       get the same answer sooner.
  */
+#include "embed_types.h"
 #include "exact_integer.h"
 
 #include "exact_cells.h"
@@ -26,10 +27,10 @@
 #define LIMB_BITS 32u
 
 /** @brief The base a limb counts in, stored as 64 bit, wide enough that two limbs multiply cleanly. */
-#define LIMB_BASE ((uint64_t)1u << LIMB_BITS)
+#define LIMB_BASE ((embed_u64)1u << LIMB_BITS)
 
 /** @brief All below the limb boundary, to take the low half of a 64 bit accumulator. */
-#define LIMB_MASK ((uint64_t)0xFFFFFFFFu)
+#define LIMB_MASK ((embed_u64)0xFFFFFFFFu)
 
 /** @brief Max decimal digits one limb takes in a single multiply, since 10^9 is below 2^32. */
 #define LIMB_DECIMAL_DIGITS 9u
@@ -41,8 +42,8 @@
 // Where the pool cannot meet a block, the call gives ORIOR_EXACT_WILL_NOT_FIT.
 #if (ORIOR_EXACT_LIMBS) <= (ORIOR_EXACT_STACK_LIMBS)
 #define EXACT_SCRATCH(name_, count_)                                                                                   \
-    uint32_t name_##_on_stack[count_];                                                                                 \
-    uint32_t *const name_ = name_##_on_stack
+    embed_u32 name_##_on_stack[count_];                                                                                \
+    embed_u32 *const name_ = name_##_on_stack
 #define EXACT_SCRATCH_VALID(name_) (1)
 #define EXACT_SCRATCH_RELEASE(name_) ((void)(name_))
 #define EXACT_VALUE(name_)                                                                                             \
@@ -50,7 +51,7 @@
     OriorExactInteger *const name_ = &name_##_on_stack
 #define EXACT_VALUE_RELEASE(name_) ((void)(name_))
 #else
-#define EXACT_SCRATCH(name_, count_) uint32_t *const name_ = exact_work_taken((size_t)(count_), 0)
+#define EXACT_SCRATCH(name_, count_) embed_u32 *const name_ = exact_work_taken((size_t)(count_), 0)
 #define EXACT_SCRATCH_VALID(name_) ((name_) != NULL)
 #define EXACT_SCRATCH_RELEASE(name_) exact_work_released(name_)
 #define EXACT_VALUE(name_)                                                                                             \
@@ -61,31 +62,32 @@
 
 void orior_exact_zero(OriorExactInteger *value);
 
-int magnitude_compare(const uint32_t *left, const uint32_t *right);
+int magnitude_compare(const embed_u32 *left, const embed_u32 *right);
 
-int magnitude_is_zero(const uint32_t *value);
+int magnitude_is_zero(const embed_u32 *value);
 
-size_t magnitude_used(const uint32_t *value);
+size_t magnitude_used(const embed_u32 *value);
 
 int orior_exact_equal(const OriorExactInteger *left, const OriorExactInteger *right);
 
-void settle_sign(OriorExactInteger *result, int32_t sign);
+void settle_sign(OriorExactInteger *result, embed_i32 sign);
 
 OriorExactStatus orior_exact_add(const OriorExactInteger *left, const OriorExactInteger *right,
                                  OriorExactInteger *result);
 
-uint32_t limbs_add(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t count);
+embed_u32 limbs_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count);
 
-uint32_t limbs_subtract(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t count);
+embed_u32 limbs_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count);
 
-uint32_t limbs_accumulate(uint32_t *value, size_t count, const uint32_t *added, size_t added_count);
+embed_u32 limbs_accumulate(embed_u32 *value, size_t count, const embed_u32 *added, size_t added_count);
 
-uint32_t limbs_deduct(uint32_t *value, size_t count, const uint32_t *taken, size_t taken_count);
+embed_u32 limbs_deduct(embed_u32 *value, size_t count, const embed_u32 *taken, size_t taken_count);
 
-void limbs_long_product(uint32_t *result, const uint32_t *left, size_t left_count, const uint32_t *right,
+void limbs_long_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
                         size_t right_count);
 
-int limbs_product(uint32_t *result, const uint32_t *left, size_t left_count, const uint32_t *right, size_t right_count);
+int limbs_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
+                  size_t right_count);
 
 // A ring element modulo 2^n + 1, n = 32 limbs, is limbs + 1 words that hold a value from 0 to 2^n. In this ring 2 is a
 // root of unity (2^(2n) = 1). Each twiddle of the transform is a shift, and the code rounds nothing.
@@ -93,23 +95,25 @@ int limbs_product(uint32_t *result, const uint32_t *left, size_t left_count, con
 
 unsigned int bits_ceiling_log(size_t value);
 
-void fermat_add(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t limbs);
+void fermat_add(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs);
 
-void fermat_subtract(uint32_t *result, const uint32_t *left, const uint32_t *right, size_t limbs);
+void fermat_subtract(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t limbs);
 
-void fermat_negate(uint32_t *value, size_t limbs);
+void fermat_negate(embed_u32 *value, size_t limbs);
 
-void fermat_shift(uint32_t *result, const uint32_t *value, size_t shift, size_t limbs, uint32_t *scratch);
+void fermat_shift(embed_u32 *result, const embed_u32 *value, size_t shift, size_t limbs, embed_u32 *scratch);
 
-int transform_product(uint32_t *wide, const uint32_t *left, size_t left_used, const uint32_t *right, size_t right_used);
+int transform_product(embed_u32 *wide, const embed_u32 *left, size_t left_used, const embed_u32 *right,
+                      size_t right_used);
 
-unsigned int limb_leading_zeros(uint32_t word);
+unsigned int limb_leading_zeros(embed_u32 word);
 
-size_t limbs_used(const uint32_t *value, size_t count);
+size_t limbs_used(const embed_u32 *value, size_t count);
 
-void magnitude_divide(const uint32_t *top, const uint32_t *bottom, uint32_t *quotient, uint32_t *rest, uint32_t *work);
+void magnitude_divide(const embed_u32 *top, const embed_u32 *bottom, embed_u32 *quotient, embed_u32 *rest,
+                      embed_u32 *work);
 
-void limbs_ladder_product(uint32_t *result, const uint32_t *left, size_t left_count, const uint32_t *right,
+void limbs_ladder_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
                           size_t right_count);
 
 /**
@@ -120,7 +124,7 @@ void limbs_ladder_product(uint32_t *result, const uint32_t *left, size_t left_co
  */
 typedef struct
 {
-    int32_t sign;            /**< -1 where the text opened with '-', 1 otherwise. */
+    embed_i32 sign;          /**< -1 where the text opened with '-', 1 otherwise. */
     size_t integer_from;     /**< First digit before the point. */
     size_t integer_to;       /**< One past the last digit before the point. */
     size_t fraction_from;    /**< First digit after the point. */

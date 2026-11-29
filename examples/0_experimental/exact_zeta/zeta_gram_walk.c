@@ -6,11 +6,11 @@
  */
 #include "zeta_gram_walk.h"
 #include "../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "zeta_theta.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 const char *const ZETA_GRAM_PUBLISHED[16] = {"17.8455995405", "23.1702827012", "27.6701822178", "31.7179799547",
                                              "35.4671842971", "38.9992099640", "42.3635503920", "45.5930289815",
@@ -38,12 +38,12 @@ static void *walk_memory(void *block)
  * @param[in] text The text [BORROWS].
  * @return         The hash.
  */
-static uint64_t walk_text_hash(const char *text)
+static embed_u64 walk_text_hash(const char *text)
 {
-    uint64_t hash = 1469598103934665603u;
+    embed_u64 hash = 1469598103934665603u;
     for (const char *at = text; *at != '\0'; at += 1)
     {
-        hash = (hash ^ (uint64_t)(unsigned char)*at) * 1099511628211u;
+        hash = (hash ^ (embed_u64)(unsigned char)*at) * 1099511628211u;
     }
     return hash;
 }
@@ -80,7 +80,13 @@ size_t gram_intern(GramSearch *search, const DecimalPair *t)
     static char digits[8192];
     z_text(&t->numerator, digits, sizeof(digits));
     char key[8256];
-    snprintf(key, sizeof(key), "%s/%d", digits, (int)t->places);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(key, sizeof(key));
+        mmgr_line_put(&buffer_line, digits);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_decimal_signed(&buffer_line, (int)t->places);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     size_t place = (size_t)(walk_text_hash(key) & (search->bucket_count - 1u));
     while (search->buckets[place] != 0u)
     {
@@ -115,9 +121,9 @@ size_t gram_intern(GramSearch *search, const DecimalPair *t)
 /** @brief A point still open in a sweep. */
 typedef struct
 {
-    size_t index;   /**< The point. */
-    int32_t places; /**< The places to ask at. */
-    int64_t n_sum;  /**< The cut N to ask at. */
+    size_t index;     /**< The point. */
+    embed_i32 places; /**< The places to ask at. */
+    embed_i64 n_sum;  /**< The cut N to ask at. */
 } GramOpen;
 
 /**
@@ -160,20 +166,20 @@ void gram_sweep(GramSearch *search, const size_t *points, size_t count)
             OriorExactInteger one;
             OriorExactInteger two;
             search->phase(&search->points[asked.index].t, asked.places, asked.n_sum, &one, &two);
-            const int64_t agree = orior_exact_equal(&one, &two);
+            const embed_i64 agree = orior_exact_equal(&one, &two);
             OriorExactInteger big_pi;
             zeta_pi(asked.places + ZETA_GUARD, &big_pi);
             OriorExactInteger scaled = one;
             zeta_require(orior_exact_scale_by_ten(&scaled, ZETA_GUARD), "scale");
             OriorExactInteger ratio;
             z_floor_div(&scaled, &big_pi, &ratio);
-            const int64_t i = z_small(&ratio);
+            const embed_i64 i = z_small(&ratio);
             OriorExactInteger bound;
             theta_pi_times(i, &big_pi, &bound);
-            const int64_t low = z_cmp(&one, &bound);
+            const embed_i64 low = z_cmp(&one, &bound);
             theta_pi_times(i + 1, &big_pi, &bound);
-            const int64_t high = z_cmp(&bound, &one);
-            const int64_t decided = agree * ((1 + low) / 2) * ((1 + high) / 2);
+            const embed_i64 high = z_cmp(&bound, &one);
+            const embed_i64 decided = agree * ((1 + low) / 2) * ((1 + high) / 2);
             if (decided)
             {
                 GramPoint *const point = &search->points[asked.index];
@@ -184,7 +190,7 @@ void gram_sweep(GramSearch *search, const size_t *points, size_t count)
                 continue;
             }
             open[next_count].index = asked.index;
-            open[next_count].places = asked.places * (int32_t)(1 + agree);
+            open[next_count].places = asked.places * (embed_i32)(1 + agree);
             open[next_count].n_sum = asked.n_sum * (2 - agree);
             next_count += 1u;
         }
@@ -240,12 +246,12 @@ size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **fo
         size_t next_cells = 0u;
         cells = (DecimalPair *)walk_memory(
             platform_cell_taken((4u * asked_count + 2u) * sizeof(DecimalPair), platform_place_g_program_owner, 0));
-        int64_t last = 0;
+        embed_i64 last = 0;
         for (size_t cell = 0u; cell < asked_count; cell += 1u)
         {
-            const int64_t start = search->points[indices[2u * cell]].index;
-            const int64_t end = search->points[indices[(2u * cell) + 1u]].index;
-            const int64_t points_inside = end - start;
+            const embed_i64 start = search->points[indices[2u * cell]].index;
+            const embed_i64 end = search->points[indices[(2u * cell) + 1u]].index;
+            const embed_i64 points_inside = end - start;
             last = points_inside;
             if (points_inside == 1)
             {

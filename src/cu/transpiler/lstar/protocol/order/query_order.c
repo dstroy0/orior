@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_order.c: the known order of queries put through the query protocol, timed exactly on a clock that is an address
 #include "query_order.h"
+#include "embed_types.h"
 
 // The reads of the clock word from now until it next turns over through `reads`, and the word it turns over to
 // through `edge`. 1, or 0 where the word did not turn inside `turns` reads, at least one read as QUERY_ADVANCES takes
@@ -25,8 +26,8 @@ static int query_order_to_edge(unsigned long long clock, unsigned long long turn
 static void query_order_exact(OriorExactInteger *value, unsigned long long given)
 {
     orior_exact_zero(value);
-    value->limb[0] = (uint32_t)(given & 0xffffffffULL);
-    value->limb[1] = (uint32_t)(given >> 32);
+    value->limb[0] = (embed_u32)(given & 0xffffffffULL);
+    value->limb[1] = (embed_u32)(given >> 32);
     value->sign = (given != 0ULL) ? 1 : 0;
 }
 

@@ -8,10 +8,6 @@
 
 #include "../../sass_assemble.h"
 
-#include <limits.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 // the max bytes that a cubin takes, the max instructions that a section holds, and the max operations tracked apart.
 // Then the max registers that an instruction reads, and the farthest that the scheduler looks for a reader past the
 // instruction that it reads from

@@ -15,16 +15,17 @@
 #ifndef ZETA_TENSION_H
 #define ZETA_TENSION_H
 
+#include "embed_types.h"
 #include "zeta_machine.h"
 
 /** @brief The zeros from the first F where the method certifies N to the last, each placed. */
 typedef struct
 {
-    double *zeros;    /**< The zeros in s = t / 2 pi, ascending [OWNS]. */
-    size_t count;     /**< How many. */
-    int64_t n_start;  /**< N at the first F. */
-    int64_t start_nu; /**< The cell of the first F. */
-    int64_t end_nu;   /**< The cell of the last F. */
+    double *zeros;      /**< The zeros in s = t / 2 pi, ascending [OWNS]. */
+    size_t count;       /**< How many. */
+    embed_i64 n_start;  /**< N at the first F. */
+    embed_i64 start_nu; /**< The cell of the first F. */
+    embed_i64 end_nu;   /**< The cell of the last F. */
 } TensionZeros;
 
 /**
@@ -42,7 +43,7 @@ double tension_theta_pi(double s);
  * @param[out] powers The prime powers [BORROWS]. Allocated.
  * @return            How many.
  */
-size_t tension_prime_powers(int64_t limit, int64_t (**powers)[2]);
+size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2]);
 
 /**
  * @brief The zeros from the first F where the method certifies N to the last, every one placed.
@@ -57,7 +58,7 @@ size_t tension_prime_powers(int64_t limit, int64_t (**powers)[2]);
  * @note The program stops with a message where N holds one value at fewer than two F. It also stops where the zeros
  *       placed do not number the difference of N.
  */
-void tension_certified_zeros(const char *binary, int64_t first, int64_t last, int64_t extra, const int64_t *given,
-                             TensionZeros *zeros);
+void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last, embed_i64 extra,
+                             const embed_i64 *given, TensionZeros *zeros);
 
 #endif

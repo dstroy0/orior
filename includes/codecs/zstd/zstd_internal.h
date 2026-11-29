@@ -6,8 +6,6 @@
 
 #include "zstd.h"
 
-#include <stdlib.h>
-
 #define ZSTD_FRAME_MAGIC 0xFD2FB528ULL
 #define ZSTD_SKIPPABLE_MAGIC 0x184D2A50ULL
 #define ZSTD_SKIPPABLE_MASK 0xFFFFFFF0ULL
@@ -46,7 +44,8 @@ static const long zstd_offset_predefined[ZSTD_OFFSET_PREDEFINED_SYMBOLS] = {1L, 
                                                                             1L, 1L, 1L, 1L, 1L,  1L,  1L,  1L,  1L, 1L,
                                                                             1L, 1L, 1L, 1L, -1L, -1L, -1L, -1L, -1L};
 
-// the baseline and the extra bits of each code of the literal lengths and of the match lengths (RFC 8878, 3.1.1.3.2.1.1)
+// the baseline and the extra bits of each code of the literal lengths and of the match lengths (RFC
+// 8878, 3.1.1.3.2.1.1)
 static const unsigned int zstd_literal_length_baselines[ZSTD_LITERAL_LENGTH_SYMBOLS] = {
     0u,  1u,  2u,  3u,  4u,  5u,  6u,  7u,  8u,   9u,   10u,  11u,   12u,   13u,   14u,   15u,    16u,    18u,
     20u, 22u, 24u, 28u, 32u, 40u, 48u, 64u, 128u, 256u, 512u, 1024u, 2048u, 4096u, 8192u, 16384u, 32768u, 65536u};

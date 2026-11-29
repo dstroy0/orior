@@ -5,6 +5,7 @@
 // orior's own folder. The call does not check a file larger than CLI_SCHEMA_LARGEST. One check or completion runs at a
 // time
 #include "../command_line/pool.h"
+#include "embed_types.h"
 #include "schema_internal.h"
 
 #include "../text/text.h"
@@ -96,7 +97,7 @@ int cli_schema_reads(const CliSchemaCfg *args)
     for (embed_word at = 0u; at < length; at += 1u)
     {
         // Explicit cast reads the byte as its code point
-        lower[at] = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)dot[1 + at]});
+        lower[at] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)dot[1 + at]});
     }
     return (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "json", .cap = CLI_POOL_BYTES})) ||
            (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "jsonc", .cap = CLI_POOL_BYTES}));

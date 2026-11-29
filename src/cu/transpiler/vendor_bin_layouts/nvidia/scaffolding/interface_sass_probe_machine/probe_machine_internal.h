@@ -11,8 +11,6 @@
 #include "../../sass_assemble.h"
 #include "../../sass_machine.h"
 
-#include <stdio.h>
-
 // the carriers that the sweep runs from, at max. Each is a form that the part ran, whose operands have a shape unlike
 // those before it. The reason is that an operation that reads an address decodes as nothing from a carrier whose
 // operand bits held two registers. More carriers reach more operations, and cost a batch of decodes each
@@ -25,6 +23,7 @@ extern char s_texts[SASS_ENCODINGS][SASS_TEXT];
 unsigned int sass_operand_changed(const SassInstructionParts *base, const char *text);
 unsigned int sass_operand_twin(const SassInstructionParts *base, const char *text, unsigned int operand);
 void sass_form_turned(const SassForm *form);
-int sass_form_unprinted(SassForm *form, const SassInstructionParts *base, const char *architecture, const char *folder, unsigned int number);
+int sass_form_unprinted(SassForm *form, const SassInstructionParts *base, const char *architecture, const char *folder,
+                        unsigned int number);
 
 #endif

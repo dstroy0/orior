@@ -12,7 +12,7 @@
 #include "../../engine/runtime/daemon/tessera_job.h"
 #include "codegen_device.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right);
 #if (defined(__CUDACC__))

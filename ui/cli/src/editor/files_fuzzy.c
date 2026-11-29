@@ -5,6 +5,7 @@
 // name starts. The palette's own matcher, fuzzy.js, scores the same
 #include "../../../../includes/regexp/regexp.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "files_internal.h"
 
 unsigned int cli_top_put(const CliFilesTopCtx *args)
@@ -74,7 +75,7 @@ EMBED_INLINE int cli_upper(const FilesFuzzyCtx *args)
     unsigned int character = args->character;
     // Explicit cast reads the byte as its code point
     return args->bytes ? (((character) < 0x80u) &&
-                          ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)(character)}))
+                          ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(character)}))
                        : EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_UPPER,
                                     .character = character);
 }

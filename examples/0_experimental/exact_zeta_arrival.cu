@@ -28,17 +28,16 @@
 // S. Then comes "host 1" where the records of the host for the first sweep equal those of the device over K lanes.
 // Else it is "host 0". The last line is "steps P out_limbs O compiled C".
 
+#include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
+#include "../../src/cu/engine/engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../includes/platform/platform_device.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define ARRIVAL_SCALE_BITS 62u
 #define ARRIVAL_WIDTH 64u
@@ -214,7 +213,8 @@ static int arrival_position(ArrivalProgram *program, const unsigned int state_bi
         return 0;
     }
     unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {state_limbs, ARRIVAL_CONSTANT_LIMBS, ARRIVAL_SHARED_LIMBS};
-    const KeyScheduleRecordRequest position = {&positioned->key, field_offset, 9u, in_limbs, 1, &positioned->layout, error};
+    const KeyScheduleRecordRequest position = {&positioned->key,    field_offset, 9u, in_limbs, 1,
+                                               &positioned->layout, error};
     if (key_schedule_record_layout(&position) == KEY_SCHEDULE_ERROR)
     {
         keymath_record_release(&positioned->key);
@@ -236,14 +236,20 @@ int program_main(int count, char **arguments)
     sim_open(&job, job_capacity);
     if (count != 3)
     {
-        fprintf(stderr, "  usage: exact_zeta_arrival <input> <output>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  usage: exact_zeta_arrival <input> <output>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    FILE *in = fopen(arguments[1], "rb");
+    PlatformFile *in = platform_file_open(arguments[1], "rb");
     long long header[6] = {0, 0, 0, 0, 0, 0};
-    int read = (in != NULL) && (fread(header, sizeof(long long), 6u, in) == 6u) && (header[0] > 0) &&
-               (header[2] > 0) && (header[3] > 0) && (header[4] > 0) && (header[4] <= header[0]) &&
-               (header[5] > 0) && (header[0] % header[5] == 0);
+    int read = (in != NULL) && (platform_file_read_items(header, sizeof(long long), 6u, in) == 6u) && (header[0] > 0) &&
+               (header[2] > 0) && (header[3] > 0) && (header[4] > 0) && (header[4] <= header[0]) && (header[5] > 0) &&
+               (header[0] % header[5] == 0);
     const unsigned long long lanes = read ? (unsigned long long)header[0] : 0ull;
     const unsigned long long first = read ? (unsigned long long)header[1] : 0ull;
     const unsigned int sweeps = read ? (unsigned int)header[2] : 0u;
@@ -254,14 +260,23 @@ int program_main(int count, char **arguments)
     const unsigned long long seed_count = read ? (lanes * 7ull) : 0ull;
     long long *const seeds = (long long *)platform_cell_taken(
         ((seed_count != 0ull) ? seed_count : 1ull) * sizeof(long long), platform_place_g_program_owner, 0);
-    read = read && (seeds != NULL) && (fread(seeds, sizeof(long long), (size_t)seed_count, in) == seed_count);
+    read = read && (seeds != NULL) &&
+           (platform_file_read_items(seeds, sizeof(long long), (size_t)seed_count, in) == seed_count);
     if (in != NULL)
     {
-        fclose(in);
+        platform_file_close(in);
     }
     if (!read)
     {
-        fprintf(stderr, "  exact_zeta_arrival: %s is not an input this program reads\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  exact_zeta_arrival: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " is not an input this program reads");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -305,8 +320,8 @@ int program_main(int count, char **arguments)
     }
     sim_check(&job, ok, "the state lands where the next sweep reads it");
 
-    const unsigned long long declared = (2ull * lanes * out_limbs + lanes * ARRIVAL_CONSTANT_LIMBS) * sizeof(unsigned int) +
-                                        (64ull << 20u);
+    const unsigned long long declared =
+        (2ull * lanes * out_limbs + lanes * ARRIVAL_CONSTANT_LIMBS) * sizeof(unsigned int) + (64ull << 20u);
     ok = ok && sim_job_submit(&job, "exact_zeta_arrival", count, arguments, declared);
     CycleRecord *record = NULL;
     ok = ok && (cycle_record_load(&positioned.layout, &record, &error) != CYCLE_ERROR);
@@ -355,11 +370,13 @@ int program_main(int count, char **arguments)
          (platform_device_crossed_into(device_constants, constants, constant_count * sizeof(unsigned int)));
     sim_check(&job, ok, "the seeds and the constants are stored on the device");
 
-    FILE *out = ok ? fopen(arguments[2], "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
     ok = ok && (out != NULL);
     if (ok)
     {
-        fprintf(out, "sum_limbs %u\n", ARRIVAL_SUM_LIMBS);
+        mmgr_line_put(platform_file_line(out), "sum_limbs ");
+        mmgr_line_decimal(platform_file_line(out), ARRIVAL_SUM_LIMBS, 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
     }
     int same = 0;
     for (unsigned int sweep = 0u; ok && (sweep < sweeps); sweep += 1u)
@@ -370,9 +387,8 @@ int program_main(int count, char **arguments)
         ok = platform_device_crossed_into(device_shared, shared, sizeof(shared));
         unsigned int *const from = device_state[sweep % 2u];
         unsigned int *const to = device_state[(sweep + 1u) % 2u];
-        const CycleRecordRunRequest run = {record, {from, device_constants, device_shared}, {lanes, lanes, 1ull},
-                                           NULL,   lanes,                                     to,
-                                           &error};
+        const CycleRecordRunRequest run = {
+            record, {from, device_constants, device_shared}, {lanes, lanes, 1ull}, NULL, lanes, to, &error};
         ok = ok && (cycle_record_run(&run) == (long)lanes);
         if (ok && (sweep == 0u))
         {
@@ -391,7 +407,9 @@ int program_main(int count, char **arguments)
         }
         for (unsigned int j = 0u; ok && (j < floors); j += 1u)
         {
-            fprintf(out, "%llu", n0 + j);
+            {
+                mmgr_line_decimal(platform_file_line(out), n0 + j, 1u);
+            }
             EMBED_CALL(memor.set, MemoriaCfg, .dst = parts, .bytes = (size_t)(2ull * sum_count * sizeof(unsigned int)),
                        .val = 0);
             for (unsigned int part = 0u; ok && (part < 2u); part += 1u)
@@ -409,20 +427,33 @@ int program_main(int count, char **arguments)
                 {
                     for (unsigned int limb = 0u; limb < ARRIVAL_SUM_LIMBS; limb += 1u)
                     {
-                        fprintf(out, " %x", parts[part * sum_count + run * ARRIVAL_SUM_LIMBS + limb]);
+                        mmgr_line_put(platform_file_line(out), " ");
+                        mmgr_line_hex(platform_file_line(out), parts[part * sum_count + run * ARRIVAL_SUM_LIMBS + limb],
+                                      1u);
                     }
                 }
             }
-            fprintf(out, "\n");
+            {
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
     }
     sim_check(&job, ok, "every sweep runs on the device and every boundary is summed across its lanes");
     sim_check(&job, same, "the host's records of the first sweep equal the device's word for word");
     if (out != NULL)
     {
-        fprintf(out, "host %d\nsteps %u out_limbs %u compiled %d\n", same, positioned.layout.steps, out_limbs,
-                (record != NULL) ? cycle_record_compiled(record) : 0);
-        fclose(out);
+        {
+            mmgr_line_put(platform_file_line(out), "host ");
+            mmgr_line_decimal_signed(platform_file_line(out), same);
+            mmgr_line_put(platform_file_line(out), "\nsteps ");
+            mmgr_line_decimal(platform_file_line(out), positioned.layout.steps, 1u);
+            mmgr_line_put(platform_file_line(out), " out_limbs ");
+            mmgr_line_decimal(platform_file_line(out), out_limbs, 1u);
+            mmgr_line_put(platform_file_line(out), " compiled ");
+            mmgr_line_decimal_signed(platform_file_line(out), (record != NULL) ? cycle_record_compiled(record) : 0);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
+        platform_file_close(out);
     }
     platform_device_given(device_state[0], platform_place_g_program_owner);
     platform_device_given(device_state[1], platform_place_g_program_owner);

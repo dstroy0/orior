@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// validate_internal.h: what the validation's sources share: the tool read from its plugin, the work state one
-// validation reads into under its lock, and the code, the prover's messages and the findings
+// validate_internal.h: what the validation's sources share. That is the tool read from its plugin, the work state that
+// one validation reads into, the code, the prover's messages and the findings
 #ifndef VALIDATE_INTERNAL_H
 #define VALIDATE_INTERNAL_H
 #include "../command_line/pool.h"
@@ -25,9 +25,10 @@ typedef struct CliValidateCtx CliValidateCtx;
 typedef struct CliValidateAtCtx CliValidateAtCtx;
 typedef struct CliValidateIdCtx CliValidateIdCtx;
 
-// the max nodes and bytes of a tool's plugin.json, barriers and flags a tool has, bytes of a file validated and of its
-// copy, words of its code, theorems and the bytes their names take, messages of a check and the bytes they take,
-// findings and the bytes they take, and nodes and bytes of one line of the prover's read
+// the max nodes and bytes of a tool's plugin.json, and the max barriers and flags that a tool has. Also the max bytes
+// of a file validated and of its copy, words of its code, theorems, and the bytes their names take. Also the max
+// messages of a check and the bytes they take, and findings and the bytes they take. Also the max nodes and bytes of
+// one line of the prover's read
 #define CLI_VALIDATE_NODES 65536u
 #define CLI_VALIDATE_JSON_TEXT (1u << 20u)
 #define CLI_VALIDATE_BARRIERS 64u
@@ -44,16 +45,16 @@ typedef struct CliValidateIdCtx CliValidateIdCtx;
 #define CLI_VALIDATE_LINE_NODES 4096u
 #define CLI_VALIDATE_LINE_TEXT (1u << 20u)
 
-// the max bytes the file's own settings changed and the checks run are written in
+// the max bytes that the code writes the file's own changed settings and the checks run in
 #define CLI_VALIDATE_OWN (1u << 16u)
 #define CLI_VALIDATE_CHECKS_TEXT (1u << 16u)
 
 // a place of the work state's texts that contains none
 #define CLI_VALIDATE_NONE (~0ULL)
 
-// A limit of the machine: its name and what it is, the arrays of the types and the words of the messages it stops a
-// check with and of the words, `not` in its plugin.json, those messages do not contain, the word that sets it, and
-// where it starts, how many times it grows a step and how far it goes
+// A limit of the machine: its name and what it is. Also the arrays of the types and the words of the messages that it
+// stops a check with. Also the words, `not` in its plugin.json, that those messages do not contain, and the word that
+// sets it. Also where it starts, how many times it grows a step, and how far it goes
 typedef struct
 {
     const char *name;
@@ -75,9 +76,9 @@ typedef struct
     const char *phrases;
 } CliFlag;
 
-// A tool as its plugin.json declares it: its id, name, languages and toolchain; its program, words, the names that mark
-// a project, the words inside one, and its patience in seconds; its barriers and flags; and whether it audits, with the
-// arrays and the line of its audit, `explains` an object
+// A tool as its plugin.json declares it: its id, name, languages and toolchain. Also its program, words, the names that
+// mark a project, the words inside one, and its patience in seconds. Also its barriers and flags, and whether it
+// audits, with the arrays and the line of its audit, `explains` an object
 typedef struct
 {
     const char *id;
@@ -112,8 +113,8 @@ typedef struct
     unsigned int characters;
 } CliCodeWord;
 
-// A message of the prover's, as `lean --json` writes one a line: its severity, lines from 0 and columns, and where its
-// text and its type are in the messages' texts
+// A message of the prover's, as `lean --json` writes one a line: its severity, and lines from 0 and columns. Also where
+// its text and its type are in the messages' texts
 typedef struct
 {
     unsigned int severity;
@@ -145,8 +146,8 @@ typedef struct
     unsigned long long used;
 } CliProverMessages;
 
-// One thing the check found: its place, severity and type, the barrier that stopped the check there, -1 for none, and
-// where its message and what lifting it came to be in the findings' texts, CLI_VALIDATE_NONE for none
+// One thing that the check found: its place, severity and type, and the barrier that stopped the check there, -1 for
+// none. Also where its message, and what its lift came to, are in the findings' texts, CLI_VALIDATE_NONE for none
 typedef struct
 {
     unsigned int line;
@@ -160,12 +161,14 @@ typedef struct
     unsigned long long lifted;
 } CliFinding;
 
-// The work state one validation reads into: the tool's plugin.json and the tool; the code and its words; the theorems'
-// names; the copy checked; the first check's messages and the last's; one line of the prover's read; the findings;
-// the toolchains, the PATH's folders, the toolchain found and the PATH a check runs with; a check's output; each
-// limit grown by its barrier's name, the first barrier of that name located for it, whether it stops the check at
-// its ceiling and whether it went through once lifted; the file's own settings changed and the checks run, reported;
-// and whether a check ran, whether the last ran out of time, and the lines of the file
+// The work state that one validation reads into: the tool's plugin.json and the tool, the code and its words, and the
+// theorems' names. Also the copy checked, the first check's messages and the last's, one line of the prover's read, and
+// the findings. Also the toolchains, the PATH's folders, the toolchain found, the PATH that a check runs with, and a
+// check's output.
+//
+// Then each limit grown by its barrier's name, and the first barrier of that name, which stands for it. Also whether it
+// stops the check at its ceiling, and whether it went through once lifted. Also the file's own changed settings and the
+// checks run, reported. Also whether a check ran, whether the last ran out of time, and the lines of the file
 typedef struct
 {
     CliJson json;
@@ -207,11 +210,11 @@ typedef struct
     unsigned long long lines;
 } CliValidateWorkState;
 
-// the work state, a cell taken with the validation's lock and given back with it; and the lock taken with the work
-// state: 1, or 0 with the lock given back where the cells cannot meet it; and the work state given back with the lock
-// (validate.c)
+// the work state, a cell that cli_validate_lock takes (validate.c)
 extern CliValidateWorkState *g_cli_validate;
+// the work state taken: 1, or 0 where the cells cannot meet it (validate.c)
 int cli_validate_lock(void);
+// the work state given back
 void cli_validate_release(void);
 
 // whether the JSON array `array` contains the string of `length` bytes `text`; and whether `length` bytes of `text`
@@ -221,56 +224,64 @@ int cli_validate_contains(const CliValidateTextLengthCtx *args);
 // the tool plugin `id` read into the work state's tool: 1, or 0 where no tool plugin is of that id
 int cli_validate_tool_read(const CliValidateIdCtx *args);
 
-// `size` bytes of text with their comments and strings blanked, every character preserved in its place as one, so that
-// each word found in it is a word of the code, into the work state's code: 1, or 0 where it is larger than the work
-// state fits; each word of the code with its line and column into the work state's words; the full name of each theorem
-// the code declares, with the namespaces open where it is declared, into the work state's theorems; and each use of a
-// flagged word, as a word or the last part of a dotted name, `@` before it or not, a finding (validate_code.c)
+// the `size` bytes of text with their comments and strings blanked, into the work state's code: 1, or 0 where it is
+// larger than the work state fits. The code keeps every character in its place as one. Thus each word found in it is a
+// word of the code (validate_code.c)
 int cli_validate_code_get(const CliValidateTextCtx *args);
+// each word of the code, with its line and column, into the work state's words (validate_code.c)
 void cli_validate_words_get(void);
+// the full name of each theorem that the code declares, with the namespaces open where it declares it, into the work
+// state's theorems (validate_code.c)
 void cli_validate_theorems_in(void);
+// each use of a flagged word as a finding. The use is as a word or the last part of a dotted name, with `@` before it
+// or not (validate_code.c)
 void cli_validate_flags_in(void);
 
-// the messages in a check's output, a line that is no message recorded as an error with no place, as a crash writes
-// one, into `messages`; the barrier a message shows stopped the check, by its type or its words, -1 for none; the
-// axioms a theorem rests on, from the message that answers the line requesting for them: 1 with the name's start and
-// size and the list's, 0 where the message answers none, `none` 1 where it rests on no axioms (validate_messages.c)
+// the messages in a check's output, into `messages`. The code records a line that is no message as an error with no
+// place, as a crash writes one (validate_messages.c)
 void cli_validate_messages_get(const CliValidateSizeCtx *args);
+// the barrier that a message shows stopped the check, by its type or its words, -1 for none (validate_messages.c)
 int cli_validate_barrier_get(const CliValidateMessagesCtx *args);
+// the axioms that a theorem rests on, from the message that answers the line that asks for them. The call gives 1 with
+// the name's start and size and the list's, or 0 where the message answers none. The field `none` is 1 where it rests
+// on no axioms (validate_messages.c)
 int cli_validate_axioms_get(const CliValidateTextCtx *args);
 
-// the copy of `size` bytes of text that is checked, into the work state's copy: each `set_option <name> <value>` of the
-// options `names`, `count` of them in the order of their names, set to its value of `values` where that is larger,
-// each change written into `changed`, "; " between them, and the lines that request each theorem's axioms after it: the
-// copy's size, or more than the work state fits where it does not fit (validate_messages.c)
+// the copy of `size` bytes of text that the code checks, into the work state's copy. The call gives the copy's size, or
+// more than the work state fits where it does not fit. The code sets each `set_option <name> <value>` of the options
+// `names` to its value of `values` where that is larger. The `count` options are in the order of their names. It writes
+// each change into `changed`, "; " between them. Then it puts the lines that request each theorem's axioms after it
+// (validate_messages.c)
 unsigned long long cli_validate_copy_get(const CliValidateTextSizeCtx *args);
 
 // the limits grown, by their barriers' names in order, into `keys`, sized for CLI_VALIDATE_BARRIERS: their count
 // (validate.c)
 unsigned int cli_validate_grown_keys(const CliValidateCtx *args);
 
-// the words that run the program on `file` into `words`, the limits' settings just before the file, where the prover
-// reads its own options, the first of them at `from` and `settings` of them, and the folder they run from into `dir`,
-// sized for CLI_PATH_MAX_LEN; and one check run, taking at max the tool's patience: its output, the error stream
-// after it where it prints anything, into the work state's output, the seconds it took into `seconds`, and whether it
-// ran out of time into the work state. Each 1, or 0 with why given (validate_run.c)
+// the words that run the program on `file` into `words`, with the limits' settings just before the file, where the
+// prover reads its own options. The first of them is at `from`, and there are `settings` of them. The folder they run
+// from goes into `dir`, sized for CLI_PATH_MAX_LEN: 1, or 0 with why given (validate_run.c)
 int cli_validate_command_for(const CliValidateProgramCtx *args);
+// one check run, in the tool's patience at max: 1, or 0 with why given (validate_run.c). Its output, with the error
+// stream after it where it prints anything, goes into the work state's output. The seconds it took go into `seconds`,
+// and whether it ran out of time into the work state
 int cli_validate_check(const CliValidateErrMsgCtx *args);
 
-// the last check's messages: each axiom answer recorded in `axioms`, which the caller sizes to the messages, each
-// barrier's error passed over, and the rest the mathematics, each a finding: the count of axiom answers; and each
-// axiom a theorem rests on past those trusted reported, as a finding where the proof does not depend on a gap the prover
-// put there, the theorem's name into `untrusted` (validate_axioms.c)
+// the last check's messages: the count of axiom answers (validate_axioms.c). The code records each axiom answer in
+// `axioms`, which the caller sizes to the messages. It passes over each barrier's error, and the rest is the
+// mathematics, each a finding
 unsigned int cli_validate_mathematics(const CliValidateAnswersCtx *args);
+// each axiom that a theorem rests on, past those trusted, reported (validate_axioms.c). It is a finding where the proof
+// does not depend on a gap that the prover put there. The theorem's name goes into `untrusted`
 void cli_validate_axioms_report(const CliValidateAnswersCtx *args);
 
 // the first barrier of the name barrier `at` has, which is for that name's limit (validate.c)
 unsigned int cli_validate_key_get(const CliValidateAtCtx *args);
 
-// a finding put with its message, `lifted` NULL for none; and what the checks run found, from the first check's
-// messages and the last's, the flags and the axioms, written as the report of the file `path` and its `project`, NULL
-// for none (validate_report.c)
+// a finding put with its message, `lifted` NULL for none (validate_report.c)
 void cli_validate_finding_append(const CliValidateLengthCtx *args);
+// what the checks run found, from the first check's messages and the last's, the flags and the axioms. The code writes
+// it as the report of the file `path` and its `project`, NULL for none (validate_report.c)
 void cli_validate_report(const CliValidateProjectCtx *args);
 
 struct CliValidateProgramCtx

@@ -5,19 +5,18 @@
 // wrote, a fault and the rule it names, a probe past its limit, and a program that never started. After every death the
 // interface retries from a fresh process. The first argument is interface_probe's path, the second a folder for the
 // probes' output
-#include "../../../../../../../src/cu/transpiler/lstar/interface/interface.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine_note.h"
+#include "../../../../../../../src/cu/transpiler/lstar/interface/interface.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
-// a POSIX signal's name, which a Windows build never reads (it has no SIGTRAP, and its SIGABRT is 22)
+// a POSIX signal's number, which a Windows build never reads (it has no trap, and its abort is 22)
 #if defined(_WIN32)
 #define INTERFACE_TEST_WINDOWS 1
 #define INTERFACE_TEST_SIGNAL(posix_) 0
 #else
-#include <signal.h>
 #define INTERFACE_TEST_WINDOWS 0
 #define INTERFACE_TEST_SIGNAL(posix_) (posix_)
 #endif
@@ -79,7 +78,14 @@ static int interface_test_probe(InterfaceTest *test, const char *name, char *con
                                 InterfaceAnswer *answer, char *output, unsigned long long capacity)
 {
     char path[1024];
-    snprintf(path, sizeof(path), "%s/%s.out", test->folder, name);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, test->folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, ".out");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const InterfaceProbe probe = {command, test->piped ? NULL : path, limit};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = sizeof(*answer), .val = 0);
     answer->output = output;
@@ -141,16 +147,30 @@ static void interface_test_fault(InterfaceTest *test, const char *question, unsi
         interface_test_probe(test, question, command, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
 #if INTERFACE_TEST_WINDOWS
     (void)posix_signal;
-    snprintf(what, sizeof(what), "%s faults with 0x%llx, the rule %s", question, windows_code,
-             interface_fault_name(fault));
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, question);
+        mmgr_line_put(&buffer_line, " faults with 0x");
+        mmgr_line_hex(&buffer_line, windows_code, 1u);
+        mmgr_line_put(&buffer_line, ", the rule ");
+        mmgr_line_put(&buffer_line, interface_fault_name(fault));
+        (void)mmgr_line_finish(&buffer_line);
+    }
     interface_test_check(test,
                          result && (answer.ending == INTERFACE_ENDING_FAULTED) && (answer.code == windows_code) &&
                              (answer.fault == fault),
                          what);
 #else
     (void)windows_code;
-    snprintf(what, sizeof(what), "%s is ended by signal %d, the rule %s", question, posix_signal,
-             interface_fault_name(fault));
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, question);
+        mmgr_line_put(&buffer_line, " is ended by signal ");
+        mmgr_line_decimal_signed(&buffer_line, posix_signal);
+        mmgr_line_put(&buffer_line, ", the rule ");
+        mmgr_line_put(&buffer_line, interface_fault_name(fault));
+        (void)mmgr_line_finish(&buffer_line);
+    }
     // a signal's number is positive
     interface_test_check(test,
                          result && (answer.ending == INTERFACE_ENDING_SIGNALED) &&
@@ -168,9 +188,16 @@ static void interface_test_answered(InterfaceTest *test, const char *question, c
     char what[256];
     const int result =
         interface_test_probe(test, question, command, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
-    snprintf(what, sizeof(what), "%s is answered, not faulted: the quotient %.*s", question,
-             (int)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = printed, .cap = PLATFORM_TEXT_TO_TERMINATOR) - 1u),
-             printed);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, question);
+        mmgr_line_put(&buffer_line, " is answered, not faulted: the quotient ");
+        mmgr_line_put_max(
+            &buffer_line, printed,
+            (size_t)((int)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = printed, .cap = PLATFORM_TEXT_TO_TERMINATOR) -
+                           1u)));
+        (void)mmgr_line_finish(&buffer_line);
+    }
     interface_test_check(test,
                          result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ull) &&
                              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -185,7 +212,13 @@ static void interface_test_fresh(InterfaceTest *test, const char *after)
     InterfaceAnswer answer;
     char what[256];
     const int result = interface_test_probe(test, "fresh", command, INTERFACE_TEST_LIMIT, &answer, NULL, 0ull);
-    snprintf(what, sizeof(what), "a fresh probe after %s exits 0", after);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, "a fresh probe after ");
+        mmgr_line_put(&buffer_line, after);
+        mmgr_line_put(&buffer_line, " exits 0");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     interface_test_check(test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ull), what);
 }
 
@@ -193,7 +226,13 @@ int program_main(int count, char **arguments)
 {
     if (count < 3)
     {
-        fprintf(stderr, "  interface_test: <interface_probe> <output folder>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  interface_test: <interface_probe> <output folder>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     InterfaceTest test = {arguments[1], arguments[2], 0u, 0u, 0};
@@ -245,25 +284,28 @@ int program_main(int count, char **arguments)
                          "a capacity of 8 retains 7 bytes and a zero, and counts the whole output");
 
 #if INTERFACE_TEST_DIVISION_FAULTS
-    interface_test_fault(&test, "divide_by_zero", 0xC0000094ull, INTERFACE_TEST_SIGNAL(SIGFPE),
+    interface_test_fault(&test, "divide_by_zero", 0xC0000094ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ARITHMETIC),
                          INTERFACE_FAULT_ARITHMETIC);
     interface_test_fresh(&test, "a division by zero");
-    interface_test_fault(&test, "divide_overflow", 0xC0000095ull, INTERFACE_TEST_SIGNAL(SIGFPE),
+    interface_test_fault(&test, "divide_overflow", 0xC0000095ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ARITHMETIC),
                          INTERFACE_FAULT_ARITHMETIC);
 #else
     interface_test_answered(&test, "divide_by_zero", INTERFACE_TEST_ZERO_QUOTIENT);
     interface_test_fresh(&test, "a division by zero");
     interface_test_answered(&test, "divide_overflow", "-2147483648\n");
 #endif
-    interface_test_fault(&test, "read_address", 0xC0000005ull, INTERFACE_TEST_SIGNAL(SIGSEGV), INTERFACE_FAULT_ADDRESS);
+    interface_test_fault(&test, "read_address", 0xC0000005ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ADDRESS),
+                         INTERFACE_FAULT_ADDRESS);
     interface_test_fresh(&test, "a read of an address out of range");
-    interface_test_fault(&test, "illegal_instruction", 0xC000001Dull, INTERFACE_TEST_SIGNAL(SIGILL),
-                         INTERFACE_FAULT_INSTRUCTION);
-    interface_test_fault(&test, "breakpoint", 0x80000003ull, INTERFACE_TEST_SIGNAL(SIGTRAP), INTERFACE_FAULT_TRAP);
+    interface_test_fault(&test, "illegal_instruction", 0xC000001Dull,
+                         INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_INSTRUCTION), INTERFACE_FAULT_INSTRUCTION);
+    interface_test_fault(&test, "breakpoint", 0x80000003ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_TRAP),
+                         INTERFACE_FAULT_TRAP);
     // Windows distinguishes a stack run past its end; POSIX delivers it as SIGSEGV, an address
-    interface_test_fault(&test, "stack", 0xC00000FDull, INTERFACE_TEST_SIGNAL(SIGSEGV),
+    interface_test_fault(&test, "stack", 0xC00000FDull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ADDRESS),
                          INTERFACE_TEST_WINDOWS ? INTERFACE_FAULT_STACK : INTERFACE_FAULT_ADDRESS);
-    interface_test_fault(&test, "abort", 0xC0000409ull, INTERFACE_TEST_SIGNAL(SIGABRT), INTERFACE_FAULT_ABORT);
+    interface_test_fault(&test, "abort", 0xC0000409ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ABORT),
+                         INTERFACE_FAULT_ABORT);
     interface_test_fresh(&test, "an abort");
 
     char *const hang[] = {(char *)test.probe, "hang", NULL};
@@ -309,7 +351,11 @@ int program_main(int count, char **arguments)
                          "through a pipe, a capacity of 8 retains 7 bytes and a zero, and counts the whole output");
 
     char flood_bytes[32];
-    snprintf(flood_bytes, sizeof(flood_bytes), "%llu", INTERFACE_TEST_FLOOD);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(flood_bytes, sizeof(flood_bytes));
+        mmgr_line_decimal(&buffer_line, INTERFACE_TEST_FLOOD, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     char *const flood[] = {(char *)test.probe, "flood", flood_bytes, NULL};
     result = interface_test_probe(&test, "flood_piped", flood, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
     interface_test_check(

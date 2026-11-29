@@ -28,6 +28,16 @@ int arith_finite(double value);
 // `value` with its sign bit clear
 double arith_abs(double value);
 
+// 1 where `value` has its sign bit, a negative zero and a negative NaN among them, else 0
+int arith_sign_bit(double value);
+
+// `magnitude` with the sign bit of `sign`, as copysign gives it
+double arith_copysign(double magnitude, double sign);
+
+// the positive infinity, and the quiet NaN of a clear sign bit
+double arith_infinity(void);
+double arith_nan(void);
+
 // `value` with its fraction bits cleared, toward zero: `value` itself where it is whole, infinite or not a number
 double arith_whole(double value);
 
@@ -80,6 +90,21 @@ double arith_atan2(double down, double across);
 // the arc cosine of `cosine`, in radians from 0 to pi, a value past 1 or -1 read as that bound
 double arith_acos(double cosine);
 
+// The logarithm of base two of `value`: the exponent field plus that of the mantissa. It is exact for a power of two,
+// and -ARITH_F64_MAX for a value at or below 0
+double arith_log2(double value);
+
+// `value` times 2 to the power `power`, by steps that each scale by a power of two exactly, as ldexp scales it
+double arith_ldexp(double value, int power);
+
+// The mantissa of `value` between 0.5 and 1, with its sign, and the power of two in `*power`, as frexp splits it. A
+// value of 0, an infinite value or not a number comes back as it is, with 0 in `*power`
+double arith_frexp(double value, int *power);
+
+// 1 where `value` is not a number, else 0, and 1 where it is infinite, else 0
+int arith_is_nan(double value);
+int arith_is_infinite(double value);
+
 // the float entries, each its double narrowed
 float arith_floor_f32(float value);
 float arith_ceil_f32(float value);
@@ -93,6 +118,9 @@ float arith_cos_f32(float angle);
 float arith_pow_f32(float base, float power);
 float arith_hypot_f32(float across, float down);
 float arith_acos_f32(float cosine);
+float arith_atan2_f32(float down, float across);
+float arith_exp_f32(float power);
+float arith_remainder_f32(float value, float by);
 long long arith_round_whole_f32(float value);
 
 EMBED_END_DECLS

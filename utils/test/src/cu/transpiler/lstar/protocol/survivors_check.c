@@ -8,12 +8,11 @@
 //   descent      the descent puts first a case the max candidates fail, and its price is what the price of that
 //                order counts
 //   no worse     the descent's price is no more than the price of the cases in the order the ladder lists them
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/counterexample/ladder.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/counterexample/ladder.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/gate/survivors.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

@@ -17,8 +17,6 @@
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/table_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

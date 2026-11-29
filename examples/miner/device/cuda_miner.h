@@ -16,12 +16,12 @@
 /** @brief Everything one launch needs, copied to the device by value. */
 struct CudaScanParameters
 {
-    uint32_t midstate[8];      /**< Chaining value after header bytes 0 through 63. */
-    uint32_t merkle_root_tail; /**< Header bytes 64 through 67, as a schedule word. */
-    uint32_t ntime;            /**< Header bytes 68 through 71, as a schedule word. */
-    uint32_t nbits;            /**< Header bytes 72 through 75, as a schedule word. */
-    uint32_t share_target[8];  /**< Share threshold, most significant word first. */
-    uint32_t anchor_is_sound;  /**< Nonzero where the target leaves the top word at zero. */
+    embed_u32 midstate[8];      /**< Chaining value after header bytes 0 through 63. */
+    embed_u32 merkle_root_tail; /**< Header bytes 64 through 67, as a schedule word. */
+    embed_u32 ntime;            /**< Header bytes 68 through 71, as a schedule word. */
+    embed_u32 nbits;            /**< Header bytes 72 through 75, as a schedule word. */
+    embed_u32 share_target[8];  /**< Share threshold, most significant word first. */
+    embed_u32 anchor_is_sound;  /**< Nonzero where the target leaves the top word at zero. */
 
     /** @brief The chaining value after the rounds no nonce can reach.
      *  @note cuda_miner_scan fills this, and the caller does not. The nonce is message word three,
@@ -29,13 +29,13 @@ struct CudaScanParameters
      *        words that no nonce touches, and produce the same state for every nonce. One
      *        computation per launch, and not one per thread, removes work that every thread
      *        would otherwise repeat. */
-    uint32_t shared_state[8];
+    embed_u32 shared_state[8];
 
     /** @brief Schedule words sixteen and seventeen, which no nonce reaches either.
      *  @note cuda_miner_scan fills this. W16 draws on W0, W1, W9 and W14; W17 on W1, W2, W10 and
      *        W15. Word eighteen is the first to draw on word three. Thus it is the first word that a
      *        thread must compute for itself. */
-    uint32_t shared_schedule[2];
+    embed_u32 shared_schedule[2];
 };
 
 struct CudaMinerContext;
@@ -46,7 +46,7 @@ struct CudaMinerContext;
  * @param[in] found_limit How many nonces that win one launch may report.
  * @return                A context, or NULL where the device refused. [OWNS]
  */
-CudaMinerContext *cuda_miner_create(uint32_t found_limit);
+CudaMinerContext *cuda_miner_create(embed_u32 found_limit);
 
 /**
  * @brief Releases a context.
@@ -80,9 +80,8 @@ unsigned long long cuda_miner_anchor_survivors(const CudaMinerContext *context);
  * @return                  Nonzero on success. Zero means the launch failed and nothing is valid.
  * @note The scan reports winners in no order. A caller that wants the lowest must take the minimum.
  */
-int cuda_miner_scan(CudaMinerContext *context, const CudaScanParameters *parameters,
-                    uint32_t nonce_base, uint32_t nonce_count, uint32_t *found_nonces,
-                    uint32_t *found_count);
+int cuda_miner_scan(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                    embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
 
 /**
  * @brief Scans a range of positions on the golden spiral: position k is nonce salt + k * 0x9E3779B9.
@@ -99,9 +98,9 @@ int cuda_miner_scan(CudaMinerContext *context, const CudaScanParameters *paramet
  *       sweep returns exactly the winners that cuda_miner_scan returns over the whole space. Only
  *       the order in which the sweep reaches the nonces differs.
  */
-int cuda_miner_scan_salted(CudaMinerContext *context, const CudaScanParameters *parameters,
-                           uint32_t salt, uint32_t position_base, uint32_t position_count,
-                           uint32_t *found_nonces, uint32_t *found_count);
+int cuda_miner_scan_salted(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 salt,
+                           embed_u32 position_base, embed_u32 position_count, embed_u32 *found_nonces,
+                           embed_u32 *found_count);
 
 /**
  * @brief Scans a nonce range with none of the savings: the raw search.
@@ -119,9 +118,8 @@ int cuda_miner_scan_salted(CudaMinerContext *context, const CudaScanParameters *
  *       anchor refuses early.
  * @note Leaves cuda_miner_anchor_survivors at zero, since nothing here is an anchor.
  */
-int cuda_miner_scan_raw(CudaMinerContext *context, const CudaScanParameters *parameters,
-                        uint32_t nonce_base, uint32_t nonce_count, uint32_t *found_nonces,
-                        uint32_t *found_count);
+int cuda_miner_scan_raw(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                        embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
 
 /** @brief What a device survey accumulates. No early exit, every nonce counted. */
 struct CudaSurvey
@@ -144,8 +142,8 @@ struct CudaSurvey
  *       bias bound measured here, and no floor sits beneath it. More samples tighten the bound
  *       indefinitely. Thus the device is worth its time on this survey.
  */
-int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *parameters,
-                      uint32_t nonce_base, uint32_t nonce_count, CudaSurvey *survey);
+int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                      embed_u32 nonce_count, CudaSurvey *survey);
 
 /**
  * @brief Salts the nonce and counts which output bits respond. The keyhole scan.
@@ -161,9 +159,8 @@ int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *param
  *       Under a flat field every counter sits at half the sample size, and any departure is a place
  *       the construction gives something away.
  */
-int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *parameters,
-                       uint32_t nonce_base, uint32_t nonce_count, uint32_t salt,
-                       unsigned long long *difference_one_count);
+int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                       embed_u32 nonce_count, embed_u32 salt, unsigned long long *difference_one_count);
 
 /**
  * @brief Describes the device, for a caller that wants to print it.

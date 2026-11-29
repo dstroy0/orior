@@ -5,6 +5,7 @@
 #include "../machine/net.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "git_internal.h"
 
 // the max bytes of what git reports of the work that the call asked of it, stored for the report
@@ -208,7 +209,7 @@ int cli_git_stash_act(const CliGitRootOutMessageCfg *args)
     while (named && (at < (length - 1ULL)))
     {
         // Explicit cast reads the byte as its code point
-        named = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->name_read[at]});
+        named = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->name_read[at]});
         at += 1ULL;
     }
     if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "push", .cap = CLI_POOL_BYTES})) && !named)

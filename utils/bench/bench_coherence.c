@@ -1,12 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
-#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "../../includes/platform/platform.h"
+#include "../../src/cu/engine/engine_note.h"
+#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "bench_corpora.h"
+#include "embed_types.h"
 
 #if !ORIOR_COUNT_READS
 #error "bench_coherence counts probes and must link the counted kernel"
@@ -70,22 +69,55 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     const size_t type_count = sizeof TYPES / sizeof TYPES[0];
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, 0);
-    uint8_t *const absent =
-        (uint8_t *)platform_cell_taken(NEEDLE_BYTES * NEEDLES_PER_ROW, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(CORPUS_BYTES, platform_place_g_program_owner, 0);
+    embed_u8 *const absent =
+        (embed_u8 *)platform_cell_taken(NEEDLE_BYTES * NEEDLES_PER_ROW, platform_place_g_program_owner, 0);
 
     if ((corpus == NULL) || (absent == NULL))
     {
-        (void)fprintf(stderr, "  could not take %llu bytes\n", (unsigned long long)CORPUS_BYTES);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not take ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)CORPUS_BYTES, 1u);
+            mmgr_line_put(&engine_note.line, " bytes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         platform_cell_released(corpus, platform_place_g_program_owner);
         platform_cell_released(absent, platform_place_g_program_owner);
         return 2;
     }
 
-    printf("  Coherence read before the search, at N=%llu with %llu byte needles.\n", (unsigned long long)CORPUS_BYTES,
-           (unsigned long long)NEEDLE_BYTES);
-    printf("\n  %-12s %-7s %-8s %-9s %-9s %-8s %s\n", "corpus", "h2", "period", "agrees", "at chance", "margin",
-           "spacing");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  Coherence read before the search, at N=");
+        mmgr_line_decimal(output_line, (unsigned long long)CORPUS_BYTES, 1u);
+        mmgr_line_put(output_line, " with ");
+        mmgr_line_decimal(output_line, (unsigned long long)NEEDLE_BYTES, 1u);
+        mmgr_line_put(output_line, " byte needles.");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_put_columns(output_line, "corpus", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "h2", 7u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "period", 8u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "agrees", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "at chance", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "margin", 8u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "spacing");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     double predicted_flat[3];
     double predicted_coherent[3];
@@ -110,20 +142,79 @@ int program_main(int argc, char **argv)
 
         if (found.period == 0u)
         {
-            (void)snprintf(period_text, sizeof period_text, "none");
+            VerbaLinea buffer_line = mmgr_line_over(period_text, sizeof period_text);
+            mmgr_line_put(&buffer_line, "none");
+            (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            (void)snprintf(period_text, sizeof period_text, "%llu", (unsigned long long)found.period);
+            VerbaLinea buffer_line = mmgr_line_over(period_text, sizeof period_text);
+            mmgr_line_decimal(&buffer_line, (unsigned long long)found.period, 1u);
+            (void)mmgr_line_finish(&buffer_line);
         }
 
-        printf("  %-12s %-7.3f %-8s %-9.4f %-9.4f %-8.4f %llu\n", bench_corpus_name(TYPES[which]), entropy, period_text,
-               found.agreement, found.at_chance, found.margin,
-               (unsigned long long)spacing_for(&found, NEEDLE_BYTES, ORIOR_ANCHORS));
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, bench_corpus_name(TYPES[which]), 12u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(entropy), 3u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 7u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_columns(output_line, period_text, 8u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(found.agreement), 4u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 9u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(found.at_chance), 4u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 9u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(found.margin), 4u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal(output_line, (unsigned long long)spacing_for(&found, NEEDLE_BYTES, ORIOR_ANCHORS), 1u);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
-    printf("\n  %-12s %-9s %-15s %-15s %-15s %s\n", "corpus", "anchors", "histogram reads", "coherence reads",
-           "measured", "which one was right");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_put_columns(output_line, "corpus", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "anchors", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "histogram reads", 15u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "coherence reads", 15u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "measured", 15u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "which one was right");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     int disagreed = 0;
 
@@ -139,23 +230,33 @@ int program_main(int argc, char **argv)
 
         for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
-            const uint8_t *const needle = absent + (draw * NEEDLE_BYTES);
+            const embed_u8 *const needle = absent + (draw * NEEDLE_BYTES);
 
             found_total += orior_inorder(corpus, CORPUS_BYTES, needle, NEEDLE_BYTES);
         }
 
-        const uint64_t survivors = orior_verifications;
+        const embed_u64 survivors = orior_verifications;
 
         for (size_t draw = 0u; draw < NEEDLES_PER_ROW; draw += 1u)
         {
-            const uint8_t *const needle = absent + (draw * NEEDLE_BYTES);
+            const embed_u8 *const needle = absent + (draw * NEEDLE_BYTES);
 
             reference += orior_naive(corpus, CORPUS_BYTES, needle, NEEDLE_BYTES);
         }
         if (found_total != reference)
         {
-            (void)fprintf(stderr, "  %s: %llu against %llu\n", bench_corpus_name(TYPES[which]),
-                          (unsigned long long)found_total, (unsigned long long)reference);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  ");
+                mmgr_line_put(&engine_note.line, bench_corpus_name(TYPES[which]));
+                mmgr_line_put(&engine_note.line, ": ");
+                mmgr_line_decimal(&engine_note.line, (unsigned long long)found_total, 1u);
+                mmgr_line_put(&engine_note.line, " against ");
+                mmgr_line_decimal(&engine_note.line, (unsigned long long)reference, 1u);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             disagreed = 1;
         }
 
@@ -164,19 +265,105 @@ int program_main(int argc, char **argv)
         const double off_flat = (predicted_flat[which] > 0.0) ? (measured / predicted_flat[which]) : 0.0;
         const double off_coherent = (predicted_coherent[which] > 0.0) ? (measured / predicted_coherent[which]) : 0.0;
 
-        printf("  %-12s %-9.0f %-15.9f %-15.9f %-15.9f %s\n", bench_corpus_name(TYPES[which]), independent[which],
-               predicted_flat[which], predicted_coherent[which], measured,
-               (periods[which].period != 0u) ? "coherence" : "they agree");
-        printf("  %-12s %-9s off the histogram by %.1f, off coherence by %.2f\n", "", "", off_flat, off_coherent);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, bench_corpus_name(TYPES[which]), 12u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(independent[which]), 0u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 9u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(predicted_flat[which]), 9u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 15u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(predicted_coherent[which]), 9u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 15u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(measured), 9u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 15u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put(output_line, (periods[which].period != 0u) ? "coherence" : "they agree");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, "", 12u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_columns(output_line, "", 9u);
+            mmgr_line_put(output_line, " off the histogram by ");
+            mmgr_line_fixed(output_line, (double)(off_flat), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ", off coherence by ");
+            mmgr_line_fixed(output_line, (double)(off_coherent), 2u, 0u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
-    printf("\n  Where a period is found the histogram overstates the filter by 2^((k-1) * H2),\n");
-    printf("  which is what the ratio in the second line comes to. Coherence is one pass over\n");
-    printf("  lags and is available before any search. The miss is computed and not met.\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "\n  Where a period is found the histogram overstates the filter by 2^((k-1) * H2),");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  which is what the ratio in the second line comes to. Coherence is one pass over");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  lags and is available before any search. The miss is computed and not met.");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    printf("\n  What setting the anchor count from the recovered size is worth\n");
-    printf("  %-12s %-9s %-15s %-15s %-9s %s\n", "corpus", "anchors", "probes/align 4", "probes/align k", "saved",
-           "survivors move");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  What setting the anchor count from the recovered size is worth");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "corpus", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "anchors", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "probes/align 4", 15u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "probes/align k", 15u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "saved", 9u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "survivors move");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     for (size_t which = 0u; which < type_count; which += 1u)
     {
@@ -205,14 +392,65 @@ int program_main(int argc, char **argv)
         const double probes_chosen = (double)orior_probes / alignments;
         const double survivors_chosen = (double)orior_verifications / alignments;
 
-        printf("  %-12s %-9llu %-15.6f %-15.6f %-9.1f%% %s\n", bench_corpus_name(TYPES[which]),
-               (unsigned long long)orior_anchors_for(&plan), probes_four, probes_chosen,
-               (probes_four > 0.0) ? (100.0 * (probes_four - probes_chosen) / probes_four) : 0.0,
-               (survivors_four == survivors_chosen) ? "not at all" : "they moved");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, bench_corpus_name(TYPES[which]), 12u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)orior_anchors_for(&plan)), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 9u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(probes_four), 6u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 15u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(probes_chosen), 6u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 15u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(
+                    &linea_piece_line,
+                    (double)((probes_four > 0.0) ? (100.0 * (probes_four - probes_chosen) / probes_four) : 0.0), 1u, 0u,
+                    EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 9u);
+            }
+            mmgr_line_ch(output_line, '%');
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put(output_line, (survivors_four == survivors_chosen) ? "not at all" : "they moved");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
-    printf("  Survivors have to stay put. The anchors dropped were refuting nothing. Dropping\n");
-    printf("  them may not let one alignment through that four anchors blocked.\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  Survivors have to stay put. The anchors dropped were refuting nothing. Dropping");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  them may not let one alignment through that four anchors blocked.");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     platform_cell_released(corpus, platform_place_g_program_owner);
     platform_cell_released(absent, platform_place_g_program_owner);

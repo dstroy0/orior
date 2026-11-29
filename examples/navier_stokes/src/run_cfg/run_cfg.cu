@@ -1,26 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // run_cfg.cu: reading a cfg (run_cfg.h)
+#include "../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "run_cfg.h"
 
 int run_cfg_open(const char *path, RunCfg *cfg, VerbaLinea *line)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     if (file == NULL)
     {
         mmgr_line_put(line, "  the cfg does not open\n");
         return 0;
     }
     // the bytes counted first, then the cell taken at their count, then filled
-    const long end = ((fseek(file, 0L, SEEK_END) == 0) ? ftell(file) : -1L);
-    const int rewound = (end >= 0L) && (fseek(file, 0L, SEEK_SET) == 0);
+    const long end = ((platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END) == 0) ? platform_file_tell(file) : -1L);
+    const int rewound = (end >= 0L) && (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0);
     // Explicit cast takes the length of a file that ftell measured, which is not negative here
     const size_t size = rewound ? (size_t)end : 0u;
     cfg->text = rewound ? (char *)platform_cell_taken(size + 1u, platform_place_g_program_owner, 0) : NULL;
-    const int read = (cfg->text != NULL) && (fread(cfg->text, 1u, size, file) == size);
-    fclose(file);
+    const int read = (cfg->text != NULL) && (platform_file_read_items(cfg->text, 1u, size, file) == size);
+    platform_file_close(file);
     if (!read)
     {
         mmgr_line_put(line, "  the cfg does not read whole\n");
@@ -87,7 +88,8 @@ static int run_cfg_decimal(const RunCfg *cfg, unsigned int at, SimRational *valu
     const size_t length = token->end - token->start;
     const void *const point = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .bytes = length, .val = '.');
     // the point lies inside the text. The places after it number fewer than the text's bytes
-    const unsigned int places = (point != NULL) ? (unsigned int)(length - 1u - (size_t)((const char *)point - text)) : 0u;
+    const unsigned int places =
+        (point != NULL) ? (unsigned int)(length - 1u - (size_t)((const char *)point - text)) : 0u;
     if ((orior_exact_from_decimal(text, length, places, &value->numerator) != ORIOR_EXACT_OK) ||
         (sim_exact_power(10ull, places, &value->denominator) == 0))
     {

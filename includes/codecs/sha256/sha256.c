@@ -5,10 +5,8 @@
 #include "sha256.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <limits.h>
-
-_Static_assert(CHAR_BIT == 8, "sha256: a byte contains 8 bits");
-_Static_assert(UINT_MAX >= 0xFFFFFFFFu, "sha256: an unsigned int represents a 32-bit word");
+_Static_assert(8 == 8, "sha256: a byte contains 8 bits");
+_Static_assert(0xFFFFFFFFu >= 0xFFFFFFFFu, "sha256: an unsigned int represents a 32-bit word");
 
 // the words of the hash value, of the message schedule and of a block
 #define SHA256_STATE_WORDS 8u

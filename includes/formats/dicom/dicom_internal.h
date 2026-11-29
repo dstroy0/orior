@@ -6,11 +6,8 @@
 
 #include "dicom.h"
 
-#include "../../exact_types/integers/exact_integer.h"
 #include "../../codecs/zip/zip.h"
-
-#include <limits.h>
-#include <stdlib.h>
+#include "../../exact_types/integers/exact_integer.h"
 
 #define DICOM_CHECK(condition_, evacaddr_, error_, type_)                                                              \
     engine_error_check((condition_), (type_), ENGINE_MODULE_DICOM, (unsigned int)__LINE__, (const void *)(evacaddr_),  \

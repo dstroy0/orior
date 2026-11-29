@@ -36,6 +36,7 @@
  *       arm runs.
  */
 
+#include "embed_types.h"
 #include "orior.h"
 
 #include <immintrin.h>
@@ -97,8 +98,8 @@ static int steer_avx2_present(void)
 #endif
 }
 
-size_t orior_steer_truthy_after_avx2(const uint8_t *corpus, size_t alignments, const uint8_t *alive, uint8_t wanted,
-                                      size_t offset)
+size_t orior_steer_truthy_after_avx2(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
+                                     size_t offset)
 {
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it

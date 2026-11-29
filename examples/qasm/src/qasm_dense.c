@@ -1,11 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "qasm.h"
-
-#include <stdint.h>
-#include <stdlib.h>
 
 #define QASM_CHECK(condition_, evacaddr_, error_, type_)                                                               \
     engine_error_check((condition_), (type_), ENGINE_MODULE_QASM, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
@@ -23,7 +20,7 @@ long qasm_dense_alloc(QasmDense *state, unsigned int qubits, EngineError *error)
     }
     const unsigned long long count = 1ull << qubits;
     // the count is at max 2^30. It fits in a size_t on every target the capacity test admits
-    const int fits = (count <= (SIZE_MAX / sizeof(QasmNumber)));
+    const int fits = (count <= ((~(size_t)0) / sizeof(QasmNumber)));
     QasmNumber *const amplitudes =
         fits ? (QasmNumber *)platform_cell_taken((size_t)count * sizeof(QasmNumber), platform_place_g_program_owner, 0)
              : NULL;

@@ -14,7 +14,7 @@
 #include "record_programs.h"
 #include "target.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the launch's words at address 0 of the memory image, before every array
 #define RECORD_IMAGE_LAUNCH_WORDS 64u

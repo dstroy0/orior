@@ -29,15 +29,10 @@
  *       of Odlyzko. The null: the integral of the rest left out of both routes. Then the two routes move apart as
  *       N doubles, and no point is ever decided.
  */
-#include "zeta_search.h"
 #include "../../../includes/platform/platform.h"
-
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
+#include "zeta_search.h"
 
 /**
  * @brief The text of a truth value, as Python prints it.
@@ -45,7 +40,7 @@
  * @param[in] value The value.
  * @return          "True" or "False".
  */
-static const char *truth(int64_t value)
+static const char *truth(embed_i64 value)
 {
     return value ? "True" : "False";
 }
@@ -57,18 +52,18 @@ static const char *truth(int64_t value)
  * @param[in] count  How many.
  * @param[in] out    The stream [BORROWS].
  */
-static void print_list(const OriorExactInteger *values, size_t count, FILE *out)
+static void print_list(const OriorExactInteger *values, size_t count, PlatformFile *out)
 {
-    fputs("[", out);
+    platform_file_text_put("[", out);
     for (size_t at = 0u; at < count; at += 1u)
     {
         if (at > 0u)
         {
-            fputs(", ", out);
+            platform_file_text_put(", ", out);
         }
         z_print(&values[at], out);
     }
-    fputs("]", out);
+    platform_file_text_put("]", out);
 }
 
 // The pool of the program. Its cells of exact integers grow with the count of the run, and they pass the 64 MB default
@@ -76,26 +71,24 @@ const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-    FILE *const out = stdout;
+    PlatformFile *const out = platform_file_output();
     DecimalPair height;
     pair_units((argument_count > 1) ? arguments[1] : "50", &height);
-    const int bits = (argument_count > 2) ? atoi(arguments[2]) : 16;
-    fputs("  zeros of zeta counted and placed by truthy and falsy verdicts, in exact integers\n", out);
-    fputs("  this counts the zeros it reaches and claims nothing about the Riemann hypothesis\n\n", out);
+    const int bits =
+        (argument_count > 2) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL) : 16;
+    platform_file_text_put("  zeros of zeta counted and placed by truthy and falsy verdicts, in exact integers\n", out);
+    platform_file_text_put("  this counts the zeros it reaches and claims nothing about the Riemann hypothesis\n\n",
+                           out);
 
-    const int32_t places = 30;
+    const embed_i32 places = 30;
     ZetaPoint two;
     pair_small(2, 0, &two.sigma);
     pair_small(0, 0, &two.t);
     OriorExactInteger value[2];
     OriorExactInteger gaps[64];
     size_t gap_count = 0u;
-    const int64_t n_sum = zeta_agreed_value(&two, places, value, gaps, &gap_count);
-    const int32_t digits = places + ZETA_GUARD;
+    const embed_i64 n_sum = zeta_agreed_value(&two, places, value, gaps, &gap_count);
+    const embed_i32 digits = places + ZETA_GUARD;
     OriorExactInteger pi_value;
     zeta_pi(digits, &pi_value);
     OriorExactInteger sixth;
@@ -106,18 +99,29 @@ int program_main(int argument_count, char **arguments)
     z_floor_div(&sixth, &under, &sixth);
     z_ten_to(ZETA_GUARD, &under);
     z_floor_div(&sixth, &under, &sixth);
-    const int64_t zeta_two = orior_exact_equal(&value[0], &sixth) && (value[1].sign == 0);
-    fprintf(out, "  zeta(2) at %d places, routes agreeing at N = %lld, equals pi^2/6 from Machin and Euler: %s\n\n",
-            (int)places, (long long)n_sum, truth(zeta_two));
-    fflush(out);
+    const embed_i64 zeta_two = orior_exact_equal(&value[0], &sixth) && (value[1].sign == 0);
+    {
+        mmgr_line_put(platform_file_line(out), "  zeta(2) at ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int)places);
+        mmgr_line_put(platform_file_line(out), " places, routes agreeing at N = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)n_sum);
+        mmgr_line_put(platform_file_line(out), ", equals pi^2/6 from Machin and Euler: ");
+        mmgr_line_put(platform_file_line(out), truth(zeta_two));
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
+    platform_file_flush(out);
 
     Steering steering;
     steering_begin(&steering);
     BoxList found;
     steering_walk(&steering, &height, &found);
-    fprintf(out, "  %llu zeros with 1 < t < ", (unsigned long long)found.count);
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)found.count, 1u);
+        mmgr_line_put(platform_file_line(out), " zeros with 1 < t < ");
+    }
     pair_print(&height, height.places, out);
-    fputs(", each alone in a box symmetric about Re(s) = 1/2\n", out);
+    platform_file_text_put(", each alone in a box symmetric about Re(s) = 1/2\n", out);
 
     DecimalPair *const lows =
         (DecimalPair *)platform_cell_taken((found.count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, 0);
@@ -131,52 +135,97 @@ int program_main(int argument_count, char **arguments)
     }
     steering_place(&steering, &found, bits, lows, highs, paths);
     char label[64];
-    snprintf(label, sizeof(label), "placed by %d bits", bits);
-    fprintf(out, "  %-36s %-14s %s\n", label, "published", "holds");
-    int64_t every = found.count >= 1u;
+    {
+        VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+        mmgr_line_put(&buffer_line, "placed by ");
+        mmgr_line_decimal_signed(&buffer_line, bits);
+        mmgr_line_put(&buffer_line, " bits");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_put_columns(platform_file_line(out), label, 36u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "published", 14u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put(platform_file_line(out), "holds");
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    embed_i64 every = found.count >= 1u;
     for (size_t at = 0u; at < found.count; at += 1u)
     {
-        fputs("  [", out);
+        platform_file_text_put("  [", out);
         pair_print(&lows[at], 8, out);
-        fputs(", ", out);
+        platform_file_text_put(", ", out);
         pair_print(&highs[at], 8, out);
         if (at < 40u)
         {
             const int held = pair_holds(&lows[at], &highs[at], ZETA_PUBLISHED_ZEROS[at]);
             every *= held;
-            fprintf(out, "]  %-14s %s   %s\n", ZETA_PUBLISHED_ZEROS[at], truth(held), paths[at]);
+            {
+                mmgr_line_put(platform_file_line(out), "]  ");
+                mmgr_line_put_columns(platform_file_line(out), ZETA_PUBLISHED_ZEROS[at], 14u);
+                mmgr_line_put(platform_file_line(out), " ");
+                mmgr_line_put(platform_file_line(out), truth(held));
+                mmgr_line_put(platform_file_line(out), "   ");
+                mmgr_line_put(platform_file_line(out), paths[at]);
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
         else
         {
-            fprintf(out, "]  %-14s %s   %s\n", "-", "-", paths[at]);
+            mmgr_line_put(platform_file_line(out), "]  ");
+            mmgr_line_put_columns(platform_file_line(out), "-", 14u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put(platform_file_line(out), "-");
+            mmgr_line_put(platform_file_line(out), "   ");
+            mmgr_line_put(platform_file_line(out), paths[at]);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
     }
-    fprintf(out, "  %llu values asked, the deepest point at %d places, the widest at N = %lld\n\n",
-            (unsigned long long)steering.asked, (int)steering.deepest, (long long)steering.widest);
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)steering.asked, 1u);
+        mmgr_line_put(platform_file_line(out), " values asked, the deepest point at ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int)steering.deepest);
+        mmgr_line_put(platform_file_line(out), " places, the widest at N = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)steering.widest);
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
 
     ZetaPoint point;
     pair_small(5, 1, &point.sigma);
     pair_small(20, 0, &point.t);
     size_t true_count = 0u;
-    const int64_t n_true = zeta_agreed_value(&point, 4, value, gaps, &true_count);
+    const embed_i64 n_true = zeta_agreed_value(&point, 4, value, gaps, &true_count);
     OriorExactInteger null_gaps[68];
     const size_t null_count = true_count + 4u;
     for (size_t j = 0u; j < null_count; j += 1u)
     {
         OriorExactInteger ignored[2];
-        zeta_gap(&point, 4, (int64_t)1 << j, 0, &null_gaps[j], ignored);
+        zeta_gap(&point, 4, (embed_i64)1 << j, 0, &null_gaps[j], ignored);
     }
-    fputs("  drawn null at s = 1/2 + 20i, 4 places: the gap between the two routes as N doubles from 1\n", out);
-    fputs("    with N^(1-s)/(s-1):    ", out);
+    platform_file_text_put(
+        "  drawn null at s = 1/2 + 20i, 4 places: the gap between the two routes as N doubles from 1\n", out);
+    platform_file_text_put("    with N^(1-s)/(s-1):    ", out);
     print_list(gaps, true_count, out);
-    fprintf(out, ", agreeing at N = %lld\n", (long long)n_true);
-    fputs("    without it:            ", out);
+    {
+        mmgr_line_put(platform_file_line(out), ", agreeing at N = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)n_true);
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_text_put("    without it:            ", out);
     print_list(null_gaps, null_count, out);
-    fputs("\n", out);
-    const int64_t apart =
+    platform_file_text_put("\n", out);
+    const embed_i64 apart =
         (z_cmp(&null_gaps[null_count - 1u], &null_gaps[null_count - 2u]) > 0) && (null_gaps[null_count - 2u].sign > 0);
-    fprintf(out, "  without the integral of the rest the routes move apart and nothing is decided: %s\n", truth(apart));
-    fflush(out);
+    {
+        mmgr_line_put(platform_file_line(out),
+                      "  without the integral of the rest the routes move apart and nothing is decided: ");
+        mmgr_line_put(platform_file_line(out), truth(apart));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_flush(out);
 
     size_t published_below = 0u;
     for (size_t at = 0u; at < 40u; at += 1u)
@@ -187,11 +236,15 @@ int program_main(int argument_count, char **arguments)
     }
     DecimalPair last_ordinate;
     pair_units(ZETA_PUBLISHED_ZEROS[39], &last_ordinate);
-    const int64_t covered = pair_below(&height, &last_ordinate);
-    const int64_t counted = (covered * (found.count == published_below)) + ((1 - covered) * (found.count >= 40u));
-    fputs("  the count against the published table below t = ", out);
+    const embed_i64 covered = pair_below(&height, &last_ordinate);
+    const embed_i64 counted = (covered * (found.count == published_below)) + ((1 - covered) * (found.count >= 40u));
+    platform_file_text_put("  the count against the published table below t = ", out);
     pair_print(&height, height.places, out);
-    fprintf(out, ": %s\n", truth(counted));
-    fflush(out);
+    {
+        mmgr_line_put(platform_file_line(out), ": ");
+        mmgr_line_put(platform_file_line(out), truth(counted));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_flush(out);
     return (int)(1 - (zeta_two * every * apart * counted));
 }

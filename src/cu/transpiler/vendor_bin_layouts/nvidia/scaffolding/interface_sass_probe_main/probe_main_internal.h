@@ -8,8 +8,6 @@
 
 #include "../interface_sass_probe.h"
 
-#include <stdlib.h>
-
 // the longest category and example that the reading of a bit gets
 #define SASS_CATEGORY 32u
 

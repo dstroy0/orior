@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "crc.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../src/cu/engine/engine_note.h"
+#include "crc.h"
 #include "divide.h"
+#include "embed_types.h"
 #include "faces.h"
 #include "output.h"
 #include "scan.h"
@@ -10,17 +12,6 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-
-#if defined(_WIN32)
-#define OUTPUT_SEEK _fseeki64
-#define OUTPUT_FTELL _ftelli64
-#else
-#define OUTPUT_SEEK fseeko
-#define OUTPUT_FTELL ftello
-#endif
 
 // .points opens with frames, depth, height, width, the residual's limbs and the contrast's bits, then the set's
 // readings and its cumulative count; a frame is its count, each point's voxel, then each point's levels
@@ -97,15 +88,16 @@ typedef struct
     unsigned long long value;
 } OutputLinksCrc;
 
-static int output_read(FILE *file, void *words, size_t bytes)
+static int output_read(PlatformFile *file, void *words, size_t bytes)
 {
-    return (bytes == 0u) || (fread(words, 1u, bytes, file) == bytes);
+    return (bytes == 0u) || (platform_file_read_items(words, 1u, bytes, file) == bytes);
 }
 
 // a skip past 2^63 - 1 bytes is no file this reads
-static int output_skip(FILE *file, unsigned long long bytes)
+static int output_skip(PlatformFile *file, unsigned long long bytes)
 {
-    return (bytes <= 0x7FFFFFFFFFFFFFFFull) && (OUTPUT_SEEK(file, (long long)bytes, SEEK_CUR) == 0);
+    return (bytes <= 0x7FFFFFFFFFFFFFFFull) &&
+           (platform_file_seek(file, (long long)bytes, PLATFORM_FILE_FROM_HERE) == 0);
 }
 
 // `count` points of `words` 32-bit words each, in bytes, or all ones when that passes 2^63 - 1
@@ -115,11 +107,11 @@ static unsigned long long output_frame_bytes(unsigned long long count, unsigned 
 }
 
 // the file's place is its end: every frame read whole, and nothing past the last
-static int output_at_end(FILE *file)
+static int output_at_end(PlatformFile *file)
 {
-    const long long place = OUTPUT_FTELL(file);
-    const int ended = (place >= 0ll) && (OUTPUT_SEEK(file, 0ll, SEEK_END) == 0);
-    return ended && (OUTPUT_FTELL(file) == place);
+    const long long place = platform_file_tell(file);
+    const int ended = (place >= 0ll) && (platform_file_seek(file, 0ll, PLATFORM_FILE_FROM_END) == 0);
+    return ended && (platform_file_tell(file) == place);
 }
 
 // the voxels of the view, or 2^32 when there are more: every 32-bit voxel lies below that
@@ -153,7 +145,7 @@ static int output_points_reserve(OutputGraph *graph, unsigned long long needed)
     const unsigned long long doubled = 2ull * (unsigned long long)graph->capacity;
     const unsigned long long wanted = ((doubled > needed) ? doubled : needed) + 1ull;
     // a capacity whose widest array passes what a size_t counts errors here
-    if (wanted > (SIZE_MAX / sizeof(unsigned long long)))
+    if (wanted > ((~(size_t)0) / sizeof(unsigned long long)))
     {
         return 0;
     }
@@ -207,8 +199,8 @@ static void output_graph_free(OutputGraph *graph)
 
 // frame `frame` of the .points, its points after the frames before it; the levels are passed over, and every voxel must
 // lie in the view
-static int output_frame_read(FILE *points, const unsigned int head[OUTPUT_POINTS_HEADER_WORDS], unsigned int frame,
-                             OutputGraph *graph)
+static int output_frame_read(PlatformFile *points, const unsigned int head[OUTPUT_POINTS_HEADER_WORDS],
+                             unsigned int frame, OutputGraph *graph)
 {
     const unsigned long long voxels = output_view_voxels(graph->view);
     const unsigned long long at = graph->points;
@@ -234,7 +226,7 @@ static int output_frame_read(FILE *points, const unsigned int head[OUTPUT_POINTS
 
 // frame pair (frame, frame + 1) of the .links: its record against the two frames' points, each source's flags, and each
 // chosen gate pair as a link, at max one out of each source and one into each target (O20)
-static int output_pair_read(const char *sample, FILE *links, unsigned int frame, OutputGraph *graph,
+static int output_pair_read(const char *sample, PlatformFile *links, unsigned int frame, OutputGraph *graph,
                             unsigned int *words)
 {
     const unsigned long long now = graph->first[frame];
@@ -244,15 +236,43 @@ static int output_pair_read(const char *sample, FILE *links, unsigned int frame,
     unsigned int record[SORT_PAIR_WORDS];
     if (output_read(links, record, sizeof(record)) == 0)
     {
-        fprintf(stderr, "  output: %s: frames %u and %u: the pair record did not read\n", sample, frame, frame + 1u);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": the pair record did not read");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if ((record[0] != sources) || (record[1] != targets))
     {
-        fprintf(stderr,
-                "  output: %s: frames %u and %u: the pair record reads %u sources and %u targets, the .points"
-                " %llu and %llu\n",
-                sample, frame, frame + 1u, record[0], record[1], sources, targets);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": the pair record reads ");
+            mmgr_line_decimal(&engine_note.line, record[0], 1u);
+            mmgr_line_put(&engine_note.line, " sources and ");
+            mmgr_line_decimal(&engine_note.line, record[1], 1u);
+            mmgr_line_put(&engine_note.line, " targets, the .points ");
+            mmgr_line_decimal(&engine_note.line, sources, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, targets, 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     for (unsigned int done = 0u; done < record[0];)
@@ -260,8 +280,19 @@ static int output_pair_read(const char *sample, FILE *links, unsigned int frame,
         const unsigned int batch = ((record[0] - done) < OUTPUT_CHUNK) ? (record[0] - done) : OUTPUT_CHUNK;
         if (output_read(links, words, (size_t)batch * SORT_SOURCE_WORDS * sizeof(unsigned int)) == 0)
         {
-            fprintf(stderr, "  output: %s: frames %u and %u: the source records did not read\n", sample, frame,
-                    frame + 1u);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  output: ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, ": frames ");
+                mmgr_line_decimal(&engine_note.line, frame, 1u);
+                mmgr_line_put(&engine_note.line, " and ");
+                mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+                mmgr_line_put(&engine_note.line, ": the source records did not read");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             return 0;
         }
         for (unsigned int at = 0u; at < batch; at += 1u)
@@ -277,8 +308,19 @@ static int output_pair_read(const char *sample, FILE *links, unsigned int frame,
         const unsigned int batch = ((record[2] - done) < OUTPUT_CHUNK) ? (record[2] - done) : OUTPUT_CHUNK;
         if (output_read(links, words, (size_t)batch * SORT_GATE_WORDS * sizeof(unsigned int)) == 0)
         {
-            fprintf(stderr, "  output: %s: frames %u and %u: the gate records did not read\n", sample, frame,
-                    frame + 1u);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  output: ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, ": frames ");
+                mmgr_line_decimal(&engine_note.line, frame, 1u);
+                mmgr_line_put(&engine_note.line, " and ");
+                mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+                mmgr_line_put(&engine_note.line, ": the gate records did not read");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             return 0;
         }
         for (unsigned int at = 0u; at < batch; at += 1u)
@@ -292,19 +334,57 @@ static int output_pair_read(const char *sample, FILE *links, unsigned int frame,
             const unsigned int target = pair[1];
             if ((source >= record[0]) || (target >= record[1]))
             {
-                fprintf(stderr, "  output: %s: frames %u and %u: a chosen link %u to %u lies past the frames' points\n",
-                        sample, frame, frame + 1u, source, target);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  output: ");
+                    mmgr_line_put(&engine_note.line, sample);
+                    mmgr_line_put(&engine_note.line, ": frames ");
+                    mmgr_line_decimal(&engine_note.line, frame, 1u);
+                    mmgr_line_put(&engine_note.line, " and ");
+                    mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+                    mmgr_line_put(&engine_note.line, ": a chosen link ");
+                    mmgr_line_decimal(&engine_note.line, source, 1u);
+                    mmgr_line_put(&engine_note.line, " to ");
+                    mmgr_line_decimal(&engine_note.line, target, 1u);
+                    mmgr_line_put(&engine_note.line, " lies past the frames' points");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 0;
             }
             if (graph->forward[now + source] != OUTPUT_NONE)
             {
-                fprintf(stderr, "  output: %s: point %u of frame %u has two chosen links out\n", sample, source, frame);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  output: ");
+                    mmgr_line_put(&engine_note.line, sample);
+                    mmgr_line_put(&engine_note.line, ": point ");
+                    mmgr_line_decimal(&engine_note.line, source, 1u);
+                    mmgr_line_put(&engine_note.line, " of frame ");
+                    mmgr_line_decimal(&engine_note.line, frame, 1u);
+                    mmgr_line_put(&engine_note.line, " has two chosen links out");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 0;
             }
             if (graph->backward[next + target] != OUTPUT_NONE)
             {
-                fprintf(stderr, "  output: %s: point %u of frame %u has two chosen links in\n", sample, target,
-                        frame + 1u);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  output: ");
+                    mmgr_line_put(&engine_note.line, sample);
+                    mmgr_line_put(&engine_note.line, ": point ");
+                    mmgr_line_decimal(&engine_note.line, target, 1u);
+                    mmgr_line_put(&engine_note.line, " of frame ");
+                    mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+                    mmgr_line_put(&engine_note.line, " has two chosen links in");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 0;
             }
             graph->forward[now + source] = target;
@@ -317,14 +397,29 @@ static int output_pair_read(const char *sample, FILE *links, unsigned int frame,
     }
     if (chosen != record[4])
     {
-        fprintf(stderr, "  output: %s: frames %u and %u: the pair record reads %u chosen links, its gate %u\n", sample,
-                frame, frame + 1u, record[4], chosen);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": the pair record reads ");
+            mmgr_line_decimal(&engine_note.line, record[4], 1u);
+            mmgr_line_put(&engine_note.line, " chosen links, its gate ");
+            mmgr_line_decimal(&engine_note.line, chosen, 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     return 1;
 }
 
-static int output_graph_read(const char *sample, FILE *points, FILE *links, OutputGraph *graph, unsigned int *words)
+static int output_graph_read(const char *sample, PlatformFile *points, PlatformFile *links, OutputGraph *graph,
+                             unsigned int *words)
 {
     unsigned int head[OUTPUT_POINTS_HEADER_WORDS];
     unsigned int links_head[SORT_HEADER_WORDS];
@@ -333,21 +428,59 @@ static int output_graph_read(const char *sample, FILE *points, FILE *links, Outp
              output_read(links, links_head, sizeof(links_head));
     if (ok == 0)
     {
-        fprintf(stderr, "  output: %s: its .points or .links head did not read\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .points or .links head did not read");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if ((head[0] != links_head[0]) || (head[1] != links_head[1]) || (head[2] != links_head[2]) ||
         (head[3] != links_head[3]))
     {
-        fprintf(stderr,
-                "  output: %s: its .points reads %u frames of %u x %u x %u, its .links %u frames of %u x %u x"
-                " %u\n",
-                sample, head[0], head[1], head[2], head[3], links_head[0], links_head[1], links_head[2], links_head[3]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .points reads ");
+            mmgr_line_decimal(&engine_note.line, head[0], 1u);
+            mmgr_line_put(&engine_note.line, " frames of ");
+            mmgr_line_decimal(&engine_note.line, head[1], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, head[2], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, head[3], 1u);
+            mmgr_line_put(&engine_note.line, ", its .links ");
+            mmgr_line_decimal(&engine_note.line, links_head[0], 1u);
+            mmgr_line_put(&engine_note.line, " frames of ");
+            mmgr_line_decimal(&engine_note.line, links_head[1], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, links_head[2], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, links_head[3], 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if (output_first_reserve(graph, head[0]) == 0)
     {
-        fprintf(stderr, "  output: %s: the memory for %u frames could not be reserved\n", sample, head[0]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": the memory for ");
+            mmgr_line_decimal(&engine_note.line, head[0], 1u);
+            mmgr_line_put(&engine_note.line, " frames could not be reserved");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     graph->frames = head[0];
@@ -357,22 +490,41 @@ static int output_graph_read(const char *sample, FILE *points, FILE *links, Outp
     ok = (head[0] == 0u) || output_frame_read(points, head, 0u, graph);
     if (ok == 0)
     {
-        fprintf(stderr, "  output: %s: frame 0 did not read, or a voxel lies outside the view\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": frame 0 did not read, or a voxel lies outside the view");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     for (unsigned int frame = 0u; ok && ((frame + 1u) < head[0]); frame += 1u)
     {
         const int read_complete = output_frame_read(points, head, frame + 1u, graph);
         if (read_complete == 0)
         {
-            fprintf(stderr, "  output: %s: frame %u did not read, or a voxel lies outside the view\n", sample,
-                    frame + 1u);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frame ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, " did not read, or a voxel lies outside the view");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
         ok = read_complete && output_pair_read(sample, links, frame, graph, words);
     }
     const int ended = ok && output_at_end(points) && output_at_end(links);
     if (ok && (ended == 0))
     {
-        fprintf(stderr, "  output: %s: its .points or .links does not end at its last frame\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .points or .links does not end at its last frame");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     return ended;
 }
@@ -381,23 +533,23 @@ static int output_graph_read(const char *sample, FILE *points, FILE *links, Outp
 // gate records
 static int output_file_crc(const char *path, unsigned int *words, unsigned long long *crc)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     unsigned char *const bytes = (unsigned char *)words;
     const size_t capacity = (size_t)OUTPUT_CHUNK * SORT_GATE_WORDS * sizeof(unsigned int);
     unsigned long long running = ~0ull;
     size_t read = 0u;
     do
     {
-        read = (file != NULL) ? fread(bytes, 1u, capacity, file) : 0u;
+        read = (file != NULL) ? platform_file_read_items(bytes, 1u, capacity, file) : 0u;
         for (size_t at = 0u; at < read; at += 1u)
         {
             running = crc_step(CRC_TABLE, running, bytes[at]);
         }
     } while (read == capacity);
-    const int complete = (file != NULL) && (ferror(file) == 0) && (feof(file) != 0);
+    const int complete = (file != NULL) && (platform_file_failed(file) == 0) && (platform_file_ended(file) != 0);
     if (file != NULL)
     {
-        fclose(file);
+        platform_file_close(file);
     }
     *crc = ~running;
     return complete;
@@ -482,7 +634,8 @@ static int output_faces_read(const char *sample, const char *set, const char *li
                              unsigned int *words, OutputLinksCrc *crc, OutputResults *results)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, ".faces") ? fopen(path, "rb") : NULL;
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, ".faces") ? platform_file_open(path, "rb") : NULL;
     if (file == NULL)
     {
         return 1;
@@ -492,29 +645,97 @@ static int output_faces_read(const char *sample, const char *set, const char *li
     int ok = output_read(file, head, sizeof(head));
     if (ok == 0)
     {
-        fprintf(stderr, "  output: %s: its .faces head did not read\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .faces head did not read");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if ((head[0] != graph->frames) || (head[1] != graph->view[0]) || (head[2] != graph->view[1]) ||
              (head[3] != graph->view[2]))
     {
-        fprintf(stderr,
-                "  output: %s: its .faces reads %u frames of %u x %u x %u, its .points %u frames of %u x %u x"
-                " %u\n",
-                sample, head[0], head[1], head[2], head[3], graph->frames, graph->view[0], graph->view[1],
-                graph->view[2]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .faces reads ");
+            mmgr_line_decimal(&engine_note.line, head[0], 1u);
+            mmgr_line_put(&engine_note.line, " frames of ");
+            mmgr_line_decimal(&engine_note.line, head[1], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, head[2], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, head[3], 1u);
+            mmgr_line_put(&engine_note.line, ", its .points ");
+            mmgr_line_decimal(&engine_note.line, graph->frames, 1u);
+            mmgr_line_put(&engine_note.line, " frames of ");
+            mmgr_line_decimal(&engine_note.line, graph->view[0], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, graph->view[1], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, graph->view[2], 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
     else if (output_links_crc(links_path, words, crc) == 0)
     {
-        fprintf(stderr, "  output: %s: its .links did not read whole for its CRC-64\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .links did not read whole for its CRC-64");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
     else if (((unsigned long long)head[4] | ((unsigned long long)head[5] << 32u)) != crc->value)
     {
-        fprintf(stderr,
-                "  output: %s: its .faces was made from a .links of CRC-64 %016llX, and its .links reads"
-                " %016llX\n",
-                sample, (unsigned long long)head[4] | ((unsigned long long)head[5] << 32u), crc->value);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .faces was made from a .links of CRC-64 ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_hex(&linea_piece_line,
+                              (embed_u64)((unsigned long long)head[4] | ((unsigned long long)head[5] << 32u)), 16u);
+                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
+                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                {
+                    if (linea_piece[linea_at] >= 'a')
+                    {
+                        linea_piece[linea_at] = (char)(linea_piece[linea_at] - ('a' - 'A'));
+                    }
+                }
+                (void)mmgr_line_put_n(&engine_note.line, linea_piece, linea_length);
+            }
+            mmgr_line_put(&engine_note.line, ", and its .links reads ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_hex(&linea_piece_line, (embed_u64)(crc->value), 16u);
+                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
+                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                {
+                    if (linea_piece[linea_at] >= 'a')
+                    {
+                        linea_piece[linea_at] = (char)(linea_piece[linea_at] - ('a' - 'A'));
+                    }
+                }
+                (void)mmgr_line_put_n(&engine_note.line, linea_piece, linea_length);
+            }
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
     const unsigned int batch_max = (OUTPUT_CHUNK * SORT_GATE_WORDS) / FACES_POINT_WORDS;
@@ -526,10 +747,17 @@ static int output_faces_read(const char *sample, const char *set, const char *li
         ok = output_read(file, &count, sizeof(count)) && (count == points);
         if (ok == 0)
         {
-            fprintf(stderr,
-                    "  output: %s: frame %u: the .faces' count did not read, or is not the frame's %llu"
-                    " points\n",
-                    sample, frame, points);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frame ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, ": the .faces' count did not read, or is not the frame's ");
+            mmgr_line_decimal(&engine_note.line, points, 1u);
+            mmgr_line_put(&engine_note.line, " points");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
         for (unsigned int done = 0u; ok && (done < count);)
         {
@@ -537,7 +765,17 @@ static int output_faces_read(const char *sample, const char *set, const char *li
             ok = output_read(file, words, (size_t)batch * FACES_POINT_WORDS * sizeof(unsigned int));
             if (ok == 0)
             {
-                fprintf(stderr, "  output: %s: frame %u: the .faces' points did not read\n", sample, frame);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  output: ");
+                    mmgr_line_put(&engine_note.line, sample);
+                    mmgr_line_put(&engine_note.line, ": frame ");
+                    mmgr_line_decimal(&engine_note.line, frame, 1u);
+                    mmgr_line_put(&engine_note.line, ": the .faces' points did not read");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 break;
             }
             for (unsigned int at = 0u; ok && (at < batch); at += 1u)
@@ -546,8 +784,20 @@ static int output_faces_read(const char *sample, const char *set, const char *li
                 const char *const fault = output_faces_fault(graph, frame, now + done + at, point_words);
                 if (fault != NULL)
                 {
-                    fprintf(stderr, "  output: %s: frame %u: point %u of its .faces: %s\n", sample, frame, done + at,
-                            fault);
+                    {
+                        EngineNote engine_note;
+                        engine_note_begun(&engine_note);
+                        mmgr_line_put(&engine_note.line, "  output: ");
+                        mmgr_line_put(&engine_note.line, sample);
+                        mmgr_line_put(&engine_note.line, ": frame ");
+                        mmgr_line_decimal(&engine_note.line, frame, 1u);
+                        mmgr_line_put(&engine_note.line, ": point ");
+                        mmgr_line_decimal(&engine_note.line, done + at, 1u);
+                        mmgr_line_put(&engine_note.line, " of its .faces: ");
+                        mmgr_line_put(&engine_note.line, fault);
+                        mmgr_line_ch(&engine_note.line, '\n');
+                        engine_note_written(&engine_note);
+                    }
                     ok = 0;
                 }
                 graph->faces[now + done + at] = point_words[ENGINE_AXES];
@@ -558,9 +808,15 @@ static int output_faces_read(const char *sample, const char *set, const char *li
     const int ended = ok && output_at_end(file);
     if (ok && (ended == 0))
     {
-        fprintf(stderr, "  output: %s: its .faces does not end at its last frame\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .faces does not end at its last frame");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
-    fclose(file);
+    platform_file_close(file);
     return ended;
 }
 
@@ -586,42 +842,111 @@ static int output_division(const char *sample, unsigned int frame, const unsigne
     const unsigned int left = division[3];
     if ((parent >= sources) || ((long long)parent <= previous))
     {
-        fprintf(stderr,
-                "  output: %s: frames %u and %u: a division's parent %u lies past the frame's points or does not"
-                " follow the parent before it\n",
-                sample, frame, frame + 1u, parent);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": a division's parent ");
+            mmgr_line_decimal(&engine_note.line, parent, 1u);
+            mmgr_line_put(&engine_note.line, " lies past the frame's points or does not follow the parent before it");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if ((graph->forward[now + parent] == OUTPUT_NONE) || (graph->forward[now + parent] != one))
     {
-        fprintf(stderr,
-                "  output: %s: frames %u and %u: the division of parent %u names daughter one %lld, and the"
-                " parent's link goes to %lld\n",
-                sample, frame, frame + 1u, parent, output_index(one), output_index(graph->forward[now + parent]));
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": the division of parent ");
+            mmgr_line_decimal(&engine_note.line, parent, 1u);
+            mmgr_line_put(&engine_note.line, " names daughter one ");
+            mmgr_line_decimal_signed(&engine_note.line, output_index(one));
+            mmgr_line_put(&engine_note.line, ", and the parent's link goes to ");
+            mmgr_line_decimal_signed(&engine_note.line, output_index(graph->forward[now + parent]));
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if ((two >= targets) || (two == one))
     {
-        fprintf(stderr,
-                "  output: %s: frames %u and %u: the division of parent %u names daughter two %lld, past the"
-                " frame's points or daughter one\n",
-                sample, frame, frame + 1u, parent, output_index(two));
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": the division of parent ");
+            mmgr_line_decimal(&engine_note.line, parent, 1u);
+            mmgr_line_put(&engine_note.line, " names daughter two ");
+            mmgr_line_decimal_signed(&engine_note.line, output_index(two));
+            mmgr_line_put(&engine_note.line, ", past the frame's points or daughter one");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if (graph->backward[next + two] != left)
     {
-        fprintf(stderr,
-                "  output: %s: frames %u and %u: the division of parent %u takes daughter two %u from %lld,"
-                " and its link comes from %lld\n",
-                sample, frame, frame + 1u, parent, two, output_index(left), output_index(graph->backward[next + two]));
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": the division of parent ");
+            mmgr_line_decimal(&engine_note.line, parent, 1u);
+            mmgr_line_put(&engine_note.line, " takes daughter two ");
+            mmgr_line_decimal(&engine_note.line, two, 1u);
+            mmgr_line_put(&engine_note.line, " from ");
+            mmgr_line_decimal_signed(&engine_note.line, output_index(left));
+            mmgr_line_put(&engine_note.line, ", and its link comes from ");
+            mmgr_line_decimal_signed(&engine_note.line, output_index(graph->backward[next + two]));
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if ((left != DIVIDE_NONE) && (graph->second[now + left] != OUTPUT_NONE))
     {
-        fprintf(stderr,
-                "  output: %s: frames %u and %u: the division of parent %u takes daughter two %u from point %u,"
-                " which divides\n",
-                sample, frame, frame + 1u, parent, two, left);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": the division of parent ");
+            mmgr_line_decimal(&engine_note.line, parent, 1u);
+            mmgr_line_put(&engine_note.line, " takes daughter two ");
+            mmgr_line_decimal(&engine_note.line, two, 1u);
+            mmgr_line_put(&engine_note.line, " from point ");
+            mmgr_line_decimal(&engine_note.line, left, 1u);
+            mmgr_line_put(&engine_note.line, ", which divides");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if (left != DIVIDE_NONE)
@@ -643,7 +968,8 @@ static int output_divide_read(const char *sample, const char *set, const char *l
                               unsigned int *words, OutputLinksCrc *crc, OutputResults *results)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, ".divide") ? fopen(path, "rb") : NULL;
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, ".divide") ? platform_file_open(path, "rb") : NULL;
     if (file == NULL)
     {
         return 1;
@@ -653,29 +979,97 @@ static int output_divide_read(const char *sample, const char *set, const char *l
     int ok = output_read(file, head, sizeof(head));
     if (ok == 0)
     {
-        fprintf(stderr, "  output: %s: its .divide head did not read\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .divide head did not read");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     else if ((head[0] != graph->frames) || (head[1] != graph->view[0]) || (head[2] != graph->view[1]) ||
              (head[3] != graph->view[2]))
     {
-        fprintf(stderr,
-                "  output: %s: its .divide reads %u frames of %u x %u x %u, its .points %u frames of %u x %u x"
-                " %u\n",
-                sample, head[0], head[1], head[2], head[3], graph->frames, graph->view[0], graph->view[1],
-                graph->view[2]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .divide reads ");
+            mmgr_line_decimal(&engine_note.line, head[0], 1u);
+            mmgr_line_put(&engine_note.line, " frames of ");
+            mmgr_line_decimal(&engine_note.line, head[1], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, head[2], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, head[3], 1u);
+            mmgr_line_put(&engine_note.line, ", its .points ");
+            mmgr_line_decimal(&engine_note.line, graph->frames, 1u);
+            mmgr_line_put(&engine_note.line, " frames of ");
+            mmgr_line_decimal(&engine_note.line, graph->view[0], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, graph->view[1], 1u);
+            mmgr_line_put(&engine_note.line, " x ");
+            mmgr_line_decimal(&engine_note.line, graph->view[2], 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
     else if (output_links_crc(links_path, words, crc) == 0)
     {
-        fprintf(stderr, "  output: %s: its .links did not read whole for its CRC-64\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .links did not read whole for its CRC-64");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
     else if (((unsigned long long)head[4] | ((unsigned long long)head[5] << 32u)) != crc->value)
     {
-        fprintf(stderr,
-                "  output: %s: its .divide was made from a .links of CRC-64 %016llX, and its .links reads"
-                " %016llX\n",
-                sample, (unsigned long long)head[4] | ((unsigned long long)head[5] << 32u), crc->value);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its .divide was made from a .links of CRC-64 ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_hex(&linea_piece_line,
+                              (embed_u64)((unsigned long long)head[4] | ((unsigned long long)head[5] << 32u)), 16u);
+                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
+                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                {
+                    if (linea_piece[linea_at] >= 'a')
+                    {
+                        linea_piece[linea_at] = (char)(linea_piece[linea_at] - ('a' - 'A'));
+                    }
+                }
+                (void)mmgr_line_put_n(&engine_note.line, linea_piece, linea_length);
+            }
+            mmgr_line_put(&engine_note.line, ", and its .links reads ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_hex(&linea_piece_line, (embed_u64)(crc->value), 16u);
+                const size_t linea_length = mmgr_line_finish(&linea_piece_line);
+                for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
+                {
+                    if (linea_piece[linea_at] >= 'a')
+                    {
+                        linea_piece[linea_at] = (char)(linea_piece[linea_at] - ('a' - 'A'));
+                    }
+                }
+                (void)mmgr_line_put_n(&engine_note.line, linea_piece, linea_length);
+            }
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
     for (unsigned int frame = 0u; ok && ((frame + 1u) < graph->frames); frame += 1u)
@@ -685,10 +1079,17 @@ static int output_divide_read(const char *sample, const char *set, const char *l
         ok = output_read(file, &count, sizeof(count)) && (count <= sources);
         if (ok == 0)
         {
-            fprintf(stderr,
-                    "  output: %s: frames %u and %u: the .divide's count did not read, or passes the frame's"
-                    " points\n",
-                    sample, frame, frame + 1u);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": the .divide's count did not read, or passes the frame's points");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
         long long previous = -1ll;
         for (unsigned int at = 0u; ok && (at < count); at += 1u)
@@ -697,7 +1098,19 @@ static int output_divide_read(const char *sample, const char *set, const char *l
             ok = output_read(file, division, sizeof(division));
             if (ok == 0)
             {
-                fprintf(stderr, "  output: %s: frames %u and %u: a division did not read\n", sample, frame, frame + 1u);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  output: ");
+                    mmgr_line_put(&engine_note.line, sample);
+                    mmgr_line_put(&engine_note.line, ": frames ");
+                    mmgr_line_decimal(&engine_note.line, frame, 1u);
+                    mmgr_line_put(&engine_note.line, " and ");
+                    mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+                    mmgr_line_put(&engine_note.line, ": a division did not read");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 break;
             }
             ok = output_division(sample, frame, division, previous, graph, results);
@@ -707,9 +1120,15 @@ static int output_divide_read(const char *sample, const char *set, const char *l
     const int ended = ok && output_at_end(file);
     if (ok && (ended == 0))
     {
-        fprintf(stderr, "  output: %s: its .divide does not end at its last frame pair\n", sample);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .divide does not end at its last frame pair");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
-    fclose(file);
+    platform_file_close(file);
     return ended;
 }
 
@@ -760,10 +1179,24 @@ static int output_graph_results(const char *sample, const OutputGraph *graph, Ou
         const int balanced = (change == (divided - (long long)ends + (long long)starts));
         if (balanced == 0)
         {
-            fprintf(stderr,
-                    "  output: %s: frames %u and %u: H4 is not satisfied: N(t + 1) - N(t) = %lld, D - E + S ="
-                    " %lld - %llu + %llu\n",
-                    sample, frame, frame + 1u, change, divided, ends, starts);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": frames ");
+            mmgr_line_decimal(&engine_note.line, frame, 1u);
+            mmgr_line_put(&engine_note.line, " and ");
+            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
+            mmgr_line_put(&engine_note.line, ": H4 is not satisfied: N(t + 1) - N(t) = ");
+            mmgr_line_decimal_signed(&engine_note.line, change);
+            mmgr_line_put(&engine_note.line, ", D - E + S = ");
+            mmgr_line_decimal_signed(&engine_note.line, divided);
+            mmgr_line_put(&engine_note.line, " - ");
+            mmgr_line_decimal(&engine_note.line, ends, 1u);
+            mmgr_line_put(&engine_note.line, " + ");
+            mmgr_line_decimal(&engine_note.line, starts, 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
         ok = ok && balanced;
         results->edges += (next - now) - ends + parents;
@@ -823,29 +1256,45 @@ static int output_sample_read(const OutputRequest *request, const char *sample, 
                    .other = ",\"\t\r\n") !=
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sample, .cap = PLATFORM_TEXT_TO_TERMINATOR))
     {
-        fprintf(stderr, "  output: %s: its name contains a comma, a quote, a tab or a line break\n", sample);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_put(&engine_note.line, sample);
+            mmgr_line_put(&engine_note.line, ": its name contains a comma, a quote, a tab or a line break");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     char points_path[ENGINE_PATH_CAPACITY];
     char links_path[ENGINE_PATH_CAPACITY];
-    FILE *const points = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points")
-                             ? fopen(points_path, "rb")
-                             : NULL;
-    FILE *const links = engine_sample_path(links_path, sizeof(links_path), request->set, sample, ".links")
-                            ? fopen(links_path, "rb")
-                            : NULL;
+    PlatformFile *const points = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points")
+                                     ? platform_file_open(points_path, "rb")
+                                     : NULL;
+    PlatformFile *const links = engine_sample_path(links_path, sizeof(links_path), request->set, sample, ".links")
+                                    ? platform_file_open(links_path, "rb")
+                                    : NULL;
     if ((points == NULL) || (links == NULL))
     {
-        fprintf(stderr, "  output: %s: its .points or .links in %s did not open\n", sample, request->set);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": its .points or .links in ");
+        mmgr_line_put(&engine_note.line, request->set);
+        mmgr_line_put(&engine_note.line, " did not open");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     const int read = (points != NULL) && (links != NULL) && output_graph_read(sample, points, links, graph, words);
     if (points != NULL)
     {
-        fclose(points);
+        platform_file_close(points);
     }
     if (links != NULL)
     {
-        fclose(links);
+        platform_file_close(links);
     }
     // the .faces is checked against the sort's links before the .divide moves any
     OutputLinksCrc crc;
@@ -896,16 +1345,55 @@ static void output_sample_write(const OutputRequest *request, const char *sample
             // the sort forms no region. A point is its own object of 0 voxels; its body is its node id
             if (request->nodes != NULL)
             {
-                fprintf(request->nodes,
-                        "%s\t%u\t%llu\t%llu\t%llu\t%llu\t0\t%llu\t1\t%lld\t%llu\t0\t%lld\t%d\t0\t0\t0"
-                        "\t-1\t0\t%lld\t%llu\t%u\t-1\t0\t%lld\n",
-                        sample, frame, leaf, z, y, x, leaf, forward, graph->departure[point], forward, links, backward,
-                        point + 1ull, state, split_from);
+                mmgr_line_put(platform_file_line(request->nodes), sample);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), frame, 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), leaf, 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), z, 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), y, 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), x, 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t0\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), leaf, 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t1\t");
+                mmgr_line_decimal_signed(platform_file_line(request->nodes), forward);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), graph->departure[point], 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t0\t");
+                mmgr_line_decimal_signed(platform_file_line(request->nodes), forward);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal_signed(platform_file_line(request->nodes), links);
+                mmgr_line_put(platform_file_line(request->nodes), "\t0\t0\t0\t-1\t0\t");
+                mmgr_line_decimal_signed(platform_file_line(request->nodes), backward);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), point + 1ull, 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t");
+                mmgr_line_decimal(platform_file_line(request->nodes), state, 1u);
+                mmgr_line_put(platform_file_line(request->nodes), "\t-1\t0\t");
+                mmgr_line_decimal_signed(platform_file_line(request->nodes), split_from);
+                mmgr_line_put(platform_file_line(request->nodes), "\n");
             }
             if (request->submission != NULL)
             {
-                fprintf(request->submission, "%llu,%s,node,%llu,%u,%llu,%llu,%llu,-1,-1\n", *row, sample, point + 1ull,
-                        frame, z, y, x);
+                {
+                    mmgr_line_decimal(platform_file_line(request->submission), *row, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), ",");
+                    mmgr_line_put(platform_file_line(request->submission), sample);
+                    mmgr_line_put(platform_file_line(request->submission), ",node,");
+                    mmgr_line_decimal(platform_file_line(request->submission), point + 1ull, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), ",");
+                    mmgr_line_decimal(platform_file_line(request->submission), frame, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), ",");
+                    mmgr_line_decimal(platform_file_line(request->submission), z, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), ",");
+                    mmgr_line_decimal(platform_file_line(request->submission), y, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), ",");
+                    mmgr_line_decimal(platform_file_line(request->submission), x, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), ",-1,-1\n");
+                }
                 *row += 1ull;
                 *node_rows += 1ull;
             }
@@ -922,8 +1410,17 @@ static void output_sample_write(const OutputRequest *request, const char *sample
                 {
                     continue;
                 }
-                fprintf(request->submission, "%llu,%s,edge,-1,-1,-1,-1,-1,%llu,%llu\n", *row, sample, point + 1ull,
-                        graph->first[frame + 1u] + targets[at] + 1ull);
+                {
+                    mmgr_line_decimal(platform_file_line(request->submission), *row, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), ",");
+                    mmgr_line_put(platform_file_line(request->submission), sample);
+                    mmgr_line_put(platform_file_line(request->submission), ",edge,-1,-1,-1,-1,-1,");
+                    mmgr_line_decimal(platform_file_line(request->submission), point + 1ull, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), ",");
+                    mmgr_line_decimal(platform_file_line(request->submission),
+                                      graph->first[frame + 1u] + targets[at] + 1ull, 1u);
+                    mmgr_line_put(platform_file_line(request->submission), "\n");
+                }
                 *row += 1ull;
                 *edge_rows += 1ull;
             }
@@ -932,9 +1429,9 @@ static void output_sample_write(const OutputRequest *request, const char *sample
 }
 
 // a file flushed whole, or none named
-static int output_flushed(FILE *file)
+static int output_flushed(PlatformFile *file)
 {
-    return (file == NULL) || ((fflush(file) == 0) && (ferror(file) == 0));
+    return (file == NULL) || ((platform_file_flush(file) == 0) && (platform_file_failed(file) == 0));
 }
 
 extern "C" long output_graph_set(const OutputRequest *request)
@@ -944,22 +1441,39 @@ extern "C" long output_graph_set(const OutputRequest *request)
     {
         return OUTPUT_ERROR;
     }
-    FILE *const report = request->report;
+    PlatformFile *const report = request->report;
     unsigned int *const words = (unsigned int *)platform_cell_taken(
         (size_t)OUTPUT_CHUNK * SORT_GATE_WORDS * sizeof(unsigned int), platform_place_g_program_owner, 0);
     OutputResults *const tallies = (OutputResults *)platform_cell_cleared(request->count, sizeof(OutputResults),
                                                                           platform_place_g_program_owner, 0);
     if ((words == NULL) || (tallies == NULL))
     {
-        fprintf(stderr, "  output: the memory for reading could not be reserved\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: the memory for reading could not be reserved");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         platform_cell_released(words, platform_place_g_program_owner);
         platform_cell_released(tallies, platform_place_g_program_owner);
         return OUTPUT_ERROR;
     }
     OutputGraph graph;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &graph, .bytes = sizeof(graph), .val = 0);
-    fprintf(report, "  %-24s %6s %10s %10s %s\n", "sample", "frames", "nodes", "edges",
-            "ends (outside the view; max a frame), starts (max a frame); H4");
+    {
+        mmgr_line_put(platform_file_line(report), "  ");
+        mmgr_line_put_columns(platform_file_line(report), "sample", 24u);
+        mmgr_line_put(platform_file_line(report), " ");
+        mmgr_line_put_right(platform_file_line(report), "frames", 6u);
+        mmgr_line_put(platform_file_line(report), " ");
+        mmgr_line_put_right(platform_file_line(report), "nodes", 10u);
+        mmgr_line_put(platform_file_line(report), " ");
+        mmgr_line_put_right(platform_file_line(report), "edges", 10u);
+        mmgr_line_put(platform_file_line(report), " ");
+        mmgr_line_put(platform_file_line(report), "ends (outside the view; max a frame), starts (max a frame); H4");
+        mmgr_line_put(platform_file_line(report), "\n");
+    }
     OutputResults totals;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &totals, .bytes = sizeof(totals), .val = 0);
     unsigned long long faced_ends = 0ull;
@@ -971,29 +1485,67 @@ extern "C" long output_graph_set(const OutputRequest *request)
         OutputResults *const results = &tallies[at];
         if (output_sample_read(request, sample, &graph, words, results) == 0)
         {
-            fprintf(stderr, "  output: %s failed\n", sample);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  output: ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, " failed");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             failed += 1u;
             continue;
         }
-        fprintf(report,
-                "  %-24s %6llu %10llu %10llu %llu (%llu; %llu), %llu (%llu); satisfied on %llu of %llu frame"
-                " pairs",
-                sample, results->frames, results->nodes, results->edges, results->ends, results->outside,
-                results->ends_max, results->starts, results->starts_max, results->balanced, results->pairs);
+        {
+            mmgr_line_put(platform_file_line(report), "  ");
+            mmgr_line_put_columns(platform_file_line(report), sample, 24u);
+            mmgr_line_put(platform_file_line(report), " ");
+            mmgr_line_decimal_columns(platform_file_line(report), results->frames, 6u);
+            mmgr_line_put(platform_file_line(report), " ");
+            mmgr_line_decimal_columns(platform_file_line(report), results->nodes, 10u);
+            mmgr_line_put(platform_file_line(report), " ");
+            mmgr_line_decimal_columns(platform_file_line(report), results->edges, 10u);
+            mmgr_line_put(platform_file_line(report), " ");
+            mmgr_line_decimal(platform_file_line(report), results->ends, 1u);
+            mmgr_line_put(platform_file_line(report), " (");
+            mmgr_line_decimal(platform_file_line(report), results->outside, 1u);
+            mmgr_line_put(platform_file_line(report), "; ");
+            mmgr_line_decimal(platform_file_line(report), results->ends_max, 1u);
+            mmgr_line_put(platform_file_line(report), "), ");
+            mmgr_line_decimal(platform_file_line(report), results->starts, 1u);
+            mmgr_line_put(platform_file_line(report), " (");
+            mmgr_line_decimal(platform_file_line(report), results->starts_max, 1u);
+            mmgr_line_put(platform_file_line(report), "); satisfied on ");
+            mmgr_line_decimal(platform_file_line(report), results->balanced, 1u);
+            mmgr_line_put(platform_file_line(report), " of ");
+            mmgr_line_decimal(platform_file_line(report), results->pairs, 1u);
+            mmgr_line_put(platform_file_line(report), " frame pairs");
+        }
         // a sample with no .divide and no .faces reads as it did before S7 and S9
         if (results->divide != 0ull)
         {
-            fprintf(report, "; its .divide: %llu divisions, %llu of them moving a link", results->divisions,
-                    results->moved);
+            mmgr_line_put(platform_file_line(report), "; its .divide: ");
+            mmgr_line_decimal(platform_file_line(report), results->divisions, 1u);
+            mmgr_line_put(platform_file_line(report), " divisions, ");
+            mmgr_line_decimal(platform_file_line(report), results->moved, 1u);
+            mmgr_line_put(platform_file_line(report), " of them moving a link");
         }
         if (results->faces != 0ull)
         {
-            fprintf(report,
-                    "; its .faces: %llu of the ends leave the view, %llu of the starts enter it; %llu points"
-                    " in the first frame, %llu in the last",
-                    results->leaving, results->entering, results->first, results->last);
+            mmgr_line_put(platform_file_line(report), "; its .faces: ");
+            mmgr_line_decimal(platform_file_line(report), results->leaving, 1u);
+            mmgr_line_put(platform_file_line(report), " of the ends leave the view, ");
+            mmgr_line_decimal(platform_file_line(report), results->entering, 1u);
+            mmgr_line_put(platform_file_line(report), " of the starts enter it; ");
+            mmgr_line_decimal(platform_file_line(report), results->first, 1u);
+            mmgr_line_put(platform_file_line(report), " points in the first frame, ");
+            mmgr_line_decimal(platform_file_line(report), results->last, 1u);
+            mmgr_line_put(platform_file_line(report), " in the last");
         }
-        fprintf(report, "\n");
+        {
+            mmgr_line_put(platform_file_line(report), "\n");
+        }
         totals.frames += results->frames;
         totals.nodes += results->nodes;
         totals.edges += results->edges;
@@ -1014,38 +1566,84 @@ extern "C" long output_graph_set(const OutputRequest *request)
         faced_starts += (results->faces != 0ull) ? results->starts : 0ull;
     }
     // a set with no .divide and no .faces reads as it did before S7 and S9
-    fprintf(report, "  checked %u of %u samples: %llu frames, %llu nodes, %llu edges; ", request->count - failed,
-            request->count, totals.frames, totals.nodes, totals.edges);
+    {
+        mmgr_line_put(platform_file_line(report), "  checked ");
+        mmgr_line_decimal(platform_file_line(report), request->count - failed, 1u);
+        mmgr_line_put(platform_file_line(report), " of ");
+        mmgr_line_decimal(platform_file_line(report), request->count, 1u);
+        mmgr_line_put(platform_file_line(report), " samples: ");
+        mmgr_line_decimal(platform_file_line(report), totals.frames, 1u);
+        mmgr_line_put(platform_file_line(report), " frames, ");
+        mmgr_line_decimal(platform_file_line(report), totals.nodes, 1u);
+        mmgr_line_put(platform_file_line(report), " nodes, ");
+        mmgr_line_decimal(platform_file_line(report), totals.edges, 1u);
+        mmgr_line_put(platform_file_line(report), " edges; ");
+    }
     if (totals.divide == 0ull)
     {
-        fprintf(report, "no point has two links in or two out, and none divides; ");
+        mmgr_line_put(platform_file_line(report), "no point has two links in or two out, and none divides; ");
     }
     else
     {
-        fprintf(report,
-                "no point has two links in, and only a division's parent has two out: %llu divisions from %llu"
-                " .divide files, %llu of them moving a link; ",
-                totals.divisions, totals.divide, totals.moved);
+        mmgr_line_put(platform_file_line(report),
+                      "no point has two links in, and only a division's parent has two out: ");
+        mmgr_line_decimal(platform_file_line(report), totals.divisions, 1u);
+        mmgr_line_put(platform_file_line(report), " divisions from ");
+        mmgr_line_decimal(platform_file_line(report), totals.divide, 1u);
+        mmgr_line_put(platform_file_line(report), " .divide files, ");
+        mmgr_line_decimal(platform_file_line(report), totals.moved, 1u);
+        mmgr_line_put(platform_file_line(report), " of them moving a link; ");
     }
-    fprintf(report, "%llu ends (%llu with their prediction outside the view), %llu starts, ", totals.ends,
-            totals.outside, totals.starts);
+    {
+        mmgr_line_decimal(platform_file_line(report), totals.ends, 1u);
+        mmgr_line_put(platform_file_line(report), " ends (");
+        mmgr_line_decimal(platform_file_line(report), totals.outside, 1u);
+        mmgr_line_put(platform_file_line(report), " with their prediction outside the view), ");
+        mmgr_line_decimal(platform_file_line(report), totals.starts, 1u);
+        mmgr_line_put(platform_file_line(report), " starts, ");
+    }
     if (totals.faces == 0ull)
     {
-        fprintf(report, "none explained before S8 and S9; ");
+        mmgr_line_put(platform_file_line(report), "none explained before S8 and S9; ");
     }
     else
     {
-        fprintf(report,
-                "and in the %llu samples with a .faces %llu of their %llu ends leave the view and %llu of their"
-                " %llu starts enter it, the rest unexplained before S8, with %llu points in their first frames"
-                " and %llu in their last; ",
-                totals.faces, totals.leaving, faced_ends, totals.entering, faced_starts, totals.first, totals.last);
+        mmgr_line_put(platform_file_line(report), "and in the ");
+        mmgr_line_decimal(platform_file_line(report), totals.faces, 1u);
+        mmgr_line_put(platform_file_line(report), " samples with a .faces ");
+        mmgr_line_decimal(platform_file_line(report), totals.leaving, 1u);
+        mmgr_line_put(platform_file_line(report), " of their ");
+        mmgr_line_decimal(platform_file_line(report), faced_ends, 1u);
+        mmgr_line_put(platform_file_line(report), " ends leave the view and ");
+        mmgr_line_decimal(platform_file_line(report), totals.entering, 1u);
+        mmgr_line_put(platform_file_line(report), " of their ");
+        mmgr_line_decimal(platform_file_line(report), faced_starts, 1u);
+        mmgr_line_put(platform_file_line(report), " starts enter it, the rest unexplained before S8, with ");
+        mmgr_line_decimal(platform_file_line(report), totals.first, 1u);
+        mmgr_line_put(platform_file_line(report), " points in their first frames and ");
+        mmgr_line_decimal(platform_file_line(report), totals.last, 1u);
+        mmgr_line_put(platform_file_line(report), " in their last; ");
     }
-    fprintf(report, "H4 satisfied on %llu of %llu frame pairs\n", totals.balanced, totals.pairs);
+    {
+        mmgr_line_put(platform_file_line(report), "H4 satisfied on ");
+        mmgr_line_decimal(platform_file_line(report), totals.balanced, 1u);
+        mmgr_line_put(platform_file_line(report), " of ");
+        mmgr_line_decimal(platform_file_line(report), totals.pairs, 1u);
+        mmgr_line_put(platform_file_line(report), " frame pairs\n");
+    }
     if (failed != 0u)
     {
-        fprintf(stderr, "  output: %u of %u samples broke: nothing is written past the headers\n", failed,
-                request->count);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: ");
+            mmgr_line_decimal(&engine_note.line, failed, 1u);
+            mmgr_line_put(&engine_note.line, " of ");
+            mmgr_line_decimal(&engine_note.line, request->count, 1u);
+            mmgr_line_put(&engine_note.line, " samples broke: nothing is written past the headers");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         output_graph_free(&graph);
         platform_cell_released(words, platform_place_g_program_owner);
         platform_cell_released(tallies, platform_place_g_program_owner);
@@ -1072,7 +1670,15 @@ extern "C" long output_graph_set(const OutputRequest *request)
              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &again, .other = &tallies[at], .bytes = sizeof(again)) == 0);
         if (ok == 0)
         {
-            fprintf(stderr, "  output: %s did not read again as it read before: the outputs are incomplete\n", sample);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  output: ");
+                mmgr_line_put(&engine_note.line, sample);
+                mmgr_line_put(&engine_note.line, " did not read again as it read before: the outputs are incomplete");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             break;
         }
         output_sample_write(request, sample, &graph, &row, &node_rows, &edge_rows);
@@ -1082,28 +1688,43 @@ extern "C" long output_graph_set(const OutputRequest *request)
     const int submission_complete = output_flushed(request->submission);
     if (nodes_complete == 0)
     {
-        fprintf(stderr, "  output: the nodes could not be written whole\n");
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: the nodes could not be written whole");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     if (submission_complete == 0)
     {
-        fprintf(stderr, "  output: the submission could not be written whole\n");
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  output: the submission could not be written whole");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     if (request->nodes != NULL)
     {
-        fprintf(report, "  the nodes: %llu rows after the header\n", nodes_rows);
+        mmgr_line_put(platform_file_line(report), "  the nodes: ");
+        mmgr_line_decimal(platform_file_line(report), nodes_rows, 1u);
+        mmgr_line_put(platform_file_line(report), " rows after the header\n");
     }
     else
     {
-        fprintf(report, "  the nodes: no output named, none written\n");
+        mmgr_line_put(platform_file_line(report), "  the nodes: no output named, none written\n");
     }
     if (request->submission != NULL)
     {
-        fprintf(report, "  the submission: %llu rows after the header, %llu node rows and %llu edge rows\n", row,
-                node_rows, edge_rows);
+        mmgr_line_put(platform_file_line(report), "  the submission: ");
+        mmgr_line_decimal(platform_file_line(report), row, 1u);
+        mmgr_line_put(platform_file_line(report), " rows after the header, ");
+        mmgr_line_decimal(platform_file_line(report), node_rows, 1u);
+        mmgr_line_put(platform_file_line(report), " node rows and ");
+        mmgr_line_decimal(platform_file_line(report), edge_rows, 1u);
+        mmgr_line_put(platform_file_line(report), " edge rows\n");
     }
     else
     {
-        fprintf(report, "  the submission: no output named, none written\n");
+        mmgr_line_put(platform_file_line(report), "  the submission: no output named, none written\n");
     }
     output_graph_free(&graph);
     platform_cell_released(words, platform_place_g_program_owner);
@@ -1111,18 +1732,26 @@ extern "C" long output_graph_set(const OutputRequest *request)
     return (ok && nodes_complete && submission_complete) ? 0L : OUTPUT_ERROR;
 }
 
-extern "C" int output_close(FILE *file, const char *name)
+extern "C" int output_close(PlatformFile *file, const char *name)
 {
     if (file == NULL)
     {
         return 1;
     }
     // the error is read before the close ends the file
-    const int unwritten = ferror(file);
-    const int closed = (fclose(file) == 0);
+    const int unwritten = platform_file_failed(file);
+    const int closed = (platform_file_close(file) == 0);
     if ((unwritten != 0) || (closed == 0))
     {
-        fprintf(stderr, "  %s could not be closed whole\n", (name != NULL) ? name : "a file");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, (name != NULL) ? name : "a file");
+            mmgr_line_put(&engine_note.line, " could not be closed whole");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     return 1;

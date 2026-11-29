@@ -3,10 +3,10 @@
 // retention_part.c: whether the part is free, the crystal's program built against the engine, and a folder's runs
 // retained as their crystals
 #include "../../../cli/src/command_line/callback_cfg.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "retention_internal.h"
 
 #include "../../../cli/src/text/text.h"
-#include <stdlib.h>
 
 typedef struct
 {
@@ -82,7 +82,8 @@ long long query_part_used_max(const QueryRetentionInputCtx *args)
         return 10LL;
     }
     char *end = NULL;
-    const long long read = strtoll(args->supplied, &end, 10);
+    const long long read =
+        (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = args->supplied, .end = (const char **)(&end));
     return ((end != args->supplied) && (*end == '\0')) ? read : 10LL;
 }
 
@@ -125,10 +126,11 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
     for (unsigned int read_state = 0u; read_state < 5u; read_state += 1u)
     {
         char *end = NULL;
-        const long long percent = EMBED_CALL(query_output_get, RetentionPartCtx, .words = used, .output = s_output,
-                                             .capacity = sizeof(s_output))
-                                      ? strtoll(s_output, &end, 10)
-                                      : -1LL;
+        const long long percent =
+            EMBED_CALL(query_output_get, RetentionPartCtx, .words = used, .output = s_output,
+                       .capacity = sizeof(s_output))
+                ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = s_output, .end = (const char **)(&end))
+                : -1LL;
         if ((end == NULL) || (end == s_output))
         {
             mmgr_line_put(args->err_msg, "the part's use was not read");

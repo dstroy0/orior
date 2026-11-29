@@ -11,9 +11,6 @@
 #include "../cubin_write.h"
 #include "../sass_assemble.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 // the four bits of the stall and the six of the wait, counted from the high word's first bit
 #define CUBIN_STALL_SHIFT (SASS_STALL_FIRST - 64u)
 
@@ -55,7 +52,5 @@ int cubin_class_control_or_wait(const struct TablesSetTag *tables, unsigned long
 // is by one of its conditions on the registers, out of range or misaligned for its width. It is the own pipe of the
 // vendor, read before the part, apart from what the part answers (rule 14, class.c)
 int cubin_class_illegal(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high);
-
-
 
 #endif

@@ -1,13 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_core.c: the sift: naive, in order, free, choice and run
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "orior_internal.h"
 
 #if ORIOR_COUNT_READS
 
-uint64_t orior_probes = 0u;
-uint64_t orior_verifications = 0u;
+embed_u64 orior_probes = 0u;
+embed_u64 orior_verifications = 0u;
 
 void orior_counters_reset(void)
 {
@@ -18,7 +19,7 @@ void orior_counters_reset(void)
 /* One corpus byte read by an anchor probe. */
 #define ORIOR_PROBED() (orior_probes += 1u)
 /* A fixed number of probe reads, for the engine that issues all of them whatever any one returns. */
-#define ORIOR_PROBED_N(count_) (orior_probes += (uint64_t)(count_))
+#define ORIOR_PROBED_N(count_) (orior_probes += (embed_u64)(count_))
 /* One exact compare, which reads at max needle_len bytes and usually far fewer, since a memcmp
  * stops at the first difference. The count is therefore a bound on the verification reads and not
  * a measurement of them, and the bench reports it as a bound. */
@@ -70,7 +71,7 @@ void choose_offsets(size_t *offsets, size_t wanted, size_t needle_len)
     }
 }
 
-size_t orior_naive(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+size_t orior_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     size_t found = 0u;
 
@@ -105,7 +106,7 @@ size_t orior_naive(const uint8_t *corpus, size_t corpus_len, const uint8_t *need
  *       alignment reads one past its end, and the anchor reads element zero of a needle that has
  *       none. Both are reads outside memory that the caller owns.
  */
-static size_t sift_inorder_n(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
+static size_t sift_inorder_n(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
                              size_t anchors)
 {
     if (needle_len == 0u)
@@ -142,12 +143,12 @@ static size_t sift_inorder_n(const uint8_t *corpus, size_t corpus_len, const uin
     return found;
 }
 
-size_t orior_inorder(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+size_t orior_inorder(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     return sift_inorder_n(corpus, corpus_len, needle, needle_len, ORIOR_ANCHORS);
 }
 
-size_t orior_free(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+size_t orior_free(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     // Length zero goes to the naive engine, for the reason on sift_inorder_n. This engine carries
     // the test on its own, because the library exports it, and a caller reaches it with no pass
@@ -160,7 +161,7 @@ size_t orior_free(const uint8_t *corpus, size_t corpus_len, const uint8_t *needl
     }
 
     size_t offsets[ORIOR_ANCHORS];
-    uint8_t wanted[ORIOR_ANCHORS];
+    embed_u8 wanted[ORIOR_ANCHORS];
     size_t found = 0u;
 
     choose_offsets(offsets, ORIOR_ANCHORS, needle_len);
@@ -239,7 +240,7 @@ size_t orior_anchors_for(const OriorPlan *plan)
     return ORIOR_ANCHORS;
 }
 
-size_t orior_run(const OriorPlan *plan, const uint8_t *corpus, size_t corpus_len, const uint8_t *needle,
+size_t orior_run(const OriorPlan *plan, const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
                  size_t needle_len)
 {
     const OriorEngine chosen = orior_choose(plan);

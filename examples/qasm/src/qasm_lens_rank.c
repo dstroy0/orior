@@ -120,7 +120,19 @@ static int qasm_lens_state_order(const void *left, const void *right)
 static unsigned long long qasm_lens_fiber_count(QasmLensState *table, unsigned int size)
 {
     // sorts the table in place: the caller reads it no further
-    qsort(table, size, sizeof(QasmLensState), qasm_lens_state_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(size) * (sizeof(QasmLensState)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = table, .bytes = sizeof(QasmLensState), .scratch = sort_scratch,
+                         .count = size, .order = qasm_lens_state_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     unsigned long long distinct = 1ull;
     for (unsigned int image = 1u; image < size; image += 1u)
     {

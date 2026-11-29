@@ -9,9 +9,8 @@
 // Every mode that puts questions runs them through the airlock, and the decoder reads a pair run's log back into the
 // bridge. This file reads the words and gives the settings, and pairs_modes.c runs the modes
 #include "../../../cli/src/text/text.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "pairs_internal.h"
-
-#include <stdlib.h>
 
 static const char *const s_modes[11] = {"frame", "past",  "pair",  "cost",          "stall", "register",
                                         "queue", "curve", "fixed", "text_identity", "stick"};
@@ -382,7 +381,8 @@ static int query_pairs_mode_run(const PairsCtx *args)
     if (mode->seed != NULL)
     {
         char *end = NULL;
-        const unsigned long long seed = strtoull(mode->seed, &end, 10);
+        const unsigned long long seed = (unsigned long long)EMBED_CALL(
+            cellul.to_ulong_in, TransfiguroCfg, .src = mode->seed, .end = (const char **)(&end), .base = 10);
         if ((end == mode->seed) || (*end != '\0'))
         {
             mmgr_line_put(err_msg, "the seed ");

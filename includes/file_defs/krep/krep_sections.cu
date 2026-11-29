@@ -66,7 +66,7 @@ extern "C" int krep_crystal_read(const KrepCrystalRequest *request)
          KREP_IO(krep_words_read(crystal, offsets, (size_t)stream->chunks) != 0, offsets, error) &&
          KREP_IO(krep_limbs_read(crystal, limb_table, limbs) != 0, limb_table, error) &&
          krep_side_read(crystal, head, side_section, error) &&
-         KREP_CHECK(platform_file_char_get(crystal) == EOF, crystal, error, ENGINE_ERROR_LOGIC);
+         KREP_CHECK(platform_file_char_get(crystal) == PLATFORM_FILE_END, crystal, error, ENGINE_ERROR_LOGIC);
     if (crystal != NULL)
     {
         platform_file_close(crystal);
@@ -192,7 +192,7 @@ extern "C" int krep_history_read(const char *path, EngineHistory *history, unsig
                                                                        platform_place_g_program_owner, 0);
         ok = KREP_CHECK(history->history != NULL, &history->history, error, ENGINE_ERROR_RESOURCE) &&
              KREP_IO(krep_words_read(back, history->history, words) != 0, history->history, error) &&
-             KREP_CHECK(platform_file_char_get(back) == EOF, back, error, ENGINE_ERROR_LOGIC) &&
+             KREP_CHECK(platform_file_char_get(back) == PLATFORM_FILE_END, back, error, ENGINE_ERROR_LOGIC) &&
              KREP_CHECK(crc_words(CRC_TABLE, history->history, words) == history->payload_crc, &history->payload_crc,
                         error, ENGINE_ERROR_LOGIC);
     }
@@ -278,7 +278,7 @@ extern "C" int krep_bodies_read(const char *path, EngineBodyTable *table, Engine
                 error) &&
         KREP_IO(krep_words_read(back, table->words, (size_t)(table->bodies * ENGINE_BODY_WORDS)) != 0, table->words,
                 error) &&
-        KREP_CHECK(platform_file_char_get(back) == EOF, back, error, ENGINE_ERROR_LOGIC) &&
+        KREP_CHECK(platform_file_char_get(back) == PLATFORM_FILE_END, back, error, ENGINE_ERROR_LOGIC) &&
         KREP_CHECK(table->frame_start[table->frames] == table->bodies, table->frame_start, error, ENGINE_ERROR_LOGIC) &&
         KREP_CHECK(crc_words(CRC_TABLE, table->words, (size_t)(table->bodies * ENGINE_BODY_WORDS)) == table->crc,
                    &table->crc, error, ENGINE_ERROR_LOGIC);
@@ -353,7 +353,7 @@ extern "C" int krep_forms_read(const char *path, KrepFormTable *table, EngineErr
     ok = ok && KREP_CHECK(table->words != NULL, &table->words, error, ENGINE_ERROR_RESOURCE) &&
          KREP_IO(krep_words_read(back, table->words, (size_t)(table->forms + table->name_words)) != 0, table->words,
                  error) &&
-         KREP_CHECK(platform_file_char_get(back) == EOF, back, error, ENGINE_ERROR_LOGIC) &&
+         KREP_CHECK(platform_file_char_get(back) == PLATFORM_FILE_END, back, error, ENGINE_ERROR_LOGIC) &&
          KREP_CHECK(crc_words(CRC_TABLE, table->words, (size_t)(table->forms + table->name_words)) == table->crc,
                     &table->crc, error, ENGINE_ERROR_LOGIC);
     if (back != NULL)

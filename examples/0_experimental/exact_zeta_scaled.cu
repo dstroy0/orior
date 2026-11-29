@@ -87,6 +87,7 @@
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
@@ -1063,7 +1064,7 @@ static void scaled_index_taken(ScaledStage *stage, unsigned long long count)
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet the index of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
             mmgr_line_put(&error_line, " words of the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " stage\n");
@@ -1225,17 +1226,17 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the ");
             mmgr_line_put(&error_line, stage->name);
             mmgr_line_put(&error_line, " imprint errors, site ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(error->site), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(error->site), 1u);
             mmgr_line_put(&error_line, ", at step ");
-            mmgr_line_decimal_signed(&error_line, (int64_t)(step));
+            mmgr_line_decimal_signed(&error_line, (embed_i64)(step));
             mmgr_line_put(&error_line, " of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(program->count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(program->count), 1u);
             mmgr_line_put(&error_line, ", operation ");
-            mmgr_line_decimal_signed(&error_line, (int64_t)(int)((step >= 0) ? (int)at->operation : -1));
+            mmgr_line_decimal_signed(&error_line, (embed_i64)(int)((step >= 0) ? (int)at->operation : -1));
             mmgr_line_put(&error_line, " left ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)((step >= 0) ? at->left : 0u), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)((step >= 0) ? at->left : 0u), 1u);
             mmgr_line_put(&error_line, " right ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)((step >= 0) ? at->right : 0u), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)((step >= 0) ? at->right : 0u), 1u);
             mmgr_line_put(&error_line, "\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1261,9 +1262,9 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
             mmgr_line_put(&error_line, " layout ends at ");
             mmgr_line_put(&error_line, end);
             mmgr_line_put(&error_line, ", step ");
-            mmgr_line_decimal_signed(&error_line, (int64_t)(step));
+            mmgr_line_decimal_signed(&error_line, (embed_i64)(step));
             mmgr_line_put(&error_line, " of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(program->count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(program->count), 1u);
             mmgr_line_put(&error_line, "\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1305,9 +1306,9 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: ");
-            mmgr_line_decimal(&error_line, (uint64_t)(peak), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(peak), 1u);
             mmgr_line_put(&error_line, " limbs live at step ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(peak_at), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(peak_at), 1u);
             mmgr_line_put(&error_line, ", the widest:");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1319,11 +1320,11 @@ static int scaled_position(SimResults *job, ScaledStage *stage, EngineError *err
                     char error_text[512];
                     VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
                     mmgr_line_put(&error_line, " step ");
-                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(from), 1u);
+                    mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(from), 1u);
                     mmgr_line_put(&error_line, " op ");
-                    mmgr_line_decimal_signed(&error_line, (int64_t)(int)((int)stage->key.term[from].operation));
+                    mmgr_line_decimal_signed(&error_line, (embed_i64)(int)((int)stage->key.term[from].operation));
                     mmgr_line_put(&error_line, " ");
-                    mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(stage->key.term[from].bits), 1u);
+                    mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(stage->key.term[from].bits), 1u);
                     mmgr_line_put(&error_line, " bits;");
                     platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
                 }
@@ -1434,13 +1435,13 @@ static int scaled_sweep(SimResults *job, ScaledStage *stage, unsigned long long 
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the ");
             mmgr_line_put(&error_line, name);
             mmgr_line_put(&error_line, " program over ");
-            mmgr_line_decimal(&error_line, (uint64_t)(lanes), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(lanes), 1u);
             mmgr_line_put(&error_line, " lanes did not finish on the device: type ");
-            mmgr_line_decimal_signed(&error_line, (int64_t)(int)((int)error->type));
+            mmgr_line_decimal_signed(&error_line, (embed_i64)(int)((int)error->type));
             mmgr_line_put(&error_line, ", status ");
-            mmgr_line_decimal_signed(&error_line, (int64_t)(int)(error->status));
+            mmgr_line_decimal_signed(&error_line, (embed_i64)(int)(error->status));
             mmgr_line_put(&error_line, ", site ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(error->site), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(error->site), 1u);
             mmgr_line_put(&error_line, "\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1558,9 +1559,9 @@ static ScaledWide scaled_wide_at(const unsigned int *words, unsigned int offset,
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: a value of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(bits), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(bits), 1u);
             mmgr_line_put(&error_line, " bits passes the ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(SCALED_WIDE_LIMBS), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(SCALED_WIDE_LIMBS), 1u);
             mmgr_line_put(&error_line, " limbs of a whole number\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1660,7 +1661,7 @@ static ScaledTable scaled_table(const ScaledWide *values, unsigned long long row
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet a table of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(unsigned)(columns), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(unsigned)(columns), 1u);
             mmgr_line_put(&error_line, " columns\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -1689,7 +1690,7 @@ static ScaledTable scaled_table(const ScaledWide *values, unsigned long long row
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet a table of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(table.word_count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(table.word_count), 1u);
             mmgr_line_put(&error_line, " words\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -4231,7 +4232,7 @@ static ScaledWide *scaled_wides(unsigned long long count, int ephemeral)
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet ");
-            mmgr_line_decimal(&error_line, (uint64_t)(count), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(count), 1u);
             mmgr_line_put(&error_line, " whole numbers\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -5305,7 +5306,7 @@ int program_main(int count, char **arguments)
             char error_text[512];
             VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
             mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet the counts of ");
-            mmgr_line_decimal(&error_line, (uint64_t)(cell_room), 1u);
+            mmgr_line_decimal(&error_line, (embed_u64)(cell_room), 1u);
             mmgr_line_put(&error_line, " cells\n");
             platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
         }
@@ -5366,7 +5367,7 @@ int program_main(int count, char **arguments)
                 char error_text[512];
                 VerbaLinea error_line = mmgr_line_over(error_text, sizeof(error_text));
                 mmgr_line_put(&error_line, "  exact_zeta_scaled: the pool cannot meet the marks of ");
-                mmgr_line_decimal(&error_line, (uint64_t)(cell_count), 1u);
+                mmgr_line_decimal(&error_line, (embed_u64)(cell_count), 1u);
                 mmgr_line_put(&error_line, " cells\n");
                 platform_terminal_write(1, error_text, mmgr_line_finish(&error_line));
             }

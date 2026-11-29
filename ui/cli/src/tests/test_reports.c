@@ -3,6 +3,7 @@
 // test_reports.c: what a Python process reports of its tests, read. That is pytest's report in JUnit's form, each test
 // with how long it took. Also a failure's and a skip's message, and the line that its traceback last names. Last, the
 // reading of a report's text that both forms share
+#include "embed_types.h"
 #include "test_runs_internal.h"
 
 #include "../text/text.h"
@@ -204,7 +205,7 @@ int cli_report_count(const CliTestRunsTextLengthCtx *args)
     for (unsigned long long at = start; at < length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[at]})) || (sum > 429496729ULL))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[at]})) || (sum > 429496729ULL))
         {
             return 0;
         }

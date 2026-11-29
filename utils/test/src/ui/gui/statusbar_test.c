@@ -5,8 +5,8 @@
 // crumbs at its left and the editor's line at its right, the lock at the end, bare where no file is open; and the
 // notice after the crumbs with Silence beside it, a failure's in the fail color, one too long cut short within half the
 // window, Focus in the signal on the right, and a press on each of them found where it is drawn
-#include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/base.h"
+#include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/crumbs.h"
 #include "../../../../../ui/gui/src/statusbar.h"
 #include "../../../../../ui/gui/src/thread.h"
@@ -66,8 +66,10 @@ static int same(const char *text, const char *required)
     return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = required, .cap = 64ull});
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -134,12 +136,11 @@ int main(void)
     GuiRaster raster;
     GuiRaster bare_base;
     GuiBase base;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 900u, .height = 300u) &&
-            EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &bare_base, .part = GUI_BLOCK_FRAMES, .segment = 1u, .width = 900u,
-                       .height = 300u) &&
-            EMBED_CALL(gui_base_width.init, GuiBaseWidthCfg, .base = &base, .width = 900u, .height = 300u),
-        "a raster for the bar, one for the base alone and the base are made");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 900u, .height = 300u) &&
+                  EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &bare_base, .part = GUI_BLOCK_FRAMES,
+                             .segment = 1u, .width = 900u, .height = 300u) &&
+                  EMBED_CALL(gui_base_width.init, GuiBaseWidthCfg, .base = &base, .width = 900u, .height = 300u),
+              "a raster for the bar, one for the base alone and the base are made");
     (void)EMBED_CALL(gui_base_frame.layout, GuiBaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
     EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &bare_base,
@@ -162,7 +163,8 @@ int main(void)
     cli_check(bare(&raster, (GuiRect){400, frame.status.y + 3, 100, GUI_STATUS_HEIGHT - 6}, &bare_base),
               "the bar's middle is bare");
 
-    // the claim holding with the bar come back, the crumbs are at the bar's left with no side_menu's capacity before them
+    // the claim holding with the bar come back, the crumbs are at the bar's left with no side_menu's capacity before
+    // them
     GuiAutohideNumbers numbers = frame.claim;
     numbers.claim = GUI_FIXED_ONE;
     numbers.reveal_bottom = GUI_FIXED_ONE;

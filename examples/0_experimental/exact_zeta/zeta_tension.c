@@ -5,12 +5,13 @@
  * @brief The certified zeros, each placed, as zeta_tension.h states them.
  */
 #include "zeta_tension.h"
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
-#include <stdlib.h>
 
 /** @brief The bits by which a dip lists finer. */
 #define FINER 6
@@ -35,37 +36,37 @@ static void *tension_memory(void *block)
 
 double tension_theta_pi(double s)
 {
-    return (s * log(s)) - s - 0.125 + (1.0 / (96.0 * 3.141592653589793 * 3.141592653589793 * s));
+    return (s * arith_log(s)) - s - 0.125 + (1.0 / (96.0 * 3.141592653589793 * 3.141592653589793 * s));
 }
 
-size_t tension_prime_powers(int64_t limit, int64_t (**powers)[2])
+size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
 {
     unsigned char *const sieve =
         (unsigned char *)tension_memory(platform_cell_taken((size_t)limit + 1u, platform_place_g_program_owner, 0));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sieve, .bytes = (size_t)limit + 1u, .val = 1);
     size_t capacity = 256u;
     size_t count = 0u;
-    *powers = (int64_t (*)[2])tension_memory(
-        platform_cell_taken(capacity * sizeof(int64_t[2]), platform_place_g_program_owner, 0));
-    for (int64_t p = 2; p <= limit; p += 1)
+    *powers = (embed_i64(*)[2])tension_memory(
+        platform_cell_taken(capacity * sizeof(embed_i64[2]), platform_place_g_program_owner, 0));
+    for (embed_i64 p = 2; p <= limit; p += 1)
     {
         if (!sieve[p])
         {
             continue;
         }
-        for (int64_t multiple = p * p; multiple <= limit; multiple += p)
+        for (embed_i64 multiple = p * p; multiple <= limit; multiple += p)
         {
             sieve[multiple] = 0u;
         }
-        int64_t power = p;
-        for (int64_t r = 1; power <= limit; r += 1)
+        embed_i64 power = p;
+        for (embed_i64 r = 1; power <= limit; r += 1)
         {
             if (count >= capacity)
             {
                 capacity *= 2u;
-                *powers = (int64_t (*)[2])tension_memory(
-                    platform_cell_grown(*powers, (capacity / 2u) * sizeof(int64_t[2]), capacity * sizeof(int64_t[2]),
-                                        platform_place_g_program_owner, 0));
+                *powers = (embed_i64(*)[2])tension_memory(
+                    platform_cell_grown(*powers, (capacity / 2u) * sizeof(embed_i64[2]),
+                                        capacity * sizeof(embed_i64[2]), platform_place_g_program_owner, 0));
             }
             (*powers)[count][0] = p;
             (*powers)[count][1] = r;
@@ -80,11 +81,11 @@ size_t tension_prime_powers(int64_t limit, int64_t (**powers)[2])
 /** @brief A listed point: its cell, its lane, s, the certified sign, and Z. */
 typedef struct
 {
-    int64_t nu;   /**< The cell. */
-    int64_t lane; /**< The lane. */
-    double s;     /**< s = t / 2 pi. */
-    int sign;     /**< The certified sign. */
-    double z;     /**< Z. */
+    embed_i64 nu;   /**< The cell. */
+    embed_i64 lane; /**< The lane. */
+    double s;       /**< s = t / 2 pi. */
+    int sign;       /**< The certified sign. */
+    double z;       /**< Z. */
 } ListedPoint;
 
 /** @brief A dip: the size of Z and its point. */
@@ -138,8 +139,8 @@ static int double_order(const void *left, const void *right)
  * @param[out] points    The points [BORROWS]. Allocated.
  * @return               How many points.
  */
-static size_t listed_points(const char *binary, const TuringConstants *constants, int64_t first, int64_t last,
-                            int64_t extra, TuringCell *cells, ListedPoint **points)
+static size_t listed_points(const char *binary, const TuringConstants *constants, embed_i64 first, embed_i64 last,
+                            embed_i64 extra, TuringCell *cells, ListedPoint **points)
 {
     size_t capacity = 4096u;
     size_t count = 0u;
@@ -147,19 +148,19 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
         platform_cell_taken(capacity * sizeof(ListedPoint), platform_place_g_program_owner, 0));
     OriorExactInteger unit;
     z_two_to(TURING_SCALE_BITS, &unit);
-    for (int64_t nu = first; nu <= last; nu += 1)
+    for (embed_i64 nu = first; nu <= last; nu += 1)
     {
-        const int64_t p = turing_lattice(nu, 4) + extra;
+        const embed_i64 p = turing_lattice(nu, 4) + extra;
         OriorExactInteger bound;
         turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 1, &cells[nu], &bound);
-        FILE *const handle = fopen(cells[nu].path, "r");
+        PlatformFile *const handle = platform_file_open(cells[nu].path, "r");
         if (handle == NULL)
         {
             zeta_stop("the listing of the cell is gone");
         }
         static char line[1 << 16];
-        int64_t lane = 0;
-        while (fgets(line, sizeof(line), handle) != NULL)
+        embed_i64 lane = 0;
+        while (platform_file_text_read(line, sizeof(line), handle) != NULL)
         {
             if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "point", .ci = EMBED_FALSE))
@@ -205,7 +206,7 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
             OriorExactInteger value;
             turing_parse_hex(words[1], &value);
             // S at a point is below 2^53, where a double holds it.
-            point->s = (double)z_small(&value) / (double)((int64_t)1 << p);
+            point->s = (double)z_small(&value) / (double)((embed_i64)1 << p);
             turing_parse_hex(words[0], &value);
             point->sign = (int)z_small(&value);
             turing_parse_hex(words[2], &value);
@@ -215,8 +216,8 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
             count += 1u;
             lane += 1;
         }
-        fclose(handle);
-        (void)remove(cells[nu].path);
+        platform_file_close(handle);
+        (void)platform_file_removed(cells[nu].path);
     }
     return count;
 }
@@ -238,7 +239,7 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
  * @return               How many.
  */
 static size_t place_zeros(const char *binary, const TuringConstants *constants, const ListedPoint *points, size_t start,
-                          size_t end, int64_t wanted, int64_t extra, double **zeros)
+                          size_t end, embed_i64 wanted, embed_i64 extra, double **zeros)
 {
     size_t capacity = (end - start) + 64u;
     *zeros =
@@ -265,58 +266,77 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
         const int before = points[i - 1u].z > 0.0;
         const int here = points[i].z > 0.0;
         const int after = points[i + 1u].z > 0.0;
-        const double size = fabs(points[i].z);
-        if ((before == here) && (here == after) && (size < fabs(points[i - 1u].z)) && (size < fabs(points[i + 1u].z)))
+        const double size = arith_abs(points[i].z);
+        if ((before == here) && (here == after) && (size < arith_abs(points[i - 1u].z)) &&
+            (size < arith_abs(points[i + 1u].z)))
         {
             dips[dip_count].size = size;
             dips[dip_count].at = i;
             dip_count += 1u;
         }
     }
-    qsort(dips, dip_count, sizeof(Dip), dip_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(dip_count) * (sizeof(Dip)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = dips, .bytes = sizeof(Dip), .scratch = sort_scratch,
+                         .count = dip_count, .order = dip_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     size_t added = 0u;
-    int64_t listed = 0;
+    embed_i64 listed = 0;
     for (size_t at = 0u; (at < dip_count) && (at < DIPS); at += 1u)
     {
         // The counts of zeros fit a machine integer.
-        if ((int64_t)(count) >= wanted)
+        if ((embed_i64)(count) >= wanted)
         {
             break;
         }
         const ListedPoint *const point = &points[dips[at].at];
-        const int64_t p = turing_lattice(point->nu, 4) + extra;
-        if ((point->lane == 0) || ((point->lane + 1) >= ((int64_t)1 << p)))
+        const embed_i64 p = turing_lattice(point->nu, 4) + extra;
+        if ((point->lane == 0) || ((point->lane + 1) >= ((embed_i64)1 << p)))
         {
             continue;
         }
         const size_t total = (size_t)2 << FINER;
-        int64_t *const js =
-            (int64_t *)tension_memory(platform_cell_taken(total * sizeof(int64_t), platform_place_g_program_owner, 0));
+        embed_i64 *const js = (embed_i64 *)tension_memory(
+            platform_cell_taken(total * sizeof(embed_i64), platform_place_g_program_owner, 0));
         for (size_t k = 0u; k < total; k += 1u)
         {
             // k is below 128.
-            js[k] = ((point->lane - 1) << FINER) + (int64_t)k;
+            js[k] = ((point->lane - 1) << FINER) + (embed_i64)k;
         }
         TuringPoint *const rows = (TuringPoint *)tension_memory(
             platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, 0));
-        const int64_t failed = turing_run_points(binary, constants, point->nu, p + FINER, js, total, 0, rows);
+        const embed_i64 failed = turing_run_points(binary, constants, point->nu, p + FINER, js, total, 0, rows);
         if (failed != 0)
         {
-            fprintf(stderr, "  a listed run's host check failed\n");
-            exit(1);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  a listed run's host check failed");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
+            platform_process_ended(1);
         }
         listed += 1;
-        int64_t previous_sign = 0;
-        int64_t previous_s = 0;
+        embed_i64 previous_sign = 0;
+        embed_i64 previous_s = 0;
         int have = 0;
         for (size_t k = 0u; k < total; k += 1u)
         {
-            const int64_t sign = z_small(&rows[k].sign);
+            const embed_i64 sign = z_small(&rows[k].sign);
             if (sign == 0)
             {
                 continue;
             }
-            const int64_t s = z_small(&rows[k].s);
+            const embed_i64 s = z_small(&rows[k].s);
             if (have && (sign != previous_sign))
             {
                 if (count >= capacity)
@@ -326,7 +346,7 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
                                                                           capacity * sizeof(double),
                                                                           platform_place_g_program_owner, 0));
                 }
-                (*zeros)[count] = (0.5 * (double)(previous_s + s)) / (double)((int64_t)1 << (p + FINER));
+                (*zeros)[count] = (0.5 * (double)(previous_s + s)) / (double)((embed_i64)1 << (p + FINER));
                 count += 1u;
                 added += 1u;
             }
@@ -349,12 +369,24 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    qsort(*zeros, count, sizeof(double), double_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(count) * (sizeof(double)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = *zeros, .bytes = sizeof(double), .scratch = sort_scratch,
+                         .count = count, .order = double_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     return count;
 }
 
-void tension_certified_zeros(const char *binary, int64_t first, int64_t last, int64_t extra, const int64_t *given,
-                             TensionZeros *zeros)
+void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last, embed_i64 extra,
+                             const embed_i64 *given, TensionZeros *zeros)
 {
     TuringConstants constants;
     turing_constants(&constants);
@@ -362,10 +394,10 @@ void tension_certified_zeros(const char *binary, int64_t first, int64_t last, in
         platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, 0));
     ListedPoint *points = NULL;
     const size_t count = listed_points(binary, &constants, first, last, extra, cells, &points);
-    int64_t start_nu = first;
-    int64_t end_nu = last;
-    int64_t n_start = 0;
-    int64_t n_end = 0;
+    embed_i64 start_nu = first;
+    embed_i64 end_nu = last;
+    embed_i64 n_start = 0;
+    embed_i64 n_end = 0;
     if (given != NULL)
     {
         n_start = given[0];
@@ -385,10 +417,10 @@ void tension_certified_zeros(const char *binary, int64_t first, int64_t last, in
     }
     else
     {
-        int64_t tight[4096];
+        embed_i64 tight[4096];
         size_t tight_count = 0u;
-        int64_t lows[4096];
-        for (int64_t nu = first + 1; nu < last; nu += 1)
+        embed_i64 lows[4096];
+        for (embed_i64 nu = first + 1; nu < last; nu += 1)
         {
             ZetaRational low;
             ZetaRational high;
@@ -409,8 +441,15 @@ void tension_certified_zeros(const char *binary, int64_t first, int64_t last, in
         }
         if (tight_count < 2u)
         {
-            fprintf(stderr, "  N is not held to one value at two F's; give N at the first and last cells' F\n");
-            exit(1);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line,
+                              "  N is not held to one value at two F's; give N at the first and last cells' F");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
+            platform_process_ended(1);
         }
         start_nu = tight[0];
         end_nu = tight[tight_count - 1u];
@@ -453,11 +492,19 @@ void tension_certified_zeros(const char *binary, int64_t first, int64_t last, in
     }
     zeros->count = place_zeros(binary, &constants, points, start, end, n_end - n_start, extra, &zeros->zeros);
     // The count of zeros fits a machine integer.
-    if ((int64_t)zeros->count != (n_end - n_start))
+    if ((embed_i64)zeros->count != (n_end - n_start))
     {
-        fprintf(stderr, "  the zeros placed, %llu, do not number N's difference, %lld\n",
-                (unsigned long long)zeros->count, (long long)(n_end - n_start));
-        exit(1);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  the zeros placed, ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)zeros->count, 1u);
+            mmgr_line_put(&engine_note.line, ", do not number N's difference, ");
+            mmgr_line_decimal_signed(&engine_note.line, (long long)(n_end - n_start));
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(1);
     }
     zeros->n_start = n_start;
     zeros->start_nu = start_nu;

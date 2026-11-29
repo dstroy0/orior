@@ -6,16 +6,12 @@
 #ifndef KHW_MACHINE_WRITE_INTERNAL_H
 #define KHW_MACHINE_WRITE_INTERNAL_H
 
-#include "../../kernel_blob/forms_blob.h"
-#include "../../kernel_blob/kernel_blob.h"
 #include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.h"
 #include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine.h"
 #include "../../../parsers/line_read.h"
+#include "../../kernel_blob/forms_blob.h"
+#include "../../kernel_blob/kernel_blob.h"
 #include "../../qry/writer/qry_member.h"
-
-#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 // the max bytes a container takes, the max places its code contains, the bytes of one instruction, and the max
 // endings the container records
@@ -47,8 +43,8 @@
 
 #define KHW_PIECE_SIGNED "S32"
 
-// what the operand of a run is, as the protocol answered it beside its place. It is a register, a pair of registers that
-// an address comes through, a number, or a predicate. Then the character for each after the place in the answers
+// what the operand of a run is, as the protocol answered it beside its place. It is a register, a pair of registers
+// that an address comes through, a number, or a predicate. Then the character for each after the place in the answers
 #define KHW_TYPE_REGISTER 0u
 
 #define KHW_TYPE_ADDRESS 1u
@@ -93,7 +89,8 @@ unsigned long long khw_word_read(const unsigned char *instruction, unsigned int 
 int khw_pieces_read(const char *path);
 const char *khw_piece_reading(const char *type, const char *word);
 // the field that the .ksc of the part names the guard, `first` and `bits`. A predicate run inside it prints as the
-// guard. A predicate run outside it prints as an operand in its order. With neither set, each predicate run is the guard
+// guard. A predicate run outside it prints as an operand in its order. With neither set, each predicate run is the
+// guard
 void khw_guard_field_set(unsigned int first, unsigned int bits);
 void khw_text_composed(const KhwForm *form, char *written, size_t room);
 int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text);

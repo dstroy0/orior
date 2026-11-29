@@ -22,17 +22,13 @@
  *       0_experimental, and is an entry in the workbook of analytic number theory, on its rail. It proves nothing.
  *       It reads how the zeros hold to one another.
  */
-#include "zeta_shuffle.h"
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
+#include "zeta_shuffle.h"
 #include "zeta_tension.h"
-
-#include <math.h>
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief The constant of Euler. */
 #define EULER 0.5772156649015329
@@ -164,14 +160,15 @@ static double number_variance(ZetaTwister *twister, const double *positions, siz
 {
     const double low = positions[0];
     const double high = positions[count - 1u] - length;
-    int64_t *const counts =
-        (int64_t *)analysis_memory(platform_cell_taken(samples * sizeof(int64_t), platform_place_g_program_owner, 0));
-    int64_t total = 0;
+    embed_i64 *const counts = (embed_i64 *)analysis_memory(
+        platform_cell_taken(samples * sizeof(embed_i64), platform_place_g_program_owner, 0));
+    embed_i64 total = 0;
     for (size_t at = 0u; at < samples; at += 1u)
     {
         const double x = low + ((high - low) * twister_random(twister));
         // The counts of zeros fit a machine integer.
-        counts[at] = (int64_t)bisect_right(positions, count, x + length) - (int64_t)bisect_right(positions, count, x);
+        counts[at] =
+            (embed_i64)bisect_right(positions, count, x + length) - (embed_i64)bisect_right(positions, count, x);
         total += counts[at];
     }
     const double mean = (double)total / (double)samples;
@@ -196,7 +193,7 @@ static int analyse(const TensionZeros *zeros)
     const size_t count = zeros->count;
     const double *const s_values = zeros->zeros;
     // The count of zeros fits a machine integer.
-    const int64_t n_end = zeros->n_start + (int64_t)count;
+    const embed_i64 n_end = zeros->n_start + (embed_i64)count;
     double *const u =
         (double *)analysis_memory(platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, 0));
     for (size_t at = 0u; at < count; at += 1u)
@@ -223,7 +220,7 @@ static int analyse(const TensionZeros *zeros)
         mmgr_line_put(output_line, " to ");
         mmgr_line_fixed(output_line, (double)(2.0 * PI_DOUBLE * s_high), 1u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", ln(t / 2 pi) ");
-        mmgr_line_fixed(output_line, (double)(log(0.5 * (s_low + s_high))), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (double)(arith_log(0.5 * (s_low + s_high))), 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", mean spacing in t ");
         mmgr_line_fixed(output_line, (double)(spacing), 4u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '\n');
@@ -238,7 +235,7 @@ static int analyse(const TensionZeros *zeros)
     for (size_t k = 0u; k < s_count; k += 1u)
     {
         // k fits a machine integer.
-        s_series[k] = (double)(zeros->n_start + (int64_t)k + 1) - (0.5 * (u[k] + u[k + 1u]));
+        s_series[k] = (double)(zeros->n_start + (embed_i64)k + 1) - (0.5 * (u[k] + u[k + 1u]));
         mean += s_series[k];
         least = ((k == 0u) || (s_series[k] < least)) ? s_series[k] : least;
         most = ((k == 0u) || (s_series[k] > most)) ? s_series[k] : most;
@@ -261,7 +258,8 @@ static int analyse(const TensionZeros *zeros)
         mmgr_line_put(output_line, ", max ");
         mmgr_line_fixed(output_line, (double)(most), 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, "; Selberg's leading term ");
-        mmgr_line_fixed(output_line, (double)(log(log(0.5 * (s_low + s_high))) / (2.0 * (PI_DOUBLE * PI_DOUBLE))), 4u,
+        mmgr_line_fixed(output_line,
+                        (double)(arith_log(arith_log(0.5 * (s_low + s_high))) / (2.0 * (PI_DOUBLE * PI_DOUBLE))), 4u,
                         0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -281,7 +279,7 @@ static int analyse(const TensionZeros *zeros)
     for (size_t at = s_count - 1u; (s_count > 1u) && (at > 0u); at -= 1u)
     {
         // The count of gaps is small, and the index fits a uint32_t.
-        const size_t other = twister_below(&twister, (uint32_t)(at + 1u));
+        const size_t other = twister_below(&twister, (embed_u32)(at + 1u));
         const double held = shuffled[at];
         shuffled[at] = shuffled[other];
         shuffled[other] = held;
@@ -298,7 +296,7 @@ static int analyse(const TensionZeros *zeros)
     for (size_t k = 0u; k < s_count; k += 1u)
     {
         // k fits a machine integer.
-        s_shuffled[k] = (double)(zeros->n_start + (int64_t)k + 1) - (0.5 * (u_shuffled[k] + u_shuffled[k + 1u]));
+        s_shuffled[k] = (double)(zeros->n_start + (embed_i64)k + 1) - (0.5 * (u_shuffled[k] + u_shuffled[k + 1u]));
     }
     double gap_variance = 0.0;
     double gap_sum = 0.0;
@@ -379,18 +377,18 @@ static int analyse(const TensionZeros *zeros)
             platform_line_out_ended();
         }
     }
-    static const int64_t LIMITS[2] = {100, 10000};
+    static const embed_i64 LIMITS[2] = {100, 10000};
     for (int which = 0; which < 2; which += 1)
     {
-        int64_t (*powers)[2] = NULL;
+        embed_i64(*powers)[2] = NULL;
         const size_t power_count = tension_prime_powers(LIMITS[which], &powers);
         double weight = 0.0;
         double *const sizes = (double *)analysis_memory(
             platform_cell_taken(power_count * sizeof(double), platform_place_g_program_owner, 0));
         for (size_t at = 0u; at < power_count; at += 1u)
         {
-            int64_t value = 1;
-            for (int64_t r = 0; r < powers[at][1]; r += 1)
+            embed_i64 value = 1;
+            for (embed_i64 r = 0; r < powers[at][1]; r += 1)
             {
                 value *= powers[at][0];
             }
@@ -404,8 +402,9 @@ static int analyse(const TensionZeros *zeros)
             for (size_t at = 0u; at < power_count; at += 1u)
             {
                 // The lag and the power are small.
-                const double angle = ((double)(powers[at][1] * (int64_t)lag) * spacing) * log((double)powers[at][0]);
-                total += cos(angle) / sizes[at];
+                const double angle =
+                    ((double)(powers[at][1] * (embed_i64)lag) * spacing) * arith_log((double)powers[at][0]);
+                total += arith_cos(angle) / sizes[at];
             }
             model[lag] = total / weight;
         }
@@ -425,7 +424,7 @@ static int analyse(const TensionZeros *zeros)
             residual += gap * gap;
             agree += (correlations[lag] > 0.0) == (model[lag] > 0.0);
         }
-        residual = sqrt(residual / LAGS);
+        residual = arith_root(residual / LAGS);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  the waves of the prime powers to ");
@@ -474,8 +473,8 @@ static int analyse(const TensionZeros *zeros)
         }
         const double v = number_variance(&twister, u, count, length, 80000u);
         const double v_shuffled = number_variance(&twister, u_shuffled, count, length, 80000u);
-        const double gue =
-            (log(2.0 * PI_DOUBLE * length) + EULER + 1.0 - ((PI_DOUBLE * PI_DOUBLE) / 8.0)) / (PI_DOUBLE * PI_DOUBLE);
+        const double gue = (arith_log(2.0 * PI_DOUBLE * length) + EULER + 1.0 - ((PI_DOUBLE * PI_DOUBLE) / 8.0)) /
+                           (PI_DOUBLE * PI_DOUBLE);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "    L ");
@@ -503,26 +502,33 @@ static int analyse(const TensionZeros *zeros)
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
     if (argument_count < 4)
     {
-        fprintf(stderr, "usage: exact_zeta_tension <binary> <first> <last> [extra] [N at first's F N at last's F]\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "usage: exact_zeta_tension <binary> <first> <last> [extra] [N at first's F N at last's F]");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    const int64_t extra = (argument_count > 4) ? atoll(arguments[4]) : 2;
-    int64_t given[2] = {0, 0};
+    const embed_i64 extra =
+        (argument_count > 4) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[4], .end = NULL)
+                             : 2;
+    embed_i64 given[2] = {0, 0};
     const int has_given = argument_count > 6;
     if (has_given)
     {
-        given[0] = atoll(arguments[5]);
-        given[1] = atoll(arguments[6]);
+        given[0] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[5], .end = NULL);
+        given[1] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[6], .end = NULL);
     }
     TensionZeros zeros;
-    tension_certified_zeros(arguments[1], atoll(arguments[2]), atoll(arguments[3]), extra, has_given ? given : NULL,
-                            &zeros);
+    tension_certified_zeros(arguments[1],
+                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL),
+                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL),
+                            extra, has_given ? given : NULL, &zeros);
     const int code = analyse(&zeros);
     platform_cell_released(zeros.zeros, platform_place_g_program_owner);
     return code;

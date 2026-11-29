@@ -11,21 +11,20 @@
 #include "../../../../../includes/exact_types/integerfloats/edouble/edouble_record.h"
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/exact_types/integers/exact_record/exact_record.h"
+#include "../../../../../includes/platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/compression/compression.h"
 #include "../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../src/cu/engine/analysis/keymath/keymath.h"
 #include "../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../src/cu/engine/runtime/radix_keys/radix_keys.h"
-#include "../../../../../includes/platform/platform.h"
 #include "../parquet/parquet.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../../../../includes/platform/platform_device.h"
-#include <stdlib.h>
 
 #define LANE_CHECK_COLUMNS 3u
 
@@ -833,8 +832,14 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
         {
             k_bits += exact_record_bits_of(k);
             char text[64];
-            snprintf(text, sizeof(text), "%llue-%llu", k, places);
-            double read_back = strtod(text, NULL);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                mmgr_line_decimal(&buffer_line, k, 1u);
+                mmgr_line_put(&buffer_line, "e-");
+                mmgr_line_decimal(&buffer_line, places, 1u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
+            double read_back = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = text, .end = NULL);
             read_back = (base == 0ull) ? read_back : (read_back / (double)base);
             apart += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &read_back, .other = column->bytes + (value * 8ull),
                                  .bytes = 8u) == 0)
@@ -1618,8 +1623,12 @@ int program_main(int count, char **arguments)
         sim_flush(&results);
         return 2;
     }
-    s_host_lanes = (count > 2) ? strtoull(arguments[2], NULL, 10) : 0ull;
-    s_column = (count > 3) ? (unsigned int)strtoul(arguments[3], NULL, 10) : LANE_CHECK_COLUMNS;
+    s_host_lanes = (count > 2) ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2],
+                                                                .end = NULL, .base = 10)
+                               : 0ull;
+    s_column = (count > 3) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                     .src = arguments[3], .end = NULL, .base = 10)
+                           : LANE_CHECK_COLUMNS;
     const CasmiParquetFooterRead footer = {arguments[1], &s_footer};
     if (casmi_parquet_footer_read(&footer) < 0ll)
     {

@@ -35,36 +35,34 @@
 
 #include "../../../../../../../src/cu/engine/nbody/orior/orior.h"
 #include "../../../../../../bench/bench_corpora.h"
-
-#include <stdio.h>
-#include <stdlib.h>
+#include "embed_types.h"
 
 /** @brief Corpus bytes the graded runs use. */
 #define STEER_CORPUS 65536u
 
-void build_skewed_field(uint8_t *corpus, size_t length);
+void build_skewed_field(embed_u8 *corpus, size_t length);
 
-int check_counts_agree(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle);
+int check_counts_agree(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle);
 
-int check_ordering_pays(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+int check_ordering_pays(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
 int check_dispatch_exact(void);
 
 int check_exact_matches_double(void);
 
-void print_route_row(const char *label, size_t probes, size_t count, uint64_t reads, size_t alignments, int ok);
+void print_route_row(const char *label, size_t probes, size_t count, embed_u64 reads, size_t alignments, int ok);
 
-uint8_t *read_whole_file(const char *path, size_t *length);
+embed_u8 *read_whole_file(const char *path, size_t *length);
 
-int grade_field(const char *label, const uint8_t *corpus, size_t corpus_len);
+int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len);
 
-int check_arm_is_wired(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
 /** @brief A byte field reached through the equality oracle, for the agreement check below. */
 typedef struct
 {
-    const uint8_t *corpus;
-    const uint8_t *needle;
+    const embed_u8 *corpus;
+    const embed_u8 *needle;
 } ByteField;
 
 int byte_same_at(const void *field, size_t corpus_at, size_t needle_at);
@@ -72,8 +70,8 @@ int byte_same_at(const void *field, size_t corpus_at, size_t needle_at);
 /** @brief A field of 32 bit samples, which no byte engine can read. */
 typedef struct
 {
-    const uint32_t *corpus;
-    const uint32_t *needle;
+    const embed_u32 *corpus;
+    const embed_u32 *needle;
 } SampleField;
 
 int sample_same_at(const void *field, size_t corpus_at, size_t needle_at);

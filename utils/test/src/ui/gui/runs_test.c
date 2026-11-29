@@ -68,8 +68,10 @@ static int second_is(const CliRunsRow *row, const char *text)
            (memor.cmp(&(MemoriaCfg){.src = row->second, .other = text, .bytes = row->second_length}) == 0);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -115,12 +117,10 @@ int main(void)
     cli_check(row_is(1u, CLI_RUNS_ROW_RUN, "a", &row) &&
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = row.path, .cap = CLI_POOL_BYTES, .other = "runs/a.qry", .other_cap = 11u}) &&
-                  (row.size == run.at) &&
-                  !row.live && !row.open && (row.panicked == 0ULL),
+                  (row.size == run.at) && !row.live && !row.open && (row.panicked == 0ULL),
               "the run's row carries its name without the ending, its path, its bytes and no writer");
     cli_check(row_is(2u, CLI_RUNS_ROW_LESSONS, NULL, &row), "the lessons' head follows the runs");
-    cli_check(row_is(3u, CLI_RUNS_ROW_LESSON, "cause_a", &row) && second_is(&row, "*") &&
-                  (row.third_length == 7ULL) &&
+    cli_check(row_is(3u, CLI_RUNS_ROW_LESSON, "cause_a", &row) && second_is(&row, "*") && (row.third_length == 7ULL) &&
                   (memor.cmp(&(MemoriaCfg){.src = row.third, .other = "alias_a", .bytes = 7u}) == 0),
               "a lesson's row carries its cause, its carrier and its stand-in");
     cli_check(row_is(4u, CLI_RUNS_ROW_LESSON, "cause_b", &row) && second_is(&row, "carrier_b"),
@@ -152,8 +152,10 @@ int main(void)
               "the run opened adds its panic's head and two lines, the question and two accounts, the count and three "
               "records");
     cli_check(row_is(1u, CLI_RUNS_ROW_RUN, "a", &row) && row.open, "the run's row is opened");
-    cli_check(row_is(2u, CLI_RUNS_ROW_PANIC, NULL, &row) && (row.number == 2ULL), "the panic's head carries its sequence");
-    cli_check(row_is(3u, CLI_RUNS_ROW_PANIC_LINE, "boom", &row) && row_is(4u, CLI_RUNS_ROW_PANIC_LINE, "line two", &row),
+    cli_check(row_is(2u, CLI_RUNS_ROW_PANIC, NULL, &row) && (row.number == 2ULL),
+              "the panic's head carries its sequence");
+    cli_check(row_is(3u, CLI_RUNS_ROW_PANIC_LINE, "boom", &row) &&
+                  row_is(4u, CLI_RUNS_ROW_PANIC_LINE, "line two", &row),
               "the panic's text takes a row a line");
     cli_check(row_is(5u, CLI_RUNS_ROW_QUESTION, "why it failed", &row),
               "the conference's question reads its name with each underscore a space");
@@ -176,17 +178,16 @@ int main(void)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame);
     cli_check(rows_top == frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD,
               "the rows are under the pane's head alone");
     const GuiRect first =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
     unsigned int hit_row = 0u;
-    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .x = first.x + 20,
-                         .y = first.y + GUI_PANE_ROW + 3, .row_pointer = &hit_row) &&
+    cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+                         .x = first.x + 20, .y = first.y + GUI_PANE_ROW + 3, .row_pointer = &hit_row) &&
                   (hit_row == 1u),
               "a press on the second row lands on the run");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,

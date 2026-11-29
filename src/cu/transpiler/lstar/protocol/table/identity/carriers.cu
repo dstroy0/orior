@@ -6,6 +6,7 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../table_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "identity_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -224,9 +225,9 @@ void links_of(const Carriers *carriers, unsigned long seed, const char *text, Fo
         }
         const char character = text[at];
         // a byte of the text read as the unsigned byte the search takes
-        const int special =
-            (character != '\0') && (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = "\\^$.|?*+()[]{}",
-                                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (uint8_t)character) != NULL);
+        const int special = (character != '\0') &&
+                            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = "\\^$.|?*+()[]{}",
+                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)character) != NULL);
         if (special)
         {
             mmgr_line_ch(&pattern.line, '\\');
@@ -263,7 +264,8 @@ void links_of(const Carriers *carriers, unsigned long seed, const char *text, Fo
             {
                 link.group[group_at] = walk.match.group[group_at];
             }
-            link.delta = (delta < 0) ? LONG_MAX : delta;
+            // the largest long, all its bits but the sign set, which the shift of the largest unsigned long gives
+            link.delta = (delta < 0) ? (long)(~0UL >> 1u) : delta;
             link.registers = chain->registers;
             link.operands = chain->operands;
             (void)platform_array_appended(found_links, &link);

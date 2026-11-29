@@ -16,10 +16,8 @@
 // interrupt time the kernel maintains at 0x7FFE0008 with a plain load and no call: the test forms its question there,
 // and the protocol's answer is checked against the fact that the word counts. A platform that names no such address
 // to the test skips the clock checks and reports it.
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/query/query_put.h"
 #include "../../../../../../../includes/platform/platform.h"
-
-#include <stdio.h>
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/query/query_put.h"
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

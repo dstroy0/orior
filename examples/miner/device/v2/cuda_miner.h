@@ -16,15 +16,15 @@
 /** @brief Everything one launch needs, copied to the device by value. */
 struct CudaScanParameters
 {
-    uint32_t midstate[8];         /**< Chaining value after header bytes 0 through 63. */
-    uint32_t merkle_root_tail;    /**< Header bytes 64 through 67, as a schedule word. */
-    uint32_t ntime;               /**< Header bytes 68 through 71, as a schedule word. */
-    uint32_t nbits;               /**< Header bytes 72 through 75, as a schedule word. */
-    uint32_t share_target[8];     /**< Share threshold, most significant word first. */
-    uint32_t anchor_is_sound;     /**< Nonzero where the target leaves the top word at zero. */
+    embed_u32 midstate[8];      /**< Chaining value after header bytes 0 through 63. */
+    embed_u32 merkle_root_tail; /**< Header bytes 64 through 67, as a schedule word. */
+    embed_u32 ntime;            /**< Header bytes 68 through 71, as a schedule word. */
+    embed_u32 nbits;            /**< Header bytes 72 through 75, as a schedule word. */
+    embed_u32 share_target[8];  /**< Share threshold, most significant word first. */
+    embed_u32 anchor_is_sound;  /**< Nonzero where the target leaves the top word at zero. */
 
-    uint32_t shared_state[8];     /**< Chaining value through rounds untouched by the nonce. */
-    uint32_t shared_schedule[2];  /**< Pre-computed schedule words W16 and W17. */
+    embed_u32 shared_state[8];    /**< Chaining value through rounds untouched by the nonce. */
+    embed_u32 shared_schedule[2]; /**< Pre-computed schedule words W16 and W17. */
 };
 
 struct CudaMinerContext;
@@ -40,48 +40,44 @@ struct CudaMinerContext;
  * @param[out] found_count  How many winners the scan wrote [BORROWS].
  * @return                  Nonzero on success. Zero means the launch failed.
  */
-typedef int (*CudaScanArm)(CudaMinerContext *context, const CudaScanParameters *parameters,
-                           uint32_t nonce_base, uint32_t nonce_count, 
-                           uint32_t *found_nonces, uint32_t *found_count);
+typedef int (*CudaScanArm)(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                           embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-/**
- * @brief Scans a nonce range with naive brute-force evaluation.
- */
-int cuda_miner_scan_naive(CudaMinerContext *context, const CudaScanParameters *parameters,
-                          uint32_t nonce_base, uint32_t nonce_count, 
-                          uint32_t *found_nonces, uint32_t *found_count);
+    /**
+     * @brief Scans a nonce range with naive brute-force evaluation.
+     */
+    int cuda_miner_scan_naive(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                              embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
 
-/**
- * @brief Scans with the round-61 anchor early-out, the sound advantage. Finds the same winners as
- *        the raw arm. It refuses all but one nonce in four billion before the last three rounds.
- */
-int cuda_miner_scan_inorder(CudaMinerContext *context, const CudaScanParameters *parameters,
-                            uint32_t nonce_base, uint32_t nonce_count,
-                            uint32_t *found_nonces, uint32_t *found_count);
+    /**
+     * @brief Scans with the round-61 anchor early-out, the sound advantage. Finds the same winners as
+     *        the raw arm. It refuses all but one nonce in four billion before the last three rounds.
+     */
+    int cuda_miner_scan_inorder(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                                embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
 
-/**
- * @brief Scans with every probe unconditional: all 64 rounds, then one branch on the anchor and the
- *        threshold together. Finds the same winners as the raw arm. On sm_86 it measures 0.93 times
- *        the inorder arm, and cuda_miner_choose does not choose it.
- */
-int cuda_miner_scan_free(CudaMinerContext *context, const CudaScanParameters *parameters,
-                         uint32_t nonce_base, uint32_t nonce_count,
-                         uint32_t *found_nonces, uint32_t *found_count);
+    /**
+     * @brief Scans with every probe unconditional: all 64 rounds, then one branch on the anchor and the
+     *        threshold together. Finds the same winners as the raw arm. On sm_86 it measures 0.93 times
+     *        the inorder arm, and cuda_miner_choose does not choose it.
+     */
+    int cuda_miner_scan_free(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                             embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
 
-/**
- * @brief Returns the scan arm to run for these parameters: the anchored arm where the anchor is
- *        sound, the raw arm otherwise. The choice affects speed, and never correctness.
- */
-CudaScanArm cuda_miner_choose(const CudaScanParameters *parameters);
+    /**
+     * @brief Returns the scan arm to run for these parameters: the anchored arm where the anchor is
+     *        sound, the raw arm otherwise. The choice affects speed, and never correctness.
+     */
+    CudaScanArm cuda_miner_choose(const CudaScanParameters *parameters);
 
 #ifdef __cplusplus
 }
 #endif
-
 
 /**
  * @brief Names the scan arm the dispatcher would choose, for reporting.
@@ -89,7 +85,7 @@ CudaScanArm cuda_miner_choose(const CudaScanParameters *parameters);
 const char *cuda_miner_arm_name(CudaScanArm arm);
 
 /** @brief Allocates the device buffers one miner needs. */
-CudaMinerContext *cuda_miner_create(uint32_t found_limit);
+CudaMinerContext *cuda_miner_create(embed_u32 found_limit);
 
 /** @brief Releases a context. */
 void cuda_miner_destroy(CudaMinerContext *context);
@@ -106,16 +102,14 @@ struct CudaSurvey
 };
 
 /** @brief Surveys a nonce range on the device, and accumulates bit statistics. */
-int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *parameters,
-                      uint32_t nonce_base, uint32_t nonce_count, CudaSurvey *survey);
+int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                      embed_u32 nonce_count, CudaSurvey *survey);
 
 /** @brief Salts the nonce and counts which output bits respond (Keyhole scan). */
-int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *parameters,
-                       uint32_t nonce_base, uint32_t nonce_count, uint32_t salt,
-                       unsigned long long *difference_one_count);
+int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                       embed_u32 nonce_count, embed_u32 salt, unsigned long long *difference_one_count);
 
 /** @brief Describes the device, for a caller that wants to print it. */
 int cuda_miner_device_report(char *text, size_t text_size);
-
 
 #endif

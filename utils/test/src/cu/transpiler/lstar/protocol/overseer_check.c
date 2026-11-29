@@ -47,8 +47,6 @@
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/table_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -230,8 +228,23 @@ static void check_identity(const RunQuestion *question, char *identity)
     {
         cases = (cases ^ words[at]) * 0x100000001b3ull;
     }
-    snprintf(identity, 96u, "%016llx %u %u %u %u %u %016llx", code, question->registers, question->threads,
-             question->blocks, question->launches, question->cases, cases);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(identity, 96u);
+        mmgr_line_hex(&buffer_line, code, 16u);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_decimal(&buffer_line, question->registers, 1u);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_decimal(&buffer_line, question->threads, 1u);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_decimal(&buffer_line, question->blocks, 1u);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_decimal(&buffer_line, question->launches, 1u);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_decimal(&buffer_line, question->cases, 1u);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_hex(&buffer_line, cases, 16u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
 }
 
 static RunQuestion s_question;
@@ -423,7 +436,13 @@ int program_main(int count, char **words)
     check_that(check_latest_contains(run, "airlock.txt", " airlock_answers.txt "),
                "airlock: the round's list is passed with its answers renamed for the pop");
     char line[256];
-    snprintf(line, sizeof(line), "teacher: %s carried: illegal, refused CUDA_ERROR_ILLEGAL_ADDRESS", identity);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "teacher: ");
+        mmgr_line_put(&buffer_line, identity);
+        mmgr_line_put(&buffer_line, " carried: illegal, refused CUDA_ERROR_ILLEGAL_ADDRESS");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(check_latest_contains(run, "trace", line),
                "trace: the teacher's line for the refused question is in the run");
     run_channel_close();
@@ -476,13 +495,18 @@ int program_main(int count, char **words)
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
     const char *const separator = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
     const size_t folder = (separator != NULL) ? ((size_t)(separator - words[1]) + 1u) : 0u;
-    snprintf(past_path, sizeof(past_path), "%.*soverseer_registers.ksc", (int)folder, words[1]);
-    FILE *const past = fopen(past_path, "w");
+    {
+        VerbaLinea buffer_line = mmgr_line_over(past_path, sizeof(past_path));
+        mmgr_line_put_max(&buffer_line, words[1], (size_t)((int)folder));
+        mmgr_line_put(&buffer_line, "overseer_registers.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    PlatformFile *const past = platform_file_open(past_path, "w");
     check_that(past != NULL, "check: the .ksc naming the registers past is written beside the carrier");
     if (past != NULL)
     {
-        fputs("ksc part\nrun answers 00000001 register past\n", past);
-        fclose(past);
+        platform_file_text_put("ksc part\nrun answers 00000001 register past\n", past);
+        platform_file_close(past);
     }
     check_that(run_channel_registers_past(past_path) == 1, "check: the channel reads the registers past off it");
 
@@ -502,9 +526,21 @@ int program_main(int count, char **words)
     check_that(check_latest_contains(run, "questions.txt", "question.bin 41 cases.txt") &&
                    (s_question.outcome == RUN_ILLEGAL),
                "check: read again, it passes and is carried with that count");
-    snprintf(line, sizeof(line), "teacher: %s checked: gated, the stand-in reads R40, past the 16 registers", identity);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "teacher: ");
+        mmgr_line_put(&buffer_line, identity);
+        mmgr_line_put(&buffer_line, " checked: gated, the stand-in reads R40, past the 16 registers");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(check_joined_contains(run, "trace", line), "check: its refusal is a line of the teacher's trace");
-    snprintf(line, sizeof(line), "teacher: %s checked: put again with 41 registers in place of 16", identity);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "teacher: ");
+        mmgr_line_put(&buffer_line, identity);
+        mmgr_line_put(&buffer_line, " checked: put again with 41 registers in place of 16");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(check_joined_contains(run, "trace", line), "check: and so is the count it was given");
     run_channel_close();
     const char *const illegal[] = {words[1], "refuse",  "--gated", "gated.txt", "--pop",     words[1],
@@ -515,7 +551,13 @@ int program_main(int count, char **words)
     s_question.registers = 16u;
     check_identity(&s_question, identity);
     run_channel_put(&s_question);
-    snprintf(line, sizeof(line), "teacher: %s checked: still refused: no count of registers clears it", identity);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "teacher: ");
+        mmgr_line_put(&buffer_line, identity);
+        mmgr_line_put(&buffer_line, " checked: still refused: no count of registers clears it");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that((s_question.registers == 16u) && check_joined_contains(run, "trace", line),
                "check: a question refused for what no count clears retains its count, and is traced still refused");
     run_channel_close();
@@ -560,7 +602,13 @@ int program_main(int count, char **words)
         s_question.registers = 16u;
         check_identity(&s_question, identity);
         run_channel_put(&s_question);
-        snprintf(line, sizeof(line), "teacher: %s checked: gated, the vendor reads R40 at byte ", identity);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            mmgr_line_put(&buffer_line, "teacher: ");
+            mmgr_line_put(&buffer_line, identity);
+            mmgr_line_put(&buffer_line, " checked: gated, the vendor reads R40 at byte ");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         check_that((s_question.registers == 41u) && check_joined_contains(run, "trace", line),
                    "check: a register the vendor reads past the count is put again with the count that clears it");
         check_that((s_question.outcome == RUN_ILLEGAL) && check_latest_empty(run, "gated.txt"),

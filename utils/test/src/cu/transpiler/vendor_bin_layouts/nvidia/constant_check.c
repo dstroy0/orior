@@ -13,11 +13,9 @@
 //   none       an encoding of a class with no constant operand, or of no class, passes
 //
 //     constant_check
-#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
-
-#include <stdio.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -119,8 +117,12 @@ int program_main(int argc, char **argv)
     tables_field_write(tables_field_named(&set.class_[2], "Ra_offset"), &low, &high, 0x118ull);
     tables_field_write(tables_field_named(&set.class_[2], "sz"), &low, &high, 5ull);
     char encoded[96];
-    snprintf(encoded, sizeof(encoded), "bytes: the load of c[0x0][0x118] encodes as the vendor's does, not %016llx",
-             low);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(encoded, sizeof(encoded));
+        mmgr_line_put(&buffer_line, "bytes: the load of c[0x0][0x118] encodes as the vendor's does, not ");
+        mmgr_line_hex(&buffer_line, low, 16u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(low == 0x0000460000047ab9ull, encoded);
     check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ull), "bytes: c[0x0][0x118] passes a bank of 0x160");
     check_that(high == 0x0000000000000a00ull, "bytes: the size operand's field contains 5, the vendor's 64");

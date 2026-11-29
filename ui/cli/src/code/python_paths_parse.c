@@ -7,6 +7,7 @@
 #include "../editor/files_internal.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "python_paths_internal.h"
 
 unsigned int cli_py_text_append(const CliPythonPathsTextCtx *args)
@@ -264,7 +265,7 @@ static unsigned int cli_primary(void)
     }
     unsigned int start = 0u;
     // Explicit cast reads the byte as its code point
-    if (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(character)}))
+    if (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(character)}))
     {
         EMBED_CALL(cli_word, PythonPathsParseCtx, .start = &start);
         long long number = 0LL;

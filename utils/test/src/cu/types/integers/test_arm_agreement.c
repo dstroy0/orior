@@ -26,11 +26,9 @@
  *          run may crash and not print a row, and a crash here is the finding.
  */
 
-#include "../../../../../../src/cu/engine/nbody/orior/orior.h"
 #include "../../../../../../includes/platform/platform.h"
-
-#include <stdio.h>
-#include <stdlib.h>
+#include "../../../../../../src/cu/engine/nbody/orior/orior.h"
+#include "embed_types.h"
 
 /* Long enough that an anchor spread is meaningful and short enough to stay a unit test. */
 #define AGREEMENT_CORPUS_BYTES 4096u
@@ -52,9 +50,9 @@ static unsigned failures = 0u;
  * @note A small alphabet makes anchor agreement common. The arms actually reach their verify
  *       step instead of refuting on the first probe everywhere.
  */
-static void fill_corpus(uint8_t *corpus, size_t corpus_len)
+static void fill_corpus(embed_u8 *corpus, size_t corpus_len)
 {
-    uint64_t state = 0x9E3779B97F4A7C15uLL;
+    embed_u64 state = 0x9E3779B97F4A7C15uLL;
 
     for (size_t at = 0u; at < corpus_len; at += 1u)
     {
@@ -62,7 +60,7 @@ static void fill_corpus(uint8_t *corpus, size_t corpus_len)
         state ^= state >> 7;
         state ^= state << 17;
         // Five symbols. A four anchor cascade survives often enough to be worth verifying.
-        corpus[at] = (uint8_t)('a' + (state % 5u));
+        corpus[at] = (embed_u8)('a' + (state % 5u));
     }
 }
 
@@ -89,7 +87,7 @@ static void grade(const char *what, size_t measured, size_t expected)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            mmgr_line_decimal(&linea_piece_line, (uint64_t)(measured), 1u);
+            mmgr_line_decimal(&linea_piece_line, (embed_u64)(measured), 1u);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_columns(output_line, linea_piece, 12u);
         }
@@ -97,7 +95,7 @@ static void grade(const char *what, size_t measured, size_t expected)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            mmgr_line_decimal(&linea_piece_line, (uint64_t)(expected), 1u);
+            mmgr_line_decimal(&linea_piece_line, (embed_u64)(expected), 1u);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_columns(output_line, linea_piece, 12u);
         }
@@ -112,7 +110,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(AGREEMENT_CORPUS_BYTES, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(AGREEMENT_CORPUS_BYTES, platform_place_g_program_owner, 0);
 
     if (corpus == NULL)
     {
@@ -137,7 +135,7 @@ int program_main(int argc, char **argv)
     for (size_t which = 0u; which < (sizeof AGREEMENT_LENGTHS / sizeof AGREEMENT_LENGTHS[0]); which += 1u)
     {
         const size_t needle_len = AGREEMENT_LENGTHS[which];
-        const uint8_t *const needle = corpus + AGREEMENT_NEEDLE_AT;
+        const embed_u8 *const needle = corpus + AGREEMENT_NEEDLE_AT;
         const size_t expected = orior_naive(corpus, AGREEMENT_CORPUS_BYTES, needle, needle_len);
         char label[64];
 
@@ -149,10 +147,18 @@ int program_main(int argc, char **argv)
             platform_line_out_ended();
         }
 
-        snprintf(label, sizeof label, "orior_inorder");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof label);
+            mmgr_line_put(&buffer_line, "orior_inorder");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         grade(label, orior_inorder(corpus, AGREEMENT_CORPUS_BYTES, needle, needle_len), expected);
 
-        snprintf(label, sizeof label, "orior_free");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof label);
+            mmgr_line_put(&buffer_line, "orior_free");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         grade(label, orior_free(corpus, AGREEMENT_CORPUS_BYTES, needle, needle_len), expected);
 
         // A plan carrying no period and the corpus's own census. The dispatcher has a real
@@ -162,7 +168,11 @@ int program_main(int argc, char **argv)
         orior_field_census(corpus, AGREEMENT_CORPUS_BYTES, &census);
         const OriorPlan plan = {.census = &census, .period = 0u};
 
-        snprintf(label, sizeof label, "orior_run");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof label);
+            mmgr_line_put(&buffer_line, "orior_run");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         grade(label, orior_run(&plan, corpus, AGREEMENT_CORPUS_BYTES, needle, needle_len), expected);
     }
 
@@ -177,7 +187,7 @@ int program_main(int argc, char **argv)
     grade("orior_anchors_for", orior_anchors_for(NULL), (size_t)ORIOR_ANCHORS);
 
     {
-        const uint8_t *const needle = corpus + AGREEMENT_NEEDLE_AT;
+        const embed_u8 *const needle = corpus + AGREEMENT_NEEDLE_AT;
         const size_t expected = orior_naive(corpus, AGREEMENT_CORPUS_BYTES, needle, 16u);
 
         grade("orior_run on a null plan", orior_run(NULL, corpus, AGREEMENT_CORPUS_BYTES, needle, 16u), expected);

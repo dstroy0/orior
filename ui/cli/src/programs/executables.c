@@ -8,6 +8,7 @@
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "executables_internal.h"
 
 int cli_executables_program(const CliExecutablesToolCfg *args)
@@ -101,7 +102,7 @@ int cli_executables_version_read(const CliExecutablesVersionCfg *args)
         while (number && (digit < stop))
         {
             // Explicit cast reads the byte as its code point
-            number = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digit[0]});
+            number = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digit[0]});
             value = (value * 10ULL) + (unsigned long long)(digit[0] - '0');
             digit += 1;
         }

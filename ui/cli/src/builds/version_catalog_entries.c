@@ -7,6 +7,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "builds_internal.h"
+#include "embed_types.h"
 #include "version_catalog_internal.h"
 
 // the sections that a catalog contains, and the keys of a library's and a plugin's tables. Also the first words of a
@@ -293,13 +294,13 @@ EMBED_INLINE void entries_alias(const VersionCatalogEntriesCtx *args)
     }
     // Explicit cast reads the byte as its code point
     int shaped =
-        (args->entry->key_size > 1u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)alias[0]});
+        (args->entry->key_size > 1u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)alias[0]});
     for (unsigned int at = 0u; shaped && (at < args->entry->key_size); at += 1u)
     {
         const char one = alias[at];
         // Explicit cast reads the byte as its code point
-        shaped = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)one}) ||
-                 (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)one})) || (one == '_') ||
+        shaped = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)one}) ||
+                 (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one})) || (one == '_') ||
                  (one == '.') || (one == '-');
     }
     if (!shaped)

@@ -24,15 +24,11 @@
 #include "../../../../../../../includes/file_defs/krs/krs_write/frame_forms.h"
 #include "../../../../../../../includes/file_defs/krs/krs_write/head.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/table/identity/fixed_read.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/table/identity/frame_walk.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -91,7 +87,12 @@ int program_main(int count, char **words)
 
     // a .ksc written through the run's writer with both rows, with the container's row alone and with none
     char path[1024];
-    snprintf(path, sizeof(path), "%s/frame_check_both.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_both.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const both = "ksc part\nrun answers 00000001 container returned\nrun answers 00000001 opening least\n";
     check_that(qry_member_filed(
                    path, both,
@@ -107,7 +108,12 @@ int program_main(int count, char **words)
                                .other = "toolchain cubin_write\nheader container\n", .ci = EMBED_FALSE)),
                "as toolchain cubin_write then header container");
     check_that(missing[0] == '\0', "and nothing is missing");
-    snprintf(path, sizeof(path), "%s/frame_check_one.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_one.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const one = "ksc part\nrun answers 00000001 container returned\n";
     check_that(
         qry_member_filed(
@@ -124,7 +130,12 @@ int program_main(int count, char **words)
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = missing, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "header", .ci = EMBED_FALSE),
                "and the header is named missing");
-    snprintf(path, sizeof(path), "%s/frame_check_none.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_none.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const none_text = "ksc part\n";
     check_that(qry_member_filed(path, none_text,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = none_text,
@@ -139,24 +150,54 @@ int program_main(int count, char **words)
                "and both are named missing");
 
     // the place the least opening begins at, read from the same three files
-    snprintf(path, sizeof(path), "%s/frame_check_both.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_both.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(khw_opening_read(path) == 1u, "the place the least opening begins at is the row's word");
-    snprintf(path, sizeof(path), "%s/frame_check_one.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_one.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(khw_opening_read(path) == 0u, "and 0 where the .ksc contains no such row");
-    snprintf(path, sizeof(path), "%s/frame_check_absent.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_absent.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(khw_opening_read(path) == 0u, "and 0 where there is no .ksc");
 
     // the probe place, read from the .ksc's row where one is
-    snprintf(path, sizeof(path), "%s/frame_check_probe.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_probe.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const place_row = "ksc part\nrun answers 00000001 opening least\nrun answers 00000010 probe place\n";
     check_that(qry_member_filed(path, place_row,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = place_row,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
                "a .ksc with the probe place's row is written");
     check_that(khw_probe_place_read(path) == 16u, "the probe place is the row's word");
-    snprintf(path, sizeof(path), "%s/frame_check_both.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_both.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(khw_probe_place_read(path) == KHW_PROBE_PLACE_NONE, "and none where the .ksc contains no such row");
-    snprintf(path, sizeof(path), "%s/frame_check_absent.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_absent.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(khw_probe_place_read(path) == KHW_PROBE_PLACE_NONE, "and none where there is no .ksc");
 
     // a register's reading at the probe place, classified from its values over eight cases with the case's words made
@@ -218,7 +259,12 @@ int program_main(int count, char **words)
 
     // orior_krs_write's fixed lines from a .ksc with the four rows and the field, with the zero row alone and no field,
     // and with none
-    snprintf(path, sizeof(path), "%s/frame_check_fixed.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_fixed.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const four = "ksc part\nfield rd 16 8\nrun answers 000000ff fixed zero\nrun answers 00000000 fixed "
                              "lane_number\nrun answers 00000004 fixed record\nrun answers 00000002 fixed index\n";
     check_that(qry_member_filed(
@@ -237,7 +283,12 @@ int program_main(int count, char **words)
                         .ci = EMBED_FALSE)),
         "zero as RZ, the field's top, then lane_number, record and index as R<n>");
     check_that(missing[0] == '\0', "and nothing is missing");
-    snprintf(path, sizeof(path), "%s/frame_check_fixed_one.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_fixed_one.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const one_fixed = "ksc part\nrun answers 00000009 fixed zero\n";
     check_that(qry_member_filed(path, one_fixed,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one_fixed,
@@ -255,7 +306,12 @@ int program_main(int count, char **words)
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = missing, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "lane_number, record, index", .ci = EMBED_FALSE),
                "and the other three are named missing");
-    snprintf(path, sizeof(path), "%s/frame_check_none.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_none.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     static char s_none_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ull];
     VerbaLinea none_fixed_head = {s_none_fixed_head_bytes, sizeof(s_none_fixed_head_bytes), 0ull};
     check_that(krs_fixed_written(none_fixed_head.out, none_fixed_head.capacity, &none_fixed_head.at, path, NULL,
@@ -268,21 +324,36 @@ int program_main(int count, char **words)
     // the lines the ruleset gave before are retained where no row replaces them, the queried four in their order and
     // the rest as given
     char ruleset_path[1024];
-    snprintf(ruleset_path, sizeof(ruleset_path), "%s/frame_check_fixed.krs", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(ruleset_path, sizeof(ruleset_path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_fixed.krs");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const given = "krs 1\nruleset sass\nfixed zero = RZ\nfixed lane_number = R0\nfixed record = R1\nfixed "
                               "body = R3\nfixed carry = R12\n";
     check_that(qry_member_filed(
                    ruleset_path, given,
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = given, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
                "a ruleset with five fixed lines given before is written");
-    snprintf(path, sizeof(path), "%s/frame_check_fixed_record.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_fixed_record.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const record_row = "ksc part\nfield rd 16 8\nrun answers 00000004 fixed record\n";
     check_that(qry_member_filed(path, record_row,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = record_row,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
                "and a .ksc with the record's row alone");
     char removals[1024];
-    snprintf(removals, sizeof(removals), "%s/frame_check_fixed_record.krf", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(removals, sizeof(removals));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_fixed_record.krf");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const fresh = "krf frame_check_fixed_record\n";
     check_that(qry_member_filed(
                    removals, fresh,
@@ -322,7 +393,12 @@ int program_main(int count, char **words)
                "the table of frame forms beside its source contains twenty-seven rows, the "
                "frame's nine, the tests' ten and their mirrors' eight");
     char named[1024];
-    snprintf(named, sizeof(named), "%s/frame_check_named.krs", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_named.krs");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const naming =
         "krs 1\nruleset cu\nform return =     return;\\n\nform word_set to value =     {to} = (unsigned "
         "int){value};\\n\nform global_load_constant_word to address offset =     {to} = *(const unsigned int "
@@ -384,15 +460,30 @@ int program_main(int count, char **words)
 
     // the frame lines written: two loads of one text are one line, a lane's line replaces the given one and the
     // given goes to the .krf, and a row the run passes none for retains its given line, in the table's order
-    snprintf(ruleset_path, sizeof(ruleset_path), "%s/frame_check_frame.krs", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(ruleset_path, sizeof(ruleset_path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_frame.krs");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const frame_given =
         "krs 1\nform thread_idx_x to = S2R {to}, SR_TID.X\\n\nform block_idx_x to = S2R {to}, SR_CTAID.X\\n\n";
     check_that(qry_member_filed(ruleset_path, frame_given,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = frame_given,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
                "a part's ruleset with two frame lines given before is written");
-    snprintf(path, sizeof(path), "%s/frame_check_frame.ksc", words[1]);
-    snprintf(removals, sizeof(removals), "%s/frame_check_frame.krf", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_frame.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(removals, sizeof(removals));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_frame.krf");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const frame_fresh = "krf frame_check_frame\n";
     check_that(qry_member_filed(removals, frame_fresh,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = frame_fresh,
@@ -427,7 +518,12 @@ int program_main(int count, char **words)
 
     // the mirror rows: an at-max form writes its own test and the greater-or-equal test with its words changed over,
     // and a test two rows write is one line, from its own relation's form where one is passed
-    snprintf(named, sizeof(named), "%s/frame_check_tests.krs", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_tests.krs");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *const tests = "krs 1\nruleset cu\nform test_word_le where left right = {where} = ({left} <= "
                               "{right});\\n\nform test_word_ge where left right = {where} = ({left} >= {right});\\n\n";
     check_that(qry_member_filed(

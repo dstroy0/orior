@@ -6,15 +6,12 @@
 #ifndef UNPRINTED_INTERNAL_H
 #define UNPRINTED_INTERNAL_H
 
-#include "../../cubin_write.h"
 #include "../../../../../../../includes/platform/platform.h"
-#include "../../cubin_safe.h"
-#include "../../sass_assemble.h"
 #include "../../../../lstar/interface/interface.h"
+#include "../../cubin_safe.h"
+#include "../../cubin_write.h"
+#include "../../sass_assemble.h"
 #include "../../sass_machine.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 // the max bytes a cubin, its code, a text and a run's output take
 #define UNPRINTED_CUBIN_BYTES 262144u

@@ -1,15 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// binary_elf.c: a Linux program's dynamic section read: its needed libraries, its run paths and the glibc versions it
-// requires; each library looked for as the Linux loader looks for it, its own run paths first, then the folders the
-// loader's settings name, then the system's own library folders; the libraries those load in turn
+// binary_elf.c: the dynamic section of a Linux program, read for its needed libraries, its run paths and the glibc
+// versions it requires. The code looks for each library as the Linux loader does. First it looks in the run paths of
+// the file that loads it. Then it looks in the folders that the loader's settings name, then in the system's own
+// library folders. It then reads the libraries that those load in turn
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "binary.h"
+#include "embed_types.h"
 
-// A library to look for: its name, the file that loads it, that file's folder, and the run paths that file names,
-// joined by `:`, and whether they are its RUNPATH, which is before its RPATH where it has one
+// A library to look for: its name, the file that loads it, and that file's folder. Also the run paths that file names,
+// joined by `:`, and whether they are its RUNPATH. A RUNPATH comes before an RPATH where the file has one
 typedef struct
 {
     char name[CLI_NAME_MAX_LEN];
@@ -17,8 +19,8 @@ typedef struct
     char origin[CLI_PATH_MAX_LEN];
     char paths[CLI_PATH_MAX_LEN * 2u];
 } CliElfQueued;
-// A reading of a program's libraries, one cell for the call: the program's dynamic section and a library's, and the
-// folders the loader's settings name; and the libraries queued, a cell of `capacity` at their max
+// A reading of a program's libraries, one cell for the call. That is the program's dynamic section and a library's, and
+// the folders that the loader's settings name. Also the libraries queued, a cell of `capacity` at their max
 typedef struct
 {
     CliDynamic *dynamic;
@@ -27,8 +29,6 @@ typedef struct
     CliElfQueued *queue;
     unsigned int capacity;
 } CliElfReadState;
-
-// the libraries a reading's queue is taken with
 
 typedef struct
 {
@@ -79,9 +79,9 @@ EMBED_INLINE int cli_glibc_order(const BinaryElfCtx *args)
         unsigned long long left = 0ULL;
         unsigned long long right = 0ULL;
         // Explicit cast reads the byte as its code point
-        const int has_left = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)a[0]});
+        const int has_left = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)a[0]});
         // Explicit cast reads the byte as its code point
-        const int has_right = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)b[0]});
+        const int has_right = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)b[0]});
         unsigned long long end_left = 0ULL;
         left = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = a, .at = 0ULL,
                           .size = cellul.len(&(CatenaFinitaCfg){.src = a, .cap = CLI_POOL_BYTES}), .end = &end_left);
@@ -144,8 +144,8 @@ EMBED_INLINE unsigned long long cli_file_place(const BinaryElfCtx *args)
     return ~0ULL;
 }
 
-// the libraries the `entries` entries of the dynamic section at `dynamic_start` need, and its run paths, RPATH and
-// RUNPATH each joined by `:`, read into `found` from the string table at `strings`
+// the libraries that the `entries` entries of the dynamic section at `dynamic_start` need, read into `found` from the
+// string table at `strings`. Also its run paths, RPATH and RUNPATH, each joined by `:`
 EMBED_INLINE void cli_dynamic_texts(const BinaryElfCtx *args)
 {
     CliDynamic *const found = args->found;
@@ -182,8 +182,8 @@ EMBED_INLINE void cli_dynamic_texts(const BinaryElfCtx *args)
     }
 }
 
-// the newest glibc version among the `needs` version needs at `verneed`, its names in the string table at `strings`,
-// read into `found` where it is newer than the one it holds
+// the newest glibc version among the `needs` version needs at `verneed`, with its names in the string table at
+// `strings`. The code reads it into `found` where it is newer than the one that `found` holds
 EMBED_INLINE void cli_glibc_needed(const BinaryElfCtx *args)
 {
     CliDynamic *const found = args->found;
@@ -393,8 +393,8 @@ EMBED_INLINE void cli_on_expand(const BinaryElfCtx *args)
     mmgr_line_finish(&line);
 }
 
-// the queued library `one` looked for in the run path `entry`, `length` bytes: its path into `at`, and whether that
-// path is beside its loader by $ORIGIN into `adjacent`; 1 where it is found there
+// the queued library `one` looked for in the run path `entry`, `length` bytes: 1 where the code finds it there. Its
+// path goes into `at`, and whether that path is beside its loader by $ORIGIN goes into `adjacent`
 EMBED_INLINE int cli_in_folder(const BinaryElfCtx *args)
 {
     char folder[CLI_PATH_MAX_LEN];
@@ -481,7 +481,7 @@ EMBED_INLINE void cli_build_paths(const BinaryElfCtx *args)
     }
 }
 
-// whether a library queued at `next` was queued before it, by its name
+// whether an earlier place of the queue holds the name of the library at `next`
 EMBED_INLINE int cli_queued_before(const BinaryElfCtx *args)
 {
     for (unsigned int at = 0u; at < args->next; at += 1u)
@@ -496,9 +496,9 @@ EMBED_INLINE int cli_queued_before(const BinaryElfCtx *args)
     return 0;
 }
 
-// where the queued library `one` is found, into `library`: among the run paths of the file that loads it, beside it by
-// $ORIGIN or on a folder of the machine that built it, else in the `folders` the loader's settings and the system name,
-// else missing
+// where the code finds the queued library `one`, into `library`. First it looks in the run paths of its loader, beside
+// the loader by $ORIGIN or on a folder of the machine that built it. Then it looks in the `folders` that the loader's
+// settings and the system name. Else the library is not there
 EMBED_INLINE void cli_library_found(const BinaryElfCtx *args)
 {
     CliLibrary *const library = args->library;
@@ -522,8 +522,9 @@ EMBED_INLINE void cli_library_found(const BinaryElfCtx *args)
     library->found = library->has_at ? CLI_FOUND_SYSTEM : CLI_FOUND_MISSING;
 }
 
-// the library at `library`'s path read: its glibc version taken where it is newer than the report's, and the libraries
-// it needs queued after the `queued` before them, with the folder it is in as their origin; how many are queued
+// the library at the path of `library`, read: how many libraries the code queues. The code takes its glibc version
+// where it is newer than the report's. It queues the libraries that it needs after the `queued` before them, with its
+// folder as their origin
 EMBED_INLINE unsigned int cli_library_loaded(const BinaryElfCtx *args)
 {
     const CliLibrary *const library = args->library;

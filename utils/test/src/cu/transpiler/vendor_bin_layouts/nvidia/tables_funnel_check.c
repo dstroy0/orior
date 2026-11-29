@@ -12,12 +12,11 @@
 //              that begins with OPERATION SETS, a block of that buffer passed over
 //
 //     tables_funnel_check
-#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/funnel.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/funnel.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -103,8 +102,17 @@ static size_t archive_made(unsigned char *bytes)
 static size_t record_put(unsigned char *capture, size_t at, unsigned long long to, unsigned long long from,
                          const unsigned char *bytes, size_t size)
 {
-    const int length = sprintf((char *)capture + at, "\n<0x%llx 0x%llx %zu>\n", to, from, size);
-    at += (size_t)length;
+    // The head of a record: two words of 64 bits in base 16 and a size, at max 64 bytes. Explicit cast writes the
+    // capture as its bytes of text
+    VerbaLinea head_line = mmgr_line_over((char *)capture + at, 64u);
+    mmgr_line_put(&head_line, "\n<0x");
+    mmgr_line_hex(&head_line, to, 1u);
+    mmgr_line_put(&head_line, " 0x");
+    mmgr_line_hex(&head_line, from, 1u);
+    mmgr_line_ch(&head_line, ' ');
+    mmgr_line_decimal(&head_line, size, 1u);
+    mmgr_line_put(&head_line, ">\n");
+    at += mmgr_line_finish(&head_line);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = capture + at, .src = bytes, .bytes = size);
     return at + size;
 }

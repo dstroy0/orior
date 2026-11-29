@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // icon_file.c: the program's icon file, orior.ico, written into the folder it runs in: the eye the window draws as
 // its icon, at every size the system shows an icon, each image a 32-bit bitmap with its alpha and an empty mask
+#include "../../../../../includes/platform/platform.h"
 #include "../../../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../../../ui/gui/src/window.h"
-
-#include <stdio.h>
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows
 static const unsigned int s_sizes[] = {16u, 24u, 32u, 48u, 64u, 128u, 256u};
@@ -21,11 +20,11 @@ static void woken(void *context)
 }
 
 // `value`'s low `bytes` written little-endian
-static void put(FILE *file, unsigned int value, unsigned int bytes)
+static void put(PlatformFile *file, unsigned int value, unsigned int bytes)
 {
     for (unsigned int byte = 0u; byte < bytes; byte += 1u)
     {
-        fputc((int)((value >> (8u * byte)) & 0xffu), file);
+        platform_file_char_put((int)((value >> (8u * byte)) & 0xffu), file);
     }
 }
 
@@ -36,8 +35,10 @@ static unsigned int image_bytes(unsigned int size)
     return ICON_BITMAP_HEADER + size * size * 4u + mask_row * size;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     char why_text[1024];
     VerbaLinea why = {why_text, sizeof(why_text), 0ull};
@@ -45,13 +46,24 @@ int main(void)
     if (!EMBED_CALL(gui_window_woken.begin, GuiWindowWokenCfg, .window = &window, .err_msg = &why))
     {
         mmgr_line_finish(&why);
-        printf("the window did not begin: %s\n", why_text);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "the window did not begin: ");
+            mmgr_line_put(output_line, why_text);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         return 1;
     }
-    FILE *const file = fopen("orior.ico", "wb");
+    PlatformFile *const file = platform_file_open("orior.ico", "wb");
     if (file == NULL)
     {
-        printf("orior.ico could not be written\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "orior.ico could not be written");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         return 1;
     }
     put(file, 0u, 2u);
@@ -78,8 +90,15 @@ int main(void)
         memor.set(&(MemoriaCfg){.dst = &icon, .val = 0, .bytes = sizeof(icon)});
         if (!EMBED_CALL(cli_window_icon.icon, GuiWindowIconCfg, .window = &window, .icon = &icon, .size = size))
         {
-            printf("the icon at %u was not drawn\n", size);
-            fclose(file);
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "the icon at ");
+                mmgr_line_decimal(output_line, size, 1u);
+                mmgr_line_put(output_line, " was not drawn");
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
+            platform_file_close(file);
             return 1;
         }
         put(file, ICON_BITMAP_HEADER, 4u);
@@ -112,8 +131,18 @@ int main(void)
         icon.width = 0u;
         icon.height = 0u;
     }
-    fclose(file);
+    platform_file_close(file);
     EMBED_CALL(gui_window_table.end, GuiWindowCfg, .window = &window);
-    printf("orior.ico written with %u sizes, %u to %u\n", (unsigned int)ICON_SIZES, s_sizes[0], s_sizes[ICON_SIZES - 1u]);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "orior.ico written with ");
+        mmgr_line_decimal(output_line, (unsigned int)ICON_SIZES, 1u);
+        mmgr_line_put(output_line, " sizes, ");
+        mmgr_line_decimal(output_line, s_sizes[0], 1u);
+        mmgr_line_put(output_line, " to ");
+        mmgr_line_decimal(output_line, s_sizes[ICON_SIZES - 1u], 1u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     return 0;
 }

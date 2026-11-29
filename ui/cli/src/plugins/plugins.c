@@ -9,6 +9,7 @@
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
 // The reader's plugins' ids in order, in a cell of `capacity`, `count` of them
 typedef struct
@@ -263,7 +264,7 @@ EMBED_INLINE unsigned long long cli_extension_key(const PluginsCtx *args)
     for (unsigned long long at = 0ULL; at < args->length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        mmgr_line_ch(&line, (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->text[at]}))
+        mmgr_line_ch(&line, (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->text[at]}))
                                 ? (char)(args->text[at] + 32)
                                 : args->text[at]);
     }
@@ -847,13 +848,13 @@ void cli_plugins_slug(const CliPluginsIdNameCfg *args)
         {
             const char character = at[0];
             // Explicit cast reads the byte as its code point
-            const int allowed = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)character})) ||
-                                (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)character})) ||
-                                (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character}));
+            const int allowed = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)character})) ||
+                                (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)character})) ||
+                                (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}));
             if (allowed)
             {
                 // Explicit cast reads the byte as its code point
-                args->id_out[length] = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)character});
+                args->id_out[length] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)character});
                 length += 1ULL;
             }
             else if ((length != 0ULL) && (args->id_out[length - 1u] != '-'))

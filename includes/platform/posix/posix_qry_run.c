@@ -175,7 +175,7 @@ QryShared *qry_member_shared(const char *path)
         return NULL;
     }
     QryShared *const shared = (QryShared *)view;
-    if (atomic_load(&shared->whole) != (unsigned long long)st.st_size)
+    if (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->whole) != (unsigned long long)st.st_size)
     {
         munmap(view, (size_t)st.st_size);
         return NULL;
@@ -198,7 +198,7 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
 void qry_member_unshared(QryShared *run)
 {
     // the region's bytes, which its head records, a size_t counts
-    munmap(run, (size_t)atomic_load(&run->whole));
+    munmap(run, (size_t)EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->whole));
 }
 
 unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long long room)

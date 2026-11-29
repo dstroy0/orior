@@ -3,10 +3,8 @@
 #ifndef PERIOD_H
 #define PERIOD_H
 
-#include "../../engine_config.h"
 #include "../../../../../includes/platform/platform.h"
-
-#include <stdio.h>
+#include "../../engine_config.h"
 
 #ifdef __cplusplus
 extern "C"

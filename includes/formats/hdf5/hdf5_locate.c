@@ -4,13 +4,14 @@
 #include "../../../src/cu/engine/engine_note.h"
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "hdf5_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 static Hdf5Walk hdf5_group_links(Hdf5File *file, unsigned long long header, Hdf5LinkVisit visit, void *state,
                                  const char *name, size_t name_length)
 {
-    const uint32_t hash = (name != NULL) ? hdf5_lookup3((const unsigned char *)name, name_length) : 0u;
+    const embed_u32 hash = (name != NULL) ? hdf5_lookup3((const unsigned char *)name, name_length) : 0u;
     Hdf5GroupWalk walk = {
         visit,      state, 0, 0ULL, 0ULL, 0, 0ULL, 0ULL, name != NULL, hash, NULL, 0u, (const unsigned char *)name,
         name_length};

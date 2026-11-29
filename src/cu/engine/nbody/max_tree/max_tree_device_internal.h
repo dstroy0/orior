@@ -9,9 +9,6 @@
 #include "../../runtime/device_pool/device_pool.h"
 #include "max_tree.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #define MAX_TREE_BLOCK 256u
 
 #define MAX_TREE_TICKS 8u

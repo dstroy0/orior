@@ -7,6 +7,7 @@
 #include "../../../includes/glass/glass.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/lights.h"
+#include "embed_types.h"
 #include "tabs.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
@@ -861,7 +862,7 @@ int gui_preferences_type(const GuiPreferencesSizeCfg *args)
         const char character = args->text[at];
         const unsigned char byte = (unsigned char)character;
         // Explicit cast reads the byte as its code point
-        const int digit = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character})) ||
+        const int digit = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character})) ||
                           ((character >= 'a') && (character <= 'f')) || ((character >= 'A') && (character <= 'F'));
         const int mark = (character == '#') && (args->preferences->entered_length == 0u);
         const int printed = (byte >= 0x20u) && (byte != 0x7Fu);
@@ -1277,7 +1278,8 @@ EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
                                        .preferences_read = preferences, .row = args->row);
     unsigned int percent = 0u;
     // Explicit cast reads the byte as its code point
-    for (unsigned int at = 0u; ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)row->value[at]}); at += 1u)
+    for (unsigned int at = 0u; ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)row->value[at]});
+         at += 1u)
     {
         // a digit's place is far inside what an unsigned int counts
         percent = (percent * 10u) + (unsigned int)(row->value[at] - '0');

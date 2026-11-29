@@ -38,14 +38,10 @@
  *       and the line against -theta. The nulls: the repeated offset and the half spread. Each one is blind to the
  *       third of an eighth above the step.
  */
+#include "../../../includes/platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "zeta_theta.h"
-
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief The answer of the reader where any verdict is zero. */
 #define NO_READING (-1)
@@ -88,12 +84,12 @@ static int octant(const OriorExactInteger *re, const OriorExactInteger *im)
 /** @brief A value at places, read by the three verdicts after a rotation by j / J of a fraction of an eighth. */
 typedef struct
 {
-    int32_t digits;         /**< The places, with the guard. */
+    embed_i32 digits;       /**< The places, with the guard. */
     OriorExactInteger re;   /**< The real part, with the guard. */
     OriorExactInteger im;   /**< The imaginary part, with the guard. */
     OriorExactInteger step; /**< The angle of one jitter, at the digits. */
-    int64_t jitters;        /**< The count J of jitters. */
-    int64_t readings;       /**< How many readings it takes. */
+    embed_i64 jitters;      /**< The count J of jitters. */
+    embed_i64 readings;     /**< How many readings it takes. */
 } Rotated;
 
 /**
@@ -107,8 +103,8 @@ typedef struct
  * @param[in]  numerator   The numerator of the fraction of an eighth.
  * @param[in]  denominator The denominator of the fraction of an eighth.
  */
-static void rotated_make(Rotated *rotated, const OriorExactInteger *re, const OriorExactInteger *im, int32_t places,
-                         int64_t jitters, int64_t numerator, int64_t denominator)
+static void rotated_make(Rotated *rotated, const OriorExactInteger *re, const OriorExactInteger *im, embed_i32 places,
+                         embed_i64 jitters, embed_i64 numerator, embed_i64 denominator)
 {
     rotated->digits = places + ZETA_GUARD;
     rotated->re = *re;
@@ -133,7 +129,7 @@ static void rotated_make(Rotated *rotated, const OriorExactInteger *re, const Or
  * @param[in]     first   The first reading, or NO_READING to take the plain reading.
  * @return                The reading, or NO_READING where a verdict is zero or the lift fails.
  */
-static int rotated_lift(Rotated *rotated, int64_t j, int first)
+static int rotated_lift(Rotated *rotated, embed_i64 j, int first)
 {
     rotated->readings += 1;
     OriorExactInteger scale;
@@ -168,7 +164,7 @@ static int rotated_lift(Rotated *rotated, int64_t j, int first)
 }
 
 /** @brief The answer of a sum where a verdict is zero. */
-#define NO_SUM INT64_MIN
+#define NO_SUM (-0x7FFFFFFFFFFFFFFFLL - 1LL)
 
 /**
  * @brief The sum of Hermite by a reading at every jitter, j = 0 .. J - 1.
@@ -176,15 +172,15 @@ static int rotated_lift(Rotated *rotated, int64_t j, int first)
  * @param[in,out] rotated The value [BORROWS].
  * @return                The sum, or NO_SUM where a verdict is zero.
  */
-static int64_t jittered_every(Rotated *rotated)
+static embed_i64 jittered_every(Rotated *rotated)
 {
     const int first = rotated_lift(rotated, 0, NO_READING);
     if (first == NO_READING)
     {
         return NO_SUM;
     }
-    int64_t total = rotated->jitters * first;
-    for (int64_t j = 1; j < rotated->jitters; j += 1)
+    embed_i64 total = rotated->jitters * first;
+    for (embed_i64 j = 1; j < rotated->jitters; j += 1)
     {
         const int lift = rotated_lift(rotated, j, first);
         if (lift == NO_READING)
@@ -205,18 +201,18 @@ static int64_t jittered_every(Rotated *rotated)
  *       reading is 0 up to one crossing, and 1 after it. The bisection finds the crossing j* in log2 J readings,
  *       and the sum is J k0 + J - j*.
  */
-static int64_t jittered(Rotated *rotated)
+static embed_i64 jittered(Rotated *rotated)
 {
     const int first = rotated_lift(rotated, 0, NO_READING);
     if (first == NO_READING)
     {
         return NO_SUM;
     }
-    int64_t low = 0;
-    int64_t high = rotated->jitters;
+    embed_i64 low = 0;
+    embed_i64 high = rotated->jitters;
     while ((high - low) > 1)
     {
-        const int64_t middle = (low + high) / 2;
+        const embed_i64 middle = (low + high) / 2;
         const int lift = rotated_lift(rotated, middle, first);
         if (lift == NO_READING)
         {
@@ -241,9 +237,9 @@ static int64_t jittered(Rotated *rotated)
  * @param[in] jitters The count J.
  * @return            The index, in 1 / J of an eighth.
  */
-static int64_t phase_at(const ZetaPoint *point, int64_t jitters)
+static embed_i64 phase_at(const ZetaPoint *point, embed_i64 jitters)
 {
-    int32_t places = 8;
+    embed_i32 places = 8;
     for (;;)
     {
         OriorExactInteger one[2];
@@ -254,7 +250,7 @@ static int64_t phase_at(const ZetaPoint *point, int64_t jitters)
         (void)zeta_agreed_value(point, 2 * places, two, gaps, &count);
         Rotated first;
         rotated_make(&first, &one[0], &one[1], places, jitters, 1, 1);
-        const int64_t index = jittered(&first);
+        const embed_i64 index = jittered(&first);
         if (index != NO_SUM)
         {
             Rotated second;
@@ -275,9 +271,9 @@ static int64_t phase_at(const ZetaPoint *point, int64_t jitters)
  * @param[in]  places The places.
  * @param[out] result The value [BORROWS].
  */
-static void theta_at(const DecimalPair *t, int32_t places, OriorExactInteger *result)
+static void theta_at(const DecimalPair *t, embed_i32 places, OriorExactInteger *result)
 {
-    int64_t n_sum = 1;
+    embed_i64 n_sum = 1;
     OriorExactInteger one;
     OriorExactInteger two;
     theta_routes(t, places, n_sum, 1, &one, &two);
@@ -297,7 +293,7 @@ static void theta_at(const DecimalPair *t, int32_t places, OriorExactInteger *re
  * @param[in] out     The stream [BORROWS].
  * @param[in] width   The width to pad to on the left.
  */
-static void print_turns(int64_t index, int64_t jitters, FILE *out, int width)
+static void print_turns(embed_i64 index, embed_i64 jitters, PlatformFile *out, int width)
 {
     OriorExactInteger value;
     z_set(&value, index);
@@ -309,7 +305,8 @@ static void print_turns(int64_t index, int64_t jitters, FILE *out, int width)
     pair_make(&value, 6, &pair);
     char text[64];
     pair_text(&pair, 6, text, sizeof(text));
-    fprintf(out, "%-*s", width, text);
+    // Explicit cast takes the width of the column, which is not negative, as unsigned
+    mmgr_line_put_columns(platform_file_line(out), text, (unsigned int)width);
 }
 
 /**
@@ -319,10 +316,10 @@ static void print_turns(int64_t index, int64_t jitters, FILE *out, int width)
  * @param[in] top The largest J.
  * @return        1 where every check lands.
  */
-static int report_control(FILE *out, int64_t top)
+static int report_control(PlatformFile *out, embed_i64 top)
 {
-    const int32_t places = 30;
-    const int32_t digits = places + ZETA_GUARD;
+    const embed_i32 places = 30;
+    const embed_i32 digits = places + ZETA_GUARD;
     OriorExactInteger third;
     zeta_pi(digits, &third);
     OriorExactInteger three;
@@ -337,41 +334,120 @@ static int report_control(FILE *out, int64_t top)
     OriorExactInteger im;
     z_floor_div(&cosine, &drop, &re);
     z_floor_div(&sine, &drop, &im);
-    fputs("  control: e^(i pi / 3), its phase 4/3 of an eighth, in eighths\n", out);
-    fprintf(out, "  %-6s %-12s %-12s %-16s %-16s %-14s %s\n", "J", "bisected", "floor(4J/3)", "every jitter",
-            "readings", "same offset", "half spread");
+    platform_file_text_put("  control: e^(i pi / 3), its phase 4/3 of an eighth, in eighths\n", out);
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_put_columns(platform_file_line(out), "J", 6u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "bisected", 12u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "floor(4J/3)", 12u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "every jitter", 16u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "readings", 16u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put_columns(platform_file_line(out), "same offset", 14u);
+        mmgr_line_put(platform_file_line(out), " ");
+        mmgr_line_put(platform_file_line(out), "half spread");
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
     int exact = 1;
     int blind = 1;
-    for (int64_t jitters = 1; jitters <= top; jitters *= 4)
+    for (embed_i64 jitters = 1; jitters <= top; jitters *= 4)
     {
         Rotated bisect;
         Rotated every;
         rotated_make(&bisect, &re, &im, places, jitters, 1, 1);
         rotated_make(&every, &re, &im, places, jitters, 1, 1);
-        const int64_t index = jittered(&bisect);
-        const int64_t swept = jittered_every(&every);
+        const embed_i64 index = jittered(&bisect);
+        const embed_i64 swept = jittered_every(&every);
         Rotated single;
         rotated_make(&single, &re, &im, places, 1, 1, 1);
-        const int64_t same = jitters * jittered(&single);
+        const embed_i64 same = jitters * jittered(&single);
         Rotated half;
         rotated_make(&half, &re, &im, places, jitters, 1, 2);
-        const int64_t narrow = jittered(&half);
+        const embed_i64 narrow = jittered(&half);
         exact = exact && (index == swept) && (swept == ((4 * jitters) / 3));
         blind = blind && (same == narrow) && (narrow == jitters);
         char cells[6][64];
-        snprintf(cells[0], sizeof(cells[0]), "%lld/%lld", (long long)index, (long long)jitters);
-        snprintf(cells[1], sizeof(cells[1]), "%lld/%lld", (long long)((4 * jitters) / 3), (long long)jitters);
-        snprintf(cells[2], sizeof(cells[2]), "%lld/%lld", (long long)swept, (long long)jitters);
-        snprintf(cells[3], sizeof(cells[3]), "%lld against %lld", (long long)bisect.readings,
-                 (long long)every.readings);
-        snprintf(cells[4], sizeof(cells[4]), "%lld/%lld", (long long)same, (long long)jitters);
-        snprintf(cells[5], sizeof(cells[5]), "%lld/%lld", (long long)narrow, (long long)jitters);
-        fprintf(out, "  %-6lld %-12s %-12s %-16s %-16s %-14s %s\n", (long long)jitters, cells[0], cells[1], cells[2],
-                cells[3], cells[4], cells[5]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(cells[0], sizeof(cells[0]));
+            mmgr_line_decimal_signed(&buffer_line, (long long)index);
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(cells[1], sizeof(cells[1]));
+            mmgr_line_decimal_signed(&buffer_line, (long long)((4 * jitters) / 3));
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(cells[2], sizeof(cells[2]));
+            mmgr_line_decimal_signed(&buffer_line, (long long)swept);
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(cells[3], sizeof(cells[3]));
+            mmgr_line_decimal_signed(&buffer_line, (long long)bisect.readings);
+            mmgr_line_put(&buffer_line, " against ");
+            mmgr_line_decimal_signed(&buffer_line, (long long)every.readings);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(cells[4], sizeof(cells[4]));
+            mmgr_line_decimal_signed(&buffer_line, (long long)same);
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(cells[5], sizeof(cells[5]));
+            mmgr_line_decimal_signed(&buffer_line, (long long)narrow);
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_decimal_signed(&buffer_line, (long long)jitters);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            mmgr_line_put(platform_file_line(out), "  ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)jitters);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(platform_file_line(out), linea_piece, 6u);
+            }
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), cells[0], 12u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), cells[1], 12u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), cells[2], 16u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), cells[3], 16u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), cells[4], 14u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put(platform_file_line(out), cells[5]);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
     }
-    fprintf(out, "\n  bisection and the full sweep both equal floor(4J/3) at every J: %s. the same offset and\n",
-            truth(exact));
-    fprintf(out, "  the half spread stay on the coarse reading at every J: %s.\n\n", truth(blind));
+    {
+        mmgr_line_put(platform_file_line(out), "\n  bisection and the full sweep both equal floor(4J/3) at every J: ");
+        mmgr_line_put(platform_file_line(out), truth(exact));
+        mmgr_line_put(platform_file_line(out), ". the same offset and\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "  the half spread stay on the coarse reading at every J: ");
+        mmgr_line_put(platform_file_line(out), truth(blind));
+        mmgr_line_put(platform_file_line(out), ".\n\n");
+    }
     return exact && blind;
 }
 
@@ -382,12 +458,12 @@ static int report_control(FILE *out, int64_t top)
  * @param[in] top The largest J.
  * @return        1 where every point agrees.
  */
-static int report_line(FILE *out, int64_t top)
+static int report_line(PlatformFile *out, embed_i64 top)
 {
-    fputs("  the line Re(s) = 1/2 from t = 14 to t = 15, the phase of zeta in turns\n", out);
-    int64_t columns[8];
+    platform_file_text_put("  the line Re(s) = 1/2 from t = 14 to t = 15, the phase of zeta in turns\n", out);
+    embed_i64 columns[8];
     size_t column_count = 0u;
-    for (int64_t power = 1, k = 0; k < 8; k += 1, power *= 4)
+    for (embed_i64 power = 1, k = 0; k < 8; k += 1, power *= 4)
     {
         if (power <= top)
         {
@@ -395,22 +471,34 @@ static int report_line(FILE *out, int64_t top)
             column_count += 1u;
         }
     }
-    fprintf(out, "  %-6s ", "t");
+    {
+        mmgr_line_put(platform_file_line(out), "  ");
+        mmgr_line_put_columns(platform_file_line(out), "t", 6u);
+        mmgr_line_put(platform_file_line(out), " ");
+    }
     for (size_t at = 0u; at < column_count; at += 1u)
     {
         char label[32];
-        snprintf(label, sizeof(label), "J=%lld", (long long)columns[at]);
-        fprintf(out, "%s%-10s", (at > 0u) ? " " : "", label);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            mmgr_line_put(&buffer_line, "J=");
+            mmgr_line_decimal_signed(&buffer_line, (long long)columns[at]);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            mmgr_line_put(platform_file_line(out), (at > 0u) ? " " : "");
+            mmgr_line_put_columns(platform_file_line(out), label, 10u);
+        }
     }
-    fputs("  -theta\n", out);
+    platform_file_text_put("  -theta\n", out);
     int agree = 1;
-    const int64_t widest = columns[column_count - 1u];
-    for (int64_t step = 0; step < 11; step += 1)
+    const embed_i64 widest = columns[column_count - 1u];
+    for (embed_i64 step = 0; step < 11; step += 1)
     {
         ZetaPoint point;
         pair_small(5, 1, &point.sigma);
         pair_small(140 + step, 1, &point.t);
-        int64_t readings[8];
+        embed_i64 readings[8];
         for (size_t at = 0u; at < column_count; at += 1u)
         {
             readings[at] = phase_at(&point, columns[at]);
@@ -425,26 +513,38 @@ static int report_line(FILE *out, int64_t top)
         z_mod(&negative, &half_turn, &wrapped);
         z_mul_small(&wrapped, 4 * widest, &wrapped);
         z_floor_div(&wrapped, &half_turn, &wrapped);
-        const int64_t index_theta = z_small(&wrapped);
-        const int64_t period = 4 * widest;
+        const embed_i64 index_theta = z_small(&wrapped);
+        const embed_i64 period = 4 * widest;
         const int held = ((((readings[column_count - 1u] % period) + period) % period) == index_theta);
         agree = agree && held;
-        fputs("  ", out);
+        platform_file_text_put("  ", out);
         char t_text[32];
         pair_text(&point.t, 1, t_text, sizeof(t_text));
-        fprintf(out, "%-6s ", t_text);
+        {
+            mmgr_line_put_columns(platform_file_line(out), t_text, 6u);
+            mmgr_line_put(platform_file_line(out), " ");
+        }
         for (size_t at = 0u; at < column_count; at += 1u)
         {
             if (at > 0u)
             {
-                fputs(" ", out);
+                platform_file_text_put(" ", out);
             }
             print_turns(readings[at], columns[at], out, 10);
         }
-        fprintf(out, "  %s\n", held ? "agrees" : "FAIL");
+        {
+            mmgr_line_put(platform_file_line(out), "  ");
+            mmgr_line_put(platform_file_line(out), held ? "agrees" : "FAIL");
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
     }
-    fprintf(out, "\n  every point agrees with -theta up to a half turn at J = %lld: %s\n\n", (long long)widest,
-            truth(agree));
+    {
+        mmgr_line_put(platform_file_line(out), "\n  every point agrees with -theta up to a half turn at J = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)widest);
+        mmgr_line_put(platform_file_line(out), ": ");
+        mmgr_line_put(platform_file_line(out), truth(agree));
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
     return agree;
 }
 
@@ -455,16 +555,17 @@ static int report_line(FILE *out, int64_t top)
  * @param[in] jitters The count J.
  * @return            1 where each flip holds one published zero, and every such zero has a flip.
  */
-static int report_flips(FILE *out, int64_t jitters)
+static int report_flips(PlatformFile *out, embed_i64 jitters)
 {
-    fputs("  the flips: steps of a quarter from t = 14 to t = 26 where the phase jumps a half turn\n", out);
-    const int64_t quarter = (8 * jitters) / 4;
+    platform_file_text_put("  the flips: steps of a quarter from t = 14 to t = 26 where the phase jumps a half turn\n",
+                           out);
+    const embed_i64 quarter = (8 * jitters) / 4;
     DecimalPair lows[64];
     DecimalPair highs[64];
     size_t bracket_count = 0u;
     int has_last = 0;
     DecimalPair last_t;
-    int64_t last_index = 0;
+    embed_i64 last_index = 0;
     DecimalPair end;
     pair_small(26, 0, &end);
     ZetaPoint point;
@@ -472,11 +573,11 @@ static int report_flips(FILE *out, int64_t jitters)
     pair_small(14, 0, &point.t);
     while (pair_below(&point.t, &end) || pair_equal(&point.t, &end))
     {
-        const int64_t index = phase_at(&point, jitters);
+        const embed_i64 index = phase_at(&point, jitters);
         if (has_last)
         {
-            const int64_t period = 8 * jitters;
-            const int64_t jump = (((index - last_index) % period) + period) % period;
+            const embed_i64 period = 8 * jitters;
+            const embed_i64 jump = (((index - last_index) % period) + period) % period;
             if ((quarter < jump) && (jump < (3 * quarter)))
             {
                 if (bracket_count >= 64u)
@@ -492,7 +593,7 @@ static int report_flips(FILE *out, int64_t jitters)
         last_t = point.t;
         last_index = index;
         OriorExactInteger next = point.t.numerator;
-        zeta_require(orior_exact_scale_by_ten(&next, (uint32_t)(2 - point.t.places)), "scale");
+        zeta_require(orior_exact_scale_by_ten(&next, (embed_u32)(2 - point.t.places)), "scale");
         OriorExactInteger step;
         z_set(&step, 25);
         z_add(&next, &step, &next);
@@ -502,22 +603,25 @@ static int report_flips(FILE *out, int64_t jitters)
     for (size_t at = 0u; at < bracket_count; at += 1u)
     {
         size_t inside = 0u;
-        fputs("  [", out);
+        platform_file_text_put("  [", out);
         pair_print(&lows[at], 2, out);
-        fputs(", ", out);
+        platform_file_text_put(", ", out);
         pair_print(&highs[at], 2, out);
-        fputs("]  holds ", out);
+        platform_file_text_put("]  holds ", out);
         for (size_t which = 0u; which < 40u; which += 1u)
         {
             DecimalPair ordinate;
             pair_units(ZETA_PUBLISHED_ZEROS[which], &ordinate);
             if (pair_below(&lows[at], &ordinate) && pair_below(&ordinate, &highs[at]))
             {
-                fprintf(out, "%s%s", (inside > 0u) ? ", " : "", ZETA_PUBLISHED_ZEROS[which]);
+                {
+                    mmgr_line_put(platform_file_line(out), (inside > 0u) ? ", " : "");
+                    mmgr_line_put(platform_file_line(out), ZETA_PUBLISHED_ZEROS[which]);
+                }
                 inside += 1u;
             }
         }
-        fputs((inside == 0u) ? "none\n" : "\n", out);
+        platform_file_text_put((inside == 0u) ? "none\n" : "\n", out);
         every = every && (inside == 1u);
     }
     DecimalPair start;
@@ -530,24 +634,30 @@ static int report_flips(FILE *out, int64_t jitters)
         published += (pair_below(&start, &ordinate) && pair_below(&ordinate, &end)) ? 1u : 0u;
     }
     every = every && (bracket_count == published);
-    fprintf(out, "\n  %llu flips, each holding one of the %llu published zeros in the span: %s\n",
-            (unsigned long long)bracket_count, (unsigned long long)published, truth(every));
+    {
+        mmgr_line_put(platform_file_line(out), "\n  ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)bracket_count, 1u);
+        mmgr_line_put(platform_file_line(out), " flips, each holding one of the ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned long long)published, 1u);
+        mmgr_line_put(platform_file_line(out), " published zeros in the span: ");
+        mmgr_line_put(platform_file_line(out), truth(every));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
     return every;
 }
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-    FILE *const out = stdout;
-    const int64_t top = (argument_count > 1) ? atoll(arguments[1]) : 64;
-    fputs("  the phase of zeta read finer than its reader, by evenly spaced jitter and Hermite's identity\n", out);
-    fputs("  it claims nothing about the Riemann hypothesis\n\n", out);
+    PlatformFile *const out = platform_file_output();
+    const embed_i64 top = (argument_count > 1)
+                              ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[1], .end = NULL)
+                              : 64;
+    platform_file_text_put(
+        "  the phase of zeta read finer than its reader, by evenly spaced jitter and Hermite's identity\n", out);
+    platform_file_text_put("  it claims nothing about the Riemann hypothesis\n\n", out);
     const int control = report_control(out, top);
     const int line = report_line(out, top);
     const int flips = report_flips(out, 16);
-    fflush(out);
+    platform_file_flush(out);
     return (control && line && flips) ? 0 : 1;
 }

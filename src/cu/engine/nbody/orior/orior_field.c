@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_field.c: field classes and projections
+#include "embed_types.h"
 #include "orior_internal.h"
 
 /**
@@ -22,12 +23,12 @@
  *       function orior_field_pair_project passes it a corpus and a needle together for that reason.
  */
 static size_t field_number_classes(OriorSameAt same_in_field, const void *field, size_t length,
-                                   uint32_t *class_of_position, uint32_t *members_in_class,
-                                   uint32_t *rarity_place_of_class)
+                                   embed_u32 *class_of_position, embed_u32 *members_in_class,
+                                   embed_u32 *rarity_place_of_class)
 {
     for (size_t at = 0u; at < length; at += 1u)
     {
-        class_of_position[at] = (uint32_t)at;
+        class_of_position[at] = (embed_u32)at;
         members_in_class[at] = 0u;
         rarity_place_of_class[at] = 0u;
     }
@@ -69,7 +70,7 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
             {
                 continue;
             }
-            class_of_position[theirs] = (uint32_t)mine;
+            class_of_position[theirs] = (embed_u32)mine;
         }
     }
 
@@ -82,7 +83,7 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
         {
             root = class_of_position[root];
         }
-        class_of_position[at] = (uint32_t)root;
+        class_of_position[at] = (embed_u32)root;
         members_in_class[root] += 1u;
     }
 
@@ -130,7 +131,7 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
                 rarer += 1u;
             }
         }
-        rarity_place_of_class[which] = (uint32_t)rarer;
+        rarity_place_of_class[which] = (embed_u32)rarer;
     }
     return classes;
 }
@@ -146,9 +147,9 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
  *       that is the direction that the filter needs. The full compare rejects the alignments
  *       that a merge admits.
  */
-static uint8_t field_rank_from_place(uint32_t place)
+static embed_u8 field_rank_from_place(embed_u32 place)
 {
-    return (uint8_t)((place < 255u) ? place : 255u);
+    return (embed_u8)((place < 255u) ? place : 255u);
 }
 
 int orior_field_project(const OriorFieldProjection *args)
@@ -166,7 +167,7 @@ int orior_field_project(const OriorFieldProjection *args)
     // The class labels are uint32_t positions. A field wider than that would alias two positions
     // onto one label, and merge classes that the oracle never joined. It gives an error. The cast
     // widens a 32 bit constant into size_t, which holds it on every target that this builds for.
-    if (args->length > (size_t)UINT32_MAX)
+    if (args->length > (size_t)0xFFFFFFFFu)
     {
         return 0;
     }
@@ -220,7 +221,7 @@ int orior_field_pair_project(const OriorFieldPairProjection *args)
     // THE JOINT LENGTH IS A SUM. THE CALL CHECKS IT BEFORE IT ADDS. Past this point, the addition
     // would wrap to a small length and pass the buffer check below. It would then project a field
     // far shorter than the one that the caller described.
-    if (args->corpus_length > (SIZE_MAX - args->needle_length))
+    if (args->corpus_length > ((~(size_t)0) - args->needle_length))
     {
         return 0;
     }
@@ -230,7 +231,7 @@ int orior_field_pair_project(const OriorFieldPairProjection *args)
     // positions onto one label, and merge classes that the oracle never joined. It gives an error.
     // The cast widens a 32 bit constant into size_t, which holds it on every target that this
     // builds for.
-    if (length > (size_t)UINT32_MAX)
+    if (length > (size_t)0xFFFFFFFFu)
     {
         return 0;
     }

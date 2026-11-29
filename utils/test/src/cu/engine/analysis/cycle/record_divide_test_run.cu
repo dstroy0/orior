@@ -3,6 +3,7 @@
 // record_divide_test_run.cu: steps, loading, running and narrow division
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/platform/platform_device.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "record_divide_test_internal.h"
 
@@ -146,7 +147,7 @@ void divide_take(const unsigned int *record, unsigned int offset, unsigned int b
         for (unsigned int bit = 0u; bit < bits; bit += 32u)
         {
             const unsigned long long total = (unsigned long long)(~value->limb[bit / 32u] & 0xFFFFFFFFu) + carry;
-            value->limb[bit / 32u] = (uint32_t)(total & 0xFFFFFFFFull);
+            value->limb[bit / 32u] = (embed_u32)(total & 0xFFFFFFFFull);
             carry = total >> 32u;
         }
         const unsigned int left = bits % 32u;

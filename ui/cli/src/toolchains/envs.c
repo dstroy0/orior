@@ -8,6 +8,7 @@
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "envs_internal.h"
 
 typedef struct
@@ -87,9 +88,9 @@ static void cli_add(const EnvsCtx *args)
             const char one = args->required->text[args->required->name[at].start + same];
             const char other = args->name.at[same];
             // Explicit cast reads the byte as its code point
-            const char one_lower = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)one});
+            const char one_lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
             // Explicit cast reads the byte as its code point
-            const char other_lower = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)other});
+            const char other_lower = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)other});
             if (one_lower != other_lower)
             {
                 break;

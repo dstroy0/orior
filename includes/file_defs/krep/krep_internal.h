@@ -4,12 +4,10 @@
 #ifndef KREP_INTERNAL_H
 #define KREP_INTERNAL_H
 
-#include "krep.h"
 #include "../../platform/platform.h"
+#include "krep.h"
 
 #include "crc.h"
-
-#include <stdlib.h>
 
 #define KREP_CHECK(condition_, evacaddr_, error_, type_)                                                               \
     engine_error_check((condition_), (type_), ENGINE_MODULE_KREP, (unsigned int)__LINE__, (const void *)(evacaddr_),   \

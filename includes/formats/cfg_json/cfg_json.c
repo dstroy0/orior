@@ -4,6 +4,7 @@
 #include "../../platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 typedef struct
@@ -89,7 +90,7 @@ static int cfg_json_digit_at(const CfgJsonWalk *walk)
 {
     // Explicit cast reads the byte as its code point
     return (walk->at < walk->length) &&
-           EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)walk->text[walk->at]);
+           EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)walk->text[walk->at]);
 }
 
 // the digits at the walk's place passed over: how many
@@ -238,7 +239,7 @@ static int cfg_json_value(CfgJsonWalk *walk, char byte)
         return cfg_json_quoted(walk);
     }
     // Explicit cast reads the byte as its code point
-    if ((byte == '-') || EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)byte))
+    if ((byte == '-') || EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)byte))
     {
         return cfg_json_number(walk);
     }
@@ -368,7 +369,7 @@ int cfg_json_unsigned(const char *text, const CfgJsonToken *token, unsigned long
 static unsigned int cfg_json_nibble(char digit)
 {
     // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-    const uint8_t code = (uint8_t)digit;
+    const embed_u8 code = (embed_u8)digit;
     if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = code))
     {
         return 16u;

@@ -5,9 +5,8 @@
 #ifndef CORE_RADIUS_WEIGHTS_H
 #define CORE_RADIUS_WEIGHTS_H
 
+#include "embed_types.h"
 #include "sim_rational.h"
-
-#include <stdint.h>
 
 // A sequence of rationals in one cell of the pool: `count` of them, the cell taken with room for `room`. A sequence
 // starts as zeros, the empty sequence with no cell. A call that gives a sequence takes its cell on the temporary tier.
@@ -206,20 +205,21 @@ typedef struct
     unsigned int primes_count;
     unsigned int orders;
     unsigned int modes;
-    uint32_t *primes;
-    uint32_t *inverse;
-    uint32_t *lengths;
-    uint32_t *residues;
-    uint32_t *lengths_device;
-    uint32_t *primes_device;
-    uint32_t *sums;
+    embed_u32 *primes;
+    embed_u32 *inverse;
+    embed_u32 *lengths;
+    embed_u32 *residues;
+    embed_u32 *lengths_device;
+    embed_u32 *primes_device;
+    embed_u32 *sums;
     unsigned int widest;
     int available;
 } CoreRadiusDevice;
 
 // the device's buffers for `orders` orders of at max `modes` weights, modulo `primes_count` primes: stored 0 where no
 // device answers or a buffer does not open
-void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsigned int modes, unsigned int primes_count);
+void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsigned int modes,
+                             unsigned int primes_count);
 
 void core_radius_device_close(CoreRadiusDevice *device);
 
@@ -229,13 +229,14 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
 
 // order k's three sums, spin, along and square, each over 2^(2 bits + 1). The call reads each back whole onto the
 // temporary tier, and drops the zeros at its end. Each is empty where the device is not available
-void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const OriorExactInteger *unit, CoreRadiusWeights sums[CORE_RADIUS_SUMS]);
+void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const OriorExactInteger *unit,
+                             CoreRadiusWeights sums[CORE_RADIUS_SUMS]);
 
 // The orders of `orders` carried to `order`, exact at s = -1 and magnitudes at s = +1. For every k <= order, the call
 // takes the inflow and the Z parts from f_k and u_k. It builds every order past those that `orders` contains from the
 // rule. With s = +1 and the orders at their magnitudes, each new order bounds the magnitudes of the
-// exact one mode by mode. With a device and a unit the Cauchy sums are the device's, every weight they read a multiple of 1 / unit. The
-// orders have room for order + 2 orders
+// exact one mode by mode. With a device and a unit the Cauchy sums are the device's, every weight they read a multiple
+// of 1 / unit. The orders have room for order + 2 orders
 void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned int order, const OriorExactInteger *unit,
                         CoreRadiusDevice *device, CoreRadiusOrders *orders);
 

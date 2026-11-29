@@ -17,8 +17,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define DOUBLE_FIELDS_TEST_LINE 4096ull
 #define DOUBLE_FIELDS_TEST_DRAWN 4096u
@@ -258,8 +256,14 @@ int program_main(int count, char **arguments)
     for (unsigned int output = 0u; output < DOUBLE_FIELDS_RECORD_OUTPUTS; output += 1u)
     {
         char what[160];
-        snprintf(what, sizeof(what), "%s: the ribosome answers what double_fields.c answers on every lane (%llu wrong)",
-                 s_names[output], wrong[output]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_put(&buffer_line, s_names[output]);
+            mmgr_line_put(&buffer_line, ": the ribosome answers what double_fields.c answers on every lane (");
+            mmgr_line_decimal(&buffer_line, wrong[output], 1u);
+            mmgr_line_put(&buffer_line, " wrong)");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         double_fields_test_check(&results, host_ran && (wrong[output] == 0ull), what);
     }
 

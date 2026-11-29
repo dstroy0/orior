@@ -1,6 +1,7 @@
 
 // test_steer_projection.c: projection and type agreement, and main
 #include "../../../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "test_steer_internal.h"
 
@@ -30,11 +31,11 @@ static int check_projection_closes(void)
 
     int failed = 0;
     const size_t length = 5u;
-    const uint32_t chain[5] = {0u, 1u, 2u, 3u, 4u};
-    uint8_t ranks[5];
-    uint32_t class_of[5];
-    uint32_t members[5];
-    uint32_t place[5];
+    const embed_u32 chain[5] = {0u, 1u, 2u, 3u, 4u};
+    embed_u8 ranks[5];
+    embed_u32 class_of[5];
+    embed_u32 members[5];
+    embed_u32 place[5];
     size_t classes = 0u;
 
     const OriorFieldProjection loose = {
@@ -109,15 +110,15 @@ static int check_projection_closes(void)
     // whose mean occupancies differed by a factor of 8.5. Erroring is checked here because a silent
     // degradation is indistinguishable from a good projection at the call site.
     const size_t wide_len = 400u;
-    uint32_t *const wide =
-        (uint32_t *)platform_cell_taken(wide_len * sizeof(uint32_t), platform_place_g_program_owner, 0);
-    uint8_t *const wide_ranks = (uint8_t *)platform_cell_taken(wide_len, platform_place_g_program_owner, 0);
-    uint32_t *const wide_class_of =
-        (uint32_t *)platform_cell_taken(wide_len * sizeof(uint32_t), platform_place_g_program_owner, 0);
-    uint32_t *const wide_members =
-        (uint32_t *)platform_cell_taken(wide_len * sizeof(uint32_t), platform_place_g_program_owner, 0);
-    uint32_t *const wide_place =
-        (uint32_t *)platform_cell_taken(wide_len * sizeof(uint32_t), platform_place_g_program_owner, 0);
+    embed_u32 *const wide =
+        (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u8 *const wide_ranks = (embed_u8 *)platform_cell_taken(wide_len, platform_place_g_program_owner, 0);
+    embed_u32 *const wide_class_of =
+        (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u32 *const wide_members =
+        (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u32 *const wide_place =
+        (embed_u32 *)platform_cell_taken(wide_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
 
     if ((wide == NULL) || (wide_ranks == NULL) || (wide_class_of == NULL) || (wide_members == NULL) ||
         (wide_place == NULL))
@@ -134,7 +135,7 @@ static int check_projection_closes(void)
     {
         for (size_t at = 0u; at < wide_len; at += 1u)
         {
-            wide[at] = (uint32_t)at;
+            wide[at] = (embed_u32)at;
         }
 
         size_t wide_classes = 0u;
@@ -219,7 +220,7 @@ static int check_projection_closes(void)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)(error);
+                const embed_i64 linea_value = (embed_i64)(error);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 8u);
@@ -318,7 +319,7 @@ static int check_any_type_agrees(void)
 
     int failed = 0;
     const size_t length = 16384u;
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(length, platform_place_g_program_owner, 0);
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(length, platform_place_g_program_owner, 0);
     if (corpus == NULL)
     {
         {
@@ -331,11 +332,11 @@ static int check_any_type_agrees(void)
     }
     build_skewed_field(corpus, length);
 
-    uint8_t needle[24];
+    embed_u8 needle[24];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 2048u, .bytes = sizeof(needle));
 
     const size_t alignments = (length - sizeof(needle)) + 1u;
-    uint8_t *const survivors = (uint8_t *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
     if (survivors == NULL)
     {
         {
@@ -404,8 +405,8 @@ static int check_any_type_agrees(void)
 
     // A field no byte engine can read. Projected to ranks it becomes one that every byte engine can.
     const size_t sample_len = 4096u;
-    uint32_t *const samples =
-        (uint32_t *)platform_cell_taken(sample_len * sizeof(uint32_t), platform_place_g_program_owner, 0);
+    embed_u32 *const samples =
+        (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
     if (samples == NULL)
     {
         {
@@ -419,14 +420,14 @@ static int check_any_type_agrees(void)
         return 1;
     }
 
-    uint64_t state = 0x5EEDu;
+    embed_u64 state = 0x5EEDu;
     for (size_t at = 0u; at < sample_len; at += 1u)
     {
         state = (state * 6364136223846793005ULL) + 1442695040888963407ULL;
 
         // Six distinct values at wildly different rates, each far outside a byte. The rarity
         // ordering has something to order and no byte engine could have read them.
-        const uint32_t roll = (uint32_t)(state >> 33) % 1000u;
+        const embed_u32 roll = (embed_u32)(state >> 33) % 1000u;
         if (roll < 500u)
         {
             samples[at] = 0xDEADBEEFu;
@@ -453,7 +454,7 @@ static int check_any_type_agrees(void)
         }
     }
 
-    uint32_t sample_needle[8];
+    embed_u32 sample_needle[8];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sample_needle, .src = samples + 1024u, .bytes = sizeof(sample_needle));
 
     const size_t sample_needle_len = sizeof(sample_needle) / sizeof(sample_needle[0]);
@@ -482,13 +483,13 @@ static int check_any_type_agrees(void)
         }
     }
 
-    uint8_t *const ranks = (uint8_t *)platform_cell_taken(sample_len, platform_place_g_program_owner, 0);
-    uint32_t *const class_of =
-        (uint32_t *)platform_cell_taken(sample_len * sizeof(uint32_t), platform_place_g_program_owner, 0);
-    uint32_t *const members =
-        (uint32_t *)platform_cell_taken(sample_len * sizeof(uint32_t), platform_place_g_program_owner, 0);
-    uint32_t *const place =
-        (uint32_t *)platform_cell_taken(sample_len * sizeof(uint32_t), platform_place_g_program_owner, 0);
+    embed_u8 *const ranks = (embed_u8 *)platform_cell_taken(sample_len, platform_place_g_program_owner, 0);
+    embed_u32 *const class_of =
+        (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u32 *const members =
+        (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
+    embed_u32 *const place =
+        (embed_u32 *)platform_cell_taken(sample_len * sizeof(embed_u32), platform_place_g_program_owner, 0);
     size_t classes = 0u;
     if ((ranks == NULL) || (class_of == NULL) || (members == NULL) || (place == NULL))
     {
@@ -523,7 +524,7 @@ static int check_any_type_agrees(void)
     }
     else
     {
-        uint8_t rank_needle[8];
+        embed_u8 rank_needle[8];
         for (size_t at = 0u; at < sample_needle_len; at += 1u)
         {
             rank_needle[at] = ranks[1024u + at];
@@ -579,7 +580,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    uint8_t *corpus = (uint8_t *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *corpus = (embed_u8 *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, 0);
     if (corpus == NULL)
     {
         {
@@ -595,7 +596,7 @@ int program_main(int argc, char **argv)
     /* The needle is taken FROM the field. It occurs at least once and the counts are not all
      * zero. A needle that never occurs grades the rejection path only and never the verification
      * path, and the two are where the arms could disagree. */
-    uint8_t needle[64];
+    embed_u8 needle[64];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 4096u, .bytes = sizeof(needle));
 
     OriorFieldCensus census;
@@ -635,7 +636,7 @@ int program_main(int argc, char **argv)
     // span what a byte field can be: no structure to find, rarity that varies, and a field that
     // repeats. A route that pays on one of them and costs on another is a route with a domain, and
     // the domain is what a reader needs.
-    uint8_t *swept = (uint8_t *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 *swept = (embed_u8 *)platform_cell_taken(STEER_CORPUS, platform_place_g_program_owner, 0);
     if (swept == NULL)
     {
         {
@@ -649,7 +650,7 @@ int program_main(int argc, char **argv)
     }
     for (CorpusType type = CORPUS_UNIFORM; type <= CORPUS_PERIODIC; type += 1)
     {
-        bench_build_bytes(swept, STEER_CORPUS, type, 0x5EEDu + (uint64_t)type);
+        bench_build_bytes(swept, STEER_CORPUS, type, 0x5EEDu + (embed_u64)type);
         failed += grade_field(bench_corpus_name(type), swept, STEER_CORPUS);
     }
     platform_cell_released(swept, platform_place_g_program_owner);
@@ -661,7 +662,7 @@ int program_main(int argc, char **argv)
      * text is tracked in this repository. The grader needs no network and no dataset fetch and
      * runs from a fresh clone. */
     size_t natural_len = 0u;
-    uint8_t *natural = read_whole_file(ORIOR_SOURCE_ROOT "/LICENSES/AGPL-3.0-or-later.txt", &natural_len);
+    embed_u8 *natural = read_whole_file(ORIOR_SOURCE_ROOT "/LICENSES/AGPL-3.0-or-later.txt", &natural_len);
     if (natural != NULL)
     {
         failed += grade_field("natural, AGPL English text", natural, natural_len);

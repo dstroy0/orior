@@ -4,6 +4,7 @@
 // with their lines and columns. Also the theorems that it declares, and the flagged words that it uses
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "validate_internal.h"
 
 // the max namespaces and sections open at once
@@ -119,8 +120,8 @@ typedef struct
 // whether a character is whitespace, as Unicode has it
 EMBED_INLINE int code_white(const ValidateCodeCtx *args)
 {
-    return ((args->character >= 0x09u) && (args->character <= 0x0du)) || (args->character == 0x20u) || (args->character == 0x85u) ||
-           (args->character == 0xa0u) || (args->character == 0x1680u) ||
+    return ((args->character >= 0x09u) && (args->character <= 0x0du)) || (args->character == 0x20u) ||
+           (args->character == 0x85u) || (args->character == 0xa0u) || (args->character == 0x1680u) ||
            ((args->character >= 0x2000u) && (args->character <= 0x200au)) || (args->character == 0x2028u) ||
            (args->character == 0x2029u) || (args->character == 0x202fu) || (args->character == 0x205fu) ||
            (args->character == 0x3000u);
@@ -134,9 +135,9 @@ EMBED_INLINE int code_word_character(const ValidateCodeCtx *args)
     {
         // Explicit cast reads the byte as its code point
         return (((args->character) < 0x80u) &&
-                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)(args->character)})) ||
+                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)(args->character)})) ||
                (((args->character) < 0x80u) &&
-                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(args->character)})) ||
+                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(args->character)})) ||
                ((args->character != 0u) && (args->character < 0x80u) &&
                 (cellul.chr(&(CatenaFinitaCfg){
                      .src = "_.'#!?", .cap = CLI_POOL_BYTES, .byte = (unsigned char)args->character}) != NULL));

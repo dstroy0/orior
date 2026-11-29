@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// system.h: the face of the system the window is on, the only part of the program written twice, once a system: the
-// monitors' areas; a window opened undecorated at a place, its events passed on as they come, its pixels presented from
-// a raster it is passed, its thread woken from another, its place read, its state changed and its closing; and the
-// scale the system draws it at. Nothing here takes memory: each window's record is the body's own (windows_window.c,
-// x11_window.c, in the folders of the platform)
+// system.h: the face of the system that the window is on, the only part of the program written twice, once a system.
+// That is the monitors' areas, and a window opened undecorated at a place. The window passes its events on as they
+// come, and presents its pixels from a raster that it gets. Its thread wakes from another, and the code reads its
+// place, changes its state, and closes it. Also the scale that the system draws it at. Nothing here takes memory: each
+// window's record is the body's own (windows_window.c, x11_window.c, in the folders of the platform)
 #ifndef GUI_SYSTEM_H
 #define GUI_SYSTEM_H
 #include "../../../includes/window/pointer.h"
@@ -31,11 +31,11 @@ typedef struct
     const GuiInput *input;
 } GuiEachInputCfg;
 
-// Where the system passes its events, each with the context given at the opening: the client sized, with the scale the
-// system draws at and the milliseconds of one refresh of its monitor; an input; the thread woken by another; the system
-// asking to close; where the pointer on the input is, as thread.h names the places, for the system's own drag and
-// resize; the window gone off the screen, minimized or unmapped, `displayed` 0, or back on it, 1; and the system's wish
-// for less motion changed
+// Where the system passes its events, each with the context given at the opening. That is the client sized, with the
+// scale that the system draws at and the milliseconds of one refresh of its monitor. Also an input, the thread woken by
+// another, and the system's request to close. Also where the pointer on the input is, as thread.h names the places, for
+// the system's own drag and resize. Also the window gone off the screen, minimized or unmapped, `displayed` 0, or back
+// on it, 1. Also a change in the system's wish for less motion
 typedef struct
 {
     void (*sized)(const GuiEachWidthHeightScaleCfg *args);
@@ -49,30 +49,32 @@ typedef struct
 
 // the monitors' areas into `areas`, sized for `max`, the system's main one first: their count
 unsigned int gui_system_areas(const GuiSystemAreasCfg *args);
-// the whole size of the monitor with the max pixels, the part a taskbar covers with the rest, where a window filling
-// it is: 0 by 0 where there is no display
+// the whole size of the monitor with the max pixels, and the part that a taskbar covers with the rest. That is where a
+// window that fills it is. It is 0 by 0 where there is no display
 void gui_system_display_max(const GuiSystemWidthCfg *args);
 // a window opened undecorated at `place`, titled `title`, its events passed as `events` says with `context`: the
-// window, or NULL with why given; the loop run until the window closes; the window closed, which the loop may do from
-// inside an event it passes on, the system's record saved for the loop to read; and the record given back once the
-// loop has returned
+// window, or NULL with why given
 GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args);
+// the loop run until the window closes
 void gui_system_run(const GuiSystemCfg *args);
+// the window closed, which the loop can do from inside an event it passes on. The system's record stays for the loop to
+// read
 void gui_system_close(const GuiSystemCfg *args);
+// the record given back once the loop returned
 void gui_system_free(const GuiSystemCfg *args);
-// a second window opened undecorated at `place`, which goes anywhere on any monitor and is in front of `owner`: its
-// events passed as `events` says with `context`, on the owner's loop and the owner's thread, its pixels written through
-// the system's drawing calls; the window, or NULL with why given. It is closed and given as any other, before its owner
-// is, and closing it leaves the owner and its loop running
+// a second window opened undecorated at `place`, which goes anywhere on any monitor and is in front of `owner`: the
+// window, or NULL with why given. It passes its events as `events` says with `context`, on the owner's loop and the
+// owner's thread. It writes its pixels through the system's drawing calls. The code closes it and gives it back as any
+// other, before its owner. Its close leaves the owner and its loop running
 GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args);
-// every event waiting taken and passed on, the loop not run, for a check that posts events to the window; and the
-// system's own handle of the window, for a check to post them to
+// every event that waits, taken and passed on, with the loop not run, for a check that posts events to the window
 void gui_system_pumped(const GuiSystemCfg *args);
+// the system's own handle of the window, for a check to post events to
 void *gui_system_native(const GuiSystemPositionCfg *args);
-// `raster` displayed in the client, its description copied, and displayed again as the system asks for the client to be
-// painted: where its pixels
-// lie in pages the system gave and the system can read them where they lie, copied from there into its own surface by
-// its graphics device and flipped onto the screen, else written through the system's drawing calls
+// the raster `raster` displayed in the client, with its description copied, and displayed again as the system asks for
+// a paint of the client. Its pixels can lie in pages that the system gave, where the system can read them. Then its
+// graphics device copies them into its own surface and flips it onto the screen. Else the code writes them through the
+// system's drawing calls
 void gui_system_present(const GuiSystemRasterCfg *args);
 // the rows of `raster` that `part` spans displayed again in the client, the rest located as last displayed
 void gui_system_present_part(const GuiSystemRasterCfg *args);
@@ -84,21 +86,23 @@ int gui_system_refresh_wait(void);
 // the window minimized, maximized or restored, or asked to close
 void gui_system_act(const GuiSystemCfg *args);
 // the window's icon given to the system as `title_icon` and `taskbar_icon`, each a raster of the icon's pixels with
-// their own alpha, straight, the system copying them: the title's and the taskbar's icon on Windows, _NET_WM_ICON on
-// X11
+// their own alpha, straight. The system copies them. On Windows they are the title's and the taskbar's icon, and on X11
+// _NET_WM_ICON
 void gui_system_icon(const GuiSystemTitleIconCfg *args);
-// where the window is, in the system's own pixels, and whether it fills its monitor; and the scale the system
-// draws it at, 1 at 96 dots an inch
+// where the window is, in the system's own pixels, and whether it fills its monitor
 void gui_system_on_position(const GuiSystemPositionCfg *args);
+// the scale that the system draws the window at, 1 at 96 dots an inch
 int gui_system_scale(const GuiSystemPositionCfg *args);
 // whether the system asks for less motion: 1 where it does; a change of it comes as the `motion` event
 int gui_system_motion_reduce(const GuiSystemPositionCfg *args);
-// The pointers' own surfaces, GUI_SYSTEM_POINTERS of them for the program, one for each pointer the window shows at
-// once: the hand's is 0. Each is a window of the system's over every window, which takes no input and shows its
-// pointer's picture with its own alpha. A put moves the surface `at`: the picture's top left goes to x, y of the client
-// of `system_read`. A `picture` that is not NULL is copied first: `width` by `height` pixels, each its color
-// multiplied by its alpha. A `shown` of 0 takes the surface off the screen. The first put of a surface opens it, and a
-// surface the system refuses shows nothing. The close lets every part of every surface go
+// The pointers' own surfaces, GUI_SYSTEM_POINTERS of them for the program, one for each pointer that the window shows
+// at once. The hand's is 0. Each is a window of the system's over every window, which takes no input and shows its
+// pointer's picture with its own alpha.
+//
+// A put moves the surface `at`: the picture's top left goes to x, y of the client of `system_read`. Where `picture` is
+// not NULL, the code copies it first: `width` by `height` pixels, each its color multiplied by its alpha. A `shown` of
+// 0 takes the surface off the screen. The first put of a surface opens it, and a surface that the system refuses shows
+// nothing. The close lets every part of every surface go
 #define GUI_SYSTEM_POINTERS 16u
 void gui_system_pointer_put(const GuiSystemPointerCfg *args);
 void gui_system_pointer_close(const GuiSystemPointerCfg *args);

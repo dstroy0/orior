@@ -1,12 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera_measure.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -90,10 +89,10 @@ static int measure_test_child_ends(unsigned long long *failed)
     return 2;
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     unsigned long long failed = 0ull;
     unsigned long long cases = 0ull;
     PlatformDeviceIdentity properties;

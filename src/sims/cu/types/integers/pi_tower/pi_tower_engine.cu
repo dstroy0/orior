@@ -142,11 +142,11 @@ void pi_tower_deep(SimResults *results, int count, char **arguments, const PiWid
     pi_tower_print_decimal(&results->line, position);
     mmgr_line_put(&results->line, ", on the engine\n");
     sim_flush(results);
-    g_pi_tower_stopped = 0;
-    const PlatformSignalHandler was = platform_signal_handled(SIGINT, pi_tower_stop);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &g_pi_tower_stopped, 0u);
+    const PlatformSignalHandler was = platform_signal_handled(PLATFORM_SIGNAL_INTERRUPT, pi_tower_stop);
     PiTowerBbpRun run;
     const int ran = pi_tower_bbp_sum(results, &bbp, 1, &run);
-    (void)platform_signal_handled(SIGINT, was);
+    (void)platform_signal_handled(PLATFORM_SIGNAL_INTERRUPT, was);
     pi_tower_bbp_progress(results, &bbp, &run);
     const unsigned int certified = ((ran != 0) && (run.finished != 0)) ? pi_tower_bbp_certified(&bbp, run.sum) : 0u;
     pi_tower_bbp_print(results, &bbp, &run, certified);

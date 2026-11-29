@@ -230,7 +230,7 @@ QryShared *qry_member_shared(const char *path)
     QryShared *const shared = (QryShared *)MapViewOfFile(section, FILE_MAP_ALL_ACCESS, 0u, 0u, 0u);
     CloseHandle(section);
     // a region whose whole the writer has not written yet is no run yet
-    if ((shared != NULL) && (atomic_load(&shared->whole) == 0ULL))
+    if ((shared != NULL) && (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->whole) == 0ULL))
     {
         UnmapViewOfFile(shared);
         return NULL;

@@ -4,6 +4,7 @@
 // by its text
 #include "../../../../includes/regexp/regexp.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "structure_internal.h"
 
 typedef struct
@@ -167,7 +168,7 @@ int cli_structure_lex(const CliStructureTextCtx *args)
             take = CLI_ALLOC_NAME;
         }
         // Explicit cast reads the byte as its code point
-        else if (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(character)}))
+        else if (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(character)}))
         {
             take = CLI_ALLOC_NUMBER;
         }

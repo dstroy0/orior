@@ -1,13 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "bodies.h"
 #include "../../../../includes/platform/platform.h"
+#include "bodies.h"
 
 #include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
 #include "track.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 int assign_bodies(TreeFrame *frames, unsigned int frame_count, unsigned int by_band)
 {

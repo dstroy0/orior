@@ -14,7 +14,6 @@ extern void test_sealed_types_are_g_gsm_and_the_k_files(void);
 extern void test_a_seal_and_key_files_are_not_sealed(void);
 extern void test_other_names_are_not_sealed(void);
 
-
 /*=======Mock Management=====*/
 static void CMock_Init(void)
 {
@@ -30,26 +29,28 @@ static void CMock_Destroy(void)
 void resetTest(void);
 void resetTest(void)
 {
-  tearDown();
-  CMock_Verify();
-  CMock_Destroy();
-  CMock_Init();
-  setUp();
+    tearDown();
+    CMock_Verify();
+    CMock_Destroy();
+    CMock_Init();
+    setUp();
 }
 void verifyTest(void);
 void verifyTest(void)
 {
-  CMock_Verify();
+    CMock_Verify();
 }
 
 /*=======Test Runner Used To Run Each Test=====*/
-static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE line_num)
+static void run_test(UnityTestFunction func, const char *name, UNITY_LINE_TYPE line_num)
 {
     Unity.CurrentTestName = name;
-    Unity.CurrentTestLineNumber = (UNITY_UINT) line_num;
+    Unity.CurrentTestLineNumber = (UNITY_UINT)line_num;
 #ifdef UNITY_USE_COMMAND_LINE_ARGS
     if (!UnityTestMatches())
+    {
         return;
+    }
 #endif
     Unity.NumberOfTests++;
     UNITY_CLR_DETAILS();
@@ -71,16 +72,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+int program_main(int argc, char **argv);
+int program_main(int argc, char **argv)
 {
-  UnityBegin("utils/test/src/ui/cli/unit/file_writing/test_file_writing/test_file_writing.c");
-  run_test(test_a_gsm_written_in_pieces_holds_its_bytes, "test_a_gsm_written_in_pieces_holds_its_bytes", 70);
-  run_test(test_the_seal_adjacent_it_holds_the_root_of_those_bytes, "test_the_seal_adjacent_it_holds_the_root_of_those_bytes", 75);
-  run_test(test_a_markdown_file_is_written_with_no_seal, "test_a_markdown_file_is_written_with_no_seal", 80);
-  run_test(test_writing_again_replaces_the_bytes_and_the_root, "test_writing_again_replaces_the_bytes_and_the_root", 92);
-  run_test(test_sealed_types_are_g_gsm_and_the_k_files, "test_sealed_types_are_g_gsm_and_the_k_files", 101);
-  run_test(test_a_seal_and_key_files_are_not_sealed, "test_a_seal_and_key_files_are_not_sealed", 108);
-  run_test(test_other_names_are_not_sealed, "test_other_names_are_not_sealed", 116);
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+    int parse_status = UnityParseOptions(argc, argv);
+    if (parse_status != 0)
+    {
+        if (parse_status < 0)
+        {
+            UnityPrint("utils/test/src/ui/cli/unit/file_writing/test_file_writing/test_file_writing.");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_a_gsm_written_in_pieces_holds_its_bytes");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_the_seal_adjacent_it_holds_the_root_of_those_bytes");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_a_markdown_file_is_written_with_no_seal");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_writing_again_replaces_the_bytes_and_the_root");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_sealed_types_are_g_gsm_and_the_k_files");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_a_seal_and_key_files_are_not_sealed");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_other_names_are_not_sealed");
+            UNITY_PRINT_EOL();
+            return 0;
+        }
+        return parse_status;
+    }
+#endif
+    UnityBegin("utils/test/src/ui/cli/unit/file_writing/test_file_writing/test_file_writing.c");
+    run_test(test_a_gsm_written_in_pieces_holds_its_bytes, "test_a_gsm_written_in_pieces_holds_its_bytes", 70);
+    run_test(test_the_seal_adjacent_it_holds_the_root_of_those_bytes,
+             "test_the_seal_adjacent_it_holds_the_root_of_those_bytes", 75);
+    run_test(test_a_markdown_file_is_written_with_no_seal, "test_a_markdown_file_is_written_with_no_seal", 80);
+    run_test(test_writing_again_replaces_the_bytes_and_the_root, "test_writing_again_replaces_the_bytes_and_the_root",
+             92);
+    run_test(test_sealed_types_are_g_gsm_and_the_k_files, "test_sealed_types_are_g_gsm_and_the_k_files", 101);
+    run_test(test_a_seal_and_key_files_are_not_sealed, "test_a_seal_and_key_files_are_not_sealed", 108);
+    run_test(test_other_names_are_not_sealed, "test_other_names_are_not_sealed", 116);
 
-  return UNITY_END();
+    return UNITY_END();
 }

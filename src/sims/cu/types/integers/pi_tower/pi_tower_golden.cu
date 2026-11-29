@@ -157,12 +157,12 @@ void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const PiTower
 }
 
 // set by an interrupt: the run stops after the sweep it is in and reports how far it reached
-volatile sig_atomic_t g_pi_tower_stopped = 0;
+embed_atomic_u32 g_pi_tower_stopped;
 
 void pi_tower_stop(int signal_number)
 {
     (void)signal_number;
-    g_pi_tower_stopped = 1;
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &g_pi_tower_stopped, 1u);
 }
 
 unsigned int pi_tower_bit_length(const PiWide &value)

@@ -95,18 +95,28 @@ void cli_pool_reported(const char *name, const VerbaLinea *report)
     }
 }
 
+// The pool that the entry of the platform places before program_main: CLI_POOL_BYTES whole, the regions of the
+// temporary tier among them. The open of cli_pool_made then finds it placed
+const unsigned long long g_program_pool_bytes = CLI_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
+
 int cli_pool_made(unsigned long long bytes)
 {
     // The platform opens the pool at the first request and empties it for each request while no cell is out. The pool
     // is CLI_POOL_BYTES whole, the regions of the temporary tier among them. The platform places the regions past the
-    // bytes that the request asks for. A request past the declared pool is a refusal. The rings' records take their
-    // places over their parts of the rings block with each emptied pool, before any thread takes a ticket
+    // bytes that the request asks for. A request past the declared pool is a refusal.
+    //
+    // The rings' records take their places over their parts of the rings block before any thread takes a ticket. That
+    // is with each emptied pool, and at the first request whether the pool empties. The block is no part of the
+    // pool. The entry of the platform can leave a cell out before program_main, and the first request then empties
+    // nothing
+    static int s_rings_placed;
     const int emptied = (bytes <= CLI_POOL_BYTES) &&
                         platform_open(CLI_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA) &&
                         platform_pool_emptied(bytes);
-    if (emptied)
+    if (emptied || !s_rings_placed)
     {
         cli_rings.positioned();
+        s_rings_placed = 1;
     }
     return emptied;
 }

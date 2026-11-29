@@ -3,9 +3,9 @@
 // themes_test.c: the themes' check: the entry's list read and written back the same, a theme found and a free name
 // made, one added from another, renamed and taken out, its colors set and put back, its icons set, taken off and
 // matched to a file's name, and one theme shared as text and read back
+#include "../../../../../includes/platform/owners.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/themes.h"
-#include "../../../../../includes/platform/owners.h"
 #include "../cli/cli_check.h"
 
 static GuiThemes s_themes;
@@ -29,8 +29,10 @@ static const char s_list[] =
     "{\"name\":\"Noon\",\"base\":\"light\",\"colors\":{}},"
     "{\"name\":\"Day\",\"base\":\"dark\",\"colors\":{\"accent\":\"#445566\"}}]";
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -45,10 +47,11 @@ int main(void)
                   (theme_at(&s_themes, 0u)->color[0].color == GUI_RGB(0x11u, 0x22u, 0x33u)) &&
                   (theme_at(&s_themes, 0u)->color[1].color == GUI_RGBA(0xaau, 0xbbu, 0xccu, 0xddu)),
               "a theme's colors read with their alpha, and a value that is no color is left out");
-    cli_check((theme_at(&s_themes, 0u)->icons == 2u) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_themes, 0u)->icon[1].mark, .other = "mk", .cap = 8ULL}) &&
-                  (theme_at(&s_themes, 0u)->icon[1].color[0] == '\0'),
-              "the icons with a pattern are read, the one without left out");
+    cli_check(
+        (theme_at(&s_themes, 0u)->icons == 2u) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_themes, 0u)->icon[1].mark, .other = "mk", .cap = 8ULL}) &&
+            (theme_at(&s_themes, 0u)->icon[1].color[0] == '\0'),
+        "the icons with a pattern are read, the one without left out");
     cli_check(EMBED_CALL(gui_themes_name.find, GuiThemesNameCfg, .themes_read = &s_themes, .name = "Day") == 1u,
               "a theme is found by its name");
     cli_check(EMBED_CALL(gui_themes_name.find, GuiThemesNameCfg, .themes_read = &s_themes, .name = "Dusk") == 2u,
@@ -60,16 +63,18 @@ int main(void)
     const unsigned long long written = mmgr_line_finish(&out);
     EMBED_CALL(gui_themes_text_table.read, GuiThemesTextCfg, .themes = &s_again, .text = text, .size = written,
                .owner = g_cli_view_owner);
-    cli_check((s_again.count == 2u) && (theme_at(&s_again, 0u)->colors == 2u) && (theme_at(&s_again, 0u)->icons == 2u) &&
-                  (theme_at(&s_again, 1u)->color[0].color == GUI_RGB(0x44u, 0x55u, 0x66u)) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_again, 0u)->icon[0].pattern, .other = "*.c", .cap = 8ULL}),
-              "the list written reads back the same");
+    cli_check(
+        (s_again.count == 2u) && (theme_at(&s_again, 0u)->colors == 2u) && (theme_at(&s_again, 0u)->icons == 2u) &&
+            (theme_at(&s_again, 1u)->color[0].color == GUI_RGB(0x44u, 0x55u, 0x66u)) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_again, 0u)->icon[0].pattern, .other = "*.c", .cap = 8ULL}),
+        "the list written reads back the same");
 
     char name[GUI_THEME_NAME];
     EMBED_CALL(gui_themes_name.free_name, GuiThemesNameCfg, .themes_read = &s_themes, .name = "Dusk", .name_out = name);
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Dusk", .cap = sizeof(name)}),
               "a name no theme has is free as it is");
-    EMBED_CALL(gui_themes_name.free_name, GuiThemesNameCfg, .themes_read = &s_themes, .name = "Night", .name_out = name);
+    EMBED_CALL(gui_themes_name.free_name, GuiThemesNameCfg, .themes_read = &s_themes, .name = "Night",
+               .name_out = name);
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Night 2", .cap = sizeof(name)}),
               "a taken name takes a number");
     EMBED_CALL(gui_themes_name.free_name, GuiThemesNameCfg, .themes_read = &s_themes, .name = GUI_THEME_BASE_NAME,
@@ -82,7 +87,8 @@ int main(void)
                   (theme_at(&s_themes, 2u)->icons == 2u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_themes, 2u)->name, .other = "Dark 2", .cap = 8ULL}),
               "a theme added from another takes its colors and icons under the new name");
-    EMBED_CALL(gui_themes_name.free_name, GuiThemesNameCfg, .themes_read = &s_themes, .name = "Dark 2", .name_out = name);
+    EMBED_CALL(gui_themes_name.free_name, GuiThemesNameCfg, .themes_read = &s_themes, .name = "Dark 2",
+               .name_out = name);
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Dark 3", .cap = sizeof(name)}),
               "a numbered name taken counts on from its stem");
     EMBED_CALL(gui_themes_at_name.rename, GuiThemesAtNameCfg, .themes = &s_themes, .at = 2u, .name = "Dusk");
@@ -116,11 +122,12 @@ int main(void)
     cli_check(theme_at(&s_themes, 2u)->icons == 3u, "an icon of a new pattern is added");
     EMBED_CALL(gui_themes_at_icon.icon_set, GuiThemesAtIconCfg, .themes = &s_themes, .at = 2u, .pattern = "*.c",
                .mark = "CC", .color = "");
-    cli_check((theme_at(&s_themes, 2u)->icons == 3u) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_themes, 2u)->icon[0].mark, .other = "CC", .cap = 8ULL}),
-              "an icon of a pattern set again takes its place");
-    const GuiThemeIcon *icon = EMBED_CALL(gui_theme_name.icon_match, GuiThemeNameCfg, .theme_read = theme_at(&s_themes, 2u),
-                                          .name = "window.H", .length = 8ULL);
+    cli_check(
+        (theme_at(&s_themes, 2u)->icons == 3u) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_themes, 2u)->icon[0].mark, .other = "CC", .cap = 8ULL}),
+        "an icon of a pattern set again takes its place");
+    const GuiThemeIcon *icon = EMBED_CALL(gui_theme_name.icon_match, GuiThemeNameCfg,
+                                          .theme_read = theme_at(&s_themes, 2u), .name = "window.H", .length = 8ULL);
     cli_check((icon != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = icon->mark, .other = "H", .cap = 8ULL}),
               "a pattern covers a name without case");
     icon = EMBED_CALL(gui_theme_name.icon_match, GuiThemeNameCfg, .theme_read = theme_at(&s_themes, 2u),
@@ -132,14 +139,16 @@ int main(void)
     cli_check(icon == NULL, "a name no pattern covers has no icon");
     EMBED_CALL(gui_themes_at_icon.icon_remove, GuiThemesAtIconCfg, .themes = &s_themes, .at = 2u, .pattern = "*.c");
     cli_check((theme_at(&s_themes, 2u)->icons == 2u) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_themes, 2u)->icon[0].pattern, .other = "Make*", .cap = 8ULL}),
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = theme_at(&s_themes, 2u)->icon[0].pattern, .other = "Make*", .cap = 8ULL}),
               "an icon taken off closes the gap");
 
     out = (VerbaLinea){text, sizeof(text), 0ULL};
     EMBED_CALL(gui_theme_out.text, GuiThemeOutCfg, .theme_read = theme_at(&s_themes, 2u), .out = &out);
     const unsigned long long shared = mmgr_line_finish(&out);
     cli_check((shared != 0ULL) && (text[0] == '{') && (text[shared - 1ULL] == '\n') &&
-                  cellul.has(&(CatenaFinitaCfg){.src = text, .other = "\n  \"name\": \"Dusk\",", .cap = sizeof(text), .other_cap = 19u}),
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = text, .other = "\n  \"name\": \"Dusk\",", .cap = sizeof(text), .other_cap = 19u}),
               "a theme shared is pretty text, one member a line");
     GuiTheme read;
     cli_check(EMBED_CALL(gui_theme_text_table.read, GuiThemeTextCfg, .text = text, .size = shared, .theme_out = &read,

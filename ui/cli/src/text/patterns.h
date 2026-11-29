@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// patterns.h: the patterns that scope the explorer, the search and the watching of files each from files of the tree,
-// a list for each, one pattern to a line (patterns.c).
+// patterns.h: the patterns that scope the explorer, the search and the watch of files, each from files of the tree.
+// There is a list for each, one pattern to a line (patterns.c).
 //
-// A pattern names files and folders as a `.gitignore` line does: `*` is for any characters of a name, `**` for any
-// folders, `?` for one character, and a trailing `/` names folders only. A pattern with no `/` but a trailing one names
-// a file or folder by its name wherever it is; one with a `/` names a path from the tree's top. A folder named takes
-// everything in it. A line starting with `#` and an empty line name nothing.
+// A pattern names files and folders as a `.gitignore` line does. The mark `*` is for any characters of a name, `**` for
+// any folders, and `?` for one character. A `/` at the end names folders only. A pattern with no `/` but one at its end
+// names a file or folder by its name wherever it is. A pattern with a `/` names a path from the tree's top. A folder
+// named takes everything in it, and a line that starts with `#` and an empty line name nothing.
 //
-// A pattern starting with `!` includes the files it names and hides every other: `!src/` with two stars after it alone
-// includes the files under src and no others. Several such patterns include the files any of them names, and a pattern
-// with no `!` hides files even among those. On Windows a pattern matches whatever the case
+// A pattern that starts with `!` includes the files it names and hides every other. For example, `!src/` with two stars
+// after it, alone, includes the files under src and no others. Several such patterns include the files that any of them
+// names, and a pattern with no `!` hides files even among those. On Windows a pattern matches whatever the case
 #ifndef PATTERNS_H
 #define PATTERNS_H
 #include "../command_line/cli_internal.h"
@@ -28,8 +28,8 @@ typedef struct CliPatternsTextCfg CliPatternsTextCfg;
 
 #define CLI_PATTERN_CHARACTERS 16384u
 
-// One pattern: as a path from the tree's top, `**/` before it where it names a name anywhere, its characters `length`
-// of the set's from `first`; and whether it names folders only
+// One pattern: as a path from the tree's top, with `**/` before it where it names a name anywhere. Also its characters,
+// `length` of the set's from `first`, and whether it names folders only
 typedef struct
 {
     unsigned int first;
@@ -37,8 +37,8 @@ typedef struct
     int folders;
 } CliPattern;
 
-// The patterns of one part: those that hide what they name, and those that include only what they name; the characters
-// they take, each as a pattern compares it
+// The patterns of one part: those that hide what they name, and those that include only what they name. Also the
+// characters they take, each as a pattern compares it
 typedef struct
 {
     CliPattern hide[CLI_PATTERNS_MAX];
@@ -60,22 +60,25 @@ enum
 
 // the patterns of `count` lines into `patterns`
 void cli_patterns_read(const CliPatternsLinesCfg *args);
-// the patterns of a set of files, one to a line: each matches files in the set, and one starting with `!` takes the
-// files it matches out; and the same read from `size` bytes of `text`, its lines split at line breaks where they are
+// the patterns of a set of files, one to a line. Each matches files in the set, and one that starts with `!` takes the
+// files it matches out
 void cli_patterns_read_set(const CliPatternsLinesCfg *args);
+// the same patterns read from `size` bytes of `text`, its lines split at line breaks where they are
 void cli_patterns_read_set_text(const CliPatternsTextCfg *args);
 // whether there are none; whether any pattern includes only what it names
 int cli_patterns_empty(const CliPatternsCfg *args);
 int cli_patterns_include_only(const CliPatternsCfg *args);
-// whether the patterns hide a file, or a folder where `dir` is 1: a folder is hidden here only where a pattern names
-// it; whether it contains a file included is the caller's to determine
+// whether the patterns hide a file, or a folder where `dir` is 1. Here a pattern hides a folder only where it names it.
+// The caller determines whether the folder contains a file included
 int cli_patterns_hides(const CliPatternsPathCfg *args);
 // whether a pattern that includes names the folder, or a folder it is in
 int cli_patterns_include_folder(const CliPatternsPathCfg *args);
 // the patterns as git's pathspecs put after `words`: what the patterns that include name, or the whole tree where none
-// do, less what the others name; what the patterns that include name alone; and what the patterns that hide leave out
+// do, less what the others name
 void cli_patterns_pathspecs(const CliPatternsCfg *args);
+// what the patterns that include name alone, as git's pathspecs put after `words`
 void cli_patterns_include_specs(const CliPatternsCfg *args);
+// what the patterns that hide leave out, as git's pathspecs put after `words`
 void cli_patterns_hidden_specs(const CliPatternsCfg *args);
 // the patterns of a part set from `count` lines: 1 where they changed; and the patterns of a part copied into
 // `patterns`, none where they were never set

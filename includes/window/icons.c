@@ -2,18 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // icons.c: the icons as the page's icons module draws them, each path in the path language of SVG, the moves, lines,
 // cubic curves, arcs and closes, absolute and relative, and its dots as circles. A curve is flattened to short lines,
-// and each line is positioned as a capsule, the pixels within half the line's width of it covered by the distance left to
-// its edge, the cover of a pixel the max any capsule gives it, which draws the line with round ends and joins; a dot
+// and each line is positioned as a capsule, the pixels within half the line's width of it covered by the distance left
+// to its edge, the cover of a pixel the max any capsule gives it, which draws the line with round ends and joins; a dot
 // is a capsule of no length. The cog is drawn from its teeth
 #include "icons.h"
+#include "embed_types.h"
 #include "palette.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "block.h"
 #include "../arith/arith.h"
+#include "block.h"
 
 #include "../utf8/utf8.h"
 
@@ -284,8 +285,8 @@ EMBED_INLINE float pen_py(const IconsCtx *args)
 }
 
 // a capsule of `radius` pixels about the line from x0, y0 to x1, y1 in pixels, on the cover. The share of each pixel is
-// the distance from its middle to the edge of the capsule, clamped. It applies where that is more than the pixel has. A capsule of
-// no length is a disc
+// the distance from its middle to the edge of the capsule, clamped. It applies where that is more than the pixel has. A
+// capsule of no length is a disc
 EMBED_INLINE void pen_capsule(const IconsCtx *args)
 {
     // the square's side is far inside what an int represents
@@ -506,10 +507,10 @@ EMBED_INLINE void pen_curve(const IconsCtx *args)
 {
     const float x0 = args->pen->x;
     const float y0 = args->pen->y;
-    const float length = (arith_hypot_f32(args->x1 - x0, args->y1 - y0) +
-                          arith_hypot_f32(args->x2 - args->x1, args->y2 - args->y1) +
-                          arith_hypot_f32(args->x - args->x2, args->y - args->y2)) *
-                         args->pen->scale;
+    const float length =
+        (arith_hypot_f32(args->x1 - x0, args->y1 - y0) + arith_hypot_f32(args->x2 - args->x1, args->y2 - args->y1) +
+         arith_hypot_f32(args->x - args->x2, args->y - args->y2)) *
+        args->pen->scale;
     // the points along a curve of an icon are far fewer than an unsigned int counts
     unsigned int steps = (unsigned int)arith_ceil_f32(length / ICONS_STEP);
     steps = (steps < 4u) ? 4u : steps;
@@ -644,7 +645,7 @@ EMBED_INLINE int icons_number(const IconsCtx *args)
     float whole = 0.0f;
     unsigned int digits = 0u;
     // Explicit casts read each byte as its code point
-    while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)*text))
+    while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*text))
     {
         whole = (whole * 10.0f) + (float)(*text - '0');
         text += 1;
@@ -656,7 +657,7 @@ EMBED_INLINE int icons_number(const IconsCtx *args)
         text += 1;
         float place = 0.1f;
         // Explicit cast reads the byte as its code point
-        while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)*text))
+        while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*text))
         {
             fraction += (float)(*text - '0') * place;
             place /= 10.0f;
@@ -689,18 +690,18 @@ EMBED_INLINE int icons_numbers(const IconsCtx *args)
 // Explicit cast reads the byte as its code point
 EMBED_INLINE int icons_character(const IconsCtx *args)
 {
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA, .byte = (uint8_t)args->byte);
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA, .byte = (embed_u8)args->byte);
 }
 
 // one part of a path drawn by its command with the numbers that follow it: 1, or 0 where the numbers run out
 EMBED_INLINE int pen_command(const IconsCtx *args)
 {
     // Explicit casts read the command as its code point, and the folded letter back as a command
-    const int relative = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_LOWER, .byte = (uint8_t)args->command);
+    const int relative = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->command);
     const float base_x = relative ? args->pen->x : 0.0f;
     const float base_y = relative ? args->pen->y : 0.0f;
     // Explicit cast reads the byte as its code point
-    const char upper = (char)EMBED_CALL(ascii.upper, AsciiCfg, .byte = (uint8_t)args->command);
+    const char upper = (char)EMBED_CALL(ascii.upper, AsciiCfg, .byte = (embed_u8)args->command);
     float values[7];
     switch (upper)
     {
@@ -775,8 +776,8 @@ EMBED_INLINE int pen_command(const IconsCtx *args)
     return 1;
 }
 
-// the path `d`, drawn. Each command goes with the numbers that follow it, and more numbers repeat the command. The pairs
-// after a move draw as lines. A close is a line back to where the subpath began
+// the path `d`, drawn. Each command goes with the numbers that follow it, and more numbers repeat the command. The
+// pairs after a move draw as lines. A close is a line back to where the subpath began
 EMBED_INLINE void pen_path(const IconsCtx *args)
 {
     const char *at = args->d;
@@ -879,7 +880,7 @@ EMBED_INLINE int icons_draw(const IconsCtx *args)
     const unsigned long long pixels = (unsigned long long)args->size * args->size;
     // the coverage floats lie in the icons' work part of the block, one icon's at a time
     float *const floats = (float *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_ICON_WORK,
-                                                     .bytes = pixels * sizeof(*floats));
+                                                      .bytes = pixels * sizeof(*floats));
     // the cover comes from the covers ring of the block. The cache empties that ring before it as it fills
     unsigned char *const cover = EMBED_CALL(gui_block_part.take, GuiBlockPartCfg, .part = GUI_BLOCK_ICON_COVERS,
                                             .cursor = &args->icons->covers_used, .bytes = pixels);

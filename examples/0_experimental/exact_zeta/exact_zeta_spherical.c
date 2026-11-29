@@ -26,16 +26,11 @@
  *       over 1 - rho. At each step, the error of the device on a term grows by that factor. It also gains a few units
  *       of 2^-62 at most, as bounds() counts them.
  */
-#include "zeta_exact.h"
 #include "../../../includes/platform/platform.h"
+#include "embed_types.h"
+#include "zeta_exact.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief The bits of the scale of the device. */
 #define SCALE_BITS 62
@@ -90,15 +85,15 @@ static void *spherical_memory(void *block)
  * @param[in] handle The file [BORROWS].
  * @param[in] value  The integer [BORROWS].
  */
-static void put(FILE *handle, const OriorExactInteger *value)
+static void put(PlatformFile *handle, const OriorExactInteger *value)
 {
-    const int64_t bits = z_bit_length(value);
-    const int64_t count = (bits > 0) ? ((bits + 31) / 32) : 1;
-    fwrite(&count, sizeof(int64_t), 1u, handle);
+    const embed_i64 bits = z_bit_length(value);
+    const embed_i64 count = (bits > 0) ? ((bits + 31) / 32) : 1;
+    platform_file_write_items(&count, sizeof(embed_i64), 1u, handle);
     // The limb count is at least one, and within the width.
-    fwrite(value->limb, sizeof(uint32_t), (size_t)count, handle);
-    const int64_t sign = value->sign;
-    fwrite(&sign, sizeof(int64_t), 1u, handle);
+    platform_file_write_items(value->limb, sizeof(embed_u32), (size_t)count, handle);
+    const embed_i64 sign = value->sign;
+    platform_file_write_items(&sign, sizeof(embed_i64), 1u, handle);
 }
 
 /**
@@ -120,7 +115,7 @@ static void constants(OriorExactInteger *inv_pi, OriorExactInteger artanh[ARTANH
     z_floor_div(&top, &pi_value, inv_pi);
     OriorExactInteger unit;
     z_two_to(SCALE_BITS, &unit);
-    for (int64_t k = 0; k < ARTANH_TERMS; k += 1)
+    for (embed_i64 k = 0; k < ARTANH_TERMS; k += 1)
     {
         OriorExactInteger odd;
         z_set(&odd, (2 * k) + 1);
@@ -131,11 +126,11 @@ static void constants(OriorExactInteger *inv_pi, OriorExactInteger artanh[ARTANH
     z_mul(&work, &work, &work_square);
     OriorExactInteger guard;
     z_two_to(GUARD_BITS, &guard);
-    for (int64_t k = 0; k < COS_TERMS; k += 1)
+    for (embed_i64 k = 0; k < COS_TERMS; k += 1)
     {
         OriorExactInteger factorial;
         z_set(&factorial, 1);
-        for (int64_t j = 2; j <= (2 * k); j += 1)
+        for (embed_i64 j = 2; j <= (2 * k); j += 1)
         {
             z_mul_small(&factorial, j, &factorial);
         }
@@ -161,7 +156,7 @@ static void constants(OriorExactInteger *inv_pi, OriorExactInteger artanh[ARTANH
  * @param[in]  n      The index.
  * @param[out] result The factor [BORROWS].
  */
-static void growth(const ZetaRational *x, const ZetaRational *r, int64_t n, ZetaRational *result)
+static void growth(const ZetaRational *x, const ZetaRational *r, embed_i64 n, ZetaRational *result)
 {
     ZetaRational half;
     rational_small((2 * n) + 1, 2, &half);
@@ -187,8 +182,8 @@ static void growth(const ZetaRational *x, const ZetaRational *r, int64_t n, Zeta
  * @param[out] largest The largest partial sum or term [BORROWS].
  * @return             The count of terms.
  */
-static int64_t series_terms(const ZetaRational *x, const ZetaRational *r, const ZetaRational *need, ZetaRational *tail,
-                            ZetaRational *largest)
+static embed_i64 series_terms(const ZetaRational *x, const ZetaRational *r, const ZetaRational *need,
+                              ZetaRational *tail, ZetaRational *largest)
 {
     ZetaRational term;
     ZetaRational total;
@@ -199,7 +194,7 @@ static int64_t series_terms(const ZetaRational *x, const ZetaRational *r, const 
     *largest = one;
     ZetaRational r_square;
     rational_mul(r, r, &r_square);
-    for (int64_t n = 0;; n += 1)
+    for (embed_i64 n = 0;; n += 1)
     {
         ZetaRational ratio;
         ZetaRational under;
@@ -238,8 +233,8 @@ static int64_t series_terms(const ZetaRational *x, const ZetaRational *r, const 
 /** @brief The term counts of both routes, and the bound on the error of each route over the grid. */
 typedef struct
 {
-    int64_t first;             /**< The terms of route one. */
-    int64_t second;            /**< The terms of route two. */
+    embed_i64 first;           /**< The terms of route one. */
+    embed_i64 second;          /**< The terms of route two. */
     ZetaRational first_error;  /**< The bound of route one, in units of 2^-62. */
     ZetaRational second_error; /**< The bound of route two, in units of 2^-62. */
     ZetaRational largest;      /**< The largest partial sum of route one. */
@@ -291,7 +286,7 @@ static RouteBounds bounds(const ZetaRational *u_high, const ZetaRational *r_high
     rational_small(0, 1, &total);
     ZetaRational four;
     rational_small(4, 1, &four);
-    for (int64_t n = 0; n < result.first; n += 1)
+    for (embed_i64 n = 0; n < result.first; n += 1)
     {
         rational_add(&total, &error, &total);
         ZetaRational factor;
@@ -311,7 +306,7 @@ static RouteBounds bounds(const ZetaRational *u_high, const ZetaRational *r_high
     rational_small(1, 1, &term);
     ZetaRational five;
     rational_small(5, 1, &five);
-    for (int64_t n = 0; n < result.second; n += 1)
+    for (embed_i64 n = 0; n < result.second; n += 1)
     {
         rational_add(&total, &error, &total);
         rational_add(&size, &term, &size);
@@ -372,11 +367,11 @@ static void exact_first(const ZetaRational *u, const ZetaRational *r, const Zeta
                         ZetaRational *tail)
 {
     ZetaRational largest;
-    const int64_t count = series_terms(u, r, need, tail, &largest);
+    const embed_i64 count = series_terms(u, r, need, tail, &largest);
     ZetaRational term;
     rational_small(1, 1, &term);
     rational_small(1, 1, total);
-    for (int64_t n = 0; n < (count - 1); n += 1)
+    for (embed_i64 n = 0; n < (count - 1); n += 1)
     {
         ZetaRational factor;
         growth(u, r, n, &factor);
@@ -394,8 +389,8 @@ typedef struct
     size_t lanes;       /**< How many lanes. */
     int host;           /**< Whether the host records equal those of the device. */
     char steps[64];     /**< The steps of the device. */
-    int64_t r_count;    /**< How many values of r. */
-    int64_t u_count;    /**< How many values of u. */
+    embed_i64 r_count;  /**< How many values of r. */
+    embed_i64 u_count;  /**< How many values of u. */
     RouteBounds bounds; /**< The bounds of both routes. */
 } SphericalRun;
 
@@ -409,14 +404,14 @@ typedef struct
  */
 static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun *run)
 {
-    run->r_count = (int64_t)R_HIGH << r_bits;
-    run->u_count = (int64_t)1 << (u_bits - 1);
-    const int64_t lanes = run->r_count * run->u_count;
+    run->r_count = (embed_i64)R_HIGH << r_bits;
+    run->u_count = (embed_i64)1 << (u_bits - 1);
+    const embed_i64 lanes = run->r_count * run->u_count;
     run->lanes = (size_t)lanes;
     ZetaRational u_high;
     ZetaRational r_high;
-    rational_small(run->u_count - 1, (int64_t)1 << u_bits, &u_high);
-    rational_small(run->r_count - 1, (int64_t)1 << r_bits, &r_high);
+    rational_small(run->u_count - 1, (embed_i64)1 << u_bits, &u_high);
+    rational_small(run->r_count - 1, (embed_i64)1 << r_bits, &r_high);
     run->bounds = bounds(&u_high, &r_high);
     OriorExactInteger inv_pi;
     OriorExactInteger artanh[ARTANH_TERMS];
@@ -425,20 +420,20 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
 
     const char *const given = "build/spherical_in.bin";
     const char *const taken = "build/spherical_out.txt";
-    FILE *const input = fopen(given, "wb");
+    PlatformFile *const input = platform_file_open(given, "wb");
     if (input == NULL)
     {
         zeta_stop("cannot write the input of the device");
     }
-    const int64_t header[8] = {lanes,
-                               (lanes < CHECKED) ? lanes : CHECKED,
-                               run->u_count,
-                               ARTANH_TERMS,
-                               COS_TERMS,
-                               run->bounds.first,
-                               run->bounds.second,
-                               NEWTON_STEPS};
-    fwrite(header, sizeof(int64_t), 8u, input);
+    const embed_i64 header[8] = {lanes,
+                                 (lanes < CHECKED) ? lanes : CHECKED,
+                                 run->u_count,
+                                 ARTANH_TERMS,
+                                 COS_TERMS,
+                                 run->bounds.first,
+                                 run->bounds.second,
+                                 NEWTON_STEPS};
+    platform_file_write_items(header, sizeof(embed_i64), 8u, input);
     OriorExactInteger step;
     z_two_to(SCALE_BITS - u_bits, &step);
     put(input, &step);
@@ -453,25 +448,19 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
     {
         put(input, &cosine[at]);
     }
-    fclose(input);
+    platform_file_close(input);
 
-    char command[1024];
-#ifdef _WIN32
-    (void)_putenv("CYCLE_RECORD_RETAIN_PTX=1");
-    snprintf(command, sizeof(command), "\"\"%s\" \"%s\" \"%s\" >build\\spherical_device.txt 2>&1\"", binary, given,
-             taken);
-#else
-    snprintf(command, sizeof(command),
-             "CYCLE_RECORD_RETAIN_PTX=1 \"%s\" \"%s\" \"%s\" >build/spherical_device.txt 2>&1", binary, given, taken);
-#endif
-    if (system(command) != 0)
+    // the device program keeps the PTX of each record that it compiles
+    (void)platform_environment_set("CYCLE_RECORD_RETAIN_PTX", "1");
+    const char *const device_run[4] = {binary, given, taken, NULL};
+    if ((int)platform_program_run(device_run, "build/spherical_device.txt") != 0)
     {
-        FILE *const log = fopen("build/spherical_device.txt", "r");
+        PlatformFile *const log = platform_file_open("build/spherical_device.txt", "r");
         if (log != NULL)
         {
             static char text[4096];
-            const size_t length = fread(text, 1u, sizeof(text) - 1u, log);
-            fclose(log);
+            const size_t length = platform_file_read_items(text, 1u, sizeof(text) - 1u, log);
+            platform_file_close(log);
             text[length] = '\0';
             {
                 VerbaLinea *const output_line = platform_line_out();
@@ -483,13 +472,13 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         zeta_stop("the device run failed");
     }
 
-    FILE *const output = fopen(taken, "r");
+    PlatformFile *const output = platform_file_open(taken, "r");
     if (output == NULL)
     {
         zeta_stop("the device wrote no output");
     }
-    int64_t offsets[3];
-    int64_t widths[3];
+    embed_i64 offsets[3];
+    embed_i64 widths[3];
     size_t place_count = 0u;
     run->values = (OriorExactInteger(*)[3])spherical_memory(
         platform_cell_cleared(run->lanes + 1u, sizeof(OriorExactInteger[3]), platform_place_g_program_owner, 0));
@@ -497,12 +486,13 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
     run->host = 0;
     run->steps[0] = '\0';
     static char line[65536];
-    while (fgets(line, sizeof(line), output) != NULL)
+    while (platform_file_text_read(line, sizeof(line), output) != NULL)
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
         char first[32] = {0};
-        if (sscanf(line, "%31s", first) != 1)
+        PlatformFields scanned;
+        if (!(platform_fields_text(&scanned, line) && platform_field_word(&scanned, first, 32u)))
         {
             continue;
         }
@@ -511,7 +501,10 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         {
             long long offset = 0;
             long long width = 0;
-            if ((sscanf(line, "%*s %*s %lld %lld", &offset, &width) == 2) && (place_count < 3u))
+            if (((platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+                  platform_field_word(&scanned, NULL, 0u) && platform_field_i64(&scanned, &offset) &&
+                  platform_field_i64(&scanned, &width))) &&
+                (place_count < 3u))
             {
                 offsets[place_count] = offset;
                 widths[place_count] = width;
@@ -523,7 +516,8 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
                        .ci = EMBED_FALSE))
         {
             char flag[16] = {0};
-            run->host = (sscanf(line, "%*s %15s", flag) == 1) &&
+            run->host = ((platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+                          platform_field_word(&scanned, flag, 16u))) &&
                         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "1", .ci = EMBED_FALSE));
             continue;
@@ -531,7 +525,8 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "steps",
                        .ci = EMBED_FALSE))
         {
-            (void)sscanf(line, "%*s %63s", run->steps);
+            (void)(platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+                   platform_field_word(&scanned, run->steps, 64u));
             continue;
         }
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -551,12 +546,13 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         while ((*cursor != '\0') && (words < ORIOR_EXACT_LIMBS))
         {
             char *end = cursor;
-            const unsigned long value = strtoul(cursor, &end, 16);
+            const unsigned long value = (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = cursor,
+                                                                  .end = (const char **)(&end), .base = 16);
             if (end == cursor)
             {
                 break;
             }
-            word.limb[words] = (uint32_t)value;
+            word.limb[words] = (embed_u32)value;
             words += 1u;
             cursor = end;
         }
@@ -589,7 +585,7 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         }
         row += 1u;
     }
-    fclose(output);
+    platform_file_close(output);
     run->lanes = row;
 }
 
@@ -608,17 +604,15 @@ static void in_scale(const OriorExactInteger *units, ZetaRational *result)
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
     if (argument_count < 2)
     {
         zeta_stop("usage: exact_zeta_spherical <binary> [r_bits] [u_bits]");
     }
     const char *const binary = arguments[1];
-    const int r_bits = (argument_count > 2) ? atoi(arguments[2]) : 3;
-    const int u_bits = (argument_count > 3) ? atoi(arguments[3]) : 7;
+    const int r_bits =
+        (argument_count > 2) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL) : 3;
+    const int u_bits =
+        (argument_count > 3) ? (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL) : 7;
     SphericalRun run;
     run_device(binary, r_bits, u_bits, &run);
     const RouteBounds *const route = &run.bounds;
@@ -685,7 +679,7 @@ int program_main(int argument_count, char **arguments)
     z_floor_div(&negative, &together_rational.under, &together);
     z_neg(&together, &together);
     int origin = 1;
-    for (int64_t ri = 0; ri < run.r_count; ri += 1)
+    for (embed_i64 ri = 0; ri < run.r_count; ri += 1)
     {
         origin = origin && orior_exact_equal(&run.values[ri * run.u_count][0], &one_unit);
     }
@@ -730,10 +724,10 @@ int program_main(int argument_count, char **arguments)
     }
 
     int control = 1;
-    const int64_t corners[4][2] = {{0, run.u_count - 1},
-                                   {run.r_count / 2, run.u_count / 2},
-                                   {run.r_count - 1, run.u_count - 1},
-                                   {run.r_count - 1, 1}};
+    const embed_i64 corners[4][2] = {{0, run.u_count - 1},
+                                     {run.r_count / 2, run.u_count / 2},
+                                     {run.r_count - 1, run.u_count - 1},
+                                     {run.r_count - 1, 1}};
     OriorExactInteger need_under;
     z_two_to(80, &need_under);
     ZetaRational need;
@@ -742,8 +736,8 @@ int program_main(int argument_count, char **arguments)
     {
         ZetaRational r;
         ZetaRational u;
-        rational_small(corners[at][0], (int64_t)1 << r_bits, &r);
-        rational_small(corners[at][1], (int64_t)1 << u_bits, &u);
+        rational_small(corners[at][0], (embed_i64)1 << r_bits, &r);
+        rational_small(corners[at][1], (embed_i64)1 << u_bits, &u);
         ZetaRational exact;
         ZetaRational tail;
         exact_first(&u, &r, &need, &exact, &tail);

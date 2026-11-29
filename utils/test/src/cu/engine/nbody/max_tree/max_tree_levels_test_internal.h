@@ -9,9 +9,6 @@
 // overlap at every pair of levels from the one own-node pair table. Host only; no device is touched.
 #include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #define LEVELS_TEST_PROBES 12u
 
 #define LEVELS_TEST_EXTENT_MAX 7u

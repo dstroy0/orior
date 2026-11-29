@@ -13,17 +13,7 @@ CubinRunClocks s_clocks;
 // the host's clock in nanoseconds, from a start of its own and only ever read against itself
 unsigned long long cubin_run_host_now(void)
 {
-#if defined(_WIN32)
-    LARGE_INTEGER counter;
-    LARGE_INTEGER frequency;
-    QueryPerformanceCounter(&counter);
-    QueryPerformanceFrequency(&frequency);
-    return (unsigned long long)(((double)counter.QuadPart * 1000000000.0) / (double)frequency.QuadPart);
-#else
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    return ((unsigned long long)now.tv_sec * 1000000000ULL) + (unsigned long long)now.tv_nsec;
-#endif
+    return platform_clock_ns();
 }
 
 // the host's turn given up while the part runs, so that reading the stop event does not occupy the processor

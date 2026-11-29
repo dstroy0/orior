@@ -3,7 +3,7 @@
 #ifndef OUTPUT_H
 #define OUTPUT_H
 
-#include <stdio.h>
+#include "../../../../includes/platform/platform.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -34,9 +34,9 @@ extern "C"
         const char *set;
         char *const *samples;
         unsigned int count;
-        FILE *nodes;
-        FILE *submission;
-        FILE *report;
+        PlatformFile *nodes;
+        PlatformFile *submission;
+        PlatformFile *report;
     } OutputRequest;
 
     // reads each sample's .points, .links, and its .faces and .divide when it has them, and checks its graph whole
@@ -50,7 +50,7 @@ extern "C"
     // closes a file the output wrote, checked: a write that failed on it, or a close that fails, has lost rows. NULL is
     // no file, which is valid. When the file did not close whole its name goes to stderr and 0 is returned; 1 when it
     // did
-    int output_close(FILE *file, const char *name);
+    int output_close(PlatformFile *file, const char *name);
 
 #ifdef OUTPUT_TEST_FAULTS
     // the test's faults, compiled into test/output_test alone: `output_test_skew` is added to each frame pair's ends

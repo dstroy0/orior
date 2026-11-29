@@ -26,16 +26,14 @@
 //
 // It runs in a query run (qry_run.sh): every record it writes is passed to the run's writer.
 #include "../../../../../../../includes/file_defs/kqr/kqr_record.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../../../../includes/platform/platform.h"
 
 #include "../../../../../../../includes/parsers/who.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/table_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 // The pool of the check. A part's record of 16 MB opens with its text form, and the four rooms hold more than 64 MB
 const unsigned long long g_program_pool_bytes = 1ULL << 30u;
@@ -225,7 +223,14 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
     char *const text = rendered(&s_record, &size, 1u);
     check_that(text != NULL, "a part's record renders its text form");
     char again[1024];
-    snprintf(again, sizeof(again), "%s/kqr_check_part_%u.kqr", folder, number);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(again, sizeof(again));
+        mmgr_line_put(&buffer_line, folder);
+        mmgr_line_put(&buffer_line, "/kqr_check_part_");
+        mmgr_line_decimal(&buffer_line, number, 1u);
+        mmgr_line_put(&buffer_line, ".kqr");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(kqr_tabled(&s_record, qry_member_run(), again) == 1,
                "a part's record is made a view of the run's table");
     check_that(view_same(&s_record), "and its rows put together the record as it was read");
@@ -312,7 +317,12 @@ int program_main(int count, char **words)
     }
     char path[1024];
     char error[1280];
-    snprintf(path, sizeof(path), "%s/kqr_check.kqr", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/kqr_check.kqr");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if (qry_member_filed(
             path, s_written,
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ull)
@@ -420,7 +430,11 @@ int program_main(int count, char **words)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = sizeof(s_sample), .val = 0);
     s_sample.identity = identity_of("00000000000000f3 12 256 4096 100 648 00000000000000bb");
     s_sample.answer = KQR_CENSORED;
-    snprintf(s_sample.refusal, sizeof(s_sample.refusal), "the gate blocked it");
+    {
+        VerbaLinea buffer_line = mmgr_line_over(s_sample.refusal, sizeof(s_sample.refusal));
+        mmgr_line_put(&buffer_line, "the gate blocked it");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     kqr_sample_by(&s_record, &s_sample, put);
     identity = identity_of("00000000000000ad 12 0 0 0 2 00000000000000bb");
     check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.answer == KQR_ANSWERS),
@@ -439,9 +453,21 @@ int program_main(int count, char **words)
                "and a sample refused with its refusal");
     kqr_paths_clear(&s_record);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_path, .bytes = sizeof(s_path), .val = 0);
-    snprintf(s_path.first, sizeof(s_path.first), "word_add");
-    snprintf(s_path.second, sizeof(s_path.second), "word_xor");
-    snprintf(s_path.verdict, sizeof(s_path.verdict), "open 3");
+    {
+        VerbaLinea buffer_line = mmgr_line_over(s_path.first, sizeof(s_path.first));
+        mmgr_line_put(&buffer_line, "word_add");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(s_path.second, sizeof(s_path.second));
+        mmgr_line_put(&buffer_line, "word_xor");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(s_path.verdict, sizeof(s_path.verdict));
+        mmgr_line_put(&buffer_line, "open 3");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     kqr_path_add_by(&s_record, &s_path, put);
     check_that(s_record.changed, "a record put to is changed");
     check_that(view_same(&s_record),
@@ -481,7 +507,13 @@ int program_main(int count, char **words)
                "what this run put comes after a who of the code that put it, one cycle numbered after the record's "
                "own, its seed and its last round");
     char put_line[64];
-    snprintf(put_line, sizeof(put_line), "\nwho %s\ncycle 3 check\n", put_code);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(put_line, sizeof(put_line));
+        mmgr_line_put(&buffer_line, "\nwho ");
+        mmgr_line_put(&buffer_line, put_code);
+        mmgr_line_put(&buffer_line, "\ncycle 3 check\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(
         (text != NULL) &&
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,

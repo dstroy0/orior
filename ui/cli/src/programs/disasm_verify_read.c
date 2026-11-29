@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// disasm_verify_read.c: the texts the verification reads: the functions an IR text defines, the program's symbol of a
-// function as llvm-nm lists it, the instructions of a function as llvm-objdump prints them and as the plugin ghidra's
-// script writes them, and whether two readings give the same instructions, the two readers' spellings of one
-// instruction taken as one
+// disasm_verify_read.c: the texts that the verification reads. That is the functions that an IR text defines, and the
+// program's symbol of a function as llvm-nm lists it. Also the instructions of a function as llvm-objdump prints them,
+// and as the script of the plugin ghidra writes them. Also whether two readings give the same instructions, with the
+// two readers' forms of one instruction taken as one
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "disasm_verify.h"
+#include "embed_types.h"
 
 typedef struct
 {
@@ -52,11 +53,11 @@ EMBED_INLINE unsigned long long read_line_end(const DisasmVerifyReadCtx *args)
 EMBED_INLINE int read_by_name(const DisasmVerifyReadCtx *args)
 {
     // Explicit cast reads the byte as its code point
-    const int lower = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)args->character});
+    const int lower = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->character});
     // Explicit cast reads the byte as its code point
-    const int upper = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->character});
+    const int upper = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character});
     // Explicit cast reads the byte as its code point
-    const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->character});
+    const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character});
     return lower || upper || digit || (args->character == '_') || (args->character == '.') || (args->character == '$');
 }
 
@@ -100,7 +101,7 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
             }
             if (name_end > name)
             {
-                // with no names to write, every function is counted
+                // with no names to write, the code counts every function
                 const int kept =
                     (args->names == NULL) ||
                     ((count < capacity) &&
@@ -162,7 +163,7 @@ EMBED_INLINE int read_hex(const DisasmVerifyReadCtx *args)
         const char character = args->text[*at];
         unsigned long long digit = 16ULL;
         // Explicit cast reads the byte as its code point
-        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character}))
+        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}))
         {
             digit = (unsigned long long)(character - '0');
         }
@@ -236,8 +237,8 @@ EMBED_INLINE int read_prefix(const DisasmVerifyReadCtx *args)
     return 0;
 }
 
-// a unit put at the reading's end, its bytes zero and its length 0 for the reader to fill: the unit, or NULL with the
-// reading marked cut where its cell is full
+// a unit put at the reading's end, its bytes zero and its length 0 for the reader to fill. The call gives the unit, or
+// NULL with the reading marked cut where its cell is full
 EMBED_INLINE CliDisasmInstruction *read_append(const DisasmVerifyReadCtx *args)
 {
     unsigned long long address = args->address;
@@ -258,8 +259,8 @@ EMBED_INLINE CliDisasmInstruction *read_append(const DisasmVerifyReadCtx *args)
     return one;
 }
 
-// two hex digits at `text` from `at` read as one byte put at the unit's end: 1 with `at` moved past them, or 0 where
-// two digits are not there or the unit contains CLI_DISASM_BYTES already
+// two hex digits at `text` from `at`, read as one byte and put at the unit's end. The call gives 1 with `at` moved past
+// them, or 0 where two digits are not there or the unit contains CLI_DISASM_BYTES already
 EMBED_INLINE int read_pair(const DisasmVerifyReadCtx *args)
 {
     unsigned long long *at = args->at;
@@ -279,8 +280,8 @@ EMBED_INLINE int read_pair(const DisasmVerifyReadCtx *args)
     return 1;
 }
 
-// an instruction's bytes from `*at`, hex pairs a space apart, put in `unit`: a pair is a byte only where a blank or the
-// end follows it, so a two-character mnemonic is not read as one
+// an instruction's bytes from `*at`, hex pairs a space apart, put in `unit`. A pair is a byte only where a blank or the
+// end follows it. Thus the code does not read a two-character mnemonic as a byte
 EMBED_INLINE void read_objdump_bytes(const DisasmVerifyReadCtx *args)
 {
     const char *const text = args->text;
@@ -296,9 +297,9 @@ EMBED_INLINE void read_objdump_bytes(const DisasmVerifyReadCtx *args)
     }
 }
 
-// a line of llvm-objdump's from `*at` inside the function sought read: its address, its bytes, then blanks, then its
-// mnemonic past a prefix printed as a word of its own, put at the reading's end where it gives one; 1, or 0 where the
-// reading is cut
+// a line of llvm-objdump's from `*at`, inside the function sought, read. That is its address, its bytes, then blanks,
+// then its mnemonic past a prefix printed as a word of its own. The code puts it at the reading's end where it gives
+// one: 1, or 0 where the reading has the cut mark
 EMBED_INLINE int read_objdump_instruction(const DisasmVerifyReadCtx *args)
 {
     const char *const text = args->text;
@@ -341,9 +342,9 @@ EMBED_INLINE int read_objdump_instruction(const DisasmVerifyReadCtx *args)
     return 1;
 }
 
-// a row of Ghidra's from `*at` inside the function sought read: its address and its length in decimal, then its
-// mnemonic, or `?` and its bytes as one hex string for a raw run, read as a unit with no mnemonic, put at the
-// reading's end; 1, or 0 where the reading is cut
+// a row of Ghidra's from `*at`, inside the function sought, read. That is its address and its length in decimal, then
+// its mnemonic, or `?` and its bytes as one hex string for a raw run. The code reads a raw run as a unit with no
+// mnemonic. It puts the row at the reading's end: 1, or 0 where the reading has the cut mark
 EMBED_INLINE int read_ghidra_instruction(const DisasmVerifyReadCtx *args)
 {
     const char *const text = args->text;
@@ -472,8 +473,9 @@ static const CliDisasmSpelling s_spellings[] = {
     {"jmpq", "jmp"},      {"nopw", "nop"},      {"nopl", "nop"},    {"ud2a", "ud2"},  {"leaq", "lea"},
 };
 
-// `mnemonic` as one spelling: in lower case, a suffix Ghidra adds for a prefix taken off, and LLVM's spelling of an
-// instruction Ghidra spells otherwise turned into Ghidra's; into `out`, sized for CLI_DISASM_MNEMONIC
+// the mnemonic `mnemonic` as one form: in lower case, with a suffix that Ghidra adds for a prefix taken off. Where
+// Ghidra writes an instruction in a different form, the code turns LLVM's form into Ghidra's. The result goes into
+// `out`, sized for CLI_DISASM_MNEMONIC
 EMBED_INLINE void read_one_spelling(const DisasmVerifyReadCtx *args)
 {
     unsigned long long length = 0ULL;
@@ -503,9 +505,9 @@ EMBED_INLINE int read_raw(const DisasmVerifyReadCtx *args)
     return args->right->mnemonic[0] == '\0';
 }
 
-// the bytes of a raw run `right` from `raw_offset` read against the bytes of the instruction `left` from `left_offset`,
-// as many as both contain from there: how many are the same from the same address, or 0 where the addresses differ or a
-// byte does, or where either has none left
+// the bytes of a raw run `right` from `raw_offset`, read against the bytes of the instruction `left` from
+// `left_offset`, as many as both contain from there. The call gives how many are the same from the same address. It
+// gives 0 where the addresses differ, a byte differs, or either has none left
 EMBED_INLINE unsigned int read_raw_against(const DisasmVerifyReadCtx *args)
 {
     if ((args->left->address + args->left_offset) != (args->right->address + args->raw_offset))
@@ -527,8 +529,8 @@ EMBED_INLINE unsigned int read_raw_against(const DisasmVerifyReadCtx *args)
     return capacity;
 }
 
-// whether two instructions are one: the same address, the same length where both readers gave one, and mnemonics of
-// one spelling
+// whether two instructions are one: the same address, the same length where both readers gave one, and mnemonics of one
+// form
 EMBED_INLINE int read_one_instruction(const DisasmVerifyReadCtx *args)
 {
     char left_spelled[CLI_DISASM_MNEMONIC];
@@ -541,9 +543,9 @@ EMBED_INLINE int read_one_instruction(const DisasmVerifyReadCtx *args)
            cellul.eq(&(CatenaFinitaCfg){.src = left_spelled, .other = right_spelled, .cap = CLI_DISASM_MNEMONIC});
 }
 
-// the two readings `one` and `other` walked side by side from their starts while their units are one, a raw run of
-// `other` read against as many of `one`'s instructions as its bytes cover: the places they stop at into `first_pointer`
-// and `second_pointer`
+// the two readings `one` and `other` walked side by side from their starts while their units are one. The code reads a
+// raw run of `other` against as many of `one`'s instructions as its bytes cover. The places where they stop go into
+// `first_pointer` and `second_pointer`
 EMBED_INLINE void read_side_by_side(const DisasmVerifyReadCtx *args)
 {
     unsigned int first = 0u;

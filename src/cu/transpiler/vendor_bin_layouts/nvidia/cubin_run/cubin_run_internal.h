@@ -17,18 +17,12 @@
 #include "../sass_assemble.h"
 #include "../sass_machine.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
 #include <dlfcn.h>
 #include <sched.h>
-#include <time.h>
 #endif
 
 // the max bytes a container and its code take, and the longest line of the cases
@@ -135,11 +129,11 @@ typedef struct
 
 // the facets that a dry run pops out, each the object that a stage of the carry passes on. A person can examine any
 // one of them with no part. The flags that set them come after --dry, and --full sets them all
-#define CUBIN_FACET_QUERY 1u     // --query: the query object, the whole code read back where our reader names it
+#define CUBIN_FACET_QUERY 1u // --query: the query object, the whole code read back where our reader names it
 
 #define CUBIN_FACET_GATE 2u // --gate-check: the safety word put on, and the verdict of cubin_safe on the code then
 
-#define CUBIN_FACET_VENDOR 4u    // --diff-output-against-vendor: the container after the safety word, written out
+#define CUBIN_FACET_VENDOR 4u // --diff-output-against-vendor: the container after the safety word, written out
 
 extern SassMachine s_machine;
 extern unsigned char s_pattern[CUBIN_RUN_BYTES];
@@ -221,11 +215,12 @@ int cubin_run_telemetry_faulted(CubinRunStatus status);
 CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
                                 unsigned long long *nanoseconds);
 void cubin_run_container_out(const char *answers_path, const unsigned char *container, unsigned long long size);
-void cubin_run_dry_written(unsigned long long code_size, unsigned int registers, unsigned int launches, const CubinRunShape *shape, unsigned int verdict, unsigned long long at);
-void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const char *code_path,
-                               unsigned long long code_size, unsigned int registers, unsigned int place,
-                               unsigned int launches, const CubinRunShape *shape, const char *status_name,
-                               CubinRunStatus status, unsigned int verdict, unsigned long long at);
+void cubin_run_dry_written(unsigned long long code_size, unsigned int registers, unsigned int launches,
+                           const CubinRunShape *shape, unsigned int verdict, unsigned long long at);
+void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const char *code_path, unsigned long long code_size,
+                               unsigned int registers, unsigned int place, unsigned int launches,
+                               const CubinRunShape *shape, const char *status_name, CubinRunStatus status,
+                               unsigned int verdict, unsigned long long at);
 int cubin_run_question(const char *kernel, unsigned long long pattern_size, const char *code_path,
                        unsigned int registers, const char *cases_path, const char *answers_path, unsigned int place,
                        unsigned int launches, CubinRunShape shape, int shaped);

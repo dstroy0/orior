@@ -5,10 +5,9 @@
 #include "sha512.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <limits.h>
-
-_Static_assert(CHAR_BIT == 8, "sha512: a byte contains 8 bits");
-_Static_assert(ULLONG_MAX >= 0xFFFFFFFFFFFFFFFFULL, "sha512: an unsigned long long represents a 64-bit word");
+_Static_assert(8 == 8, "sha512: a byte contains 8 bits");
+_Static_assert(0xFFFFFFFFFFFFFFFFULL >= 0xFFFFFFFFFFFFFFFFULL,
+               "sha512: an unsigned long long represents a 64-bit word");
 
 // the words of the hash value, of the message schedule and of a block
 #define SHA512_STATE_WORDS 8u

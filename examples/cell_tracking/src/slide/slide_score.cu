@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../src/cu/engine/nbody/max_tree/max_tree.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../src/cu/engine/nbody/max_tree/max_tree.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -259,7 +259,19 @@ static int score_peak_levels(const EngineBuffers *buffers, const TreeFrame *fram
     {
         levels->levels[leaf] = buffers->bodies[leaf].code;
     }
-    qsort(levels->levels, frame->leaf_count, sizeof(unsigned int), score_code_descending);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(frame->leaf_count) * (sizeof(unsigned int)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = levels->levels, .bytes = sizeof(unsigned int),
+                         .scratch = sort_scratch, .count = frame->leaf_count, .order = score_code_descending);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
     for (unsigned int leaf = 0u; leaf < frame->leaf_count; leaf += 1u)
     {
         if ((levels->count == 0u) || (levels->levels[levels->count - 1u] != levels->levels[leaf]))

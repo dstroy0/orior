@@ -15,8 +15,8 @@
 //            are one run where one field contains both, the narrowest where fields nest, or none contains either
 //
 //     turning_check
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 static unsigned int s_checks = 0u;
@@ -57,12 +57,31 @@ int program_main(int argc, char **argv)
         const int read = ladder_answer(anchor, first_twice, 2u, &first_answer) &&
                          ladder_answer(anchor, second_twice, 2u, &second_answer);
         char what[160];
-        snprintf(what, sizeof(what), "relation %u: the words (%u, %u) and the answer %u are apart", anchor, word[0],
-                 word[1], expected);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_put(&buffer_line, "relation ");
+            mmgr_line_decimal(&buffer_line, anchor, 1u);
+            mmgr_line_put(&buffer_line, ": the words (");
+            mmgr_line_decimal(&buffer_line, word[0], 1u);
+            mmgr_line_put(&buffer_line, ", ");
+            mmgr_line_decimal(&buffer_line, word[1], 1u);
+            mmgr_line_put(&buffer_line, ") and the answer ");
+            mmgr_line_decimal(&buffer_line, expected, 1u);
+            mmgr_line_put(&buffer_line, " are apart");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         check_that((word[0] != word[1]) && (expected != word[0]) && (expected != word[1]), what);
-        snprintf(what, sizeof(what),
-                 "relation %u: each word twice answers %u and %u, apart from the second word and the answer", anchor,
-                 first_answer, second_answer);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_put(&buffer_line, "relation ");
+            mmgr_line_decimal(&buffer_line, anchor, 1u);
+            mmgr_line_put(&buffer_line, ": each word twice answers ");
+            mmgr_line_decimal(&buffer_line, first_answer, 1u);
+            mmgr_line_put(&buffer_line, " and ");
+            mmgr_line_decimal(&buffer_line, second_answer, 1u);
+            mmgr_line_put(&buffer_line, ", apart from the second word and the answer");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         check_that(read && (first_answer != word[1]) && (second_answer != word[1]) && (first_answer != expected) &&
                        (second_answer != expected),
                    what);

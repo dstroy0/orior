@@ -28,11 +28,10 @@
 #include "../../../../../../../src/cu/engine/nbody/orior/orior.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/gate/chain_build.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel.h"
+#include "embed_types.h"
 #include "verba_scribo/verba_scribo.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define GATE_NEEDLE_MAX (LADDER_CASE_COUNT + CHAIN_SWEEP)
 // a descent places at max ORIOR_STEER_ANCHORS cases, and resume chains descents until one places none
@@ -56,9 +55,9 @@ typedef struct
 static ChainSet s_fitted;
 static ChainSet s_swept;
 static GateField s_gate;
-static uint8_t s_survivors[CHAIN_MAX];
-static uint8_t s_full_depth[CHAIN_MAX];
-static uint8_t s_one_descent[CHAIN_MAX];
+static embed_u8 s_survivors[CHAIN_MAX];
+static embed_u8 s_full_depth[CHAIN_MAX];
+static embed_u8 s_one_descent[CHAIN_MAX];
 
 // whether arrangement (corpus_at - needle_at) gives case needle_at the word the relation gives it
 static int gate_same_at(const void *field, size_t corpus_at, size_t needle_at)
@@ -90,7 +89,7 @@ static unsigned int gate_matches_every_case(const GateField *gate, unsigned int 
     return 1u;
 }
 
-static unsigned int gate_located(const uint8_t *survivors, unsigned int length)
+static unsigned int gate_located(const embed_u8 *survivors, unsigned int length)
 {
     unsigned int located = 0u;
     for (unsigned int at = 0u; at < length; at += 1u)
@@ -242,7 +241,14 @@ static void gate_put(unsigned int anchor, unsigned int alignments, const size_t 
     const char **lines = NULL;
     unsigned int count = 0u;
     char path[1024];
-    snprintf(path, sizeof(path), "%s/%s.kdm", s_put_folder, s_anchor_text[anchor]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, s_put_folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, s_anchor_text[anchor]);
+        mmgr_line_put(&buffer_line, ".kdm");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const int put = verba_finis.ok(&(VerbaFinisCfg){.cap = rows_room, .at = rows}) &&
                     kfile_lines_cut(s_rows_bytes, rows, &lines, &count) &&
                     ((count == 0u) || (kfile_lines_put(&s_rows, 0u, lines, count) != 0u)) && kdm_write(&s_rows, path);
@@ -264,7 +270,14 @@ static void gate_put(unsigned int anchor, unsigned int alignments, const size_t 
                 .out = s_cases_bytes, .cap = cases_room, .at = cases, .ch = (word < 2u) ? ' ' : '\n'});
         }
     }
-    snprintf(path, sizeof(path), "%s/%s_cases.txt", s_put_folder, s_anchor_text[anchor]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, s_put_folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, s_anchor_text[anchor]);
+        mmgr_line_put(&buffer_line, "_cases.txt");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const unsigned long long filed = verba_finis.ok(&(VerbaFinisCfg){.cap = cases_room, .at = cases})
                                          ? qry_member_filed(path, s_cases_bytes, cases)
                                          : 0ull;

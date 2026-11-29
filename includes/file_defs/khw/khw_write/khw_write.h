@@ -9,11 +9,8 @@
 #include "../../../../src/cu/transpiler/lstar/protocol/counterexample/ladder.h"
 #include "../../../../src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h"
 #include "../../../parsers/line_read.h"
-#include "../../vendor_writer_run.h"
 #include "../../qry/writer/qry_member.h"
-
-#include <stdio.h>
-#include <stdlib.h>
+#include "../../vendor_writer_run.h"
 
 // the max runs a form's operands sit in, and the max forms the part answers for
 #define KHW_RUNS 32u
@@ -34,8 +31,8 @@
 #define KHW_PHASE_CLASSIFIED 2u
 
 // a frame form can have register-runs with no run at a place of the tuple of its relation. Such a form answered no
-// relation that it holds a field of. It is void. No pass queries it again, and the vendor arranges it nowhere. The working set keeps it, so that
-// no pass puts it again
+// relation that it holds a field of. It is void. No pass queries it again, and the vendor arranges it nowhere. The
+// working set keeps it, so that no pass puts it again
 #define KHW_PHASE_VOID 3u
 
 // the place of a run that carries no word of the tuple of the relation, and the text that the answers write for it
@@ -44,7 +41,8 @@
 #define KHW_PLACE_NONE_TEXT "-"
 
 // what the operand of a run is, which the code keeps beside its place. It is a register, a pair of registers that an
-// address comes through, a number, or a predicate. Then the character for each after the place in the answers and the working set
+// address comes through, a number, or a predicate. Then the character for each after the place in the answers and the
+// working set
 #define KHW_TYPE_REGISTER 0u
 
 #define KHW_TYPE_ADDRESS 1u
@@ -91,9 +89,9 @@ typedef struct
     unsigned int place[KHW_RUNS];
     // what each run's operand is, one of KHW_TYPE_*
     unsigned int type[KHW_RUNS];
-    // the frame relation that the form answered, FRAME_RELATION_COUNT where it answered the `anchor` of the ladder. Then
-    // the read of the relation. That is the word that a load reads, the word of the register that a store stores, or
-    // the constant of a number
+    // the frame relation that the form answered, FRAME_RELATION_COUNT where it answered the `anchor` of the ladder.
+    // Then the read of the relation. That is the word that a load reads, the word of the register that a store stores,
+    // or the constant of a number
     unsigned int frame;
     unsigned long long reading;
     // the count of the relation read's candidates that survived the gate, its reading (Q11)

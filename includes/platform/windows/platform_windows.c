@@ -15,6 +15,8 @@
 // the library of the address wait, which the linker takes from this object, and so no build names it
 #if defined(_MSC_VER)
 #pragma comment(lib, "synchronization.lib")
+#pragma comment(lib, "kernel32.lib")
+#pragma comment(lib, "shell32.lib")
 #endif
 
 int platform_wide(const char *text, wchar_t *wide, unsigned int capacity)
@@ -308,6 +310,23 @@ unsigned long long platform_environment(const char *name, char *out, unsigned lo
     return (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = (size_t)capacity);
 }
 
+int platform_file_modified(const char *path, unsigned long long *microseconds)
+{
+    *microseconds = 0ULL;
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    WIN32_FILE_ATTRIBUTE_DATA found;
+    if (!platform_wide(path, wide, PLATFORM_WIDE_PATH) || !GetFileAttributesExW(wide, GetFileExInfoStandard, &found))
+    {
+        return 0;
+    }
+    // The time counts steps of 100 nanoseconds from 1601. 11644473600 seconds come before 1970, and a file of this
+    // tree comes after 1970
+    const unsigned long long steps =
+        ((unsigned long long)found.ftLastWriteTime.dwHighDateTime << 32u) | found.ftLastWriteTime.dwLowDateTime;
+    *microseconds = (steps / 10ULL) - 11644473600000000ULL;
+    return 1;
+}
+
 int platform_file_size(const char *path, unsigned long long *bytes)
 {
     *bytes = 0ULL;
@@ -487,6 +506,12 @@ int platform_file_removed(const char *path)
     return platform_wide(path, wide, PLATFORM_WIDE_PATH) && (DeleteFileW(wide) != 0);
 }
 
+int platform_folder_removed(const char *path)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    return platform_wide(path, wide, PLATFORM_WIDE_PATH) && (RemoveDirectoryW(wide) != 0);
+}
+
 // 1 where the UTF-16 `wide` names a folder
 static int platform_folder_is_wide(const wchar_t *wide)
 {
@@ -572,6 +597,78 @@ unsigned long long platform_epoch_microseconds(void)
     return (ticks > PLATFORM_EPOCH_TICKS) ? ((ticks - PLATFORM_EPOCH_TICKS) / 10ULL) : 0ULL;
 }
 
+// the handler of the interrupt of the console, or NULL where the system ends the process on it
+static PlatformSignalHandler volatile s_interrupt_handler = NULL;
+
+// One event of control of the console heard: an interrupt or a break goes to the handler of the interrupt where the
+// platform holds one. TRUE where the handler took it, FALSE where the system takes it
+static BOOL WINAPI platform_console_heard(DWORD event)
+{
+    const PlatformSignalHandler handler = s_interrupt_handler;
+    if (((event != CTRL_C_EVENT) && (event != CTRL_BREAK_EVENT)) || (handler == NULL))
+    {
+        return FALSE;
+    }
+    handler(PLATFORM_SIGNAL_INTERRUPT);
+    return TRUE;
+}
+
+PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler handler)
+{
+    // the console of Windows gives the interrupt alone of the signals
+    if (number != PLATFORM_SIGNAL_INTERRUPT)
+    {
+        return NULL;
+    }
+    static LONG registered = 0;
+    if (InterlockedExchange(&registered, 1) == 0)
+    {
+        (void)SetConsoleCtrlHandler(platform_console_heard, TRUE);
+    }
+    // Explicit casts carry the handler through the exchange of a pointer of the system
+    return (PlatformSignalHandler)InterlockedExchangePointer((PVOID volatile *)&s_interrupt_handler, (PVOID)handler);
+}
+
+char **platform_arguments_read(int *count)
+{
+    int wide_count = 0;
+    LPWSTR *const wide = CommandLineToArgvW(GetCommandLineW(), &wide_count);
+    *count = 0;
+    if (wide == NULL)
+    {
+        return NULL;
+    }
+    // The words last as long as the process, and the process owns them. Explicit cast widens the count of the words,
+    // which is not negative, to the bytes of the array
+    char **const words = (char **)platform_cell_taken(((unsigned long long)wide_count + 1ULL) * sizeof(char *),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    int made = 0;
+    for (int at = 0; (words != NULL) && (at < wide_count); at += 1)
+    {
+        // the bytes of the word as UTF-8, its terminator among them
+        const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide[at], -1, NULL, 0, NULL, NULL);
+        // Explicit cast widens the count of the bytes, which the call gives above 0, to the bytes of the cell
+        char *const word = (bytes > 0)
+                               ? (char *)platform_cell_taken((unsigned long long)bytes, platform_place_g_program_owner,
+                                                             PLATFORM_TIER_PERSISTENT)
+                               : NULL;
+        if ((word == NULL) || (WideCharToMultiByte(CP_UTF8, 0, wide[at], -1, word, bytes, NULL, NULL) != bytes))
+        {
+            break;
+        }
+        words[at] = word;
+        made += 1;
+    }
+    (void)LocalFree(wide);
+    if (words == NULL)
+    {
+        return NULL;
+    }
+    words[made] = NULL;
+    *count = made;
+    return words;
+}
+
 void platform_process_exited(int code)
 {
     // Explicit cast carries the exit code to the unsigned code of the system, as the C library carries it
@@ -594,6 +691,26 @@ void *platform_library_symbol(void *library, const char *name)
 void platform_library_closed(void *library)
 {
     (void)FreeLibrary((HMODULE)library);
+}
+
+void platform_process_aborted(void)
+{
+    // the code 3 is the code of an abort on Windows
+    (void)TerminateProcess(GetCurrentProcess(), 3u);
+}
+
+int platform_error_last(void)
+{
+    // Explicit cast takes the code of Windows, which stays below 2^31, as int
+    return (int)GetLastError();
+}
+
+int platform_calendar_read(PlatformCalendar *calendar)
+{
+    SYSTEMTIME local;
+    GetLocalTime(&local);
+    *calendar = (PlatformCalendar){local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond};
+    return 1;
 }
 
 size_t platform_module_path(char *path, size_t room)

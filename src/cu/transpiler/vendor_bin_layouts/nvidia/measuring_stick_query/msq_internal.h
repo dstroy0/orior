@@ -13,16 +13,13 @@
 
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../lstar/interface/interface.h"
+#include "embed_atomic.h"
 
 #include <pthread.h>
-#include <stdatomic.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include <time.h>
 #include <unistd.h>
 #endif
 
@@ -190,13 +187,13 @@ typedef struct
     const MsqPiece *pieces;
     const size_t *aside;
     size_t aside_count;
-    _Atomic size_t next;
+    embed_atomic_usize next;
     MsqReading *readings;
     MsqFrame *frame_read;
     MsqRegisters *addressed;
-    _Atomic unsigned int readers;
-    _Atomic unsigned long long calls;
-    _Atomic int failed;
+    embed_atomic_u32 readers;
+    embed_atomic_u64 calls;
+    embed_atomic_u32 failed;
     // why the pool failed, the first reason a reader gave, NULL where it has not
     const char *why;
 } MsqPool;
@@ -223,8 +220,8 @@ typedef struct
 extern QryShared *s_run;
 extern const char *s_nvdisasm;
 extern const char *s_architecture;
-extern _Atomic unsigned long long s_streamed_nanoseconds;
-extern _Atomic unsigned long long s_vendor_nanoseconds;
+extern embed_atomic_u64 s_streamed_nanoseconds;
+extern embed_atomic_u64 s_vendor_nanoseconds;
 
 unsigned long long msq_now(void);
 int msq_added(unsigned char **memory, size_t *size_used, size_t *room, const void *bytes, size_t size);

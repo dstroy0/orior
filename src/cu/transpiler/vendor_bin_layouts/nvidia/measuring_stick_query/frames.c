@@ -4,17 +4,18 @@
 // read against the vendor, and what the cross reports of an instruction read clear or blocked.
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 #include "msq_internal.h"
 
 // the pool marked failed for `why`, the first reason given recorded as the pool's
 static void msq_failed(MsqPool *pool, const char *why)
 {
-    if (!atomic_load(&pool->failed))
+    if (!EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &pool->failed))
     {
         pool->why = why;
     }
-    atomic_store(&pool->failed, 1);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &pool->failed, 1);
 }
 
 // One piece set aside, read alone. A probe encoding that the vendor stopped at in the accumulated run is illegal by
@@ -75,11 +76,12 @@ void *msq_pool_worker(void *argument)
         msq_failed(pool, "no memory for a reader's output");
         return NULL;
     }
-    reader.stream = atomic_fetch_add(&pool->readers, 1u) + 1u;
+    reader.stream = EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &pool->readers, 1u) + 1u;
     reader.ident = reader.stream;
-    while (!atomic_load(&pool->failed))
+    while (!EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &pool->failed))
     {
-        const size_t taken = atomic_fetch_add(&pool->next, (size_t)1u);
+        const size_t taken =
+            EMBED_CALL(embed_atomic_usize_fetch_add, EmbedAtomicUsizeFetchAddCfg, &pool->next, (size_t)1u);
         if (taken >= pool->aside_count)
         {
             break;
@@ -90,7 +92,7 @@ void *msq_pool_worker(void *argument)
                              "did not read, or there was no memory");
         }
     }
-    atomic_fetch_add(&pool->calls, reader.calls);
+    EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &pool->calls, reader.calls);
     platform_cell_released(reader.output, platform_place_g_program_owner);
     platform_cell_released(reader.raw, platform_place_g_program_owner);
     return NULL;

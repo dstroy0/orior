@@ -1,6 +1,7 @@
 
 // test_adversarial_plans.c: family guard, sampling cost, permutations and plans
 #include "../../../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "test_adversarial_internal.h"
 
@@ -104,8 +105,8 @@ int adversarial_case_family_guard(void)
  */
 int adversarial_case_sampling_cost(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t needle[12];
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 needle[12];
     int failed = 0;
 
     if (corpus == NULL)
@@ -132,7 +133,7 @@ int adversarial_case_sampling_cost(void)
     // coupled to CORPUS_PERIODIC and no edit there can reach this.
     for (size_t at = 0u; at < ADVERSARIAL_CORPUS; at += 1u)
     {
-        corpus[at] = (uint8_t)(at % 16u);
+        corpus[at] = (embed_u8)(at % 16u);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 64u, .bytes = sizeof(needle));
 
@@ -140,7 +141,7 @@ int adversarial_case_sampling_cost(void)
 
     orior_steer_probes_reset();
     const size_t baseline_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 1);
-    const uint64_t baseline_reads = orior_steer_probes;
+    const embed_u64 baseline_reads = orior_steer_probes;
 
     if (baseline_count != expected)
     {
@@ -189,8 +190,8 @@ int adversarial_case_sampling_cost(void)
  */
 int adversarial_case_permutation_null(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t needle[16];
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 needle[16];
     int failed = 0;
 
     if (corpus == NULL)
@@ -204,7 +205,7 @@ int adversarial_case_permutation_null(void)
         return 1;
     }
 
-    uint64_t state = 0x2545F4914F6CDD1DULL;
+    embed_u64 state = 0x2545F4914F6CDD1DULL;
     adversarial_fill_field(corpus, ADVERSARIAL_CORPUS, 6u, &state);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 700u, .bytes = sizeof(needle));
 
@@ -262,8 +263,8 @@ int adversarial_case_permutation_null(void)
  */
 int adversarial_case_empty_plan(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t needle[12];
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 needle[12];
     int failed = 0;
 
     if (corpus == NULL)
@@ -277,7 +278,7 @@ int adversarial_case_empty_plan(void)
         return 1;
     }
 
-    uint64_t state = 0x14057B7EF767814FULL;
+    embed_u64 state = 0x14057B7EF767814FULL;
     adversarial_fill_field(corpus, ADVERSARIAL_CORPUS, 4u, &state);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 321u, .bytes = sizeof(needle));
 
@@ -285,7 +286,7 @@ int adversarial_case_empty_plan(void)
 
     orior_steer_probes_reset();
     const size_t counted = orior_steer_count_with_probes(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), NULL, 0u);
-    const uint64_t reads = orior_steer_probes;
+    const embed_u64 reads = orior_steer_probes;
 
     if (counted != reference)
     {
@@ -341,8 +342,8 @@ int adversarial_case_empty_plan(void)
  */
 int adversarial_case_growing_plan(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t needle[20];
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 needle[20];
     int failed = 0;
 
     if (corpus == NULL)
@@ -356,7 +357,7 @@ int adversarial_case_growing_plan(void)
         return 1;
     }
 
-    uint64_t state = 0x76E15D3EFEFDCBBFULL;
+    embed_u64 state = 0x76E15D3EFEFDCBBFULL;
     adversarial_fill_field(corpus, ADVERSARIAL_CORPUS, 5u, &state);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = needle, .src = corpus + 1024u, .bytes = sizeof(needle));
 
@@ -464,8 +465,8 @@ int adversarial_case_growing_plan(void)
  */
 int adversarial_case_stop_equals_continue(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t needle[16];
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 needle[16];
     size_t shallow[ORIOR_STEER_ANCHORS];
     size_t deep[ORIOR_STEER_ANCHORS];
     int failed = 0;
@@ -486,7 +487,7 @@ int adversarial_case_stop_equals_continue(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = needle, .bytes = sizeof(needle), .val = 'm');
 
     const size_t alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
-    uint8_t *const survivors = (uint8_t *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
+    embed_u8 *const survivors = (embed_u8 *)platform_cell_taken(alignments, platform_place_g_program_owner, 0);
 
     if (survivors == NULL)
     {

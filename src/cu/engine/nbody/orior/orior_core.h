@@ -1,12 +1,10 @@
+#include "embed_types.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_core.h: counters, the sift's engines, plan and run, the census and steering (orior.h includes the
 // parts in order)
 #ifndef ORIOR_CORE_H
 #define ORIOR_CORE_H
-
-#include <stddef.h>
-#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -35,10 +33,10 @@ extern "C"
 #if ORIOR_COUNT_READS
 
     /** @brief Corpus bytes read by an anchor probe since the last reset. */
-    extern uint64_t orior_probes;
+    extern embed_u64 orior_probes;
 
     /** @brief Exact compares performed since the last reset, each reading at max needle_len bytes. */
-    extern uint64_t orior_verifications;
+    extern embed_u64 orior_verifications;
 
     /**
      * @brief Sets both counters to zero.
@@ -75,9 +73,9 @@ extern "C"
      */
     typedef struct
     {
-        uint64_t occurrences[ORIOR_STEER_SYMBOLS]; /**< How often each byte value appears. */
-        uint64_t total;                            /**< Bytes counted, the sum of the row above. */
-        uint32_t distinct;                         /**< Byte values with a non-zero count. */
+        embed_u64 occurrences[ORIOR_STEER_SYMBOLS]; /**< How often each byte value appears. */
+        embed_u64 total;                            /**< Bytes counted, the sum of the row above. */
+        embed_u32 distinct;                         /**< Byte values with a non-zero count. */
     } OriorFieldCensus;
 
     /**
@@ -89,7 +87,7 @@ extern "C"
      * @param[in] needle_len How many.
      * @return               How many alignments match exactly.
      */
-    typedef size_t (*OriorEngine)(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+    typedef size_t (*OriorEngine)(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
     /**
      * @brief Counts occurrences with a compare at every alignment.
@@ -101,7 +99,7 @@ extern "C"
      * @return               How many alignments match exactly.
      * @note The reference. Every other engine has to agree with it or its measurement is void.
      */
-    size_t orior_naive(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+    size_t orior_naive(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
     /**
      * @brief Counts occurrences, and tests anchors in order until the first one that refutes.
@@ -114,7 +112,7 @@ extern "C"
      * @note Short circuiting makes each probe wait on the one before it. Measured, this is faster on a
      *       memoryless corpus, where the first probe rejects almost every alignment on its own.
      */
-    size_t orior_inorder(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+    size_t orior_inorder(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
     /**
      * @brief Counts occurrences, tests every anchor unconditionally, and combines the results.
@@ -129,7 +127,7 @@ extern "C"
      *       its widest row. It runs 1.63 times slower on a memoryless one. The advantage holds at every needle length
      *       from 4 to 256, and the rule that chooses between the two therefore reads no needle length.
      */
-    size_t orior_free(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len);
+    size_t orior_free(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len);
 
     /**
      * @brief What the dispatcher needs to choose an engine, all of it cheap to obtain.
@@ -187,7 +185,7 @@ extern "C"
      * @note The entry a caller with a corpus should use. The three engines above stay public because a
      *       bench has to be able to time one of them against another with nothing chosen in between.
      */
-    size_t orior_run(const OriorPlan *plan, const uint8_t *corpus, size_t corpus_len, const uint8_t *needle,
+    size_t orior_run(const OriorPlan *plan, const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
                      size_t needle_len);
 
     /**
@@ -234,7 +232,7 @@ extern "C"
      * @note Safe on a zero length corpus and on a null pointer, both of which produce an empty census whose `total` and
      *       `distinct` are zero. Every function below works on an empty census.
      */
-    void orior_field_census(const uint8_t *corpus, size_t corpus_len, OriorFieldCensus *census);
+    void orior_field_census(const embed_u8 *corpus, size_t corpus_len, OriorFieldCensus *census);
 
     /**
      * @brief Steering magnitude of one symbol, as an integer, where larger means rarer.
@@ -250,7 +248,7 @@ extern "C"
      * @note A symbol absent from the corpus returns the largest magnitude available, which is correct. An anchor that
      *       tests a symbol that the field never produces rejects every alignment immediately.
      */
-    uint64_t orior_steer_magnitude(const OriorFieldCensus *census, uint8_t symbol);
+    embed_u64 orior_steer_magnitude(const OriorFieldCensus *census, embed_u8 symbol);
 
     /**
      * @brief Orders anchor offsets so that the needle's rarest symbol gets the first test.
@@ -270,7 +268,7 @@ extern "C"
      * @note Does nothing where any argument is null, where `count` is zero, or where the census is empty. An engine
      *       with nothing to steer by keeps the order that it got.
      */
-    void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const uint8_t *needle,
+    void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const embed_u8 *needle,
                                  size_t needle_len);
 
     /**

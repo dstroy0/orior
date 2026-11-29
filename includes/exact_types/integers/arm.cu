@@ -29,9 +29,10 @@
  *       counts it once.
  */
 
-#include "arm.h"
 #include "../../platform/platform.h"
+#include "arm.h"
 #include "arm_cuda.h"
+#include "embed_types.h"
 
 #include "../../platform/platform_device.h"
 /** @brief Threads per block. 256 suits each device of the build, and needs no change here. */
@@ -311,7 +312,7 @@ extern "C" int orior_exact_cuda_describe(char *text, size_t capacity)
     return 1;
 }
 
-extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions, const uint64_t *values, size_t count,
+extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                                              const OriorExactInteger *lag)
 {
     if (count == 0u)
@@ -389,7 +390,7 @@ done:
  *       driver that compares arms reads the sentinel as a disagreement. It then blames the arithmetic for
  *       an allocation failure.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const uint64_t *values, size_t count,
+static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                             const OriorExactInteger *lag)
 {
     const size_t agreed = orior_exact_agreement_cuda(positions, values, count, lag);

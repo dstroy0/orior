@@ -7,6 +7,7 @@
 #include "../text/measured.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "servers_internal.h"
 
 void cli_servers_read_state_lock(const CliServersReadStateAnswerCtx *args)
@@ -88,7 +89,7 @@ unsigned long long cli_servers_json_integer(const CliServersJsonNodeOtherwiseCtx
     for (unsigned long long at = 0ULL; at < args->json->node[args->node].length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digits[at]})) ||
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digits[at]})) ||
             (value > (~0ULL - 9ULL) / 10ULL))
         {
             return args->otherwise;

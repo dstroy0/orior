@@ -5,7 +5,6 @@
 
 #include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 #ifdef __cplusplus
 extern "C"

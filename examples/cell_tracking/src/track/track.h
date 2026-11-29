@@ -3,10 +3,9 @@
 #ifndef TRACK_H
 #define TRACK_H
 
-#include "../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
+#include "../../../../includes/platform/platform.h"
 #include "../../../../src/cu/engine/engine.h"
-
-#include <stdio.h>
+#include "../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
 
 static const unsigned int SMOOTH_ORDERS[3] = {2u, 34u, 34u};
 
@@ -82,16 +81,16 @@ typedef struct
     unsigned int flattened_samples;
     char *const *flattened_names;
     const unsigned long long *flattened_start;
-    FILE *coherence;
-    FILE *edges;
-    FILE *pool;
-    FILE *nodes;
-    FILE *submission;
+    PlatformFile *coherence;
+    PlatformFile *edges;
+    PlatformFile *pool;
+    PlatformFile *nodes;
+    PlatformFile *submission;
     const char *export_directory;
     bool object;
     const char *object_directory;
     const char *vis_directory;
-    FILE *vis_index;
+    PlatformFile *vis_index;
     const char *cfg_text;
     size_t cfg_length;
 } TreeRules;
@@ -244,7 +243,7 @@ typedef struct
     const unsigned int *unified_start;
     const unsigned long long *unified_link;
     const char *vis_directory;
-    FILE *vis_index;
+    PlatformFile *vis_index;
     const unsigned int *unified_first;
 } CoherenceInputs;
 

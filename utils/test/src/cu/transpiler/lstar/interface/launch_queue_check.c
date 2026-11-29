@@ -8,17 +8,16 @@
 //   given     every place taken is given back, and the next eight starts go through
 //
 //     launch_queue_check
-#include "../../../../../../../src/cu/transpiler/lstar/interface/interface.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/lstar/interface/interface.h"
+#include "embed_atomic.h"
 
 #include <pthread.h>
-#include <stdatomic.h>
-#include <stdio.h>
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include <time.h>
+
 #endif
 
 #define CHECK_STARTS 8u
@@ -43,36 +42,21 @@ static void check_that(int passed, const char *what)
 }
 
 // the places occupied at this moment, and the max occupied at any moment
-static _Atomic unsigned int s_in_flight = 0u;
-static _Atomic unsigned int s_max_in_flight = 0u;
+static embed_atomic_u32 s_in_flight;
+static embed_atomic_u32 s_max_in_flight;
 
 // the moment each start went, in milliseconds
 static unsigned long long s_started_at[CHECK_STARTS];
 
 static unsigned long long check_now_milliseconds(void)
 {
-#if defined(_WIN32)
-    LARGE_INTEGER frequency;
-    LARGE_INTEGER count;
-    QueryPerformanceFrequency(&frequency);
-    QueryPerformanceCounter(&count);
-    // the count fits a double for any run of this check
-    return (unsigned long long)(((double)count.QuadPart * 1000.0) / (double)frequency.QuadPart);
-#else
-    struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    return ((unsigned long long)now.tv_sec * 1000ull) + ((unsigned long long)now.tv_nsec / 1000000ull);
-#endif
+    // the milliseconds of the monotonic clock of the platform
+    return platform_clock_ns() / 1000000ULL;
 }
 
 static void check_paused(unsigned int milliseconds)
 {
-#if defined(_WIN32)
-    Sleep(milliseconds);
-#else
-    const struct timespec pause = {0, (long)milliseconds * 1000000L};
-    nanosleep(&pause, NULL);
-#endif
+    platform_paused((unsigned long long)milliseconds);
 }
 
 // one start: a place taken, the start stamped and counted, a child's length of work, and the place given back
@@ -80,15 +64,14 @@ static void *check_started(void *argument)
 {
     unsigned long long *const stamp = (unsigned long long *)argument;
     interface_launch_taken();
-    const unsigned int in_flight = atomic_fetch_add(&s_in_flight, 1u) + 1u;
-    unsigned int max = atomic_load(&s_max_in_flight);
-    while ((in_flight > max) && !atomic_compare_exchange_weak(&s_max_in_flight, &max, in_flight))
-    {
-    }
+    const unsigned int in_flight =
+        EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_in_flight, 1u) + 1u;
+    // the highest count in flight raised to this one, where this one is higher
+    (void)EMBED_CALL(embed_atomic_u32_raise, EmbedAtomicU32RaiseCfg, &s_max_in_flight, in_flight);
     *stamp = check_now_milliseconds();
     interface_launch_started();
     check_paused(120u);
-    atomic_fetch_sub(&s_in_flight, 1u);
+    (void)EMBED_CALL(embed_atomic_u32_fetch_sub, EmbedAtomicU32FetchSubCfg, &s_in_flight, 1u);
     interface_launch_given();
     return NULL;
 }
@@ -96,8 +79,8 @@ static void *check_started(void *argument)
 // the eight starts requested at once from threads, and the bounds they met
 static void check_round(const char *round)
 {
-    atomic_store(&s_in_flight, 0u);
-    atomic_store(&s_max_in_flight, 0u);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_in_flight, 0u);
+    EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_max_in_flight, 0u);
     pthread_t thread[CHECK_STARTS];
     for (unsigned int at = 0u; at < CHECK_STARTS; at += 1u)
     {
@@ -108,9 +91,18 @@ static void check_round(const char *round)
         pthread_join(thread[at], NULL);
     }
     char what[160];
-    snprintf(what, sizeof(what), "%s: at max %u places occupied at once (%u were)", round, INTERFACE_LAUNCHES_AT_ONCE,
-             atomic_load(&s_max_in_flight));
-    check_that(atomic_load(&s_max_in_flight) <= INTERFACE_LAUNCHES_AT_ONCE, what);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, round);
+        mmgr_line_put(&buffer_line, ": at max ");
+        mmgr_line_decimal(&buffer_line, INTERFACE_LAUNCHES_AT_ONCE, 1u);
+        mmgr_line_put(&buffer_line, " places occupied at once (");
+        mmgr_line_decimal(&buffer_line, EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_max_in_flight), 1u);
+        mmgr_line_put(&buffer_line, " were)");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    check_that(EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_max_in_flight) <= INTERFACE_LAUNCHES_AT_ONCE,
+               what);
     // the stamps in order, and the least gap between one and the next
     for (unsigned int at = 1u; at < CHECK_STARTS; at += 1u)
     {
@@ -130,8 +122,16 @@ static void check_round(const char *round)
     // the clock reads a start a few milliseconds early or late, within a tenth of the spacing
     const unsigned long long allowed =
         INTERFACE_LAUNCH_SPACING_MILLISECONDS - (INTERFACE_LAUNCH_SPACING_MILLISECONDS / 10u);
-    snprintf(what, sizeof(what), "%s: each start follows the one before by %u ms at least (the least gap %llu ms)",
-             round, INTERFACE_LAUNCH_SPACING_MILLISECONDS, least_gap);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+        mmgr_line_put(&buffer_line, round);
+        mmgr_line_put(&buffer_line, ": each start follows the one before by ");
+        mmgr_line_decimal(&buffer_line, INTERFACE_LAUNCH_SPACING_MILLISECONDS, 1u);
+        mmgr_line_put(&buffer_line, " ms at least (the least gap ");
+        mmgr_line_decimal(&buffer_line, least_gap, 1u);
+        mmgr_line_put(&buffer_line, " ms)");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(least_gap >= allowed, what);
 }
 

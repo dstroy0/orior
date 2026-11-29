@@ -5,6 +5,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 int cycle_environment_set(const char *name)
@@ -20,7 +21,7 @@ unsigned long long cycle_environment_microseconds(const char *name, unsigned lon
     char value_text[PLATFORM_ENVIRONMENT_BYTES];
     const char *const value = (platform_environment(name, value_text, sizeof(value_text)) != 0ULL) ? value_text : NULL;
     // Explicit cast reads the byte as its code point
-    if ((value == NULL) || !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)value[0]))
+    if ((value == NULL) || !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)value[0]))
     {
         return otherwise;
     }

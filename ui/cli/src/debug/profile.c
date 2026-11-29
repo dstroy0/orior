@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// profile.c: a profile run: the program started under the shim, here or by `ssh` on another machine, the shim given on
-// its input, each line it writes reported as output or as the counts so far, and its end reported
+// profile.c: a profile run. The code starts the program under the shim, here or by `ssh` on another machine, and gives
+// the shim on its input. It reports each line that the program writes as output or as the counts so far, and it reports
+// the program's end
 #include "profile.h"
 #include "../command_line/callback_cfg.h"
 #include "../servers/lsp.h"
@@ -9,9 +10,10 @@
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
-// A profile: whether its place is taken, where it reports, its process and whether it still waits to be waited on, its
-// readers still reading, under the profiles' lock, and the code the shim reported the program ended with
+// A profile: whether its place is in use, where it reports, its process, and whether a wait on it is still due. Also
+// its readers that still read, and the code that the shim reported the program ended with
 typedef struct
 {
     int reserved;
@@ -30,8 +32,8 @@ typedef struct
     const char *line;
     unsigned long long size;
 } CliProfileLineSizeCfg;
-// the profiles open at once, the one running and the one before it ending; the longest line read whole, and the bytes
-// a line's cell is first taken with
+// the profiles open at once, the one that runs and the one before it that ends. Also the longest line read whole, and
+// the bytes that a line's cell takes at first
 #define CLI_PROFILES 2u
 #define CLI_PROFILE_LINE (1u << 20u)
 #define CLI_PROFILE_LINE_FIRST 4096ULL
@@ -68,8 +70,8 @@ void cli_profile_stop(void)
     s_running = NULL;
 }
 
-// a line the program wrote reported as output, to its errors where `error`, in a cell of the max its quoting takes,
-// each byte at max `\u` and four digits
+// a line that the program wrote, reported as output, or to its errors where `error`. It goes in a cell of the max that
+// its quoting takes, each byte at max `\u` and four digits
 EMBED_INLINE void profile_output_emit(const ProfileCtx *args)
 {
     const unsigned long long capacity = (args->size * 6ULL) + 64ULL;
@@ -91,8 +93,8 @@ EMBED_INLINE void profile_output_emit(const ProfileCtx *args)
     g_platform_guard->persistent_buf_release(json_buf, g_cli_profile_owner);
 }
 
-// a line of the program's output received: the counts so far where it starts with the mark, the code the program ended
-// with recorded where the counts report it is done, and any other line reported as output
+// a line of the program's output received. Where it starts with the mark, it is the counts so far. Where the counts
+// report the end, the code records the code that the program ended with. The code reports any other line as output
 static void profile_line(const CliProfileLineSizeCfg *args)
 {
     CliProfile *profile = args->profile;
@@ -106,7 +108,7 @@ static void profile_line(const CliProfileLineSizeCfg *args)
     }
     const char *const json = line + mark;
     const unsigned long long length = size - mark;
-    // the counts compacted are no longer than they are written
+    // the compacted counts are no longer than their written form
     const unsigned long long capacity = length + 64ULL;
     char *const json_buf = g_platform_guard->temporary_buf_alloc(capacity, g_cli_profile_owner);
     if (json_buf == NULL)
@@ -136,7 +138,7 @@ static void profile_line(const CliProfileLineSizeCfg *args)
         while (whole && (character < at + done_size))
         {
             // Explicit cast reads the byte as its code point
-            whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)json[character]}) &&
+            whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)json[character]}) &&
                     (code < 922337203685477580LL);
             code = (code * 10LL) + (long long)(json[character] - '0');
             character += 1ULL;
@@ -152,8 +154,8 @@ static void profile_line(const CliProfileLineSizeCfg *args)
     g_platform_guard->persistent_buf_release(json_buf, g_cli_profile_owner);
 }
 
-// the lines of a pipe read until it ends, each in one cell of CLI_PROFILE_LINE, passed on with its "\r" before "\n"
-// taken off, a longer line passed on in pieces of that length
+// the lines of a pipe, read until it ends, each in one cell of CLI_PROFILE_LINE. The code passes each on with its "\r"
+// before "\n" taken off, and passes a longer line on in pieces of that length
 static void profile_lines(const ProfileCtx *args)
 {
     char *const line = g_platform_guard->temporary_buf_alloc(CLI_PROFILE_LINE, g_cli_profile_owner);
@@ -181,7 +183,7 @@ static void profile_lines(const ProfileCtx *args)
             at += fits;
             if (at < stop)
             {
-                // a line past the capacity is passed on as far as it reaches, the rest as a line after it
+                // the code passes a line past the capacity on as far as it reaches, and the rest as a line after it
                 EMBED_CALL(args->each_line, CliProfileLineSizeCfg, .profile = args->profile, .line = line,
                            .size = used);
                 used = 0ULL;
@@ -232,8 +234,9 @@ static void profile_errors_read(void *context)
     EMBED_CALL(profile_reader_end, ProfileCtx, .profile = profile);
 }
 
-// what the program writes read until it ends, then its errors waited for, its process waited on where it was not
-// stopped, and its end reported: the code it ended with, and that it ended, ended with another code, or was stopped
+// what the program writes, read until it ends. Then the code waits for its errors, and waits on its process where
+// nothing stopped it. Then it reports its end: the code it ended with, and that it ended, ended with another code, or
+// stopped
 static void profile_output_read(void *context)
 {
     CliProfile *const profile = (CliProfile *)context;
@@ -354,8 +357,8 @@ int cli_profile_start(const CliProfileCfg *args)
         return 0;
     }
     CliProfile *const profile = EMBED_CALL(profile_alloc, ProfileCtx, .sink = args->sink);
-    // the words the program is started with, and the PATH a program here runs with, as long as the system lets an
-    // environment's value be: cells of this call, given back once the program is started
+    // the words that start the program, and the PATH that a program here runs with, as long as the system lets an
+    // environment's value be. They are cells of this call, given back once the program starts
     CliWords *const words = g_platform_guard->temporary_buf_alloc(sizeof(*words), g_cli_profile_owner);
     char *const path =
         ((words != NULL) && !far) ? g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_profile_owner) : NULL;

@@ -96,7 +96,11 @@ def generate_runner(root, suite_dir, unity, extension=".c"):
 def host_target():
     """The clang target triple and the program suffix and libraries for this machine, matching what ui/cli/build.sh builds."""
     if sys.platform == "win32":
-        return "x86_64-pc-windows-msvc", ".exe", ["-lws2_32", "-lsynchronization", "-lsecur32", "-lcrypt32", "-lshell32", "-ladvapi32", "-luser32", "-lole32", "-luuid"]
+        # no C runtime: the platform gives the entry and the calls that the compiler emits, and the link takes no library of the runtime
+        listed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "includes", "platform", "windows", "c_runtimes.txt")
+        with open(listed, encoding="utf-8") as runtimes:
+            unlinked = ["-Wl,/NODEFAULTLIB:%s.lib" % name.strip() for name in runtimes if name.strip()]
+        return "x86_64-pc-windows-msvc", ".exe", ["-Wl,/ENTRY:platform_entry", "-Wl,/INCLUDE:_tls_index", "-Wl,/INCLUDE:_tls_used", "-Wl,/INCLUDE:_fltused", "-lkernel32", "-lws2_32", "-lsynchronization", "-lsecur32", "-lcrypt32", "-lshell32", "-ladvapi32", "-luser32", "-lole32", "-luuid", "-Wl,/SUBSYSTEM:CONSOLE", "-Wl,/IGNORE:4210", *unlinked]
     machine = os.uname().machine
     if sys.platform == "darwin":
         return machine + "-apple-darwin", "", ["-lpthread", "-lm"]
@@ -256,7 +260,7 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
     runner = os.path.join(suite_dir, GENERATED_RUNNER)
     command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root),
                # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers
-               "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", source, runner,
+               "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", "-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)", "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)", source, runner,
                os.path.join(unity, "src", "unity.c"), os.path.join(root, SUPPORT), library, *libraries]
     key = suite_key(root, suite_dir, keys, command) if keys is not None else None
     program = os.path.join(run, name + (("-" + key) if key else "") + suffix)

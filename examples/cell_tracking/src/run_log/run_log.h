@@ -3,9 +3,8 @@
 #ifndef RUN_LOG_H
 #define RUN_LOG_H
 
+#include "../../../../includes/platform/platform.h"
 #include "track.h"
-
-#include <stdio.h>
 
 extern const char *g_log_path;
 
@@ -13,7 +12,7 @@ extern char g_rules_line[256];
 
 void rules_line(const TreeRules *rules, char *line, size_t capacity);
 
-FILE *log_open(void);
+PlatformFile *log_open(void);
 
 void log_when(char *when, size_t capacity);
 

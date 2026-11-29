@@ -1,3 +1,4 @@
+#include "embed_types.h"
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 /**
@@ -17,9 +18,6 @@ extern "C"
 {
 #endif
 
-#include <stddef.h>
-#include <stdint.h>
-
 /** @brief Words in a SHA-256 chaining value. */
 #define SHA256_STATE_WORDS 8u
 
@@ -38,7 +36,7 @@ extern "C"
     /** @brief A SHA-256 chaining value, big-endian words in the standard's own order. */
     typedef struct
     {
-        uint32_t word[SHA256_STATE_WORDS];
+        embed_u32 word[SHA256_STATE_WORDS];
     } Sha256State;
 
     /**
@@ -56,7 +54,7 @@ extern "C"
      * @note This is the reference arm. Every other arm has to agree with it or its measurement is
      *       void.
      */
-    void sha256_block_compress(Sha256State *state, const uint32_t *message_block);
+    void sha256_block_compress(Sha256State *state, const embed_u32 *message_block);
 
     /**
      * @brief Runs the compression function for a chosen number of rounds and no further.
@@ -70,8 +68,7 @@ extern "C"
      * @note Not a hashing primitive. A reduced-round SHA-256 is not SHA-256 and nothing that mines
      *       may call this.
      */
-    void sha256_block_compress_partial(Sha256State *state, const uint32_t *message_block,
-                                       unsigned rounds);
+    void sha256_block_compress_partial(Sha256State *state, const embed_u32 *message_block, unsigned rounds);
 
     /**
      * @brief Hashes a byte range, handling padding and length encoding.
@@ -80,7 +77,7 @@ extern "C"
      * @param[in]  message_len How many.
      * @param[out] digest      Thirty-two bytes of output [BORROWS].
      */
-    void sha256_hash(const uint8_t *message, size_t message_len, uint8_t *digest);
+    void sha256_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest);
 
     /**
      * @brief Hashes a byte range twice, the operation Bitcoin means by a hash.
@@ -89,7 +86,7 @@ extern "C"
      * @param[in]  message_len How many.
      * @param[out] digest      Thirty-two bytes of output [BORROWS].
      */
-    void sha256_double_hash(const uint8_t *message, size_t message_len, uint8_t *digest);
+    void sha256_double_hash(const embed_u8 *message, size_t message_len, embed_u8 *digest);
 
     /**
      * @brief Compresses the first sixty-four header bytes, which no nonce can change.
@@ -99,28 +96,28 @@ extern "C"
      * @note Version, previous hash and all but the last four merkle root bytes live in that block.
      *       Thus the miner computes this once per extranonce, and never once per nonce.
      */
-    void sha256_header_midstate(Sha256State *midstate, const uint8_t *header);
+    void sha256_header_midstate(Sha256State *midstate, const embed_u8 *header);
 
     /** @brief What a scan call needs, assembled once per nonce range. */
     typedef struct
     {
-        Sha256State midstate;       /**< Chaining value after header bytes 0 through 63. */
-        uint32_t merkle_root_tail;  /**< Header bytes 64 through 67, as one big-endian word. */
-        uint32_t ntime;             /**< Header bytes 68 through 71, as one big-endian word. */
-        uint32_t nbits;             /**< Header bytes 72 through 75, as one big-endian word. */
-        uint32_t nonce_start;       /**< First nonce to evaluate. */
-        uint32_t nonce_count;       /**< How many to evaluate, ascending from nonce_start. */
-        uint32_t share_target[SHA256_STATE_WORDS]; /**< Share threshold, most significant word first. */
-        const volatile int *abandon; /**< Scan stops early where this turns nonzero [BORROWS]. */
+        Sha256State midstate;                       /**< Chaining value after header bytes 0 through 63. */
+        embed_u32 merkle_root_tail;                 /**< Header bytes 64 through 67, as one big-endian word. */
+        embed_u32 ntime;                            /**< Header bytes 68 through 71, as one big-endian word. */
+        embed_u32 nbits;                            /**< Header bytes 72 through 75, as one big-endian word. */
+        embed_u32 nonce_start;                      /**< First nonce to evaluate. */
+        embed_u32 nonce_count;                      /**< How many to evaluate, ascending from nonce_start. */
+        embed_u32 share_target[SHA256_STATE_WORDS]; /**< Share threshold, most significant word first. */
+        const volatile int *abandon;                /**< Scan stops early where this turns nonzero [BORROWS]. */
     } Sha256ScanRequest;
 
     /** @brief What a scan call reports back. */
     typedef struct
     {
-        uint64_t nonces_evaluated; /**< How many nonces the arm hashed. */
-        uint64_t anchors_survived; /**< How many passed the anchor and reached the exact compare. */
-        uint32_t winning_nonce;    /**< The nonce that met the target, where found is nonzero. */
-        int found;                 /**< Nonzero where a nonce met the share target. */
+        embed_u64 nonces_evaluated; /**< How many nonces the arm hashed. */
+        embed_u64 anchors_survived; /**< How many passed the anchor and reached the exact compare. */
+        embed_u32 winning_nonce;    /**< The nonce that met the target, where found is nonzero. */
+        int found;                  /**< Nonzero where a nonce met the share target. */
     } Sha256ScanResult;
 
     /**
@@ -165,7 +162,7 @@ extern "C"
      * @warning Prepares the header again on every call. Thus this is for a check, and not for a
      *          scan. sha256_scan_scalar_early prepares once and reuses it.
      */
-    uint32_t sha256_anchor_word(const Sha256ScanRequest *request, uint32_t nonce);
+    embed_u32 sha256_anchor_word(const Sha256ScanRequest *request, embed_u32 nonce);
 
     /**
      * @brief Scans a nonce range eight nonces at a time with AVX2.
@@ -194,11 +191,11 @@ extern "C"
      */
     typedef struct
     {
-        uint64_t nonces_evaluated;       /**< How many nonces the survey hashed. */
-        uint64_t leading_zero_count[33]; /**< How many digests carried at least k leading zero bits. */
-        uint64_t byte_histogram[256];    /**< How often each byte value appeared, over all positions. */
-        uint64_t bit_one_count[256];     /**< How often each of the 256 bit positions came out as one. */
-        uint64_t position_histogram[32][256]; /**< Per byte position, how often each value appeared. */
+        embed_u64 nonces_evaluated;            /**< How many nonces the survey hashed. */
+        embed_u64 leading_zero_count[33];      /**< How many digests carried at least k leading zero bits. */
+        embed_u64 byte_histogram[256];         /**< How often each byte value appeared, over all positions. */
+        embed_u64 bit_one_count[256];          /**< How often each of the 256 bit positions came out as one. */
+        embed_u64 position_histogram[32][256]; /**< Per byte position, how often each value appeared. */
     } Sha256Survey;
 
     /**
@@ -221,7 +218,7 @@ extern "C"
      * @note Difficulty one is the threshold 0x00000000FFFF0000... that the protocol names, and every
      *       other difficulty divides it.
      */
-    void sha256_share_target_from_difficulty(uint32_t *share_target, double difficulty);
+    void sha256_share_target_from_difficulty(embed_u32 *share_target, double difficulty);
 
     /**
      * @brief Expands a compact nbits encoding into a full threshold.
@@ -229,7 +226,7 @@ extern "C"
      * @param[out] block_target Eight words, most significant first [BORROWS].
      * @param[in]  nbits        Compact encoding as the header carries it.
      */
-    void sha256_target_from_nbits(uint32_t *block_target, uint32_t nbits);
+    void sha256_target_from_nbits(embed_u32 *block_target, embed_u32 nbits);
 
     /**
      * @brief Orders a digest against a threshold the way the protocol reads them.
@@ -240,7 +237,7 @@ extern "C"
      * @note The protocol reads a digest little-endian. Thus the last digest byte is the most
      *       significant. Because of that reversal, the anchor sits on the final state word.
      */
-    int sha256_digest_within_target(const uint8_t *digest, const uint32_t *threshold);
+    int sha256_digest_within_target(const embed_u8 *digest, const embed_u32 *threshold);
 
 #ifdef __cplusplus
 }

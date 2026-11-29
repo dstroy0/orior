@@ -5,6 +5,7 @@
 #include "../../platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define NIFTI_ONE_HEADER 348ULL
@@ -327,10 +328,10 @@ static char *nifti_sibling(const char *path, const char *from, const char *to, u
     for (size_t character = 0u; character < 3u; character += 1u)
     {
         // Explicit casts read each byte as its code point, and the folded letter back as a byte of the path
-        const uint8_t original = (uint8_t)path[stem_end - 3u + character];
+        const embed_u8 original = (embed_u8)path[stem_end - 3u + character];
         const int upper = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_UPPER, .byte = original);
         sibling[stem_end - 3u + character] =
-            upper ? (char)EMBED_CALL(ascii.upper, AsciiCfg, .byte = (uint8_t)to[character]) : to[character];
+            upper ? (char)EMBED_CALL(ascii.upper, AsciiCfg, .byte = (embed_u8)to[character]) : to[character];
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sibling + stem_end, .src = ends_gzipped ? ".gz" : "",
                .bytes = ends_gzipped ? 4u : 1u);

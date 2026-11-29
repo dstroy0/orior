@@ -3,6 +3,7 @@
 // noise_detector_neighbors.cu: neighbor correlation
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
+#include "embed_types.h"
 #include "noise_detector_internal.h"
 
 static const char *const NOISE_RANGE_NAMES[NOISE_NEIGHBOR_RADII] = {"z", "y", "x", "z2", "z4", "z8", "z16", "z32"};
@@ -198,7 +199,7 @@ static void noise_neighbors_summary(const char *name, const unsigned long long s
                 {
                     char linea_piece[24u];
                     VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                    const int64_t linea_value = (int64_t)(per_mille);
+                    const embed_i64 linea_value = (embed_i64)(per_mille);
                     mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                     (void)mmgr_line_finish(&linea_piece_line);
                     mmgr_line_put_right(output_line, linea_piece, 7u);

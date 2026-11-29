@@ -4,11 +4,8 @@
 #ifndef HDF5_INTERNAL_H
 #define HDF5_INTERNAL_H
 
+#include "embed_types.h"
 #include "hdf5.h"
-
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #define HDF5_REASON_CAPACITY 256u
 #define HDF5_PATH_CAPACITY ENGINE_PATH_CAPACITY
@@ -133,7 +130,7 @@ typedef struct
     unsigned long long dense_heap;
     unsigned long long dense_names;
     int hashed;
-    uint32_t hash;
+    embed_u32 hash;
     const unsigned char *last_name;
     size_t last_length;
     const unsigned char *target;
@@ -173,9 +170,9 @@ typedef struct
     Hdf5RecordVisit visit;
     void *state;
     int hashed;
-    uint32_t hash;
+    embed_u32 hash;
     int ordered_any;
-    uint32_t last_hash;
+    embed_u32 last_hash;
     unsigned int run_count;
     unsigned char run[HDF5_RUN_RECORDS][HDF5_RECORD_CAPACITY];
 } Hdf5Tree2;
@@ -267,11 +264,11 @@ int hdf5_undefined(const Hdf5File *file, unsigned long long address);
 int hdf5_product(const unsigned long long *values, unsigned int count, unsigned long long start,
                  unsigned long long *product);
 
-uint32_t hdf5_lookup3(const unsigned char *bytes, size_t length);
+embed_u32 hdf5_lookup3(const unsigned char *bytes, size_t length);
 
 int hdf5_sealed(const unsigned char *bytes, size_t length);
 
-uint32_t hdf5_fletcher32(const unsigned char *bytes, size_t length);
+embed_u32 hdf5_fletcher32(const unsigned char *bytes, size_t length);
 
 unsigned long long hdf5_bytes_remaining(const Hdf5File *file, unsigned long long address);
 

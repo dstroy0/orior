@@ -23,6 +23,7 @@
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -34,10 +35,6 @@
 #include "embed_turnstile.h"
 #include "json_value.h"
 #include "sha256_core.h"
-
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #pragma comment(lib, "Ws2_32.lib")
 
@@ -116,7 +113,7 @@ const char *stratum_identity()
 bool g_dry_run = false;
 
 /** @brief Nonces one worker claims per trip to the shared counter. */
-const uint32_t NONCE_CHUNK = 1u << 21;
+const embed_u32 NONCE_CHUNK = 1u << 21;
 
 // ---------------------------------------------------------------------------------------------
 // Texts, bytes and hex
@@ -160,7 +157,7 @@ bool text_set(char *field, size_t capacity, const char *text)
  * @param[in]  capacity Bytes at bytes.
  * @return              The bytes that they encode, or 0 where the input has a bad form or passes the capacity.
  */
-size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
+size_t bytes_from_hex(const char *hex, embed_u8 *bytes, size_t capacity)
 {
     const size_t length = text_length(hex);
     if (((length % 2u) != 0u) || ((length / 2u) > capacity))
@@ -173,7 +170,7 @@ size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
         for (size_t nibble = 0u; nibble < 2u; nibble += 1u)
         {
             // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-            const uint8_t character = (uint8_t)hex[at + nibble];
+            const embed_u8 character = (embed_u8)hex[at + nibble];
             if (!EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = character))
             {
                 return 0u;
@@ -183,7 +180,7 @@ size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
                                        : (unsigned)(EMBED_CALL(ascii.lower, AsciiCfg, .byte = character) - 'a') + 10u;
             value = (value << 4) | digit;
         }
-        bytes[at / 2u] = (uint8_t)value;
+        bytes[at / 2u] = (embed_u8)value;
     }
     return length / 2u;
 }
@@ -195,7 +192,7 @@ size_t bytes_from_hex(const char *hex, uint8_t *bytes, size_t capacity)
  * @param[in]  count    How many.
  * @param[out] rendered 2 count + 1 bytes for the hex, terminated [BORROWS].
  */
-void hex_from_bytes(const uint8_t *bytes, size_t count, char *rendered)
+void hex_from_bytes(const embed_u8 *bytes, size_t count, char *rendered)
 {
     static const char digits[] = "0123456789abcdef";
     for (size_t at = 0u; at < count; at += 1u)
@@ -212,9 +209,9 @@ void hex_from_bytes(const uint8_t *bytes, size_t count, char *rendered)
  * @param[in]  digest   Thirty-two bytes as SHA-256 emitted them [BORROWS].
  * @param[out] rendered MINER_HASH_HEX_BYTES bytes for the reversed hex [BORROWS].
  */
-void block_hash_from_digest(const uint8_t *digest, char *rendered)
+void block_hash_from_digest(const embed_u8 *digest, char *rendered)
 {
-    uint8_t reversed[32];
+    embed_u8 reversed[32];
 
     for (size_t at = 0u; at < 32u; at += 1u)
     {
@@ -229,15 +226,18 @@ void block_hash_from_digest(const uint8_t *digest, char *rendered)
  * @param[in]  value    Number to render.
  * @param[out] rendered Nine bytes for the hex, terminated [BORROWS].
  */
-void hex_from_word(uint32_t value, char *rendered)
+void hex_from_word(embed_u32 value, char *rendered)
 {
-    snprintf(rendered, 9u, "%08x", value);
+    VerbaLinea buffer_line = mmgr_line_over(rendered, 9u);
+    mmgr_line_hex(&buffer_line, value, 8u);
+    (void)mmgr_line_finish(&buffer_line);
 }
 
 /** @brief A hex field read as a word, as strtoul reads it. */
-uint32_t word_from_hex(const char *hex)
+embed_u32 word_from_hex(const char *hex)
 {
-    return (uint32_t)strtoul(hex, NULL, 16);
+    return (embed_u32)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = hex, .end = NULL,
+                                                .base = 16);
 }
 
 /**
@@ -246,12 +246,12 @@ uint32_t word_from_hex(const char *hex)
  * @param[out] field Four bytes to write [BORROWS].
  * @param[in]  value The number to store.
  */
-void write_header_field(uint8_t *field, uint32_t value)
+void write_header_field(embed_u8 *field, embed_u32 value)
 {
-    field[0] = (uint8_t)value;
-    field[1] = (uint8_t)(value >> 8);
-    field[2] = (uint8_t)(value >> 16);
-    field[3] = (uint8_t)(value >> 24);
+    field[0] = (embed_u8)value;
+    field[1] = (embed_u8)(value >> 8);
+    field[2] = (embed_u8)(value >> 16);
+    field[3] = (embed_u8)(value >> 24);
 }
 
 /**
@@ -260,9 +260,9 @@ void write_header_field(uint8_t *field, uint32_t value)
  * @param[in] bytes Four bytes to read [BORROWS].
  * @return          The schedule word that they encode.
  */
-uint32_t schedule_word_from_header(const uint8_t *bytes)
+embed_u32 schedule_word_from_header(const embed_u8 *bytes)
 {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+    return ((embed_u32)bytes[0] << 24) | ((embed_u32)bytes[1] << 16) | ((embed_u32)bytes[2] << 8) | (embed_u32)bytes[3];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -270,19 +270,19 @@ uint32_t schedule_word_from_header(const uint8_t *bytes)
 // ---------------------------------------------------------------------------------------------
 
 /** @brief A counter read, with acquire ordering. */
-uint64_t counter_read(const embed_atomic_u64 *word)
+embed_u64 counter_read(const embed_atomic_u64 *word)
 {
     return EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, .word = word);
 }
 
 /** @brief A counter added to, and its value before the add. */
-uint64_t counter_added(embed_atomic_u64 *word, uint64_t value)
+embed_u64 counter_added(embed_atomic_u64 *word, embed_u64 value)
 {
     return EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, .word = word, .value = value);
 }
 
 /** @brief A counter set, with release ordering. */
-void counter_set(embed_atomic_u64 *word, uint64_t value)
+void counter_set(embed_atomic_u64 *word, embed_u64 value)
 {
     EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, .word = word, .value = value);
 }
@@ -312,7 +312,7 @@ struct MinerWork
     double difficulty;
     // The `version-rolling` mask that the pool granted at mining.configure, zero where it granted none.
     // Set once during negotiation and read when a worker rebuilds.
-    uint32_t version_mask;
+    embed_u32 version_mask;
 };
 
 /**
@@ -361,8 +361,8 @@ void work_read(MinerWork *work, const void *address)
 {
     // Explicit casts carry the worker's address as the pass's entry and the published word as the record
     const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, .set = &g_work_turnstiles,
-                                          .address = (embed_atomic_uptr_value)(uintptr_t)address);
-    const MinerWork *const published = (const MinerWork *)(uintptr_t)EMBED_CALL(
+                                          .address = (embed_atomic_uptr_value)(embed_word)address);
+    const MinerWork *const published = (const MinerWork *)(embed_word)EMBED_CALL(
         embed_atomic_uptr_load, EmbedAtomicUptrLoadCfg, .word = &g_work_published);
     *work = *published;
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, .set = &g_work_turnstiles, .place = place);
@@ -381,7 +381,7 @@ void work_published()
 {
     // Explicit cast carries the record's address as the published word
     EMBED_CALL(embed_atomic_uptr_store, EmbedAtomicUptrStoreCfg, .word = &g_work_published,
-               .value = (embed_atomic_uptr_value)(uintptr_t)&g_work[1u - g_work_at]);
+               .value = (embed_atomic_uptr_value)(embed_word)&g_work[1u - g_work_at]);
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, .set = &g_work_turnstiles);
     g_work_at = 1u - g_work_at;
 }
@@ -398,8 +398,8 @@ struct FoundShare
     char job_id[MINER_JOB_ID_BYTES];
     char extranonce2_hex[MINER_EXTRANONCE_HEX_BYTES];
     char ntime_hex[MINER_WORD_HEX_BYTES];
-    uint32_t nonce;
-    uint32_t version;
+    embed_u32 nonce;
+    embed_u32 version;
     char block_hash[MINER_HASH_HEX_BYTES];
     bool meets_block_target;
 };
@@ -432,7 +432,7 @@ void share_posted(const FoundShare *share, const void *address)
     const embed_word stamp =
         EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, .epoch = share_epoch(), .ticket = ticket);
     // Explicit cast carries the worker's address as the pass's entry
-    const embed_atomic_uptr_value entry = (embed_atomic_uptr_value)(uintptr_t)address;
+    const embed_atomic_uptr_value entry = (embed_atomic_uptr_value)(embed_word)address;
     embed_word found = 0u;
     while (!EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, .set = &g_share_turnstiles,
                        .address = entry, .ring = &g_share_ring, .stamp = stamp, .found_stamp = &found))
@@ -455,7 +455,7 @@ void share_posted(const FoundShare *share, const void *address)
  *
  * @return True where a share was there, which then is at `share`.
  */
-bool share_taken(uint64_t taken, FoundShare *share)
+bool share_taken(embed_u64 taken, FoundShare *share)
 {
     EmbedTicketRingSlot *const slot = &g_share_slots[taken & (MINER_SHARE_SLOTS - 1u)];
     const embed_word word = EMBED_CALL(embed_atomic_word_load, EmbedAtomicWordLoadCfg, .word = &slot->stamp);
@@ -474,7 +474,7 @@ bool share_taken(uint64_t taken, FoundShare *share)
     embed_word found = 0u;
     // Explicit cast carries the share's own slot as the pass's entry
     if (!EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, .set = &g_share_turnstiles,
-                    .address = (embed_atomic_uptr_value)(uintptr_t)slot, .ring = &g_share_ring, .stamp = stamp,
+                    .address = (embed_atomic_uptr_value)(embed_word)slot, .ring = &g_share_ring, .stamp = stamp,
                     .job = &job, .found_stamp = &found))
     {
         return false;
@@ -499,15 +499,15 @@ bool share_taken(uint64_t taken, FoundShare *share)
  * @note Every hash here stays in internal order. The branch entries concatenate as sent, and the
  *       root drops into the header as computed. Thus nothing in this function reverses anything.
  */
-void merkle_root_from_coinbase(const uint8_t *coinbase, size_t coinbase_size, const MiningJob &job,
-                               uint8_t *merkle_root)
+void merkle_root_from_coinbase(const embed_u8 *coinbase, size_t coinbase_size, const MiningJob &job,
+                               embed_u8 *merkle_root)
 {
     sha256_double_hash(coinbase, coinbase_size, merkle_root);
 
     for (unsigned int at = 0u; at < job.merkle_branch_count; at += 1u)
     {
-        uint8_t entry[32];
-        uint8_t joined[64];
+        embed_u8 entry[32];
+        embed_u8 joined[64];
 
         if (bytes_from_hex(job.merkle_branch_hex[at], entry, sizeof(entry)) != 32u)
         {
@@ -525,7 +525,7 @@ void merkle_root_from_coinbase(const uint8_t *coinbase, size_t coinbase_size, co
  * @note Bits 13 through 28. The pool answers with the subset that it permits, and this client rolls
  *       only what the pool grants. A grant of zero means no roll, and the job version stays as sent.
  */
-const uint32_t VERSION_ROLLING_REQUEST_MASK = 0x1fffe000u;
+const embed_u32 VERSION_ROLLING_REQUEST_MASK = 0x1fffe000u;
 
 /**
  * @brief Counts the one bits of a word. The version space is 2 to that count.
@@ -533,9 +533,9 @@ const uint32_t VERSION_ROLLING_REQUEST_MASK = 0x1fffe000u;
  * @param[in] value The word to count.
  * @return          How many bits are one.
  */
-uint32_t set_bit_count(uint32_t value)
+embed_u32 set_bit_count(embed_u32 value)
 {
-    uint32_t count = 0u;
+    embed_u32 count = 0u;
     while (value != 0u)
     {
         value &= value - 1u;
@@ -551,7 +551,7 @@ uint32_t set_bit_count(uint32_t value)
  * @return         The count of distinct rolled versions, as a sixty-four bit value a full
  *                 sixteen-bit mask does not overflow the shift.
  */
-uint64_t version_space(uint32_t mask)
+embed_u64 version_space(embed_u32 mask)
 {
     return 1ull << set_bit_count(mask);
 }
@@ -566,16 +566,16 @@ uint64_t version_space(uint32_t mask)
  *       bit zero, the second carries index bit one, and so on. Thus consecutive indices walk
  *       distinct versions, and do not skip or repeat one.
  */
-uint32_t deposit_into_mask(uint64_t index, uint32_t mask)
+embed_u32 deposit_into_mask(embed_u64 index, embed_u32 mask)
 {
-    uint32_t result = 0u;
-    uint32_t source_bit = 1u;
-    for (uint32_t position = 0u; position < 32u; position += 1u)
+    embed_u32 result = 0u;
+    embed_u32 source_bit = 1u;
+    for (embed_u32 position = 0u; position < 32u; position += 1u)
     {
-        const uint32_t mask_bit = 1u << position;
+        const embed_u32 mask_bit = 1u << position;
         if ((mask & mask_bit) != 0u)
         {
-            if ((index & (uint64_t)source_bit) != 0u)
+            if ((index & (embed_u64)source_bit) != 0u)
             {
                 result |= mask_bit;
             }
@@ -593,7 +593,7 @@ uint32_t deposit_into_mask(uint64_t index, uint32_t mask)
  * @param[in] index        Which rolled version, below version_space(mask).
  * @return                 The version to write into the header.
  */
-uint32_t version_from_index(uint32_t base_version, uint32_t mask, uint64_t index)
+embed_u32 version_from_index(embed_u32 base_version, embed_u32 mask, embed_u64 index)
 {
     return (base_version & ~mask) | deposit_into_mask(index, mask);
 }
@@ -607,18 +607,18 @@ uint32_t version_from_index(uint32_t base_version, uint32_t mask, uint64_t index
  * @note Only the self-check needs the inverse. Where deposit then gather is the identity, the roll
  *       walks distinct versions. Thus the check runs the real function against its inverse.
  */
-uint64_t gather_from_mask(uint32_t value, uint32_t mask)
+embed_u64 gather_from_mask(embed_u32 value, embed_u32 mask)
 {
-    uint64_t result = 0u;
-    uint32_t source_bit = 1u;
-    for (uint32_t position = 0u; position < 32u; position += 1u)
+    embed_u64 result = 0u;
+    embed_u32 source_bit = 1u;
+    for (embed_u32 position = 0u; position < 32u; position += 1u)
     {
-        const uint32_t mask_bit = 1u << position;
+        const embed_u32 mask_bit = 1u << position;
         if ((mask & mask_bit) != 0u)
         {
             if ((value & mask_bit) != 0u)
             {
-                result |= (uint64_t)source_bit;
+                result |= (embed_u64)source_bit;
             }
             source_bit <<= 1;
         }
@@ -637,8 +637,8 @@ uint64_t gather_from_mask(uint32_t value, uint32_t mask)
 int run_version_rolling_checks()
 {
     int failed = 0;
-    const uint32_t mask = VERSION_ROLLING_REQUEST_MASK;
-    const uint32_t base = 0x20000000u;
+    const embed_u32 mask = VERSION_ROLLING_REQUEST_MASK;
+    const embed_u32 base = 0x20000000u;
 
     if (set_bit_count(mask) != 16u)
     {
@@ -704,12 +704,12 @@ int run_version_rolling_checks()
     // Walk the whole version space: every roll must touch only masked bits, and deposit then gather
     // must be the identity, which is distinctness. The check first clears to zero any base bits
     // inside the mask, because the miner owns the masked region once the pool grants it.
-    const uint32_t dirty_base = 0x2000e000u;
+    const embed_u32 dirty_base = 0x2000e000u;
     bool bits_ok = true;
     bool bijective = true;
-    for (uint64_t index = 0u; index < version_space(mask); index += 1u)
+    for (embed_u64 index = 0u; index < version_space(mask); index += 1u)
     {
-        const uint32_t rolled = version_from_index(dirty_base, mask, index);
+        const embed_u32 rolled = version_from_index(dirty_base, mask, index);
         if (((rolled ^ dirty_base) & ~mask) != 0u)
         {
             bits_ok = false;
@@ -766,11 +766,11 @@ int run_version_rolling_checks()
  *       reversal of each word recovers the header field. A reversal of the whole field yields a hash
  *       three zero characters short of the current target. A live job confirms this.
  */
-bool build_header(const MiningJob &job, const char *extranonce1_hex, const char *extranonce2_hex, uint32_t version,
-                  uint8_t *header)
+bool build_header(const MiningJob &job, const char *extranonce1_hex, const char *extranonce2_hex, embed_u32 version,
+                  embed_u8 *header)
 {
-    uint8_t prevhash[32];
-    uint8_t coinbase[MINER_COINBASE_BYTES];
+    embed_u8 prevhash[32];
+    embed_u8 coinbase[MINER_COINBASE_BYTES];
 
     if (bytes_from_hex(job.prevhash_hex, prevhash, sizeof(prevhash)) != 32u)
     {
@@ -787,11 +787,11 @@ bool build_header(const MiningJob &job, const char *extranonce1_hex, const char 
         return false;
     }
 
-    uint8_t merkle_root[32];
+    embed_u8 merkle_root[32];
     merkle_root_from_coinbase(coinbase, head + first + second + tail, job, merkle_root);
 
-    const uint32_t nbits = word_from_hex(job.nbits_hex);
-    const uint32_t ntime = word_from_hex(job.ntime_hex);
+    const embed_u32 nbits = word_from_hex(job.nbits_hex);
+    const embed_u32 ntime = word_from_hex(job.ntime_hex);
 
     write_header_field(header, version);
     for (size_t word = 0u; word < 8u; word += 1u)
@@ -823,7 +823,7 @@ bool build_header(const MiningJob &job, const char *extranonce1_hex, const char 
  *       bad share past it. A pass of the anchor establishes nothing, and this check exists for that
  *       reason.
  */
-bool verify_share(const uint8_t *header, const uint32_t *share_target, uint8_t *digest)
+bool verify_share(const embed_u8 *header, const embed_u32 *share_target, embed_u8 *digest)
 {
     sha256_double_hash(header, BITCOIN_HEADER_BYTES, digest);
     return sha256_digest_within_target(digest, share_target) != 0;
@@ -841,13 +841,13 @@ bool verify_share(const uint8_t *header, const uint32_t *share_target, uint8_t *
  */
 struct LifetimeTotals
 {
-    uint64_t hashes = 0u;
-    uint64_t anchors = 0u;
-    uint64_t submitted = 0u;
-    uint64_t accepted = 0u;
-    uint64_t rejected = 0u;
+    embed_u64 hashes = 0u;
+    embed_u64 anchors = 0u;
+    embed_u64 submitted = 0u;
+    embed_u64 accepted = 0u;
+    embed_u64 rejected = 0u;
     double seconds = 0.0;
-    uint64_t runs = 0u;
+    embed_u64 runs = 0u;
 };
 
 /** @brief Where the lifetime counters live between runs. */
@@ -863,54 +863,71 @@ const char *const TOTALS_PATH = "miner_totals.txt";
 LifetimeTotals load_totals()
 {
     LifetimeTotals held;
-    FILE *const handle = fopen(TOTALS_PATH, "r");
+    PlatformFile *const handle = platform_file_open(TOTALS_PATH, "r");
     if (handle == nullptr)
     {
         return held;
     }
-    if (fscanf(handle, "%llu %llu %llu %llu %llu %lf %llu", (unsigned long long *)&held.hashes,
-               (unsigned long long *)&held.anchors, (unsigned long long *)&held.submitted,
-               (unsigned long long *)&held.accepted, (unsigned long long *)&held.rejected, &held.seconds,
-               (unsigned long long *)&held.runs) != 7)
+    PlatformFields scanned;
+    if (!(platform_fields_file(&scanned, handle) && platform_field_u64(&scanned, (unsigned long long *)&held.hashes) &&
+          platform_field_u64(&scanned, (unsigned long long *)&held.anchors) &&
+          platform_field_u64(&scanned, (unsigned long long *)&held.submitted) &&
+          platform_field_u64(&scanned, (unsigned long long *)&held.accepted) &&
+          platform_field_u64(&scanned, (unsigned long long *)&held.rejected) &&
+          platform_field_double(&scanned, &held.seconds) &&
+          platform_field_u64(&scanned, (unsigned long long *)&held.runs)))
     {
         // A truncated file, or a file with a bad form, starts over. It does not carry half a total forward.
         held = LifetimeTotals();
     }
-    fclose(handle);
+    platform_file_close(handle);
     return held;
 }
 
 /** @brief Writes the lifetime counters. */
 void save_totals(const LifetimeTotals &held)
 {
-    FILE *const handle = fopen(TOTALS_PATH, "w");
+    PlatformFile *const handle = platform_file_open(TOTALS_PATH, "w");
     if (handle == nullptr)
     {
         return;
     }
-    fprintf(handle, "%llu %llu %llu %llu %llu %.3f %llu\n", (unsigned long long)held.hashes,
-            (unsigned long long)held.anchors, (unsigned long long)held.submitted, (unsigned long long)held.accepted,
-            (unsigned long long)held.rejected, held.seconds, (unsigned long long)held.runs);
-    fclose(handle);
+    {
+        mmgr_line_decimal(platform_file_line(handle), (unsigned long long)held.hashes, 1u);
+        mmgr_line_put(platform_file_line(handle), " ");
+        mmgr_line_decimal(platform_file_line(handle), (unsigned long long)held.anchors, 1u);
+        mmgr_line_put(platform_file_line(handle), " ");
+        mmgr_line_decimal(platform_file_line(handle), (unsigned long long)held.submitted, 1u);
+        mmgr_line_put(platform_file_line(handle), " ");
+        mmgr_line_decimal(platform_file_line(handle), (unsigned long long)held.accepted, 1u);
+        mmgr_line_put(platform_file_line(handle), " ");
+        mmgr_line_decimal(platform_file_line(handle), (unsigned long long)held.rejected, 1u);
+        mmgr_line_put(platform_file_line(handle), " ");
+        mmgr_line_fixed(platform_file_line(handle), (double)(held.seconds), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(platform_file_line(handle), " ");
+        mmgr_line_decimal(platform_file_line(handle), (unsigned long long)held.runs, 1u);
+        mmgr_line_put(platform_file_line(handle), "\n");
+    }
+    platform_file_close(handle);
 }
 
 /** @brief Winners that one device launch may report. The launch drops the rest. */
-const uint32_t DEVICE_FOUND_LIMIT = 64u;
+const embed_u32 DEVICE_FOUND_LIMIT = 64u;
 
 /** @brief Nonces that one device launch claims. Sixty-four million is about thirty milliseconds
  *         at 2 GH/s. That keeps the launch overhead small. The abandon flag still gets a check
  *         often enough for a prompt start on a new job. */
-const uint64_t DEVICE_NONCE_CHUNK = 1ull << 26;
+const embed_u64 DEVICE_NONCE_CHUNK = 1ull << 26;
 
 /** @brief Nonzero where the operator asked for the device instead of the eight-lane arm. */
 bool g_use_device = true;
 
 /** @brief The extranonce2 of a counter, as hex of the width the pool asked for, the low digits kept or zeros put first.
  */
-void extranonce2_of(uint64_t counter, size_t extranonce2_size, char *rendered)
+void extranonce2_of(embed_u64 counter, size_t extranonce2_size, char *rendered)
 {
     char counter_hex[9];
-    hex_from_word((uint32_t)counter, counter_hex);
+    hex_from_word((embed_u32)counter, counter_hex);
     const size_t needed = extranonce2_size * 2u;
     const size_t have = 8u;
     // a width that the field does not hold renders as the empty extranonce, which the header then refuses
@@ -953,21 +970,21 @@ void mining_worker(void *context)
         }
     }
 
-    uint64_t known_generation = UINT64_MAX;
+    embed_u64 known_generation = 0xFFFFFFFFFFFFFFFFULL;
     // the worker's own copy of the work, which it reads in a pass and keeps until the work changes
     static MinerWork s_worker_work[MINER_WORKERS_MAX];
     MinerWork *const work = &s_worker_work[(unsigned int)worker_index % MINER_WORKERS_MAX];
     char extranonce2_hex[MINER_EXTRANONCE_HEX_BYTES];
-    uint8_t header[BITCOIN_HEADER_BYTES];
+    embed_u8 header[BITCOIN_HEADER_BYTES];
     Sha256ScanRequest request;
-    uint32_t share_target[SHA256_STATE_WORDS];
-    uint32_t block_target[SHA256_STATE_WORDS];
+    embed_u32 share_target[SHA256_STATE_WORDS];
+    embed_u32 block_target[SHA256_STATE_WORDS];
     bool header_ready = false;
-    uint32_t rolled_version = 0u;
+    embed_u32 rolled_version = 0u;
 
     while (counter_read(&g_state.running) != 0u)
     {
-        const uint64_t current_generation = counter_read(&g_state.generation);
+        const embed_u64 current_generation = counter_read(&g_state.generation);
 
         if (current_generation != known_generation)
         {
@@ -985,7 +1002,7 @@ void mining_worker(void *context)
 
             // The rolled version for this unit of work. With no mask granted, it is the version of
             // the job. The header is then byte for byte the header of a client without a roll.
-            const uint32_t base_version = word_from_hex(work->job.version_hex);
+            const embed_u32 base_version = word_from_hex(work->job.version_hex);
             rolled_version = version_from_index(base_version, work->version_mask, counter_read(&g_state.version_index));
 
             if (!build_header(work->job, work->extranonce1_hex, extranonce2_hex, rolled_version, header))
@@ -1015,8 +1032,8 @@ void mining_worker(void *context)
         // A device chunk must be much larger than a CPU chunk, or the launch overhead dominates.
         // Two million nonces is a millisecond of work at 2 GH/s, and the round trip costs more than
         // that. All workers share the cursor. A device worker simply claims more of it per turn.
-        const uint64_t chunk = (device != nullptr) ? DEVICE_NONCE_CHUNK : NONCE_CHUNK;
-        const uint64_t claimed = counter_added(&g_state.nonce_cursor, chunk);
+        const embed_u64 chunk = (device != nullptr) ? DEVICE_NONCE_CHUNK : NONCE_CHUNK;
+        const embed_u64 claimed = counter_added(&g_state.nonce_cursor, chunk);
         if (claimed >= 0x100000000ULL)
         {
             // This version and extranonce2 have no nonce space left. Roll the version first, because
@@ -1024,14 +1041,14 @@ void mining_worker(void *context)
             // fall back to the extranonce2, which rebuilds the coinbase and the merkle root. Either
             // way, every worker rebuilds from the new generation. The worker whose swap sets the cursor
             // back to 0 rolls, and a worker whose swap finds another value leaves the roll to it
-            uint64_t seen = counter_read(&g_state.nonce_cursor);
+            embed_u64 seen = counter_read(&g_state.nonce_cursor);
             if ((seen >= 0x100000000ULL) && EMBED_CALL(embed_atomic_u64_swap_if, EmbedAtomicU64SwapIfCfg,
                                                        .word = &g_state.nonce_cursor, .expected = &seen, .value = 0u))
             {
                 bool advanced_version = false;
                 if (work->version_mask != 0u)
                 {
-                    const uint64_t next = counter_read(&g_state.version_index) + 1u;
+                    const embed_u64 next = counter_read(&g_state.version_index) + 1u;
                     if (next < version_space(work->version_mask))
                     {
                         counter_set(&g_state.version_index, next);
@@ -1048,8 +1065,8 @@ void mining_worker(void *context)
             continue;
         }
 
-        request.nonce_start = (uint32_t)claimed;
-        request.nonce_count = (uint32_t)((claimed + chunk > 0x100000000ULL) ? (0x100000000ULL - claimed) : chunk);
+        request.nonce_start = (embed_u32)claimed;
+        request.nonce_count = (embed_u32)((claimed + chunk > 0x100000000ULL) ? (0x100000000ULL - claimed) : chunk);
 
         Sha256ScanResult result;
 
@@ -1070,8 +1087,8 @@ void mining_worker(void *context)
             // winners; the choice affects only speed.
             CudaScanArm chosen_arm = cuda_miner_choose(&parameters);
 
-            uint32_t found_nonces[DEVICE_FOUND_LIMIT];
-            uint32_t found_count = 0u;
+            embed_u32 found_nonces[DEVICE_FOUND_LIMIT];
+            embed_u32 found_count = 0u;
             const int launched =
                 chosen_arm(device, &parameters, request.nonce_start, request.nonce_count, found_nonces, &found_count);
             if (launched == 0)
@@ -1085,12 +1102,12 @@ void mining_worker(void *context)
             result.nonces_evaluated = request.nonce_count;
 
             // The anchor count of the device, and not its winner count.
-            result.anchors_survived = (uint32_t)cuda_miner_anchor_survivors(device);
+            result.anchors_survived = (embed_u32)cuda_miner_anchor_survivors(device);
             result.found = (found_count > 0u) ? 1 : 0;
             result.winning_nonce = 0u;
 
             // Winners come back in no order. Submit the lowest.
-            for (uint32_t at = 0u; at < found_count; at += 1u)
+            for (embed_u32 at = 0u; at < found_count; at += 1u)
             {
                 if ((at == 0u) || (found_nonces[at] < result.winning_nonce))
                 {
@@ -1112,7 +1129,7 @@ void mining_worker(void *context)
         }
 
         write_header_field(header + 76u, result.winning_nonce);
-        uint8_t digest[32];
+        embed_u8 digest[32];
         if (!verify_share(header, share_target, digest))
         {
             // The scan claimed a share, and the plain double hash does not agree. Report it and
@@ -1250,12 +1267,12 @@ bool job_from_notify(const JsonDocument *document, unsigned int params, MiningJo
  */
 void report_job(const MiningJob &job)
 {
-    uint8_t prevhash[32];
+    embed_u8 prevhash[32];
     char previous_block[MINER_HASH_HEX_BYTES] = "";
 
     if (bytes_from_hex(job.prevhash_hex, prevhash, sizeof(prevhash)) == 32u)
     {
-        uint8_t header_order[32];
+        embed_u8 header_order[32];
         for (size_t word = 0u; word < 8u; word += 1u)
         {
             for (size_t byte = 0u; byte < 4u; byte += 1u)
@@ -1315,7 +1332,7 @@ void report_job(const MiningJob &job)
  */
 bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, size_t extranonce2_size)
 {
-    uint8_t header[BITCOIN_HEADER_BYTES];
+    embed_u8 header[BITCOIN_HEADER_BYTES];
     char extranonce2_hex[MINER_EXTRANONCE_HEX_BYTES] = "";
     bool all_held = true;
 
@@ -1324,7 +1341,7 @@ bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, size_t
         EMBED_CALL(memor.set, MemoriaCfg, .dst = extranonce2_hex, .bytes = 2u * extranonce2_size, .val = '0');
         extranonce2_hex[2u * extranonce2_size] = '\0';
     }
-    const uint32_t base_version = word_from_hex(job.version_hex);
+    const embed_u32 base_version = word_from_hex(job.version_hex);
     if (!build_header(job, extranonce1_hex, extranonce2_hex, base_version, header))
     {
         {
@@ -1368,10 +1385,10 @@ bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, size_t
     all_held = all_held && !merkle_is_zero;
 
     // The version, ntime and nbits must round-trip back to what the pool sent.
-    const uint32_t version_back =
-        (uint32_t)header[0] | ((uint32_t)header[1] << 8) | ((uint32_t)header[2] << 16) | ((uint32_t)header[3] << 24);
-    const uint32_t nbits_back = (uint32_t)header[72] | ((uint32_t)header[73] << 8) | ((uint32_t)header[74] << 16) |
-                                ((uint32_t)header[75] << 24);
+    const embed_u32 version_back = (embed_u32)header[0] | ((embed_u32)header[1] << 8) | ((embed_u32)header[2] << 16) |
+                                   ((embed_u32)header[3] << 24);
+    const embed_u32 nbits_back = (embed_u32)header[72] | ((embed_u32)header[73] << 8) | ((embed_u32)header[74] << 16) |
+                                 ((embed_u32)header[75] << 24);
     const bool version_ok = (version_back == word_from_hex(job.version_hex));
     const bool nbits_ok = (nbits_back == word_from_hex(job.nbits_hex));
     {
@@ -1395,7 +1412,7 @@ bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, size_t
     all_held = all_held && version_ok && nbits_ok;
 
     // The declared difficulty has to be a sane network number. A misread nbits gives an absurd one.
-    uint32_t block_target[SHA256_STATE_WORDS];
+    embed_u32 block_target[SHA256_STATE_WORDS];
     sha256_target_from_nbits(block_target, nbits_back);
     const bool target_ok = (block_target[0] == 0u) && (block_target[1] != 0u || block_target[2] != 0u);
     {
@@ -1413,7 +1430,7 @@ bool dry_run_check_job(const MiningJob &job, const char *extranonce1_hex, size_t
 
     // Hash the header once. A single nonce should not meet the target. But the digest must have a
     // good form, and the scan path must agree with the plain double hash on the same input.
-    uint8_t digest[32];
+    embed_u8 digest[32];
     sha256_double_hash(header, BITCOIN_HEADER_BYTES, digest);
     char digest_hex[MINER_HASH_HEX_BYTES];
     block_hash_from_digest(digest, digest_hex);
@@ -1520,12 +1537,14 @@ int program_main(int argument_count, char **arguments)
         }
         else if (text_same(argument, "--difficulty") && has_value)
         {
-            suggested_difficulty = strtod(arguments[index + 1], NULL);
+            suggested_difficulty =
+                EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = arguments[index + 1], .end = NULL);
             index += 1;
         }
         else if (text_same(argument, "--threads") && has_value)
         {
-            requested_threads = (unsigned)strtoul(arguments[index + 1], NULL, 10);
+            requested_threads = (unsigned)(unsigned long)EMBED_CALL(
+                cellul.to_ulong_in, TransfiguroCfg, .src = arguments[index + 1], .end = NULL, .base = 10);
             index += 1;
         }
         else if (text_same(argument, "--normal-priority"))
@@ -1687,7 +1706,7 @@ int program_main(int argument_count, char **arguments)
     g_work[0].difficulty = 1.0;
     // Explicit cast carries the record's address as the published word
     EMBED_CALL(embed_atomic_uptr_store, EmbedAtomicUptrStoreCfg, .word = &g_work_published,
-               .value = (embed_atomic_uptr_value)(uintptr_t)&g_work[0]);
+               .value = (embed_atomic_uptr_value)(embed_word)&g_work[0]);
     counter_set(&g_state.running, 1u);
     EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, .ring = &g_share_ring, .slots = g_share_slots,
                .shift = MINER_SHARE_SHIFT);
@@ -1786,10 +1805,13 @@ int program_main(int argument_count, char **arguments)
         if (suggested_difficulty > 0.0)
         {
             char request[192];
-            snprintf(request, sizeof(request),
-                     "{\"id\":3,\"method\":\"mining.suggest_difficulty\",\"params\":[%.4f]}"
-                     "\r\n",
-                     suggested_difficulty);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(request, sizeof(request));
+                mmgr_line_put(&buffer_line, "{\"id\":3,\"method\":\"mining.suggest_difficulty\",\"params\":[");
+                mmgr_line_fixed(&buffer_line, (double)(suggested_difficulty), 4u, 0u, EMBED_FALSE);
+                mmgr_line_put(&buffer_line, "]}\r\n");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             send_payload(connection, request);
             {
                 VerbaLinea *const output_line = platform_line_out();
@@ -1836,17 +1858,17 @@ int program_main(int argument_count, char **arguments)
     static char s_inbound[MINER_INBOUND_BYTES];
     size_t inbound_used = 0u;
     char buffer[16384];
-    uint64_t submitted = 0u;
-    uint64_t accepted = 0u;
-    uint64_t rejected = 0u;
-    uint64_t next_submit_id = 100u;
-    uint64_t share_taken_ticket = 0u;
+    embed_u64 submitted = 0u;
+    embed_u64 accepted = 0u;
+    embed_u64 rejected = 0u;
+    embed_u64 next_submit_id = 100u;
+    embed_u64 share_taken_ticket = 0u;
     unsigned long long last_report = platform_clock_ns();
     const unsigned long long started = platform_clock_ns();
 
     // What previous runs accumulated. Thus the report can show both this run and the lifetime total.
     LifetimeTotals lifetime = load_totals();
-    uint64_t last_hashes = 0u;
+    embed_u64 last_hashes = 0u;
     if (lifetime.runs > 0u)
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -1984,7 +2006,7 @@ int program_main(int argument_count, char **arguments)
                     // mining.configure reply: the `version-rolling` mask that the pool granted, if any.
                     const unsigned int enabled = json_member(document, outcome, "version-rolling");
                     const unsigned int granted = json_member(document, outcome, "version-rolling.mask");
-                    uint32_t mask = 0u;
+                    embed_u32 mask = 0u;
                     if ((json_type(document, enabled) == JsonType::Boolean) && document->node[enabled].boolean &&
                         json_is_string(document, granted))
                     {
@@ -2123,7 +2145,7 @@ int program_main(int argument_count, char **arguments)
         }
 
         // every share the workers pushed, in the order of its ticket
-        const uint32_t submit_version_mask = work_current()->version_mask;
+        const embed_u32 submit_version_mask = work_current()->version_mask;
         FoundShare share;
         while (share_taken(share_taken_ticket, &share))
         {
@@ -2186,8 +2208,8 @@ int program_main(int argument_count, char **arguments)
         if ((double)(now - last_report) / 1.0e9 >= 2.0)
         {
             const double elapsed = (double)(now - started) / 1.0e9;
-            const uint64_t hashes = counter_read(&g_state.hashes_done);
-            const uint64_t anchors = counter_read(&g_state.anchor_survivors);
+            const embed_u64 hashes = counter_read(&g_state.hashes_done);
+            const embed_u64 anchors = counter_read(&g_state.anchor_survivors);
             const double rate = (elapsed > 0.0) ? ((double)hashes / elapsed) : 0.0;
 
             // The window rate. It says whether the device is healthy *now*. A lifetime average takes

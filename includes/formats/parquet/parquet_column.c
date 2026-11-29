@@ -19,7 +19,7 @@
 // the widest level or dictionary index the hybrid decoder carries, in bits
 #define PARQUET_HYBRID_BITS_MAX 32u
 
-_Static_assert(PARQUET_HYBRID_BITS_MAX <= (sizeof(unsigned int) * CHAR_BIT),
+_Static_assert(PARQUET_HYBRID_BITS_MAX <= (sizeof(unsigned int) * 8),
                "PARQUET_HYBRID_BITS_MAX: a decoded level or index must fit the unsigned int it is stored in");
 _Static_assert((PARQUET_HYBRID_BITS_MAX + 7u) <= 64u,
                "PARQUET_HYBRID_BITS_MAX: a bit-packed value and its 7-bit offset must fit one 64-bit window");
@@ -187,7 +187,7 @@ static int parquet_page_header_read(ParquetCursor *cursor, ParquetPageHeader *he
         {
             // a page type is 0 through 3, stored as i32; one past an unsigned int is no page this reader carries
             const unsigned long long page_type = parquet_nonnegative_read(cursor);
-            header->page_type = (page_type <= UINT_MAX) ? (unsigned int)page_type : UINT_MAX;
+            header->page_type = (page_type <= 0xFFFFFFFFu) ? (unsigned int)page_type : 0xFFFFFFFFu;
         }
         else if ((field_id == 2LL) && (type == PARQUET_THRIFT_I32))
         {
@@ -217,7 +217,7 @@ static int parquet_page_header_read(ParquetCursor *cursor, ParquetPageHeader *he
                 else if (encoding_field && (inner == PARQUET_THRIFT_I32))
                 {
                     const unsigned long long read = parquet_nonnegative_read(cursor);
-                    const unsigned int encoding = (read <= UINT_MAX) ? (unsigned int)read : UINT_MAX;
+                    const unsigned int encoding = (read <= 0xFFFFFFFFu) ? (unsigned int)read : 0xFFFFFFFFu;
                     if ((page_type == 5LL) && (inner_id == 3LL))
                     {
                         header->definition_encoding = encoding;

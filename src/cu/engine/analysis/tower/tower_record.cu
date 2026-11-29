@@ -230,7 +230,8 @@ static long tower_record_run(const TowerRecordRequest *request, int inverse)
         for (unsigned int tap = 0u; (ok != 0) && (tap < rule->taps); tap += 1u)
         {
             // a weight's magnitude is an int. INT_MIN errors with 0
-            ok = (rule->weight[tap] != 0) && (rule->weight[tap] != INT_MIN);
+            // the least int of 32 bits, whose negation no int holds
+            ok = (rule->weight[tap] != 0) && (rule->weight[tap] != (-2147483647 - 1));
         }
         if (!TOWER_CHECK(ok, rule, error, ENGINE_ERROR_REQUEST))
         {

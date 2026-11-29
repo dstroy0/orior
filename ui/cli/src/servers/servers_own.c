@@ -155,7 +155,7 @@ void cli_servers_check_own(const CliServersPathSizeRootSinkCtx *args)
     g_platform_guard->persistent_buf_release(job, g_cli_servers_owner);
 }
 
-// whether the file of `key` had findings of orior's own before; under the checks' lock
+// whether the file of `key` had findings of orior's own before
 EMBED_INLINE int own_had(const ServersOwnCtx *args)
 {
     const char *key = args->key;

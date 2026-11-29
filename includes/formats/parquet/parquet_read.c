@@ -4,6 +4,7 @@
 #include "../../platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "parquet_internal.h"
 
@@ -48,7 +49,7 @@ static int parquet_member_find(const ParquetFooter *footer, const char *member, 
     size_t at = 0u;
     // the loop stops once the count passes the row groups; the count stays far below an unsigned int's ceiling.
     // Explicit cast reads the byte as its code point
-    while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)member[at]) &&
+    while (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)member[at]) &&
            (group <= footer->row_group_count))
     {
         group = (group * 10u) + (unsigned int)(member[at] - '0');

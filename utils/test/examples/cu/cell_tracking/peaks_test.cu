@@ -15,7 +15,6 @@
 
 #include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 #define PEAKS_TEST_EXTENTS 4u
 

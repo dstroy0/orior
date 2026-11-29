@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "cycle.h"
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
+#include "embed_types.h"
 
 #include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -27,7 +28,7 @@ static int cycle_host_fits(const OriorExactInteger *value, unsigned int limbs)
     return 1;
 }
 
-static void cycle_host_settle(OriorExactInteger *value, int32_t sign)
+static void cycle_host_settle(OriorExactInteger *value, embed_i32 sign)
 {
     int zero = 1;
     for (unsigned int at = 0u; at < ORIOR_EXACT_LIMBS; at += 1u)
@@ -76,8 +77,8 @@ static int cycle_host_ladder(const OriorExactInteger *numerator, const OriorExac
         OriorExactInteger step;
         OriorExactInteger reached;
         orior_exact_zero(&step);
-        step.limb[0] = (uint32_t)(upper & 0xFFFFFFFFULL);
-        step.limb[1] = (uint32_t)(upper >> 32u);
+        step.limb[0] = (embed_u32)(upper & 0xFFFFFFFFULL);
+        step.limb[1] = (embed_u32)(upper >> 32u);
         cycle_host_settle(&step, 1);
         if (orior_exact_multiply(&step, denominator, &reached) != ORIOR_EXACT_OK)
         {
@@ -95,7 +96,7 @@ static int cycle_host_ladder(const OriorExactInteger *numerator, const OriorExac
 
 // limb `at` of the two's complement of an integer, as the cycle_record_complement of the device does it. `carry` starts
 // at 1, and the walk takes the limbs from the lowest up
-static uint32_t cycle_host_complement(const OriorExactInteger *value, unsigned int at, unsigned long long *carry)
+static embed_u32 cycle_host_complement(const OriorExactInteger *value, unsigned int at, unsigned long long *carry)
 {
     if (value->sign >= 0)
     {
@@ -103,7 +104,7 @@ static uint32_t cycle_host_complement(const OriorExactInteger *value, unsigned i
     }
     const unsigned long long total = (unsigned long long)(~value->limb[at] & 0xFFFFFFFFu) + *carry;
     *carry = total >> 32u;
-    return (uint32_t)(total & 0xFFFFFFFFULL);
+    return (embed_u32)(total & 0xFFFFFFFFULL);
 }
 
 // the low `limbs` of a two's complement read back as a magnitude, masked to `bits`, and settled with `negative`
@@ -113,7 +114,7 @@ static void cycle_host_uncomplement(OriorExactInteger *value, unsigned int limbs
     for (unsigned int at = 0u; (negative != 0) && (at < limbs); at += 1u)
     {
         const unsigned long long total = (unsigned long long)(~value->limb[at] & 0xFFFFFFFFu) + carry;
-        value->limb[at] = (uint32_t)(total & 0xFFFFFFFFULL);
+        value->limb[at] = (embed_u32)(total & 0xFFFFFFFFULL);
         carry = total >> 32u;
     }
     const unsigned int top_bits = bits - (32u * (limbs - 1u));
@@ -132,8 +133,8 @@ static void cycle_host_bitwise(const DeviceRecordStep *step, const OriorExactInt
     unsigned long long right_carry = 1ULL;
     for (unsigned int at = 0u; at < step->limbs; at += 1u)
     {
-        const uint32_t one = cycle_host_complement(left, at, &left_carry);
-        const uint32_t other = cycle_host_complement(right, at, &right_carry);
+        const embed_u32 one = cycle_host_complement(left, at, &left_carry);
+        const embed_u32 other = cycle_host_complement(right, at, &right_carry);
         result.limb[at] = (step->operation == ENGINE_RECORD_XOR) ? (one ^ other) : (one & other);
     }
     const int left_negative = (left->sign < 0) ? 1 : 0;
@@ -193,8 +194,8 @@ static int cycle_host_step(const DeviceRecordStep *step, const unsigned int *ato
     if (step->operation == ENGINE_RECORD_LANE)
     {
         orior_exact_zero(value);
-        value->limb[0] = (uint32_t)(lane & 0xFFFFFFFFULL);
-        value->limb[1] = (uint32_t)(lane >> 32u);
+        value->limb[0] = (embed_u32)(lane & 0xFFFFFFFFULL);
+        value->limb[1] = (embed_u32)(lane >> 32u);
         cycle_host_settle(value, 1);
         return 1;
     }
@@ -212,7 +213,7 @@ static int cycle_host_step(const DeviceRecordStep *step, const unsigned int *ato
         for (unsigned int at = 0u; (negative != 0) && (at < step->limbs); at += 1u)
         {
             const unsigned long long total = (unsigned long long)(~value->limb[at] & 0xFFFFFFFFu) + carry;
-            value->limb[at] = (uint32_t)(total & 0xFFFFFFFFULL);
+            value->limb[at] = (embed_u32)(total & 0xFFFFFFFFULL);
             carry = total >> 32u;
         }
         const unsigned int left = step->right - (32u * (step->limbs - 1u));

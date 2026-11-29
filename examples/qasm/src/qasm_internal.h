@@ -9,10 +9,6 @@
 
 #include "../../../includes/exact_types/integers/exact_integer.h"
 
-#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 // OpenQASM 2.0 read into gates the record machine runs. Every parameter is represented exactly as a + b pi with a and b
 // exact rationals. A rounded gate's entries are computed at QASM_GUARD_BITS in exact integers, with every
 // truncation counted, then rounded once to QASM_FRACTION_BITS: each component lands within one unit.
@@ -119,7 +115,8 @@ typedef struct
     OriorExactInteger one_fixed;
 } QasmParser;
 
-void qasm_error(QasmParser *parser, const QasmToken *token, const char *format, ...);
+// the reason of the first error of a read, at the line and the column of `token`, in the reason of the parser
+void qasm_error(QasmParser *parser, const QasmToken *token, const char *message);
 
 int qasm_exact_ok(QasmParser *parser, OriorExactStatus status);
 

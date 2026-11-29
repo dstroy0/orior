@@ -7,6 +7,7 @@
 // word in a fixed cell, after the message's text and the file's message count. Thus the window reads a whole result or
 // none. The coverage goes out through its count the same way. The call refuses a read while a run goes on. Thus the
 // run's thread never meets rows in a rebuild.
+#include "embed_types.h"
 #include "testing.h"
 
 #include "../command_line/command_line.h"
@@ -641,7 +642,7 @@ EMBED_INLINE unsigned int tests_milliseconds(const TestsPaneCtx *args)
     // Explicit cast reads each byte of the time as its code point
     for (unsigned long long each = at + 1ULL;
          (at < size) && (written[at] == '.') && (each < size) &&
-         ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)written[each]}) && (place != 0ULL);
+         ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)written[each]}) && (place != 0ULL);
          each += 1ULL)
     {
         milliseconds += (unsigned long long)(written[each] - '0') * place;

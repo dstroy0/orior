@@ -36,8 +36,10 @@ int entry_directories_make(const char *path, int include_last, unsigned int *mad
         }
         const char character = walk[at];
         walk[at] = '\0';
-        const int created = ENGINE_DIRECTORY_MAKE(walk) == 0;
-        ok = created || (errno == EEXIST);
+        // a folder there before the call is no folder that the call made
+        const int there = platform_folder_is(walk);
+        ok = platform_folder_made(walk);
+        const int created = ok && !there;
         *made += created ? 1u : 0u;
         walk[at] = character;
     }
@@ -67,7 +69,7 @@ void entry_directories_remove(const char *path, int include_last, unsigned int m
             continue;
         }
         walk[at] = '\0';
-        ENGINE_DIRECTORY_REMOVE(walk);
+        (void)platform_folder_removed(walk);
         left -= 1u;
     }
     platform_cell_released(walk, platform_place_g_program_owner);

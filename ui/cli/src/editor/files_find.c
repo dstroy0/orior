@@ -9,6 +9,7 @@
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "files_internal.h"
 
 // the max paths a find returns
@@ -67,7 +68,7 @@ EMBED_INLINE int cli_span_is_whole_word(const FilesFindCtx *args)
     {
         const unsigned long long digit = (unsigned long long)(args->text[at] - '0');
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[at]})) ||
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[at]})) ||
             (*value > ((~0ULL - digit) / 10ULL)))
         {
             return 0;

@@ -253,8 +253,8 @@ static int sass_binary_write(const char *path, const unsigned long long *low, co
             for (unsigned int byte = 0u; byte < 8u; byte += 1u)
             {
                 // one byte of the word, the lowest first
-                written =
-                    written && (platform_file_char_put((int)((words[word] >> (8u * byte)) & 0xffULL), file) != EOF);
+                written = written && (platform_file_char_put((int)((words[word] >> (8u * byte)) & 0xffULL), file) !=
+                                      PLATFORM_FILE_END);
             }
         }
     }

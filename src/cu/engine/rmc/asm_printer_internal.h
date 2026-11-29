@@ -12,8 +12,6 @@
 #include "asm_printer.h"
 #include "asm_printer_core.h"
 
-#include <stddef.h>
-
 // The ruleset, the target and the header as the core's build reads them, in one cell of host memory. That is every
 // text's characters end to end, the texts and the forms' placeholders, and the core's view of them, which points into
 // the cell

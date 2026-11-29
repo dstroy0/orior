@@ -5,7 +5,7 @@
 #ifndef TABLES_READ_H
 #define TABLES_READ_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

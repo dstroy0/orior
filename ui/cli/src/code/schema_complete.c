@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_complete.c: what completes the word before the cursor in a JSON file: where the cursor is, the steps to
-// the value it is in, whether it is at a key and inside a string; the schemas that apply there, `$ref`s followed and
-// `allOf`, `anyOf`, `oneOf` and `if`'s branches taken together; and from them the keys the object does not contain yet,
-// each written with what its type opens, or the values the schema allows. The frames open, the steps, the keys open
-// and the schemas reached each stand in a cell grown to the most the texts completed have had
+// schema_complete.c: what completes the word before the cursor in a JSON file. That is where the cursor is, the steps
+// to the value it is in, and whether it is at a key and inside a string. Also the schemas that apply there, with
+// `$ref`s followed and `allOf`, `anyOf`, `oneOf` and `if`'s branches taken together. From them come the keys not yet in
+// the object, each written with what its type opens, or the values that the schema allows. The open frames, the steps,
+// the open keys and the schemas reached each go in a cell. Each cell grows to the most that the completed texts had
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "schema_internal.h"
 
-// What is open: an object, its key, whether its colon was passed and its first key read, or an array and its index
+// What is open: an object, its key, whether the code passed its colon, and whether it read its first key. Or an array
+// and its index
 typedef struct
 {
     int object;
@@ -21,7 +22,7 @@ typedef struct
     unsigned int index;
 } CliSchemaFrame;
 
-// the frames open, in a table; the keys open, where each starts and ends, in a table, and how many there are; and
+// the open frames, in a table, and the open keys, where each starts and ends, in a table, and how many there are. Also
 // where the cursor is
 static CliSchemaTable s_frame;
 CliSchemaTable g_cli_schema_key;
@@ -111,8 +112,8 @@ EMBED_INLINE void complete_step(const SchemaCompleteCtx *args)
     }
 }
 
-// a string passed from `at`, its raw text a key where the object's colon was not passed: past it, or 0 where it is not
-// closed and the cursor is in it
+// a string passed from `at`, its raw text a key where the code did not pass the object's colon yet. The call gives the
+// place past it, or 0 where the string has no close and the cursor is in it
 EMBED_INLINE int complete_string(const SchemaCompleteCtx *args)
 {
     unsigned long long *at = args->at;
@@ -154,8 +155,9 @@ EMBED_INLINE int complete_string(const SchemaCompleteCtx *args)
     return 0;
 }
 
-// the place past a comment beginning at `from` of `text`, the line's end for a line comment and past its close for a
-// block comment, the text's end where it is not closed; `from` itself where no comment begins there
+// the place past a comment that begins at `from` of `text`. For a line comment that is the line's end, and for a block
+// comment the place past its close. It is the text's end where the comment has no close, and `from` itself where no
+// comment begins there
 EMBED_INLINE unsigned long long complete_comment_end(const SchemaCompleteCtx *args)
 {
     const char *const text = args->text + args->from;
@@ -178,8 +180,8 @@ EMBED_INLINE unsigned long long complete_comment_end(const SchemaCompleteCtx *ar
     return args->from;
 }
 
-// a key of the object `frame` closed by a comma: recorded among the keys open, their cells grown where it does not
-// fit, and the frame set to read the next
+// a key of the object `frame` closed by a comma, recorded among the open keys, with their cells grown where it does not
+// fit. Then the frame reads the next
 EMBED_INLINE void complete_key_closed(const SchemaCompleteCtx *args)
 {
     CliSchemaFrame *const last = args->frame;
@@ -197,8 +199,8 @@ EMBED_INLINE void complete_key_closed(const SchemaCompleteCtx *args)
     last->colon = 0;
 }
 
-// the step into a frame opened inside the frame `frame`, NULL at the top, put on the spot's steps: the key whose value
-// it is, or the index it is at
+// the step into a frame opened inside the frame `frame`, NULL at the top, put on the spot's steps. That is the key
+// whose value it is, or the index it is at
 EMBED_INLINE void complete_opened(const SchemaCompleteCtx *args)
 {
     const CliSchemaFrame *const last = args->frame;
@@ -212,9 +214,9 @@ EMBED_INLINE void complete_opened(const SchemaCompleteCtx *args)
     }
 }
 
-// the frames changed by `byte` read outside a string, `frames_out` the count of them open: a colon passed, a key or an
-// index closed by a comma, a frame opened by `{` or `[`, their cell grown where it does not fit, or one closed by
-// `}` or `]`
+// the frames changed by `byte` read outside a string, with `frames_out` the count of them open. That is a colon passed,
+// or a key or an index closed by a comma. Or it is a frame opened by `{` or `[`, with their cell grown where it does
+// not fit, or one closed by `}` or `]`
 EMBED_INLINE void complete_punctuation(const SchemaCompleteCtx *args)
 {
     unsigned int *const frames = args->frames_out;
@@ -356,7 +358,7 @@ EMBED_INLINE void complete_reference_reached(const SchemaCompleteCtx *args)
     unsigned long long size = 0ULL;
     const char *const reference = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = &store->json,
                                              .map = args->schema, .name = "$ref", .size_pointer = &size);
-    // the base a reference is read in, a cell retained while the schemas under it are reached
+    // the base that the code reads a reference in, a cell kept while the code reaches the schemas under it
     char *const doc =
         (reference != NULL) ? g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN, g_cli_schema_owner) : NULL;
     if (doc != NULL)
@@ -399,8 +401,8 @@ EMBED_INLINE void complete_branches_reached(const SchemaCompleteCtx *args)
     }
 }
 
-// the schemas reached past the key step `at_u32` of `schema`: its property of the key's name and each of its
-// `patternProperties` the name matches, or its `additionalProperties` where none of them names it
+// the schemas reached past the key step `at_u32` of `schema`. That is its property of the key's name and each of its
+// `patternProperties` that the name matches. Else it is its `additionalProperties`, where none of them names it
 EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
 {
     const CliJson *const json = &g_cli_schema_store->json;
@@ -454,8 +456,8 @@ EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
     }
 }
 
-// the schemas reached past the index step `at_u32` of `schema`: the item of its `prefixItems`, or of its `items` given
-// as a list, at the index, or else its `items` given as one schema, or else its `additionalItems`
+// the schemas reached past the index step `at_u32` of `schema`. That is the item at the index of its `prefixItems`, or
+// of its `items` given as a list. Else it is its `items` given as one schema, or else its `additionalItems`
 EMBED_INLINE void complete_index_reached(const SchemaCompleteCtx *args)
 {
     const CliJson *const json = &g_cli_schema_store->json;

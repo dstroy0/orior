@@ -217,7 +217,7 @@ def cmd_source_analyze(a):
     def findings_of(source):
         how = ["-fsyntax-only", "-ferror-limit=0"] if a.compile_only else ["--analyze", "--analyzer-output", "text", "-Xclang", "-analyzer-checker=" + bound, "-o", os.devnull]
         said = subprocess.run(
-            ["clang", *how, "-std=c11", "-I", ROOT, "-I", os.path.join(ROOT, "build", "unity", "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", source],
+            ["clang", *how, "-std=c11", "-I", ROOT, "-I", os.path.join(ROOT, "build", "unity", "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", "-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)", "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", source],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -270,7 +270,7 @@ def cmd_source_tests_syntax(a):
 
     def errors_of(source):
         said = subprocess.run(
-            ["clang", "-std=c11", "-fsyntax-only", "-I", ROOT, "-I", unity, "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, source],
+            ["clang", "-std=c11", "-fsyntax-only", "-I", ROOT, "-I", unity, "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", "-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)", "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)", *MMGR_FLAGS, source],
             capture_output=True,
             text=True,
             errors="replace",
@@ -469,7 +469,7 @@ def body_end(text, opened):
 def cmd_source_unreached(a):
     """Each function defined in a C file under a.folder that no path from a program's main reaches. A body reaches each
     function it names, and each function that a table's member holds where it reads the member as table.member. Data
-    outside every body reaches each function it names, as an array of handlers does. The product is ui/ and includes/,
+    outside every body reaches each function it names, as a table of handlers does. The product is ui/ and includes/,
     and a test reaches nothing. The list goes to build/harness/out/unreached.txt, by file, and the count to the screen."""
     product = [os.path.join(ROOT, "ui"), os.path.join(ROOT, "includes")]
     texts = {}

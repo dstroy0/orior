@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pi_tower_billiard.cu: word arithmetic and the billiard
+#include "embed_types.h"
 #include "pi_tower_internal.h"
 
 // words += increment over PI_TOWER_WORDS. The answer is the carry out of the top word
@@ -61,9 +62,9 @@ static PiWide pi_tower_words_wide(const unsigned long long *words)
     for (unsigned int word = 0u; word < PI_TOWER_WORDS; word += 1u)
     {
         // the low and high halves of a 64-bit word each fit one 32-bit limb
-        value.limb[2u * word] = (uint32_t)(words[word] & 0xFFFFFFFFULL);
+        value.limb[2u * word] = (embed_u32)(words[word] & 0xFFFFFFFFULL);
         // the high half, shifted down, is below 2^32
-        value.limb[(2u * word) + 1u] = (uint32_t)(words[word] >> 32u);
+        value.limb[(2u * word) + 1u] = (embed_u32)(words[word] >> 32u);
     }
     value.sign = (pi_tower_words_zero(words) != 0) ? 0 : 1;
     return value;

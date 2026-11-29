@@ -36,6 +36,7 @@
  *       guess.
  */
 
+#include "embed_types.h"
 #include "orior.h"
 
 #include <arm_sve.h>
@@ -66,8 +67,8 @@ static int steer_sve_present(void)
 #endif
 }
 
-size_t orior_steer_truthy_after_sve(const uint8_t *corpus, size_t alignments, const uint8_t *alive, uint8_t wanted,
-                                     size_t offset)
+size_t orior_steer_truthy_after_sve(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
+                                    size_t offset)
 {
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it
@@ -80,10 +81,10 @@ size_t orior_steer_truthy_after_sve(const uint8_t *corpus, size_t alignments, co
         return 0u;
     }
 
-    const uint64_t total = (uint64_t)alignments;
-    uint64_t located = 0u;
+    const embed_u64 total = (embed_u64)alignments;
+    embed_u64 located = 0u;
 
-    for (uint64_t at = 0u; at < total; at += svcntb())
+    for (embed_u64 at = 0u; at < total; at += svcntb())
     {
         /* The predicate covers only the lanes that exist. The tail needs no separate loop and the
          * predicated load reads no byte past the alignment count. */
@@ -98,7 +99,7 @@ size_t orior_steer_truthy_after_sve(const uint8_t *corpus, size_t alignments, co
          * than one. */
         const svbool_t alive_mask = svcmpne_n_u8(live, located_bytes, 0u);
 
-        located += (uint64_t)svcntp_b8(live, svand_b_z(live, agrees, alive_mask));
+        located += (embed_u64)svcntp_b8(live, svand_b_z(live, agrees, alive_mask));
     }
 
     return (size_t)located;

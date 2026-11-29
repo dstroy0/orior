@@ -66,10 +66,26 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/print_text/test_print_text/test_print_text.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_prints_as_a_pdf_file_of_one_page");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/print_text/test_print_text/test_print_text.c");
-  run_test(test_a_text_prints_as_a_pdf_file_of_one_page, "test_a_text_prints_as_a_pdf_file_of_one_page", 23);
+  run_test(test_a_text_prints_as_a_pdf_file_of_one_page, "test_a_text_prints_as_a_pdf_file_of_one_page", 22);
 
   return UNITY_END();
 }

@@ -66,15 +66,9 @@
  * @note The statement of Fefferman quotes the criterion of Beale, Kato and Majda. The workbook beside this file
  *       names it, and this file does not use it. Nothing in this file is new mathematics.
  */
-#include "torus_fields.h"
 #include "../../../includes/platform/platform.h"
-
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
+#include "embed_types.h"
+#include "torus_fields.h"
 
 /** @brief The Taylor coefficients u_0 .. u_ORDER. */
 #define ORDER 4u
@@ -174,8 +168,8 @@ static int routes_meet_through(const TorusVector *velocities, const TorusVector 
  * @param[in]  denominator The denominator of the factor.
  * @param[out] result      The scaled integral [BORROWS].
  */
-static void parseval_scaled(const TorusVector *left, const TorusVector *right, int64_t numerator, int64_t denominator,
-                            RingRatio *result)
+static void parseval_scaled(const TorusVector *left, const TorusVector *right, embed_i64 numerator,
+                            embed_i64 denominator, RingRatio *result)
 {
     RingRatio plain;
     parseval(left, right, &plain);
@@ -188,10 +182,10 @@ static void parseval_scaled(const TorusVector *left, const TorusVector *right, i
  *
  * @return The power of ten.
  */
-static int64_t viscosity_scale(void)
+static embed_i64 viscosity_scale(void)
 {
-    int64_t scale = 1;
-    for (uint32_t place = 0u; place < VISCOSITY.places; place += 1u)
+    embed_i64 scale = 1;
+    for (embed_u32 place = 0u; place < VISCOSITY.places; place += 1u)
     {
         scale *= 10;
     }
@@ -204,9 +198,9 @@ static int64_t viscosity_scale(void)
  * @param[in] out The stream [BORROWS].
  * @return        1 where every check lands.
  */
-static int report_exact_solution(FILE *out)
+static int report_exact_solution(PlatformFile *out)
 {
-    fputs("  positive control: the Arnold-Beltrami-Childress solution, exact to the integer\n", out);
+    platform_file_text_put("  positive control: the Arnold-Beltrami-Childress solution, exact to the integer\n", out);
     TorusVector datum;
     abc_field(1, 2, 3, &datum);
     RingRatio rate;
@@ -328,26 +322,74 @@ static int report_exact_solution(FILE *out)
     const int stretching_needed = !vec_equal(&first_rotation, &flat_vorticities[1]);
     vec_free(&first_rotation);
 
-    fprintf(out, "    A, B, C = 1, 2, 3 ; nu = %lld at %u place(s) ; orders 0..%u\n", (long long)VISCOSITY.numerator,
-            (unsigned)VISCOSITY.places, ORDER);
-    fprintf(out, "    real-valued: %s ; divergence-free (2): %s ; Beltrami curl u = 2 pi u: %s\n", truth(real_valued),
-            truth(divergence_free), truth(beltrami));
-    fprintf(out, "    (u.grad)u = grad(|u|^2/2): %s ; its Leray projection is zero: %s\n", truth(gradient_nonlinearity),
-            truth(projection_vanishes));
-    fprintf(out, "    recurrence gives u_m = (-4 nu pi^2)^m u_0 at every order: %s\n", truth(closed_form));
-    fprintf(out, "    pressure p_m = (-8 nu pi^2)^m (-|u_0|^2/2) at every order: %s\n", truth(pressure_form));
-    fprintf(out, "    residual of (1) with (2) is zero at every order: %s\n", truth(residual_zero));
-    fprintf(out, "    vorticity route meets the velocity route, curl u_m = omega_m: %s ; Biot-Savart returns u_m: %s\n",
-            truth(routes_meet), truth(recovered));
-    fputs("    energy int |u_0|^2 = ", out);
+    {
+        mmgr_line_put(platform_file_line(out), "    A, B, C = 1, 2, 3 ; nu = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)VISCOSITY.numerator);
+        mmgr_line_put(platform_file_line(out), " at ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned)VISCOSITY.places, 1u);
+        mmgr_line_put(platform_file_line(out), " place(s) ; orders 0..");
+        mmgr_line_decimal(platform_file_line(out), ORDER, 1u);
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    real-valued: ");
+        mmgr_line_put(platform_file_line(out), truth(real_valued));
+        mmgr_line_put(platform_file_line(out), " ; divergence-free (2): ");
+        mmgr_line_put(platform_file_line(out), truth(divergence_free));
+        mmgr_line_put(platform_file_line(out), " ; Beltrami curl u = 2 pi u: ");
+        mmgr_line_put(platform_file_line(out), truth(beltrami));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    (u.grad)u = grad(|u|^2/2): ");
+        mmgr_line_put(platform_file_line(out), truth(gradient_nonlinearity));
+        mmgr_line_put(platform_file_line(out), " ; its Leray projection is zero: ");
+        mmgr_line_put(platform_file_line(out), truth(projection_vanishes));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    recurrence gives u_m = (-4 nu pi^2)^m u_0 at every order: ");
+        mmgr_line_put(platform_file_line(out), truth(closed_form));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    pressure p_m = (-8 nu pi^2)^m (-|u_0|^2/2) at every order: ");
+        mmgr_line_put(platform_file_line(out), truth(pressure_form));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    residual of (1) with (2) is zero at every order: ");
+        mmgr_line_put(platform_file_line(out), truth(residual_zero));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    vorticity route meets the velocity route, curl u_m = omega_m: ");
+        mmgr_line_put(platform_file_line(out), truth(routes_meet));
+        mmgr_line_put(platform_file_line(out), " ; Biot-Savart returns u_m: ");
+        mmgr_line_put(platform_file_line(out), truth(recovered));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_text_put("    energy int |u_0|^2 = ", out);
     ratio_print(&energy, out);
-    fputs(" ; d/dt energy at 0 = ", out);
+    platform_file_text_put(" ; d/dt energy at 0 = ", out);
     ratio_print(&energy_rate, out);
-    fputs(" ; -2 nu int |grad u_0|^2 = ", out);
+    platform_file_text_put(" ; -2 nu int |grad u_0|^2 = ", out);
     ratio_print(&dissipation, out);
-    fprintf(out, " ; equal: %s\n", truth(energy_identity));
-    fprintf(out, "    null, pressure sign flipped: residual nonzero: %s\n", truth(wrong_sign_caught));
-    fprintf(out, "    null, stretching term dropped: routes disagree at order 1: %s\n\n", truth(stretching_needed));
+    {
+        mmgr_line_put(platform_file_line(out), " ; equal: ");
+        mmgr_line_put(platform_file_line(out), truth(energy_identity));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    null, pressure sign flipped: residual nonzero: ");
+        mmgr_line_put(platform_file_line(out), truth(wrong_sign_caught));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    null, stretching term dropped: routes disagree at order 1: ");
+        mmgr_line_put(platform_file_line(out), truth(stretching_needed));
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
 
     ratio_free(&energy);
     ratio_free(&energy_rate);
@@ -368,20 +410,32 @@ static int report_exact_solution(FILE *out)
 }
 
 /**
+ * @brief The size of one component of a mode.
+ *
+ * @param[in] component The component.
+ * @return              Its size.
+ */
+static embed_i64 mode_size(embed_i32 component)
+{
+    // the size of a component of a mode, which a word of 64 bits holds for every component
+    return (component < 0) ? -(embed_i64)component : (embed_i64)component;
+}
+
+/**
  * @brief The largest |k|_1 over the modes of a field. A product of modes adds their vectors.
  *
  * @param[in] vector The field [BORROWS].
  * @return           The reach. It climbs by one per order.
  */
-static int64_t mode_reach(const TorusVector *vector)
+static embed_i64 mode_reach(const TorusVector *vector)
 {
     ModeList list;
     modes_of(vector, &list);
-    int64_t largest = 0;
+    embed_i64 largest = 0;
     for (size_t at = 0u; at < list.count; at += 1u)
     {
-        const int64_t size = llabs((long long)list.modes[at][0]) + llabs((long long)list.modes[at][1]) +
-                             llabs((long long)list.modes[at][2]);
+        const embed_i64 size =
+            mode_size(list.modes[at][0]) + mode_size(list.modes[at][1]) + mode_size(list.modes[at][2]);
         largest = (size > largest) ? size : largest;
     }
     platform_cell_released(list.modes, platform_place_g_program_owner);
@@ -409,9 +463,9 @@ static size_t mode_count(const TorusVector *vector)
  * @param[in] out The stream [BORROWS].
  * @return        1 where every check lands.
  */
-static int report_horizon(FILE *out)
+static int report_horizon(PlatformFile *out)
 {
-    fputs("  the horizon: a generic datum's coefficients outrun any fixed mode radius\n", out);
+    platform_file_text_put("  the horizon: a generic datum's coefficients outrun any fixed mode radius\n", out);
     TorusVector datum;
     generic_field(&datum);
     TorusScalar spread;
@@ -500,8 +554,8 @@ static int report_horizon(FILE *out)
     vec_free(&leaky);
     vec_free(&wave_slope);
 
-    int64_t radii[ORDER + 1u];
-    int64_t reaches[ORDER + 1u];
+    embed_i64 radii[ORDER + 1u];
+    embed_i64 reaches[ORDER + 1u];
     size_t counts[ORDER + 1u];
     for (unsigned step = 0u; step <= ORDER; step += 1u)
     {
@@ -522,52 +576,108 @@ static int report_horizon(FILE *out)
         pressure_present = pressure_present || !scalar_is_zero(&pressures[step]);
     }
 
-    fprintf(out, "    divergence-free: %s ; not Beltrami: %s ; Leray part of (u.grad)u survives: %s\n",
-            truth(divergence_free), truth(not_beltrami), truth(projection_survives));
-    fprintf(out, "    residual zero at every order: %s ; routes meet at every order: %s\n", truth(residual_zero),
-            truth(routes_meet));
-    fprintf(out,
-            "    every coefficient divergence-free: %s ; every coefficient real-valued: %s ; a pressure appears: %s\n",
-            truth(still_divergence_free), truth(still_real), truth(pressure_present));
-    fprintf(out, "    int u.(u.grad)u = 0: %s ; int u.grad p = 0: %s ; energy identity: %s\n",
-            truth(nonlinear_moves_none), truth(pressure_moves_none), truth(energy_identity));
-    fprintf(out, "    null, a field with divergence: has divergence %s, moves energy through a pressure %s\n",
-            truth(leaky_has_divergence), truth(leaky_moves_energy));
-    fputs("    order:                 ", out);
+    {
+        mmgr_line_put(platform_file_line(out), "    divergence-free: ");
+        mmgr_line_put(platform_file_line(out), truth(divergence_free));
+        mmgr_line_put(platform_file_line(out), " ; not Beltrami: ");
+        mmgr_line_put(platform_file_line(out), truth(not_beltrami));
+        mmgr_line_put(platform_file_line(out), " ; Leray part of (u.grad)u survives: ");
+        mmgr_line_put(platform_file_line(out), truth(projection_survives));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    residual zero at every order: ");
+        mmgr_line_put(platform_file_line(out), truth(residual_zero));
+        mmgr_line_put(platform_file_line(out), " ; routes meet at every order: ");
+        mmgr_line_put(platform_file_line(out), truth(routes_meet));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    every coefficient divergence-free: ");
+        mmgr_line_put(platform_file_line(out), truth(still_divergence_free));
+        mmgr_line_put(platform_file_line(out), " ; every coefficient real-valued: ");
+        mmgr_line_put(platform_file_line(out), truth(still_real));
+        mmgr_line_put(platform_file_line(out), " ; a pressure appears: ");
+        mmgr_line_put(platform_file_line(out), truth(pressure_present));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    int u.(u.grad)u = 0: ");
+        mmgr_line_put(platform_file_line(out), truth(nonlinear_moves_none));
+        mmgr_line_put(platform_file_line(out), " ; int u.grad p = 0: ");
+        mmgr_line_put(platform_file_line(out), truth(pressure_moves_none));
+        mmgr_line_put(platform_file_line(out), " ; energy identity: ");
+        mmgr_line_put(platform_file_line(out), truth(energy_identity));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    null, a field with divergence: has divergence ");
+        mmgr_line_put(platform_file_line(out), truth(leaky_has_divergence));
+        mmgr_line_put(platform_file_line(out), ", moves energy through a pressure ");
+        mmgr_line_put(platform_file_line(out), truth(leaky_moves_energy));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_text_put("    order:                 ", out);
     for (unsigned step = 0u; step <= ORDER; step += 1u)
     {
-        fprintf(out, "%s%4u", (step > 0u) ? "  " : "", step);
+        mmgr_line_put(platform_file_line(out), (step > 0u) ? "  " : "");
+        mmgr_line_decimal_columns(platform_file_line(out), step, 4u);
     }
-    fputs("\n    largest |k|_1:         ", out);
+    platform_file_text_put("\n    largest |k|_1:         ", out);
     for (unsigned step = 0u; step <= ORDER; step += 1u)
     {
-        fprintf(out, "%s%4lld", (step > 0u) ? "  " : "", (long long)reaches[step]);
+        mmgr_line_put(platform_file_line(out), (step > 0u) ? "  " : "");
+        {
+            char linea_piece[24u];
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            const embed_i64 linea_value = (embed_i64)((long long)reaches[step]);
+            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+            (void)mmgr_line_finish(&linea_piece_line);
+            mmgr_line_put_right(platform_file_line(out), linea_piece, 4u);
+        }
     }
-    fputs("\n    largest |k|_inf:       ", out);
+    platform_file_text_put("\n    largest |k|_inf:       ", out);
     for (unsigned step = 0u; step <= ORDER; step += 1u)
     {
-        fprintf(out, "%s%4lld", (step > 0u) ? "  " : "", (long long)radii[step]);
+        mmgr_line_put(platform_file_line(out), (step > 0u) ? "  " : "");
+        {
+            char linea_piece[24u];
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            const embed_i64 linea_value = (embed_i64)((long long)radii[step]);
+            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+            (void)mmgr_line_finish(&linea_piece_line);
+            mmgr_line_put_right(platform_file_line(out), linea_piece, 4u);
+        }
     }
-    fputs("\n    modes retained:            ", out);
+    platform_file_text_put("\n    modes retained:            ", out);
     for (unsigned step = 0u; step <= ORDER; step += 1u)
     {
-        fprintf(out, "%s%4llu", (step > 0u) ? "  " : "", (unsigned long long)counts[step]);
+        mmgr_line_put(platform_file_line(out), (step > 0u) ? "  " : "");
+        mmgr_line_decimal_columns(platform_file_line(out), (unsigned long long)counts[step], 4u);
     }
-    fputs("\n", out);
-    for (int64_t radius = 1; radius <= 2; radius += 1)
+    platform_file_text_put("\n", out);
+    for (embed_i64 radius = 1; radius <= 2; radius += 1)
     {
-        fprintf(out, "    outside |k|_inf <= %lld:  ", (long long)radius);
+        {
+            mmgr_line_put(platform_file_line(out), "    outside |k|_inf <= ");
+            mmgr_line_decimal_signed(platform_file_line(out), (long long)radius);
+            mmgr_line_put(platform_file_line(out), ":  ");
+        }
         for (unsigned step = 0u; step <= ORDER; step += 1u)
         {
-            fprintf(out, "%s%4llu", (step > 0u) ? "  " : "",
-                    (unsigned long long)vec_modes_outside(&velocities[step], radius));
+            mmgr_line_put(platform_file_line(out), (step > 0u) ? "  " : "");
+            mmgr_line_decimal_columns(platform_file_line(out),
+                                      (unsigned long long)vec_modes_outside(&velocities[step], radius), 4u);
         }
-        fputs("\n", out);
+        platform_file_text_put("\n", out);
     }
-    fprintf(out,
-            "    |k|_1 climbs by one per order: %s ; |k|_inf never falls and ends higher: %s (the horizon; no scale "
-            "closes it)\n\n",
-            truth(reach_grows), truth(radius_grows));
+    {
+        mmgr_line_put(platform_file_line(out), "    |k|_1 climbs by one per order: ");
+        mmgr_line_put(platform_file_line(out), truth(reach_grows));
+        mmgr_line_put(platform_file_line(out), " ; |k|_inf never falls and ends higher: ");
+        mmgr_line_put(platform_file_line(out), truth(radius_grows));
+        mmgr_line_put(platform_file_line(out), " (the horizon; no scale closes it)\n\n");
+    }
 
     vec_free(&nonlinear);
     vec_free(&datum_vorticity);
@@ -589,7 +699,7 @@ static int report_horizon(FILE *out)
  * @param[in] orders   The highest order.
  * @return             1 where every order matches.
  */
-static int scaled_match(const TorusVector *got, const TorusVector *base, const int64_t *factors, unsigned orders)
+static int scaled_match(const TorusVector *got, const TorusVector *base, const embed_i64 *factors, unsigned orders)
 {
     int all = 1;
     for (unsigned step = 0u; step <= orders; step += 1u)
@@ -608,9 +718,10 @@ static int scaled_match(const TorusVector *got, const TorusVector *base, const i
  * @param[in] out The stream [BORROWS].
  * @return        1 where every check lands.
  */
-static int report_scaling(FILE *out)
+static int report_scaling(PlatformFile *out)
 {
-    fputs("  symmetries, exact on the coefficients: the viscosity is a parameter a scaling moves\n", out);
+    platform_file_text_put("  symmetries, exact on the coefficients: the viscosity is a parameter a scaling moves\n",
+                           out);
     enum
     {
         DEPTH = 3
@@ -621,15 +732,15 @@ static int report_scaling(FILE *out)
     taylor_velocity(&datum, VISCOSITY, DEPTH, velocities, NULL);
 
     // v(x,t) = mu u(x, mu t) solves (1)-(3) with viscosity mu nu: coefficients v_m = mu^(m+1) u_m.
-    const int64_t mu = 3;
+    const embed_i64 mu = 3;
     const Viscosity scaled_viscosity = {mu * VISCOSITY.numerator, VISCOSITY.places};
     TorusVector scaled_datum;
     vec_scale(&datum, mu, 1, &scaled_datum);
     TorusVector scaled[DEPTH + 1];
     taylor_velocity(&scaled_datum, scaled_viscosity, DEPTH, scaled, NULL);
-    int64_t time_factors[DEPTH + 1];
-    int64_t wrong_factors[DEPTH + 1];
-    int64_t power = 1;
+    embed_i64 time_factors[DEPTH + 1];
+    embed_i64 wrong_factors[DEPTH + 1];
+    embed_i64 power = 1;
     for (unsigned step = 0u; step <= DEPTH; step += 1u)
     {
         wrong_factors[step] = power;
@@ -639,30 +750,46 @@ static int report_scaling(FILE *out)
     const int time_scaling = scaled_match(scaled, velocities, time_factors, DEPTH);
 
     // v(x,t) = lam u(lam x, lam^2 t) solves (1)-(3) with the same nu and period 1/lam: v_m = lam^(1+2m) u_m(lam x).
-    const int32_t lam = 2;
+    const embed_i32 lam = 2;
     TorusVector stretched_datum;
     vec_stretched(&datum, lam, &stretched_datum);
     TorusVector space_scaled[DEPTH + 1];
     taylor_velocity(&stretched_datum, VISCOSITY, DEPTH, space_scaled, NULL);
     TorusVector stretched[DEPTH + 1];
-    int64_t space_factors[DEPTH + 1];
-    int64_t lam_power = 1;
+    embed_i64 space_factors[DEPTH + 1];
+    embed_i64 lam_power = 1;
     for (unsigned step = 0u; step <= DEPTH; step += 1u)
     {
         vec_stretched(&velocities[step], lam, &stretched[step]);
         space_factors[step] = lam_power;
-        lam_power *= (int64_t)lam * lam;
+        lam_power *= (embed_i64)lam * lam;
     }
     const int space_scaling = scaled_match(space_scaled, stretched, space_factors, DEPTH);
 
     // The null: the wrong exponent, mu^m in place of mu^(m+1), fails at order 0 already.
     const int wrong_exponent = scaled_match(scaled, velocities, wrong_factors, DEPTH);
 
-    fprintf(out, "    time scaling mu = %lld: v_m = mu^(m+1) u_m at viscosity mu nu, orders 0..%d: %s\n", (long long)mu,
-            DEPTH, truth(time_scaling));
-    fprintf(out, "    space scaling lam = %d: v_m = lam^(1+2m) u_m(lam x) at the same nu, period retained: %s\n",
-            (int)lam, truth(space_scaling));
-    fprintf(out, "    null, exponent mu^m: %s (errored)\n\n", truth(wrong_exponent));
+    {
+        mmgr_line_put(platform_file_line(out), "    time scaling mu = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)mu);
+        mmgr_line_put(platform_file_line(out), ": v_m = mu^(m+1) u_m at viscosity mu nu, orders 0..");
+        mmgr_line_decimal_signed(platform_file_line(out), DEPTH);
+        mmgr_line_put(platform_file_line(out), ": ");
+        mmgr_line_put(platform_file_line(out), truth(time_scaling));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    space scaling lam = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (int)lam);
+        mmgr_line_put(platform_file_line(out), ": v_m = lam^(1+2m) u_m(lam x) at the same nu, period retained: ");
+        mmgr_line_put(platform_file_line(out), truth(space_scaling));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    null, exponent mu^m: ");
+        mmgr_line_put(platform_file_line(out), truth(wrong_exponent));
+        mmgr_line_put(platform_file_line(out), " (errored)\n\n");
+    }
 
     vectors_free(stretched, DEPTH + 1u);
     vectors_free(space_scaled, DEPTH + 1u);
@@ -680,9 +807,10 @@ static int report_scaling(FILE *out)
  * @param[in] out The stream [BORROWS].
  * @return        1 where every check lands.
  */
-static int report_removals(FILE *out)
+static int report_removals(PlatformFile *out)
 {
-    fputs("  the two removals, on instances: neither solution set inherits the other's membership\n", out);
+    platform_file_text_put("  the two removals, on instances: neither solution set inherits the other's membership\n",
+                           out);
     enum
     {
         DEPTH = 2
@@ -770,17 +898,43 @@ static int report_removals(FILE *out)
     const int not_unforced = vec_equal(&unforced_residual, &forces[0]) && !vec_is_zero(&unforced_residual);
     vec_free(&unforced_residual);
 
-    fprintf(out, "    nu = 0 on the ABC datum: stationary (u_m = 0, m >= 1): %s ; Euler residual zero: %s\n",
-            truth(stationary), truth(euler_ok));
-    fprintf(out, "    the stationary field in (1) at nu = %lld at %u place(s): residual = 4 nu pi^2 u_0, nonzero: %s\n",
-            (long long)VISCOSITY.numerator, (unsigned)VISCOSITY.places, truth(viscous_residual));
-    fprintf(out, "    the decaying field in Euler at t = 0: residual = -4 nu pi^2 u_0, nonzero: %s\n",
-            truth(euler_residual));
-    fprintf(out,
-            "    e^(-t) g_0 solves the forced equation with f = its residual, f nonzero at orders 0..%d: %s ; f real "
-            "and periodic: %s\n",
-            DEPTH, truth(force_needed), truth(force_periodic_and_smooth));
-    fprintf(out, "    the same field in the unforced equation: residual = f, nonzero: %s\n\n", truth(not_unforced));
+    {
+        mmgr_line_put(platform_file_line(out), "    nu = 0 on the ABC datum: stationary (u_m = 0, m >= 1): ");
+        mmgr_line_put(platform_file_line(out), truth(stationary));
+        mmgr_line_put(platform_file_line(out), " ; Euler residual zero: ");
+        mmgr_line_put(platform_file_line(out), truth(euler_ok));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    the stationary field in (1) at nu = ");
+        mmgr_line_decimal_signed(platform_file_line(out), (long long)VISCOSITY.numerator);
+        mmgr_line_put(platform_file_line(out), " at ");
+        mmgr_line_decimal(platform_file_line(out), (unsigned)VISCOSITY.places, 1u);
+        mmgr_line_put(platform_file_line(out), " place(s): residual = 4 nu pi^2 u_0, nonzero: ");
+        mmgr_line_put(platform_file_line(out), truth(viscous_residual));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out),
+                      "    the decaying field in Euler at t = 0: residual = -4 nu pi^2 u_0, nonzero: ");
+        mmgr_line_put(platform_file_line(out), truth(euler_residual));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out),
+                      "    e^(-t) g_0 solves the forced equation with f = its residual, f nonzero at orders 0..");
+        mmgr_line_decimal_signed(platform_file_line(out), DEPTH);
+        mmgr_line_put(platform_file_line(out), ": ");
+        mmgr_line_put(platform_file_line(out), truth(force_needed));
+        mmgr_line_put(platform_file_line(out), " ; f real and periodic: ");
+        mmgr_line_put(platform_file_line(out), truth(force_periodic_and_smooth));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    the same field in the unforced equation: residual = f, nonzero: ");
+        mmgr_line_put(platform_file_line(out), truth(not_unforced));
+        mmgr_line_put(platform_file_line(out), "\n\n");
+    }
 
     vectors_free(forces, DEPTH + 1u);
     scalars_free(forced_pressures, DEPTH + 1u);
@@ -801,9 +955,9 @@ static int report_removals(FILE *out)
  * @param[in] out The stream [BORROWS].
  * @return        1 where every check lands.
  */
-static int report_island(FILE *out)
+static int report_island(PlatformFile *out)
 {
-    fputs("  the island: exactly nameable fields are countable, the data class (8) is not\n", out);
+    platform_file_text_put("  the island: exactly nameable fields are countable, the data class (8) is not\n", out);
     enum
     {
         DEPTH = 12,
@@ -815,18 +969,18 @@ static int report_island(FILE *out)
     {
         TorusScalar component;
         scalar_zero(&component);
-        for (int32_t index = 1; index <= DEPTH; index += 1)
+        for (embed_i32 index = 1; index <= DEPTH; index += 1)
         {
             if (patterns[which][index - 1] != '1')
             {
                 continue;
             }
-            int64_t power = 1;
-            for (int32_t count = 0; count < index; count += 1)
+            embed_i64 power = 1;
+            for (embed_i32 count = 0; count < index; count += 1)
             {
                 power *= index;
             }
-            const int32_t mode[TORUS_AXES] = {index, 0, 0};
+            const embed_i32 mode[TORUS_AXES] = {index, 0, 0};
             TorusScalar wave;
             harmonic(mode, 2, power, &wave);
             TorusScalar sum;
@@ -854,19 +1008,34 @@ static int report_island(FILE *out)
     int injective = 1;
     for (unsigned which = 0u; which < PATTERNS; which += 1u)
     {
-        for (int32_t index = 1; index <= DEPTH; index += 1)
+        for (embed_i32 index = 1; index <= DEPTH; index += 1)
         {
-            const int32_t mode[TORUS_AXES] = {index, 0, 0};
+            const embed_i32 mode[TORUS_AXES] = {index, 0, 0};
             const char bit = scalar_has_mode(&fields[which].axis[1], mode) ? '1' : '0';
             injective = injective && (bit == patterns[which][index - 1]);
         }
     }
 
-    fprintf(out, "    F_b = sum_n 2 b_n n^-n cos(2 pi n x) e_y, truncated at n = %d, two bit patterns\n", DEPTH);
-    fprintf(out, "    divergence-free: %s ; real-valued: %s ; distinct fields: %s ; bits read back: %s\n",
-            truth(divergence_free), truth(real_valued), truth(distinct), truth(injective));
-    fputs("    the full sums are smooth (n^-n beats every power of n) and periodic. They sit in (8);\n", out);
-    fputs("    the bit sequences are uncountable (Cantor, proof_set_theory.py) and the ring is countable.\n\n", out);
+    {
+        mmgr_line_put(platform_file_line(out), "    F_b = sum_n 2 b_n n^-n cos(2 pi n x) e_y, truncated at n = ");
+        mmgr_line_decimal_signed(platform_file_line(out), DEPTH);
+        mmgr_line_put(platform_file_line(out), ", two bit patterns\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(out), "    divergence-free: ");
+        mmgr_line_put(platform_file_line(out), truth(divergence_free));
+        mmgr_line_put(platform_file_line(out), " ; real-valued: ");
+        mmgr_line_put(platform_file_line(out), truth(real_valued));
+        mmgr_line_put(platform_file_line(out), " ; distinct fields: ");
+        mmgr_line_put(platform_file_line(out), truth(distinct));
+        mmgr_line_put(platform_file_line(out), " ; bits read back: ");
+        mmgr_line_put(platform_file_line(out), truth(injective));
+        mmgr_line_put(platform_file_line(out), "\n");
+    }
+    platform_file_text_put(
+        "    the full sums are smooth (n^-n beats every power of n) and periodic. They sit in (8);\n", out);
+    platform_file_text_put(
+        "    the bit sequences are uncountable (Cantor, proof_set_theory.py) and the ring is countable.\n\n", out);
 
     vectors_free(fields, PATTERNS);
     return divergence_free && real_valued && distinct && injective;
@@ -876,12 +1045,9 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-    FILE *const out = stdout;
-    fputs("  Navier-Stokes on the unit torus in exact integer arithmetic: rigor displayed, nothing claimed\n\n", out);
+    PlatformFile *const out = platform_file_output();
+    platform_file_text_put(
+        "  Navier-Stokes on the unit torus in exact integer arithmetic: rigor displayed, nothing claimed\n\n", out);
     const int exact_solution = report_exact_solution(out);
     const int horizon = report_horizon(out);
     const int scaling = report_scaling(out);
@@ -890,14 +1056,17 @@ int program_main(int argc, char **argv)
     const int all = exact_solution && horizon && scaling && removals && island;
     if (all)
     {
-        fputs("  every check lands: the exact solution is reproduced two ways to the integer, the\n", out);
-        fputs("  generic datum's horizon grows at every order, the symmetries hold exactly, the removals\n", out);
-        fputs("  change the solution on the instance, and the ring is a countable island in the data class.\n", out);
+        platform_file_text_put("  every check lands: the exact solution is reproduced two ways to the integer, the\n",
+                               out);
+        platform_file_text_put(
+            "  generic datum's horizon grows at every order, the symmetries hold exactly, the removals\n", out);
+        platform_file_text_put(
+            "  change the solution on the instance, and the ring is a countable island in the data class.\n", out);
     }
     else
     {
-        fputs("  a check missed: refuted as stated.\n", out);
+        platform_file_text_put("  a check missed: refuted as stated.\n", out);
     }
-    fflush(out);
+    platform_file_flush(out);
     return all ? 0 : 1;
 }

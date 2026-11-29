@@ -3,6 +3,7 @@
 // pointer.c: the pointer's sprites, each a set of figures with rounded corners, and the glass they are baked in. The
 // shapes are baked once into a sheet; the picture goes to the pointer's own surface, or a draw puts it over a raster
 #include "pointer.h"
+#include "../arith/arith.h"
 
 // a figure of `count_` points with corners rounded by `corner_`, the points after
 #define POINTER_FIGURE(corner_, count_, ...)                                                                           \
@@ -175,15 +176,14 @@ int gui_pointer_scale(const GuiPointerReadCfg *args)
 EMBED_INLINE int pointer_pixels(const PointerCtx *args)
 {
     // a sprite's side at the most scale is a few dozen pixels, far inside an int
-    return (int)__builtin_ceil((args->value * (double)args->scale) / (double)GUI_SCALE_ONE) +
-           (2 * (int)GUI_POINTER_MARGIN);
+    return (int)arith_ceil((args->value * (double)args->scale) / (double)GUI_SCALE_ONE) + (2 * (int)GUI_POINTER_MARGIN);
 }
 
 // a place of a sprite's hot point in design units in the pixels of the baked picture at `scale`, its margin with it
 EMBED_INLINE int pointer_hot_pixel(const PointerCtx *args)
 {
     // a hot point at the most scale is a few dozen pixels, far inside an int
-    return (int)__builtin_floor(((args->value * (double)args->scale) / (double)GUI_SCALE_ONE) + 0.5) +
+    return (int)arith_floor(((args->value * (double)args->scale) / (double)GUI_SCALE_ONE) + 0.5) +
            (int)GUI_POINTER_MARGIN;
 }
 
@@ -320,11 +320,11 @@ static GuiColor pointer_byte(double share)
     return (GuiColor)((clamped * 255.0) + 0.5);
 }
 
-// The sprite baked into `picture` at `scale` in the palette's pointer colors. The code samples each pixel at its center. Its
-// distance to the figures' edge gives how much of it the glass covers, the rim, the glint and the shadow. The rim's
-// color goes from the border's to the border's end across the sprite from its top left to its bottom right. The
-// glint lies on the edges that face the top left. A lit figure's body is the rim's color whole, and the glint washes
-// over it, most at the top left
+// The sprite baked into `picture` at `scale` in the palette's pointer colors. The code samples each pixel at its
+// center. Its distance to the figures' edge gives how much of it the glass covers, the rim, the glint and the shadow.
+// The rim's color goes from the border's to the border's end across the sprite from its top left to its bottom right.
+// The glint lies on the edges that face the top left. A lit figure's body is the rim's color whole, and the glint
+// washes over it, most at the top left
 EMBED_INLINE void pointer_sprite_bake(const PointerCtx *args)
 {
     const GuiPointerSprite *const sprite = args->sprite;

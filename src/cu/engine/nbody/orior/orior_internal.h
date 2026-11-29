@@ -19,8 +19,9 @@
  *       that reading the machine can overlap.
  */
 
-#include "orior.h"
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
+#include "embed_types.h"
+#include "orior.h"
 
 /* The dispatch rule in orior_steer_prefers_free compares `100 * total^2` against
  * `85 * distinct * sum(count^2)`, for a census whose total is a 64 bit count. The right side is
@@ -36,36 +37,35 @@
 #if defined(__cplusplus)
 static_assert(ORIOR_EXACT_BITS >= 256u, "the steering rule needs 143 bits; build the engine at 8 exact limbs or more");
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
-_Static_assert(ORIOR_EXACT_BITS >= 256u,
-               "the steering rule needs 143 bits; build the engine at 8 exact limbs or more");
+_Static_assert(ORIOR_EXACT_BITS >= 256u, "the steering rule needs 143 bits; build the engine at 8 exact limbs or more");
 #else
 typedef char orior_steering_rule_fits_the_width[(ORIOR_EXACT_BITS >= 256u) ? 1 : -1];
 #endif
 
 void choose_offsets(size_t *offsets, size_t wanted, size_t needle_len);
 
-void orior_field_census(const uint8_t *corpus, size_t corpus_len, OriorFieldCensus *census);
+void orior_field_census(const embed_u8 *corpus, size_t corpus_len, OriorFieldCensus *census);
 
-void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const uint8_t *needle,
-                              size_t needle_len);
+void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCensus *census, const embed_u8 *needle,
+                             size_t needle_len);
 
 int orior_steer_prefers_free(const OriorFieldCensus *census);
 
-size_t steer_truthy_after(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                          const uint8_t *alive, size_t offset, size_t stride, const OriorField *any);
+size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                          const embed_u8 *alive, size_t offset, size_t stride, const OriorField *any);
 
-size_t steer_truthy_total(const uint8_t *alive, size_t alignments, size_t stride);
+size_t steer_truthy_total(const embed_u8 *alive, size_t alignments, size_t stride);
 
-void steer_make_falsy(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                      uint8_t *alive, size_t offset, const OriorField *any);
+void steer_make_falsy(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                      embed_u8 *alive, size_t offset, const OriorField *any);
 
 int orior_steer_probe_fits(const OriorProbe *probe, size_t needle_len);
 
-size_t steer_truthy_after_probe(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                                const uint8_t *alive, const OriorProbe *probe, size_t stride);
+size_t steer_truthy_after_probe(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                                const embed_u8 *alive, const OriorProbe *probe, size_t stride);
 
-void steer_make_falsy_probe(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                            uint8_t *alive, const OriorProbe *probe);
+void steer_make_falsy_probe(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                            embed_u8 *alive, const OriorProbe *probe);
 
 const OriorSteerEngine *orior_steer_best_engine(void);
 

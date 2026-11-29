@@ -5,8 +5,8 @@
 // character posted typed as text and a key pressed with control typing none, Alt+F4 the system's close and no key, the
 // pointer's press and release at their pixel, and the wheel; on another system the check has no window to open and
 // checks nothing
-#include "../../../../../ui/gui/src/system.h"
 #include "../../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../../../ui/gui/src/system.h"
 #include "../cli/cli_check.h"
 
 #if defined(_WIN32)
@@ -131,16 +131,21 @@ static void posted(HWND window, const WPARAM *modifiers, unsigned int count, WPA
     }
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ull};
     static Transferred transferred;
-    static const GuiSystemEvents s_events = {transferred_sized, transferred_input,     transferred_nothing, transferred_closing,
-                                             transferred_hit,   transferred_displayed, transferred_motion};
+    static const GuiSystemEvents s_events = {transferred_sized,   transferred_input, transferred_nothing,
+                                             transferred_closing, transferred_hit,   transferred_displayed,
+                                             transferred_motion};
     const CliWindowPosition place = {20, 20, 320, 200, 0};
-    GuiSystem *const system = EMBED_CALL(gui_system_position_title.open, GuiSystemPositionTitleCfg, .place = &place, .title = "orior check", .events = &s_events, .context = &transferred, .err_msg = &why);
+    GuiSystem *const system =
+        EMBED_CALL(gui_system_position_title.open, GuiSystemPositionTitleCfg, .place = &place, .title = "orior check",
+                   .events = &s_events, .context = &transferred, .err_msg = &why);
     cli_check(system != NULL, "a window opens on the system");
     if (system == NULL)
     {
@@ -155,11 +160,14 @@ int main(void)
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
     RECT min;
     GetWindowRect(window, &min);
-    cli_check(((min.right - min.left) >= (LONG)CLI_POSITION_MIN_WIDTH) && ((min.bottom - min.top) >= (LONG)CLI_POSITION_MIN_HEIGHT),
+    cli_check(((min.right - min.left) >= (LONG)CLI_POSITION_MIN_WIDTH) &&
+                  ((min.bottom - min.top) >= (LONG)CLI_POSITION_MIN_HEIGHT),
               "a window sized below its least size is at the least");
     BOOL animates = TRUE;
     (void)SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0u, &animates, 0u);
-    cli_check(EMBED_CALL(gui_system_position.motion_reduce, GuiSystemPositionCfg, .system_read = system) == (animates ? 0 : 1), "the system's wish for less motion is read");
+    cli_check(EMBED_CALL(gui_system_position.motion_reduce, GuiSystemPositionCfg, .system_read = system) ==
+                  (animates ? 0 : 1),
+              "the system's wish for less motion is read");
     SendMessageW(window, WM_SETTINGCHANGE, SPI_SETCLIENTAREAANIMATION, 0);
     cli_check(transferred.motions == 1u, "the wish changed is passed on");
     SendMessageW(window, WM_SETTINGCHANGE, SPI_SETWORKAREA, 0);
@@ -181,8 +189,10 @@ int main(void)
     const WPARAM control[1] = {VK_CONTROL};
     posted(window, control, 1u, 'Z');
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.keys == 1u) && same(transferred.key, "Mod+Z"), "a key posted with control down before it is Mod+Z");
-    cli_check_text(transferred.text, cellul.len(&(CatenaFinitaCfg){.src = transferred.text, .cap = sizeof(transferred.text)}), "",
+    cli_check((transferred.keys == 1u) && same(transferred.key, "Mod+Z"),
+              "a key posted with control down before it is Mod+Z");
+    cli_check_text(transferred.text,
+                   cellul.len(&(CatenaFinitaCfg){.src = transferred.text, .cap = sizeof(transferred.text)}), "",
                    "a key pressed with control types no text");
 
     PostMessageW(window, WM_CHAR, 'x', 0);
@@ -206,7 +216,8 @@ int main(void)
 
     posted(window, NULL, 0u, VK_APPS);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.keys == 5u) && same(transferred.key, "ContextMenu"), "the menu key goes by the name a browser gives it");
+    cli_check((transferred.keys == 5u) && same(transferred.key, "ContextMenu"),
+              "the menu key goes by the name a browser gives it");
 
     // Alt+F4 is the system's, as a browser leaves it to the system: it asks the window to close and is passed on as no
     // key
@@ -219,19 +230,21 @@ int main(void)
     PostMessageW(window, WM_LBUTTONDOWN, 0, (60 << 16) | 50);
     PostMessageW(window, WM_LBUTTONUP, 0, (60 << 16) | 50);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.pointers == 2u) && (transferred.pointer == GUI_INPUT_UP) && (transferred.x == 50) && (transferred.y == 60),
+    cli_check((transferred.pointers == 2u) && (transferred.pointer == GUI_INPUT_UP) && (transferred.x == 50) &&
+                  (transferred.y == 60),
               "the pointer's press and release come at their pixel");
 
     // the right button's press comes as its press, and its release as the system's gesture for a menu at its pixel, a
     // browser on this system opening one as the button is let go
     PostMessageW(window, WM_RBUTTONDOWN, 0, (70 << 16) | 40);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.pointers == 3u) && (transferred.pointer == GUI_INPUT_DOWN) && (transferred.button == GUI_BUTTON_RIGHT) && (transferred.x == 40) &&
-                  (transferred.y == 70),
+    cli_check((transferred.pointers == 3u) && (transferred.pointer == GUI_INPUT_DOWN) &&
+                  (transferred.button == GUI_BUTTON_RIGHT) && (transferred.x == 40) && (transferred.y == 70),
               "a right press comes as the right button's press at its pixel");
     PostMessageW(window, WM_RBUTTONUP, 0, (72 << 16) | 44);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.pointers == 4u) && (transferred.pointer == GUI_INPUT_MENU) && (transferred.x == 44) && (transferred.y == 72),
+    cli_check((transferred.pointers == 4u) && (transferred.pointer == GUI_INPUT_MENU) && (transferred.x == 44) &&
+                  (transferred.y == 72),
               "its release asks for a menu at its pixel");
 
     // the right button on the bar the system moves the window by comes as it does on the client, at the client's pixel,
@@ -240,12 +253,13 @@ int main(void)
     ClientToScreen(window, &on_bar);
     PostMessageW(window, WM_NCRBUTTONDOWN, HTCAPTION, MAKELPARAM(on_bar.x, on_bar.y));
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.pointers == 5u) && (transferred.pointer == GUI_INPUT_DOWN) && (transferred.button == GUI_BUTTON_RIGHT) && (transferred.x == 30) &&
-                  (transferred.y == 20),
+    cli_check((transferred.pointers == 5u) && (transferred.pointer == GUI_INPUT_DOWN) &&
+                  (transferred.button == GUI_BUTTON_RIGHT) && (transferred.x == 30) && (transferred.y == 20),
               "a right press on the bar comes as the right button's press at its client pixel");
     PostMessageW(window, WM_NCRBUTTONUP, HTCAPTION, MAKELPARAM(on_bar.x, on_bar.y));
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.pointers == 6u) && (transferred.pointer == GUI_INPUT_MENU) && (transferred.x == 30) && (transferred.y == 20),
+    cli_check((transferred.pointers == 6u) && (transferred.pointer == GUI_INPUT_MENU) && (transferred.x == 30) &&
+                  (transferred.y == 20),
               "its release asks for a menu at its client pixel");
 
     // the keys gone to another window come as a blur, as a page's window is blurred
@@ -265,25 +279,32 @@ int main(void)
     // a second window its owner's: it has its own events, and closing it leaves the owner running
     static Transferred owner_transferred;
     const CliWindowPosition owner_position = {60, 60, 200, 120, 0};
-    GuiSystem *const owner = EMBED_CALL(gui_system_position_title.owner_open, GuiSystemPositionTitleCfg, .owner = system, .place = &owner_position, .title = "orior owned", .events = &s_events, .context = &owner_transferred, .err_msg = &why);
+    GuiSystem *const owner = EMBED_CALL(gui_system_position_title.owner_open, GuiSystemPositionTitleCfg,
+                                        .owner = system, .place = &owner_position, .title = "orior owned",
+                                        .events = &s_events, .context = &owner_transferred, .err_msg = &why);
     cli_check(owner != NULL, "a window owned by it opens");
     if (owner != NULL)
     {
-        HWND const owner_window = (HWND)EMBED_CALL(gui_system_position.native, GuiSystemPositionCfg, .system_read = owner);
+        HWND const owner_window =
+            (HWND)EMBED_CALL(gui_system_position.native, GuiSystemPositionCfg, .system_read = owner);
         cli_check(GetWindow(owner_window, GW_OWNER) == window, "the system knows its owner");
         const unsigned int owner_pointers = transferred.pointers;
         PostMessageW(owner_window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(7, 9));
         PostMessageW(owner_window, WM_LBUTTONUP, 0, MAKELPARAM(7, 9));
         EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-        cli_check((owner_transferred.pointers == 2u) && (owner_transferred.x == 7) && (owner_transferred.y == 9), "an event of its goes to its own context");
+        cli_check((owner_transferred.pointers == 2u) && (owner_transferred.x == 7) && (owner_transferred.y == 9),
+                  "an event of its goes to its own context");
         cli_check(transferred.pointers == owner_pointers, "and not to the owner's");
         const GuiColor pixels[4] = {GUI_RGB(1u, 2u, 3u), GUI_RGB(1u, 2u, 3u), GUI_RGB(1u, 2u, 3u), GUI_RGB(1u, 2u, 3u)};
         const GuiRaster small_raster = {2u, 2u, (GuiColor *)pixels, NULL, 0ull, 0ull};
         EMBED_CALL(gui_system_raster.present, GuiSystemRasterCfg, .system = owner, .raster = &small_raster);
-        cli_check(EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = owner) >= 100, "it reads its own monitor's scale");
+        cli_check(EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = owner) >= 100,
+                  "it reads its own monitor's scale");
         CliWindowPosition positioned;
         EMBED_CALL(gui_system_position.place, GuiSystemPositionCfg, .system_read = owner, .position_out = &positioned);
-        cli_check((positioned.x == 60) && (positioned.y == 60) && (positioned.width == 200u) && (positioned.height == 120u), "it is where it was opened");
+        cli_check((positioned.x == 60) && (positioned.y == 60) && (positioned.width == 200u) &&
+                      (positioned.height == 120u),
+                  "it is where it was opened");
         EMBED_CALL(gui_system_raster.present_part, GuiSystemRasterCfg, .system = owner, .raster = &small_raster,
                    .part = (GuiRect){0, 0, 2, 1});
         EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
@@ -304,7 +325,8 @@ int main(void)
         PostMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(11, 13));
         PostMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(11, 13));
         EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-        cli_check((transferred.pointers == owner_pointers + 2u) && (transferred.x == 11), "closing it leaves the owner running");
+        cli_check((transferred.pointers == owner_pointers + 2u) && (transferred.x == 11),
+                  "closing it leaves the owner running");
     }
 
     EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = system);
@@ -312,8 +334,10 @@ int main(void)
     return cli_on_check();
 }
 #else
-int main(void)
+int program_main(int count, char **arguments)
 {
+    (void)count;
+    (void)arguments;
     return cli_on_check();
 }
 #endif

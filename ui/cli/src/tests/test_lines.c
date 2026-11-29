@@ -4,6 +4,7 @@
 // test's name as unittest and as pytest give it
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "test_runs_internal.h"
 
 typedef struct
@@ -201,7 +202,7 @@ int cli_test_unittest_id(const CliTestRunsLengthCtx *args)
             memor.chr(&(MemoriaCfg){.src = args->dotted + part, .val = '.', .bytes = args->length - part});
         const unsigned long long end = (dot != NULL) ? (unsigned long long)(dot - args->dotted) : args->length;
         // Explicit cast reads the byte as its code point
-        if ((end > part) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->dotted[part]}))
+        if ((end > part) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->dotted[part]}))
         {
             class_start = part;
             class_end = end;

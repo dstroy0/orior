@@ -12,15 +12,15 @@
 // max RECORD_C_TEXT_BYTES_MAX bytes is written again as the device writes it, on the host: the core's forms arranged as
 // the assembly printer's records and written by the host oracle (asm_printer.h), checked against the code generator's
 // text byte for byte.
-#include "../../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine_note.h"
 #include "asm_printer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "code_generator.h"
 #include "memoria_operor/memoria_operor.h"
 #include "record_image.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the longest lane the assembly printer writes on the host oracle here: a lane a byte, each a few hundred steps
 #define RECORD_C_TEXT_BYTES_MAX 32768u

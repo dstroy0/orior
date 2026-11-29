@@ -11,7 +11,7 @@
 #include "../kfile_lines/kfile_lines.h"
 
 #include "../../parsers/who.h"
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

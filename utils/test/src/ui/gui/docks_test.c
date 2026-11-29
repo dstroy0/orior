@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// docks_test.c: the docks' check: a panel displayed begins its arrival with all its way left, the ease-out brings it past
-// half its way by half its time and leaves less at each moment after, and at GUI_DOCKS_ARRIVING_MS it has arrived and
-// the arrival ends; the arrival's end is while it runs and not after; a panel displayed while motion is still is
-// at once; and no arrival is before any panel shows
+// docks_test.c: the docks' check: a panel displayed begins its arrival with all its way left, the ease-out brings it
+// past half its way by half its time and leaves less at each moment after, and at GUI_DOCKS_ARRIVING_MS it has arrived
+// and the arrival ends; the arrival's end is while it runs and not after; a panel displayed while motion is still is at
+// once; and no arrival is before any panel shows
 #include "../../../../../includes/window/docks.h"
 #include "../cli/cli_check.h"
 
@@ -18,8 +18,10 @@ static unsigned long long ends(const GuiDocks *docks, unsigned long long time_ms
     return EMBED_CALL(gui_docks.arrive_end_ms, GuiDocksCfg, .docks_read = docks, .time_ms = time_ms);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     GuiDocks docks;
     EMBED_CALL(gui_docks.init, GuiDocksCfg, .docks = &docks);
     cli_check((away(&docks, 500ULL) == 0) && (ends(&docks, 500ULL) == 0ULL),

@@ -3,6 +3,7 @@
 // qasm_run.cu: the sweep, the run and the job
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/platform/platform_device.h"
+#include "../../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_device_internal.h"
@@ -270,34 +271,35 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
 static int qasm_job_daemon(char *path, size_t capacity)
 {
     // $TESSERA_DAEMON names the daemon; otherwise it is the tessera_daemon beside this program
-    const char *const named = getenv("TESSERA_DAEMON");
-    if ((named != NULL) && (named[0] != '\0'))
+    if (platform_environment("TESSERA_DAEMON", path, capacity) > 0ULL)
     {
-        const int written = snprintf(path, capacity, "%s", named);
-        return (written > 0) && ((size_t)written < capacity);
+        return 1;
     }
 #if defined(_WIN32)
-    const size_t length = (size_t)GetModuleFileNameA(NULL, path, (DWORD)capacity);
     const char *const daemon = "tessera_daemon.exe";
 #else
-    const ssize_t read = readlink("/proc/self/exe", path, capacity - 1u);
-    const size_t length = (read > 0) ? (size_t)read : 0u;
     const char *const daemon = "tessera_daemon";
 #endif
-    size_t directory_length = (length < capacity) ? length : 0u;
-    while ((directory_length != 0u) && (path[directory_length - 1u] != '/') && (path[directory_length - 1u] != '\\'))
-    {
-        directory_length -= 1u;
-    }
-    if ((directory_length == 0u) ||
-        ((directory_length +
-          EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u) > capacity))
+    // the folder of this program: its path up to the last separator, of either kind
+    const size_t length = platform_module_path(path, capacity);
+    const char *const slash =
+        (length > 0u) ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/') : NULL;
+    const char *const back =
+        (length > 0u) ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\') : NULL;
+    const char *const last = (slash == NULL) ? back : (((back != NULL) && (back > slash)) ? back : slash);
+    if (last == NULL)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + directory_length, .src = daemon,
-               .bytes =
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
+    // the separator comes at or after the start of the path
+    const size_t directory_length = (size_t)(last - path) + 1u;
+    const size_t daemon_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if ((directory_length + daemon_length + 1u) > capacity)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + directory_length, .src = daemon, .bytes = daemon_length + 1u);
     return 1;
 }
 
@@ -338,7 +340,9 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     submit.grace_microseconds = QASM_JOB_RUNNING_MICROSECONDS;
     submit.sweep_microseconds = QASM_JOB_SWEEP_MICROSECONDS;
     submit.idle_microseconds = QASM_JOB_IDLE_MICROSECONDS;
-    submit.override_budget = (getenv("TESSERA_OVERRIDE") != NULL) ? 1u : 0u;
+    char override_value[PLATFORM_ENVIRONMENT_PATH_BYTES];
+    submit.override_budget =
+        (platform_environment("TESSERA_OVERRIDE", override_value, sizeof(override_value)) > 0ULL) ? 1u : 0u;
     submit.daemon_path = daemon;
     submit.error = error;
     TesseraTicket ticket;
@@ -351,16 +355,32 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     }
     if (ticket.over_budget != 0u)
     {
-        fprintf(stderr,
-                "tessera: the run declares %llu bytes over its tracked peak of %llu; TESSERA_OVERRIDE=1 admits it\n",
-                declared, ticket.last_peak);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "tessera: the run declares ");
+            mmgr_line_decimal(&engine_note.line, declared, 1u);
+            mmgr_line_put(&engine_note.line, " bytes over its tracked peak of ");
+            mmgr_line_decimal(&engine_note.line, ticket.last_peak, 1u);
+            mmgr_line_put(&engine_note.line, "; TESSERA_OVERRIDE=1 admits it");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         const int admitted = (tessera_job_wait(client, &ticket, error) == 0L) && (ticket.lost == 0u);
         if (!admitted)
         {
             if (ticket.lost != 0u)
             {
-                fprintf(stderr, "tessera: the run was reserved past its grace time and lost (ticket in %s)\n",
-                        ticket.lost_path);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line,
+                                  "tessera: the run was reserved past its grace time and lost (ticket in ");
+                    mmgr_line_put(&engine_note.line, ticket.lost_path);
+                    mmgr_line_put(&engine_note.line, ")");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 tessera_job_precalc_saved(client, error);
             }
             QASM_CHECK(0, client, error, ENGINE_ERROR_RESOURCE);
@@ -377,7 +397,15 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     new_job->client = client;
     new_job->declared = declared;
     *job = new_job;
-    fprintf(stderr, "tessera: admitted, %llu bytes reserved\n", ticket.granted);
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "tessera: admitted, ");
+        mmgr_line_decimal(&engine_note.line, ticket.granted, 1u);
+        mmgr_line_put(&engine_note.line, " bytes reserved");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     return 0L;
 }
 
@@ -392,8 +420,14 @@ long qasm_job_release(QasmJob *job, EngineError *error)
     const long released = tessera_job_release(job->client, &ticket, error);
     if (released == 0L)
     {
-        fprintf(stderr, "tessera: released, peak %llu bytes%s\n", ticket.last_peak,
-                (ticket.last_peak > job->declared) ? ", more than it declared" : "");
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "tessera: released, peak ");
+        mmgr_line_decimal(&engine_note.line, ticket.last_peak, 1u);
+        mmgr_line_put(&engine_note.line, " bytes");
+        mmgr_line_put(&engine_note.line, (ticket.last_peak > job->declared) ? ", more than it declared" : "");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     platform_cell_released(job, platform_place_g_program_owner);
     return (released == 0L) ? 0L : QASM_ERROR;

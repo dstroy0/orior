@@ -13,12 +13,11 @@
 //             read prints in its place
 //
 //     cubin_listing_check
-#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

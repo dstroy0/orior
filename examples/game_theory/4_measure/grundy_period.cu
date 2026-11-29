@@ -27,6 +27,8 @@
 #include "../period_detector.h"
 #include "../subtraction_record.h"
 #include "../twister_record.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "../../0_experimental/exact_zeta/zeta_shuffle.h"
@@ -87,8 +89,14 @@ int program_main(int argc, char **argv)
     sim_open(&results, line_buffer);
     VerbaLinea *const line = &results.line;
     // The arguments are small whole numbers.
-    const unsigned int largest = (argc > 1) ? (unsigned int)strtoul(argv[1], NULL, 10) : 10u;
-    const unsigned int most = (argc > 2) ? (unsigned int)strtoul(argv[2], NULL, 10) : 4u;
+    const unsigned int largest = (argc > 1)
+                                     ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                               .src = argv[1], .end = NULL, .base = 10)
+                                     : 10u;
+    const unsigned int most = (argc > 2)
+                                  ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                            .src = argv[2], .end = NULL, .base = 10)
+                                  : 4u;
     sim_check(&results, (largest >= 1u) && (largest <= 32u) && (most >= 1u) && (most <= largest),
               "the largest move and the max moves name a sweep");
     if (results.failures != 0ULL)
@@ -318,7 +326,24 @@ int program_main(int argc, char **argv)
             hit += (ok && (reading->period == period[game])) ? 1u : 0u;
         }
         char text[96];
-        snprintf(text, sizeof(text), "%-8u %8u %8u %8u\n", reach, inside, hit, settled - inside);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(reach), 1u);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(&buffer_line, linea_piece, 8u);
+            }
+            mmgr_line_put(&buffer_line, " ");
+            mmgr_line_decimal_columns(&buffer_line, inside, 8u);
+            mmgr_line_put(&buffer_line, " ");
+            mmgr_line_decimal_columns(&buffer_line, hit, 8u);
+            mmgr_line_put(&buffer_line, " ");
+            mmgr_line_decimal_columns(&buffer_line, settled - inside, 8u);
+            mmgr_line_put(&buffer_line, "\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
     }
     GameInterval *const live =
@@ -385,7 +410,15 @@ int program_main(int argc, char **argv)
     if (ok && (rows > 0u))
     {
         char text[96];
-        snprintf(text, sizeof(text), "\nat window %u, %u rows\n", widest, rows);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, "\nat window ");
+            mmgr_line_decimal(&buffer_line, widest, 1u);
+            mmgr_line_put(&buffer_line, ", ");
+            mmgr_line_decimal(&buffer_line, rows, 1u);
+            mmgr_line_put(&buffer_line, " rows\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
         GameInterval *const sets[3] = {live, floors, ratios};
         const unsigned long long counts[3] = {rows, rows, ratio_count};
@@ -406,7 +439,13 @@ int program_main(int argc, char **argv)
             }
             mmgr_line_ch(line, '\n');
         }
-        snprintf(text, sizeof(text), "  rows where the live margin did not clear its own floor: %llu\n", uncleared);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, "  rows where the live margin did not clear its own floor: ");
+            mmgr_line_decimal(&buffer_line, uncleared, 1u);
+            mmgr_line_put(&buffer_line, "\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
     }
     // window invariance: a true period is one number at every window
@@ -429,10 +468,17 @@ int program_main(int argc, char **argv)
     if (ok)
     {
         char text[192];
-        snprintf(text, sizeof(text),
-                 "\nrows with a period readable at every window: %u, of which the answer was the same number at all %u "
-                 "windows: %u\n",
-                 short_rows, GRUNDY_WINDOW_COUNT, stable);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, "\nrows with a period readable at every window: ");
+            mmgr_line_decimal(&buffer_line, short_rows, 1u);
+            mmgr_line_put(&buffer_line, ", of which the answer was the same number at all ");
+            mmgr_line_decimal(&buffer_line, GRUNDY_WINDOW_COUNT, 1u);
+            mmgr_line_put(&buffer_line, " windows: ");
+            mmgr_line_decimal(&buffer_line, stable, 1u);
+            mmgr_line_put(&buffer_line, "\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
     }
     sim_check(&results, ok, "every row was computed and read");

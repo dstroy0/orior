@@ -45,6 +45,28 @@ double arith_abs(double value)
     return arith_value(arith_bits(value) & ~ARITH_SIGN);
 }
 
+int arith_sign_bit(double value)
+{
+    return (arith_bits(value) & ARITH_SIGN) != 0ULL;
+}
+
+double arith_copysign(double magnitude, double sign)
+{
+    return arith_value((arith_bits(magnitude) & ~ARITH_SIGN) | (arith_bits(sign) & ARITH_SIGN));
+}
+
+double arith_infinity(void)
+{
+    // the exponent all ones and the fraction clear
+    return arith_value(0x7FF0000000000000ULL);
+}
+
+double arith_nan(void)
+{
+    // the exponent all ones and the top bit of the fraction set
+    return arith_value(0x7FF8000000000000ULL);
+}
+
 double arith_whole(double value)
 {
     const embed_i64 exponent = arith_exponent(value);
@@ -472,4 +494,86 @@ float arith_acos_f32(float cosine)
 long long arith_round_whole_f32(float value)
 {
     return arith_round_whole((double)value);
+}
+
+double arith_log2(double value)
+{
+    if (value <= 0.0)
+    {
+        return -ARITH_F64_MAX;
+    }
+    int power = 0;
+    // the mantissa between 0.5 and 1, then between 1 and 2, where the logarithm of 1 is 0
+    const double mantissa = arith_frexp(value, &power) * 2.0;
+    // Explicit cast takes the power of two, an int, as the whole part of the logarithm
+    return (double)(power - 1) + (arith_log(mantissa) * ARITH_LOG2_E);
+}
+
+double arith_ldexp(double value, int power)
+{
+    // a step of at most 2^1023 up or 2^-1022 down holds a normal factor, which scales a double exactly
+    double scaled = value;
+    int left = power;
+    while (left > 1023)
+    {
+        scaled *= arith_value((embed_u64)(1023LL + ARITH_BIAS) << ARITH_MANTISSA_BITS);
+        left -= 1023;
+    }
+    while (left < -1022)
+    {
+        scaled *= arith_value((embed_u64)(-1022LL + ARITH_BIAS) << ARITH_MANTISSA_BITS);
+        left += 1022;
+    }
+    // Explicit casts take the step, between -1022 and 1023, as the biased exponent of the factor
+    return scaled * arith_value((embed_u64)((embed_i64)left + ARITH_BIAS) << ARITH_MANTISSA_BITS);
+}
+
+double arith_frexp(double value, int *power)
+{
+    *power = 0;
+    if ((value == 0.0) || !arith_finite(value))
+    {
+        return value;
+    }
+    double normal = value;
+    int below = 0;
+    // a subnormal value scales up by 2^54 first, so that its exponent field holds its power
+    if (arith_exponent(value) == -ARITH_BIAS)
+    {
+        normal = value * arith_value((embed_u64)(54LL + ARITH_BIAS) << ARITH_MANTISSA_BITS);
+        below = 54;
+    }
+    // Explicit cast takes the unbiased exponent, which an int holds, one up for a mantissa below 1
+    *power = (int)arith_exponent(normal) + 1 - below;
+    const embed_u64 bits = arith_bits(normal);
+    const embed_u64 kept = bits & (ARITH_SIGN | ((1ULL << ARITH_MANTISSA_BITS) - 1ULL));
+    return arith_value(kept | ((embed_u64)(ARITH_BIAS - 1LL) << ARITH_MANTISSA_BITS));
+}
+
+int arith_is_nan(double value)
+{
+    return !arith_finite(value) && ((arith_bits(value) & ((1ULL << ARITH_MANTISSA_BITS) - 1ULL)) != 0ULL);
+}
+
+int arith_is_infinite(double value)
+{
+    return !arith_finite(value) && ((arith_bits(value) & ((1ULL << ARITH_MANTISSA_BITS) - 1ULL)) == 0ULL);
+}
+
+float arith_atan2_f32(float down, float across)
+{
+    // Explicit cast narrows the angle of the double entry to a float
+    return (float)arith_atan2((double)down, (double)across);
+}
+
+float arith_exp_f32(float power)
+{
+    // Explicit cast narrows the value of the double entry to a float
+    return (float)arith_exp((double)power);
+}
+
+float arith_remainder_f32(float value, float by)
+{
+    // Explicit cast narrows the remainder of the double entry to a float
+    return (float)arith_remainder((double)value, (double)by);
 }

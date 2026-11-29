@@ -3,10 +3,8 @@
 // shift_agreement_reserve_bytes against sums worked by hand from the layout: the pool's six slices, each on 256 bytes,
 // rounded up to the 2 MiB page once, and the negation and root tables rounded up to the page together. The test is
 // host arithmetic and touches no device.
-#include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "../../../../../../../includes/platform/platform.h"
-
-#include <stdio.h>
+#include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 
 typedef struct
 {
@@ -30,10 +28,10 @@ static void agreement_test_check(AgreementTestResults *results, int passed, cons
     }
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     AgreementTestResults results = {0u, 0u};
 
     // padded 128 x 512 x 512, 2^25 elements, 65536 words: the words 524288 bytes each, the volumes 2^27 each, the

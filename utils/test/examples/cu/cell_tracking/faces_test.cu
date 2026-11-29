@@ -26,16 +26,15 @@
 // here by hand from faces.h, scan.cu, hessian.h and sort.h: a change to any must be made here too. The CRC-64 the
 // .faces carries is taken a bit at a time here, apart from cu/includes/codecs/crc/crc.h's table, which faces_find.cu
 // takes it by.
-#include "faces.h"
 #include "../../../../../includes/platform/platform.h"
+#include "embed_types.h"
+#include "faces.h"
 #include "hessian.h"
 #include "scan.h"
 #include "sort.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #if defined(_WIN32)
 #include <direct.h>
@@ -57,7 +56,15 @@
 // writes it. A change to that format must be made here too
 extern "C" int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix)
 {
-    const int written = snprintf(out, capacity, "%s/%s/%s%s", set, sample, sample, suffix);
+    VerbaLinea formed_line_1 = mmgr_line_over(out, capacity);
+    mmgr_line_put(&formed_line_1, set);
+    mmgr_line_put(&formed_line_1, "/");
+    mmgr_line_put(&formed_line_1, sample);
+    mmgr_line_put(&formed_line_1, "/");
+    mmgr_line_put(&formed_line_1, sample);
+    mmgr_line_put(&formed_line_1, suffix);
+    (void)mmgr_line_finish(&formed_line_1);
+    const int written = (int)formed_line_1.at;
     // a non-negative length is compared whole against the capacity
     return (written > 0) && ((size_t)written < capacity);
 }
@@ -143,7 +150,12 @@ typedef struct
 
 static int faces_test_join(char *path, size_t capacity, const char *one, const char *two)
 {
-    const int written = snprintf(path, capacity, "%s/%s", one, two);
+    VerbaLinea formed_line_2 = mmgr_line_over(path, capacity);
+    mmgr_line_put(&formed_line_2, one);
+    mmgr_line_put(&formed_line_2, "/");
+    mmgr_line_put(&formed_line_2, two);
+    (void)mmgr_line_finish(&formed_line_2);
+    const int written = (int)formed_line_2.at;
     return (written > 0) && ((size_t)written < capacity);
 }
 
@@ -162,10 +174,12 @@ static int faces_test_directory(const char *set, const char *sample)
 static int faces_test_write(const char *set, const char *sample, const char *suffix, const FacesTestWords *words)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, suffix) ? fopen(path, "wb") : NULL;
-    const int written = (file != NULL) && (words->count <= FACES_TEST_WORDS) &&
-                        (fwrite(words->words, sizeof(unsigned int), words->count, file) == words->count);
-    const int closed = (file != NULL) && (fclose(file) == 0);
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, suffix) ? platform_file_open(path, "wb") : NULL;
+    const int written =
+        (file != NULL) && (words->count <= FACES_TEST_WORDS) &&
+        (platform_file_write_items(words->words, sizeof(unsigned int), words->count, file) == words->count);
+    const int closed = (file != NULL) && (platform_file_close(file) == 0);
     return written && closed;
 }
 
@@ -174,27 +188,29 @@ static int faces_test_write(const char *set, const char *sample, const char *suf
 static int faces_test_points(const char *set, const char *sample, const FacesTestSample *walk)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, ".points") ? fopen(path, "wb") : NULL;
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, ".points") ? platform_file_open(path, "wb") : NULL;
     const unsigned int head[6] = {walk->frames, walk->view[0], walk->view[1], walk->view[2], walk->limbs, 34u};
-    int ok = (file != NULL) && (fwrite(head, sizeof(unsigned int), 6u, file) == 6u);
+    int ok = (file != NULL) && (platform_file_write_items(head, sizeof(unsigned int), 6u, file) == 6u);
     const unsigned long long zero = 0ull;
     for (unsigned int at = 0u; ok && (at < (1u + SCAN_READINGS)); at += 1u)
     {
-        ok = fwrite(&zero, sizeof(zero), 1u, file) == 1u;
+        ok = platform_file_write_items(&zero, sizeof(zero), 1u, file) == 1u;
     }
     const unsigned int level = 0xA5A5A5A5u;
     unsigned int taken = 0u;
     for (unsigned int frame = 0u; ok && (frame < walk->frames); frame += 1u)
     {
-        ok = (fwrite(&walk->counts[frame], sizeof(unsigned int), 1u, file) == 1u) &&
-             (fwrite(&walk->voxels[taken], sizeof(unsigned int), walk->counts[frame], file) == walk->counts[frame]);
+        ok = (platform_file_write_items(&walk->counts[frame], sizeof(unsigned int), 1u, file) == 1u) &&
+             (platform_file_write_items(&walk->voxels[taken], sizeof(unsigned int), walk->counts[frame], file) ==
+              walk->counts[frame]);
         for (unsigned int at = 0u; ok && (at < (walk->counts[frame] * walk->limbs)); at += 1u)
         {
-            ok = fwrite(&level, sizeof(level), 1u, file) == 1u;
+            ok = platform_file_write_items(&level, sizeof(level), 1u, file) == 1u;
         }
         taken += walk->counts[frame];
     }
-    const int closed = (file != NULL) && (fclose(file) == 0);
+    const int closed = (file != NULL) && (platform_file_close(file) == 0);
     return ok && closed;
 }
 
@@ -438,22 +454,22 @@ static int faces_test_sample(const char *set, const char *sample, const FacesTes
 // over the whole file; 0 when it does not read
 static int faces_test_crc(const char *path, unsigned long long *crc)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     unsigned long long running = ~0ull;
-    int byte = (file != NULL) ? fgetc(file) : EOF;
-    while (byte != EOF)
+    int byte = (file != NULL) ? platform_file_char_get(file) : PLATFORM_FILE_END;
+    while (byte != PLATFORM_FILE_END)
     {
         running ^= (unsigned long long)byte;
         for (unsigned int bit = 0u; bit < 8u; bit += 1u)
         {
             running = ((running & 1ull) != 0ull) ? ((running >> 1u) ^ 0xC96C5795D7870F42ull) : (running >> 1u);
         }
-        byte = fgetc(file);
+        byte = platform_file_char_get(file);
     }
-    const int complete = (file != NULL) && (ferror(file) == 0);
+    const int complete = (file != NULL) && (platform_file_failed(file) == 0);
     if (file != NULL)
     {
-        fclose(file);
+        platform_file_close(file);
     }
     *crc = ~running;
     return complete;
@@ -494,11 +510,14 @@ static int faces_test_matches(const char *set, const char *sample, const FacesTe
     }
     FacesTestWords read;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, ".faces") ? fopen(path, "rb") : NULL;
-    read.count = (file != NULL) ? (unsigned int)fread(read.words, sizeof(unsigned int), FACES_TEST_WORDS, file) : 0u;
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, ".faces") ? platform_file_open(path, "rb") : NULL;
+    read.count = (file != NULL)
+                     ? (unsigned int)platform_file_read_items(read.words, sizeof(unsigned int), FACES_TEST_WORDS, file)
+                     : 0u;
     if (file != NULL)
     {
-        fclose(file);
+        platform_file_close(file);
     }
     int same = (file != NULL) && (read.count == want.count);
     for (unsigned int at = 0u; same && (at < want.count); at += 1u)
@@ -515,7 +534,7 @@ static int faces_test_matches(const char *set, const char *sample, const FacesTe
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_hex(&linea_piece_line, (uint64_t)(read.words[at]), 8u);
+                mmgr_line_hex(&linea_piece_line, (embed_u64)(read.words[at]), 8u);
                 const size_t linea_length = mmgr_line_finish(&linea_piece_line);
                 for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
@@ -530,7 +549,7 @@ static int faces_test_matches(const char *set, const char *sample, const FacesTe
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_hex(&linea_piece_line, (uint64_t)(want.words[at]), 8u);
+                mmgr_line_hex(&linea_piece_line, (embed_u64)(want.words[at]), 8u);
                 const size_t linea_length = mmgr_line_finish(&linea_piece_line);
                 for (size_t linea_at = 0u; linea_at < linea_length; linea_at += 1u)
                 {
@@ -563,10 +582,11 @@ static int faces_test_matches(const char *set, const char *sample, const FacesTe
 static int faces_test_exists(const char *set, const char *sample)
 {
     char path[ENGINE_PATH_CAPACITY];
-    FILE *const file = engine_sample_path(path, sizeof(path), set, sample, ".faces") ? fopen(path, "rb") : NULL;
+    PlatformFile *const file =
+        engine_sample_path(path, sizeof(path), set, sample, ".faces") ? platform_file_open(path, "rb") : NULL;
     if (file != NULL)
     {
-        fclose(file);
+        platform_file_close(file);
     }
     return file != NULL;
 }
@@ -583,12 +603,12 @@ static int faces_test_stale(const char *set, const char *sample)
 // the whole report file into `text`; 0 when it does not read
 static int faces_test_text(const char *path, char *text, size_t capacity)
 {
-    FILE *const file = fopen(path, "rb");
-    const size_t read = (file != NULL) ? fread(text, 1u, capacity - 1u, file) : 0u;
+    PlatformFile *const file = platform_file_open(path, "rb");
+    const size_t read = (file != NULL) ? platform_file_read_items(text, 1u, capacity - 1u, file) : 0u;
     text[read] = '\0';
     if (file != NULL)
     {
-        fclose(file);
+        platform_file_close(file);
     }
     return file != NULL;
 }
@@ -636,10 +656,10 @@ static void faces_test_ok(FacesTestResults *results, const char *root)
     char still_name[] = "still";
     char empty_name[] = "empty";
     char *const samples[3] = {walk_name, still_name, empty_name};
-    FILE *const report = fopen(report_path, "wb");
+    PlatformFile *const report = platform_file_open(report_path, "wb");
     FacesRequest request = {set, samples, 3u, report};
     const long result = (report != NULL) ? faces_find_set(&request) : FACES_ERROR;
-    const int closed = (report != NULL) && (fclose(report) == 0);
+    const int closed = (report != NULL) && (platform_file_close(report) == 0);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the good set: faces_find_set returned ");
@@ -655,25 +675,57 @@ static void faces_test_ok(FacesTestResults *results, const char *root)
     // the report as the hand counts it: walk's 10 starts, 8 entering, 10 ends, 7 leaving, 2 first, 2 last, 1 carried
     char want[FACES_TEST_TEXT];
     char text[FACES_TEST_TEXT];
-    int length = snprintf(want, sizeof(want), "  %-24s %6s %10s %s\n", "sample", "frames", "points",
-                          "starts (entering the view), ends (leaving it); first frame, last frame; carried back");
+    VerbaLinea formed_line_3 = mmgr_line_over(want, sizeof(want));
+    mmgr_line_put(&formed_line_3, "  ");
+    mmgr_line_put_columns(&formed_line_3, "sample", 24u);
+    mmgr_line_put(&formed_line_3, " ");
+    mmgr_line_put_right(&formed_line_3, "frames", 6u);
+    mmgr_line_put(&formed_line_3, " ");
+    mmgr_line_put_right(&formed_line_3, "points", 10u);
+    mmgr_line_put(&formed_line_3, " ");
+    mmgr_line_put(&formed_line_3,
+                  "starts (entering the view), ends (leaving it); first frame, last frame; carried back");
+    mmgr_line_put(&formed_line_3, "\n");
+    (void)mmgr_line_finish(&formed_line_3);
+    int length = (int)formed_line_3.at;
     const unsigned long long rows[3][9] = {{4ull, 14ull, 10ull, 8ull, 10ull, 7ull, 2ull, 2ull, 1ull},
                                            {1ull, 2ull, 0ull, 0ull, 0ull, 0ull, 2ull, 2ull, 0ull},
                                            {0ull, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull}};
     for (unsigned int at = 0u; (length > 0) && (at < 3u); at += 1u)
     {
-        const int more = snprintf(&want[length], sizeof(want) - (size_t)length,
-                                  "  %-24s %6llu %10llu %llu (%llu), %llu (%llu); %llu, %llu; %llu\n", samples[at],
-                                  rows[at][0], rows[at][1], rows[at][2], rows[at][3], rows[at][4], rows[at][5],
-                                  rows[at][6], rows[at][7], rows[at][8]);
+        VerbaLinea formed_line_4 = mmgr_line_over(&want[length], sizeof(want) - (size_t)length);
+        mmgr_line_put(&formed_line_4, "  ");
+        mmgr_line_put_columns(&formed_line_4, samples[at], 24u);
+        mmgr_line_put(&formed_line_4, " ");
+        mmgr_line_decimal_columns(&formed_line_4, rows[at][0], 6u);
+        mmgr_line_put(&formed_line_4, " ");
+        mmgr_line_decimal_columns(&formed_line_4, rows[at][1], 10u);
+        mmgr_line_put(&formed_line_4, " ");
+        mmgr_line_decimal(&formed_line_4, rows[at][2], 1u);
+        mmgr_line_put(&formed_line_4, " (");
+        mmgr_line_decimal(&formed_line_4, rows[at][3], 1u);
+        mmgr_line_put(&formed_line_4, "), ");
+        mmgr_line_decimal(&formed_line_4, rows[at][4], 1u);
+        mmgr_line_put(&formed_line_4, " (");
+        mmgr_line_decimal(&formed_line_4, rows[at][5], 1u);
+        mmgr_line_put(&formed_line_4, "); ");
+        mmgr_line_decimal(&formed_line_4, rows[at][6], 1u);
+        mmgr_line_put(&formed_line_4, ", ");
+        mmgr_line_decimal(&formed_line_4, rows[at][7], 1u);
+        mmgr_line_put(&formed_line_4, "; ");
+        mmgr_line_decimal(&formed_line_4, rows[at][8], 1u);
+        mmgr_line_put(&formed_line_4, "\n");
+        (void)mmgr_line_finish(&formed_line_4);
+        const int more = (int)formed_line_4.at;
         length = (more > 0) ? (length + more) : -1;
     }
     if (length > 0)
     {
-        (void)snprintf(&want[length], sizeof(want) - (size_t)length,
-                       "  faces on 3 of 3 samples: 5 frames, 16 points; 10 starts, 8 of them entering the view; 10"
-                       " ends, 7 of them leaving it; 4 points in the first frames, 4 in the last; 1 back-predictions"
-                       " carried by a link's motion\n");
+        VerbaLinea buffer_line = mmgr_line_over(&want[length], sizeof(want) - (size_t)length);
+        mmgr_line_put(&buffer_line, "  faces on 3 of 3 samples: 5 frames, 16 points; 10 starts, 8 of them entering the "
+                                    "view; 10 ends, 7 of them leaving it; 4 points in the first frames, 4 in the last; "
+                                    "1 back-predictions carried by a link's motion\n");
+        (void)mmgr_line_finish(&buffer_line);
     }
     const int same = faces_test_text(report_path, text, sizeof(text)) &&
                      (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -703,7 +755,12 @@ static void faces_test_errors(FacesTestResults *results, const char *root)
         char set[ENGINE_PATH_CAPACITY];
         char name[128];
         char report_path[ENGINE_PATH_CAPACITY];
-        snprintf(name, sizeof(name), "error_%s", FACES_FLAW_NAMES[flaw]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&buffer_line, "error_");
+            mmgr_line_put(&buffer_line, FACES_FLAW_NAMES[flaw]);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         FacesTestSample walk;
         if (flaw == (unsigned int)FACES_FLAW_VAST)
         {
@@ -717,7 +774,12 @@ static void faces_test_errors(FacesTestResults *results, const char *root)
                             faces_test_sample(set, "walk", &walk, (FacesFlaw)flaw) && faces_test_stale(set, "walk") &&
                             faces_test_join(report_path, sizeof(report_path), set, "report.txt");
         char what[256];
-        snprintf(what, sizeof(what), "%s was written", name);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_put(&buffer_line, name);
+            mmgr_line_put(&buffer_line, " was written");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         faces_test_check(results, written, what);
         if (written == 0)
         {
@@ -725,7 +787,7 @@ static void faces_test_errors(FacesTestResults *results, const char *root)
         }
         char walk_name[] = "walk";
         char *const samples[1] = {walk_name};
-        FILE *const report = fopen(report_path, "wb");
+        PlatformFile *const report = platform_file_open(report_path, "wb");
         FacesRequest request = {set, samples, 1u, report};
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -739,12 +801,21 @@ static void faces_test_errors(FacesTestResults *results, const char *root)
         const long result = (report != NULL) ? faces_find_set(&request) : 0L;
         if (report != NULL)
         {
-            fclose(report);
+            platform_file_close(report);
         }
-        fflush(stderr);
-        snprintf(what, sizeof(what), "%s errors", name);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_put(&buffer_line, name);
+            mmgr_line_put(&buffer_line, " errors");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         faces_test_check(results, result == FACES_ERROR, what);
-        snprintf(what, sizeof(what), "%s leaves no .faces", name);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_put(&buffer_line, name);
+            mmgr_line_put(&buffer_line, " leaves no .faces");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         faces_test_check(results, faces_test_exists(set, "walk") == 0, what);
     }
 }
@@ -770,7 +841,7 @@ static void faces_test_mixed(FacesTestResults *results, const char *root)
     char walk_name[] = "walk";
     char still_name[] = "still";
     char *const samples[2] = {walk_name, still_name};
-    FILE *const report = fopen(report_path, "wb");
+    PlatformFile *const report = platform_file_open(report_path, "wb");
     FacesRequest request = {set, samples, 2u, report};
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -782,9 +853,8 @@ static void faces_test_mixed(FacesTestResults *results, const char *root)
     const long result = (report != NULL) ? faces_find_set(&request) : 0L;
     if (report != NULL)
     {
-        fclose(report);
+        platform_file_close(report);
     }
-    fflush(stderr);
     char text[FACES_TEST_TEXT];
     faces_test_check(results, result == FACES_ERROR, "the mixed set errors");
     faces_test_check(results, faces_test_exists(set, "walk") == 0, "the mixed set's walk leaves no .faces");
@@ -807,9 +877,9 @@ static void faces_test_requests(FacesTestResults *results, const char *root)
 {
     char name[] = "walk";
     char *const samples[1] = {name};
-    const FacesRequest no_set = {NULL, samples, 1u, stdout};
-    const FacesRequest no_samples = {root, NULL, 1u, stdout};
-    const FacesRequest none = {root, samples, 0u, stdout};
+    const FacesRequest no_set = {NULL, samples, 1u, platform_file_output()};
+    const FacesRequest no_samples = {root, NULL, 1u, platform_file_output()};
+    const FacesRequest none = {root, samples, 0u, platform_file_output()};
     const FacesRequest no_report = {root, samples, 1u, NULL};
     faces_test_check(results, faces_find_set(NULL) == FACES_ERROR, "no request errors");
     faces_test_check(results, faces_find_set(&no_set) == FACES_ERROR, "a request with no set errors");

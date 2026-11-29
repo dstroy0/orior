@@ -36,6 +36,7 @@
  *       shape, because an unrun arm is for correctness and not for the cost of the tail.
  */
 
+#include "embed_types.h"
 #include "orior.h"
 
 #include <immintrin.h>
@@ -61,7 +62,7 @@
  * @note Both arms defined. MSVC defines the intrinsic __popcnt64 and GCC and Clang define it
  *       __builtin_popcountll, and neither name exists on the other compiler.
  */
-static size_t steer_popcount64(uint64_t bits)
+static size_t steer_popcount64(embed_u64 bits)
 {
 #if defined(_MSC_VER)
     return (size_t)__popcnt64(bits);
@@ -99,8 +100,8 @@ static int steer_avx512_present(void)
 #endif
 }
 
-size_t orior_steer_truthy_after_avx512(const uint8_t *corpus, size_t alignments, const uint8_t *alive, uint8_t wanted,
-                                        size_t offset)
+size_t orior_steer_truthy_after_avx512(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
+                                       embed_u8 wanted, size_t offset)
 {
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it
@@ -132,7 +133,7 @@ size_t orior_steer_truthy_after_avx512(const uint8_t *corpus, size_t alignments,
          * stores a flag other than one. */
         const __mmask64 alive_mask = _mm512_test_epi8_mask(located_bytes, located_bytes);
 
-        located += steer_popcount64((uint64_t)(agrees & alive_mask));
+        located += steer_popcount64((embed_u64)(agrees & alive_mask));
     }
 
     for (; at < alignments; at += 1u)

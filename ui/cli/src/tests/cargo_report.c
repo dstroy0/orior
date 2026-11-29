@@ -5,6 +5,7 @@
 #include "cargo_report.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "embed_types.h"
 
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -169,7 +170,7 @@ int cli_cargo_position_get(const CliCargoReportSizeTextPathCfg *args)
     for (unsigned long long at = digits_start; at < digits_end; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)base[at]})) || (value > 429496729ULL))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)base[at]})) || (value > 429496729ULL))
         {
             return 0;
         }

@@ -5,6 +5,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
+#include "embed_types.h"
 
 // the spaces that the call trims off a text
 static const char s_spaces[] = " \t\n\r\f\v";
@@ -315,7 +316,7 @@ int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args)
         while (number && (at < end))
         {
             // Explicit cast reads the byte as its code point
-            number = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)count.out[at]});
+            number = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)count.out[at]});
             positioned = (positioned * 10ULL) + (unsigned long long)(count.out[at] - '0');
             at += 1ULL;
         }

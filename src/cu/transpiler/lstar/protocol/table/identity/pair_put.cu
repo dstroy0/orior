@@ -185,7 +185,8 @@ int PairWork::put(const char *from, const char *to, PairVerdict *verdict)
     identity_text_begun(&shapes);
     char closed[CARRIER_TEXT_MAX];
     closed[0] = '\0';
-    long band = LONG_MIN;
+    // the least long: the largest long, all its bits but the sign set, negated, less one
+    long band = -(long)(~0UL >> 1u) - 1L;
     int band_truthy = 0;
     int ended = 0;
     int result = -1;
@@ -314,7 +315,7 @@ int PairWork::put(const char *from, const char *to, PairVerdict *verdict)
         // farther one. Their links are farther from the cases and read them through more links
         if (found_link->delta != band)
         {
-            if (past_closed && (band != LONG_MIN) && !band_truthy)
+            if (past_closed && (band != (-(long)(~0UL >> 1u) - 1L)) && !band_truthy)
             {
                 if (s_query_log != NULL)
                 {

@@ -5,6 +5,7 @@
 #include "../cubin_listing.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the offset that a label carries before the cut reads the instruction that it is before
@@ -72,7 +73,7 @@ static int cubin_blank(char c)
 static unsigned int cubin_hex(char c)
 {
     // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-    const uint8_t code = (uint8_t)c;
+    const embed_u8 code = (embed_u8)c;
     return !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = code) ? 16u
            : EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = code)
                ? (unsigned int)(code - '0')

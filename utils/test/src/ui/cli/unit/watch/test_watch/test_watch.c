@@ -3,6 +3,7 @@
 // test_watch.c: a batch reports which folders and files changed, the system reports a written file and a new one on
 // Windows and on Linux, a poll of the tree finds what changed since the last, an entry the watching's patterns hide
 // still marks its folder changed as it comes or goes, and a hidden file's write is left out whole
+#include "../../../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/editor/watch_internal.h"
 #include "ui/cli/src/text/patterns.h"
@@ -116,7 +117,17 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
         EMBED_CALL(cli_watch_internal.read_again, CliWatchCtx, .root = s_root, .emit = change_recorded,
                    .context = NULL);
         (void)mmgr_line_finish(&s_seen_line);
-        (void)fprintf(stderr, "  diag watch_live: no batch in %llu ms; a reading now reports '%s'\n", waited, s_seen);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  diag watch_live: no batch in ");
+            mmgr_line_decimal(&engine_note.line, waited, 1u);
+            mmgr_line_put(&engine_note.line, " ms; a reading now reports '");
+            mmgr_line_put(&engine_note.line, s_seen);
+            mmgr_line_put(&engine_note.line, "'");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
     }
     TEST_ASSERT_NOT_EQUAL(0u, s_live_batches);
     const unsigned int before = s_live_batches;

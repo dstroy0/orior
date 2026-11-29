@@ -12,11 +12,10 @@
 //              no class's does
 //
 //     tables_read_check
-#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_trace.cu: the trace's flags read from their table, and a word of them written back by name
-#include "../../platform/platform.h"
 #include "../../parsers/tree_folder.h"
+#include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "query_trace.h"
 
@@ -42,7 +43,7 @@ static int query_trace_copied(const char *cell, size_t length, char *out, size_t
 static size_t query_trace_find(const char *text, size_t length, char character)
 {
     const char *const found =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = (uint8_t)character);
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = length, .byte = (embed_u8)character);
     // a byte found lies inside the text, at or past its start
     return ((found != NULL) && (found < (text + length))) ? (size_t)(found - text) : length;
 }

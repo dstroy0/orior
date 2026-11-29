@@ -6,11 +6,11 @@
  */
 #include "zeta_riemann_siegel.h"
 #include "../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "zeta_theta.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 /** @brief The degree of the series of Psi. */
 #define DEGREE 15
@@ -76,7 +76,7 @@ void row_free(ZetaRow *row)
  * @param[in]  bits   The shift.
  * @param[out] result The quotient [BORROWS].
  */
-static void floor_shift(const OriorExactInteger *value, int64_t bits, OriorExactInteger *result)
+static void floor_shift(const OriorExactInteger *value, embed_i64 bits, OriorExactInteger *result)
 {
     OriorExactInteger power;
     z_two_to(bits, &power);
@@ -106,11 +106,11 @@ static void times_over(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in]  column The column.
  * @param[out] result The value [BORROWS].
  */
-static void binomial(int64_t row, int64_t column, OriorExactInteger *result)
+static void binomial(embed_i64 row, embed_i64 column, OriorExactInteger *result)
 {
     z_set(result, 1);
-    const int64_t least = (column < (row - column)) ? column : (row - column);
-    for (int64_t at = 0; at < least; at += 1)
+    const embed_i64 least = (column < (row - column)) ? column : (row - column);
+    for (embed_i64 at = 0; at < least; at += 1)
     {
         z_mul_small(result, row - at, result);
         OriorExactInteger under;
@@ -125,10 +125,10 @@ static void binomial(int64_t row, int64_t column, OriorExactInteger *result)
  * @param[in]  n      The argument.
  * @param[out] result The value [BORROWS].
  */
-static void factorial_of(int64_t n, OriorExactInteger *result)
+static void factorial_of(embed_i64 n, OriorExactInteger *result)
 {
     z_set(result, 1);
-    for (int64_t at = 2; at <= n; at += 1)
+    for (embed_i64 at = 2; at <= n; at += 1)
     {
         z_mul_small(result, at, result);
     }
@@ -139,9 +139,9 @@ void rs_toward_zero(const OriorExactInteger *value, OriorExactInteger *result)
     rs_read(value, ZETA_GUARD, 0, result);
 }
 
-void rs_read(const OriorExactInteger *value, int32_t digits, int32_t places, OriorExactInteger *result)
+void rs_read(const OriorExactInteger *value, embed_i32 digits, embed_i32 places, OriorExactInteger *result)
 {
-    const int32_t sign = value->sign;
+    const embed_i32 sign = value->sign;
     OriorExactInteger size;
     z_abs(value, &size);
     OriorExactInteger drop;
@@ -153,9 +153,9 @@ void rs_read(const OriorExactInteger *value, int32_t digits, int32_t places, Ori
     }
 }
 
-int64_t rs_theta_at(const DecimalPair *t, int32_t digits, OriorExactInteger *theta)
+embed_i64 rs_theta_at(const DecimalPair *t, embed_i32 digits, OriorExactInteger *theta)
 {
-    int64_t n_sum = 1;
+    embed_i64 n_sum = 1;
     OriorExactInteger one;
     theta_route(t, digits, 1, 1, &one);
     theta_route(t, digits, 2, 2, theta);
@@ -175,7 +175,7 @@ int64_t rs_theta_at(const DecimalPair *t, int32_t digits, OriorExactInteger *the
     }
 }
 
-void rs_time_at(int64_t nu, const DecimalPair *p, int32_t digits, DecimalPair *t)
+void rs_time_at(embed_i64 nu, const DecimalPair *p, embed_i32 digits, DecimalPair *t)
 {
     OriorExactInteger unit;
     z_ten_to(p->places, &unit);
@@ -194,7 +194,7 @@ void rs_time_at(int64_t nu, const DecimalPair *p, int32_t digits, DecimalPair *t
     t->places = digits;
 }
 
-void rs_main_sum(int64_t nu, const DecimalPair *t, const OriorExactInteger *theta, int32_t digits,
+void rs_main_sum(embed_i64 nu, const DecimalPair *t, const OriorExactInteger *theta, embed_i32 digits,
                  OriorExactInteger *result)
 {
     OriorExactInteger scale;
@@ -209,7 +209,7 @@ void rs_main_sum(int64_t nu, const DecimalPair *t, const OriorExactInteger *thet
     OriorExactInteger im;
     orior_exact_zero(&re);
     orior_exact_zero(&im);
-    for (int64_t n = 1; n <= nu; n += 1)
+    for (embed_i64 n = 1; n <= nu; n += 1)
     {
         OriorExactInteger wave[4];
         zeta_power_minus_s(n, &point, digits, wave);
@@ -267,7 +267,7 @@ static void series_times(const OriorExactInteger *left, const OriorExactInteger 
  *       series in h. With Psi^(j) / j! = r_j / d^(j+1), r_k = n_k d^k - sum over j < k of r_j d_(k-j) d^(k-1-j).
  *       That takes products alone. Where d reads zero, both series start one coefficient later.
  */
-static void psi_carried(const DecimalPair *p, int32_t digits, OriorExactInteger carried[DEGREE + 1],
+static void psi_carried(const DecimalPair *p, embed_i32 digits, OriorExactInteger carried[DEGREE + 1],
                         OriorExactInteger *d_power)
 {
     enum
@@ -416,13 +416,13 @@ static void psi_carried(const DecimalPair *p, int32_t digits, OriorExactInteger 
  * @param[in] nu The cell.
  * @return       1 or -1.
  */
-static int cell_sign(int64_t nu)
+static int cell_sign(embed_i64 nu)
 {
     return ((((nu - 1) % 2) + 2) % 2 == 0) ? 1 : -1;
 }
 
-int64_t rs_parts(int64_t nu, const DecimalPair *p, const OriorExactInteger *inv_root, int32_t digits,
-                 OriorExactInteger *main_sum, OriorExactInteger tail[6], OriorExactInteger *multiplier)
+embed_i64 rs_parts(embed_i64 nu, const DecimalPair *p, const OriorExactInteger *inv_root, embed_i32 digits,
+                   OriorExactInteger *main_sum, OriorExactInteger tail[6], OriorExactInteger *multiplier)
 {
     OriorExactInteger scale;
     z_ten_to(digits, &scale);
@@ -434,7 +434,7 @@ int64_t rs_parts(int64_t nu, const DecimalPair *p, const OriorExactInteger *inv_
     DecimalPair t;
     rs_time_at(nu, p, digits, &t);
     OriorExactInteger theta;
-    const int64_t theta_n = rs_theta_at(&t, digits, &theta);
+    const embed_i64 theta_n = rs_theta_at(&t, digits, &theta);
     rs_main_sum(nu, &t, &theta, digits, main_sum);
     OriorExactInteger carried[DEGREE + 1];
     OriorExactInteger d_power;
@@ -487,22 +487,23 @@ int64_t rs_parts(int64_t nu, const DecimalPair *p, const OriorExactInteger *inv_
  * @param[in] value The integer [BORROWS].
  * @return          The count.
  */
-static int64_t text_length(const OriorExactInteger *value)
+static embed_i64 text_length(const OriorExactInteger *value)
 {
     static char text[16384];
     z_text(value, text, sizeof(text));
-    return (int64_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    return (embed_i64)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
 }
 
-void rs_at(int64_t nu, const DecimalPair *p, int32_t digits, OriorExactInteger *main_sum, OriorExactInteger *remainder)
+void rs_at(embed_i64 nu, const DecimalPair *p, embed_i32 digits, OriorExactInteger *main_sum,
+           OriorExactInteger *remainder)
 {
     OriorExactInteger unit;
     z_ten_to(p->places, &unit);
     OriorExactInteger big_x;
     z_mul_small(&unit, nu, &big_x);
     z_add(&big_x, &p->numerator, &big_x);
-    int32_t wanted = digits + ZETA_GUARD;
-    int32_t work = wanted;
+    embed_i32 wanted = digits + ZETA_GUARD;
+    embed_i32 work = wanted;
     OriorExactInteger scale;
     OriorExactInteger sum;
     OriorExactInteger tail[6];
@@ -519,9 +520,9 @@ void rs_at(int64_t nu, const DecimalPair *p, int32_t digits, OriorExactInteger *
         OriorExactInteger inv_root;
         z_isqrt(&square, &inv_root);
         (void)rs_parts(nu, p, &inv_root, work, &sum, tail, &multiplier);
-        const int64_t lost = text_length(&scale) - text_length(&multiplier);
+        const embed_i64 lost = text_length(&scale) - text_length(&multiplier);
         // The loss is a count of digits, and fits the width of the places.
-        wanted = digits + ZETA_GUARD + (int32_t)((lost > 0) ? lost : 0);
+        wanted = digits + ZETA_GUARD + (embed_i32)((lost > 0) ? lost : 0);
         short_of = work < wanted;
     }
     OriorExactInteger total;
@@ -536,9 +537,9 @@ void rs_at(int64_t nu, const DecimalPair *p, int32_t digits, OriorExactInteger *
     rs_read(&value, work, digits, remainder);
 }
 
-void rs_em_at(int64_t nu, const DecimalPair *p, int32_t digits, OriorExactInteger *result)
+void rs_em_at(embed_i64 nu, const DecimalPair *p, embed_i32 digits, OriorExactInteger *result)
 {
-    const int32_t deep = digits + ZETA_GUARD;
+    const embed_i32 deep = digits + ZETA_GUARD;
     DecimalPair t;
     rs_time_at(nu, p, deep, &t);
     OriorExactInteger theta;
@@ -581,7 +582,7 @@ static ZetaRow *d_rows = NULL;
 /** @brief How many d rows. */
 static size_t d_row_count = 0u;
 
-void rs_euler_abs(int64_t k, OriorExactInteger *result)
+void rs_euler_abs(embed_i64 k, OriorExactInteger *result)
 {
     if (euler_values.count == 0u)
     {
@@ -589,14 +590,14 @@ void rs_euler_abs(int64_t k, OriorExactInteger *result)
         z_set(&one, 1);
         row_push(&euler_values, &one);
     }
-    while ((int64_t)euler_values.count <= k)
+    while ((embed_i64)euler_values.count <= k)
     {
-        const int64_t n = (int64_t)euler_values.count;
+        const embed_i64 n = (embed_i64)euler_values.count;
         OriorExactInteger total;
         orior_exact_zero(&total);
         OriorExactInteger choose;
         z_set(&choose, 1);
-        for (int64_t i = 0; i <= (2 * n); i += 1)
+        for (embed_i64 i = 0; i <= (2 * n); i += 1)
         {
             if (((i % 2) == 0) && ((i / 2) < n))
             {
@@ -615,7 +616,7 @@ void rs_euler_abs(int64_t k, OriorExactInteger *result)
     z_abs(&euler_values.values[k], result);
 }
 
-void rs_lambda(int64_t l, OriorExactInteger *result)
+void rs_lambda(embed_i64 l, OriorExactInteger *result)
 {
     if (lambda_values.count == 0u)
     {
@@ -623,12 +624,12 @@ void rs_lambda(int64_t l, OriorExactInteger *result)
         z_set(&one, 1);
         row_push(&lambda_values, &one);
     }
-    while ((int64_t)lambda_values.count <= l)
+    while ((embed_i64)lambda_values.count <= l)
     {
-        const int64_t n = (int64_t)lambda_values.count - 1;
+        const embed_i64 n = (embed_i64)lambda_values.count - 1;
         OriorExactInteger total;
         orior_exact_zero(&total);
-        for (int64_t k = 0; k <= n; k += 1)
+        for (embed_i64 k = 0; k <= n; k += 1)
         {
             OriorExactInteger term;
             rs_euler_abs(k + 1, &term);
@@ -646,7 +647,7 @@ void rs_lambda(int64_t l, OriorExactInteger *result)
     *result = lambda_values.values[l];
 }
 
-const ZetaRow *rs_d_row(int64_t n)
+const ZetaRow *rs_d_row(embed_i64 n)
 {
     if (d_row_count == 0u)
     {
@@ -656,16 +657,16 @@ const ZetaRow *rs_d_row(int64_t n)
         row_push(&d_rows[0], &one);
         d_row_count = 1u;
     }
-    while ((int64_t)d_row_count <= n)
+    while ((embed_i64)d_row_count <= n)
     {
-        const int64_t m = (int64_t)d_row_count - 1;
+        const embed_i64 m = (embed_i64)d_row_count - 1;
         d_rows = (ZetaRow *)rs_memory(platform_cell_grown(d_rows, d_row_count * sizeof(ZetaRow),
                                                           (d_row_count + 1u) * sizeof(ZetaRow),
                                                           platform_place_g_program_owner, 0));
         ZetaRow *const row = &d_rows[d_row_count];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0);
         const ZetaRow *const before = &d_rows[d_row_count - 1u];
-        for (int64_t k = 0; k <= ((3 * (m + 1)) / 4); k += 1)
+        for (embed_i64 k = 0; k <= ((3 * (m + 1)) / 4); k += 1)
         {
             OriorExactInteger value;
             if ((3 * (m + 1)) == (4 * k))
@@ -694,7 +695,7 @@ const ZetaRow *rs_d_row(int64_t n)
     return &d_rows[n];
 }
 
-void rs_curve_begin(ZetaCurve *curve, int32_t digits)
+void rs_curve_begin(ZetaCurve *curve, embed_i32 digits)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .bytes = sizeof(*curve), .val = 0);
     curve->digits = digits;
@@ -735,7 +736,7 @@ static ZetaCurve **curves = NULL;
 /** @brief How many curves. */
 static size_t curve_count = 0u;
 
-ZetaCurve *rs_curve(int32_t digits)
+ZetaCurve *rs_curve(embed_i32 digits)
 {
     for (size_t at = 0u; at < curve_count; at += 1u)
     {
@@ -761,10 +762,10 @@ ZetaCurve *rs_curve(int32_t digits)
  * @param[in]     e     The power.
  * @return              The value [BORROWS].
  */
-static const OriorExactInteger *pi_power(ZetaCurve *curve, int64_t e)
+static const OriorExactInteger *pi_power(ZetaCurve *curve, embed_i64 e)
 {
-    const int64_t size = (e < 0) ? -e : e;
-    while ((int64_t)curve->up.count <= size)
+    const embed_i64 size = (e < 0) ? -e : e;
+    while ((embed_i64)curve->up.count <= size)
     {
         OriorExactInteger value;
         times_over(&curve->up.values[curve->up.count - 1u], &curve->big_pi, &curve->scale, &value);
@@ -785,15 +786,15 @@ static const OriorExactInteger *pi_power(ZetaCurve *curve, int64_t e)
  *       sign |E_2(j-m)| / (2^m m! (2(j - m))!) pi^(2j - m) at each m. That is times sin(pi/8) where m is even, and
  *       cos(pi/8) where m is odd. The sign runs +, -, -, + in m mod 4.
  */
-static const OriorExactInteger *phi_at(ZetaCurve *curve, int64_t j)
+static const OriorExactInteger *phi_at(ZetaCurve *curve, embed_i64 j)
 {
     static const int SIGNS[4] = {1, -1, -1, 1};
-    while ((int64_t)curve->phi.count <= j)
+    while ((embed_i64)curve->phi.count <= j)
     {
-        const int64_t index = (int64_t)curve->phi.count;
+        const embed_i64 index = (embed_i64)curve->phi.count;
         OriorExactInteger total;
         orior_exact_zero(&total);
-        for (int64_t m = 0; m <= index; m += 1)
+        for (embed_i64 m = 0; m <= index; m += 1)
         {
             OriorExactInteger num;
             rs_euler_abs(index - m, &num);
@@ -821,19 +822,19 @@ static const OriorExactInteger *phi_at(ZetaCurve *curve, int64_t j)
     return &curve->phi.values[j];
 }
 
-void rs_curve_gamma(ZetaCurve *curve, int64_t n, int64_t count, ZetaRow *out)
+void rs_curve_gamma(ZetaCurve *curve, embed_i64 n, embed_i64 count, ZetaRow *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
     const ZetaRow *const row = rs_d_row(n);
-    for (int64_t i = 0; i < count; i += 1)
+    for (embed_i64 i = 0; i < count; i += 1)
     {
         OriorExactInteger total;
         orior_exact_zero(&total);
         for (size_t k = 0u; k < row->count; k += 1u)
         {
             // k is at most 3n / 4, and fits a machine integer.
-            const int64_t index = (int64_t)k;
-            const int64_t m = (3 * n) - (4 * index);
+            const embed_i64 index = (embed_i64)k;
+            const embed_i64 m = (3 * n) - (4 * index);
             if (((i + m) % 2) != 0)
             {
                 continue;
@@ -855,10 +856,10 @@ void rs_curve_gamma(ZetaCurve *curve, int64_t n, int64_t count, ZetaRow *out)
 /** @brief A list of Taylor coefficients, kept by its curve, count and digits. */
 typedef struct
 {
-    int64_t n;      /**< The index of the curve. */
-    int64_t count;  /**< How many coefficients. */
-    int32_t digits; /**< The places. */
-    ZetaRow row;    /**< The coefficients. */
+    embed_i64 n;      /**< The index of the curve. */
+    embed_i64 count;  /**< How many coefficients. */
+    embed_i32 digits; /**< The places. */
+    ZetaRow row;      /**< The coefficients. */
 } GammaEntry;
 
 /** @brief The lists kept. */
@@ -870,7 +871,7 @@ static size_t gamma_count = 0u;
 /** @brief How many lists the array holds. */
 static size_t gamma_capacity = 0u;
 
-const ZetaRow *rs_gamma(int64_t n, int64_t count, int32_t digits)
+const ZetaRow *rs_gamma(embed_i64 n, embed_i64 count, embed_i32 digits)
 {
     for (size_t at = 0u; at < gamma_count; at += 1u)
     {
@@ -895,7 +896,7 @@ const ZetaRow *rs_gamma(int64_t n, int64_t count, int32_t digits)
     return &entry->row;
 }
 
-void rs_c_value(int64_t n, int64_t count, int32_t digits, const OriorExactInteger *a, int64_t bits,
+void rs_c_value(embed_i64 n, embed_i64 count, embed_i32 digits, const OriorExactInteger *a, embed_i64 bits,
                 OriorExactInteger *result)
 {
     const ZetaRow *const row = rs_gamma(n, count, digits);
@@ -909,21 +910,21 @@ void rs_c_value(int64_t n, int64_t count, int32_t digits, const OriorExactIntege
     }
 }
 
-void rs_c_at(int64_t n, const OriorExactInteger *num, const OriorExactInteger *den, int32_t digits,
+void rs_c_at(embed_i64 n, const OriorExactInteger *num, const OriorExactInteger *den, embed_i32 digits,
              OriorExactInteger *result)
 {
     const int sign = (((n % 2) != 0) && (num->sign < 0)) ? -1 : 1;
     OriorExactInteger size;
     z_abs(num, &size);
-    int64_t count = 64;
+    embed_i64 count = 64;
     OriorExactInteger reads[2];
     for (;;)
     {
         for (int which = 0; which < 2; which += 1)
         {
-            const int64_t terms = count << which;
+            const embed_i64 terms = count << which;
             // The terms and n are small, and the sum fits the width of the places.
-            const int32_t work = digits + ZETA_GUARD + (int32_t)terms + (int32_t)(3 * n);
+            const embed_i32 work = digits + ZETA_GUARD + (embed_i32)terms + (embed_i32)(3 * n);
             const ZetaRow *const row = rs_gamma(n, terms, work);
             OriorExactInteger acc;
             orior_exact_zero(&acc);
@@ -947,13 +948,13 @@ void rs_c_at(int64_t n, const OriorExactInteger *num, const OriorExactInteger *d
     z_mul_small(&reads[1], sign, result);
 }
 
-void rs_c_verdict(int64_t n, const OriorExactInteger *a, int64_t bits, int32_t *places, OriorExactInteger *result)
+void rs_c_verdict(embed_i64 n, const OriorExactInteger *a, embed_i64 bits, embed_i32 *places, OriorExactInteger *result)
 {
-    int64_t count = 64;
+    embed_i64 count = 64;
     for (;;)
     {
         // The count and n are small, and the extra digits fit the width of the places.
-        const int32_t extra = (int32_t)(count + (3 * n));
+        const embed_i32 extra = (embed_i32)(count + (3 * n));
         OriorExactInteger value;
         OriorExactInteger one;
         rs_c_value(n, count, *places + ZETA_GUARD + extra, a, bits, &value);
@@ -977,9 +978,9 @@ void rs_c_verdict(int64_t n, const OriorExactInteger *a, int64_t bits, int32_t *
     }
 }
 
-void rs_remainder_at(int64_t nu, const DecimalPair *p, int64_t cut, int32_t digits, OriorExactInteger *result)
+void rs_remainder_at(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_i32 digits, OriorExactInteger *result)
 {
-    const int32_t work = digits + ZETA_GUARD;
+    const embed_i32 work = digits + ZETA_GUARD;
     OriorExactInteger scale;
     z_ten_to(work, &scale);
     OriorExactInteger unit;
@@ -1002,7 +1003,7 @@ void rs_remainder_at(int64_t nu, const DecimalPair *p, int64_t cut, int32_t digi
     OriorExactInteger x_power;
     z_set(&unit_power, 1);
     z_set(&x_power, 1);
-    for (int64_t n = 0; n <= cut; n += 1)
+    for (embed_i64 n = 0; n <= cut; n += 1)
     {
         OriorExactInteger value;
         rs_c_at(n, &z_num, &unit, digits, &value);
@@ -1018,10 +1019,10 @@ void rs_remainder_at(int64_t nu, const DecimalPair *p, int64_t cut, int32_t digi
     z_mul_small(&total, cell_sign(nu), result);
 }
 
-void rs_cut_at(int64_t nu, const DecimalPair *p, int32_t digits, int64_t cut, OriorExactInteger *main_sum,
+void rs_cut_at(embed_i64 nu, const DecimalPair *p, embed_i32 digits, embed_i64 cut, OriorExactInteger *main_sum,
                OriorExactInteger *remainder)
 {
-    const int32_t work = digits + ZETA_GUARD;
+    const embed_i32 work = digits + ZETA_GUARD;
     DecimalPair t;
     rs_time_at(nu, p, work, &t);
     OriorExactInteger theta;

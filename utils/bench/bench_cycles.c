@@ -1,19 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <math.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
 
-#include "../../src/cu/engine/nbody/orior/orior.h"
 #include "../../includes/codecs/sha256/sha256.h"
+#include "../../src/cu/engine/nbody/orior/orior.h"
 
 #if defined(__x86_64__) || defined(__i386__)
 #include <x86intrin.h>
 #define CYCLES_ARE_REAL 1
 #else
-#include <time.h>
 #define CYCLES_ARE_REAL 0
 #endif
 
@@ -25,33 +23,31 @@ static const size_t NEEDLE_LENGTHS[] = {4u, 8u, 16u, 32u, 64u, 128u, 256u};
 
 #define TIMED_TRIALS 7u
 
-static uint64_t cycles_now(void)
+static embed_u64 cycles_now(void)
 {
 #if CYCLES_ARE_REAL
     __asm__ __volatile__("" ::: "memory");
-    const uint64_t taken = (uint64_t)__rdtsc();
+    const embed_u64 taken = (embed_u64)__rdtsc();
     __asm__ __volatile__("" ::: "memory");
     return taken;
 #else
-    struct timespec taken;
-    (void)clock_gettime(CLOCK_MONOTONIC, &taken);
-    return ((uint64_t)taken.tv_sec * 1000000000ULL) + (uint64_t)taken.tv_nsec;
+    return (embed_u64)platform_clock_ns();
 #endif
 }
 
-static void fill_uniform(uint8_t *corpus, size_t length, uint32_t seed)
+static void fill_uniform(embed_u8 *corpus, size_t length, embed_u32 seed)
 {
-    uint8_t digest[SHA256_BYTES];
-    uint8_t counter[8];
+    embed_u8 digest[SHA256_BYTES];
+    embed_u8 counter[8];
     size_t written = 0u;
-    uint32_t step = 0u;
+    embed_u32 step = 0u;
 
     while (written < length)
     {
         for (size_t at = 0u; at < 4u; at += 1u)
         {
-            counter[at] = (uint8_t)((seed >> (8u * at)) & 0xFFu);
-            counter[at + 4u] = (uint8_t)((step >> (8u * at)) & 0xFFu);
+            counter[at] = (embed_u8)((seed >> (8u * at)) & 0xFFu);
+            counter[at + 4u] = (embed_u8)((step >> (8u * at)) & 0xFFu);
         }
         sha256(counter, sizeof counter, digest);
 
@@ -66,11 +62,11 @@ static void fill_uniform(uint8_t *corpus, size_t length, uint32_t seed)
     }
 }
 
-static void fill_skewed(uint8_t *corpus, size_t length)
+static void fill_skewed(embed_u8 *corpus, size_t length)
 {
-    uint8_t table[256];
+    embed_u8 table[256];
     size_t filled = 0u;
-    uint8_t symbol = 0u;
+    embed_u8 symbol = 0u;
 
     while ((filled < sizeof table) && (symbol < 27u))
     {
@@ -84,13 +80,13 @@ static void fill_skewed(uint8_t *corpus, size_t length)
             width = sizeof table - filled;
         }
         // Explicit cast takes the symbol, a letter, as the byte that the fill writes
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = table + filled, .bytes = width, .val = (uint8_t)('a' + symbol));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = table + filled, .bytes = width, .val = (embed_u8)('a' + symbol));
         filled += width;
         symbol += 1u;
     }
     while (filled < sizeof table)
     {
-        table[filled] = (uint8_t)' ';
+        table[filled] = (embed_u8)' ';
         filled += 1u;
     }
     for (size_t at = 0u; at < length; at += 1u)
@@ -99,15 +95,15 @@ static void fill_skewed(uint8_t *corpus, size_t length)
     }
 }
 
-static void fill_periodic(uint8_t *corpus, size_t length)
+static void fill_periodic(embed_u8 *corpus, size_t length)
 {
     for (size_t at = 0u; at < length; at += 1u)
     {
-        corpus[at] = (uint8_t)(at % 16u);
+        corpus[at] = (embed_u8)(at % 16u);
     }
 }
 
-static double collision_entropy(const uint8_t *corpus, size_t length, size_t *distinct)
+static double collision_entropy(const embed_u8 *corpus, size_t length, size_t *distinct)
 {
     size_t counts[256] = {0};
     double squared = 0.0;
@@ -127,7 +123,7 @@ static double collision_entropy(const uint8_t *corpus, size_t length, size_t *di
         }
     }
     *distinct = used;
-    return -log2(squared);
+    return -arith_log2(squared);
 }
 
 typedef struct
@@ -139,21 +135,21 @@ typedef struct
 typedef struct
 {
     const char *name;
-    void (*fill)(uint8_t *corpus, size_t length);
+    void (*fill)(embed_u8 *corpus, size_t length);
 } Corpus;
 
-static void corpus_uniform(uint8_t *corpus, size_t length)
+static void corpus_uniform(embed_u8 *corpus, size_t length)
 {
     fill_uniform(corpus, length, 0xD7723247u);
 }
 
-static void corpus_skewed(uint8_t *corpus, size_t length)
+static void corpus_skewed(embed_u8 *corpus, size_t length)
 {
     fill_uniform(corpus, length, 0xD7723247u);
     fill_skewed(corpus, length);
 }
 
-static void corpus_periodic(uint8_t *corpus, size_t length)
+static void corpus_periodic(embed_u8 *corpus, size_t length)
 {
     fill_periodic(corpus, length);
 }
@@ -162,7 +158,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    static uint8_t corpus[CORPUS_BYTES];
+    static embed_u8 corpus[CORPUS_BYTES];
     static const Arm ARMS[] = {
         {"naive", orior_naive},
         {"orior_inorder", orior_inorder},
@@ -179,8 +175,20 @@ int program_main(int argc, char **argv)
     double timed[sizeof ARMS / sizeof ARMS[0]];
     int disagreed = 0;
 
-    printf("bench,corpus,needle_len,corpus_bytes,arm,cycles_per_search,cycles_per_byte,found,agree\n");
-    printf("bench,corpus,needle_len,h2,distinct,chosen,fastest,chosen_cycles,fastest_cycles,cost\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "bench,corpus,needle_len,corpus_bytes,arm,cycles_per_search,cycles_per_byte,found,agree");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "bench,corpus,needle_len,h2,distinct,chosen,fastest,chosen_cycles,fastest_cycles,cost");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     for (size_t which = 0u; which < corpus_count; which += 1u)
     {
@@ -203,12 +211,12 @@ int program_main(int argc, char **argv)
 
             for (size_t at = 0u; at < arm_count; at += 1u)
             {
-                uint64_t best = UINT64_MAX;
+                embed_u64 best = 0xFFFFFFFFFFFFFFFFULL;
                 size_t total_found = 0u;
 
                 for (size_t trial = 0u; trial < TIMED_TRIALS; trial += 1u)
                 {
-                    const uint64_t opened = cycles_now();
+                    const embed_u64 opened = cycles_now();
                     size_t seen = 0u;
 
                     for (size_t pick = 0u; pick < NEEDLES_PER_ROW; pick += 1u)
@@ -216,7 +224,7 @@ int program_main(int argc, char **argv)
                         seen += ARMS[at].run(corpus, CORPUS_BYTES, corpus + starts[pick], needle_len);
                     }
 
-                    const uint64_t closed = cycles_now();
+                    const embed_u64 closed = cycles_now();
                     if ((closed - opened) < best)
                     {
                         best = closed - opened;
@@ -231,9 +239,27 @@ int program_main(int argc, char **argv)
                 }
 
                 timed[at] = (double)best / (double)NEEDLES_PER_ROW;
-                printf("ancorae_cycles,%s,%zu,%u,%s,%.1f,%.4f,%zu,%s\n", CORPORA[which].name, needle_len,
-                       (unsigned)CORPUS_BYTES, ARMS[at].name, timed[at], timed[at] / (double)CORPUS_BYTES, total_found,
-                       matched ? "agree" : "DIFFER");
+                {
+                    VerbaLinea *const output_line = platform_line_out();
+                    mmgr_line_put(output_line, "ancorae_cycles,");
+                    mmgr_line_put(output_line, CORPORA[which].name);
+                    mmgr_line_put(output_line, ",");
+                    mmgr_line_decimal(output_line, needle_len, 1u);
+                    mmgr_line_put(output_line, ",");
+                    mmgr_line_decimal(output_line, (unsigned)CORPUS_BYTES, 1u);
+                    mmgr_line_put(output_line, ",");
+                    mmgr_line_put(output_line, ARMS[at].name);
+                    mmgr_line_put(output_line, ",");
+                    mmgr_line_fixed(output_line, (double)(timed[at]), 1u, 0u, EMBED_FALSE);
+                    mmgr_line_put(output_line, ",");
+                    mmgr_line_fixed(output_line, (double)(timed[at] / (double)CORPUS_BYTES), 4u, 0u, EMBED_FALSE);
+                    mmgr_line_put(output_line, ",");
+                    mmgr_line_decimal(output_line, total_found, 1u);
+                    mmgr_line_put(output_line, ",");
+                    mmgr_line_put(output_line, matched ? "agree" : "DIFFER");
+                    mmgr_line_ch(output_line, '\n');
+                    platform_line_out_ended();
+                }
             }
 
             OriorFieldCensus census;
@@ -261,9 +287,29 @@ int program_main(int argc, char **argv)
                 }
             }
 
-            printf("ancorae_dispatch,%s,%zu,%.4f,%zu,%s,%s,%.1f,%.1f,%.3f\n", CORPORA[which].name,
-                   needle_len, entropy, distinct, orior_engine_name(chosen), ARMS[fastest].name,
-                   timed[picked], timed[fastest], timed[picked] / timed[fastest]);
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "ancorae_dispatch,");
+                mmgr_line_put(output_line, CORPORA[which].name);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, needle_len, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_fixed(output_line, (double)(entropy), 4u, 0u, EMBED_FALSE);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, distinct, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_put(output_line, orior_engine_name(chosen));
+                mmgr_line_put(output_line, ",");
+                mmgr_line_put(output_line, ARMS[fastest].name);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_fixed(output_line, (double)(timed[picked]), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_fixed(output_line, (double)(timed[fastest]), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_fixed(output_line, (double)(timed[picked] / timed[fastest]), 3u, 0u, EMBED_FALSE);
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
         }
     }
 

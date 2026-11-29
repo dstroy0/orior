@@ -53,6 +53,7 @@ extern "C"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "clz/clz.h"
+#include "embed_types.h"
 #include "interface_sass_probe.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sass_assemble.h"
@@ -271,7 +272,7 @@ static size_t stick_place_of(const char *text, char character, size_t from, size
 {
     // a byte of the text read as the unsigned byte the search takes
     const char *const found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[from],
-                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (uint8_t)character);
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)character);
     // a found byte lies at or past its search's start
     return (found != NULL) ? (size_t)(found - text) : none;
 }
@@ -297,7 +298,7 @@ static int stick_joins(char character)
 {
     // a byte of a text read as the unsigned byte the search takes
     return (character != '\0') && (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_name_bytes,
-                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (uint8_t)character) != NULL);
+                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)character) != NULL);
 }
 
 // 1 where `character` opens a name: a character or `_`
@@ -611,7 +612,7 @@ static void stick_parameter_names_read(const Ruleset *rules)
     {
         // a line ends at its line's end, which lies past its start, or at the text's end
         const char *const ends =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[at], .cap = size - at, .byte = (uint8_t)'\n');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[at], .cap = size - at, .byte = (embed_u8)'\n');
         const size_t end = (ends != NULL) ? (size_t)(ends - bytes) : size;
         // the words of the line, each at its first byte and its length
         const char *word[STICK_PLACEHOLDERS_MAX + 3u];
@@ -1082,7 +1083,7 @@ static void stick_patterns_made(const Ruleset *rules, const Ruleset *sass, int f
                 const unsigned int cast_bits = stick_own_cast(*piece);
                 unsigned int *const width = &placeholder_bits[order[casts[cast]]];
                 const char *const open = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = stick_piece_text(*piece),
-                                                    .cap = piece->length, .byte = (uint8_t)'(');
+                                                    .cap = piece->length, .byte = (embed_u8)'(');
                 // the cast's parenthesis lies within the piece
                 piece->length = (unsigned int)(open - stick_piece_text(*piece));
                 *width = (*width == STICK_PAIR_BITS) ? STICK_PAIR_BITS : cast_bits;
@@ -4816,7 +4817,7 @@ static int stick_listed_instruction(const char *line, size_t length, size_t *fir
                                     .other = s_white);
     const size_t from = close + 2u + white;
     const char *const semicolon =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &line[from], .cap = length - from, .byte = (uint8_t)';');
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &line[from], .cap = length - from, .byte = (embed_u8)';');
     if ((white == 0u) || (semicolon == NULL))
     {
         return 0;
@@ -5115,7 +5116,7 @@ static int stick_parameters_read(const StickSource *source, StickKernel *kernel)
     while (at <= length)
     {
         const char *const comma =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .byte = (uint8_t)',');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[at], .cap = length - at, .byte = (embed_u8)',');
         // a found comma lies within the parameters
         const size_t end = (comma != NULL) ? (size_t)(comma - text) : length;
         StickExpr one;
@@ -5624,7 +5625,7 @@ static void stick_folds_write(const Ruleset *sass)
 {
     const size_t length = stick_length(sass->path);
     const char *const slash =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = sass->path, .cap = length, .byte = (uint8_t)'/');
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = sass->path, .cap = length, .byte = (embed_u8)'/');
     // the path's last slash lies within it
     const size_t folder_length = (slash != NULL) ? (size_t)(slash - sass->path) : 0u;
     StickExpr folder;
@@ -5632,7 +5633,7 @@ static void stick_folds_write(const Ruleset *sass)
     StickExpr stem;
     const char *const file = &sass->path[(slash != NULL) ? (folder_length + 1u) : 0u];
     const char *const dot =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = stick_length(file), .byte = (uint8_t)'.');
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = stick_length(file), .byte = (embed_u8)'.');
     // the stem's dot lies within the file's name
     STICK_SET_N(stem, file, (dot != NULL) ? (size_t)(dot - file) : stick_length(file));
     sass_class_read(folder.text, stem.text);
@@ -5972,7 +5973,7 @@ int program_main(int argc, char **argv)
         return 1;
     }
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = sass->path,
-                                         .cap = stick_length(sass->path), .byte = (uint8_t)'/');
+                                         .cap = stick_length(sass->path), .byte = (embed_u8)'/');
     // the path's last slash lies within it
     stick_set_n(s_machines, sizeof(s_machines), sass->path, (slash != NULL) ? (size_t)(slash - sass->path) : 0u);
     StickExpr machine_path;

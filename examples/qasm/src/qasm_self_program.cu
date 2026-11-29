@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_self_program.cu: the self program built
-#include "qasm_self_internal.h"
 #include "../../../includes/platform/platform.h"
+#include "embed_types.h"
+#include "qasm_self_internal.h"
 
 // Part p of e x, for an entry e and an amplitude x, is the sum over x's parts q of e's part qasm_self_entry_part[p][q]
 // times x's part q, doubled where qasm_self_doubled[p][q] and negated where qasm_self_negated[p][q]. With r = sqrt2,
@@ -237,7 +238,7 @@ unsigned int qasm_self_bits(const OriorExactInteger *value)
 {
     for (unsigned int limb = ORIOR_EXACT_LIMBS; limb > 0u; limb -= 1u)
     {
-        const uint32_t word = value->limb[limb - 1u];
+        const embed_u32 word = value->limb[limb - 1u];
         if (word != 0u)
         {
             unsigned int bits = 32u;

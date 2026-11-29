@@ -1,17 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../src/cu/engine/engine_note.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
-#include "../../../src/cu/engine/nbody/orior/orior.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/nbody/orior/orior.h"
 
 typedef struct
 {
     unsigned int level;
-    uint64_t occurrences;
-    uint64_t magnitude;
+    embed_u64 occurrences;
+    embed_u64 magnitude;
 } SteerLevel;
 
 static int steer_order(const void *left, const void *right)
@@ -33,16 +34,29 @@ int program_main(int argc, char **argv)
 {
     if (argc < 3)
     {
-        (void)fprintf(stderr, "  usage: steer_cells VOLUME_TXT SHARE\n"
-                              "         VOLUME_TXT  rows of \"z y x level\", the whole field\n"
-                              "         SHARE       parts per thousand of the field to admit as cells\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "  usage: steer_cells VOLUME_TXT SHARE\n         VOLUME_TXT  rows of \"z y x level\", the "
+                          "whole field\n         SHARE       parts per thousand of the field to admit as cells");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
-    FILE *handle = fopen(argv[1], "r");
+    PlatformFile *handle = platform_file_open(argv[1], "r");
     if (handle == NULL)
     {
-        (void)fprintf(stderr, "  could not read %s\n", argv[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not read ");
+            mmgr_line_put(&engine_note.line, argv[1]);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
 
@@ -61,7 +75,10 @@ int program_main(int argc, char **argv)
     unsigned int y = 0u;
     unsigned int x = 0u;
     unsigned int value = 0u;
-    while (fscanf(handle, "%u %u %u %u", &z, &y, &x, &value) == 4)
+    PlatformFields scanned;
+    while ((platform_fields_file(&scanned, handle) && platform_field_u32(&scanned, &z) &&
+            platform_field_u32(&scanned, &y) && platform_field_u32(&scanned, &x) &&
+            platform_field_u32(&scanned, &value)))
     {
         if (count == capacity)
         {
@@ -85,16 +102,16 @@ int program_main(int argc, char **argv)
         levels[count] = value;
         count++;
     }
-    fclose(handle);
+    platform_file_close(handle);
 
-    uint8_t *field = platform_cell_taken(count, platform_place_g_program_owner, 0);
+    embed_u8 *field = platform_cell_taken(count, platform_place_g_program_owner, 0);
     if (field == NULL)
     {
         return 1;
     }
     for (size_t at = 0u; at < count; at++)
     {
-        field[at] = (uint8_t)(levels[at] & 0xFFu);
+        field[at] = (embed_u8)(levels[at] & 0xFFu);
     }
 
     OriorFieldCensus census;
@@ -105,12 +122,25 @@ int program_main(int argc, char **argv)
     {
         ranked[level].level = level;
         ranked[level].occurrences = census.occurrences[level];
-        ranked[level].magnitude = orior_steer_magnitude(&census, (uint8_t)level);
+        ranked[level].magnitude = orior_steer_magnitude(&census, (embed_u8)level);
     }
-    qsort(ranked, ORIOR_STEER_SYMBOLS, sizeof(*ranked), steer_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(ORIOR_STEER_SYMBOLS) * (sizeof(*ranked)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = sizeof(*ranked), .scratch = sort_scratch,
+                         .count = ORIOR_STEER_SYMBOLS, .order = steer_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
 
-    const unsigned long share = strtoul(argv[2], NULL, 10);
-    const uint64_t budget = (census.total * (uint64_t)share) / 1000u;
+    const unsigned long share =
+        (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[2], .end = NULL, .base = 10);
+    const embed_u64 budget = (census.total * (embed_u64)share) / 1000u;
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -133,7 +163,7 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    uint64_t spent = 0u;
+    embed_u64 spent = 0u;
     unsigned char admitted[ORIOR_STEER_SYMBOLS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = admitted, .bytes = sizeof(admitted), .val = 0);
     unsigned int taken = 0u;
@@ -156,7 +186,7 @@ int program_main(int argc, char **argv)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(taken), 1u);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(taken), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 5u);
             }
@@ -164,7 +194,7 @@ int program_main(int argc, char **argv)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(ranked[at].level), 1u);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(ranked[at].level), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 6u);
             }
@@ -172,7 +202,7 @@ int program_main(int argc, char **argv)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)((unsigned long long)ranked[at].occurrences), 1u);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)((unsigned long long)ranked[at].occurrences), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 12u);
             }
@@ -198,17 +228,25 @@ int program_main(int argc, char **argv)
         platform_line_out_ended();
     }
 
-    FILE *out = fopen("steered.txt", "w");
+    PlatformFile *out = platform_file_open("steered.txt", "w");
     if (out != NULL)
     {
         for (size_t at = 0u; at < count; at++)
         {
             if (admitted[field[at]])
             {
-                (void)fprintf(out, "%u %u %u %u\n", zs[at], ys[at], xs[at], levels[at]);
+                unsigned long long formed_mark_1;
+                (void)(formed_mark_1 = platform_file_mark(out), mmgr_line_decimal(platform_file_line(out), zs[at], 1u),
+                       mmgr_line_put(platform_file_line(out), " "),
+                       mmgr_line_decimal(platform_file_line(out), ys[at], 1u),
+                       mmgr_line_put(platform_file_line(out), " "),
+                       mmgr_line_decimal(platform_file_line(out), xs[at], 1u),
+                       mmgr_line_put(platform_file_line(out), " "),
+                       mmgr_line_decimal(platform_file_line(out), levels[at], 1u),
+                       mmgr_line_put(platform_file_line(out), "\n"), platform_file_written_since(out, formed_mark_1));
             }
         }
-        fclose(out);
+        platform_file_close(out);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  wrote steered.txt");

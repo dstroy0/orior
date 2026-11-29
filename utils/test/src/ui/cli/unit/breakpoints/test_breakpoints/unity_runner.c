@@ -68,8 +68,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/breakpoints/test_breakpoints/test_breakpoints.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_breakpoint_turns_on_and_off_at_its_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_json_puts_a_files_breakpoints_together_and_reads_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_past_its_bound_is_refused_and_the_table_stays");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/breakpoints/test_breakpoints/test_breakpoints.c");
   run_test(test_a_breakpoint_turns_on_and_off_at_its_line, "test_a_breakpoint_turns_on_and_off_at_its_line", 34);
   run_test(test_the_json_puts_a_files_breakpoints_together_and_reads_back, "test_the_json_puts_a_files_breakpoints_together_and_reads_back", 46);

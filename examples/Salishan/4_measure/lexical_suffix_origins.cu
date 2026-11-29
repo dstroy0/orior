@@ -44,19 +44,18 @@
 //   4. the device's sums of each run equal the host's;
 //   5. the records are written out.
 
+#include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "record_stages.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 // the pool of the host: the counts of every relation, run and language take a whole number each
 extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
@@ -151,7 +150,7 @@ static unsigned long long suffix_words(char *text, char part, SuffixInput *input
     for (;;)
     {
         char *const end = (char *)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = start,
-                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (uint8_t)part);
+                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = (embed_u8)part);
         if (end != NULL)
         {
             *end = '\0';
@@ -197,7 +196,9 @@ static int suffix_read(const char *path, SuffixSettings *settings, SuffixInput *
     {
         stage_split(input->lines.line[at], &fields);
         ok = stage_fields_are(&fields, 2u) && stage_same(fields.field[0], heads[at]);
-        *values[at] = ok ? strtoull(fields.field[1], NULL, 10) : 0ull;
+        *values[at] = ok ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[1],
+                                                          .end = NULL, .base = 10)
+                         : 0ull;
     }
     unsigned long long at = 4ull;
     while (ok && (at < input->lines.count))
@@ -213,8 +214,10 @@ static int suffix_read(const char *path, SuffixSettings *settings, SuffixInput *
         language->name = fields.field[1];
         language->first_suffix = input->suffixes;
         language->first_noun = input->nouns;
-        const unsigned long long suffixes = strtoull(fields.field[2], NULL, 10);
-        const unsigned long long nouns = strtoull(fields.field[3], NULL, 10);
+        const unsigned long long suffixes = (unsigned long long)EMBED_CALL(
+            cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[2], .end = NULL, .base = 10);
+        const unsigned long long nouns = (unsigned long long)EMBED_CALL(
+            cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[3], .end = NULL, .base = 10);
         at += 1ull;
         for (unsigned long long one = 0ull; ok && (one < suffixes + nouns); one += 1ull, at += 1ull)
         {
@@ -376,7 +379,13 @@ int program_main(int count, char **arguments)
     sim_open(&job, job_capacity);
     if (count != 3)
     {
-        fprintf(stderr, "  usage: lexical_suffix_origins <input> <output>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  usage: lexical_suffix_origins <input> <output>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     SuffixSettings settings;
@@ -384,7 +393,15 @@ int program_main(int count, char **arguments)
     SuffixInput input;
     if (!suffix_read(arguments[1], &settings, &input))
     {
-        fprintf(stderr, "  lexical_suffix_origins: %s is not an input this program reads\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  lexical_suffix_origins: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " is not an input this program reads");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -442,8 +459,17 @@ int program_main(int count, char **arguments)
     }
     if (language_count == 0ull)
     {
-        fprintf(stderr, "  lexical_suffix_origins: no language contains %llu suffixes and %llu nouns\n",
-                settings.least_suffixes, settings.least_nouns);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  lexical_suffix_origins: no language contains ");
+            mmgr_line_decimal(&engine_note.line, settings.least_suffixes, 1u);
+            mmgr_line_put(&engine_note.line, " suffixes and ");
+            mmgr_line_decimal(&engine_note.line, settings.least_nouns, 1u);
+            mmgr_line_put(&engine_note.line, " nouns");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -758,46 +784,92 @@ int program_main(int count, char **arguments)
     }
     if (ok && !found_fits)
     {
-        fprintf(stderr, "  lexical_suffix_origins: a tail pair's text passes %u bytes\n", STAGE_TEXT_BYTES);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  lexical_suffix_origins: a tail pair's text passes ");
+            mmgr_line_decimal(&engine_note.line, STAGE_TEXT_BYTES, 1u);
+            mmgr_line_put(&engine_note.line, " bytes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         ok = 0;
     }
 
     const char *names[2] = {"Kinkade (noun one or two segments longer)", "tail (noun longer, ends in it)"};
-    FILE *out = ok ? fopen(arguments[2], "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
     if (out != NULL)
     {
-        fprintf(out, "permutations %llu seed %llu least_suffixes %llu least_nouns %llu\n", settings.permutations,
-                settings.seed, settings.least_suffixes, settings.least_nouns);
+        {
+            mmgr_line_put(platform_file_line(out), "permutations ");
+            mmgr_line_decimal(platform_file_line(out), settings.permutations, 1u);
+            mmgr_line_put(platform_file_line(out), " seed ");
+            mmgr_line_decimal(platform_file_line(out), settings.seed, 1u);
+            mmgr_line_put(platform_file_line(out), " least_suffixes ");
+            mmgr_line_decimal(platform_file_line(out), settings.least_suffixes, 1u);
+            mmgr_line_put(platform_file_line(out), " least_nouns ");
+            mmgr_line_decimal(platform_file_line(out), settings.least_nouns, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         for (unsigned long long at = 0ull; at < language_count; at += 1ull)
         {
             const SuffixLanguage &language = languages[at];
-            fprintf(
-                out,
-                "language %s suffixes %llu nouns %llu pairs %s identical %s kinkade %s kinkade_sum %s kinkade_above %s "
-                "tail %s tail_sum %s tail_above %s p %s/%s\n",
-                language.read->name, language.read->suffixes, language.read->nouns,
-                stage_text_of(language.observed[SUFFIX_PAIRS]).bytes,
-                stage_text_of(language.observed[SUFFIX_IDENTICAL]).bytes,
-                stage_text_of(language.observed[SUFFIX_KINKADE]).bytes,
-                stage_text_of(language.sum[SUFFIX_KINKADE]).bytes, stage_text_of(language.above[SUFFIX_KINKADE]).bytes,
-                stage_text_of(language.observed[SUFFIX_TAIL]).bytes, stage_text_of(language.sum[SUFFIX_TAIL]).bytes,
-                stage_text_of(language.above[SUFFIX_TAIL]).bytes, stage_text_of(stage_row(&values, at)[0]).bytes,
-                stage_text_of(stage_row(&values, at)[1]).bytes);
+            {
+                mmgr_line_put(platform_file_line(out), "language ");
+                mmgr_line_put(platform_file_line(out), language.read->name);
+                mmgr_line_put(platform_file_line(out), " suffixes ");
+                mmgr_line_decimal(platform_file_line(out), language.read->suffixes, 1u);
+                mmgr_line_put(platform_file_line(out), " nouns ");
+                mmgr_line_decimal(platform_file_line(out), language.read->nouns, 1u);
+                mmgr_line_put(platform_file_line(out), " pairs ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.observed[SUFFIX_PAIRS]).bytes);
+                mmgr_line_put(platform_file_line(out), " identical ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.observed[SUFFIX_IDENTICAL]).bytes);
+                mmgr_line_put(platform_file_line(out), " kinkade ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.observed[SUFFIX_KINKADE]).bytes);
+                mmgr_line_put(platform_file_line(out), " kinkade_sum ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.sum[SUFFIX_KINKADE]).bytes);
+                mmgr_line_put(platform_file_line(out), " kinkade_above ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.above[SUFFIX_KINKADE]).bytes);
+                mmgr_line_put(platform_file_line(out), " tail ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.observed[SUFFIX_TAIL]).bytes);
+                mmgr_line_put(platform_file_line(out), " tail_sum ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.sum[SUFFIX_TAIL]).bytes);
+                mmgr_line_put(platform_file_line(out), " tail_above ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(language.above[SUFFIX_TAIL]).bytes);
+                mmgr_line_put(platform_file_line(out), " p ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(stage_row(&values, at)[0]).bytes);
+                mmgr_line_put(platform_file_line(out), "/");
+                mmgr_line_put(platform_file_line(out), stage_text_of(stage_row(&values, at)[1]).bytes);
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
         for (unsigned int which = 0u; which < 2u; which += 1u)
         {
-            fprintf(out, "pooled %s pairs %s observed %s sum %s largest %s above %s p %s/%s\n",
-                    (which == 0u) ? "kinkade" : "tail", stage_text_of(pooled_row[2u * runs]).bytes,
-                    stage_text_of(pooled_row[which * runs]).bytes, stage_text_of(pooled_sum[which]).bytes,
-                    stage_text_of(left[which][0]).bytes, stage_text_of(pooled_above[which]).bytes,
-                    stage_text_of(stage_row(&values, language_count + which)[0]).bytes,
-                    stage_text_of(stage_row(&values, language_count + which)[1]).bytes);
+            mmgr_line_put(platform_file_line(out), "pooled ");
+            mmgr_line_put(platform_file_line(out), (which == 0u) ? "kinkade" : "tail");
+            mmgr_line_put(platform_file_line(out), " pairs ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(pooled_row[2u * runs]).bytes);
+            mmgr_line_put(platform_file_line(out), " observed ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(pooled_row[which * runs]).bytes);
+            mmgr_line_put(platform_file_line(out), " sum ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(pooled_sum[which]).bytes);
+            mmgr_line_put(platform_file_line(out), " largest ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(left[which][0]).bytes);
+            mmgr_line_put(platform_file_line(out), " above ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(pooled_above[which]).bytes);
+            mmgr_line_put(platform_file_line(out), " p ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(stage_row(&values, language_count + which)[0]).bytes);
+            mmgr_line_put(platform_file_line(out), "/");
+            mmgr_line_put(platform_file_line(out), stage_text_of(stage_row(&values, language_count + which)[1]).bytes);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         for (unsigned long long at = 0ull; at < found_count; at += 1ull)
         {
-            fprintf(out, "%s\n", found[at].bytes);
+            mmgr_line_put(platform_file_line(out), found[at].bytes);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
-        fclose(out);
+        platform_file_close(out);
     }
     sim_check(&job, out != NULL, "the records are written out");
 

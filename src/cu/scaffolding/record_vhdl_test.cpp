@@ -22,15 +22,15 @@
 // the work folder. Then the platform's workers run GHDL and Yosys on every job at once, one worker for each processor.
 // Last, the test reads what each job gave, in the order of the programs, and makes its checks.
 #include "../../../includes/file_defs/krep/krep.h"
-#include "../../../utils/test/src/cu/engine/analysis/cycle/record_image.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../utils/test/src/cu/engine/analysis/cycle/record_image.h"
 #include "../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "vhdl_target.h"
 #include "yosys_script.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // The lanes of a program that GHDL runs: the first lanes of the host test's, which the host oracle runs as well
 #define VHDL_TEST_LANES 256u

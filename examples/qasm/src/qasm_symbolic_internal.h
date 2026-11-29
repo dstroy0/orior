@@ -6,15 +6,12 @@
 
 #include "qasm.h"
 
-#include <limits.h>
-#include <stdlib.h>
-
 #define QASM_CHECK(condition_, evacaddr_, error_, type_)                                                               \
     engine_error_check((condition_), (type_), ENGINE_MODULE_QASM, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
                        (error_))
 
 // Every exponent a polynomial contains stays within this bound. A sum of two, or a shift by one, fits an int.
-#define QASM_EXPONENT_MAX (INT_MAX / 4)
+#define QASM_EXPONENT_MAX (0x7FFFFFFF / 4)
 
 #define QASM_POLYNOMIAL_EMPTY {0, 0u, NULL}
 

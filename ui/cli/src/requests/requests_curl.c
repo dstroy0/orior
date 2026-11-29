@@ -7,6 +7,7 @@
 #include "../text/base64.h"
 #include "../text/json_tree.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "requests_internal.h"
 
 // the max headers and pieces of data that the code reads from a curl line
@@ -126,8 +127,8 @@ EMBED_INLINE void curl_encode(const RequestsCurlCtx *args)
     {
         const unsigned char byte = (unsigned char)args->text[at];
         // Explicit cast reads the byte as its code point
-        const int plain = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (uint8_t)byte}) ||
-                          (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)byte})) || (byte == '-') ||
+        const int plain = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)byte}) ||
+                          (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)byte})) || (byte == '-') ||
                           (byte == '_') || (byte == '.') || (byte == '~');
         if (plain)
         {

@@ -4,8 +4,8 @@
 // edges between its floors and a lower that replays their inverses in reverse rebuilds the lanes
 // exactly, the edges actually change the crystal, and a table that is not a permutation errors.
 
-#include "../../../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/analysis/tower/tower.h"
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
@@ -179,10 +179,10 @@ static long tower_test_trip(const TowerRig *rig, const TowerEdge *edges, unsigne
     return 0L;
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     TowerRig rig;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &rig, .bytes = sizeof(rig), .val = 0);
     rig.extent[0] = 1ull;

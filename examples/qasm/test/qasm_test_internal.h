@@ -8,10 +8,6 @@
 
 #include "../../../includes/exact_types/integers/exact_integer.h"
 
-#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 // qasm_test <fixture directory>: errors by line and column, known answers on the device and the host, the
 // bound's formula, the probabilities within the proved slack of their true values, and the device against the
 // host word for word.
@@ -22,7 +18,7 @@ extern unsigned int g_passed;
 
 extern unsigned int g_failed;
 
-void check(int passed, const char *format, ...);
+void check(int passed, const char *what);
 
 static const char HEADER[] = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\n";
 
@@ -32,7 +28,7 @@ typedef struct
     size_t length;
 } Text;
 
-void text_add(Text *text, const char *format, ...);
+void text_add(Text *text, const char *piece);
 
 int read_text(const char *name, const char *text, QasmCircuit *circuit, char *reason, size_t capacity);
 

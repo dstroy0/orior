@@ -5,6 +5,7 @@
 // stack frame
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "recording_internal.h"
 
 // a path of the tree as the replay compares it: whole, with one type of slash, and without case on Windows, into `key`
@@ -351,7 +352,7 @@ int cli_replay_integer(const CliRecordingJsonCtx *args)
     while (whole && (at < length))
     {
         // Explicit cast reads the byte as its code point
-        whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]});
+        whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]});
         *value = (*value * 10ULL) + (unsigned long long)(text[at] - '0');
         at += 1ULL;
     }

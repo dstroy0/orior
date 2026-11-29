@@ -35,8 +35,6 @@
 #include "../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #if defined(_WIN32)
 #include <direct.h>
@@ -302,24 +300,38 @@ static void check_test_put(CheckTestWords *words, unsigned int word)
 
 static int check_test_join(char *path, size_t capacity, const char *one, const char *two)
 {
-    const int written = snprintf(path, capacity, "%s/%s", one, two);
+    VerbaLinea formed_line_1 = mmgr_line_over(path, capacity);
+    mmgr_line_put(&formed_line_1, one);
+    mmgr_line_put(&formed_line_1, "/");
+    mmgr_line_put(&formed_line_1, two);
+    (void)mmgr_line_finish(&formed_line_1);
+    const int written = (int)formed_line_1.at;
     // a non-negative length is compared whole against the capacity
     return (written > 0) && ((size_t)written < capacity);
 }
 
 static int check_test_sample_path(char *path, size_t capacity, const char *set, const char *sample, const char *suffix)
 {
-    const int written = snprintf(path, capacity, "%s/%s/%s%s", set, sample, sample, suffix);
+    VerbaLinea formed_line_2 = mmgr_line_over(path, capacity);
+    mmgr_line_put(&formed_line_2, set);
+    mmgr_line_put(&formed_line_2, "/");
+    mmgr_line_put(&formed_line_2, sample);
+    mmgr_line_put(&formed_line_2, "/");
+    mmgr_line_put(&formed_line_2, sample);
+    mmgr_line_put(&formed_line_2, suffix);
+    (void)mmgr_line_finish(&formed_line_2);
+    const int written = (int)formed_line_2.at;
     return (written > 0) && ((size_t)written < capacity);
 }
 
 // a file of `bytes` bytes, less `short_by` from its end
 static int check_test_file(const char *path, const void *bytes, size_t length, size_t short_by)
 {
-    FILE *const file = fopen(path, "wb");
+    PlatformFile *const file = platform_file_open(path, "wb");
     const size_t remaining = (short_by < length) ? (length - short_by) : 0u;
-    const int written = (file != NULL) && ((remaining == 0u) || (fwrite(bytes, 1u, remaining, file) == remaining));
-    const int closed = (file != NULL) && (fclose(file) == 0);
+    const int written =
+        (file != NULL) && ((remaining == 0u) || (platform_file_write_items(bytes, 1u, remaining, file) == remaining));
+    const int closed = (file != NULL) && (platform_file_close(file) == 0);
     return written && closed;
 }
 
@@ -458,7 +470,12 @@ static int check_test_points_case(const char *root, PointsCase which)
 {
     char set[CHECK_TEST_PATH];
     char name[256];
-    snprintf(name, sizeof(name), "points_%s", POINTS_CASE_NAMES[which]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&buffer_line, "points_");
+        mmgr_line_put(&buffer_line, POINTS_CASE_NAMES[which]);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if ((check_test_join(set, sizeof(set), root, name) == 0) || (check_test_directory(set, NULL) == 0))
     {
         return 0;
@@ -553,9 +570,18 @@ static int check_test_points_case(const char *root, PointsCase which)
     char path[CHECK_TEST_PATH];
     char text[256];
     const unsigned long long named = (which == POINTS_CASE_SET_NOT_REBUILT) ? (running + 1ull) : running;
-    const int length = (which == POINTS_CASE_SET_UNREAD)
-                           ? snprintf(text, sizeof(text), "readings %llu\nbits %u\nsamples 2\na\n", named, bits)
-                           : snprintf(text, sizeof(text), "readings %llu\nbits %u\nsamples 2\na\nb\n", named, bits);
+    VerbaLinea formed_line_3;
+    VerbaLinea formed_line_4;
+    const int length =
+        (which == POINTS_CASE_SET_UNREAD)
+            ? (formed_line_3 = mmgr_line_over(text, sizeof(text)), mmgr_line_put(&formed_line_3, "readings "),
+               mmgr_line_decimal(&formed_line_3, named, 1u), mmgr_line_put(&formed_line_3, "\nbits "),
+               mmgr_line_decimal(&formed_line_3, bits, 1u), mmgr_line_put(&formed_line_3, "\nsamples 2\na\n"),
+               (void)mmgr_line_finish(&formed_line_3), (int)formed_line_3.at)
+            : (formed_line_4 = mmgr_line_over(text, sizeof(text)), mmgr_line_put(&formed_line_4, "readings "),
+               mmgr_line_decimal(&formed_line_4, named, 1u), mmgr_line_put(&formed_line_4, "\nbits "),
+               mmgr_line_decimal(&formed_line_4, bits, 1u), mmgr_line_put(&formed_line_4, "\nsamples 2\na\nb\n"),
+               (void)mmgr_line_finish(&formed_line_4), (int)formed_line_4.at);
     return ok && (length > 0) && check_test_join(path, sizeof(path), set, "scan.set") &&
            check_test_file(path, text, (size_t)length, 0u);
 }
@@ -762,7 +788,12 @@ static int check_test_output_case(const char *root, OutputCase which)
 {
     char set[CHECK_TEST_PATH];
     char name[256];
-    snprintf(name, sizeof(name), "output_%s", OUTPUT_CASE_NAMES[which]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&buffer_line, "output_");
+        mmgr_line_put(&buffer_line, OUTPUT_CASE_NAMES[which]);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if ((check_test_join(set, sizeof(set), root, name) == 0) || (check_test_directory(set, NULL) == 0))
     {
         return 0;
@@ -805,22 +836,22 @@ static int check_test_output_case(const char *root, OutputCase which)
 // 0xC96C5795D7870F42, from all ones, ended complemented; 0 when the file does not read
 static int check_test_crc(const char *path, unsigned long long *crc)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     unsigned long long running = ~0ull;
-    int byte = (file != NULL) ? fgetc(file) : EOF;
-    while (byte != EOF)
+    int byte = (file != NULL) ? platform_file_char_get(file) : PLATFORM_FILE_END;
+    while (byte != PLATFORM_FILE_END)
     {
         running ^= (unsigned long long)byte;
         for (unsigned int bit = 0u; bit < 8u; bit += 1u)
         {
             running = ((running & 1ull) != 0ull) ? ((running >> 1u) ^ 0xC96C5795D7870F42ull) : (running >> 1u);
         }
-        byte = fgetc(file);
+        byte = platform_file_char_get(file);
     }
-    const int complete = (file != NULL) && (ferror(file) == 0);
+    const int complete = (file != NULL) && (platform_file_failed(file) == 0);
     if (file != NULL)
     {
-        fclose(file);
+        platform_file_close(file);
     }
     *crc = ~running;
     return complete;
@@ -999,7 +1030,12 @@ static int check_test_faces_case(const char *root, FacesCase which)
 {
     char set[CHECK_TEST_PATH];
     char name[256];
-    snprintf(name, sizeof(name), "faces_%s", FACES_CASE_NAMES[which]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&buffer_line, "faces_");
+        mmgr_line_put(&buffer_line, FACES_CASE_NAMES[which]);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if ((check_test_join(set, sizeof(set), root, name) == 0) || (check_test_directory(set, NULL) == 0))
     {
         return 0;
@@ -1057,7 +1093,12 @@ static int check_test_divide_case(const char *root, DivideCase which)
 {
     char set[CHECK_TEST_PATH];
     char name[256];
-    snprintf(name, sizeof(name), "divide_%s", DIVIDE_CASE_NAMES[which]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&buffer_line, "divide_");
+        mmgr_line_put(&buffer_line, DIVIDE_CASE_NAMES[which]);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if ((check_test_join(set, sizeof(set), root, name) == 0) || (check_test_directory(set, NULL) == 0))
     {
         return 0;
@@ -1126,15 +1167,29 @@ static int check_test_divide_case(const char *root, DivideCase which)
     const unsigned int first = divided ? 15u : 14u;
     char nodes[4096];
     char submission[4096];
-    const int nodes_length = snprintf(nodes, sizeof(nodes), "%s%s",
-                                      divided ? CHECK_TEST_DIVIDED_NODES : CHECK_TEST_NODES, CHECK_TEST_FORK_NODES);
-    const int submission_length = snprintf(submission, sizeof(submission),
-                                           "%s%u,fork,node,1,0,0,0,0,-1,-1\n%u,fork,node,2,0,0,1,2,-1,-1\n"
-                                           "%u,fork,node,3,1,0,1,2,-1,-1\n%u,fork,node,4,1,0,0,0,-1,-1\n"
-                                           "%u,fork,node,5,1,0,1,0,-1,-1\n%u,fork,edge,-1,-1,-1,-1,-1,1,4\n"
-                                           "%u,fork,edge,-1,-1,-1,-1,-1,2,3\n",
-                                           divided ? CHECK_TEST_DIVIDED_SUBMISSION : CHECK_TEST_SUBMISSION, first,
-                                           first + 1u, first + 2u, first + 3u, first + 4u, first + 5u, first + 6u);
+    VerbaLinea formed_line_5 = mmgr_line_over(nodes, sizeof(nodes));
+    mmgr_line_put(&formed_line_5, divided ? CHECK_TEST_DIVIDED_NODES : CHECK_TEST_NODES);
+    mmgr_line_put(&formed_line_5, CHECK_TEST_FORK_NODES);
+    (void)mmgr_line_finish(&formed_line_5);
+    const int nodes_length = (int)formed_line_5.at;
+    VerbaLinea formed_line_6 = mmgr_line_over(submission, sizeof(submission));
+    mmgr_line_put(&formed_line_6, divided ? CHECK_TEST_DIVIDED_SUBMISSION : CHECK_TEST_SUBMISSION);
+    mmgr_line_decimal(&formed_line_6, first, 1u);
+    mmgr_line_put(&formed_line_6, ",fork,node,1,0,0,0,0,-1,-1\n");
+    mmgr_line_decimal(&formed_line_6, first + 1u, 1u);
+    mmgr_line_put(&formed_line_6, ",fork,node,2,0,0,1,2,-1,-1\n");
+    mmgr_line_decimal(&formed_line_6, first + 2u, 1u);
+    mmgr_line_put(&formed_line_6, ",fork,node,3,1,0,1,2,-1,-1\n");
+    mmgr_line_decimal(&formed_line_6, first + 3u, 1u);
+    mmgr_line_put(&formed_line_6, ",fork,node,4,1,0,0,0,-1,-1\n");
+    mmgr_line_decimal(&formed_line_6, first + 4u, 1u);
+    mmgr_line_put(&formed_line_6, ",fork,node,5,1,0,1,0,-1,-1\n");
+    mmgr_line_decimal(&formed_line_6, first + 5u, 1u);
+    mmgr_line_put(&formed_line_6, ",fork,edge,-1,-1,-1,-1,-1,1,4\n");
+    mmgr_line_decimal(&formed_line_6, first + 6u, 1u);
+    mmgr_line_put(&formed_line_6, ",fork,edge,-1,-1,-1,-1,-1,2,3\n");
+    (void)mmgr_line_finish(&formed_line_6);
+    const int submission_length = (int)formed_line_6.at;
     char path[CHECK_TEST_PATH];
     // a non-negative length is compared whole against the capacity
     return ok && (nodes_length > 0) && ((size_t)nodes_length < sizeof(nodes)) && (submission_length > 0) &&

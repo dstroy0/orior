@@ -11,7 +11,6 @@ extern void test_a_file_end_a_mebibyte_maps_as_written(void);
 extern void test_an_empty_file_maps_to_no_bytes(void);
 extern void test_a_missing_file_does_not_map(void);
 
-
 /*=======Mock Management=====*/
 static void CMock_Init(void)
 {
@@ -27,26 +26,28 @@ static void CMock_Destroy(void)
 void resetTest(void);
 void resetTest(void)
 {
-  tearDown();
-  CMock_Verify();
-  CMock_Destroy();
-  CMock_Init();
-  setUp();
+    tearDown();
+    CMock_Verify();
+    CMock_Destroy();
+    CMock_Init();
+    setUp();
 }
 void verifyTest(void);
 void verifyTest(void)
 {
-  CMock_Verify();
+    CMock_Verify();
 }
 
 /*=======Test Runner Used To Run Each Test=====*/
-static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE line_num)
+static void run_test(UnityTestFunction func, const char *name, UNITY_LINE_TYPE line_num)
 {
     Unity.CurrentTestName = name;
-    Unity.CurrentTestLineNumber = (UNITY_UINT) line_num;
+    Unity.CurrentTestLineNumber = (UNITY_UINT)line_num;
 #ifdef UNITY_USE_COMMAND_LINE_ARGS
     if (!UnityTestMatches())
+    {
         return;
+    }
 #endif
     Unity.NumberOfTests++;
     UNITY_CLR_DETAILS();
@@ -68,13 +69,35 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+int program_main(int argc, char **argv);
+int program_main(int argc, char **argv)
 {
-  UnityBegin("utils/test/src/ui/cli/unit/mapped/test_mapped/test_mapped.c");
-  run_test(test_a_file_of_many_pages_maps_as_written, "test_a_file_of_many_pages_maps_as_written", 39);
-  run_test(test_a_file_end_a_mebibyte_maps_as_written, "test_a_file_end_a_mebibyte_maps_as_written", 44);
-  run_test(test_an_empty_file_maps_to_no_bytes, "test_an_empty_file_maps_to_no_bytes", 49);
-  run_test(test_a_missing_file_does_not_map, "test_a_missing_file_does_not_map", 61);
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+    int parse_status = UnityParseOptions(argc, argv);
+    if (parse_status != 0)
+    {
+        if (parse_status < 0)
+        {
+            UnityPrint("utils/test/src/ui/cli/unit/mapped/test_mapped/test_mapped.");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_a_file_of_many_pages_maps_as_written");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_a_file_end_a_mebibyte_maps_as_written");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_an_empty_file_maps_to_no_bytes");
+            UNITY_PRINT_EOL();
+            UnityPrint("  test_a_missing_file_does_not_map");
+            UNITY_PRINT_EOL();
+            return 0;
+        }
+        return parse_status;
+    }
+#endif
+    UnityBegin("utils/test/src/ui/cli/unit/mapped/test_mapped/test_mapped.c");
+    run_test(test_a_file_of_many_pages_maps_as_written, "test_a_file_of_many_pages_maps_as_written", 39);
+    run_test(test_a_file_end_a_mebibyte_maps_as_written, "test_a_file_end_a_mebibyte_maps_as_written", 44);
+    run_test(test_an_empty_file_maps_to_no_bytes, "test_an_empty_file_maps_to_no_bytes", 49);
+    run_test(test_a_missing_file_does_not_map, "test_a_missing_file_does_not_map", 61);
 
-  return UNITY_END();
+    return UNITY_END();
 }

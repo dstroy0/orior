@@ -1,40 +1,40 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../../includes/platform/platform.h"
 #include "../../../../src/cu/engine/analysis/compression/compression.h"
-#include "../../../../src/cu/engine/nbody/contact_side/contact_side.h"
-#include "crc.h"
 #include "../../../../src/cu/engine/analysis/cycle/cycle.h"
-#include "../../../../src/cu/engine/runtime/device_pool/device_pool.h"
-#include "../../../../src/cu/engine/nbody/division/division.h"
+#include "../../../../src/cu/engine/analysis/noise_detector/noise_detector.h"
+#include "../../../../src/cu/engine/analysis/residual_survey/residual_survey.h"
+#include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
+#include "../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../src/cu/engine/engine.h"
-#include "faces.h"
+#include "../../../../src/cu/engine/engine_note.h"
+#include "../../../../src/cu/engine/nbody/contact_side/contact_side.h"
+#include "../../../../src/cu/engine/nbody/division/division.h"
 #include "../../../../src/cu/engine/nbody/fingerprint/fingerprint.h"
 #include "../../../../src/cu/engine/nbody/flatten/flatten.h"
-#include "link_objects.h"
-#include "../../../../src/cu/engine/analysis/noise_detector/noise_detector.h"
-#include "../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
-#include "output.h"
 #include "../../../../src/cu/engine/nbody/print_pair/print_pair.h"
-#include "../../../../src/cu/engine/analysis/residual_survey/residual_survey.h"
+#include "../../../../src/cu/engine/nbody/velocity/velocity.h"
+#include "../../../../src/cu/engine/runtime/daemon/tessera.h"
+#include "../../../../src/cu/engine/runtime/device_pool/device_pool.h"
+#include "../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
+#include "../../../../src/cu/engine/runtime/schedule/schedule.h"
+#include "crc.h"
+#include "embed_types.h"
+#include "faces.h"
+#include "link_objects.h"
+#include "output.h"
 #include "run_cfg.h"
 #include "run_log.h"
 #include "scan.h"
-#include "../../../../src/cu/engine/runtime/schedule/schedule.h"
 #include "score_sample.h"
-#include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "sort.h"
-#include "../../../../src/cu/engine/runtime/daemon/tessera.h"
-#include "../../../../src/cu/engine/analysis/tower/tower.h"
 #include "track.h"
-#include "../../../../src/cu/engine/nbody/velocity/velocity.h"
-#include "../../../../includes/platform/platform.h"
 
 #include "../../../../includes/platform/platform_device.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_ingest = 0u;
 
@@ -147,7 +147,17 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
         {
             if (engine_source_lanes(inputs->source, inputs->samples[at], &lanes, &error) != 0L)
             {
-                fprintf(stderr, "  tessera: %s: the source of %s could not be described\n", name, inputs->samples[at]);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  tessera: ");
+                    mmgr_line_put(&engine_note.line, name);
+                    mmgr_line_put(&engine_note.line, ": the source of ");
+                    mmgr_line_put(&engine_note.line, inputs->samples[at]);
+                    mmgr_line_put(&engine_note.line, " could not be described");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 0ull;
             }
         }
@@ -170,7 +180,15 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
     unsigned int points = 0u;
     if ((gate != 0) && (sort_points_max(inputs->set, inputs->samples, inputs->count, &points) == 0))
     {
-        fprintf(stderr, "  tessera: %s: the max points a frame could not be read\n", name);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  tessera: ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_put(&engine_note.line, ": the max points a frame could not be read");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0ull;
     }
     const unsigned long long gated = (gate != 0) ? sort_reserve_bytes(points) : 0ull;
@@ -220,7 +238,15 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
     PlatformDeviceIdentity properties;
     if (!platform_device_identity_read(&properties))
     {
-        fprintf(stderr, "  tessera: %s: the device did not answer who it is\n", name);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  tessera: ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_put(&engine_note.line, ": the device did not answer who it is");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     TesseraJobSubmit submit;
@@ -251,7 +277,15 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
                         sizeof(daemon));
     if ((hashed != 0L) || (job->declared == 0ull) || !placed)
     {
-        fprintf(stderr, "  tessera: %s: no job could be requested (signum, declaration or the daemon's place)\n", name);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  tessera: ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_put(&engine_note.line, ": no job could be requested (signum, declaration or the daemon's place)");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     // the name of the daemon appended where the directory ends, within the room checked above
@@ -271,7 +305,17 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
     submit.error = &error;
     if (tessera_job_submit(&submit, &job->client, &job->ticket) != 0L)
     {
-        fprintf(stderr, "  tessera: %s: the daemon (%s) did not take the job\n", name, daemon);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  tessera: ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_put(&engine_note.line, ": the daemon (");
+            mmgr_line_put(&engine_note.line, daemon);
+            mmgr_line_put(&engine_note.line, ") did not take the job");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     if (job->ticket.over_budget != 0u)
@@ -291,10 +335,19 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
                                                  : tessera_job_wait(job->client, &job->ticket, &error);
         if ((answered != 0L) || (job->ticket.lost != 0u))
         {
-            fprintf(stderr,
-                    "  tessera: %s was reserved past its grace time and lost; --override admits it on its"
-                    " declaration (ticket in %s)\n",
-                    name, job->ticket.lost_path);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  tessera: ");
+                mmgr_line_put(&engine_note.line, name);
+                mmgr_line_put(
+                    &engine_note.line,
+                    " was reserved past its grace time and lost; --override admits it on its declaration (ticket in ");
+                mmgr_line_put(&engine_note.line, job->ticket.lost_path);
+                mmgr_line_put(&engine_note.line, ")");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             if (answered == 0L)
             {
                 tessera_job_precalc_saved(job->client, &error);
@@ -327,7 +380,15 @@ static void run_job_release(const char *name, RunJob *job)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     if ((job->client == NULL) || (tessera_job_release(job->client, &job->ticket, &error) != 0L))
     {
-        fprintf(stderr, "  tessera: %s did not release\n", name);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  tessera: ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_put(&engine_note.line, " did not release");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return;
     }
     job->client = NULL;
@@ -509,7 +570,13 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
     }
     else
     {
-        fprintf(stderr, "  run fingerprint: the print pairs errored\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  run fingerprint: the print pairs errored");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("print pairs", &error);
     }
     platform_cell_released(index, platform_place_g_program_owner);
@@ -607,7 +674,13 @@ static int run_steer_proof(const FlattenResident *flattened, const unsigned int 
     }
     else
     {
-        fprintf(stderr, "  run fingerprint: the body beside its print errored\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  run fingerprint: the body beside its print errored");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("body beside its print", &error);
     }
     platform_cell_released(verdict, platform_place_g_program_owner);
@@ -634,7 +707,13 @@ static int run_vocabulary_proof(const FlattenResident *flattened, const unsigned
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     if (engine_record_encode(&encode_request, &record, &error) == ENGINE_ERROR)
     {
-        fprintf(stderr, "  run fingerprint: absolute and compare did not encode\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  run fingerprint: absolute and compare did not encode");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("absolute and compare", &error);
         return 1;
     }
@@ -697,7 +776,13 @@ static int run_vocabulary_proof(const FlattenResident *flattened, const unsigned
     }
     else
     {
-        fprintf(stderr, "  run fingerprint: absolute and compare errored\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  run fingerprint: absolute and compare errored");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("absolute and compare", &error);
     }
     platform_cell_released(device, platform_place_g_program_owner);
@@ -739,7 +824,14 @@ static int run_fingerprint(const RunInputs *inputs)
                               : engine_record_encode(&encode_request, &record, &error);
     if (out_bits == ENGINE_ERROR)
     {
-        fprintf(stderr, "  run fingerprint: the program did not encode; voxel_pm must name all three axes\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "  run fingerprint: the program did not encode; voxel_pm must name all three axes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("fingerprint", &error);
         flatten_release(&flattened);
         return 1;
@@ -803,7 +895,13 @@ static int run_fingerprint(const RunInputs *inputs)
     }
     else
     {
-        fprintf(stderr, "  run fingerprint: the sweep errored\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  run fingerprint: the sweep errored");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("fingerprint sweep", &error);
     }
     const int indexed = ok && (flattened.bodies <= 0xFFFFFFFFull);
@@ -851,7 +949,13 @@ static int run_fingerprint(const RunInputs *inputs)
     }
     else if (ok)
     {
-        fprintf(stderr, "  run fingerprint: the sweep through the index errored\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  run fingerprint: the sweep through the index errored");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("fingerprint through the index", &error);
     }
     platform_cell_released(reversed, platform_place_g_program_owner);
@@ -888,7 +992,13 @@ static int run_fingerprint(const RunInputs *inputs)
     }
     else if (ok)
     {
-        fprintf(stderr, "  run fingerprint: the host port errored\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  run fingerprint: the host port errored");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("fingerprint host port", &error);
     }
     const int vocabulary = ok ? run_vocabulary_proof(&flattened, records, &fields) : 1;
@@ -934,7 +1044,15 @@ static int run_flattened_prepare(const RunInputs *inputs, FlattenResident *flatt
     }
     if (ok == 0)
     {
-        fprintf(stderr, "  flattened.iapx in %s does not store its samples in order\n", inputs->set);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  flattened.iapx in ");
+            mmgr_line_put(&engine_note.line, inputs->set);
+            mmgr_line_put(&engine_note.line, " does not store its samples in order");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 0;
     }
     rules->flattened = flattened_set->magnitudes;
@@ -996,7 +1114,13 @@ static int run_velocity_prepare(const FlattenResident *flattened, RunVelocity *v
                               : engine_record_encode(encode_request, record, &error);
     if (out_bits == ENGINE_ERROR)
     {
-        fprintf(stderr, "  velocity: the program did not encode\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  velocity: the program did not encode");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("velocity", &error);
         return 0;
     }
@@ -1065,7 +1189,14 @@ static int run_division_prepare(const RunInputs *inputs, const FlattenResident *
                               : engine_record_encode(encode_request, record, &error);
     if (out_bits == ENGINE_ERROR)
     {
-        fprintf(stderr, "  division: the program did not encode; voxel_pm must name all three axes\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "  division: the program did not encode; voxel_pm must name all three axes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("division", &error);
         return 0;
     }
@@ -1135,7 +1266,14 @@ static int run_contact_side_prepare(const RunInputs *inputs, const FlattenReside
                                 : engine_record_encode(apart, difference_record, &error);
     if (apart_bits == ENGINE_ERROR)
     {
-        fprintf(stderr, "  contact side: the difference program did not encode; voxel_pm must name all three axes\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "  contact side: the difference program did not encode; voxel_pm must name all three axes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("contact side difference", &error);
         return 0;
     }
@@ -1166,7 +1304,13 @@ static int run_contact_side_prepare(const RunInputs *inputs, const FlattenReside
             : engine_record_encode(verdict, retained_record, &error);
     if (retained_bit_count == ENGINE_ERROR)
     {
-        fprintf(stderr, "  contact side: the verdict program did not encode\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  contact side: the verdict program did not encode");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("contact side verdict", &error);
         return 0;
     }
@@ -1233,7 +1377,13 @@ static int run_print_match_prepare(const RunInputs *inputs, const FlattenResiden
     ok = ok && (run_pair_encode(&fields, pair, &error) != ENGINE_ERROR);
     if (ok == 0)
     {
-        fprintf(stderr, "  print match: the prints or the pair program errored\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  print match: the prints or the pair program errored");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         track_error_report("print match", &error);
         return 0;
     }
@@ -1329,7 +1479,15 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
         EdgeResults results;
         if (score_sample(inputs->set, inputs->source, inputs->samples[sample], &matched, &results) == 0)
         {
-            fprintf(stderr, "  %s failed\n", inputs->samples[sample]);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  ");
+                mmgr_line_put(&engine_note.line, inputs->samples[sample]);
+                mmgr_line_put(&engine_note.line, " failed");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             failures += 1;
             continue;
         }
@@ -1455,18 +1613,50 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    FILE *const log = log_open();
+    PlatformFile *const log = log_open();
     if (log != NULL)
     {
         char when[32];
         log_when(when, sizeof(when));
-        fprintf(log,
-                "%s\trun\t%s\t%u samples, %d failed\t0\t0\t0\t0\t0\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu"
-                "\t0\t0\t0\t0\t0\t0\t0\t0\t%llu\t0\t%llu\t%llu\t%llu\t%u\t%llu\t%llu\t%llu\n",
-                when, log_rules(), inputs->count, failures, total, pooled.correct, pooled.branched, pooled.wrong,
-                pooled.unlinked, pooled.missed, wall, g_web_queried, g_web_moved, g_web_capped, WEB_MEMBERS,
-                g_damp_leaves, g_damp_landings, (unsigned long long)DAMP_DEVIATIONS);
-        fclose(log);
+        {
+            mmgr_line_put(platform_file_line(log), when);
+            mmgr_line_put(platform_file_line(log), "\trun\t");
+            mmgr_line_put(platform_file_line(log), log_rules());
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), inputs->count, 1u);
+            mmgr_line_put(platform_file_line(log), " samples, ");
+            mmgr_line_decimal_signed(platform_file_line(log), failures);
+            mmgr_line_put(platform_file_line(log), " failed\t0\t0\t0\t0\t0\t");
+            mmgr_line_decimal(platform_file_line(log), total, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), pooled.correct, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), pooled.branched, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), pooled.wrong, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), pooled.unlinked, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), pooled.missed, 1u);
+            mmgr_line_put(platform_file_line(log), "\t0\t0\t0\t0\t0\t0\t0\t0\t");
+            mmgr_line_decimal(platform_file_line(log), wall, 1u);
+            mmgr_line_put(platform_file_line(log), "\t0\t");
+            mmgr_line_decimal(platform_file_line(log), g_web_queried, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), g_web_moved, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), g_web_capped, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), WEB_MEMBERS, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), g_damp_leaves, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), g_damp_landings, 1u);
+            mmgr_line_put(platform_file_line(log), "\t");
+            mmgr_line_decimal(platform_file_line(log), (unsigned long long)DAMP_DEVIATIONS, 1u);
+            mmgr_line_put(platform_file_line(log), "\n");
+        }
+        platform_file_close(log);
     }
     platform_cell_released(prints, platform_place_g_program_owner);
     platform_cell_released(starts, platform_place_g_program_owner);
@@ -1585,16 +1775,31 @@ int program_main(int argc, char **argv)
             RunPart part = RUN_TRACK;
             if (run_part_named(argv[argument], &part) == 0)
             {
-                fprintf(stderr,
-                        "  --run %s: the parts are schedule, iapx-prove, entropy, floor, flatten, track,"
-                        " fingerprint, scan, flicker, lines, neighbors, clips, pixels, moments, sort, output"
-                        " and faces, each named once\n",
-                        argv[argument]);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  --run ");
+                    mmgr_line_put(&engine_note.line, argv[argument]);
+                    mmgr_line_put(
+                        &engine_note.line,
+                        ": the parts are schedule, iapx-prove, entropy, floor, flatten, track, fingerprint, scan, "
+                        "flicker, lines, neighbors, clips, pixels, moments, sort, output and faces, each named once");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 2;
             }
             if (run_part_named_already(part) != 0)
             {
-                fprintf(stderr, "  --run %s: the part is named twice; each part runs once\n", argv[argument]);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "  --run ");
+                    mmgr_line_put(&engine_note.line, argv[argument]);
+                    mmgr_line_put(&engine_note.line, ": the part is named twice; each part runs once");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 return 2;
             }
             s_parts[s_part_count] = part;
@@ -1637,7 +1842,7 @@ int program_main(int argc, char **argv)
             unsigned int channel = 0u;
             // Explicit cast reads the byte of the argument as its code point
             for (const char *digit = argv[argument];
-                 EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)*digit) && (channel < 65536u);
+                 EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*digit) && (channel < 65536u);
                  digit += 1u)
             {
                 channel = (channel * 10u) + (unsigned int)(*digit - '0');
@@ -1669,7 +1874,8 @@ int program_main(int argc, char **argv)
                  (argument + 1 < argc))
         {
             argument += 1;
-            rules.spiral = (unsigned int)strtoul(argv[argument], NULL, 10);
+            rules.spiral = (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                   .src = argv[argument], .end = NULL, .base = 10);
         }
         else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = "--nodes", .ci = EMBED_FALSE)) &&
@@ -1883,7 +2089,7 @@ int program_main(int argc, char **argv)
             unsigned int draws = 0u;
             // Explicit cast reads the byte of the argument as its code point
             for (const char *digit = argv[argument];
-                 EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)*digit) && (draws < 4096u);
+                 EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*digit) && (draws < 4096u);
                  digit += 1u)
             {
                 draws = (draws * 10u) + (unsigned int)(*digit - '0');
@@ -1899,7 +2105,7 @@ int program_main(int argc, char **argv)
             unsigned int arms = 0u;
             // Explicit cast reads the byte of the argument as its code point
             for (const char *digit = argv[argument];
-                 EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)*digit) && (arms < 64u);
+                 EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)*digit) && (arms < 64u);
                  digit += 1u)
             {
                 arms = (arms * 10u) + (unsigned int)(*digit - '0');
@@ -1929,7 +2135,14 @@ int program_main(int argc, char **argv)
         }
         else
         {
-            fprintf(stderr, "  unknown flag %s\n", flag);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  unknown flag ");
+                mmgr_line_put(&engine_note.line, flag);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             return 2;
         }
         argument += 1;
@@ -1961,27 +2174,38 @@ int program_main(int argc, char **argv)
     }
     if ((s_ingest != 0u) && (s_part_count != 0u))
     {
-        fprintf(stderr, "  --ingest is its own step: it prepares the set and runs nothing, so no --run part goes"
-                        " with it\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(
+                &engine_note.line,
+                "  --ingest is its own step: it prepares the set and runs nothing, so no --run part goes with it");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     if (!inputs.set || !inputs.count || ((s_ingest != 0u) && !inputs.source))
     {
-        fprintf(stderr,
-                "usage: track_driver --ingest --source directory [--axes tzyx] [--channel c] <set> [<sample> ...]\n"
-                "       track_driver [--cfg run.cfg] [--cfg-out effective.cfg] [--run part ...] [--plan path]"
-                " [--pick] [--merge-split] [--merge-target] [--forward-only] [--retain-view] [--no-resolve] [--climb]"
-                " [--edges path] [--object directory] [<set> [<sample> ...]]\n"
-                "  the source is the dataset as it came; the set contains one <sample>/<sample>.iapx per sample,"
-                " made from the source by --ingest and by nothing else\n"
-                "  --run names one part; each part once, the parts running in the order given: schedule, iapx-prove,"
-                " entropy, floor, flatten, track, fingerprint, scan, flicker, lines, neighbors, clips,"
-                " pixels, moments, sort, output, faces\n"
-                "  a .cfg names the source, the set and the samples in its input section; positional words"
-                " override it\n"
-                "  every part but output and faces, and --ingest, is one job on the device's tessera daemon"
-                " (tessera_daemon beside this program); --override admits a job that declares more than its"
-                " request's tracked peak. output and faces are host parts and request no job\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(
+                &engine_note.line,
+                "usage: track_driver --ingest --source directory [--axes tzyx] [--channel c] <set> [<sample> ...]\n    "
+                "   track_driver [--cfg run.cfg] [--cfg-out effective.cfg] [--run part ...] [--plan path] [--pick] "
+                "[--merge-split] [--merge-target] [--forward-only] [--retain-view] [--no-resolve] [--climb] [--edges "
+                "path] [--object directory] [<set> [<sample> ...]]\n  the source is the dataset as it came; the set "
+                "contains one <sample>/<sample>.iapx per sample, made from the source by --ingest and by nothing "
+                "else\n  --run names one part; each part once, the parts running in the order given: schedule, "
+                "iapx-prove, entropy, floor, flatten, track, fingerprint, scan, flicker, lines, neighbors, clips, "
+                "pixels, moments, sort, output, faces\n  a .cfg names the source, the set and the samples in its input "
+                "section; positional words override it\n  every part but output and faces, and --ingest, is one job on "
+                "the device's tessera daemon (tessera_daemon beside this program); --override admits a job that "
+                "declares more than its request's tracked peak. output and faces are host parts and request no job");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     if ((s_ingest == 0u) && (s_part_count == 0u))
@@ -2014,19 +2238,33 @@ int program_main(int argc, char **argv)
     CfgText effective;
     if (!write_cfg(&rules, &inputs, &effective))
     {
-        fprintf(stderr, "  could not write the effective .cfg\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not write the effective .cfg");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     rules.cfg_text = effective.bytes;
     rules.cfg_length = effective.length;
     rules.floor_entropy = inputs.floor_entropy;
-    FILE *const cfg_file = cfg_out ? fopen(cfg_out, "wb") : NULL;
-    if (cfg_out && (!cfg_file || (fwrite(effective.bytes, 1u, effective.length, cfg_file) != effective.length)))
+    PlatformFile *const cfg_file = cfg_out ? platform_file_open(cfg_out, "wb") : NULL;
+    if (cfg_out &&
+        (!cfg_file || (platform_file_write_items(effective.bytes, 1u, effective.length, cfg_file) != effective.length)))
     {
-        fprintf(stderr, "  could not write %s\n", cfg_out);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not write ");
+            mmgr_line_put(&engine_note.line, cfg_out);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    cfg_file ? (void)fclose(cfg_file) : (void)0;
+    cfg_file ? (void)platform_file_close(cfg_file) : (void)0;
     // then the outputs open (open_output) in their order, the nodes and the submission last
     for (unsigned int output = 0u; output < RUN_OUTPUTS; output += 1u)
     {
@@ -2116,7 +2354,11 @@ int program_main(int argc, char **argv)
                 ((g_schedule_path != NULL) && (schedule_program(directory, inputs.samples, inputs.count) != 0)) ? 0 : 1;
             if (g_schedule_path == NULL)
             {
-                fprintf(stderr, "  run schedule: --plan names where the plan is written\n");
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  run schedule: --plan names where the plan is written");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
             }
         }
         else if (part == RUN_IAPX_PROVE)
@@ -2286,12 +2528,12 @@ int program_main(int argc, char **argv)
         else if (part == RUN_OUTPUT)
         {
             const OutputRequest output = {directory,   inputs.samples,   inputs.count,
-                                          rules.nodes, rules.submission, stdout};
+                                          rules.nodes, rules.submission, platform_file_output()};
             failures = (output_graph_set(&output) == 0L) ? 0 : 1;
         }
         else if (part == RUN_FACES)
         {
-            const FacesRequest faces = {directory, inputs.samples, inputs.count, stdout};
+            const FacesRequest faces = {directory, inputs.samples, inputs.count, platform_file_output()};
             failures = (faces_find_set(&faces) == 0L) ? 0 : 1;
         }
         else
@@ -2304,24 +2546,30 @@ int program_main(int argc, char **argv)
         }
         if (failures != 0)
         {
-            fprintf(stderr, "  run %s failed; the parts after it do not run\n", RUN_PART_NAMES[part]);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  run ");
+            mmgr_line_put(&engine_note.line, RUN_PART_NAMES[part]);
+            mmgr_line_put(&engine_note.line, " failed; the parts after it do not run");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
     }
     if (rules.coherence != NULL)
     {
-        fclose(rules.coherence);
+        platform_file_close(rules.coherence);
     }
     if (rules.vis_index != NULL)
     {
-        fclose(rules.vis_index);
+        platform_file_close(rules.vis_index);
     }
     if (rules.edges != NULL)
     {
-        fclose(rules.edges);
+        platform_file_close(rules.edges);
     }
     // the nodes and the submission close checked (output_close): a write that failed on either, or a close that fails,
     // has lost rows, and fails the run
-    FILE *const closing[2] = {rules.nodes, rules.submission};
+    PlatformFile *const closing[2] = {rules.nodes, rules.submission};
     const unsigned int closing_outputs[2] = {6u, 7u};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {

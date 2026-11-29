@@ -7,7 +7,7 @@
 
 #include "verba_scribo/verba_linea.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the most flags of a trace, one a bit of its word, and the bytes of a flag's name and gloss, the terminator among them
 #define QUERY_TRACE_FLAGS_MAX 64u

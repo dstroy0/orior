@@ -8,9 +8,6 @@
 
 #include "overseer.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <stdlib.h>
 
 // the tables of the run for the accounts that the overseer receives, the conferences that it calls, and the lessons
 // that it teaches. Each row names its conference by the number of the identity of the question in the table of texts.

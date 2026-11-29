@@ -36,7 +36,7 @@
 #include "target_internal.h"
 #include "verba_scribo/verba_scribo.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // a language's files read and checked against each other and its schema
 struct LanguageSet

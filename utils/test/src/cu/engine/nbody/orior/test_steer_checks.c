@@ -1,6 +1,7 @@
 
 // test_steer_checks.c: skewed fields and the ordering checks
 #include "../../../../../../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "test_steer_internal.h"
 
@@ -15,9 +16,9 @@
  *       tested. Three symbols carry almost the whole field and a long tail appears a handful of
  *       times each, the shape the missing term was written for.
  */
-void build_skewed_field(uint8_t *corpus, size_t length)
+void build_skewed_field(embed_u8 *corpus, size_t length)
 {
-    uint32_t state = 2463534242u;
+    embed_u32 state = 2463534242u;
 
     for (size_t at = 0u; at < length; at += 1u)
     {
@@ -25,7 +26,7 @@ void build_skewed_field(uint8_t *corpus, size_t length)
         state ^= state >> 17;
         state ^= state << 5;
 
-        const uint32_t roll = state % 1000u;
+        const embed_u32 roll = state % 1000u;
         if (roll < 400u)
         {
             corpus[at] = 0x41u;
@@ -41,13 +42,13 @@ void build_skewed_field(uint8_t *corpus, size_t length)
         else
         {
             /* The tail. These are the symbols an ordered probe wants to test first. */
-            corpus[at] = (uint8_t)(0x50u + (state % 40u));
+            corpus[at] = (embed_u8)(0x50u + (state % 40u));
         }
     }
 }
 
 /** @brief Orders offsets commonest symbol first, the ordering that must lose. */
-static void order_worst_first(size_t *offsets, size_t count, const OriorFieldCensus *census, const uint8_t *needle,
+static void order_worst_first(size_t *offsets, size_t count, const OriorFieldCensus *census, const embed_u8 *needle,
                               size_t needle_len)
 {
     for (size_t placed = 1u; placed < count; placed += 1u)
@@ -57,13 +58,13 @@ static void order_worst_first(size_t *offsets, size_t count, const OriorFieldCen
         {
             continue;
         }
-        const uint64_t moving = orior_steer_magnitude(census, needle[moving_offset]);
+        const embed_u64 moving = orior_steer_magnitude(census, needle[moving_offset]);
 
         size_t at = placed;
         while (at > 0u)
         {
             const size_t settled_offset = offsets[at - 1u];
-            const uint64_t settled =
+            const embed_u64 settled =
                 (settled_offset < needle_len) ? orior_steer_magnitude(census, needle[settled_offset]) : 0u;
             if (settled <= moving)
             {
@@ -76,7 +77,7 @@ static void order_worst_first(size_t *offsets, size_t count, const OriorFieldCen
     }
 }
 
-int check_counts_agree(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle)
+int check_counts_agree(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle)
 {
     int failed = 0;
     const size_t lengths[] = {0u, 1u, 2u, 3u, 4u, 16u, 64u};
@@ -134,7 +135,7 @@ int check_counts_agree(const uint8_t *corpus, size_t corpus_len, const uint8_t *
     return failed;
 }
 
-int check_ordering_pays(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len)
+int check_ordering_pays(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len)
 {
     int failed = 0;
 
@@ -147,11 +148,11 @@ int check_ordering_pays(const uint8_t *corpus, size_t corpus_len, const uint8_t 
 
     orior_steer_probes_reset();
     (void)orior_steer_count(corpus, corpus_len, needle, needle_len, 0);
-    const uint64_t plain_probes = orior_steer_probes;
+    const embed_u64 plain_probes = orior_steer_probes;
 
     orior_steer_probes_reset();
     (void)orior_steer_count(corpus, corpus_len, needle, needle_len, 1);
-    const uint64_t steered_probes = orior_steer_probes;
+    const embed_u64 steered_probes = orior_steer_probes;
 
     /* The negative control, run through the same kernel by ordering the offsets the wrong way and
      * driving the unsteered path. Nothing but the order differs. */
@@ -160,7 +161,7 @@ int check_ordering_pays(const uint8_t *corpus, size_t corpus_len, const uint8_t 
 
     /* The ratio is carried in hundredths as an exact integer division instead of a double. Both the
      * numerator and the denominator are printed beside it. The reader can check the division. */
-    const uint64_t hundredths = (steered_probes > 0u) ? ((plain_probes * 100u) / steered_probes) : 0u;
+    const embed_u64 hundredths = (steered_probes > 0u) ? ((plain_probes * 100u) / steered_probes) : 0u;
 
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -229,7 +230,7 @@ int check_ordering_pays(const uint8_t *corpus, size_t corpus_len, const uint8_t 
     }
     order_worst_first(offsets, 4u, &census, needle, needle_len);
 
-    uint64_t worst_probes = 0u;
+    embed_u64 worst_probes = 0u;
     for (size_t at = 0u; (at + needle_len) <= corpus_len; at += 1u)
     {
         size_t index = 0u;
@@ -322,7 +323,7 @@ int check_dispatch_exact(void)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)(0);
+            const embed_i64 linea_value = (embed_i64)(0);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 10u);
@@ -331,7 +332,7 @@ int check_dispatch_exact(void)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)(got);
+            const embed_i64 linea_value = (embed_i64)(got);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 10u);
@@ -356,7 +357,7 @@ int check_dispatch_exact(void)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)(0);
+            const embed_i64 linea_value = (embed_i64)(0);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 10u);
@@ -365,7 +366,7 @@ int check_dispatch_exact(void)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)(got);
+            const embed_i64 linea_value = (embed_i64)(got);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 10u);
@@ -391,7 +392,7 @@ int check_dispatch_exact(void)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)(1);
+            const embed_i64 linea_value = (embed_i64)(1);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 10u);
@@ -400,7 +401,7 @@ int check_dispatch_exact(void)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)(got);
+            const embed_i64 linea_value = (embed_i64)(got);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 10u);
@@ -424,7 +425,7 @@ int check_dispatch_exact(void)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)(0);
+            const embed_i64 linea_value = (embed_i64)(0);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 10u);
@@ -433,7 +434,7 @@ int check_dispatch_exact(void)
         {
             char linea_piece[24u];
             VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const int64_t linea_value = (int64_t)(got);
+            const embed_i64 linea_value = (embed_i64)(got);
             mmgr_line_decimal_signed(&linea_piece_line, linea_value);
             (void)mmgr_line_finish(&linea_piece_line);
             mmgr_line_put_right(output_line, linea_piece, 10u);
@@ -507,7 +508,7 @@ int check_exact_matches_double(void)
 
         /* Field shape sweeps from flat, every symbol equal, to concentrated, where one symbol takes
          * almost everything. The threshold is crossed somewhere inside this range. */
-        const uint64_t heavy = 1000u + ((uint64_t)skew * 6000u);
+        const embed_u64 heavy = 1000u + ((embed_u64)skew * 6000u);
         for (unsigned int symbol = 0u; symbol < 32u; symbol += 1u)
         {
             census.occurrences[symbol] = 1000u;
@@ -564,7 +565,7 @@ int check_exact_matches_double(void)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)(exact);
+                const embed_i64 linea_value = (embed_i64)(exact);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 12u);
@@ -573,7 +574,7 @@ int check_exact_matches_double(void)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)(by_double);
+                const embed_i64 linea_value = (embed_i64)(by_double);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_right(output_line, linea_piece, 12u);
@@ -623,9 +624,9 @@ int check_exact_matches_double(void)
  * @note The ratio is thousandths by exact integer division, never a double, and the raw reads and
  *       the alignment count are both on the line so the division can be checked.
  */
-void print_route_row(const char *label, size_t probes, size_t count, uint64_t reads, size_t alignments, int ok)
+void print_route_row(const char *label, size_t probes, size_t count, embed_u64 reads, size_t alignments, int ok)
 {
-    const uint64_t thousandths = (alignments > 0u) ? ((reads * 1000u) / (uint64_t)alignments) : 0u;
+    const embed_u64 thousandths = (alignments > 0u) ? ((reads * 1000u) / (embed_u64)alignments) : 0u;
 
     {
         VerbaLinea *const output_line = platform_line_out();

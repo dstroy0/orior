@@ -1,17 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains_find.c: each tool found, as the search last found it where nothing it reads has changed, every tool
-// written as the window reads it, a tool's version queried, and its install line and page
+// toolchains_find.c: each tool found, as the search last found it where nothing that it reads changed since. Also every
+// tool written as the window reads it, a tool's version queried, and its install line and page
 #include "../command_line/callback_cfg.h"
 #include "../machine/report.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "toolchains_internal.h"
 
-// how long a program may take to report its version before it is stopped, in milliseconds
+// how long a program can take to report its version before the code stops it, in milliseconds
 #define CLI_PATIENCE 6000ULL
 
-// the PATH's folders for one call, under the lock
+// the PATH's folders for one call
 char (*g_cli_toolchains_path)[CLI_PATH_MAX_LEN];
 
 unsigned int cli_toolchains_find_path(void)
@@ -55,7 +56,7 @@ typedef struct
     unsigned long long *length_out;
     const PlatformProgram *spawned_read;
 } ToolchainsFindCtx;
-// whether the folder is passed over for the tool: a part of it is a name `notIn` lists, case aside
+// whether the search passes over the folder for the tool: a part of it is a name that `notIn` lists, case aside
 EMBED_INLINE int cli_passed_over(const ToolchainsFindCtx *args)
 {
     const CliJson *json = args->json;
@@ -247,8 +248,8 @@ EMBED_INLINE void cli_quoted_or_null(const ToolchainsFindCtx *args)
                .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}));
 }
 
-// what a spawned program wrote, its output then its errors, each ended with a line's end and the whole with a 0, in a
-// buffer of 64 KiB; what does not fit is not read
+// what a spawned program wrote, its output then its errors, each ended with a line's end and the whole with a 0. It
+// goes in a buffer of 64 KiB, and the code does not read what does not fit
 EMBED_INLINE const char *cli_version_output_read(const ToolchainsFindCtx *args)
 {
     static char s_output_buf[1u << 16u];
@@ -256,7 +257,7 @@ EMBED_INLINE const char *cli_version_output_read(const ToolchainsFindCtx *args)
     for (unsigned int stream = 0u; stream < 2u; stream += 1u)
     {
         const unsigned long long pipe = (stream == 0u) ? args->spawned_read->out : args->spawned_read->err;
-        // two bytes stay free of what is read, for the line's end and the 0 after it
+        // two bytes stay free of what the code reads, for the line's end and the 0 after it
         unsigned long long got = 1ULL;
         while ((got != 0ULL) && ((read + 2ULL) < sizeof(s_output_buf)))
         {
@@ -279,8 +280,8 @@ EMBED_INLINE int cli_version_dotted(const ToolchainsFindCtx *args)
     {
         const char *const three = args->text + at;
         // Explicit cast reads the byte as its code point
-        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)three[0]}) && (three[1] == '.') &&
-            ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)three[2]}))
+        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)three[0]}) && (three[1] == '.') &&
+            ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)three[2]}))
         {
             return 1;
         }
@@ -288,8 +289,8 @@ EMBED_INLINE int cli_version_dotted(const ToolchainsFindCtx *args)
     return 0;
 }
 
-// the line of `text` that tells a version: the first holding a dotted number, else the first not blank, its white
-// either side trimmed and its length put in `length_out`; NULL where every line is blank
+// the line of `text` that tells a version: the first that holds a dotted number, else the first not blank. Its white
+// either side goes, and its length goes in `length_out`: NULL where every line is blank
 EMBED_INLINE const char *cli_version_line_pick(const ToolchainsFindCtx *args)
 {
     const char *first = NULL;
@@ -461,7 +462,7 @@ EMBED_INLINE void cli_member_write(const ToolchainsFindCtx *args)
                                   .node = value, .length_pointer = NULL));
 }
 
-// a tool's id, name, group and system, each quoted, empty where it gives none, then its programs and its formats, an
+// a tool's id, name, group and system, each quoted, empty where it gives none. Then its programs and its formats, an
 // empty list where it gives none, written into `out`
 EMBED_INLINE void cli_tool_names_write(const ToolchainsFindCtx *args)
 {
@@ -497,7 +498,8 @@ EMBED_INLINE void cli_tool_names_write(const ToolchainsFindCtx *args)
     }
 }
 
-// whether a tool is used: it is needed, or `added` to the tree, or `seen` answers for one of the types it `uses`
+// whether a tool is in use: its manifest marks it `needed`, `added` holds it in the tree, or `seen` answers for one of
+// the types it `uses`
 EMBED_INLINE int cli_tool_used(const ToolchainsFindCtx *args)
 {
     const CliJson *const json = args->json;
@@ -537,8 +539,8 @@ EMBED_INLINE int cli_tool_versioned(const ToolchainsFindCtx *args)
                       .type = CFG_JSON_ARRAY);
 }
 
-// a tool's setup, versioned, needed, added and used marks written into `out`; `text` is the tool's id, NULL where it
-// gives none, and `added` is set from it
+// a tool's setup, versioned, needed, added and used marks written into `out`. The text `text` is the tool's id, NULL
+// where it gives none, and the code sets `added` from it
 EMBED_INLINE void cli_tool_flags_write(const ToolchainsFindCtx *args)
 {
     const CliJson *const json = args->json;
@@ -566,8 +568,8 @@ EMBED_INLINE void cli_tool_flags_write(const ToolchainsFindCtx *args)
                                  : ",\"used\":false");
 }
 
-// the version a found tool's version command prints, written into `out` as its "version" key; nothing where the
-// manifest lists no version command, the program is not found or the command fails
+// the version that a found tool's version command prints, written into `out` as its "version" key. The code writes
+// nothing where the manifest lists no version command, the search finds no program, or the command fails
 EMBED_INLINE void cli_tool_version_write(const ToolchainsFindCtx *args)
 {
     if (!args->found_read->has_program ||

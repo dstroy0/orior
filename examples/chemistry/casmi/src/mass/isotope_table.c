@@ -18,10 +18,9 @@
  * written: nothing is rounded.
  */
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 /** Decimal places a mass is stored at: femtodaltons. */
 #define TABLE_MASS_PLACES 15u
@@ -199,13 +198,28 @@ int program_main(int argument_count, char **arguments)
 {
     if (argument_count != 3)
     {
-        fprintf(stderr, "usage: %s NIST_TEXT OUTPUT_HEADER\n", arguments[0]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "usage: ");
+            mmgr_line_put(&engine_note.line, arguments[0]);
+            mmgr_line_put(&engine_note.line, " NIST_TEXT OUTPUT_HEADER");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    FILE *const input = fopen(arguments[1], "rb");
+    PlatformFile *const input = platform_file_open(arguments[1], "rb");
     if (input == NULL)
     {
-        fprintf(stderr, "cannot open %s\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "cannot open ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     char line[TABLE_LINE_BYTES];
@@ -214,14 +228,15 @@ int program_main(int argument_count, char **arguments)
     TableIsotope current;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &current, .bytes = sizeof(current), .val = 0);
     int refused = 0;
-    while (fgets(line, (int)sizeof(line), input) != NULL)
+    while (platform_file_text_read(line, (int)sizeof(line), input) != NULL)
     {
         line_number += 1u;
         const char *value = NULL;
         if ((value = table_field(line, "Atomic Number = ")) != NULL)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &current, .bytes = sizeof(current), .val = 0);
-            current.atomic_number = (unsigned int)strtoul(value, NULL, 10);
+            current.atomic_number = (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                            .src = value, .end = NULL, .base = 10);
             current.composition = -1ll;
             current.composition_uncertainty = -1ll;
             current.weight_low = -1ll;
@@ -233,7 +248,15 @@ int program_main(int argument_count, char **arguments)
                                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " \r\n");
             if (length == 0u || length >= sizeof(current.symbol))
             {
-                fprintf(stderr, "line %u: symbol refused\n", line_number);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "line ");
+                    mmgr_line_decimal(&engine_note.line, line_number, 1u);
+                    mmgr_line_put(&engine_note.line, ": symbol refused");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 refused = 1;
                 break;
             }
@@ -242,14 +265,23 @@ int program_main(int argument_count, char **arguments)
         }
         else if ((value = table_field(line, "Mass Number = ")) != NULL)
         {
-            current.mass_number = (unsigned int)strtoul(value, NULL, 10);
+            current.mass_number = (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                                                          .src = value, .end = NULL, .base = 10);
         }
         else if ((value = table_field(line, "Relative Atomic Mass = ")) != NULL)
         {
             if (!table_decimal_read(value, TABLE_MASS_PLACES, &current.mass, &current.mass_uncertainty,
                                     &current.mass_estimated))
             {
-                fprintf(stderr, "line %u: mass refused: %s", line_number, line);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "line ");
+                    mmgr_line_decimal(&engine_note.line, line_number, 1u);
+                    mmgr_line_put(&engine_note.line, ": mass refused: ");
+                    mmgr_line_put(&engine_note.line, line);
+                    engine_note_written(&engine_note);
+                }
                 refused = 1;
                 break;
             }
@@ -263,7 +295,15 @@ int program_main(int argument_count, char **arguments)
                 if (!table_decimal_read(start, TABLE_COMPOSITION_PLACES, &current.composition,
                                         &current.composition_uncertainty, NULL))
                 {
-                    fprintf(stderr, "line %u: composition refused: %s", line_number, line);
+                    {
+                        EngineNote engine_note;
+                        engine_note_begun(&engine_note);
+                        mmgr_line_put(&engine_note.line, "line ");
+                        mmgr_line_decimal(&engine_note.line, line_number, 1u);
+                        mmgr_line_put(&engine_note.line, ": composition refused: ");
+                        mmgr_line_put(&engine_note.line, line);
+                        engine_note_written(&engine_note);
+                    }
                     refused = 1;
                     break;
                 }
@@ -273,13 +313,29 @@ int program_main(int argument_count, char **arguments)
         {
             if (count >= TABLE_ISOTOPES_MAX || current.symbol[0] == '\0' || current.mass == 0ll)
             {
-                fprintf(stderr, "line %u: isotope incomplete or table full\n", line_number);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "line ");
+                    mmgr_line_decimal(&engine_note.line, line_number, 1u);
+                    mmgr_line_put(&engine_note.line, ": isotope incomplete or table full");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
                 refused = 1;
                 break;
             }
             if (!table_interval_read(value, &current.weight_low, &current.weight_high))
             {
-                fprintf(stderr, "line %u: atomic weight refused: %s", line_number, line);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "line ");
+                    mmgr_line_decimal(&engine_note.line, line_number, 1u);
+                    mmgr_line_put(&engine_note.line, ": atomic weight refused: ");
+                    mmgr_line_put(&engine_note.line, line);
+                    engine_note_written(&engine_note);
+                }
                 refused = 1;
                 break;
             }
@@ -287,41 +343,93 @@ int program_main(int argument_count, char **arguments)
             count += 1u;
         }
     }
-    fclose(input);
+    platform_file_close(input);
     if (refused || count == 0u)
     {
         return 1;
     }
-    FILE *const output = fopen(arguments[2], "wb");
+    PlatformFile *const output = platform_file_open(arguments[2], "wb");
     if (output == NULL)
     {
-        fprintf(stderr, "cannot write %s\n", arguments[2]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "cannot write ");
+            mmgr_line_put(&engine_note.line, arguments[2]);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
-    fprintf(output,
+    {
+        mmgr_line_put(
+            platform_file_line(output),
             "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n");
-    fprintf(output, "/**\n * @file isotope_table.h\n * @brief Every isotope NIST lists, generated by "
-                    "tools/isotope_table.c. Do not edit.\n *\n");
-    fprintf(output,
+    }
+    {
+        mmgr_line_put(platform_file_line(output), "/**\n * @file isotope_table.h\n * @brief Every isotope NIST lists, "
+                                                  "generated by tools/isotope_table.c. Do not edit.\n *\n");
+    }
+    {
+        mmgr_line_put(
+            platform_file_line(output),
             " * Source: NIST, Atomic Weights and Isotopic Compositions for All Elements (ascii2, isotype=all),\n");
-    fprintf(output,
+    }
+    {
+        mmgr_line_put(
+            platform_file_line(output),
             " * data/nist_isotopes.txt. Masses in femtodaltons, 10^-15 Da; compositions and their uncertainties\n");
-    fprintf(output, " * in 10^-10 parts, -1 where NIST gives none; the standard atomic weight interval's ends in\n");
-    fprintf(output, " * femtodaltons, -1 where NIST writes no interval. Every value is the decimal NIST wrote, stored "
-                    "exactly.\n */\n");
-    fprintf(output, "#ifndef ISOTOPE_TABLE_H\n#define ISOTOPE_TABLE_H\n\n");
-    fprintf(output, "#define CASMI_ISOTOPE_COUNT %uu\n\n", count);
-    fprintf(output, "static const CasmiIsotope casmi_isotope[CASMI_ISOTOPE_COUNT] = {\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(output),
+                      " * in 10^-10 parts, -1 where NIST gives none; the standard atomic weight interval's ends in\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(output), " * femtodaltons, -1 where NIST writes no interval. Every value is "
+                                                  "the decimal NIST wrote, stored exactly.\n */\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(output), "#ifndef ISOTOPE_TABLE_H\n#define ISOTOPE_TABLE_H\n\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(output), "#define CASMI_ISOTOPE_COUNT ");
+        mmgr_line_decimal(platform_file_line(output), count, 1u);
+        mmgr_line_put(platform_file_line(output), "u\n\n");
+    }
+    {
+        mmgr_line_put(platform_file_line(output), "static const CasmiIsotope casmi_isotope[CASMI_ISOTOPE_COUNT] = {\n");
+    }
     for (unsigned int isotope = 0u; isotope < count; isotope += 1u)
     {
         const TableIsotope *const entry = &s_isotope[isotope];
-        fprintf(output, "    {%uu, \"%s\", %uu, %lldll, %lldll, %d, %lldll, %lldll, %lldll, %lldll},\n",
-                entry->atomic_number, entry->symbol, entry->mass_number, entry->mass, entry->mass_uncertainty,
-                entry->mass_estimated, entry->composition, entry->composition_uncertainty, entry->weight_low,
-                entry->weight_high);
+        {
+            mmgr_line_put(platform_file_line(output), "    {");
+            mmgr_line_decimal(platform_file_line(output), entry->atomic_number, 1u);
+            mmgr_line_put(platform_file_line(output), "u, \"");
+            mmgr_line_put(platform_file_line(output), entry->symbol);
+            mmgr_line_put(platform_file_line(output), "\", ");
+            mmgr_line_decimal(platform_file_line(output), entry->mass_number, 1u);
+            mmgr_line_put(platform_file_line(output), "u, ");
+            mmgr_line_decimal_signed(platform_file_line(output), entry->mass);
+            mmgr_line_put(platform_file_line(output), "ll, ");
+            mmgr_line_decimal_signed(platform_file_line(output), entry->mass_uncertainty);
+            mmgr_line_put(platform_file_line(output), "ll, ");
+            mmgr_line_decimal_signed(platform_file_line(output), entry->mass_estimated);
+            mmgr_line_put(platform_file_line(output), ", ");
+            mmgr_line_decimal_signed(platform_file_line(output), entry->composition);
+            mmgr_line_put(platform_file_line(output), "ll, ");
+            mmgr_line_decimal_signed(platform_file_line(output), entry->composition_uncertainty);
+            mmgr_line_put(platform_file_line(output), "ll, ");
+            mmgr_line_decimal_signed(platform_file_line(output), entry->weight_low);
+            mmgr_line_put(platform_file_line(output), "ll, ");
+            mmgr_line_decimal_signed(platform_file_line(output), entry->weight_high);
+            mmgr_line_put(platform_file_line(output), "ll},\n");
+        }
     }
-    fprintf(output, "};\n\n#endif\n");
-    fclose(output);
+    {
+        mmgr_line_put(platform_file_line(output), "};\n\n#endif\n");
+    }
+    platform_file_close(output);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "wrote ");

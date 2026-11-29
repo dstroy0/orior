@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // matching_rule.cu: the exterior, its tails and the parts of the six matching functions of Duraiswami's matched core
 // as identities among stored functions (jet_rule.h)
+#include "../../../../src/cu/engine/engine_note.h"
 #include "run_cfg.h"
 
+#include "../../../../includes/platform/platform.h"
 #include "jet_rule.h"
 #include "record.h"
-#include "../../../../includes/platform/platform.h"
 
 // With A = 1/2 + h, D = 1/2 - h, d = 1 - eta^2 and L = 1 - 2 h eta^2, the paper's left sides are
 //     R_theta = T_{-(A+1/2)} F + v0 (X F_X + F) + U Z_{-(A+1/2)} F - 2 (X F)_XX,
@@ -179,7 +180,13 @@ int program_main(int count, char **arguments)
     static RunCfg cfg;
     if ((count != 2) || !run_cfg_open(arguments[1], &cfg, &results.line))
     {
-        fprintf(stderr, "matching_rule <cfg>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "matching_rule <cfg>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     // Every expression of the run, each given back as the run ends; A to D hold a term that an expression reads once
@@ -660,7 +667,7 @@ int program_main(int count, char **arguments)
     matching_rule_report(&results, fits, "  every exact value is stored in the build's width",
                          "  a value outgrew the build's width or an exponent passed a word",
                          "every exact value stored");
-    FILE *const record = record_open(arguments[1], &cfg, "report.record");
+    PlatformFile *const record = record_open(arguments[1], &cfg, "report.record");
     int recorded = 0;
     if (record != NULL)
     {

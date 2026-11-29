@@ -3,7 +3,7 @@
 #ifndef CFG_JSON_H
 #define CFG_JSON_H
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

@@ -15,13 +15,13 @@
 #ifndef CARRIER_FLOW_H
 #define CARRIER_FLOW_H
 
-#include "../../../../../../includes/regexp/regexp.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/regexp/regexp.h"
 #include "../teacher/run_channel.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the bytes of one operand of a case: two words of the run channel
 static const unsigned long long s_carrier_operand_bytes = 2ULL * sizeof(unsigned int);

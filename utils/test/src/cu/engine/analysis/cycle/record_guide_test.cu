@@ -8,18 +8,16 @@
 // decoded and checked against the arithmetic done directly. The test is one job on the device's tessera daemon,
 // submitted before the program is loaded onto the device.
 #include "../../../../../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "codegen_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "../../../../../../../includes/platform/platform_device.h"
-#include <stdlib.h>
 
 #define GUIDE_TEST_LINE 4096ull
 

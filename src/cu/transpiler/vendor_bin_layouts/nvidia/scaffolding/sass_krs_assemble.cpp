@@ -35,7 +35,7 @@ extern "C"
 #include "sass_target.h"
 #include "target.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the max parameters for which the program writes a form in every way. Past this, it writes the form with registers
 // alone. The assignments tried are three to the power of the parameters, and the form of the resident takes

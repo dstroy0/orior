@@ -17,7 +17,7 @@ typedef struct CliHighlightNameCtx CliHighlightNameCtx;
 // none: no token, no next, no state
 #define CLI_HIGHLIGHT_NONE 0xffffffffu
 
-// the max of each part one grammar contains as it is read
+// the max of each part that one grammar contains as the code reads it
 #define CLI_GRAMMAR_NODES (1u << 16u)
 
 #define CLI_GRAMMAR_ITEMS (1u << 15u)
@@ -65,8 +65,8 @@ typedef struct
     unsigned int count;
 } CliHighlightToken;
 
-// One case of a token, or one group's token: the case's text, none for a group, and its token; the word list the
-// case's text names with `@`, none where it names none; and whether the case is `@default`
+// One case of a token, or one group's token: the case's text, none for a group, and its token. Also the word list that
+// the case's text names with `@`, none where it names none, and whether the case is `@default`
 typedef struct
 {
     unsigned int key;
@@ -75,8 +75,8 @@ typedef struct
     int fallback;
 } CliHighlightCase;
 
-// A rule: its pattern, its arrays at the grammar's places, its token and the state it goes to, each none where it has
-// none, the state a text
+// A rule: its pattern, its arrays at the grammar's places, its token, and the state it goes to, each none where it has
+// none. The state is a text
 typedef struct
 {
     unsigned int node_first;
@@ -94,11 +94,13 @@ typedef struct
     unsigned int next;
 } CliHighlightRule;
 
-// A state, or a list of words: its name's text, and its rules or its words, `count` of the list from `first`; for a
-// state, the characters any of its rules that colors or changes the state can start a match at, every such rule's first
-// characters joined, and a table of the ASCII ones, 1 at each byte such a rule starts at, by which the colorer strides
-// over the characters no rule takes in one lookup a character; for a state the grammar's `indent` runs, the place among
-// the names of the name its close takes, none for any other; and whether a line begun with it on top begins a statement
+// A state, or a list of words: its name's text, and its rules or its words, `count` of the list from `first`. For a
+// state, also the characters at which a match can start for any of its rules that colors or changes the state. That is
+// every such rule's first characters joined. Also a table of the ASCII ones, 1 at each byte where such a rule starts.
+// By it, the colorer strides over the characters that no rule takes, in one lookup a character.
+//
+// For a state where the grammar's `indent` runs, the place among the names of the name that its close takes, none for
+// any other. Also whether a line that starts with it on top starts a statement
 typedef struct
 {
     unsigned int name;
@@ -110,11 +112,13 @@ typedef struct
     int begins;
 } CliHighlightList;
 
-// A grammar's parts, wherever they are stored: the patterns' nodes, items, child places and their first characters; the
-// rules, tokens and cases; the rules of each state in turn, and the states; the words, each list's in order, and the
-// lists; the names; and the texts, each ended by a NUL. Each count is how many it contains; whether the grammar starts
-// each line in root and sets case aside; and of its `indent`, whether it has one, the columns a tab reaches to the
-// next multiple of, and the rule whose pattern matches a line it passes over, a rule of no state, none for none
+// A grammar's parts, wherever the code stores them. That is the patterns' nodes, items, child places and their first
+// characters, and the rules, tokens and cases. Also the rules of each state in turn, and the states, and the words,
+// each list's in order, and the lists. Also the names, and the texts, each ended by a NUL. Each count is how many it
+// contains. Also whether the grammar starts each line in root and sets case aside.
+//
+// Of its `indent`, whether it has one, and the columns to whose next multiple a tab reaches. Also the rule whose
+// pattern matches a line that it passes over, a rule of no state, none for none
 typedef struct
 {
     RegexpNode *node;
@@ -149,10 +153,11 @@ typedef struct
     unsigned int skip;
 } CliGrammar;
 
-// The work state a grammar is read into, its parts placed in one cell the store takes for one read at the sizes the
-// grammar's JSON bounds, each no more than its CLI_GRAMMAR_ limit: the parts as a grammar contains them; each state's
-// own rules and includes before the includes are read in, a rule's place or an include's name marked; the work state a
-// pattern is read into; and how many of each the work state contains, the texts in bytes
+// The work state that the code reads a grammar into. Its parts are in one cell that the store takes for one read, at
+// the sizes that the grammar's JSON bounds. Each is no more than its CLI_GRAMMAR_ limit. That is the parts as a grammar
+// contains them. Also each state's own rules and includes before the code reads the includes in, with a rule's place or
+// an include's name marked. Also the work state that the code reads a pattern into, and how many of each the work state
+// contains, the texts in bytes
 typedef struct
 {
     RegexpNode *node;
@@ -185,15 +190,15 @@ typedef struct
     unsigned int text_max;
 } CliGrammarWorkState;
 
-// the bytes each line's ending is given among the endings: its states as JSON and the comma before it; a coloring whose
-// endings take more leaves them cut
+// the bytes that each line's ending gets among the endings: its states as JSON and the comma before it. A coloring
+// whose endings take more leaves them cut
 #define CLI_HIGHLIGHT_ENDING 256ULL
 
-// The coloring work state, its parts placed in one cell the store takes once and retains, at twice the sizes the
-// largest coloring requested so far, taken again only where a larger one comes: a line's characters, `max` of them for
-// the longest line; where each starts in UTF-16 units and the line's end last; its runs; the states stacked; the text a
-// case is picked by, four bytes a character; and the state each of `count` lines ends in, the endings occupying
-// `endings_size` bytes
+// The coloring work state. Its parts are in one cell that the store takes once and keeps, at twice the sizes of the
+// largest coloring so far. The store takes it again only where a larger one comes. That is a line's characters, `max`
+// of them for the longest line, and where each starts in UTF-16 units, with the line's end last. Also its runs, the
+// stacked states, and the text that picks a case, four bytes a character. Also the state that each of `count` lines
+// ends in, the endings in `endings_size` bytes
 typedef struct
 {
     unsigned int *characters;

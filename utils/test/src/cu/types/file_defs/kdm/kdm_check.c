@@ -23,15 +23,13 @@
 //
 // It runs in a query run (qry_run.sh): every file it writes is passed to the run's writer.
 #include "../../../../../../../includes/file_defs/kdm/kdm.h"
-#include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/file_defs/klang/klang.h"
+#include "../../../../../../../includes/platform/platform.h"
 
 #include "../../../../../../../includes/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -122,7 +120,12 @@ int program_main(int count, char **words)
         return 2;
     }
     char path[1024];
-    snprintf(path, sizeof(path), "%s/kdm_check.kdm", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/kdm_check.kdm");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if (qry_member_filed(
             path, s_written,
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ull)
@@ -181,15 +184,18 @@ int program_main(int count, char **words)
     char code[WHO_CODE_CHARACTERS + 1u];
     who_code(wrote, code, sizeof(code));
     char expected[2048];
-    snprintf(expected, sizeof(expected),
-             "kdm part\n"
-             "who %s\n"
-             "# a new comment\n"
-             "# operator\tnodes\tchain\tcost\truns\n"
-             "add\t1\tadd(w0, w1)\t2/1\t3\n"
-             "sub\t1\tsub(w0, w1)\t-\t0\n"
-             "who -\n" KDM_CHECK_TAIL,
-             code);
+    {
+        VerbaLinea expected_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&expected_line, "kdm part\nwho ");
+        mmgr_line_put(&expected_line, code);
+        mmgr_line_put(&expected_line, "\n"
+                                      "# a new comment\n"
+                                      "# operator\tnodes\tchain\tcost\truns\n"
+                                      "add\t1\tadd(w0, w1)\t2/1\t3\n"
+                                      "sub\t1\tsub(w0, w1)\t-\t0\n"
+                                      "who -\n" KDM_CHECK_TAIL);
+        (void)mmgr_line_finish(&expected_line);
+    }
     const char *text = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
     check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
@@ -203,15 +209,18 @@ int program_main(int count, char **words)
     const Who again = WHO_HERE;
     check_that(kdm_section_written_by(&s_file, "part", section, 4u, again), "the section is written again once more");
     who_code(again, code, sizeof(code));
-    snprintf(expected, sizeof(expected),
-             "kdm part\n"
-             "who %s\n"
-             "# a new comment\n"
-             "# operator\tnodes\tchain\tcost\truns\n"
-             "add\t1\tadd(w0, w1)\t2/1\t3\n"
-             "sub\t1\tsub(w0, w1)\t-\t0\n"
-             "who -\n" KDM_CHECK_TAIL,
-             code);
+    {
+        VerbaLinea expected_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&expected_line, "kdm part\nwho ");
+        mmgr_line_put(&expected_line, code);
+        mmgr_line_put(&expected_line, "\n"
+                                      "# a new comment\n"
+                                      "# operator\tnodes\tchain\tcost\truns\n"
+                                      "add\t1\tadd(w0, w1)\t2/1\t3\n"
+                                      "sub\t1\tsub(w0, w1)\t-\t0\n"
+                                      "who -\n" KDM_CHECK_TAIL);
+        (void)mmgr_line_finish(&expected_line);
+    }
     text = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
     check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
@@ -222,13 +231,13 @@ int program_main(int count, char **words)
     const Who piped = WHO_HERE;
     check_that(kdm_pipes_replaced_by(&s_file, comment, 1u, pipes, 1u, piped), "the pipes are replaced");
     who_code(piped, code, sizeof(code));
-    snprintf(expected, sizeof(expected),
-             ")__krs__\n"
-             "who %s\n"
-             "\n"
-             "# the pipes\n"
-             "pipe IADD3 IADD3 8 1\n",
-             code);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&buffer_line, ")__krs__\nwho ");
+        mmgr_line_put(&buffer_line, code);
+        mmgr_line_put(&buffer_line, "\n\n# the pipes\npipe IADD3 IADD3 8 1\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     text = joined(&s_file, s_file.lines - 5u, s_text_bytes, sizeof(s_text_bytes));
     check_that((text != NULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -263,14 +272,13 @@ int program_main(int count, char **words)
                                     "sub\t1\tsub(w0, w1)\t-\t0"};
     check_that(kfile_lines_written_by(&s_file, 1u, changed, 4u, whole), "a file is written again with a line changed");
     who_code(whole, code, sizeof(code));
-    snprintf(expected, sizeof(expected),
-             "kdm part\n"
-             "# a comment\n"
-             "who %s\n"
-             "add\t1\tadd(w0, w1)\t2/1\t3\n"
-             "who -\n"
-             "sub\t1\tsub(w0, w1)\t-\t0\n",
-             code);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&buffer_line, "kdm part\n# a comment\nwho ");
+        mmgr_line_put(&buffer_line, code);
+        mmgr_line_put(&buffer_line, "\nadd\t1\tadd(w0, w1)\t2/1\t3\nwho -\nsub\t1\tsub(w0, w1)\t-\t0\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     text = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
     check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
@@ -287,9 +295,20 @@ int program_main(int count, char **words)
     // place once the run ends, which chain_check.sh looks for. Its text names this run's .qry, which no other run's
     // file names
     char put_path[1024];
-    snprintf(put_path, sizeof(put_path), "%s/kdm_check_put.kdm", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(put_path, sizeof(put_path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/kdm_check_put.kdm");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     char put_text[1200];
-    snprintf(put_text, sizeof(put_text), "kdm put\n# %s\n", qry_member_path());
+    {
+        VerbaLinea buffer_line = mmgr_line_over(put_text, sizeof(put_text));
+        mmgr_line_put(&buffer_line, "kdm put\n# ");
+        mmgr_line_put(&buffer_line, qry_member_path());
+        mmgr_line_put(&buffer_line, "\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(qry_member_filed(put_path, put_text,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
@@ -354,7 +373,13 @@ int program_main(int count, char **words)
         who_code(part, code, sizeof(code));
         const char *const after = joined(&s_file, 0u, s_text_bytes, sizeof(s_text_bytes));
         char head[64];
-        snprintf(head, sizeof(head), "who %s\n", code);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(head, sizeof(head));
+            mmgr_line_put(&buffer_line, "who ");
+            mmgr_line_put(&buffer_line, code);
+            mmgr_line_put(&buffer_line, "\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         const size_t first_line = (before != NULL) ? (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = before,
                                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\n") +
                                                       1u)

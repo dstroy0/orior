@@ -6,9 +6,6 @@
 
 #include "tiff.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #define TIFF_LEADING_AXES 3u
 #define TIFF_ENTRIES_MAX 65535ULL
 #define TIFF_TILE_SAMPLES_MAX 16777216ULL

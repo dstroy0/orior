@@ -4,6 +4,7 @@
 #ifndef ORIOR_DESCENT_H
 #define ORIOR_DESCENT_H
 
+#include "embed_types.h"
 #include "orior_field.h"
 
 #ifdef __cplusplus
@@ -55,11 +56,11 @@ extern "C"
     {
         size_t *offsets;         /**< Where the call writes the chosen offsets [BORROWS]. */
         size_t count;            /**< Offsets to place. At max ORIOR_STEER_ANCHORS. */
-        const uint8_t *corpus;   /**< Bytes that the search runs over [BORROWS]. Unread where `any` is non-null. */
+        const embed_u8 *corpus;  /**< Bytes that the search runs over [BORROWS]. Unread where `any` is non-null. */
         size_t corpus_len;       /**< How many. Unread where `any` is non-null. */
-        const uint8_t *needle;   /**< Bytes to find [BORROWS]. Unread where `any` is non-null. */
+        const embed_u8 *needle;  /**< Bytes to find [BORROWS]. Unread where `any` is non-null. */
         size_t needle_len;       /**< How many. Unread where `any` is non-null. */
-        uint8_t *survivors;      /**< One byte per alignment, written during the call [BORROWS]. THE
+        embed_u8 *survivors;     /**< One byte per alignment, written during the call [BORROWS]. THE
                                   *   OUTPUT OF THE DESCENT, AND NOT A TEMPORARY: it records, per alignment,
                                   *   whether the probes left that alignment located. A caller that wants
                                   *   only the depth can discard it. A caller that wants to know WHICH
@@ -67,15 +68,15 @@ extern "C"
         size_t survivors_length; /**< How many. Must reach the alignment count, or the call errors. */
         size_t sample_stride;    /**< Plan on each Nth alignment. Zero reads as one. */
         int force_full_depth;    /**< Non-zero descends each level, and ignores the destroy rule. */
-        const OriorField *any;  /**< A field of any symbol type [BORROWS]. Null takes the byte path. */
-        int resume;             /**< Non-zero starts the descent from the survivors already in the buffer,
-                                 *   and does not reset them to all located. A caller uses it to compose a
-                                 *   recursive spawn: descend, then descend again over the survivors that
-                                 *   the last descent left. Each child reads only what its parent left
-                                 *   located. Zero, the default, resets the buffer, and each current caller
-                                 *   gets that. The engine does not check that the set it receives is a valid
-                                 *   superset, and leaves that to the caller. The engine verifies a lone
-                                 *   survivor against the conditions not yet tested before it finds it. */
+        const OriorField *any;   /**< A field of any symbol type [BORROWS]. Null takes the byte path. */
+        int resume;              /**< Non-zero starts the descent from the survivors already in the buffer,
+                                  *   and does not reset them to all located. A caller uses it to compose a
+                                  *   recursive spawn: descend, then descend again over the survivors that
+                                  *   the last descent left. Each child reads only what its parent left
+                                  *   located. Zero, the default, resets the buffer, and each current caller
+                                  *   gets that. The engine does not check that the set it receives is a valid
+                                  *   superset, and leaves that to the caller. The engine verifies a lone
+                                  *   survivor against the conditions not yet tested before it finds it. */
     } OriorSteerDescent;
 
 /**
@@ -248,14 +249,14 @@ extern "C"
      */
     typedef struct
     {
-        OriorProbe *probes;     /**< Where the call writes the chosen probes [BORROWS]. */
+        OriorProbe *probes;      /**< Where the call writes the chosen probes [BORROWS]. */
         size_t count;            /**< Probes to place. At max ORIOR_STEER_ANCHORS. */
-        const uint8_t *corpus;   /**< Bytes that the search runs over [BORROWS]. */
+        const embed_u8 *corpus;  /**< Bytes that the search runs over [BORROWS]. */
         size_t corpus_len;       /**< How many. */
-        const uint8_t *needle;   /**< Bytes to find [BORROWS]. */
+        const embed_u8 *needle;  /**< Bytes to find [BORROWS]. */
         size_t needle_len;       /**< How many. */
         size_t max_length;       /**< Longest eye to consider. One restricts the sweep to arms. */
-        uint8_t *survivors;      /**< One byte per alignment, written during the call [BORROWS]. THE
+        embed_u8 *survivors;     /**< One byte per alignment, written during the call [BORROWS]. THE
                                   *   OUTPUT OF THE SWEEP, AND NOT A TEMPORARY, exactly as for
                                   *   OriorSteerDescent: it records which alignments the probes left
                                   *   located. */
@@ -313,7 +314,7 @@ extern "C"
     size_t orior_steer_sweep_probes(const OriorSteerSweep *args);
 
     /** @brief Corpus bytes read by an anchor probe since the last reset. */
-    extern uint64_t orior_steer_probes;
+    extern embed_u64 orior_steer_probes;
 
     /** @brief Sets the probe counter to zero. */
     void orior_steer_probes_reset(void);
@@ -341,8 +342,8 @@ extern "C"
      *          probe and no offset that indexes one. That matches the reference engine, which reports an empty
      *          needle as present at each alignment.
      */
-    size_t orior_steer_count(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle, size_t needle_len,
-                              int steered);
+    size_t orior_steer_count(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                             int steered);
 
     /**
      * @brief Counts occurrences with a probe set that the caller supplies, in the order given.
@@ -367,8 +368,8 @@ extern "C"
      * @note `orior_steer_probes` counts the corpus bytes that the probes read, as it does for orior_steer_count.
      *       Reset it before a run, and read it after.
      */
-    size_t orior_steer_count_with_probes(const uint8_t *corpus, size_t corpus_len, const uint8_t *needle,
-                                          size_t needle_len, const OriorProbe *probes, size_t count);
+    size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle,
+                                         size_t needle_len, const OriorProbe *probes, size_t count);
 
 #ifdef __cplusplus
 }

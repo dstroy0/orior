@@ -13,14 +13,12 @@
 #include "tessera_measure.h"
 #include "tessera_text.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #if defined(_WIN32)
 #define NOMINMAX
 #include <direct.h>
 #include <windows.h>
 #else
+#include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
@@ -121,7 +119,6 @@ unsigned long long daemon_now(void);
 unsigned long long daemon_wall(void);
 
 void daemon_wait_until(unsigned long long when);
-
 
 // the file `name` in the daemon's root
 int daemon_state_file(const char *name, char *path);

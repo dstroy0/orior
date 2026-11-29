@@ -29,13 +29,13 @@
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
+#include "../../../src/cu/engine/engine_note.h"
 #include "sim.h"
 
 #include "../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #define STAGE_STEPS_MAX 32u
 #define STAGE_FIELDS_MAX 8u
@@ -165,7 +165,6 @@ static StageText stage_text_of(const StageWhole &value)
         return text;
     }
     mmgr_line_put(&line, "0x");
-    char limb[16];
     int leading = 1;
     for (unsigned int at = value.count; at > 0u; at -= 1u)
     {
@@ -173,8 +172,8 @@ static StageText stage_text_of(const StageWhole &value)
         {
             continue;
         }
-        snprintf(limb, sizeof(limb), leading ? "%x" : "%08x", value.limb[at - 1u]);
-        mmgr_line_put(&line, limb);
+        // the first limb in its own digits, and each limb after it in all eight
+        mmgr_line_hex(&line, value.limb[at - 1u], leading ? 1u : 8u);
         leading = 0;
     }
     (void)mmgr_line_finish(&line);
@@ -189,7 +188,12 @@ static StageText stage_decimal_of(const StageWhole &whole, const StageWhole &dig
     mmgr_line_put(&line, stage_text_of(whole).bytes);
     // the six digits are below 10^6, which the first limb stores
     char fraction[16];
-    snprintf(fraction, sizeof(fraction), ".%06u", digits.limb[0]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(fraction, sizeof(fraction));
+        mmgr_line_put(&buffer_line, ".");
+        mmgr_line_decimal(&buffer_line, digits.limb[0], 6u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     mmgr_line_put(&line, fraction);
     (void)mmgr_line_finish(&line);
     return text;
@@ -292,7 +296,8 @@ static void stage_digits_program(unsigned int bits, StageProgram *program)
     const unsigned int den = stage_field(program, bits);
     stage_output(program, stage_step(program, ENGINE_RECORD_QUOTIENT, num, den));
     const unsigned int rest = stage_step(program, ENGINE_RECORD_REMAINDER, num, den);
-    const unsigned int scaled = stage_step(program, ENGINE_RECORD_PRODUCT, rest, stage_constant(program, STAGE_DIGITS_SCALE));
+    const unsigned int scaled =
+        stage_step(program, ENGINE_RECORD_PRODUCT, rest, stage_constant(program, STAGE_DIGITS_SCALE));
     stage_output(program, stage_step(program, ENGINE_RECORD_QUOTIENT, scaled, den));
 }
 
@@ -365,7 +370,17 @@ static int stage_fits(const char *name)
     {
         return 1;
     }
-    fprintf(stderr, "  the %s stage refuses an output wider than %u limbs\n", name, STAGE_WHOLE_LIMBS);
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  the ");
+        mmgr_line_put(&engine_note.line, name);
+        mmgr_line_put(&engine_note.line, " stage refuses an output wider than ");
+        mmgr_line_decimal(&engine_note.line, STAGE_WHOLE_LIMBS, 1u);
+        mmgr_line_put(&engine_note.line, " limbs");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     return 0;
 }
 
@@ -373,8 +388,17 @@ static int stage_fits(const char *name)
 static int stage_position(SimResults *job, Stage *stage, EngineError *error)
 {
     const StageProgram *program = &stage->program;
-    const KeymathRecordRequest encode = {program->steps, program->count, program->field_bits, program->fields,
-                                         1u, program->outputs, program->output_count, NULL, 0u, &stage->key, error};
+    const KeymathRecordRequest encode = {program->steps,
+                                         program->count,
+                                         program->field_bits,
+                                         program->fields,
+                                         1u,
+                                         program->outputs,
+                                         program->output_count,
+                                         NULL,
+                                         0u,
+                                         &stage->key,
+                                         error};
     int ok = keymath_record_encode(&encode) != KEYMATH_ERROR;
     stage_check(job, ok, "keymath imprints the ", stage->name, " program");
     const unsigned int in_limbs[ENGINE_RECORD_MEMBERS_MAX] = {(program->record_bits + 31u) / 32u, 0u, 0u};
@@ -403,8 +427,8 @@ static int stage_sweep(SimResults *job, Stage *stage, const unsigned int *record
          (platform_device_room_taken(out_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)(device_out))) &&
          (platform_device_crossed_into(device_in, records, record_words * sizeof(unsigned int)));
-    const CycleRecordRunRequest run = {stage->record, {device_in, NULL, NULL}, {lanes, 0ull, 0ull}, NULL, lanes,
-                                       *device_out, error};
+    const CycleRecordRunRequest run = {
+        stage->record, {device_in, NULL, NULL}, {lanes, 0ull, 0ull}, NULL, lanes, *device_out, error};
     ok = ok && (cycle_record_run(&run) == (long)lanes);
     stage_check(job, ok, "every lane runs the ", name, " program on the device");
     *out = (unsigned int *)stage_cell(out_words, sizeof(unsigned int));
@@ -703,18 +727,19 @@ typedef struct
 static int stage_lines(const char *path, StageLines *lines)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = lines, .bytes = sizeof(*lines), .val = 0);
-    FILE *in = fopen(path, "rb");
+    PlatformFile *in = platform_file_open(path, "rb");
     if (in == NULL)
     {
         return 0;
     }
-    int ok = (fseek(in, 0, SEEK_END) == 0);
-    const long size = ok ? ftell(in) : -1l;
-    ok = ok && (size >= 0l) && (fseek(in, 0, SEEK_SET) == 0);
+    int ok = (platform_file_seek(in, 0, PLATFORM_FILE_FROM_END) == 0);
+    const long size = ok ? platform_file_tell(in) : -1l;
+    ok = ok && (size >= 0l) && (platform_file_seek(in, 0, PLATFORM_FILE_FROM_START) == 0);
     lines->size = ok ? (unsigned long long)size : 0ull;
     lines->bytes = ok ? (char *)stage_cell(lines->size + 1ull, 1u) : NULL;
-    ok = ok && (lines->bytes != NULL) && (fread(lines->bytes, 1u, (size_t)lines->size, in) == (size_t)lines->size);
-    fclose(in);
+    ok = ok && (lines->bytes != NULL) &&
+         (platform_file_read_items(lines->bytes, 1u, (size_t)lines->size, in) == (size_t)lines->size);
+    platform_file_close(in);
     // the lines counted, then their cell taken, then each break made a terminator
     for (int pass = 0; ok && (pass < 2); pass += 1)
     {
@@ -835,7 +860,8 @@ static void stage_count_program(int masked, StageProgram *program)
     const unsigned int moved = stage_step(program, ENGINE_RECORD_QUOTIENT, fours, stage_constant(program, 16ull));
     const unsigned int joined = stage_step(program, ENGINE_RECORD_SUM, fours, moved);
     const unsigned int bytes = stage_step(program, ENGINE_RECORD_AND, joined, stage_constant(program, 0x0F0F0F0Full));
-    const unsigned int spread = stage_step(program, ENGINE_RECORD_PRODUCT, bytes, stage_constant(program, 0x01010101ull));
+    const unsigned int spread =
+        stage_step(program, ENGINE_RECORD_PRODUCT, bytes, stage_constant(program, 0x01010101ull));
     const unsigned int top = stage_step(program, ENGINE_RECORD_QUOTIENT, spread, stage_constant(program, 1ull << 24u));
     stage_output(program, stage_step(program, ENGINE_RECORD_AND, top, stage_constant(program, 0xFFull)));
 }

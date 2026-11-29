@@ -9,8 +9,10 @@
 #include "../../../../../ui/gui/src/stages.h"
 #include "../cli/cli_check.h"
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -54,9 +56,11 @@ int main(void)
               "the stages run from the slide's start to its end, made for the claim's sends");
     const GuiStage *const first = &stages.stage[0];
     const GuiStage *const last = &stages.stage[stages.count - 1u];
-    cli_check((first->frame.claim.grown_top == grown_top_before) && (claim.grown_top == last->frame.claim.grown_top),
-              "the first stage's slats are the claim's at the start, and the claim's come out as the last stage has them");
-    cli_check(last->frame.claim.claim > first->frame.claim.claim, "the last stage's claim is further on than the first's");
+    cli_check(
+        (first->frame.claim.grown_top == grown_top_before) && (claim.grown_top == last->frame.claim.grown_top),
+        "the first stage's slats are the claim's at the start, and the claim's come out as the last stage has them");
+    cli_check(last->frame.claim.claim > first->frame.claim.claim,
+              "the last stage's claim is further on than the first's");
 
     cli_check(EMBED_CALL(gui_stages_read.at, GuiStagesReadCfg, .time_ms = 500ULL, .stages_read = &stages) == first,
               "a moment before the first stage is the first's");

@@ -5,6 +5,7 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scheduler_internal.h"
 
@@ -74,8 +75,8 @@ static unsigned int scheduler_operation(const char *name)
         mmgr_line_put(&buffer_line, name);
         (void)mmgr_line_finish(&buffer_line);
     }
-    made->soonest_read = UINT_MAX;
-    made->soonest_after_earlier = UINT_MAX;
+    made->soonest_read = 0xFFFFFFFFu;
+    made->soonest_after_earlier = 0xFFFFFFFFu;
     s_operations += 1u;
     return s_operations - 1u;
 }
@@ -126,7 +127,7 @@ static void scheduler_reads(const char *text, SchedulerInstruction *instruction)
                                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "R"))
     {
         // Explicit cast reads the byte as its code point
-        const int starts = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (uint8_t)walk[1]) &&
+        const int starts = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)walk[1]) &&
                            ((walk == text) || ((walk[-1] != 'U') && (walk[-1] != 'S')));
         if (!starts)
         {

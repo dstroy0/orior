@@ -4,6 +4,7 @@
 #include "keys.h"
 #include "../command_line/cli_internal.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
 // A key the terminal sends a sequence for: its name as the window names it, and what it sends
 typedef struct
@@ -96,7 +97,7 @@ EMBED_INLINE int keys_modified(const KeysCtx *args)
     const int alt = (args->mods & CLI_TERMINAL_MOD_ALT) != 0u;
     const int shift = (args->mods & CLI_TERMINAL_MOD_SHIFT) != 0u;
     // Explicit cast reads the byte as its code point
-    const int character = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)key});
+    const int character = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)key});
     if (control && !alt)
     {
         // a character or one of @ [ \ ] ^ _ is its code less 64; Space, / and ? have control characters of their own

@@ -7,8 +7,6 @@
 #include "../../../../../ui/gui/src/tabs.h"
 #include "../cli/cli_check.h"
 
-#include <math.h>
-
 // whether any pixel of `rect` is `color`
 static int colored(const GuiRaster *raster, GuiRect rect, GuiColor color)
 {
@@ -25,8 +23,10 @@ static int colored(const GuiRaster *raster, GuiRect rect, GuiColor color)
     return 0;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),

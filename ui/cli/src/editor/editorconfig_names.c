@@ -6,9 +6,10 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "editorconfig.h"
+#include "embed_types.h"
 
-// A pattern spread: the file's name or path its texts are matched against, the text spread so far, and how many texts
-// were matched
+// A pattern spread: the file's name or path that the code matches its texts against, the text spread so far, and how
+// many texts matched
 typedef struct
 {
     const unsigned int *target;
@@ -16,7 +17,7 @@ typedef struct
     unsigned int built[CLI_PATH_MAX_LEN];
     unsigned int tried;
 } CliSpreading;
-// what of a pattern is left to spread after the piece at hand: a piece, and what is left after it
+// what of a pattern remains to spread after the piece at hand: a piece, and what remains after it
 typedef struct CliPending
 {
     const unsigned int *at;
@@ -47,8 +48,8 @@ typedef struct
 
 static int cli_glob(const EditorconfigNamesCtx *args);
 
-// whether a pattern, `pattern_length` characters at `pattern`, names the whole of what is left of a text, `length`
-// characters at `text`, past any of its first `stop` characters, or past none of them
+// whether a pattern, `pattern_length` characters at `pattern`, names all that remains of a text, `length` characters at
+// `text`. That is past any of its first `stop` characters, or past none of them
 EMBED_INLINE int cli_glob_past_any(const EditorconfigNamesCtx *args)
 {
     for (unsigned long long at = 0ULL; at <= args->stop; at += 1ULL)
@@ -62,8 +63,8 @@ EMBED_INLINE int cli_glob_past_any(const EditorconfigNamesCtx *args)
     return 0;
 }
 
-// whether `text`'s first character is in the set of a pattern's `[` at `pattern`, its `]` at `close`: a `!` first
-// negating the set, and `a-z` located for each character from a to z
+// whether the first character of `text` is in the set of a pattern's `[` at `pattern`, with its `]` at `close`. A `!`
+// first makes the set exclude its characters, and `a-z` stands for each character from a to z
 EMBED_INLINE int cli_glob_set(const EditorconfigNamesCtx *args)
 {
     const unsigned int *set = args->pattern + 1u;
@@ -151,8 +152,8 @@ static int cli_glob(const EditorconfigNamesCtx *args)
                       .length = args->length - 1ULL);
 }
 
-// `length` characters at `at` put after the text spread so far, which ends at `built`: 1, or 0 where the text would not
-// fit and is not matched
+// the `length` characters at `at` put after the text spread so far, which ends at `built`: 1, or 0 where the text would
+// not fit, with no match
 EMBED_INLINE int cli_build(const EditorconfigNamesCtx *args)
 {
     unsigned long long *built = args->built_pointer;
@@ -166,8 +167,8 @@ EMBED_INLINE int cli_build(const EditorconfigNamesCtx *args)
     return 1;
 }
 
-// the whole number written in `length` characters at `at`, an optional sign before its digits: 1, or 0 where they are
-// not one or it is past what a long long stores
+// the whole number written in `length` characters at `at`, with an optional sign before its digits. The call gives 1,
+// or 0 where they are not one or it is past what a long long stores
 EMBED_INLINE int cli_span_is_whole_word(const EditorconfigNamesCtx *args)
 {
     long long *number = args->number;
@@ -186,7 +187,7 @@ EMBED_INLINE int cli_span_is_whole_word(const EditorconfigNamesCtx *args)
         const unsigned int digit = args->at[step] - '0';
         // Explicit cast reads the byte as its code point
         if (!((((args->at[step]) < 0x80u) &&
-               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(args->at[step])}))) ||
+               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(args->at[step])}))) ||
             (size > ((max - digit) / 10ULL)))
         {
             return 0;
@@ -200,7 +201,7 @@ EMBED_INLINE int cli_span_is_whole_word(const EditorconfigNamesCtx *args)
 
 static int cli_spread_match(const EditorconfigNamesCtx *args);
 
-// what is left after a piece spread: the next piece, or the text matched where nothing is
+// what remains after a piece spread: the next piece, or the text matched where nothing remains
 static int cli_spread_on(const EditorconfigNamesCtx *args)
 {
     if (args->pending != NULL)
@@ -227,8 +228,8 @@ EMBED_INLINE long long cli_depth_step(const EditorconfigNamesCtx *args)
     return 0LL;
 }
 
-// the whole numbers from `low` to `high`, at max CLI_SPREAD_MAX of them, each put in its turn after the text spread
-// so far, which ends at `built`, with what is `pending` after the braces: 1 where a text is matched, else 0
+// the whole numbers from `low` to `high`, at max CLI_SPREAD_MAX of them, each put in its turn after the text spread so
+// far. That text ends at `built`, with what is `pending` after the braces: 1 where a text matches, else 0
 EMBED_INLINE int cli_brace_numbers(const EditorconfigNamesCtx *args)
 {
     for (unsigned long long count = 0ULL; count < CLI_SPREAD_MAX; count += 1ULL)
@@ -272,9 +273,9 @@ EMBED_INLINE int cli_brace_parts(const EditorconfigNamesCtx *args)
     return parts;
 }
 
-// each choice of the inside of braces, `length` characters at `at`, a text between its commas at depth zero, spread in
-// its turn after the text spread so far, which ends at `built`, with what is `pending` after the braces: 1 where a text
-// is matched, else 0
+// each choice of the inside of braces, `length` characters at `at`, a text between its commas at depth zero. The code
+// spreads each in its turn after the text spread so far, which ends at `built`. What is `pending` after the braces
+// comes after it: 1 where a text matches, else 0
 EMBED_INLINE int cli_brace_choices(const EditorconfigNamesCtx *args)
 {
     long long depth = 0LL;
@@ -336,8 +337,8 @@ static int cli_brace(const EditorconfigNamesCtx *args)
                       .at = inner, .length = inner_length, .pending = &tail);
 }
 
-// the piece at `at` spread: its first pair of braces at depth zero, or the piece as it is where it has none, and
-// what is left after it. A backslash escapes nothing here; it is retained for the glob
+// the piece at `at` spread: its first pair of braces at depth zero, or the piece as it is where it has none. Also what
+// remains after it. A backslash escapes nothing here, and the code keeps it for the glob
 static int cli_spread_match(const EditorconfigNamesCtx *args)
 {
     unsigned long long built = args->built;

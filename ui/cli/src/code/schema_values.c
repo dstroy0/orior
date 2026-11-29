@@ -6,6 +6,7 @@
 // string checked against the keywords that bound them
 #include "../../../../includes/arith/arith.h"
 #include "../../../../includes/regexp/regexp.h"
+#include "embed_types.h"
 #include "schema_internal.h"
 
 #include "../text/text.h"
@@ -97,7 +98,7 @@ int cli_schema_u64(const CliSchemaJsonNodeValueU64sCtx *args)
     for (unsigned long long at = 0ULL; at < one->length; at += 1u)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]})) || (read > (~0ULL - 9u) / 10u))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]})) || (read > (~0ULL - 9u) / 10u))
         {
             return 0;
         }

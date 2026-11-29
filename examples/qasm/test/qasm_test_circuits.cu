@@ -18,12 +18,21 @@ static void exact_only(void)
     char bitstring[QASM_CLBITS_MAX + 1u];
     qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, bitstring, sizeof(bitstring));
     const unsigned int zero[QASM_WIDE_LIMBS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-    check(ran && (circuit.rounded_gates == 0u) &&
-              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = circuit.bound, .other = zero, .bytes = sizeof(zero)) == 0) &&
-              units_are_power(outcome.peak_units, 2u * QASM_FRACTION_BITS) && (outcome.proved != 0u) &&
-              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                          .other = "1100", .ci = EMBED_FALSE)),
-          "exact gates only: E = 0, p(%s) = 1 exactly, proved", bitstring);
+    {
+        char formed[1024];
+        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        mmgr_line_put(&formed_line, "exact gates only: E = 0, p(");
+        mmgr_line_put(&formed_line, bitstring);
+        mmgr_line_put(&formed_line, ") = 1 exactly, proved");
+        (void)mmgr_line_finish(&formed_line);
+        check(
+            ran && (circuit.rounded_gates == 0u) &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = circuit.bound, .other = zero, .bytes = sizeof(zero)) == 0) &&
+                units_are_power(outcome.peak_units, 2u * QASM_FRACTION_BITS) && (outcome.proved != 0u) &&
+                (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                            .other = "1100", .ci = EMBED_FALSE)),
+            formed);
+    }
     if (ran)
     {
         qasm_release(&circuit);
@@ -43,15 +52,25 @@ static void rxx_split(void)
     char second[QASM_CLBITS_MAX + 1u];
     qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, peak, sizeof(peak));
     qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ull, second, sizeof(second));
-    check(ran &&
-              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = peak, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "11",
-                          .ci = EMBED_FALSE)) &&
-              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "00",
-                          .ci = EMBED_FALSE)) &&
-              (outcome.proved != 0u) &&
-              within(outcome.peak_units, 3u, (2u * QASM_FRACTION_BITS) - 2u, outcome.slack_units) &&
-              within(outcome.runner_up_units, 1u, (2u * QASM_FRACTION_BITS) - 2u, outcome.slack_units),
-          "rxx(2 pi/3): p(%s) = 3/4 and p(%s) = 1/4 within the slack, proved", peak, second);
+    {
+        char formed[1024];
+        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        mmgr_line_put(&formed_line, "rxx(2 pi/3): p(");
+        mmgr_line_put(&formed_line, peak);
+        mmgr_line_put(&formed_line, ") = 3/4 and p(");
+        mmgr_line_put(&formed_line, second);
+        mmgr_line_put(&formed_line, ") = 1/4 within the slack, proved");
+        (void)mmgr_line_finish(&formed_line);
+        check(ran &&
+                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = peak, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                              .other = "11", .ci = EMBED_FALSE)) &&
+                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                              .other = "00", .ci = EMBED_FALSE)) &&
+                  (outcome.proved != 0u) &&
+                  within(outcome.peak_units, 3u, (2u * QASM_FRACTION_BITS) - 2u, outcome.slack_units) &&
+                  within(outcome.runner_up_units, 1u, (2u * QASM_FRACTION_BITS) - 2u, outcome.slack_units),
+              formed);
+    }
     if (ran)
     {
         qasm_release(&circuit);
@@ -66,24 +85,69 @@ static void inverse_fourier(void)
     const unsigned int size = 1u << n;
     char *const text = (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, 0);
     Text built = {text, 0u};
-    text_add(&built, "%sqreg q[%u];\ncreg c[%u];\n", HEADER, n, n);
+    {
+        VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+        mmgr_line_put(&formed_line, HEADER);
+        mmgr_line_put(&formed_line, "qreg q[");
+        mmgr_line_decimal(&formed_line, n, 1u);
+        mmgr_line_put(&formed_line, "];\ncreg c[");
+        mmgr_line_decimal(&formed_line, n, 1u);
+        mmgr_line_put(&formed_line, "];\n");
+        built.length += mmgr_line_finish(&formed_line);
+    }
     // (|0> + e^{2 pi i k 2^j / N}|1>) / sqrt 2 on qubit j is the Fourier state of k, bit j of x on qubit j
     for (unsigned int j = 0u; j < n; j += 1u)
     {
-        text_add(&built, "h q[%u];\nu1(2*pi*%u/%u) q[%u];\n", j, (k << j) % size, size, j);
+        {
+            VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+            mmgr_line_put(&formed_line, "h q[");
+            mmgr_line_decimal(&formed_line, j, 1u);
+            mmgr_line_put(&formed_line, "];\nu1(2*pi*");
+            mmgr_line_decimal(&formed_line, (k << j) % size, 1u);
+            mmgr_line_put(&formed_line, "/");
+            mmgr_line_decimal(&formed_line, size, 1u);
+            mmgr_line_put(&formed_line, ") q[");
+            mmgr_line_decimal(&formed_line, j, 1u);
+            mmgr_line_put(&formed_line, "];\n");
+            built.length += mmgr_line_finish(&formed_line);
+        }
     }
     // the inverse of Qiskit's QFT: the swaps, then for each j its controlled phases and its h
     for (unsigned int i = 0u; i < (n / 2u); i += 1u)
     {
-        text_add(&built, "swap q[%u],q[%u];\n", i, n - 1u - i);
+        {
+            VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+            mmgr_line_put(&formed_line, "swap q[");
+            mmgr_line_decimal(&formed_line, i, 1u);
+            mmgr_line_put(&formed_line, "],q[");
+            mmgr_line_decimal(&formed_line, n - 1u - i, 1u);
+            mmgr_line_put(&formed_line, "];\n");
+            built.length += mmgr_line_finish(&formed_line);
+        }
     }
     for (unsigned int j = 0u; j < n; j += 1u)
     {
         for (unsigned int m = 0u; m < j; m += 1u)
         {
-            text_add(&built, "cp(-pi/%u) q[%u],q[%u];\n", 1u << (j - m), j, m);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, "cp(-pi/");
+                mmgr_line_decimal(&formed_line, 1u << (j - m), 1u);
+                mmgr_line_put(&formed_line, ") q[");
+                mmgr_line_decimal(&formed_line, j, 1u);
+                mmgr_line_put(&formed_line, "],q[");
+                mmgr_line_decimal(&formed_line, m, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
-        text_add(&built, "h q[%u];\n", j);
+        {
+            VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+            mmgr_line_put(&formed_line, "h q[");
+            mmgr_line_decimal(&formed_line, j, 1u);
+            mmgr_line_put(&formed_line, "];\n");
+            built.length += mmgr_line_finish(&formed_line);
+        }
     }
     text_add(&built, "measure q -> c;\n");
     char reason[QASM_REASON_CAPACITY];
@@ -95,12 +159,28 @@ static void inverse_fourier(void)
     char wanted[QASM_CLBITS_MAX + 1u];
     qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, bitstring, sizeof(bitstring));
     qasm_bitstring(&circuit, k, wanted, sizeof(wanted));
-    check(ran &&
-              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                          .other = wanted, .ci = EMBED_FALSE)) &&
-              (outcome.proved != 0u) && within(outcome.peak_units, 1u, 2u * QASM_FRACTION_BITS, outcome.slack_units),
-          "inverse QFT over %u qubits returns k = %u as %s (%u gates, %u rounded), p = 1 within the slack, proved", n,
-          k, bitstring, read ? circuit.gate_count : 0u, read ? circuit.rounded_gates : 0u);
+    {
+        char formed[1024];
+        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        mmgr_line_put(&formed_line, "inverse QFT over ");
+        mmgr_line_decimal(&formed_line, n, 1u);
+        mmgr_line_put(&formed_line, " qubits returns k = ");
+        mmgr_line_decimal(&formed_line, k, 1u);
+        mmgr_line_put(&formed_line, " as ");
+        mmgr_line_put(&formed_line, bitstring);
+        mmgr_line_put(&formed_line, " (");
+        mmgr_line_decimal(&formed_line, read ? circuit.gate_count : 0u, 1u);
+        mmgr_line_put(&formed_line, " gates, ");
+        mmgr_line_decimal(&formed_line, read ? circuit.rounded_gates : 0u, 1u);
+        mmgr_line_put(&formed_line, " rounded), p = 1 within the slack, proved");
+        (void)mmgr_line_finish(&formed_line);
+        check(ran &&
+                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                              .other = wanted, .ci = EMBED_FALSE)) &&
+                  (outcome.proved != 0u) &&
+                  within(outcome.peak_units, 1u, 2u * QASM_FRACTION_BITS, outcome.slack_units),
+              formed);
+    }
     if (!read)
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -148,12 +228,23 @@ static void measurement(void)
         const int ran = read && run(&circuit, 0, &outcome, NULL);
         char bitstring[QASM_CLBITS_MAX + 1u];
         qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, bitstring, sizeof(bitstring));
-        check(ran &&
-                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                              .other = CASES[at].expected, .ci = EMBED_FALSE)) &&
-                  (outcome.proved != 0u) &&
-                  within(outcome.peak_units, 1u, 2u * QASM_FRACTION_BITS, outcome.slack_units),
-              "%s: %s (wanted %s), p = 1 within the slack, proved", CASES[at].what, bitstring, CASES[at].expected);
+        {
+            char formed[1024];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, CASES[at].what);
+            mmgr_line_put(&formed_line, ": ");
+            mmgr_line_put(&formed_line, bitstring);
+            mmgr_line_put(&formed_line, " (wanted ");
+            mmgr_line_put(&formed_line, CASES[at].expected);
+            mmgr_line_put(&formed_line, "), p = 1 within the slack, proved");
+            (void)mmgr_line_finish(&formed_line);
+            check(ran &&
+                      (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = CASES[at].expected, .ci = EMBED_FALSE)) &&
+                      (outcome.proved != 0u) &&
+                      within(outcome.peak_units, 1u, 2u * QASM_FRACTION_BITS, outcome.slack_units),
+                  formed);
+        }
         if (!read)
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -184,7 +275,13 @@ static void fixtures(const char *directory)
     for (size_t at = 0u; at < (sizeof(FIXTURES) / sizeof(FIXTURES[0])); at += 1u)
     {
         char path[4096];
-        snprintf(path, sizeof(path), "%s/%s", directory, FIXTURES[at].file);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+            mmgr_line_put(&buffer_line, directory);
+            mmgr_line_put(&buffer_line, "/");
+            mmgr_line_put(&buffer_line, FIXTURES[at].file);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         char reason[QASM_REASON_CAPACITY];
         reason[0] = '\0';
         EngineError error;
@@ -196,11 +293,22 @@ static void fixtures(const char *directory)
         const int ran = read && run(&circuit, 0, &outcome, NULL);
         char bitstring[QASM_CLBITS_MAX + 1u];
         qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, bitstring, sizeof(bitstring));
-        check(ran && (outcome.proved == FIXTURES[at].proved) &&
-                  ((FIXTURES[at].expected == NULL) ||
-                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = FIXTURES[at].expected, .ci = EMBED_FALSE))),
-              "fixture %s: %s, %s", FIXTURES[at].file, bitstring, (ran && outcome.proved) ? "proved" : "not proved");
+        {
+            char formed[1024];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "fixture ");
+            mmgr_line_put(&formed_line, FIXTURES[at].file);
+            mmgr_line_put(&formed_line, ": ");
+            mmgr_line_put(&formed_line, bitstring);
+            mmgr_line_put(&formed_line, ", ");
+            mmgr_line_put(&formed_line, (ran && outcome.proved) ? "proved" : "not proved");
+            (void)mmgr_line_finish(&formed_line);
+            check(ran && (outcome.proved == FIXTURES[at].proved) &&
+                      ((FIXTURES[at].expected == NULL) ||
+                       (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bitstring, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                   .other = FIXTURES[at].expected, .ci = EMBED_FALSE))),
+                  formed);
+        }
         if (!read)
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -230,15 +338,29 @@ static void random_angle(char *angle, size_t capacity)
     const unsigned int form = next_random(3u);
     if (form == 0u)
     {
-        snprintf(angle, capacity, "%d*pi/%u", (int)next_random(17u) - 8, 1u + next_random(12u));
+        VerbaLinea buffer_line = mmgr_line_over(angle, capacity);
+        mmgr_line_decimal_signed(&buffer_line, (int)next_random(17u) - 8);
+        mmgr_line_put(&buffer_line, "*pi/");
+        mmgr_line_decimal(&buffer_line, 1u + next_random(12u), 1u);
+        (void)mmgr_line_finish(&buffer_line);
     }
     else if (form == 1u)
     {
-        snprintf(angle, capacity, "0.%06u", next_random(1000000u));
+        VerbaLinea buffer_line = mmgr_line_over(angle, capacity);
+        mmgr_line_put(&buffer_line, "0.");
+        mmgr_line_decimal(&buffer_line, next_random(1000000u), 6u);
+        (void)mmgr_line_finish(&buffer_line);
     }
     else
     {
-        snprintf(angle, capacity, "-%u.%03u + pi/%u", next_random(4u), next_random(1000u), 1u + next_random(7u));
+        VerbaLinea buffer_line = mmgr_line_over(angle, capacity);
+        mmgr_line_put(&buffer_line, "-");
+        mmgr_line_decimal(&buffer_line, next_random(4u), 1u);
+        mmgr_line_put(&buffer_line, ".");
+        mmgr_line_decimal(&buffer_line, next_random(1000u), 3u);
+        mmgr_line_put(&buffer_line, " + pi/");
+        mmgr_line_decimal(&buffer_line, 1u + next_random(7u), 1u);
+        (void)mmgr_line_finish(&buffer_line);
     }
 }
 
@@ -252,7 +374,16 @@ static void device_against_host(void)
     const unsigned int gates = 200u;
     char *const text = (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, 0);
     Text built = {text, 0u};
-    text_add(&built, "%sqreg q[%u];\ncreg c[%u];\n", HEADER, n, n);
+    {
+        VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+        mmgr_line_put(&formed_line, HEADER);
+        mmgr_line_put(&formed_line, "qreg q[");
+        mmgr_line_decimal(&formed_line, n, 1u);
+        mmgr_line_put(&formed_line, "];\ncreg c[");
+        mmgr_line_decimal(&formed_line, n, 1u);
+        mmgr_line_put(&formed_line, "];\n");
+        built.length += mmgr_line_finish(&formed_line);
+    }
     for (unsigned int gate = 0u; gate < gates; gate += 1u)
     {
         const unsigned int a = next_random(n);
@@ -271,35 +402,118 @@ static void device_against_host(void)
         const unsigned int type = next_random(8u);
         if (type == 0u)
         {
-            text_add(&built, "%s q[%u];\n", ONE[next_random(10u)], a);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, ONE[next_random(10u)]);
+                mmgr_line_put(&formed_line, " q[");
+                mmgr_line_decimal(&formed_line, a, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
         else if (type == 1u)
         {
-            text_add(&built, "%s(%s) q[%u];\n", ONE_ANGLE[next_random(5u)], one, a);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, ONE_ANGLE[next_random(5u)]);
+                mmgr_line_put(&formed_line, "(");
+                mmgr_line_put(&formed_line, one);
+                mmgr_line_put(&formed_line, ") q[");
+                mmgr_line_decimal(&formed_line, a, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
         else if (type == 2u)
         {
-            text_add(&built, "u3(%s,%s,%s) q[%u];\n", one, two, three, a);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, "u3(");
+                mmgr_line_put(&formed_line, one);
+                mmgr_line_put(&formed_line, ",");
+                mmgr_line_put(&formed_line, two);
+                mmgr_line_put(&formed_line, ",");
+                mmgr_line_put(&formed_line, three);
+                mmgr_line_put(&formed_line, ") q[");
+                mmgr_line_decimal(&formed_line, a, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
         else if (type == 3u)
         {
-            text_add(&built, "u2(%s,%s) q[%u];\n", one, two, a);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, "u2(");
+                mmgr_line_put(&formed_line, one);
+                mmgr_line_put(&formed_line, ",");
+                mmgr_line_put(&formed_line, two);
+                mmgr_line_put(&formed_line, ") q[");
+                mmgr_line_decimal(&formed_line, a, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
         else if (type == 4u)
         {
-            text_add(&built, "%s q[%u],q[%u];\n", TWO[next_random(6u)], a, b);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, TWO[next_random(6u)]);
+                mmgr_line_put(&formed_line, " q[");
+                mmgr_line_decimal(&formed_line, a, 1u);
+                mmgr_line_put(&formed_line, "],q[");
+                mmgr_line_decimal(&formed_line, b, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
         else if (type == 5u)
         {
-            text_add(&built, "%s(%s) q[%u],q[%u];\n", TWO_ANGLE[next_random(8u)], one, a, b);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, TWO_ANGLE[next_random(8u)]);
+                mmgr_line_put(&formed_line, "(");
+                mmgr_line_put(&formed_line, one);
+                mmgr_line_put(&formed_line, ") q[");
+                mmgr_line_decimal(&formed_line, a, 1u);
+                mmgr_line_put(&formed_line, "],q[");
+                mmgr_line_decimal(&formed_line, b, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
         else if (type == 6u)
         {
-            text_add(&built, "cu3(%s,%s,%s) q[%u],q[%u];\n", one, two, three, a, b);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, "cu3(");
+                mmgr_line_put(&formed_line, one);
+                mmgr_line_put(&formed_line, ",");
+                mmgr_line_put(&formed_line, two);
+                mmgr_line_put(&formed_line, ",");
+                mmgr_line_put(&formed_line, three);
+                mmgr_line_put(&formed_line, ") q[");
+                mmgr_line_decimal(&formed_line, a, 1u);
+                mmgr_line_put(&formed_line, "],q[");
+                mmgr_line_decimal(&formed_line, b, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
         else
         {
-            text_add(&built, "%s q[%u],q[%u],q[%u];\n", (next_random(2u) == 0u) ? "ccx" : "cswap", a, b, c);
+            {
+                VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
+                mmgr_line_put(&formed_line, (next_random(2u) == 0u) ? "ccx" : "cswap");
+                mmgr_line_put(&formed_line, " q[");
+                mmgr_line_decimal(&formed_line, a, 1u);
+                mmgr_line_put(&formed_line, "],q[");
+                mmgr_line_decimal(&formed_line, b, 1u);
+                mmgr_line_put(&formed_line, "],q[");
+                mmgr_line_decimal(&formed_line, c, 1u);
+                mmgr_line_put(&formed_line, "];\n");
+                built.length += mmgr_line_finish(&formed_line);
+            }
         }
     }
     text_add(&built, "measure q -> c;\n");
@@ -314,17 +528,28 @@ static void device_against_host(void)
     QasmOutcome device;
     QasmOutcome host;
     const int ran = read && run(&circuit, 0, &device, device_state) && run(&circuit, 1, &host, host_state);
-    check(ran &&
-              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_state, .other = host_state,
-                          .bytes = (size_t)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
-              (device.peak == host.peak) && (device.runner_up == host.runner_up) &&
-              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.peak_units, .other = host.peak_units,
-                          .bytes = sizeof(device.peak_units)) == 0) &&
-              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.slack_units, .other = host.slack_units,
-                          .bytes = sizeof(device.slack_units)) == 0) &&
-              (device.proved == host.proved),
-          "random circuit, %u qubits, %u gates (%u rounded): device and host agree word for word", n,
-          read ? circuit.gate_count : 0u, read ? circuit.rounded_gates : 0u);
+    {
+        char formed[1024];
+        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+        mmgr_line_put(&formed_line, "random circuit, ");
+        mmgr_line_decimal(&formed_line, n, 1u);
+        mmgr_line_put(&formed_line, " qubits, ");
+        mmgr_line_decimal(&formed_line, read ? circuit.gate_count : 0u, 1u);
+        mmgr_line_put(&formed_line, " gates (");
+        mmgr_line_decimal(&formed_line, read ? circuit.rounded_gates : 0u, 1u);
+        mmgr_line_put(&formed_line, " rounded): device and host agree word for word");
+        (void)mmgr_line_finish(&formed_line);
+        check(ran &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device_state, .other = host_state,
+                              .bytes = (size_t)(lanes * QASM_STATE_LIMBS * sizeof(unsigned int))) == 0) &&
+                  (device.peak == host.peak) && (device.runner_up == host.runner_up) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.peak_units, .other = host.peak_units,
+                              .bytes = sizeof(device.peak_units)) == 0) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device.slack_units, .other = host.slack_units,
+                              .bytes = sizeof(device.slack_units)) == 0) &&
+                  (device.proved == host.proved),
+              formed);
+    }
     if (!read)
     {
         VerbaLinea *const output_line = platform_line_out();

@@ -50,20 +50,19 @@
 //   5. every distance lies in [0, 1], its numerator at max its denominator;
 //   6. the records are written out.
 
+#include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
-#include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #include "record_stages.h"
 
 #include "../../../includes/platform/platform_device.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 // the pool of the host: the pair tables, a cell of GOLD_CELLS counts each, and the distance stage's records
 extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
@@ -172,7 +171,8 @@ static int gold_block(const StageLines *lines, unsigned long long *at, const cha
     {
         return 0;
     }
-    const unsigned long long count = strtoull(last + 1, NULL, 10);
+    const unsigned long long count =
+        (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = last + 1, .end = NULL, .base = 10);
     *last = '\0';
     char *const named = head + opening;
     text->language = NULL;
@@ -218,8 +218,13 @@ static int gold_read(const char *path, GoldInput *input, unsigned long long marg
         return 0;
     }
     StageLines *const lines = &input->lines;
-    if ((lines->count < 2u) || (sscanf(lines->line[0], "margin %llu %llu", &margin[0], &margin[1]) != 2) ||
-        (margin[0] == 0ull) || (margin[1] == 0ull) || (sscanf(lines->line[1], "least %llu", least) != 1))
+    PlatformFields scanned;
+    if ((lines->count < 2u) ||
+        (!(platform_fields_text(&scanned, lines->line[0]) && platform_field_text(&scanned, "margin ") &&
+           platform_field_u64(&scanned, &margin[0]) && platform_field_u64(&scanned, &margin[1]))) ||
+        (margin[0] == 0ull) || (margin[1] == 0ull) ||
+        (!(platform_fields_text(&scanned, lines->line[1]) && platform_field_text(&scanned, "least ") &&
+           platform_field_u64(&scanned, least))))
     {
         return 0;
     }
@@ -288,7 +293,13 @@ int program_main(int count, char **arguments)
     sim_open(&job, job_capacity);
     if ((count != 3) && (count != 4))
     {
-        fprintf(stderr, "  usage: gold_readings <input> <output> [<figures>]\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  usage: gold_readings <input> <output> [<figures>]");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     GoldInput input;
@@ -296,7 +307,15 @@ int program_main(int count, char **arguments)
     unsigned long long least = 0ull;
     if (!gold_read(arguments[1], &input, margin, &least))
     {
-        fprintf(stderr, "  gold_readings: %s is not an input this program reads\n", arguments[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  gold_readings: ");
+            mmgr_line_put(&engine_note.line, arguments[1]);
+            mmgr_line_put(&engine_note.line, " is not an input this program reads");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     const GoldText *const corpora = input.corpus;
@@ -423,8 +442,16 @@ int program_main(int count, char **arguments)
     }
     if (!ok || !names_fit)
     {
-        fprintf(stderr, "  gold_readings: the pool cannot meet a table, or a comparison's name passes %u bytes\n",
-                STAGE_TEXT_BYTES);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "  gold_readings: the pool cannot meet a table, or a comparison's name passes ");
+            mmgr_line_decimal(&engine_note.line, STAGE_TEXT_BYTES, 1u);
+            mmgr_line_put(&engine_note.line, " bytes");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -457,7 +484,15 @@ int program_main(int count, char **arguments)
     const unsigned int total_bits = stage_bits(stage_whole(max_total));
     if (!whole || (total_bits > GOLD_TOTAL_BITS_MAX))
     {
-        fprintf(stderr, "  gold_readings: a table is empty or contains more than 2^%u pairs\n", GOLD_TOTAL_BITS_MAX);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  gold_readings: a table is empty or contains more than 2^");
+            mmgr_line_decimal(&engine_note.line, GOLD_TOTAL_BITS_MAX, 1u);
+            mmgr_line_put(&engine_note.line, " pairs");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
@@ -918,30 +953,61 @@ int program_main(int count, char **arguments)
     }
     const unsigned int unread = (unsigned int)paper_count - small - read;
 
-    FILE *out = ok ? fopen(arguments[2], "w") : NULL;
+    PlatformFile *out = ok ? platform_file_open(arguments[2], "w") : NULL;
     if (out != NULL)
     {
-        fprintf(out, "margin %llu/%llu least %llu\n", margin[0], margin[1], least);
+        {
+            mmgr_line_put(platform_file_line(out), "margin ");
+            mmgr_line_decimal(platform_file_line(out), margin[0], 1u);
+            mmgr_line_put(platform_file_line(out), "/");
+            mmgr_line_decimal(platform_file_line(out), margin[1], 1u);
+            mmgr_line_put(platform_file_line(out), " least ");
+            mmgr_line_decimal(platform_file_line(out), least, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
         for (unsigned long long at = 0ull; at < named; at += 1ull)
         {
-            fprintf(out, "corpus %s lines %llu pairs %llu\n", corpora[at].name, corpora[at].count, tables[at].total);
+            mmgr_line_put(platform_file_line(out), "corpus ");
+            mmgr_line_put(platform_file_line(out), corpora[at].name);
+            mmgr_line_put(platform_file_line(out), " lines ");
+            mmgr_line_decimal(platform_file_line(out), corpora[at].count, 1u);
+            mmgr_line_put(platform_file_line(out), " pairs ");
+            mmgr_line_decimal(platform_file_line(out), tables[at].total, 1u);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         for (unsigned long long at = 0ull; at < comparison_count; at += 1ull)
         {
-            fprintf(out, "distance %s = %s / %s\n", comparisons[at].name.bytes,
-                    stage_text_of(comparisons[at].distance.num).bytes,
-                    stage_text_of(comparisons[at].distance.den).bytes);
+            mmgr_line_put(platform_file_line(out), "distance ");
+            mmgr_line_put(platform_file_line(out), comparisons[at].name.bytes);
+            mmgr_line_put(platform_file_line(out), " = ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(comparisons[at].distance.num).bytes);
+            mmgr_line_put(platform_file_line(out), " / ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(comparisons[at].distance.den).bytes);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         for (unsigned long long at = 0ull; at < named; at += 1ull)
         {
-            fprintf(out, "ratio %s midpoint to alternating = %s / %s\n", corpora[at].name,
-                    stage_text_of(ratios[at].num).bytes, stage_text_of(ratios[at].den).bytes);
+            mmgr_line_put(platform_file_line(out), "ratio ");
+            mmgr_line_put(platform_file_line(out), corpora[at].name);
+            mmgr_line_put(platform_file_line(out), " midpoint to alternating = ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(ratios[at].num).bytes);
+            mmgr_line_put(platform_file_line(out), " / ");
+            mmgr_line_put(platform_file_line(out), stage_text_of(ratios[at].den).bytes);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         for (unsigned long long at = 0ull; at < pairs; at += 1ull)
         {
-            fprintf(out, "verdict %s midpoint %d %d alternating %d %d\n", comparisons[at].name.bytes,
-                    first_signs[at * 4ull], first_signs[(at * 4ull) + 1ull], first_signs[(at * 4ull) + 2ull],
-                    first_signs[(at * 4ull) + 3ull]);
+            mmgr_line_put(platform_file_line(out), "verdict ");
+            mmgr_line_put(platform_file_line(out), comparisons[at].name.bytes);
+            mmgr_line_put(platform_file_line(out), " midpoint ");
+            mmgr_line_decimal_signed(platform_file_line(out), first_signs[at * 4ull]);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal_signed(platform_file_line(out), first_signs[(at * 4ull) + 1ull]);
+            mmgr_line_put(platform_file_line(out), " alternating ");
+            mmgr_line_decimal_signed(platform_file_line(out), first_signs[(at * 4ull) + 2ull]);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal_signed(platform_file_line(out), first_signs[(at * 4ull) + 3ull]);
+            mmgr_line_put(platform_file_line(out), "\n");
         }
         unsigned long long gap_place = 0ull;
         for (unsigned long long at = 0ull; at < paper_count; at += 1ull)
@@ -950,31 +1016,63 @@ int program_main(int count, char **arguments)
             const GoldText &text = texts[paper.text];
             if (!paper.qualified)
             {
-                fprintf(out, "paper %s attributes %s pairs %llu reserved 0\n", text.name, text.language,
-                        tables[paper.whole].total);
+                {
+                    mmgr_line_put(platform_file_line(out), "paper ");
+                    mmgr_line_put(platform_file_line(out), text.name);
+                    mmgr_line_put(platform_file_line(out), " attributes ");
+                    mmgr_line_put(platform_file_line(out), text.language);
+                    mmgr_line_put(platform_file_line(out), " pairs ");
+                    mmgr_line_decimal(platform_file_line(out), tables[paper.whole].total, 1u);
+                    mmgr_line_put(platform_file_line(out), " reserved 0\n");
+                }
                 continue;
             }
             const int gapped_here = (gap_place < gapped_count) && (gapped[gap_place] == at);
-            fprintf(out, "paper %s attributes %s pairs %llu reserved 1 nearest %s", text.name, text.language,
-                    tables[paper.whole].total, (anchor_count == 0ull) ? "-" : corpora[paper_anchor(at, 0ull)].name);
+            {
+                mmgr_line_put(platform_file_line(out), "paper ");
+                mmgr_line_put(platform_file_line(out), text.name);
+                mmgr_line_put(platform_file_line(out), " attributes ");
+                mmgr_line_put(platform_file_line(out), text.language);
+                mmgr_line_put(platform_file_line(out), " pairs ");
+                mmgr_line_decimal(platform_file_line(out), tables[paper.whole].total, 1u);
+                mmgr_line_put(platform_file_line(out), " reserved 1 nearest ");
+                mmgr_line_put(platform_file_line(out),
+                              (anchor_count == 0ull) ? "-" : corpora[paper_anchor(at, 0ull)].name);
+            }
             if (gapped_here)
             {
-                fprintf(out, " gap %s / %s split %s / %s reads %d", stage_text_of(paper.gap.num).bytes,
-                        stage_text_of(paper.gap.den).bytes, stage_text_of(paper.floor.num).bytes,
-                        stage_text_of(paper.floor.den).bytes, paper.reads);
+                {
+                    mmgr_line_put(platform_file_line(out), " gap ");
+                    mmgr_line_put(platform_file_line(out), stage_text_of(paper.gap.num).bytes);
+                    mmgr_line_put(platform_file_line(out), " / ");
+                    mmgr_line_put(platform_file_line(out), stage_text_of(paper.gap.den).bytes);
+                    mmgr_line_put(platform_file_line(out), " split ");
+                    mmgr_line_put(platform_file_line(out), stage_text_of(paper.floor.num).bytes);
+                    mmgr_line_put(platform_file_line(out), " / ");
+                    mmgr_line_put(platform_file_line(out), stage_text_of(paper.floor.den).bytes);
+                    mmgr_line_put(platform_file_line(out), " reads ");
+                    mmgr_line_decimal_signed(platform_file_line(out), paper.reads);
+                }
                 gap_place += 1ull;
             }
-            fprintf(out, "\n");
+            {
+                mmgr_line_put(platform_file_line(out), "\n");
+            }
         }
         for (unsigned int at = 0u; at < 2u; at += 1u)
         {
             if (median_qualified[at])
             {
-                fprintf(out, "median %s = %s / %s\n", (at == 0u) ? "gap" : "split",
-                        stage_text_of(medians[at].num).bytes, stage_text_of(medians[at].den).bytes);
+                mmgr_line_put(platform_file_line(out), "median ");
+                mmgr_line_put(platform_file_line(out), (at == 0u) ? "gap" : "split");
+                mmgr_line_put(platform_file_line(out), " = ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(medians[at].num).bytes);
+                mmgr_line_put(platform_file_line(out), " / ");
+                mmgr_line_put(platform_file_line(out), stage_text_of(medians[at].den).bytes);
+                mmgr_line_put(platform_file_line(out), "\n");
             }
         }
-        fclose(out);
+        platform_file_close(out);
     }
     sim_check(&job, out != NULL, "the records are written out");
 
@@ -1095,28 +1193,80 @@ int program_main(int count, char **arguments)
 
     if (ok && (count == 4))
     {
-        FILE *figures = fopen(arguments[3], "w");
+        PlatformFile *figures = platform_file_open(arguments[3], "w");
         if (figures != NULL)
         {
             const char *const least_pair = decimal[pair_order.sorted[0]].bytes;
             const char *const max_pair = decimal[pair_order.sorted[pairs - 1ull]].bytes;
-            fprintf(figures, "\\newcommand{\\GoldProfiles}{%llu}\n", named);
-            fprintf(figures, "\\newcommand{\\GoldLanguages}{%llu}\n", anchor_count);
-            fprintf(figures, "\\newcommand{\\GoldPairs}{%llu}\n", pairs);
-            fprintf(figures, "\\newcommand{\\GoldPairsReadMidpoint}{%u}\n", pairs_read[0]);
-            fprintf(figures, "\\newcommand{\\GoldPairsReadAlternating}{%u}\n", pairs_read[1]);
-            fprintf(figures, "\\newcommand{\\GoldPairLeast}{%.5s}\n", least_pair);
-            fprintf(figures, "\\newcommand{\\GoldPairMost}{%.5s}\n", max_pair);
-            fprintf(figures, "\\newcommand{\\GoldSplitLeast}{%.5s}\n", decimal[pairs + midpoint_order.sorted[0]].bytes);
-            fprintf(figures, "\\newcommand{\\GoldSplitMost}{%.5s}\n",
-                    decimal[pairs + midpoint_order.sorted[named - 1ull]].bytes);
-            fprintf(figures, "\\newcommand{\\GoldAlternatingLeast}{%.5s}\n",
-                    decimal[pairs + named + alternating_order.sorted[0]].bytes);
-            fprintf(figures, "\\newcommand{\\GoldAlternatingMost}{%.5s}\n",
-                    decimal[pairs + named + alternating_order.sorted[named - 1ull]].bytes);
-            fprintf(figures, "\\newcommand{\\GoldRatioLeast}{%.4s}\n", decimal[ratio_at + ratio_order.sorted[0]].bytes);
-            fprintf(figures, "\\newcommand{\\GoldRatioMost}{%.4s}\n",
-                    decimal[ratio_at + ratio_order.sorted[named - 1ull]].bytes);
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldProfiles}{");
+                mmgr_line_decimal(platform_file_line(figures), named, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldLanguages}{");
+                mmgr_line_decimal(platform_file_line(figures), anchor_count, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPairs}{");
+                mmgr_line_decimal(platform_file_line(figures), pairs, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPairsReadMidpoint}{");
+                mmgr_line_decimal(platform_file_line(figures), pairs_read[0], 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPairsReadAlternating}{");
+                mmgr_line_decimal(platform_file_line(figures), pairs_read[1], 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPairLeast}{");
+                mmgr_line_put_max(platform_file_line(figures), least_pair, 5u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPairMost}{");
+                mmgr_line_put_max(platform_file_line(figures), max_pair, 5u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldSplitLeast}{");
+                mmgr_line_put_max(platform_file_line(figures), decimal[pairs + midpoint_order.sorted[0]].bytes, 5u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldSplitMost}{");
+                mmgr_line_put_max(platform_file_line(figures),
+                                  decimal[pairs + midpoint_order.sorted[named - 1ull]].bytes, 5u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldAlternatingLeast}{");
+                mmgr_line_put_max(platform_file_line(figures),
+                                  decimal[pairs + named + alternating_order.sorted[0]].bytes, 5u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldAlternatingMost}{");
+                mmgr_line_put_max(platform_file_line(figures),
+                                  decimal[pairs + named + alternating_order.sorted[named - 1ull]].bytes, 5u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldRatioLeast}{");
+                mmgr_line_put_max(platform_file_line(figures), decimal[ratio_at + ratio_order.sorted[0]].bytes, 4u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldRatioMost}{");
+                mmgr_line_put_max(platform_file_line(figures),
+                                  decimal[ratio_at + ratio_order.sorted[named - 1ull]].bytes, 4u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
             unsigned int unread_pairs = 0u;
             for (unsigned long long at = 0ull; at < pairs; at += 1ull)
             {
@@ -1128,28 +1278,100 @@ int program_main(int count, char **arguments)
                 const GoldComparison &pair = comparisons[at];
                 // the side whose midpoint split-half distance the pair did not clear
                 const unsigned long long wider = (first_signs[at * 4ull] != 1) ? pair.left : pair.right;
-                fprintf(figures, "\\newcommand{\\GoldUnreadLeft}{%s}\n", corpora[pair.left].name);
-                fprintf(figures, "\\newcommand{\\GoldUnreadRight}{%s}\n", corpora[pair.right].name);
-                fprintf(figures, "\\newcommand{\\GoldUnreadDistance}{%.5s}\n", decimal[at].bytes);
-                fprintf(figures, "\\newcommand{\\GoldUnreadWider}{%s}\n", corpora[wider].name);
-                fprintf(figures, "\\newcommand{\\GoldUnreadWiderLines}{%llu}\n", corpora[wider].count);
-                fprintf(figures, "\\newcommand{\\GoldUnreadSplit}{%.5s}\n", decimal[pairs + wider].bytes);
-                fprintf(figures, "\\newcommand{\\GoldUnreadAlternating}{%.5s}\n", decimal[pairs + named + wider].bytes);
+                {
+                    mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldUnreadLeft}{");
+                    mmgr_line_put(platform_file_line(figures), corpora[pair.left].name);
+                    mmgr_line_put(platform_file_line(figures), "}\n");
+                }
+                {
+                    mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldUnreadRight}{");
+                    mmgr_line_put(platform_file_line(figures), corpora[pair.right].name);
+                    mmgr_line_put(platform_file_line(figures), "}\n");
+                }
+                {
+                    mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldUnreadDistance}{");
+                    mmgr_line_put_max(platform_file_line(figures), decimal[at].bytes, 5u);
+                    mmgr_line_put(platform_file_line(figures), "}\n");
+                }
+                {
+                    mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldUnreadWider}{");
+                    mmgr_line_put(platform_file_line(figures), corpora[wider].name);
+                    mmgr_line_put(platform_file_line(figures), "}\n");
+                }
+                {
+                    mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldUnreadWiderLines}{");
+                    mmgr_line_decimal(platform_file_line(figures), corpora[wider].count, 1u);
+                    mmgr_line_put(platform_file_line(figures), "}\n");
+                }
+                {
+                    mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldUnreadSplit}{");
+                    mmgr_line_put_max(platform_file_line(figures), decimal[pairs + wider].bytes, 5u);
+                    mmgr_line_put(platform_file_line(figures), "}\n");
+                }
+                {
+                    mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldUnreadAlternating}{");
+                    mmgr_line_put_max(platform_file_line(figures), decimal[pairs + named + wider].bytes, 5u);
+                    mmgr_line_put(platform_file_line(figures), "}\n");
+                }
             }
-            fprintf(figures, "\\newcommand{\\GoldPairsUnread}{%u}\n", unread_pairs);
-            fprintf(figures, "\\newcommand{\\GoldPapers}{%llu}\n", paper_count);
-            fprintf(figures, "\\newcommand{\\GoldPapersSmall}{%u}\n", small);
-            fprintf(figures, "\\newcommand{\\GoldPapersLeast}{%llu}\n", least);
-            fprintf(figures, "\\newcommand{\\GoldPapersRead}{%u}\n", read);
-            fprintf(figures, "\\newcommand{\\GoldPapersAgreed}{%u}\n", agreed);
-            fprintf(figures, "\\newcommand{\\GoldPapersUnread}{%u}\n", unread);
-            fprintf(figures, "\\newcommand{\\GoldPapersNotRead}{%u}\n", unread + small);
-            fprintf(figures, "\\newcommand{\\GoldMedianGap}{%.6s}\n",
-                    median_qualified[0] ? decimal[median_at].bytes : "--");
-            fprintf(figures, "\\newcommand{\\GoldMedianSplit}{%.6s}\n",
-                    median_qualified[1] ? decimal[median_at + 1u].bytes : "--");
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPairsUnread}{");
+                mmgr_line_decimal(platform_file_line(figures), unread_pairs, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPapers}{");
+                mmgr_line_decimal(platform_file_line(figures), paper_count, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPapersSmall}{");
+                mmgr_line_decimal(platform_file_line(figures), small, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPapersLeast}{");
+                mmgr_line_decimal(platform_file_line(figures), least, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPapersRead}{");
+                mmgr_line_decimal(platform_file_line(figures), read, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPapersAgreed}{");
+                mmgr_line_decimal(platform_file_line(figures), agreed, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPapersUnread}{");
+                mmgr_line_decimal(platform_file_line(figures), unread, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldPapersNotRead}{");
+                mmgr_line_decimal(platform_file_line(figures), unread + small, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldMedianGap}{");
+                mmgr_line_put_max(platform_file_line(figures), median_qualified[0] ? decimal[median_at].bytes : "--",
+                                  6u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldMedianSplit}{");
+                mmgr_line_put_max(platform_file_line(figures),
+                                  median_qualified[1] ? decimal[median_at + 1u].bytes : "--", 6u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
             const char *const noise = (noise_at < printed_count) ? decimal[noise_at].bytes : "--";
-            fprintf(figures, "\\newcommand{\\GoldNoiseTimes}{%.*s}\n", gold_whole_length(noise), noise);
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldNoiseTimes}{");
+                mmgr_line_put_max(platform_file_line(figures), noise, (size_t)(gold_whole_length(noise)));
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
             // the pairs of languages alone, English left out: how many, how many read alternating, and how many
             // change verdict between the midpoint reading and the alternating one
             unsigned int language_pairs = 0u;
@@ -1166,16 +1388,32 @@ int program_main(int count, char **arguments)
                 language_read += (unsigned int)pair_reads[(at * 2ull) + 1ull];
                 language_changed += (unsigned int)(pair_reads[at * 2ull] != pair_reads[(at * 2ull) + 1ull]);
             }
-            fprintf(figures, "\\newcommand{\\GoldLanguagePairs}{%u}\n", language_pairs);
-            fprintf(figures, "\\newcommand{\\GoldLanguagePairsReadAlternating}{%u}\n", language_read);
-            fprintf(figures, "\\newcommand{\\GoldLanguagePairsChanged}{%u}\n", language_changed);
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldLanguagePairs}{");
+                mmgr_line_decimal(platform_file_line(figures), language_pairs, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldLanguagePairsReadAlternating}{");
+                mmgr_line_decimal(platform_file_line(figures), language_read, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldLanguagePairsChanged}{");
+                mmgr_line_decimal(platform_file_line(figures), language_changed, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
             unsigned long long language_lines = 0ull;
             for (unsigned long long at = 0ull; at < anchor_count; at += 1ull)
             {
                 language_lines += corpora[anchors[at]].count;
             }
-            fprintf(figures, "\\newcommand{\\GoldLanguageLines}{%llu}\n", language_lines);
-            fclose(figures);
+            {
+                mmgr_line_put(platform_file_line(figures), "\\newcommand{\\GoldLanguageLines}{");
+                mmgr_line_decimal(platform_file_line(figures), language_lines, 1u);
+                mmgr_line_put(platform_file_line(figures), "}\n");
+            }
+            platform_file_close(figures);
         }
         sim_check(&job, figures != NULL, "the figures are written out");
     }

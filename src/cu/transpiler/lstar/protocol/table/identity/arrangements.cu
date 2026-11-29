@@ -273,7 +273,7 @@ int kdm_rows_read(const char *kdm, CostRows *rows)
         CostRow *const row = &rows->row[rows->row_count];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0);
         row->line = at;
-        row->least = ULLONG_MAX;
+        row->least = ~0ULL;
         for (unsigned int field = 0u; field < COST_FIELDS; field += 1u)
         {
             (void)IDENTITY_SET(row->field[field], pieces[field].text, pieces[field].length);

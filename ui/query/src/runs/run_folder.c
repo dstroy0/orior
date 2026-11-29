@@ -4,9 +4,9 @@
 // its name under the top of the tree. Also a run read back out of its crystal. Only the newest QRY_RETAINED runs stay
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../query_loops.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #include "../../../cli/src/text/text.h"
-#include <stdlib.h>
 
 // What the walk over a folder's runs records: the folder, the numbers and paths found, their count and capacity, and
 // the highest number found
@@ -286,7 +286,8 @@ unsigned int query_retain_max(void)
         return QUERY_RETAIN_MAX;
     }
     char *end = NULL;
-    const unsigned long max = strtoul(retain_text, &end, 10);
+    const unsigned long max = (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = retain_text,
+                                                        .end = (const char **)(&end), .base = 10);
     // a count recorded is far below what an unsigned int represents
     return ((end != retain_text) && (*end == '\0')) ? (unsigned int)max : QUERY_RETAIN_MAX;
 }

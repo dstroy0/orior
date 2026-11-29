@@ -10,6 +10,7 @@
 // away closing it
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../includes/window/top_menu.h"
+#include "../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../ui/cli/src/code/references.h"
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
@@ -29,9 +30,8 @@
 #include "../../../../../ui/gui/src/window.h"
 #include "../../../../../ui/query/src/query_internal.h"
 #include "../cli/cli_check.h"
+#include "embed_types.h"
 #include "test_clock.h"
-
-#include <stdio.h>
 
 static GuiWindow s_window;
 static char s_root[CLI_PATH_MAX_LEN];
@@ -121,11 +121,24 @@ static int asked_words(const char *command, const char *const *words, unsigned i
     {
         // the reason the window gave, beside the check that reads it, and the pool as it is
         const SeriesCellularum *const record = platform_pool_series();
-        (void)fprintf(stderr, "  ask %s refused (%d): %s; pool end %llu top %llu fragmentation %llu\n", command,
-                      s_ask.requested, s_ask.answer.text,
-                      (unsigned long long)mmgr_series_cellularum_persistent_end(record),
-                      (unsigned long long)mmgr_series_cellularum_temporary_top(record),
-                      (unsigned long long)mmgr_series_cellularum_fragmentation(record));
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ask ");
+            mmgr_line_put(&engine_note.line, command);
+            mmgr_line_put(&engine_note.line, " refused (");
+            mmgr_line_decimal_signed(&engine_note.line, s_ask.requested);
+            mmgr_line_put(&engine_note.line, "): ");
+            mmgr_line_put(&engine_note.line, s_ask.answer.text);
+            mmgr_line_put(&engine_note.line, "; pool end ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)mmgr_series_cellularum_persistent_end(record), 1u);
+            mmgr_line_put(&engine_note.line, " top ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)mmgr_series_cellularum_temporary_top(record), 1u);
+            mmgr_line_put(&engine_note.line, " fragmentation ");
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)mmgr_series_cellularum_fragmentation(record), 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
     }
     return ran;
 }
@@ -182,7 +195,7 @@ static int file_reads(const char *name, const char *required)
     const int same = (bytes != NULL) &&
                      (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = CLI_POOL_BYTES})) &&
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = required, .bytes = size}) == 0);
-    g_platform_guard->persistent_buf_release((void *)(uintptr_t)bytes, (g_checks_owner));
+    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, (g_checks_owner));
     return same;
 }
 
@@ -204,8 +217,18 @@ static int tab_opened_by(const char *command, const char *name)
     {
         // The window's notice says why it refused a file.
         const char *const notice = cli_notice_displayed();
-        (void)fprintf(stderr, "  open %s: displayed %d, notice %s\n", name, displayed,
-                      (notice != NULL) ? notice : "none");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  open ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_put(&engine_note.line, ": displayed ");
+            mmgr_line_decimal_signed(&engine_note.line, displayed);
+            mmgr_line_put(&engine_note.line, ", notice ");
+            mmgr_line_put(&engine_note.line, (notice != NULL) ? notice : "none");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
     }
     return is;
 }
@@ -456,7 +479,20 @@ static void branches_grown(const unsigned int *second, const unsigned int *sixth
         {
             cli_branch_path_read(&(CliSymbolsTreeBranchPathCfg){.branch = &branch, .path_out = path});
         }
-        (void)fprintf(stderr, "    branch %u %s: %u then %u\n", file, path, second[file], sixth[file]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "    branch ");
+            mmgr_line_decimal(&engine_note.line, file, 1u);
+            mmgr_line_put(&engine_note.line, " ");
+            mmgr_line_put(&engine_note.line, path);
+            mmgr_line_put(&engine_note.line, ": ");
+            mmgr_line_decimal(&engine_note.line, second[file], 1u);
+            mmgr_line_put(&engine_note.line, " then ");
+            mmgr_line_decimal(&engine_note.line, sixth[file], 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
     }
 }
 
@@ -484,23 +520,53 @@ static void tiers_moved(const RoundTiers *rounds)
 {
     if (rounds[1].persistent_end != rounds[5].persistent_end)
     {
-        (void)fprintf(stderr, "    persistent end");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "    persistent end");
+            engine_note_written(&engine_note);
+        }
         for (unsigned int round = 0u; round < 6u; round += 1u)
         {
-            (void)fprintf(stderr, " %llu", rounds[round].persistent_end);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, " ");
+            mmgr_line_decimal(&engine_note.line, rounds[round].persistent_end, 1u);
+            engine_note_written(&engine_note);
         }
-        (void)fprintf(stderr, "\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
     }
     for (size_t region = 0u; region < MMGR_CARCER_REGION_COUNT; region += 1u)
     {
         if (rounds[1].depth[region] != rounds[5].depth[region])
         {
-            (void)fprintf(stderr, "    region %zu depth", region);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "    region ");
+                mmgr_line_decimal(&engine_note.line, region, 1u);
+                mmgr_line_put(&engine_note.line, " depth");
+                engine_note_written(&engine_note);
+            }
             for (unsigned int round = 0u; round < 6u; round += 1u)
             {
-                (void)fprintf(stderr, " %llu", rounds[round].depth[region]);
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, " ");
+                mmgr_line_decimal(&engine_note.line, rounds[round].depth[region], 1u);
+                engine_note_written(&engine_note);
             }
-            (void)fprintf(stderr, "\n");
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
         }
     }
 }
@@ -549,18 +615,41 @@ static void cells_rounds_checked(void)
     {
         // Write each owner that holds more after the sixth round than after the second beside the check, with its
         // bytes in use after each round.
-        (void)fprintf(stderr, "  cells in use after the second round %llu, after the sixth %llu\n", after_first,
-                      after_last);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  cells in use after the second round ");
+            mmgr_line_decimal(&engine_note.line, after_first, 1u);
+            mmgr_line_put(&engine_note.line, ", after the sixth ");
+            mmgr_line_decimal(&engine_note.line, after_last, 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         for (size_t at = 0u; (at < mmgr_owner_table_count) && (at < MMGR_CARCER_OWNERS); at += 1u)
         {
             if (s_round_owners[5][at] > s_round_owners[1][at])
             {
-                (void)fprintf(stderr, "    %s", mmgr_owner_table[at].name);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "    ");
+                    mmgr_line_put(&engine_note.line, mmgr_owner_table[at].name);
+                    engine_note_written(&engine_note);
+                }
                 for (unsigned int round = 0u; round < 6u; round += 1u)
                 {
-                    (void)fprintf(stderr, " %llu", s_round_owners[round][at]);
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, " ");
+                    mmgr_line_decimal(&engine_note.line, s_round_owners[round][at], 1u);
+                    engine_note_written(&engine_note);
                 }
-                (void)fprintf(stderr, "\n");
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
             }
         }
         branches_grown(s_second_branches, s_sixth_branches);
@@ -696,11 +785,28 @@ static void edits_cells_checked(void)
     {
         if (owners_last[at] != owners_first[at])
         {
-            (void)fprintf(stderr, "  owner %s %llu -> %llu\n", mmgr_owner_table[at].name, owners_first[at],
-                          owners_last[at]);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  owner ");
+            mmgr_line_put(&engine_note.line, mmgr_owner_table[at].name);
+            mmgr_line_put(&engine_note.line, " ");
+            mmgr_line_decimal(&engine_note.line, owners_first[at], 1u);
+            mmgr_line_put(&engine_note.line, " -> ");
+            mmgr_line_decimal(&engine_note.line, owners_last[at], 1u);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
     }
-    (void)fprintf(stderr, "  cells after the first edit %llu, after ten more %llu\n", first, last);
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  cells after the first edit ");
+        mmgr_line_decimal(&engine_note.line, first, 1u);
+        mmgr_line_put(&engine_note.line, ", after ten more ");
+        mmgr_line_decimal(&engine_note.line, last, 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     cli_check(last <= first + (64ULL << 10u), "ten edits after the first leave the cells within 64 KiB");
     (void)asked("close-all", NULL);
 }
@@ -751,7 +857,17 @@ static void idle_pages_checked(void)
     const unsigned long long before = working_set();
     cli_pool_idle_released();
     const unsigned long long after = working_set();
-    (void)fprintf(stderr, "  working set %llu before the idle pages go back, %llu after\n", before, after);
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  working set ");
+        mmgr_line_decimal(&engine_note.line, before, 1u);
+        mmgr_line_put(&engine_note.line, " before the idle pages go back, ");
+        mmgr_line_decimal(&engine_note.line, after, 1u);
+        mmgr_line_put(&engine_note.line, " after");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     cli_check((before != 0ULL) && (after + (1ULL << 20u) <= before),
               "the idle pages given back lower the working set by a megabyte or more");
 }
@@ -918,20 +1034,65 @@ static void language_sample_checked(const LanguageSample *sample)
             unsigned int after[WINDOW_SAMPLE_LINES][2u * WINDOW_SAMPLE_RUNS];
             unsigned int after_counts[WINDOW_SAMPLE_LINES];
             (void)sample_runs_copied(rows, after, after_counts);
-            (void)fprintf(stderr, "  %s row %u retyped '%s'\n", sample->name, row, last);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  ");
+                mmgr_line_put(&engine_note.line, sample->name);
+                mmgr_line_put(&engine_note.line, " row ");
+                mmgr_line_decimal(&engine_note.line, row, 1u);
+                mmgr_line_put(&engine_note.line, " retyped '");
+                mmgr_line_put(&engine_note.line, last);
+                mmgr_line_put(&engine_note.line, "'");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             for (unsigned int each = 0u; each < rows; each += 1u)
             {
-                (void)fprintf(stderr, "    row %u before %u:", each, before_counts[each]);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "    row ");
+                    mmgr_line_decimal(&engine_note.line, each, 1u);
+                    mmgr_line_put(&engine_note.line, " before ");
+                    mmgr_line_decimal(&engine_note.line, before_counts[each], 1u);
+                    mmgr_line_put(&engine_note.line, ":");
+                    engine_note_written(&engine_note);
+                }
                 for (unsigned int at = 0u; at < before_counts[each]; at += 1u)
                 {
-                    (void)fprintf(stderr, " %u:%u", before[each][2u * at], before[each][(2u * at) + 1u]);
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, " ");
+                    mmgr_line_decimal(&engine_note.line, before[each][2u * at], 1u);
+                    mmgr_line_put(&engine_note.line, ":");
+                    mmgr_line_decimal(&engine_note.line, before[each][(2u * at) + 1u], 1u);
+                    engine_note_written(&engine_note);
                 }
-                (void)fprintf(stderr, " after %u:", after_counts[each]);
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, " after ");
+                    mmgr_line_decimal(&engine_note.line, after_counts[each], 1u);
+                    mmgr_line_put(&engine_note.line, ":");
+                    engine_note_written(&engine_note);
+                }
                 for (unsigned int at = 0u; at < after_counts[each]; at += 1u)
                 {
-                    (void)fprintf(stderr, " %u:%u", after[each][2u * at], after[each][(2u * at) + 1u]);
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, " ");
+                    mmgr_line_decimal(&engine_note.line, after[each][2u * at], 1u);
+                    mmgr_line_put(&engine_note.line, ":");
+                    mmgr_line_decimal(&engine_note.line, after[each][(2u * at) + 1u], 1u);
+                    engine_note_written(&engine_note);
                 }
-                (void)fprintf(stderr, "\n");
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
             }
         }
         line += lengths[row] + 1u;
@@ -1213,9 +1374,24 @@ static int caret_at_cells(float cell, int cells)
     const int near = (frame != NULL) && cell_near(x, start, cell, cells);
     if (!near)
     {
-        (void)fprintf(stderr, "  caret: cursor %llu:%llu, x %d, start %d, cell %.3f, cells %d, keys %s\n",
-                      (frame != NULL) ? frame->cursor.line : 0ULL, (frame != NULL) ? frame->cursor.col : 0ULL, x, start,
-                      (double)cell, cells, s_window.editing ? "editing" : "not editing");
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  caret: cursor ");
+        mmgr_line_decimal(&engine_note.line, (frame != NULL) ? frame->cursor.line : 0ULL, 1u);
+        mmgr_line_put(&engine_note.line, ":");
+        mmgr_line_decimal(&engine_note.line, (frame != NULL) ? frame->cursor.col : 0ULL, 1u);
+        mmgr_line_put(&engine_note.line, ", x ");
+        mmgr_line_decimal_signed(&engine_note.line, x);
+        mmgr_line_put(&engine_note.line, ", start ");
+        mmgr_line_decimal_signed(&engine_note.line, start);
+        mmgr_line_put(&engine_note.line, ", cell ");
+        mmgr_line_fixed(&engine_note.line, (double)((double)cell), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(&engine_note.line, ", cells ");
+        mmgr_line_decimal_signed(&engine_note.line, cells);
+        mmgr_line_put(&engine_note.line, ", keys ");
+        mmgr_line_put(&engine_note.line, s_window.editing ? "editing" : "not editing");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     return near;
 }
@@ -1734,7 +1910,13 @@ static void sessions_checked(void)
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_IMP",
                     .value_out = imp, .capacity = sizeof(imp)))
     {
-        (void)fprintf(stderr, "  sessions: no impero is named by ORIOR_IMP, the far end is not checked\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  sessions: no impero is named by ORIOR_IMP, the far end is not checked");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return;
     }
     const char *const words[4] = {imp, "sessions", "relay", NULL};
@@ -2307,7 +2489,7 @@ static void file_checked(void)
         if (cli_view_displayed() >= 0)
         {
             // Explicit cast widens the index the view count bounds
-            mmgr_line_decimal(&edited_line, (uint64_t)cli_view_displayed(), 1u);
+            mmgr_line_decimal(&edited_line, (embed_u64)cli_view_displayed(), 1u);
         }
         mmgr_line_put(&edited_line, s_window.dialog.displayed ? ", dialog up" : ", dialog down");
         mmgr_line_put(&edited_line, cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = "terminal-keys"})
@@ -2654,8 +2836,16 @@ static void symbols_checked(void)
     {
         // Write the rename's notice, which says why the window refused it, beside the check.
         const char *const notice = cli_notice_displayed();
-        (void)fprintf(stderr, "  rename: box open %d, notice %s\n", s_window.rename.open,
-                      (notice != NULL) ? notice : "none");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  rename: box open ");
+            mmgr_line_decimal_signed(&engine_note.line, s_window.rename.open);
+            mmgr_line_put(&engine_note.line, ", notice ");
+            mmgr_line_put(&engine_note.line, (notice != NULL) ? notice : "none");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
     }
     cli_check(renamed, "Enter renames the name in every file and Save All writes them");
 }
@@ -2776,8 +2966,10 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"view_thread", view_thread_checked},
                                        {"file", file_checked}};
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check_folder("window_tree", s_root);
     // Write the symbol commands' files before the tree's read, which lets its walk read them.

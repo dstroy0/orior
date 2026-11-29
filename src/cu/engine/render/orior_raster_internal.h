@@ -21,10 +21,8 @@
  * second code path to keep in agreement with it.
  */
 
+#include "embed_types.h"
 #include "orior_raster.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 /** @brief Death level step in the gray ramp, chosen so four probes stay far apart in 8 bits. */
 #define ORIOR_RASTER_STEP 40u
@@ -42,26 +40,26 @@
  */
 typedef struct
 {
-    uint64_t occurrences[256];
-    uint64_t total;
+    embed_u64 occurrences[256];
+    embed_u64 total;
 } OriorRasterCensus;
 
-void raster_census(OriorRasterCensus *census, const uint8_t *corpus, size_t corpus_len);
+void raster_census(OriorRasterCensus *census, const embed_u8 *corpus, size_t corpus_len);
 
 // `value` reduced into `values[cell]` by `reduce`, the cell's first arrival marked in `filled`
-void raster_reduce(uint8_t *values, uint8_t *filled, size_t cell, uint8_t value, OriorRasterReduce reduce);
+void raster_reduce(embed_u8 *values, embed_u8 *filled, size_t cell, embed_u8 value, OriorRasterReduce reduce);
 
-uint8_t orior_raster_sample(const OriorRasterConfig *config, const uint8_t *corpus, const uint8_t *needle,
+embed_u8 orior_raster_sample(const OriorRasterConfig *config, const embed_u8 *corpus, const embed_u8 *needle,
                              size_t needle_len, const OriorRasterProbe *probes, size_t probe_count, size_t at,
-                             const uint64_t *occurrences, uint64_t total);
+                             const embed_u64 *occurrences, embed_u64 total);
 
 const char *orior_raster_channel_name(OriorRasterChannel channel);
 #if (!defined(ORIOR_RASTER_HAVE_CUDA) || !ORIOR_RASTER_HAVE_CUDA)
 
 int orior_raster_device_available(void);
 
-int orior_raster_device(uint8_t *pixels, const OriorRasterConfig *config, const uint8_t *corpus, size_t corpus_len,
-                         const uint8_t *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count);
+int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, size_t corpus_len,
+                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count);
 #endif
 
 #endif

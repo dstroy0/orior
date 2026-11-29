@@ -4,12 +4,11 @@
 // a client with no device of its own: it submits one job for the device named on its command line through the
 // system's endpoint that tessera_path_endpoint names, with no daemon path. Only the system's daemon already listening
 // there, or the socket that systemd owns, can answer. It prints what came back.
-#include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
 
 static int probe_hex(const char *text, unsigned char *bytes, unsigned int count)
 {
@@ -20,7 +19,8 @@ static int probe_hex(const char *text, unsigned char *bytes, unsigned int count)
     for (unsigned int byte = 0u; byte < count; byte += 1u)
     {
         unsigned int value = 0u;
-        if (sscanf(text + (2u * byte), "%2x", &value) != 1)
+        PlatformFields scanned;
+        if (!(platform_fields_text(&scanned, text + (2u * byte)) && platform_field_hex(&scanned, &value, 2u)))
         {
             return 0;
         }

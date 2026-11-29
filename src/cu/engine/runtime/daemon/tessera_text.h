@@ -5,7 +5,6 @@
 
 #include "tessera.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C"

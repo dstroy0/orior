@@ -9,6 +9,7 @@
 // out. The pane's text and keys go to the field that has the keys, or to the ask while the pane asks
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
+#include "embed_types.h"
 
 // the types that a connection is of, as databases.json stores them and as the choice reads them. The guards the same.
 // Also the fields' labels, and the max bytes of a field
@@ -269,7 +270,7 @@ EMBED_INLINE void form_saved(const DbFormCtx *args)
             const char digit = port[at];
             // a digit's value is 0 to 9, and a port past five digits is no port
             // Explicit cast reads the byte as its code point
-            value = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digit}) && (value < 100000u))
+            value = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digit}) && (value < 100000u))
                         ? (value * 10u) + (unsigned int)(digit - '0')
                         : value;
         }

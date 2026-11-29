@@ -1,23 +1,23 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pages_edit.c: a paged text's edits written over its pieces, its lines written since the file was read, its matches,
-// and the text saved to its file
+// pages_edit.c: a paged text's edits written over its pieces, and its lines written since the code read the file. Also
+// its matches, and the text saved to its file
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "files.h"
 #include "pages_internal.h"
 
-// The pieces a replace retains as it builds them: a cell of `max`, the text's pieces and the two a cut piece's parts
-// about the lines written add
+// The pieces that a replace keeps as it builds them: a cell of `max`. That is the text's pieces, and the two that a cut
+// piece's parts about the written lines add
 typedef struct
 {
     CliPagePiece *piece;
     unsigned int max;
     unsigned int count;
 } CliPagePieces;
-// the max bytes of an edit's lines, the max bytes of the matches find writes, and the bytes a reading's cell takes
-// for an edit, find and a save
+// the max bytes of an edit's lines, and the max bytes of the matches that find writes. Also the bytes that a reading's
+// cell takes for an edit, find and a save
 #define CLI_PAGE_EDIT (1u << 25u)
 #define CLI_PAGE_FOUND (1u << 24u)
 // the bytes a save stages before each write to the file beside the text
@@ -66,7 +66,7 @@ EMBED_INLINE int save_stage(const PagesEditCtx *args)
     return written;
 }
 
-// a piece put after the pieces retained, one of written lines left out where it contains none
+// a piece put after the kept pieces, one of written lines left out where it contains none
 EMBED_INLINE void cli_piece_append(const PagesEditCtx *args)
 {
     if ((args->piece.written && (args->piece.lines == 0ULL)) || (args->pieces->count >= args->pieces->max))
@@ -95,8 +95,8 @@ EMBED_INLINE CliPagePiece cli_cut(const PagesEditCtx *args)
     return (CliPagePiece){0, piece->from + args->a, open ? 0ULL : (piece->from + args->b), open, 0ULL};
 }
 
-// the written lines `lines` put in place of the text's lines from `from` to before `to`, the pieces built in a cell
-// sized to the text's pieces and the two more a cut adds: 1, or 0 with why given where the cell is refused
+// the written lines `lines` put in place of the text's lines from `from` to before `to`: 1, or 0 with why given where
+// the cell refuses. The code builds the pieces in a cell sized to the text's pieces and the two more that a cut adds
 EMBED_INLINE int cli_on_replace(const PagesEditCtx *args)
 {
     CliPaged *one = args->one;
@@ -157,7 +157,7 @@ EMBED_INLINE int cli_on_replace(const PagesEditCtx *args)
     {
         EMBED_CALL(cli_piece_append, PagesEditCtx, .pieces = &pieces, .piece = args->lines_page_piece);
     }
-    // the pieces retained written into a movable cell sized to them, the cell before given back
+    // the kept pieces written into a movable cell sized to them, the cell before given back
     const CarcerMovableEntry *const retained =
         g_platform_guard->movable_buf_alloc((embed_word)pieces.count * sizeof(CliPagePiece), g_cli_editor_owner);
     if (retained == NULL)
@@ -195,8 +195,9 @@ EMBED_INLINE unsigned long long cli_byte_at(const PagesEditCtx *args)
     return length;
 }
 
-// `size` bytes of an edit's lines, each ended by "\n", put after the shadow's, the shadow started where it contains
-// none: the piece of them, or one of no lines with why given where the shadow could not be written
+// the `size` bytes of an edit's lines, each ended by "\n", put after the shadow's, with the shadow started where it
+// contains none. The call gives the piece of them, or one of no lines with why given where the code could not write the
+// shadow
 EMBED_INLINE CliPagePiece cli_write_append(const PagesEditCtx *args)
 {
     unsigned long long size = args->size;
@@ -222,8 +223,9 @@ EMBED_INLINE CliPagePiece cli_write_append(const PagesEditCtx *args)
     return (CliPagePiece){1, from, args->one->shadow_used, 0, lines};
 }
 
-// one edit written over the text: the lines it reaches read into `lines`, the head of the first and the tail of the
-// last retained about its text in a cell of their size, and those lines put in their place: 1, or 0 with why given
+// one edit written over the text: 1, or 0 with why given. The code reads the lines that it reaches into `lines`. It
+// keeps the head of the first and the tail of the last about its text, in a cell of their size. Then it puts those
+// lines in their place
 EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
 {
     CliPaged *one = args->one;
@@ -351,8 +353,8 @@ int cli_pages_change(const CliPagesPathCfg *args)
     return one != NULL;
 }
 
-// the bytes a block of UTF-16 lines for find takes over the lines read: a unit for each byte at max, since a
-// character of one to three bytes is one unit and one of four bytes two, and each line's start and length
+// the bytes that a block of UTF-16 lines for find takes over the lines read. That is a unit for each byte at max. A
+// character of one to three bytes is one unit, and one of four bytes is two. Also each line's start and length
 EMBED_INLINE unsigned long long cli_block_bytes(const PagesEditCtx *args)
 {
     const unsigned long long count = (args->lines->count < CLI_PAGE_BLOCK) ? args->lines->count : CLI_PAGE_BLOCK;
@@ -399,7 +401,7 @@ EMBED_INLINE CliLines cli_block_get(const PagesEditCtx *args)
     return block;
 }
 
-// The matches found so far: where they are written, the first line of the block, and how many
+// The matches found so far: where the code writes them, the first line of the block, and how many
 typedef struct
 {
     VerbaLinea *out;
@@ -420,7 +422,7 @@ static void cli_page_match(const CliFound3Cfg *args)
     found->found += 1ULL;
 }
 
-// the text's lines in all, as far as the index has read
+// the text's lines in all, as far as the index read
 EMBED_INLINE unsigned long long cli_total(const PagesEditCtx *args)
 {
     CliPaged *one = args->one;
@@ -461,14 +463,14 @@ int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args)
         unsigned long long to = from;
         read = EMBED_CALL(cli_pages_lines_internal.page_block_read, CliPagesLinesCtx, .one = one, .from = from,
                           .total = total, .block_max = &block_max, .to = &to, .lines = &lines, .err_msg = err_msg);
-        // a block of more than CLI_PAGE_FIND_TEXT bytes is read again as half as many lines
+        // the code reads a block of more than CLI_PAGE_FIND_TEXT bytes again as half as many lines
         if (read && (lines.used > CLI_PAGE_FIND_TEXT) && (block_max > 1ULL))
         {
             block_max /= 2ULL;
             continue;
         }
-        // the block's units and lines a cell sized to the lines read, given back as the block is searched; a block
-        // whose units the cells cannot meet is read again as half as many lines
+        // the block's units and lines, a cell sized to the lines read, given back as the code searches the block. The
+        // code reads a block whose units the cells cannot meet again as half as many lines
         unsigned char *const storage =
             read ? g_platform_guard->temporary_buf_alloc(EMBED_CALL(cli_block_bytes, PagesEditCtx, .lines = &lines),
                                                          g_cli_editor_owner)
@@ -532,8 +534,8 @@ int cli_pages_save(const CliPagesPathCfg *args)
         EMBED_CALL(cli_pages_lines_lines_first_internal.page_lines_free, CliPagesLinesLinesFirstCtx, .lines = &lines);
         return 0;
     }
-    // the lines go to the file through a stage of CLI_PAGE_SAVE_STAGE bytes, written whenever the next line would
-    // not fit, and a line wider than the stage is written as it lies in the reading
+    // the lines go to the file through a stage of CLI_PAGE_SAVE_STAGE bytes, which the code writes whenever the next
+    // line would not fit. The code writes a line wider than the stage as it lies in the reading
     char *const stage = g_platform_guard->temporary_buf_alloc(CLI_PAGE_SAVE_STAGE, g_cli_editor_owner);
     int written = (stage != NULL) && EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = adjacent,
                                                 .bytes = "", .size = 0ULL, .fresh = 1);

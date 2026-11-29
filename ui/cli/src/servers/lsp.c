@@ -7,6 +7,7 @@
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "lsp_internal.h"
 
 // the id of the request the reading thread passes to its receiver, as its JSON, and whether its receiver answers later
@@ -50,7 +51,7 @@ EMBED_INLINE int lsp_id(const LspCtx *args)
     {
         const unsigned long long digit = (unsigned long long)(args->text[at] - '0');
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[at]})) ||
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->text[at]})) ||
             (sum > (~0ULL - digit) / 10ULL))
         {
             return 0;
@@ -269,10 +270,9 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
         // the result ended by a 0 where it is: the byte after it is the message's own, read no more
         body[at + length] = '\0';
     }
-    const int transferred =
-        EMBED_CALL(lsp_answer, LspCtx, .lsp = args->lsp, .id = id, .message = body,
-                   .result = has_result ? body + at : "null", .length = has_result ? length : 4ULL, .error = NULL,
-                   .waited = &waited);
+    const int transferred = EMBED_CALL(lsp_answer, LspCtx, .lsp = args->lsp, .id = id, .message = body,
+                                       .result = has_result ? body + at : "null", .length = has_result ? length : 4ULL,
+                                       .error = NULL, .waited = &waited);
     if (!waited)
     {
         EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "an answer that no request waits on");

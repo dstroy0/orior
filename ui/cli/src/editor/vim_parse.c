@@ -4,6 +4,7 @@
 // command, and a second count after an operator. Also the motion with the character that f F t T take, and the text
 // object after i or a. Then an operator doubled for whole lines, r and its character, and gg. A command that is not
 // whole yet waits, and keys that make no command go
+#include "embed_types.h"
 #include "vim_internal.h"
 
 #include "../text/text.h"
@@ -62,7 +63,7 @@ EMBED_INLINE unsigned long long parse_count(const VimParseCtx *args)
     // Explicit cast reads the byte as its code point
     while ((tokens->at < tokens->count) &&
            (((tokens->token[tokens->at]) < 0x80u) &&
-            ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)(tokens->token[tokens->at])})) &&
+            ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(tokens->token[tokens->at])})) &&
            ((count != 0ULL) || (tokens->token[tokens->at] != '0')))
     {
         count = (count * 10ULL) + (unsigned long long)(tokens->token[tokens->at] - '0');

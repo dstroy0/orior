@@ -45,13 +45,12 @@
  * the planted pair, and not merely move a number. The control runs as a ladder from two sigma up.
  * Thus the output is the sensitivity that this bench HAS, and not the one that it claims.
  */
+#include "../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
-#include "sha256_core.h"
 #include "../../includes/platform/platform.h"
+#include "sha256_core.h"
 
 /** @brief Leading zero bits a first-winner must reach. Small, a header costs about 2^16 hashes. */
 #define WANTED_ZEROS 16u
@@ -73,18 +72,18 @@
 #define PLANTED_WINNER_BIT 5u
 
 /** @brief Leading zero bits of a big-endian digest. */
-static uint32_t leading_zeros(const uint8_t *const digest)
+static embed_u32 leading_zeros(const embed_u8 *const digest)
 {
-    uint32_t zeros = 0u;
-    for (uint32_t at = 0u; at < 32u; ++at)
+    embed_u32 zeros = 0u;
+    for (embed_u32 at = 0u; at < 32u; ++at)
     {
         if (digest[at] != 0u)
         {
-            uint8_t byte = digest[at];
+            embed_u8 byte = digest[at];
             while ((byte & 0x80u) == 0u)
             {
                 ++zeros;
-                byte = (uint8_t)(byte << 1);
+                byte = (embed_u8)(byte << 1);
             }
             return zeros;
         }
@@ -107,12 +106,13 @@ static uint32_t leading_zeros(const uint8_t *const digest)
  *       measurement. A control examined by a second copy of the code says nothing about the copy
  *       that read the real data.
  */
-static double metapattern_examine(const uint32_t *const seed, const uint32_t *const winner, const uint32_t sample_count,
-                                  uint32_t *const worst_header, uint32_t *const worst_winner)
+static double metapattern_examine(const embed_u32 *const seed, const embed_u32 *const winner,
+                                  const embed_u32 sample_count, embed_u32 *const worst_header,
+                                  embed_u32 *const worst_winner)
 {
     // sqrt(sample_count)/2 by Newton. Thus the spread comes from the sample alone.
     double root = (double)sample_count;
-    for (uint32_t step = 0u; step < 64u; ++step)
+    for (embed_u32 step = 0u; step < 64u; ++step)
     {
         root = 0.5 * (root + ((double)sample_count / root));
     }
@@ -123,15 +123,15 @@ static double metapattern_examine(const uint32_t *const seed, const uint32_t *co
     *worst_header = 0u;
     *worst_winner = 0u;
 
-    for (uint32_t header_bit = 0u; header_bit < 32u; ++header_bit)
+    for (embed_u32 header_bit = 0u; header_bit < 32u; ++header_bit)
     {
-        for (uint32_t winner_bit = 0u; winner_bit < WINNER_BITS; ++winner_bit)
+        for (embed_u32 winner_bit = 0u; winner_bit < WINNER_BITS; ++winner_bit)
         {
-            uint32_t agree = 0u;
-            for (uint32_t at = 0u; at < sample_count; ++at)
+            embed_u32 agree = 0u;
+            for (embed_u32 at = 0u; at < sample_count; ++at)
             {
-                const uint32_t left = (seed[at] >> header_bit) & 1u;
-                const uint32_t right = (winner[at] >> winner_bit) & 1u;
+                const embed_u32 left = (seed[at] >> header_bit) & 1u;
+                const embed_u32 right = (winner[at] >> winner_bit) & 1u;
                 agree += (left == right) ? 1u : 0u;
             }
             const double off = ((double)agree - expected) / sigma;
@@ -162,9 +162,9 @@ static double metapattern_examine(const uint32_t *const seed, const uint32_t *co
  * @note A rotation by half the count is a permutation for any count. Thus no sample keeps its own
  *       winner, and the shuffle uses none twice.
  */
-static void metapattern_shuffle(const uint32_t *const winner, uint32_t *const shuffled, const uint32_t sample_count)
+static void metapattern_shuffle(const embed_u32 *const winner, embed_u32 *const shuffled, const embed_u32 sample_count)
 {
-    for (uint32_t at = 0u; at < sample_count; ++at)
+    for (embed_u32 at = 0u; at < sample_count; ++at)
     {
         shuffled[at] = winner[(at + (sample_count / 2u)) % sample_count];
     }
@@ -188,22 +188,22 @@ static void metapattern_shuffle(const uint32_t *const winner, uint32_t *const sh
  *       the winner bit with some other header bit, where the search would recover it in the wrong
  *       place.
  */
-static void metapattern_plant(const uint32_t *const seed, uint32_t *const winner, const uint32_t sample_count,
+static void metapattern_plant(const embed_u32 *const seed, embed_u32 *const winner, const embed_u32 sample_count,
                               const double want_sigma)
 {
     double root = (double)sample_count;
-    for (uint32_t step = 0u; step < 64u; ++step)
+    for (embed_u32 step = 0u; step < 64u; ++step)
     {
         root = 0.5 * (root + ((double)sample_count / root));
     }
     const double share = 0.5 + (want_sigma / (2.0 * root));
-    const uint32_t threshold = (uint32_t)(share * 1000.0);
+    const embed_u32 threshold = (embed_u32)(share * 1000.0);
 
-    for (uint32_t at = 0u; at < sample_count; ++at)
+    for (embed_u32 at = 0u; at < sample_count; ++at)
     {
-        const uint32_t mixed = ((at + 1u) * 2246822519u) >> 11;
-        const uint32_t agreeing = ((mixed % 1000u) < threshold) ? 1u : 0u;
-        const uint32_t want = ((seed[at] >> PLANTED_HEADER_BIT) & 1u) ^ (agreeing ^ 1u);
+        const embed_u32 mixed = ((at + 1u) * 2246822519u) >> 11;
+        const embed_u32 agreeing = ((mixed % 1000u) < threshold) ? 1u : 0u;
+        const embed_u32 want = ((seed[at] >> PLANTED_HEADER_BIT) & 1u) ^ (agreeing ^ 1u);
         winner[at] = (winner[at] & ~(1u << PLANTED_WINNER_BIT)) | (want << PLANTED_WINNER_BIT);
     }
 }
@@ -212,52 +212,63 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    uint32_t *const winner =
-        (uint32_t *)platform_cell_taken(sizeof(uint32_t) * WANTED_HEADERS, platform_place_g_program_owner, 0);
-    uint32_t *const seed =
-        (uint32_t *)platform_cell_taken(sizeof(uint32_t) * WANTED_HEADERS, platform_place_g_program_owner, 0);
+    embed_u32 *const winner =
+        (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * WANTED_HEADERS, platform_place_g_program_owner, 0);
+    embed_u32 *const seed =
+        (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * WANTED_HEADERS, platform_place_g_program_owner, 0);
     if ((winner == NULL) || (seed == NULL))
     {
         platform_cell_released(winner, platform_place_g_program_owner);
         platform_cell_released(seed, platform_place_g_program_owner);
-        (void)fprintf(stderr, "no room\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "no room");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
 
-    (void)printf("\n  METAPATTERNS ACROSS HEADERS. Does one search predict another?\n\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  METAPATTERNS ACROSS HEADERS. Does one search predict another?\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    uint64_t total_spin = 0u;
-    uint32_t sample_count = 0u;
+    embed_u64 total_spin = 0u;
+    embed_u32 sample_count = 0u;
 
-    for (uint32_t which = 0u; which < WANTED_HEADERS; ++which)
+    for (embed_u32 which = 0u; which < WANTED_HEADERS; ++which)
     {
         /* Each header differs in four bytes. Those four bytes are the `seed` that this test asks
          * about. If a metapattern exists, something in the header predicts something in its
          * winner. */
-        uint8_t header[80];
-        for (uint32_t at = 0u; at < 80u; ++at)
+        embed_u8 header[80];
+        for (embed_u32 at = 0u; at < 80u; ++at)
         {
-            header[at] = (uint8_t)((at * 37u) + 11u);
+            header[at] = (embed_u8)((at * 37u) + 11u);
         }
-        const uint32_t tag = (which * 2654435761u);
-        header[0] = (uint8_t)(tag & 0xFFu);
-        header[1] = (uint8_t)((tag >> 8) & 0xFFu);
-        header[2] = (uint8_t)((tag >> 16) & 0xFFu);
-        header[3] = (uint8_t)((tag >> 24) & 0xFFu);
+        const embed_u32 tag = (which * 2654435761u);
+        header[0] = (embed_u8)(tag & 0xFFu);
+        header[1] = (embed_u8)((tag >> 8) & 0xFFu);
+        header[2] = (embed_u8)((tag >> 16) & 0xFFu);
+        header[3] = (embed_u8)((tag >> 24) & 0xFFu);
 
-        for (uint64_t nonce = 0u; nonce <= 0xFFFFFFFFull; ++nonce)
+        for (embed_u64 nonce = 0u; nonce <= 0xFFFFFFFFull; ++nonce)
         {
-            header[76] = (uint8_t)(nonce & 0xFFu);
-            header[77] = (uint8_t)((nonce >> 8) & 0xFFu);
-            header[78] = (uint8_t)((nonce >> 16) & 0xFFu);
-            header[79] = (uint8_t)((nonce >> 24) & 0xFFu);
+            header[76] = (embed_u8)(nonce & 0xFFu);
+            header[77] = (embed_u8)((nonce >> 8) & 0xFFu);
+            header[78] = (embed_u8)((nonce >> 16) & 0xFFu);
+            header[79] = (embed_u8)((nonce >> 24) & 0xFFu);
 
-            uint8_t digest[32];
+            embed_u8 digest[32];
             sha256_double_hash(header, 80u, digest);
 
             if (leading_zeros(digest) >= WANTED_ZEROS)
             {
-                winner[sample_count] = (uint32_t)nonce;
+                winner[sample_count] = (embed_u32)nonce;
                 seed[sample_count] = tag;
                 total_spin += (nonce + 1u);
                 ++sample_count;
@@ -273,66 +284,134 @@ int program_main(int argc, char **argv)
     // `2^k/sqrt(sample_count)`.
     {
         double spin_root = (double)sample_count;
-        for (uint32_t step = 0u; step < 64u; ++step)
+        for (embed_u32 step = 0u; step < 64u; ++step)
         {
             spin_root = 0.5 * (spin_root + ((double)sample_count / spin_root));
         }
         const double null_spin = (double)(1u << WANTED_ZEROS);
         const double seen_spin = (double)total_spin / (double)sample_count;
         const double spin_sigma = null_spin / spin_root;
-        (void)printf("  %u headers searched, mean spin to first winner %.1f, the null is %.1f\n", sample_count,
-                     seen_spin, null_spin);
-        (void)printf("  that is %.2f sigma, against a spread of %.1f on the mean\n\n",
-                     (seen_spin - null_spin) / spin_sigma, spin_sigma);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_decimal(output_line, sample_count, 1u);
+            mmgr_line_put(output_line, " headers searched, mean spin to first winner ");
+            mmgr_line_fixed(output_line, (double)(seen_spin), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, ", the null is ");
+            mmgr_line_fixed(output_line, (double)(null_spin), 1u, 0u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  that is ");
+            mmgr_line_fixed(output_line, (double)((seen_spin - null_spin) / spin_sigma), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, " sigma, against a spread of ");
+            mmgr_line_fixed(output_line, (double)(spin_sigma), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, " on the mean\n");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
     if (sample_count < 2u)
     {
-        (void)printf("  too few to compare. Nothing is claimed.\n\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  too few to compare. Nothing is claimed.\n");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         platform_cell_released(winner, platform_place_g_program_owner);
         platform_cell_released(seed, platform_place_g_program_owner);
         return 0;
     }
 
-    uint32_t *const scratch =
-        (uint32_t *)platform_cell_taken(sizeof(uint32_t) * sample_count, platform_place_g_program_owner, 0);
+    embed_u32 *const scratch =
+        (embed_u32 *)platform_cell_taken(sizeof(embed_u32) * sample_count, platform_place_g_program_owner, 0);
     if (scratch == NULL)
     {
         platform_cell_released(winner, platform_place_g_program_owner);
         platform_cell_released(seed, platform_place_g_program_owner);
-        (void)fprintf(stderr, "no room for the control\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "no room for the control");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
 
-    (void)printf("  %u header-bit against winner-bit pairings, %u samples each.\n\n", 32u * WINNER_BITS, sample_count);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_decimal(output_line, 32u * WINNER_BITS, 1u);
+        mmgr_line_put(output_line, " header-bit against winner-bit pairings, ");
+        mmgr_line_decimal(output_line, sample_count, 1u);
+        mmgr_line_put(output_line, " samples each.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    uint32_t at_header = 0u;
-    uint32_t at_winner = 0u;
+    embed_u32 at_header = 0u;
+    embed_u32 at_winner = 0u;
 
     // THE METAPATTERN TEST. For each header bit and each winner bit, how often do they agree?
     // Independence says half. Anything else is a header bit that knows where its winner is.
     const double measured = metapattern_examine(seed, winner, sample_count, &at_header, &at_winner);
-    (void)printf("  %-30s worst %5.2f sigma   header bit %2u / winner bit %2u\n", "MEASURED", measured, at_header,
-                 at_winner);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "MEASURED", 30u);
+        mmgr_line_put(output_line, " worst ");
+        mmgr_line_fixed(output_line, (double)(measured), 2u, 5u, EMBED_FALSE);
+        mmgr_line_put(output_line, " sigma   header bit ");
+        mmgr_line_decimal_columns(output_line, at_header, 2u);
+        mmgr_line_put(output_line, " / winner bit ");
+        mmgr_line_decimal_columns(output_line, at_winner, 2u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     // The floor, drawn, and not asserted: the same search over the same numbers, with the pairs
     // destroyed. Its result is the result of this search when nothing is there.
     metapattern_shuffle(winner, scratch, sample_count);
     const double floor_sigma = metapattern_examine(seed, scratch, sample_count, &at_header, &at_winner);
-    (void)printf("  %-30s worst %5.2f sigma   header bit %2u / winner bit %2u\n\n", "DRAWN NULL, pairing broken",
-                 floor_sigma, at_header, at_winner);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "DRAWN NULL, pairing broken", 30u);
+        mmgr_line_put(output_line, " worst ");
+        mmgr_line_fixed(output_line, (double)(floor_sigma), 2u, 5u, EMBED_FALSE);
+        mmgr_line_put(output_line, " sigma   header bit ");
+        mmgr_line_decimal_columns(output_line, at_header, 2u);
+        mmgr_line_put(output_line, " / winner bit ");
+        mmgr_line_decimal_columns(output_line, at_winner, 2u);
+        mmgr_line_put(output_line, "\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     // THE POSITIVE CONTROL, AS A LADDER. Thus the bench states its sensitivity, and does not claim
     // one. A rung counts as recovered only if the search lands on the planted pair AND clears the
     // drawn floor. A number that moves is not the same as the right finding.
-    (void)printf("  PLANTED LADDER, on header bit %u against winner bit %u.\n\n", PLANTED_HEADER_BIT,
-                 PLANTED_WINNER_BIT);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  PLANTED LADDER, on header bit ");
+        mmgr_line_decimal(output_line, PLANTED_HEADER_BIT, 1u);
+        mmgr_line_put(output_line, " against winner bit ");
+        mmgr_line_decimal(output_line, PLANTED_WINNER_BIT, 1u);
+        mmgr_line_put(output_line, ".\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     double sensitivity = 0.0;
-    for (uint32_t rung = 2u; rung <= 7u; ++rung)
+    for (embed_u32 rung = 2u; rung <= 7u; ++rung)
     {
         (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch, .src = winner,
-                         .bytes = sizeof(uint32_t) * sample_count);
+                         .bytes = sizeof(embed_u32) * sample_count);
         metapattern_plant(seed, scratch, sample_count, (double)rung);
 
         const double got = metapattern_examine(seed, scratch, sample_count, &at_header, &at_winner);
@@ -342,37 +421,113 @@ int program_main(int argc, char **argv)
         {
             sensitivity = (double)rung;
         }
-        (void)printf("    planted %u sigma  ->  worst %5.2f at header %2u / winner %2u   %s\n", rung, got, at_header,
-                     at_winner, recovered ? "RECOVERED" : "lost in the floor");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "    planted ");
+            mmgr_line_decimal(output_line, rung, 1u);
+            mmgr_line_put(output_line, " sigma  ->  worst ");
+            mmgr_line_fixed(output_line, (double)(got), 2u, 5u, EMBED_FALSE);
+            mmgr_line_put(output_line, " at header ");
+            mmgr_line_decimal_columns(output_line, at_header, 2u);
+            mmgr_line_put(output_line, " / winner ");
+            mmgr_line_decimal_columns(output_line, at_winner, 2u);
+            mmgr_line_put(output_line, "   ");
+            mmgr_line_put(output_line, recovered ? "RECOVERED" : "lost in the floor");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
-    (void)printf("\n  %s\n", "--------------------------------------------------------");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_put(output_line, "--------------------------------------------------------");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     if (sensitivity == 0.0)
     {
-        (void)printf("  REFUSED. The search did not recover a metapattern it was handed, at any\n");
-        (void)printf("  size up to seven sigma. It cannot see one, so it has never been able to,\n");
-        (void)printf("  and the measured reading above is not evidence of anything.\n\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  REFUSED. The search did not recover a metapattern it was handed, at any");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  size up to seven sigma. It cannot see one, so it has never been able to,");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  and the measured reading above is not evidence of anything.\n");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         platform_cell_released(winner, platform_place_g_program_owner);
         platform_cell_released(seed, platform_place_g_program_owner);
         platform_cell_released(scratch, platform_place_g_program_owner);
         return 1;
     }
 
-    (void)printf("  SENSITIVITY: a planted metapattern is recovered from %.0f sigma up, against a\n", sensitivity);
-    (void)printf("  drawn floor of %.2f sigma over %u pairings. MEASURED sits at %.2f.\n\n", floor_sigma,
-                 32u * WINNER_BITS, measured);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  SENSITIVITY: a planted metapattern is recovered from ");
+        mmgr_line_fixed(output_line, (double)(sensitivity), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " sigma up, against a");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  drawn floor of ");
+        mmgr_line_fixed(output_line, (double)(floor_sigma), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " sigma over ");
+        mmgr_line_decimal(output_line, 32u * WINNER_BITS, 1u);
+        mmgr_line_put(output_line, " pairings. MEASURED sits at ");
+        mmgr_line_fixed(output_line, (double)(measured), 2u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, ".\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     if (measured > floor_sigma)
     {
-        (void)printf("  The measured reading is ABOVE the floor the null itself produces.\n");
-        (void)printf("  Something is there and it is worth asking what.\n\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  The measured reading is ABOVE the floor the null itself produces.");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  Something is there and it is worth asking what.\n");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
     else
     {
-        (void)printf("  The measured reading is at or below the floor the null itself produces,\n");
-        (void)printf("  so no header bit knows anything about where its winner sits, and the spin\n");
-        (void)printf("  cannot be started anywhere better than zero.\n\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  The measured reading is at or below the floor the null itself produces,");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  so no header bit knows anything about where its winner sits, and the spin");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  cannot be started anywhere better than zero.\n");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
     platform_cell_released(winner, platform_place_g_program_owner);

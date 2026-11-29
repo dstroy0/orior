@@ -5,7 +5,7 @@
 
 #include "../../engine_config.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #ifdef __cplusplus
 extern "C"

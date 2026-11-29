@@ -3,14 +3,13 @@
 // rank_file.cu: a parquet file read for the ranker, every row group in order, its pages decoded by the engine's own
 // codecs through the CASMI parquet reader. Each double preserves the 64 bits it is stored as; each text column's
 // strings are merged over every row group of every file read into one table a column, each row's id read into it
-#include "rank_internal.h"
 #include "../../../../../includes/platform/platform.h"
+#include "rank_internal.h"
 
 #include "../parquet/parquet.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 // the double columns' paths, and the text columns' in RANK_TEXTS order
 static const char *const RANK_PRECURSOR_PATH = "precursor_mz";

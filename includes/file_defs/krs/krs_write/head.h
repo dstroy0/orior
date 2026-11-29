@@ -6,7 +6,7 @@
 
 #include "../../qry/writer/qry_member.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // The head lines that the .ksc of the part at `ksc_path` answers for, written at `*at` into `out`, which has room for
 // `cap`. The call moves `*at` past them, or to `cap` where they did not fit (verba_scribo.h). The line

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_url.c: an address of a request taken apart, and the address that a redirect names, read from the one it came
 // from. Also a header of an answer found by its name, and the integers that a head writes, read as Rust reads them
+#include "embed_types.h"
 #include "requests_internal.h"
 
 #include "../text/text.h"
@@ -21,7 +22,7 @@ typedef struct
 EMBED_INLINE char url_lower(const RequestsUrlCtx *args)
 {
     // Explicit cast reads the byte as its code point
-    return (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)args->character});
+    return (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)args->character});
 }
 
 int cli_requests_number(const CliRequestsTextSizeBaseCtx *args)
@@ -38,7 +39,7 @@ int cli_requests_number(const CliRequestsTextSizeBaseCtx *args)
         const char character = EMBED_CALL(url_lower, RequestsUrlCtx, .character = args->text[at]);
         unsigned int digit;
         // Explicit cast reads the byte as its code point
-        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character}))
+        if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}))
         {
             digit = (unsigned int)(character - '0');
         }

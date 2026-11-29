@@ -296,7 +296,8 @@ long qasm_self_run(const QasmSelfRequest *request, QasmSelfMeasurement *measurem
     const unsigned int out_limbs = ok ? program.layout.out_limbs : 0u;
     // widening: the limb counts are unsigned ints, and with at max 2^32 lanes the product stays below 2^64
     const unsigned long long record_limbs = request->lanes * (unsigned long long)(in_limbs + out_limbs);
-    ok = ok && QASM_CHECK(record_limbs <= (SIZE_MAX / sizeof(unsigned int)), request, error, ENGINE_ERROR_RESOURCE) &&
+    ok = ok &&
+         QASM_CHECK(record_limbs <= ((~(size_t)0) / sizeof(unsigned int)), request, error, ENGINE_ERROR_RESOURCE) &&
          QASM_CHECK((request->records == NULL) || (request->record_capacity >= (request->lanes * out_limbs)), request,
                     error, ENGINE_ERROR_REQUEST);
     // the limb counts were just bounded by SIZE_MAX over a limb's bytes

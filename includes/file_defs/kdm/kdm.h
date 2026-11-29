@@ -18,8 +18,6 @@
 #include "../../parsers/who.h"
 #include "../kfile_lines/kfile_lines.h"
 
-#include <stddef.h>
-
 #ifdef __cplusplus
 extern "C"
 {
@@ -36,8 +34,8 @@ extern "C"
     // A .kdm's lines (kfile_lines.h). A file starts as zeros
     typedef KfileLines KdmFile;
 
-    // one row: the operator, the count of nodes, the chain, its cost as the row writes it, and the runs that its time comes from.
-    // Where a descent wrote a sixth field, its verdict, 1 in place and 0 out. -1 where the row has no sixth
+    // one row: the operator, the count of nodes, the chain, its cost as the row writes it, and the runs that its time
+    // comes from. Where a descent wrote a sixth field, its verdict, 1 in place and 0 out. -1 where the row has no sixth
     typedef struct
     {
         char operation[KDM_OPERATOR];
@@ -48,12 +46,12 @@ extern "C"
         int verdict;
     } KdmRow;
 
-    // the .kdm at `path`, read into `file` as the run stores it (kfile_lines_read). The result is 1, with no lines where
-    // there is no such file. It is 0 where there was no memory for a line
+    // the .kdm at `path`, read into `file` as the run stores it (kfile_lines_read). The result is 1, with no lines
+    // where there is no such file. It is 0 where there was no memory for a line
     int kdm_read(KdmFile *file, const char *path);
 
-    // `file` passed to the run's writer as the file at `path`, written by `who` (kfile_lines_write_by). The result is 1,
-    // or 0 where the write failed
+    // `file` passed to the run's writer as the file at `path`, written by `who` (kfile_lines_write_by). The result is
+    // 1, or 0 where the write failed
     int kdm_write_by(const KdmFile *file, const char *path, Who who);
 
     // every line `file` contains let go, and the file zeros again

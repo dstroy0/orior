@@ -31,7 +31,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "ptx_target.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 #define PROBE_CASES 65536u
 #define PROBE_IN_WORDS 8u

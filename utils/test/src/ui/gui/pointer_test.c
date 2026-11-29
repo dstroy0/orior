@@ -57,8 +57,7 @@ static int sprites_whole(void)
     int whole = 1;
     for (unsigned int shape = 0u; shape < GUI_POINTER_SHAPES; shape += 1u)
     {
-        const GuiPointerSprite *const sprite =
-            EMBED_CALL(gui_pointer_shape.sprite, GuiPointerShapeCfg, .shape = shape);
+        const GuiPointerSprite *const sprite = EMBED_CALL(gui_pointer_shape.sprite, GuiPointerShapeCfg, .shape = shape);
         whole &= (sprite->figures >= 1u) && (sprite->figures <= GUI_POINTER_FIGURES) && (sprite->hot_x >= 0.0) &&
                  (sprite->hot_y >= 0.0) && (sprite->hot_x < sprite->width) && (sprite->hot_y < sprite->height) &&
                  (sprite->width <= (double)GUI_POINTER_SIDE_MAX) && (sprite->height <= (double)GUI_POINTER_SIDE_MAX);
@@ -78,8 +77,10 @@ static int sprites_whole(void)
     return whole;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
     GuiRaster first = {POINTER_SIDE, POINTER_SIDE, s_first, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
@@ -107,7 +108,8 @@ int main(void)
                   !EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 10,
                               .y = 10, .shape = GUI_POINTER_ARROW, .shown = 1),
               "a pointer put somewhere new changes, and put there again does not");
-    const GuiRect arrow = EMBED_CALL(gui_pointer_read.rect, GuiPointerReadCfg, .pointer_read = &s_pointer, .scale = 100);
+    const GuiRect arrow =
+        EMBED_CALL(gui_pointer_read.rect, GuiPointerReadCfg, .pointer_read = &s_pointer, .scale = 100);
     cli_check((arrow.x == 5) && (arrow.y == 5) && (arrow.width == 26) && (arrow.height == 28),
               "the arrow's rectangle puts its tip on the hot point and holds its margin");
     const GuiRect drawn = EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer,
@@ -132,7 +134,8 @@ int main(void)
     ground_fill(&second, POINTER_OTHER_GROUND);
     (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &second,
                      .palette = palette, .scale = 100);
-    cli_check(pixel(&second, 14, 15) != body, "the ground shows through the glass's body: on another ground it differs");
+    cli_check(pixel(&second, 14, 15) != body,
+              "the ground shows through the glass's body: on another ground it differs");
     ground_fill(&second, POINTER_GROUND);
 
     (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
@@ -212,6 +215,7 @@ int main(void)
                      .palette = &s_changed, .scale = 200);
     const GuiColor scaled = pixel(&first, 10, 10);
     ground_fill(&first, POINTER_GROUND);
-    cli_check((scaled != mark) && (s_pointer.sheet.scale == 200), "a scale changed bakes the sheet again at the new scale");
+    cli_check((scaled != mark) && (s_pointer.sheet.scale == 200),
+              "a scale changed bakes the sheet again at the new scale");
     return cli_on_check();
 }

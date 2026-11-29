@@ -8,6 +8,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "command_line_internal.h"
+#include "embed_types.h"
 #include "pool.h"
 
 // The command's work state, a cell taken as it starts and given back as it ends. It holds the bridge's tree, in a cell
@@ -60,7 +61,7 @@ EMBED_INLINE void bridge_at(const CommandLineBridgeCtx *args)
         {
             const char digit = s_work_state->json.text[one->text + at];
             // Explicit cast reads the byte as its code point
-            if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)digit})))
+            if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)digit})))
             {
                 break;
             }

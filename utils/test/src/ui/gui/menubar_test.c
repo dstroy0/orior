@@ -51,8 +51,10 @@ static unsigned int row_at(const GuiMenubar *menubar, int x, int y)
     return (hit == CLI_HIT_MENU_ROW) ? index : MENUBAR_TEST_ROWS + 1u;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -72,14 +74,15 @@ int main(void)
     // on none
     const GuiRect first_tool =
         EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = &frame, .tools = &frame.top_menu_tools, .which = 0u);
-    cli_check((first_tool.width > 0) && EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = frame.top_menu_tools,
-                                                   .x = first_tool.x, .y = first_tool.y),
+    cli_check((first_tool.width > 0) && EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                                                   .rect = frame.top_menu_tools, .x = first_tool.x, .y = first_tool.y),
               "the first tool stands in the tools row");
     cli_check(EMBED_CALL(gui_top_menu.tools_hit, GuiTopMenuCfg, .frame = &frame, .tools = &frame.top_menu_tools,
                          .x = first_tool.x + (first_tool.width / 2), .y = first_tool.y + (first_tool.height / 2)) == 0u,
               "the pointer on the first tool's middle is on it");
     cli_check(EMBED_CALL(gui_top_menu.tools_hit, GuiTopMenuCfg, .frame = &frame, .tools = &frame.top_menu_tools,
-                         .x = frame.top_menu_tools.x - 30, .y = first_tool.y + (first_tool.height / 2)) == GUI_TOP_MENU_TOOL_NONE,
+                         .x = frame.top_menu_tools.x - 30,
+                         .y = first_tool.y + (first_tool.height / 2)) == GUI_TOP_MENU_TOOL_NONE,
               "and off the tools is on none");
     for (unsigned int at = 0u; at < MENUBAR_TEST_ROWS; at += 1u)
     {
@@ -154,7 +157,8 @@ int main(void)
     char catalog_text[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea catalog_err_msg = {catalog_text, sizeof(catalog_text), 0ULL};
     cli_check(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &catalog_err_msg), "the catalog is read");
-    EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
+    EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs,
+               .frame = &frame);
     int titles_in_row = menubar.titles != 0u;
     for (unsigned int at = 1u; at < menubar.titles; at += 1u)
     {

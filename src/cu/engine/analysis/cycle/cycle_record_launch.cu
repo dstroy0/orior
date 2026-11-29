@@ -3,6 +3,7 @@
 // cycle_record_launch.cu: the resident program, the launch, the check against the interpreter, the latch
 #include "../../../../../includes/platform/platform_device.h"
 #include "cycle_record_internal.h"
+#include "embed_types.h"
 
 #include "../../engine_note.h"
 #include "memoria_operor/memoria_operor.h"
@@ -82,7 +83,7 @@ static int cycle_record_resident(const CycleRecord *record, CycleCompiledLaunch 
     block->wdt = wdt;
     block->lanes = program.count;
     // the block keeps a device address as a 64-bit word, as it keeps every word
-    block->result = (unsigned long long)(uintptr_t)program.out;
+    block->result = (unsigned long long)(embed_word)program.out;
     block->result_words = program.count * record->out_limbs;
     block->checksum = cycle_block_seal(block);
     program.hot = record->hot;

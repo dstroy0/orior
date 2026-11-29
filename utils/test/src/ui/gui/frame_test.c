@@ -25,8 +25,10 @@ static int same(GuiRect rect, int x, int y, int width, int height)
     return (rect.x == x) && (rect.y == y) && (rect.width == width) && (rect.height == height);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -36,22 +38,27 @@ int main(void)
     cli_check(same(frame.top_menu, 0, 0, 1440, GUI_TOP_MENU_HEIGHT), "the bar runs across the top, its height");
     cli_check(same(frame.status, 0, 920 - GUI_STATUS_HEIGHT, 1440, GUI_STATUS_HEIGHT),
               "the status bar runs across the foot, twenty-two tall");
-    cli_check(same(frame.side_menu, 0, GUI_TOP_MENU_HEIGHT, GUI_SIDE_MENU_WIDTH, 920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT),
+    cli_check(same(frame.side_menu, 0, GUI_TOP_MENU_HEIGHT, GUI_SIDE_MENU_WIDTH,
+                   920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT),
               "the side_menu runs down the left between them, thirty-six wide");
-    cli_check(
-        same(frame.gap, 1440 - GUI_FRAME_GAP, GUI_TOP_MENU_HEIGHT, GUI_FRAME_GAP, 920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT),
-        "the frame's gap runs down the right, eight wide");
+    cli_check(same(frame.gap, 1440 - GUI_FRAME_GAP, GUI_TOP_MENU_HEIGHT, GUI_FRAME_GAP,
+                   920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT),
+              "the frame's gap runs down the right, eight wide");
     cli_check(same(frame.work, GUI_SIDE_MENU_WIDTH, GUI_TOP_MENU_HEIGHT, 1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP,
                    920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT),
               "the work fills what the four leave");
-    cli_check(same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP, 1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3, 31),
+    cli_check(same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP,
+                   1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3, 31),
               "the tabs row is at the work's head inside its padding, a gap under the border line");
-    cli_check(same(frame.editor, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP + 31,
-                   1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3 - 84 - 10 - GUI_SCROLLBAR_STANDOFF,
-                   920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT - 3 - GUI_TABS_GAP - 31 - 10),
-              "the editor fills the work under the tabs row, less the map's column, its two scrollbars and the standoff");
-    cli_check(same(frame.editor_bar, frame.editor.x + frame.editor.width, frame.editor.y + 10, 10, frame.editor.height - 10),
-              "the editor's scrollbar down is at its right, ten wide, its thickness down from the text's head and as far short of its foot");
+    cli_check(
+        same(frame.editor, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP + 31,
+             1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3 - 84 - 10 - GUI_SCROLLBAR_STANDOFF,
+             920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT - 3 - GUI_TABS_GAP - 31 - 10),
+        "the editor fills the work under the tabs row, less the map's column, its two scrollbars and the standoff");
+    cli_check(
+        same(frame.editor_bar, frame.editor.x + frame.editor.width, frame.editor.y + 10, 10, frame.editor.height - 10),
+        "the editor's scrollbar down is at its right, ten wide, its thickness down from the text's head and as far "
+        "short of its foot");
     cli_check(
         same(frame.editor_bar_across, frame.editor.x, frame.editor.y + frame.editor.height, frame.editor.width, 10),
         "the editor's scrollbar across is at its foot, ten tall, the text's width");
@@ -59,29 +66,31 @@ int main(void)
                    920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT - 3 - GUI_TABS_GAP - 31),
               "the map's column is at the editor's right, eighty-four wide, the editor's height");
     cli_check(frame.controls.width == (3 * 30) + (2 * 2), "the three controls are at the bar's right end");
-    cli_check((frame.controls.x + frame.controls.width == 1440 - GUI_CONTROLS_END) && (frame.controls.y == 0) &&
-                  (frame.controls.height == GUI_TOP_MENU_HEIGHT) && (GUI_CONTROLS_END == GUI_FRAME_GAP),
-              "the controls end the frame's gap from the bar's right end, on the work's right edge, the bar's height tall");
+    cli_check(
+        (frame.controls.x + frame.controls.width == 1440 - GUI_CONTROLS_END) && (frame.controls.y == 0) &&
+            (frame.controls.height == GUI_TOP_MENU_HEIGHT) && (GUI_CONTROLS_END == GUI_FRAME_GAP),
+        "the controls end the frame's gap from the bar's right end, on the work's right edge, the bar's height tall");
     cli_check(same(frame.top_menu_tools, frame.controls.x - 11 - ((4 * 30) + (3 * 2)), (GUI_TOP_MENU_HEIGHT - 30) / 2,
                    (4 * 30) + (3 * 2), 30),
               "the bar's four tools are before the controls, a gap off them, centred on the bar's row");
     cli_check(frame.radius == 7u, "the work's corners are rounded by seven");
-    cli_check(same(frame.inside, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2, 1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3,
-                   920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT - 3),
+    cli_check(same(frame.inside, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2,
+                   1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3, 920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT - 3),
               "the work's inside is the work less its padding");
     cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.side) &&
                   (frame.side.x == GUI_SIDE_MENU_WIDTH + 1),
               "no side is in the work until one is displayed");
 
     EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    cli_check(
-        same(frame.side, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2, 304, 920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT - 3),
-        "the side displayed is at the inside's left, three hundred and four wide");
+    cli_check(same(frame.side, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2, 304,
+                   920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT - 3),
+              "the side displayed is at the inside's left, three hundred and four wide");
     cli_check(same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1 + 304, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP,
                    1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3 - 304, 31),
               "the tabs row moves past the side");
     cli_check((frame.editor.x == GUI_SIDE_MENU_WIDTH + 1 + 304) &&
-                  (frame.editor.width == 1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3 - 304 - 84 - 10 - GUI_SCROLLBAR_STANDOFF) &&
+                  (frame.editor.width ==
+                   1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3 - 304 - 84 - 10 - GUI_SCROLLBAR_STANDOFF) &&
                   (frame.editor.y == GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP + 31),
               "the editor moves past the side");
     cli_check((frame.map.x == 1440 - GUI_FRAME_GAP - 2 - 84) && (frame.map.width == 84),
@@ -98,10 +107,10 @@ int main(void)
               "halfway gone, the pane is up and to the left by half its size at half its opacity, its width still "
               "the side's");
     EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 0);
-    cli_check(
-        EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.side) &&
-            same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP, 1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3, 31),
-        "the side taken away gives the tabs row its capacity back");
+    cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.side) &&
+                  same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP,
+                       1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3, 31),
+              "the side taken away gives the tabs row its capacity back");
 
     // The preview: none while off, the right half of the editor's area beside the text, the whole area alone. The area
     // is the editor's text, its two scrollbars and the scrollbar's standoff together
@@ -117,14 +126,15 @@ int main(void)
              whole.height - 10) &&
             same(frame.preview, whole.x + whole.width - (whole.width / 2), whole.y, whole.width / 2, whole.height),
         "beside the text the preview takes the area's right half and the editor retains the left with its scrollbars");
-    cli_check(same(frame.map, 1440 - GUI_FRAME_GAP - 2 - 84, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP + 31, 84, whole.height),
-              "the map's column stays at the right");
+    cli_check(
+        same(frame.map, 1440 - GUI_FRAME_GAP - 2 - 84, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP + 31, 84, whole.height),
+        "the map's column stays at the right");
     EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    cli_check((frame.preview.x + frame.preview.width == whole.x + whole.width) &&
-                  (frame.editor.x == GUI_SIDE_MENU_WIDTH + 1 + 304) &&
-                  (frame.preview.x ==
-                   frame.editor.x + frame.editor.width + frame.editor_bar.width + GUI_SCROLLBAR_STANDOFF),
-              "a side displayed positions the preview again beside the narrower editor and its scrollbar");
+    cli_check(
+        (frame.preview.x + frame.preview.width == whole.x + whole.width) &&
+            (frame.editor.x == GUI_SIDE_MENU_WIDTH + 1 + 304) &&
+            (frame.preview.x == frame.editor.x + frame.editor.width + frame.editor_bar.width + GUI_SCROLLBAR_STANDOFF),
+        "a side displayed positions the preview again beside the narrower editor and its scrollbar");
     EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 0);
     EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &frame,
                .displayed = GUI_FRAME_PREVIEW_ALONE);
@@ -195,11 +205,11 @@ int main(void)
     GuiAutohideNumbers numbers = frame.claim;
     cli_check(EMBED_CALL(gui_frame_holes_table.holes, GuiFrameHolesCfg, .frame_read = &frame, .holes = NULL) == 0u,
               "no claim makes no holes in the work");
-    cli_check(
-        same(frame.top_menu_band, 0, 0, 1440, GUI_TOP_MENU_HEIGHT) &&
-            same(frame.side_menu_band, 0, GUI_TOP_MENU_HEIGHT, GUI_SIDE_MENU_WIDTH, 920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT) &&
-            same(frame.status_band, 0, 920 - GUI_STATUS_HEIGHT, 1440, GUI_STATUS_HEIGHT),
-        "outside the claim each slat is its part whole");
+    cli_check(same(frame.top_menu_band, 0, 0, 1440, GUI_TOP_MENU_HEIGHT) &&
+                  same(frame.side_menu_band, 0, GUI_TOP_MENU_HEIGHT, GUI_SIDE_MENU_WIDTH,
+                       920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT) &&
+                  same(frame.status_band, 0, 920 - GUI_STATUS_HEIGHT, 1440, GUI_STATUS_HEIGHT),
+              "outside the claim each slat is its part whole");
     cli_check((frame.bar_edges.top == 0) && (frame.bar_edges.bottom == GUI_TOP_MENU_HEIGHT * GUI_FIXED_ONE) &&
                   (frame.bar_edges.left == 0) && (frame.bar_edges.right == 1440 * GUI_FIXED_ONE) &&
                   (frame.status_edges.top == (920 - GUI_STATUS_HEIGHT) * GUI_FIXED_ONE) &&
@@ -234,9 +244,8 @@ int main(void)
     cli_check((frame.tabs_row.height == 31) && (frame.tabs_row.y + 31 == frame.tabs.y + frame.tabs.height) &&
                   (frame.tabs.height == 16) && (frame.tabs_share == GUI_FIXED_ONE / 2),
               "halfway, the tabs row is whole, risen by half out of the work's head, at half its opacity");
-    cli_check(
-        (frame.map.width == 42) && same(frame.map_whole, frame.map.x, frame.map.y, 84, frame.map.height),
-        "halfway, the map's column is half closed and the map is whole from its left, past the editor's edge");
+    cli_check((frame.map.width == 42) && same(frame.map_whole, frame.map.x, frame.map.y, 84, frame.map.height),
+              "halfway, the map's column is half closed and the map is whole from its left, past the editor's edge");
     cli_check((frame.bar_edges.top == -(GUI_TOP_MENU_HEIGHT * GUI_FIXED_ONE) / 2) &&
                   (frame.bar_edges.bottom == frame.bar_edges.top + (GUI_TOP_MENU_HEIGHT * GUI_FIXED_ONE)),
               "the bar's edges carry the half pixel its rectangle rounds away");
@@ -297,14 +306,15 @@ int main(void)
     numbers.reveal_left = GUI_FIXED_ONE;
     numbers.inset_left = GUI_FIXED_ONE;
     claimed(&frame, &numbers);
-    cli_check((frame.side_menu.x == GUI_FRAME_GAP) && (frame.side_menu.y == GUI_FRAME_GAP + GUI_TOP_MENU_HEIGHT + GUI_FRAME_GAP) &&
+    cli_check((frame.side_menu.x == GUI_FRAME_GAP) &&
+                  (frame.side_menu.y == GUI_FRAME_GAP + GUI_TOP_MENU_HEIGHT + GUI_FRAME_GAP) &&
                   (frame.side_menu.y + frame.side_menu.height == 920 - GUI_FRAME_GAP),
               "the side_menu revealed is the gap in, under the wordmark's corner, to the work's foot");
     cli_check(frame.work.x == GUI_FRAME_GAP + GUI_SIDE_MENU_WIDTH + GUI_FRAME_GAP,
               "the left's capacity taken, the work is past the side_menu");
     cli_check((frame.side_menu_rest.x == 0) && (frame.side_menu_rest.y == GUI_TOP_MENU_HEIGHT) &&
-                  (frame.top_menu_rest.y == 0) && (frame.top_menu_rest.x == 0) &&
-                  (frame.controls_rest.y == 0) && (frame.top_menu_tools_rest.x < frame.controls_rest.x),
+                  (frame.top_menu_rest.y == 0) && (frame.top_menu_rest.x == 0) && (frame.controls_rest.y == 0) &&
+                  (frame.top_menu_tools_rest.x < frame.controls_rest.x),
               "the side_menu, the bar, its tools and the controls at rest are where no claim positions them");
     // the foot revealed
     numbers.reveal_left = 0;
@@ -345,7 +355,8 @@ int main(void)
               "the bar going out has its pane stretched down toward the work from its lagged place");
     numbers.lag_top = numbers.reveal_top;
     EMBED_CALL(gui_frame.claim, GuiFrameCfg, .frame = &frame, .numbers = &numbers);
-    cli_check(frame.top_menu_band.height == GUI_TOP_MENU_HEIGHT, "a lagged number at its reveal leaves the pane its height");
+    cli_check(frame.top_menu_band.height == GUI_TOP_MENU_HEIGHT,
+              "a lagged number at its reveal leaves the pane its height");
     numbers.reveal_top = 0;
     numbers.lag_top = 0;
     numbers.reveal_down = GUI_FIXED_ONE;
@@ -362,8 +373,8 @@ int main(void)
     EMBED_CALL(gui_frame.claim, GuiFrameCfg, .frame = &frame, .numbers = &numbers);
     cli_check((frame.side_menu.x == GUI_FRAME_GAP) && (frame.side_menu_band.x == -20) &&
                   (frame.side_menu_band.x + frame.side_menu_band.width == GUI_FRAME_GAP + GUI_SIDE_MENU_WIDTH) &&
-                  (frame.side_menu_edges.left == -(39 * GUI_FIXED_ONE) / 2) &&
-                  (frame.side_menu_pane.x == -20) && (frame.side_menu_pane.y == frame.side_menu.y),
+                  (frame.side_menu_edges.left == -(39 * GUI_FIXED_ONE) / 2) && (frame.side_menu_pane.x == -20) &&
+                  (frame.side_menu_pane.y == frame.side_menu.y),
               "the side menu coming in stretches left to its lagged place");
     numbers.reveal_left = 0;
     numbers.lag_left = 0;
@@ -371,7 +382,8 @@ int main(void)
     numbers.lag_bottom = GUI_FIXED_ONE / 2;
     EMBED_CALL(gui_frame.claim, GuiFrameCfg, .frame = &frame, .numbers = &numbers);
     cli_check((frame.status.y == 890) && (frame.status_band.y == 890) && (frame.status_band.height == 37) &&
-                  (frame.status_edges.bottom == 927 * GUI_FIXED_ONE) && same(frame.status_pane, GUI_FRAME_GAP, 890, 1440 - (2 * GUI_FRAME_GAP), 37),
+                  (frame.status_edges.bottom == 927 * GUI_FIXED_ONE) &&
+                  same(frame.status_pane, GUI_FRAME_GAP, 890, 1440 - (2 * GUI_FRAME_GAP), 37),
               "the status bar coming in stretches down to its lagged place");
     EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
     return cli_on_check();

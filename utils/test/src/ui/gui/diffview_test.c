@@ -95,14 +95,16 @@ static GuiColor pixel(const GuiRaster *raster, int x, int y)
 static void drawn(GuiRaster *raster, const GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, GuiIcons *icons,
                   const GuiPalette *palette, GuiColor ground)
 {
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = (GuiRect){0, 0, 1440, 920}, .color = ground);
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = (GuiRect){0, 0, 1440, 920},
+               .color = ground);
     EMBED_CALL(gui_work.draw, GuiWorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
                .icons = icons, .palette = palette);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -122,9 +124,8 @@ int main(void)
     GuiIcons icons;
     EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &icons);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
     const GuiColor ground = 0xFF102030u;
 
     // the repository: the file committed, then its second line indented and a line put after its last
@@ -159,13 +160,11 @@ int main(void)
     cli_check((rows == DIFFVIEW_LINES + 2u) && (work.scroll == 0u) && where_is("change 1 of 2"),
               "the view opens on the CLI's rows, its first change in sight, the where sentence the CLI's");
     unsigned long long length = 0ULL;
-    const char *const label =
-        EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = CLI_DIFF_VIEW_BAR_LABEL,
-                   .length_out = &length);
+    const char *const label = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg,
+                                         .part = CLI_DIFF_VIEW_BAR_LABEL, .length_out = &length);
     cli_check(sentence_is(label, length, "a.txt"), "the bar's label is the CLI's");
-    const char *const sides =
-        EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = CLI_DIFF_VIEW_BAR_SIDES,
-                   .length_out = &length);
+    const char *const sides = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg,
+                                         .part = CLI_DIFF_VIEW_BAR_SIDES, .length_out = &length);
     cli_check(sentence_is(sides, length, "last commit, then as it is"), "the sides sentence is the CLI's");
 
     // the rows as they are drawn: the bar over the body, a row each 20 pixels at the frame's scale
@@ -211,37 +210,33 @@ int main(void)
               "the tools are at the bar's right");
     (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = next);
     cli_check(where_is("change 1 of 2") && (work.scroll == 0u), "the next tool wraps to the first change");
-    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
-                     .index = previous);
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = previous);
     cli_check(where_is("change 2 of 2") && (work.scroll == max), "the previous tool wraps to the last change");
     (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "F7");
     cli_check(where_is("change 1 of 2"), "F7 steps to the next change");
     (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Shift+F7");
     cli_check(where_is("change 2 of 2"), "Shift+F7 steps to the change before");
-    cli_check(EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
-                         .name = "Backspace") &&
-                  EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &work, .frame = &frame, .text = "x", .length = 1ULL),
-              "a key that edits and text typed are taken, the editor under the view left as it is");
+    cli_check(
+        EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Backspace") &&
+            EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &work, .frame = &frame, .text = "x", .length = 1ULL),
+        "a key that edits and text typed are taken, the editor under the view left as it is");
 
     // the boxes: white space set aside through the CLI, the rows read again; structure cannot be pressed
-    const unsigned int space = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame,
-                                          .x = right - (3 * GUI_DIFFVIEW_TOOL) - GUI_DIFFVIEW_PAD -
-                                               (2 * GUI_DIFFVIEW_BOX_WIDTH) + 4,
-                                          .y = tools_y);
-    const unsigned int structure = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame,
-                                              .x = right - (3 * GUI_DIFFVIEW_TOOL) - GUI_DIFFVIEW_PAD -
-                                                   GUI_DIFFVIEW_BOX_WIDTH + 4,
-                                              .y = tools_y);
+    const unsigned int space = EMBED_CALL(
+        gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame,
+        .x = right - (3 * GUI_DIFFVIEW_TOOL) - GUI_DIFFVIEW_PAD - (2 * GUI_DIFFVIEW_BOX_WIDTH) + 4, .y = tools_y);
+    const unsigned int structure =
+        EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame,
+                   .x = right - (3 * GUI_DIFFVIEW_TOOL) - GUI_DIFFVIEW_PAD - GUI_DIFFVIEW_BOX_WIDTH + 4, .y = tools_y);
     cli_check((space == GUI_DIFFVIEW_SPACE) && (structure == GUI_DIFFVIEW_STRUCTURE), "the boxes are before the tools");
     (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = space);
     int on = 0;
     int enabled = 0;
-    EMBED_CALL(cli_diff_view_option_on.option_get, CliDiffViewOptionOnCfg, .option = CLI_DIFF_VIEW_SPACE,
-               .on_out = &on, .enabled_out = &enabled);
+    EMBED_CALL(cli_diff_view_option_on.option_get, CliDiffViewOptionOnCfg, .option = CLI_DIFF_VIEW_SPACE, .on_out = &on,
+               .enabled_out = &enabled);
     cli_check(on && enabled && where_is("change 1 of 1"),
               "the white space box sets white space aside, the indented line no change");
-    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
-                     .index = structure);
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = structure);
     EMBED_CALL(cli_diff_view_option_on.option_get, CliDiffViewOptionOnCfg, .option = CLI_DIFF_VIEW_STRUCTURE,
                .on_out = &on, .enabled_out = &enabled);
     cli_check(!on && !enabled, "the structure box, which the CLI answers cannot be pressed, turns nothing");
@@ -271,13 +266,13 @@ int main(void)
               "the CLI's sentence is drawn in place of rows");
 
     // Escape closes the view through the host
-    cli_check(EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
-                         .name = "Escape") &&
-                  !EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work) &&
-                  (EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u) == 0u),
-              "Escape closes the view and the CLI's compare");
-    cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame, .x = right - 4,
-                         .y = tools_y) == GUI_WORK_OUTSIDE,
+    cli_check(
+        EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Escape") &&
+            !EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work) &&
+            (EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u) == 0u),
+        "Escape closes the view and the CLI's compare");
+    cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame, .x = right - 4, .y = tools_y) ==
+                  GUI_WORK_OUTSIDE,
               "the editor is the editor's again");
 
     raster.pixels = NULL;

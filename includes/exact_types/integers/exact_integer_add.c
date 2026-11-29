@@ -1,5 +1,6 @@
 
 // exact_integer_add.c: magnitudes, comparison, addition and subtraction
+#include "embed_types.h"
 #include "exact_integer_internal.h"
 
 void orior_exact_zero(OriorExactInteger *value)
@@ -17,7 +18,7 @@ void orior_exact_zero(OriorExactInteger *value)
  * @note Walks from the top limb down. The first limb that differs settles the order. The high limbs of a
  *       value narrower than the width are zero on both sides.
  */
-int magnitude_compare(const uint32_t *left, const uint32_t *right)
+int magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
     size_t at = (size_t)ORIOR_EXACT_LIMBS;
     while (at > 0u)
@@ -37,7 +38,7 @@ int magnitude_compare(const uint32_t *left, const uint32_t *right)
  * @param[in] value Magnitude [BORROWS].
  * @return          1 where every limb is zero, 0 otherwise.
  */
-int magnitude_is_zero(const uint32_t *value)
+int magnitude_is_zero(const embed_u32 *value)
 {
     for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
     {
@@ -55,7 +56,7 @@ int magnitude_is_zero(const uint32_t *value)
  * @param[in] value Magnitude [BORROWS].
  * @return          One past the index of the highest nonzero limb, and 0 for zero.
  */
-size_t magnitude_used(const uint32_t *value)
+size_t magnitude_used(const embed_u32 *value)
 {
     size_t used = (size_t)ORIOR_EXACT_LIMBS;
     while ((used > 0u) && (value[used - 1u] == 0u))
@@ -77,13 +78,13 @@ size_t magnitude_used(const uint32_t *value)
  *       limb down, which settles at the first limb that differs. For two values well inside the
  *       width that is the top limb.
  */
-static int magnitude_add_overflows(const uint32_t *left, const uint32_t *right)
+static int magnitude_add_overflows(const embed_u32 *left, const embed_u32 *right)
 {
     size_t at = (size_t)ORIOR_EXACT_LIMBS;
     while (at > 0u)
     {
         at--;
-        const uint32_t headroom = ~right[at];
+        const embed_u32 headroom = ~right[at];
         if (left[at] != headroom)
         {
             return (left[at] > headroom) ? 1 : 0;
@@ -100,14 +101,14 @@ static int magnitude_add_overflows(const uint32_t *left, const uint32_t *right)
  * @param[out] result Sum [BORROWS]. It can be the same object as either input. The call reads each limb
  *                    before it writes the limb at the same index.
  */
-static void magnitude_add(const uint32_t *left, const uint32_t *right, uint32_t *result)
+static void magnitude_add(const embed_u32 *left, const embed_u32 *right, embed_u32 *result)
 {
-    uint64_t carry = 0u;
+    embed_u64 carry = 0u;
     for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
     {
-        const uint64_t total = (uint64_t)left[at] + (uint64_t)right[at] + carry;
+        const embed_u64 total = (embed_u64)left[at] + (embed_u64)right[at] + carry;
         // Explicit narrowing to a limb. The high half is the carry, and the code keeps it.
-        result[at] = (uint32_t)(total & LIMB_MASK);
+        result[at] = (embed_u32)(total & LIMB_MASK);
         carry = total >> LIMB_BITS;
     }
 }
@@ -120,15 +121,15 @@ static void magnitude_add(const uint32_t *left, const uint32_t *right, uint32_t 
  * @param[out] result Difference [BORROWS]. It can be the same object as either input. The call reads
  *                    each limb before it writes the limb at the same index.
  */
-static void magnitude_subtract(const uint32_t *left, const uint32_t *right, uint32_t *result)
+static void magnitude_subtract(const embed_u32 *left, const embed_u32 *right, embed_u32 *result)
 {
-    uint64_t borrow = 0u;
+    embed_u64 borrow = 0u;
     for (size_t at = 0u; at < (size_t)ORIOR_EXACT_LIMBS; at++)
     {
         // LIMB_BASE keeps the arithmetic non negative before the narrowing below. No unsigned wrap can
         // occur at the point where the code stores the limb.
-        const uint64_t total = LIMB_BASE + (uint64_t)left[at] - (uint64_t)right[at] - borrow;
-        result[at] = (uint32_t)(total & LIMB_MASK);
+        const embed_u64 total = LIMB_BASE + (embed_u64)left[at] - (embed_u64)right[at] - borrow;
+        result[at] = (embed_u32)(total & LIMB_MASK);
         borrow = (total < LIMB_BASE) ? 1u : 0u;
     }
 }
@@ -165,7 +166,7 @@ int orior_exact_compare(const OriorExactInteger *left, const OriorExactInteger *
  * @note Zero always gets sign 0. A negative zero then never exists, and two zeros always compare
  *       equal.
  */
-void settle_sign(OriorExactInteger *result, int32_t sign)
+void settle_sign(OriorExactInteger *result, embed_i32 sign)
 {
     result->sign = magnitude_is_zero(result->limb) ? 0 : sign;
 }
@@ -186,7 +187,7 @@ void settle_sign(OriorExactInteger *result, int32_t sign)
  * @note Subtraction is this call with the sign turned over.
  */
 static OriorExactStatus exact_add_signed(const OriorExactInteger *left, const OriorExactInteger *right,
-                                         int32_t right_sign, OriorExactInteger *result)
+                                         embed_i32 right_sign, OriorExactInteger *result)
 {
     if (left->sign == 0)
     {
@@ -206,7 +207,7 @@ static OriorExactStatus exact_add_signed(const OriorExactInteger *left, const Or
         {
             return ORIOR_EXACT_WILL_NOT_FIT;
         }
-        const int32_t sign = left->sign;
+        const embed_i32 sign = left->sign;
         magnitude_add(left->limb, right->limb, result->limb);
         settle_sign(result, sign);
         return ORIOR_EXACT_OK;
@@ -222,7 +223,7 @@ static OriorExactStatus exact_add_signed(const OriorExactInteger *left, const Or
     // The code takes the sign before it writes the limbs, because `result` can be either input.
     if (order > 0)
     {
-        const int32_t sign = left->sign;
+        const embed_i32 sign = left->sign;
         magnitude_subtract(left->limb, right->limb, result->limb);
         settle_sign(result, sign);
     }

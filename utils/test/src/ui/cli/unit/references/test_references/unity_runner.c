@@ -76,8 +76,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/references/test_references/test_references.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_references_of_a_name_are_listed_by_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_reference_row_names_its_place_and_marks_the_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_row_pressed_closes_and_opens_its_references");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_definition_is_the_declaration_the_hover_shows_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_on_no_name_gives_no_references");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rename_writes_the_name_in_every_files_view");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rename_to_no_name_is_refused");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/references/test_references/test_references.c");
   run_test(test_the_references_of_a_name_are_listed_by_file, "test_the_references_of_a_name_are_listed_by_file", 83);
   run_test(test_a_reference_row_names_its_place_and_marks_the_name, "test_a_reference_row_names_its_place_and_marks_the_name", 101);

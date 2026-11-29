@@ -4,6 +4,7 @@
 // bar's resting text, the large name and what the pointer lights, which are on the luminance ladder under the rung of
 // what they serve; a translucent color carries the stylesheet's alpha as a byte of 255
 #include "palette.h"
+#include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -381,7 +382,7 @@ int gui_palette_value_read(const GuiPaletteTextCfg *args)
     for (unsigned long long at = 0ULL; at < digits; at += 1ULL)
     {
         // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-        const uint8_t digit = (uint8_t)args->text_read[skip + at];
+        const embed_u8 digit = (embed_u8)args->text_read[skip + at];
         const unsigned int read = !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = digit) ? 16u
                                   : EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = digit)
                                       ? (unsigned int)(digit - '0')

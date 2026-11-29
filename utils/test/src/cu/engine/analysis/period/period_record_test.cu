@@ -11,15 +11,13 @@
 // - a lattice of more than 2^31 voxels is refused before a lane is read.
 // On a lattice of 30 x 640 x 640 it prints the microseconds of the reading and of one draw on each route. The test is
 // one job on the device's tessera daemon.
-#include "../../../../../../../src/cu/engine/analysis/period/period.h"
-#include "../../../../../../../src/cu/engine/analysis/period/period_internal.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../includes/platform/platform_device.h"
+#include "../../../../../../../src/cu/engine/analysis/period/period.h"
+#include "../../../../../../../src/cu/engine/analysis/period/period_internal.h"
 #include "sim.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #define RECORD_TEST_SHAPES 6u
 
@@ -140,7 +138,19 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
             keyed[step].key = ref_line_random(&shuffle, line, (unsigned int)step);
             keyed[step].step = (unsigned int)step;
         }
-        qsort(keyed, (size_t)extent, sizeof(RefKeyed), ref_keyed_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)((size_t)extent) * (sizeof(RefKeyed)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keyed, .bytes = sizeof(RefKeyed), .scratch = sort_scratch,
+                             .count = (size_t)extent, .order = ref_keyed_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
         for (unsigned long long at = 0ull; at < extent; at += 1ull)
         {
             shuffled[(line * extent) + at] = lanes[(((outer * extent) + keyed[at].step) * stride) + inner];
@@ -246,18 +256,42 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         request.agreement_capacity = entries;
         request.measurement = &record_measurement;
         const int record_read = period_record_read(&request) == 0L;
-        snprintf(what, sizeof(what), "%llu x %llu x %llu: both routes read the lattice with a top given",
-                 shape->extent[0], shape->extent[1], shape->extent[2]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[2], 1u);
+            mmgr_line_put(&buffer_line, ": both routes read the lattice with a top given");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         sim_check(results, kernel_read && record_read, what);
-        snprintf(what, sizeof(what), "%llu x %llu x %llu: the record machine's agreement is the kernels' word for word",
-                 shape->extent[0], shape->extent[1], shape->extent[2]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[2], 1u);
+            mmgr_line_put(&buffer_line, ": the record machine's agreement is the kernels' word for word");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         sim_check(results,
                   kernel_read && record_read &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = kernel_agreement, .other = record_agreement,
                                   .bytes = (size_t)entries * sizeof(unsigned long long)) == 0),
                   what);
-        snprintf(what, sizeof(what), "%llu x %llu x %llu: the record machine's measurement is the kernels'",
-                 shape->extent[0], shape->extent[1], shape->extent[2]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[2], 1u);
+            mmgr_line_put(&buffer_line, ": the record machine's measurement is the kernels'");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         sim_check(results,
                   kernel_read && record_read &&
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &kernel_measurement, .other = &record_measurement,
@@ -265,8 +299,19 @@ static void record_shape(SimResults *results, const RecordShape *shape)
                   what);
         if ((kernel_read != 0) && (record_read != 0) && (shape->planted_period != 0ull))
         {
-            snprintf(what, sizeof(what), "%llu x %llu x %llu: the planted period %llu is read along axis %u",
-                     shape->extent[0], shape->extent[1], shape->extent[2], shape->planted_period, shape->planted_axis);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+                mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
+                mmgr_line_put(&buffer_line, " x ");
+                mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
+                mmgr_line_put(&buffer_line, " x ");
+                mmgr_line_decimal(&buffer_line, shape->extent[2], 1u);
+                mmgr_line_put(&buffer_line, ": the planted period ");
+                mmgr_line_decimal(&buffer_line, shape->planted_period, 1u);
+                mmgr_line_put(&buffer_line, " is read along axis ");
+                mmgr_line_decimal(&buffer_line, shape->planted_axis, 1u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
             sim_check(results, record_measurement.axis[shape->planted_axis].period == shape->planted_period, what);
         }
     }
@@ -283,8 +328,18 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         request.band_capacity = RECORD_TEST_DRAWS * 3ull;
         request.measurement = &measurement;
         const int read = period_record_read(&request) == 0L;
-        snprintf(what, sizeof(what), "%llu x %llu x %llu: the record machine reads with %llu draws of its own",
-                 shape->extent[0], shape->extent[1], shape->extent[2], RECORD_TEST_DRAWS);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[2], 1u);
+            mmgr_line_put(&buffer_line, ": the record machine reads with ");
+            mmgr_line_decimal(&buffer_line, RECORD_TEST_DRAWS, 1u);
+            mmgr_line_put(&buffer_line, " draws of its own");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         sim_check(results, read, what);
         PeriodLattice lattice;
         unsigned long long counted = 0ull;
@@ -316,17 +371,47 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         for (unsigned int axis = 0u; (band_same != 0) && (axis < 3u); axis += 1u)
         {
             PeriodMargin *const drawn_axis = &drawn_band[axis * RECORD_TEST_DRAWS];
-            qsort(drawn_axis, (size_t)drawn_counts[axis], sizeof(PeriodMargin), period_margin_compare);
+            {
+                // the sort of MMgr, a merge through a temporary cell of every element
+                void *const sort_scratch =
+                    platform_cell_taken((unsigned long long)((size_t)drawn_counts[axis]) * (sizeof(PeriodMargin)),
+                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                if (sort_scratch == NULL)
+                {
+                    platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                    platform_process_ended(1);
+                }
+                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = drawn_axis, .bytes = sizeof(PeriodMargin),
+                                 .scratch = sort_scratch, .count = (size_t)drawn_counts[axis],
+                                 .order = period_margin_compare);
+                platform_cell_released(sort_scratch, platform_place_g_program_owner);
+            }
             band_same =
                 (measurement.axis[axis].band_count == drawn_counts[axis]) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = drawn_axis, .other = &record_band[axis * RECORD_TEST_DRAWS],
                             .bytes = (size_t)drawn_counts[axis] * sizeof(PeriodMargin)) == 0);
         }
-        snprintf(what, sizeof(what), "%llu x %llu x %llu: every draw's heights are the host's line by line null",
-                 shape->extent[0], shape->extent[1], shape->extent[2]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[2], 1u);
+            mmgr_line_put(&buffer_line, ": every draw's heights are the host's line by line null");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         sim_check(results, drawn_same, what);
-        snprintf(what, sizeof(what), "%llu x %llu x %llu: the reading's band contains the draws' heights",
-                 shape->extent[0], shape->extent[1], shape->extent[2]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
+            mmgr_line_decimal(&buffer_line, shape->extent[0], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[1], 1u);
+            mmgr_line_put(&buffer_line, " x ");
+            mmgr_line_decimal(&buffer_line, shape->extent[2], 1u);
+            mmgr_line_put(&buffer_line, ": the reading's band contains the draws' heights");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         sim_check(results, band_same, what);
     }
     platform_device_given(device_lanes, platform_place_g_program_owner);

@@ -373,8 +373,6 @@ int platform_open(unsigned long long bytes)
     platform_pool_movable_ready();
     s_line_out = (VerbaLinea){s_block, (size_t)PLATFORM_LINE_BYTES, 0u, platform_line_written, NULL, 0u};
     s_line_out_terminal = platform_terminal_is(0);
-    // a program that calls exit before program_main returns skips platform_close, and its line goes out at exit
-    (void)atexit(platform_line_flushed);
     return 1;
 }
 
@@ -929,12 +927,35 @@ void platform_array_ended(PlatformArray *array)
     array->room = 0ULL;
 }
 
-PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler handler)
-{
-    return signal(number, handler);
-}
-
 unsigned long long platform_clock_ns(void)
 {
     return (unsigned long long)embed_clock_ns();
+}
+
+const void *platform_sorted_found(const void *key, const void *base, size_t count, size_t size,
+                                  int (*order)(const void *key, const void *element))
+{
+    // the elements from `low` to below `high` hold the key where any element does
+    size_t low = 0u;
+    size_t high = count;
+    while (low < high)
+    {
+        const size_t middle = low + ((high - low) / 2u);
+        // Explicit cast reads the base as its bytes, to step to the element at the middle
+        const void *const element = (const unsigned char *)base + (middle * size);
+        const int answer = order(key, element);
+        if (answer == 0)
+        {
+            return element;
+        }
+        if (answer < 0)
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle + 1u;
+        }
+    }
+    return NULL;
 }

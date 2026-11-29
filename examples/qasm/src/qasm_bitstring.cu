@@ -1,12 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "qasm.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "qasm.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 // qasm_bitstring [--host] circuit.qasm
 // Reads an OpenQASM 2.0 circuit, runs it exactly in fixed point on the device (or the host), and prints the max
@@ -22,8 +21,21 @@
 
 static void qasm_print_error(const char *what, const EngineError *error)
 {
-    fprintf(stderr, "qasm_bitstring: %s (error type %d, module %d, site %u, status %d)\n", what, (int)error->type,
-            (int)error->module, error->site, error->status);
+    EngineNote engine_note;
+    engine_note_begun(&engine_note);
+    mmgr_line_put(&engine_note.line, "qasm_bitstring: ");
+    mmgr_line_put(&engine_note.line, what);
+    mmgr_line_put(&engine_note.line, " (error type ");
+    mmgr_line_decimal_signed(&engine_note.line, (int)error->type);
+    mmgr_line_put(&engine_note.line, ", module ");
+    mmgr_line_decimal_signed(&engine_note.line, (int)error->module);
+    mmgr_line_put(&engine_note.line, ", site ");
+    mmgr_line_decimal(&engine_note.line, error->site, 1u);
+    mmgr_line_put(&engine_note.line, ", status ");
+    mmgr_line_decimal_signed(&engine_note.line, error->status);
+    mmgr_line_put(&engine_note.line, ")");
+    mmgr_line_ch(&engine_note.line, '\n');
+    engine_note_written(&engine_note);
 }
 
 int program_main(int count, char **arguments)
@@ -49,7 +61,13 @@ int program_main(int count, char **arguments)
     }
     if (path == NULL)
     {
-        fprintf(stderr, "usage: qasm_bitstring [--host] circuit.qasm\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "usage: qasm_bitstring [--host] circuit.qasm");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return QASM_EXIT_USAGE;
     }
     EngineError error;
@@ -62,7 +80,11 @@ int program_main(int count, char **arguments)
     {
         if (reason[0] != '\0')
         {
-            fprintf(stderr, "%s\n", reason);
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, reason);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
         }
         else
         {
@@ -75,8 +97,15 @@ int program_main(int count, char **arguments)
     {
         // the job is named by the run's path and the circuit's size
         char named[QASM_REASON_CAPACITY];
-        const int length =
-            snprintf(named, sizeof(named), "qasm_bitstring %s %u %u", path, circuit.qubits, circuit.gate_count);
+        VerbaLinea formed_line_1 = mmgr_line_over(named, sizeof(named));
+        mmgr_line_put(&formed_line_1, "qasm_bitstring ");
+        mmgr_line_put(&formed_line_1, path);
+        mmgr_line_put(&formed_line_1, " ");
+        mmgr_line_decimal(&formed_line_1, circuit.qubits, 1u);
+        mmgr_line_put(&formed_line_1, " ");
+        mmgr_line_decimal(&formed_line_1, circuit.gate_count, 1u);
+        (void)mmgr_line_finish(&formed_line_1);
+        const int length = (int)formed_line_1.at;
         const unsigned long long bytes = (length > 0) ? (unsigned long long)length : 0ull;
         if (qasm_job_submit((const unsigned char *)named, bytes, qasm_device_bytes(&circuit), &job, &error) ==
             QASM_ERROR)

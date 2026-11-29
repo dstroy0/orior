@@ -16,7 +16,6 @@
 #include "../qry/writer/qry_member.h"
 
 #include "../../parsers/who.h"
-#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -59,9 +58,9 @@ extern "C"
     // one is `who -`
     int kfile_lines_who_at(const KfileLines *file, unsigned int at, Who *who);
 
-    // `count` lines from `lines`, put at `at` by `who`. They come after a who line of `who` where the who in force there
-    // is another. Where lines follow, the call writes again the who that was in force there after them.
-    // The result is the count of lines put, with the who lines. It is 0 where there was no memory for them, and the file
+    // `count` lines from `lines`, put at `at` by `who`. They come after a who line of `who` where the who in force
+    // there is another. Where lines follow, the call writes again the who that was in force there after them. The
+    // result is the count of lines put, with the who lines. It is 0 where there was no memory for them, and the file
     // stays as it was
     unsigned int kfile_lines_put_by(KfileLines *file, unsigned int at, const char *const *lines, unsigned int count,
                                     Who who);
@@ -81,8 +80,8 @@ extern "C"
                                Who who);
 
     // the lines of the `size` bytes of `text`, each ended by a newline, cut in place into `*lines`, `*count` of them.
-    // That is an allocation that the caller frees, and its lines are in `text`. The result is 1, or 0 where there was no
-    // memory for it
+    // That is an allocation that the caller frees, and its lines are in `text`. The result is 1, or 0 where there was
+    // no memory for it
     int kfile_lines_cut(char *text, unsigned long long size, const char ***lines, unsigned int *count);
 
     // The lines of the first block of `lang` (klang.h) from the line `from` on. Its opener `__<lang>__(` and its closer

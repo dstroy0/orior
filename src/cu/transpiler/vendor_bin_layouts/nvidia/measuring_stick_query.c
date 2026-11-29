@@ -70,6 +70,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_atomic.h"
 #include "measuring_stick_query/msq_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -341,7 +342,7 @@ int program_main(int count, char **words)
         if (pthread_create(&started[thread], NULL, msq_pool_worker, &pool) != 0)
         {
             pool.why = "a reader thread could not be started";
-            atomic_store(&pool.failed, 1);
+            EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &pool.failed, 1);
             break;
         }
         readers += 1u;
@@ -351,7 +352,7 @@ int program_main(int count, char **words)
         pthread_join(started[thread], NULL);
     }
     platform_cell_released(started, platform_place_g_program_owner);
-    whole = whole && (started != NULL) && !atomic_load(&pool.failed);
+    whole = whole && (started != NULL) && !EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &pool.failed);
     const unsigned long long accumulated_calls = reader.calls;
     platform_cell_released(reader.output, platform_place_g_program_owner);
     platform_cell_released(reader.raw, platform_place_g_program_owner);
@@ -547,7 +548,8 @@ int program_main(int count, char **words)
                           (question->place < (code_size / 16ULL)) && (((question->place * 16ULL) + 16ULL) <= code_size);
         msq_gate_reported(&verdicts, question, coded ? (code + (question->place * 16ULL)) : NULL, why, clearing);
     }
-    const unsigned long long readings_count = accumulated_calls + atomic_load(&pool.calls);
+    const unsigned long long readings_count =
+        accumulated_calls + EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &pool.calls);
     char head[256];
     VerbaLinea formed_line_1 = mmgr_line_over(head, sizeof(head));
     mmgr_line_put(&formed_line_1, "questions read: ");
@@ -605,11 +607,17 @@ int program_main(int count, char **words)
         mmgr_line_put(output_line, " starts, ");
         mmgr_line_decimal(output_line, aside_count, 1u);
         mmgr_line_put(output_line, " set aside and read alone; their streams ");
-        mmgr_line_fixed(output_line, (double)((double)atomic_load(&s_streamed_nanoseconds) / 1000000000.0), 2u, 0u,
-                        EMBED_FALSE);
+        mmgr_line_fixed(
+            output_line,
+            (double)((double)EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &s_streamed_nanoseconds) /
+                     1000000000.0),
+            2u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " s and the vendor ");
-        mmgr_line_fixed(output_line, (double)((double)atomic_load(&s_vendor_nanoseconds) / 1000000000.0), 2u, 0u,
-                        EMBED_FALSE);
+        mmgr_line_fixed(
+            output_line,
+            (double)((double)EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &s_vendor_nanoseconds) /
+                     1000000000.0),
+            2u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " s, each summed over the readers");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();

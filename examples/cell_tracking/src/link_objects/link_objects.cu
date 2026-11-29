@@ -1,15 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "link_objects.h"
 #include "../../../../includes/platform/platform.h"
+#include "link_objects.h"
 
 #include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
 #include "../../../../src/cu/engine/runtime/radix_keys/radix_keys.h"
 #include "relate_frames.h"
 #include "track.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 #define DAMP_DIMENSIONS 3u
 
@@ -841,8 +838,8 @@ int link_objects(TreeFrame *earlier, const TreeFrame *later, const TreeRules *ru
             if (retain == 0)
             {
                 const unsigned long long sought = ((unsigned long long)target << 32u) | source;
-                const void *const found =
-                    bsearch(&sought, confirmed, confirmations, sizeof(unsigned long long), engine_order_keys);
+                const void *const found = platform_sorted_found(&sought, confirmed, confirmations,
+                                                                sizeof(unsigned long long), engine_order_keys);
                 retain = (found != NULL);
                 if ((retain == 0) && (rules->merge_target != 0))
                 {

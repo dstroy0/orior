@@ -4,10 +4,10 @@
 // run's records read where the writer puts them, and the panic line
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_atomic.h"
 #include "embed_turnstile.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qry_writer_internal.h"
-#include <stdlib.h>
 
 #include "../qry_read.h"
 
@@ -23,7 +23,7 @@ static _Thread_local QryRing *s_ring = NULL;
 static _Thread_local unsigned long long s_ring_join = 0ULL;
 
 // 1 once the exit of this process gives its ring back (qry_member_exited)
-static _Atomic int s_exit_set = 0;
+static embed_atomic_u32 s_exit_set;
 
 // At the exit of this process, the ring that its last thread took goes back once the writer takes all that it holds.
 // It goes back at once where the writer ended. The memory of the run then goes.
@@ -32,11 +32,13 @@ static void qry_member_exited(void)
 {
     if ((s_run != NULL) && (s_ring != NULL) && (s_ring_join == s_joins))
     {
-        while ((atomic_load(&s_ring->head) < atomic_load(&s_ring->tail)) && (atomic_load(&s_run->stop) != 2u))
+        while ((EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &s_ring->head) <
+                EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &s_ring->tail)) &&
+               (EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_run->stop) != 2u))
         {
             // the ring waits for the writer to take what it holds, or to end
         }
-        atomic_store(&s_ring->owner, 0ULL);
+        EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &s_ring->owner, 0ULL);
         s_ring = NULL;
     }
     qry_member_parted();
@@ -73,7 +75,7 @@ void qry_member_parted(void)
     if ((s_run != NULL) && (s_ring != NULL) && (s_ring_join == s_joins))
     {
         qry_member_settled();
-        atomic_store(&s_ring->owner, 0ULL);
+        EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &s_ring->owner, 0ULL);
     }
     if (s_run != NULL)
     {
@@ -150,17 +152,18 @@ QryRing *qry_member_ring(void)
     {
         unsigned long long none = 0ULL;
         QryRing *const ring = qry_shared_ring(run, place);
-        if (atomic_compare_exchange_strong(&ring->owner, &none, self))
+        if (EMBED_CALL(embed_atomic_u64_swap_if, EmbedAtomicU64SwapIfCfg, &ring->owner, (embed_u64 *)(&none), self))
         {
             s_ring = ring;
             break;
         }
     }
     // the exit set once a process, by the first of its threads to take a ring
-    const int set = (s_ring != NULL) ? atomic_exchange(&s_exit_set, 1) : 1;
+    const int set =
+        (s_ring != NULL) ? EMBED_CALL(embed_atomic_u32_exchange, EmbedAtomicU32ExchangeCfg, &s_exit_set, 1) : 1;
     if (set == 0)
     {
-        atexit(qry_member_exited);
+        platform_at_close(qry_member_exited);
     }
     return s_ring;
 }
@@ -176,10 +179,11 @@ unsigned long long qry_member_append(const char *name, const void *blob, unsigne
     {
         return 0ULL;
     }
-    const unsigned long long tail = atomic_load(&ring->tail);
+    const unsigned long long tail = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->tail);
     const unsigned long long place = tail & (QRY_WRITER_RING_BYTES - 1ULL);
     const unsigned long long left = ((QRY_WRITER_RING_BYTES - place) < bytes) ? (QRY_WRITER_RING_BYTES - place) : 0ULL;
-    while ((tail + left + bytes - atomic_load(&ring->head)) > QRY_WRITER_RING_BYTES)
+    while ((tail + left + bytes - EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->head)) >
+           QRY_WRITER_RING_BYTES)
     {
         // the record waits for the writer to take enough of the ring to fit it
     }
@@ -200,7 +204,7 @@ unsigned long long qry_member_append(const char *name, const void *blob, unsigne
     EMBED_CALL(memor.set, MemoriaCfg, .dst = at + filled, .bytes = (size_t)(bytes - 8ULL - filled), .val = 0);
     const unsigned long long crc = qry_record_crc(at, bytes - 8ULL);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + bytes - 8ULL, .src = &crc, .bytes = sizeof(crc));
-    atomic_store(&ring->tail, tail + left + bytes);
+    EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &ring->tail, tail + left + bytes);
     if (priority != QRY_ORDINARY)
     {
         qry_member_settled();
@@ -211,12 +215,13 @@ unsigned long long qry_member_append(const char *name, const void *blob, unsigne
 unsigned long long qry_member_settled(void)
 {
     const QryRing *const ring = qry_member_ring();
-    while ((ring != NULL) && (atomic_load(&ring->head) < atomic_load(&ring->tail)))
+    while ((ring != NULL) && (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->head) <
+                              EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &ring->tail)))
     {
         // this thread waits for the writer to take what it passed
     }
     const QryShared *const run = qry_member_run();
-    return (run != NULL) ? atomic_load(&run->scheduled) : 0ULL;
+    return (run != NULL) ? EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->scheduled) : 0ULL;
 }
 
 unsigned long long qry_member_rings_settled(void)
@@ -229,16 +234,17 @@ unsigned long long qry_member_rings_settled(void)
     }
     for (unsigned long long place = 0ULL; place < run->members; place += 1ULL)
     {
-        tails[place] = atomic_load(&qry_shared_ring(run, place)->tail);
+        tails[place] = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &qry_shared_ring(run, place)->tail);
     }
     for (unsigned long long place = 0ULL; place < run->members; place += 1ULL)
     {
-        while (atomic_load(&qry_shared_ring(run, place)->head) < tails[place])
+        while (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &qry_shared_ring(run, place)->head) <
+               tails[place])
         {
             // each ring waits for the writer to take it as far as its tail was
         }
     }
-    return atomic_load(&run->scheduled);
+    return EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->scheduled);
 }
 
 // the places of `run`'s schedule its writer filled, no more than the schedule holds: 0 where there is no run
@@ -248,7 +254,7 @@ static unsigned long long qry_member_scheduled(const QryShared *run)
     {
         return 0ULL;
     }
-    const unsigned long long scheduled = atomic_load(&run->scheduled);
+    const unsigned long long scheduled = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->scheduled);
     return (scheduled < run->places) ? scheduled : run->places;
 }
 
@@ -275,7 +281,7 @@ int qry_member_read(unsigned long long *at, const QryRecord **record)
 
 int qry_member_viewed_writing(const QryShared *run)
 {
-    return (run != NULL) && (atomic_load(&run->stop) == 0u);
+    return (run != NULL) && (EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &run->stop) == 0u);
 }
 
 unsigned long long qry_member_viewed_panicked(const QryShared *run)
@@ -284,8 +290,8 @@ unsigned long long qry_member_viewed_panicked(const QryShared *run)
     {
         return 0ULL;
     }
-    const unsigned long long panic = atomic_load(&run->panicked);
-    return (panic != atomic_load(&run->closed)) ? panic : 0ULL;
+    const unsigned long long panic = EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->panicked);
+    return (panic != EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &run->closed)) ? panic : 0ULL;
 }
 
 int qry_member_latest(const char *name, const QryRecord **record, unsigned long long *place)
@@ -350,7 +356,7 @@ void qry_member_line_closed(unsigned long long panic)
     QryShared *const run = qry_member_run();
     if (run != NULL)
     {
-        atomic_store(&run->closed, panic);
+        EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &run->closed, panic);
     }
 }
 
@@ -359,7 +365,7 @@ void qry_member_stopped(void)
     QryShared *const run = qry_member_run();
     if (run != NULL)
     {
-        atomic_store(&run->stop, 1u);
+        EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &run->stop, 1u);
     }
 }
 

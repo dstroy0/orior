@@ -6,7 +6,7 @@
 
 #include "precepts.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // The word web, the layer above precepts.h. The language's alphabet web comes first, then the word web, and then the
 // coherence the clock measures.

@@ -4,6 +4,7 @@
 // a group stops at its first `=`
 #include "base64.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
 void cli_base64(const CliBase64Cfg *args)
 {
@@ -30,17 +31,17 @@ typedef struct
 EMBED_INLINE unsigned int cli_sextet(const Base64Ctx *args)
 {
     // Explicit cast reads the byte as its code point
-    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->character}))
+    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character}))
     {
         return (unsigned int)(args->character - 'A');
     }
     // Explicit cast reads the byte as its code point
-    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)args->character}))
+    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->character}))
     {
         return (unsigned int)(args->character - 'a') + 26u;
     }
     // Explicit cast reads the byte as its code point
-    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->character}))
+    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character}))
     {
         return (unsigned int)(args->character - '0') + 52u;
     }

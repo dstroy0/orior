@@ -22,8 +22,6 @@
 #include "../../../../../../../includes/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_scribo.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -108,7 +106,11 @@ static int cost_rows_under(const KscFile *file, const char *code)
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = file->line[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "who ", .ci = EMBED_FALSE))
         {
-            snprintf(whose, sizeof(whose), "%s", file->line[at] + 4u);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(whose, sizeof(whose));
+                mmgr_line_put(&buffer_line, file->line[at] + 4u);
+                (void)mmgr_line_finish(&buffer_line);
+            }
             continue;
         }
         if (ksc_row_read(file->line[at], "run", &s_read) &&
@@ -146,7 +148,12 @@ int program_main(int count, char **words)
         return 2;
     }
     char path[1024];
-    snprintf(path, sizeof(path), "%s/ksc_check.ksc", words[1]);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/ksc_check.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     if (qry_member_filed(
             path, s_written,
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ull)
@@ -179,17 +186,15 @@ int program_main(int count, char **words)
     char code[WHO_CODE_CHARACTERS + 1u];
     who_code(put, code, sizeof(code));
     char expected[1024];
-    snprintf(expected, sizeof(expected),
-             "ksc part\n"
-             "count run      answers  2\n"
-             "count run      nothing  1\n"
-             "run answers 00000001 query 1 2 3 4 5 6\n"
-             "who %s\n"
-             "run answers 00000004 stall IADD3 IMAD\n"
-             "run nothing 00000000 stall FFMA FADD\n"
-             "who -\n"
-             "field stall 105 4\n",
-             code);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&buffer_line, "ksc part\ncount run      answers  2\ncount run      nothing  1\nrun answers "
+                                    "00000001 query 1 2 3 4 5 6\nwho ");
+        mmgr_line_put(&buffer_line, code);
+        mmgr_line_put(&buffer_line, "\nrun answers 00000004 stall IADD3 IMAD\nrun nothing 00000000 stall FFMA "
+                                    "FADD\nwho -\nfield stall 105 4\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     const char *text = joined(&s_file, s_text_bytes, sizeof(s_text_bytes));
     check_that(
         (text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -208,16 +213,14 @@ int program_main(int count, char **words)
     text = joined(&s_file, s_text_bytes, sizeof(s_text_bytes));
     char later_code[WHO_CODE_CHARACTERS + 1u];
     who_code(later, later_code, sizeof(later_code));
-    snprintf(expected, sizeof(expected),
-             "ksc part\n"
-             "count run      answers  2\n"
-             "count run      nothing  0\n"
-             "run answers 00000001 query 1 2 3 4 5 6\n"
-             "who %s\n"
-             "run answers 00000009 stall LDG STG\n"
-             "who -\n"
-             "field stall 105 4\n",
-             later_code);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(expected, sizeof(expected));
+        mmgr_line_put(&buffer_line, "ksc part\ncount run      answers  2\ncount run      nothing  0\nrun answers "
+                                    "00000001 query 1 2 3 4 5 6\nwho ");
+        mmgr_line_put(&buffer_line, later_code);
+        mmgr_line_put(&buffer_line, "\nrun answers 00000009 stall LDG STG\nwho -\nfield stall 105 4\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that((text != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text,
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = expected, .ci = EMBED_FALSE)),
                "and the who line left over no line by the rows let go is let go");
@@ -260,7 +263,11 @@ int program_main(int count, char **words)
                 (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "cost ", .ci = EMBED_FALSE)))
             {
-                snprintf(s_rows[rows], sizeof(s_rows[rows]), "%s", s_file.line[at]);
+                {
+                    VerbaLinea buffer_line = mmgr_line_over(s_rows[rows], sizeof(s_rows[rows]));
+                    mmgr_line_put(&buffer_line, s_file.line[at]);
+                    (void)mmgr_line_finish(&buffer_line);
+                }
                 rows += 1u;
             }
         }
@@ -270,7 +277,11 @@ int program_main(int count, char **words)
             ksc_row_read(s_rows[at], "run", &s_row);
             // the words a cost row's question begins with, the form's: `cost`, its low word and its high word, sixteen
             // hex digits each, a space between
-            snprintf(query_text, sizeof(query_text), "%.*s", 38, s_row.question);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(query_text, sizeof(query_text));
+                mmgr_line_put_max(&buffer_line, s_row.question, (size_t)(38));
+                (void)mmgr_line_finish(&buffer_line);
+            }
             const char *const one[1] = {s_rows[at]};
             replaced += ksc_rows_replaced_by(&s_file, "run", query_text, one, 1u, costs) ? 1u : 0u;
         }

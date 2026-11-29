@@ -6,14 +6,11 @@
 #ifndef FIELDS_INTERNAL_H
 #define FIELDS_INTERNAL_H
 
+#include "../../../../lstar/interface/interface.h"
 #include "../../cubin_write.h"
 #include "../../sass_assemble.h"
-#include "../../../../lstar/interface/interface.h"
 #include "../../sass_machine.h"
 #include "../interface_sass_probe.h"
-
-#include <stdio.h>
-#include <stdlib.h>
 
 // the max bytes a cubin, its code and a text take, and the max exits a code contains
 #define FIELDS_CUBIN_BYTES 262144u
@@ -70,7 +67,8 @@ unsigned long long fields_file_read(const char *path, unsigned char *bytes, unsi
 unsigned long long fields_word_read(const unsigned char *bytes);
 int fields_kernel(const char *kernel_text, char *kernel, size_t room);
 int fields_splice(const char *kernel_text, const char *lines, char *text, size_t room);
-unsigned int fields_find(const unsigned char *code, unsigned int count, unsigned long long low, unsigned long long high);
+unsigned int fields_find(const unsigned char *code, unsigned int count, unsigned long long low,
+                         unsigned long long high);
 int fields_cubin(const unsigned char *code, unsigned int count, unsigned int place, unsigned int bit, const char *path);
 void fields_keys(void);
 int fields_flip_safe(unsigned int place, unsigned int bit, char *name, size_t room);

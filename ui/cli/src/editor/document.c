@@ -10,6 +10,7 @@
 #include "../text/sift.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
 // A text's lines joined, each ended by "\n", and the unit each starts at, the units' count last, in a cell sized to
 // them
@@ -267,7 +268,7 @@ EMBED_INLINE int cli_word_unit(const DocumentCtx *args)
         return -1;
     }
     // Explicit cast reads a unit below 0x80 as its byte
-    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALNUM, .byte = (uint8_t)args->unit}) || (args->unit == '_') ||
+    return ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALNUM, .byte = (embed_u8)args->unit}) || (args->unit == '_') ||
            (args->unit == '$');
 }
 

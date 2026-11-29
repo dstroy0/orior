@@ -11,6 +11,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "at_terminal.h"
 #include "callback_cfg.h"
+#include "embed_types.h"
 
 // Lines that a run prints, kept in a buffer through the run: the line grown to them, and how many the buffer holds
 typedef struct
@@ -135,7 +136,7 @@ EMBED_INLINE void tests_counts(const AtTerminalTestsCtx *args)
     {
         // Explicit cast reads the byte as its code point
         const unsigned long long tenth =
-            (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)written[at + 1u]}))
+            (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)written[at + 1u]}))
                 ? (unsigned long long)(written[at + 1u] - '0')
                 : 0ULL;
         const int up =

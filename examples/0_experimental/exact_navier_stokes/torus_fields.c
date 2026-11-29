@@ -10,9 +10,10 @@
  */
 #include "torus_fields.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <stdlib.h>
 
 /* ---------------------------------------------------------------- exact integers */
 
@@ -20,8 +21,18 @@ void ring_require(OriorExactStatus status, const char *what)
 {
     if (status != ORIOR_EXACT_OK)
     {
-        fprintf(stderr, "  the exact %s failed with status %d. The value does not fit the width.\n", what, (int)status);
-        exit(2);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  the exact ");
+            mmgr_line_put(&engine_note.line, what);
+            mmgr_line_put(&engine_note.line, " failed with status ");
+            mmgr_line_decimal_signed(&engine_note.line, (int)status);
+            mmgr_line_put(&engine_note.line, ". The value does not fit the width.");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
     }
 }
 
@@ -35,13 +46,19 @@ static void *ring_memory(void *block)
 {
     if (block == NULL)
     {
-        fprintf(stderr, "  out of memory\n");
-        exit(2);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  out of memory");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
     }
     return block;
 }
 
-void big_set(OriorExactInteger *value, int64_t number)
+void big_set(OriorExactInteger *value, embed_i64 number)
 {
     orior_exact_zero(value);
     if (number == 0)
@@ -49,12 +66,12 @@ void big_set(OriorExactInteger *value, int64_t number)
         return;
     }
     // The magnitude of INT64_MIN does not fit int64_t. The unsigned negation holds every magnitude.
-    const uint64_t magnitude = (number < 0) ? (0u - (uint64_t)number) : (uint64_t)number;
+    const embed_u64 magnitude = (number < 0) ? (0u - (embed_u64)number) : (embed_u64)number;
     // Each limb holds 32 bits of the magnitude. The mask and the shift keep each part in range.
-    value->limb[0] = (uint32_t)(magnitude & 0xFFFFFFFFu);
+    value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFu);
     if (ORIOR_EXACT_LIMBS > 1u)
     {
-        value->limb[1] = (uint32_t)(magnitude >> 32u);
+        value->limb[1] = (embed_u32)(magnitude >> 32u);
     }
     value->sign = (number < 0) ? -1 : 1;
 }
@@ -167,7 +184,7 @@ static void big_lcm(const OriorExactInteger *left, const OriorExactInteger *righ
  * @param[in]  factor The machine integer.
  * @param[out] result The product [BORROWS].
  */
-static void big_mul_small(const OriorExactInteger *value, int64_t factor, OriorExactInteger *result)
+static void big_mul_small(const OriorExactInteger *value, embed_i64 factor, OriorExactInteger *result)
 {
     OriorExactInteger other;
     big_set(&other, factor);
@@ -178,7 +195,11 @@ size_t big_text(const OriorExactInteger *value, char *text, size_t capacity)
 {
     if (big_is_zero(value))
     {
-        snprintf(text, capacity, "0");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+            mmgr_line_put(&buffer_line, "0");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         return 1u;
     }
     // Chunks of nine decimal digits, least significant first. A width of 32 limbs holds 309 digits, thus
@@ -187,7 +208,7 @@ size_t big_text(const OriorExactInteger *value, char *text, size_t capacity)
     {
         RING_TEXT_CHUNKS = 2048
     };
-    static uint32_t chunk[RING_TEXT_CHUNKS];
+    static embed_u32 chunk[RING_TEXT_CHUNKS];
     size_t chunks = 0u;
     OriorExactInteger rest = *value;
     rest.sign = 1;
@@ -200,8 +221,14 @@ size_t big_text(const OriorExactInteger *value, char *text, size_t capacity)
         ring_require(orior_exact_divide(&rest, &billion, &quotient, &remainder), "divide");
         if (chunks >= RING_TEXT_CHUNKS)
         {
-            fprintf(stderr, "  a number is too long to print\n");
-            exit(2);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  a number is too long to print");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
+            platform_process_ended(2);
         }
         chunk[chunks] = remainder.limb[0];
         chunks += 1u;
@@ -210,12 +237,21 @@ size_t big_text(const OriorExactInteger *value, char *text, size_t capacity)
     size_t used = 0u;
     if (value->sign < 0)
     {
-        used += (size_t)snprintf(text + used, capacity - used, "-");
+        VerbaLinea formed_line_1 = mmgr_line_over(text + used, capacity - used);
+        mmgr_line_put(&formed_line_1, "-");
+        (void)mmgr_line_finish(&formed_line_1);
+        used += (size_t)(int)formed_line_1.at;
     }
-    used += (size_t)snprintf(text + used, capacity - used, "%u", (unsigned)chunk[chunks - 1u]);
+    VerbaLinea formed_line_2 = mmgr_line_over(text + used, capacity - used);
+    mmgr_line_decimal(&formed_line_2, (unsigned)chunk[chunks - 1u], 1u);
+    (void)mmgr_line_finish(&formed_line_2);
+    used += (size_t)(int)formed_line_2.at;
     for (size_t at = chunks - 1u; at > 0u; at -= 1u)
     {
-        used += (size_t)snprintf(text + used, capacity - used, "%09u", (unsigned)chunk[at - 1u]);
+        VerbaLinea formed_line_3 = mmgr_line_over(text + used, capacity - used);
+        mmgr_line_decimal(&formed_line_3, (unsigned)chunk[at - 1u], 9u);
+        (void)mmgr_line_finish(&formed_line_3);
+        used += (size_t)(int)formed_line_3.at;
     }
     return used;
 }
@@ -226,11 +262,11 @@ size_t big_text(const OriorExactInteger *value, char *text, size_t capacity)
  * @param[in] value The integer [BORROWS].
  * @param[in] out   The stream [BORROWS].
  */
-static void big_print(const OriorExactInteger *value, FILE *out)
+static void big_print(const OriorExactInteger *value, PlatformFile *out)
 {
     static char text[20000];
     big_text(value, text, sizeof(text));
-    fputs(text, out);
+    platform_file_text_put(text, out);
 }
 
 /* ---------------------------------------------------------------- polynomials */
@@ -261,7 +297,7 @@ static void poly_reserve(PiPoly *poly, size_t count)
  * @param[in]     real      The real part [BORROWS].
  * @param[in]     imaginary The imaginary part [BORROWS].
  */
-static void poly_push(PiPoly *poly, int32_t power, const OriorExactInteger *real, const OriorExactInteger *imaginary)
+static void poly_push(PiPoly *poly, embed_i32 power, const OriorExactInteger *real, const OriorExactInteger *imaginary)
 {
     if (big_is_zero(real) && big_is_zero(imaginary))
     {
@@ -292,7 +328,7 @@ void poly_free(PiPoly *poly)
     poly_empty(poly);
 }
 
-void poly_term(PiPoly *poly, int32_t power, int64_t real, int64_t imaginary)
+void poly_term(PiPoly *poly, embed_i32 power, embed_i64 real, embed_i64 imaginary)
 {
     poly_empty(poly);
     OriorExactInteger real_value;
@@ -367,8 +403,8 @@ void poly_mul(const PiPoly *left, const PiPoly *right, PiPoly *product)
     {
         return;
     }
-    const int32_t lowest = left->terms[0].power + right->terms[0].power;
-    const int32_t highest = left->terms[left->count - 1u].power + right->terms[right->count - 1u].power;
+    const embed_i32 lowest = left->terms[0].power + right->terms[0].power;
+    const embed_i32 highest = left->terms[left->count - 1u].power + right->terms[right->count - 1u].power;
     // The span is at least one, because highest is never below lowest.
     const size_t span = (size_t)(highest - lowest) + 1u;
     OriorExactInteger *const real = (OriorExactInteger *)ring_memory(
@@ -398,7 +434,7 @@ void poly_mul(const PiPoly *left, const PiPoly *right, PiPoly *product)
     for (size_t at = 0u; at < span; at += 1u)
     {
         // The offset is below the span, which fits int32_t, because the powers do.
-        poly_push(product, lowest + (int32_t)at, &real[at], &imaginary[at]);
+        poly_push(product, lowest + (embed_i32)at, &real[at], &imaginary[at]);
     }
     platform_cell_released(real, platform_place_g_program_owner);
     platform_cell_released(imaginary, platform_place_g_program_owner);
@@ -436,7 +472,7 @@ static void poly_scale_big(const PiPoly *poly, const OriorExactInteger *factor, 
  * @param[in]  factor The factor.
  * @param[out] result The product [BORROWS].
  */
-static void poly_scale(const PiPoly *poly, int64_t factor, PiPoly *result)
+static void poly_scale(const PiPoly *poly, embed_i64 factor, PiPoly *result)
 {
     OriorExactInteger big_factor;
     big_set(&big_factor, factor);
@@ -545,11 +581,11 @@ int poly_equal(const PiPoly *left, const PiPoly *right)
     return 1;
 }
 
-void poly_print(const PiPoly *poly, FILE *out)
+void poly_print(const PiPoly *poly, PlatformFile *out)
 {
     if (poly->count == 0u)
     {
-        fputs("0", out);
+        platform_file_text_put("0", out);
         return;
     }
     for (size_t at = 0u; at < poly->count; at += 1u)
@@ -557,7 +593,7 @@ void poly_print(const PiPoly *poly, FILE *out)
         const PiTerm *const term = &poly->terms[at];
         if (at > 0u)
         {
-            fputs(" + ", out);
+            platform_file_text_put(" + ", out);
         }
         if (big_is_zero(&term->imaginary))
         {
@@ -566,23 +602,24 @@ void poly_print(const PiPoly *poly, FILE *out)
         else if (big_is_zero(&term->real))
         {
             big_print(&term->imaginary, out);
-            fputs(" i", out);
+            platform_file_text_put(" i", out);
         }
         else
         {
-            fputs("(", out);
+            platform_file_text_put("(", out);
             big_print(&term->real, out);
-            fputs(" + ", out);
+            platform_file_text_put(" + ", out);
             big_print(&term->imaginary, out);
-            fputs(" i)", out);
+            platform_file_text_put(" i)", out);
         }
         if (term->power == 1)
         {
-            fputs(" pi", out);
+            platform_file_text_put(" pi", out);
         }
         else if (term->power != 0)
         {
-            fprintf(out, " pi^%d", (int)term->power);
+            mmgr_line_put(platform_file_line(out), " pi^");
+            mmgr_line_decimal_signed(platform_file_line(out), (int)term->power);
         }
     }
 }
@@ -651,7 +688,7 @@ void ratio_mul(const RingRatio *left, const RingRatio *right, RingRatio *product
     ratio_make(product, &poly, &denominator);
 }
 
-void ratio_scale(const RingRatio *ratio, int64_t numerator, int64_t denominator, RingRatio *result)
+void ratio_scale(const RingRatio *ratio, embed_i64 numerator, embed_i64 denominator, RingRatio *result)
 {
     PiPoly poly;
     poly_scale(&ratio->poly, numerator, &poly);
@@ -673,13 +710,13 @@ static void ratio_real_part(const RingRatio *ratio, RingRatio *result)
     ratio_make(result, &poly, &ratio->denominator);
 }
 
-void ratio_power(const RingRatio *ratio, uint32_t exponent, RingRatio *result)
+void ratio_power(const RingRatio *ratio, embed_u32 exponent, RingRatio *result)
 {
     PiPoly poly;
     poly_term(&poly, 0, 1, 0);
     OriorExactInteger denominator;
     big_set(&denominator, 1);
-    for (uint32_t step = 0u; step < exponent; step += 1u)
+    for (embed_u32 step = 0u; step < exponent; step += 1u)
     {
         PiPoly next;
         poly_mul(&poly, &ratio->poly, &next);
@@ -690,25 +727,25 @@ void ratio_power(const RingRatio *ratio, uint32_t exponent, RingRatio *result)
     ratio_make(result, &poly, &denominator);
 }
 
-int32_t ratio_pi_degree(const RingRatio *ratio)
+embed_i32 ratio_pi_degree(const RingRatio *ratio)
 {
     return ratio->poly.terms[ratio->poly.count - 1u].power;
 }
 
-void ratio_print(const RingRatio *ratio, FILE *out)
+void ratio_print(const RingRatio *ratio, PlatformFile *out)
 {
     if (big_is_one(&ratio->denominator))
     {
         poly_print(&ratio->poly, out);
         return;
     }
-    fputs("(", out);
+    platform_file_text_put("(", out);
     poly_print(&ratio->poly, out);
-    fputs(") / ", out);
+    platform_file_text_put(") / ", out);
     big_print(&ratio->denominator, out);
 }
 
-void decay_rate(Viscosity viscosity, int64_t factor, RingRatio *rate)
+void decay_rate(Viscosity viscosity, embed_i64 factor, RingRatio *rate)
 {
     PiPoly poly;
     poly_term(&poly, 2, factor * viscosity.numerator, 0);
@@ -727,7 +764,7 @@ void decay_rate(Viscosity viscosity, int64_t factor, RingRatio *rate)
  * @param[in] right Second mode [BORROWS].
  * @return          -1, 0 or 1.
  */
-static int mode_compare(const int32_t left[TORUS_AXES], const int32_t right[TORUS_AXES])
+static int mode_compare(const embed_i32 left[TORUS_AXES], const embed_i32 right[TORUS_AXES])
 {
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
@@ -751,9 +788,9 @@ static int entry_order(const void *left, const void *right)
     return mode_compare(((const ModeEntry *)left)->mode, ((const ModeEntry *)right)->mode);
 }
 
-int64_t norm_of(const int32_t mode[TORUS_AXES])
+embed_i64 norm_of(const embed_i32 mode[TORUS_AXES])
 {
-    return ((int64_t)mode[0] * mode[0]) + ((int64_t)mode[1] * mode[1]) + ((int64_t)mode[2] * mode[2]);
+    return ((embed_i64)mode[0] * mode[0]) + ((embed_i64)mode[1] * mode[1]) + ((embed_i64)mode[2] * mode[2]);
 }
 
 /* ---------------------------------------------------------------- scalar fields */
@@ -784,7 +821,7 @@ static void scalar_reserve(TorusScalar *scalar, size_t count)
  * @param[in]     mode   The mode [BORROWS].
  * @param[in,out] poly   The polynomial. The field owns it after the call [OWNS].
  */
-static void scalar_push(TorusScalar *scalar, const int32_t mode[TORUS_AXES], PiPoly *poly)
+static void scalar_push(TorusScalar *scalar, const embed_i32 mode[TORUS_AXES], PiPoly *poly)
 {
     if (poly->count == 0u)
     {
@@ -793,7 +830,7 @@ static void scalar_push(TorusScalar *scalar, const int32_t mode[TORUS_AXES], PiP
     }
     scalar_reserve(scalar, scalar->count + 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scalar->entries[scalar->count].mode, .src = mode,
-               .bytes = sizeof(int32_t) * TORUS_AXES);
+               .bytes = sizeof(embed_i32) * TORUS_AXES);
     scalar->entries[scalar->count].poly = *poly;
     poly_empty(poly);
     scalar->count += 1u;
@@ -822,7 +859,19 @@ static void scalar_finish(TorusScalar *scalar, const OriorExactInteger *denomina
 {
     if (scalar->count > 1u)
     {
-        qsort(scalar->entries, scalar->count, sizeof(ModeEntry), entry_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(scalar->count) * (sizeof(ModeEntry)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = scalar->entries, .bytes = sizeof(ModeEntry),
+                             .scratch = sort_scratch, .count = scalar->count, .order = entry_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
     }
     scalar->denominator = *denominator;
     if (scalar->denominator.sign < 0)
@@ -852,7 +901,7 @@ static void scalar_finish(TorusScalar *scalar, const OriorExactInteger *denomina
  * @param[in] mode   The mode [BORROWS].
  * @return           The entry, or NULL.
  */
-static const ModeEntry *scalar_find(const TorusScalar *scalar, const int32_t mode[TORUS_AXES])
+static const ModeEntry *scalar_find(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES])
 {
     size_t low = 0u;
     size_t high = scalar->count;
@@ -926,7 +975,7 @@ int scalar_equal(const TorusScalar *left, const TorusScalar *right)
     return 1;
 }
 
-int scalar_has_mode(const TorusScalar *scalar, const int32_t mode[TORUS_AXES])
+int scalar_has_mode(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES])
 {
     return scalar_find(scalar, mode) != NULL;
 }
@@ -1003,7 +1052,7 @@ static void scalar_sub(const TorusScalar *left, const TorusScalar *right, TorusS
     scalar_free(&negative);
 }
 
-void scalar_scale(const TorusScalar *scalar, int64_t numerator, int64_t denominator, TorusScalar *result)
+void scalar_scale(const TorusScalar *scalar, embed_i64 numerator, embed_i64 denominator, TorusScalar *result)
 {
     scalar_begin(result);
     scalar_reserve(result, scalar->count);
@@ -1061,7 +1110,19 @@ static void scalar_mul(const TorusScalar *left, const TorusScalar *right, TorusS
     }
     if (made > 1u)
     {
-        qsort(terms, made, sizeof(ModeEntry), entry_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(made) * (sizeof(ModeEntry)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = terms, .bytes = sizeof(ModeEntry), .scratch = sort_scratch,
+                             .count = made, .order = entry_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
     }
     scalar_begin(product);
     size_t at = 0u;
@@ -1094,7 +1155,7 @@ void scalar_derivative(const TorusScalar *scalar, unsigned axis, TorusScalar *re
     for (size_t at = 0u; at < scalar->count; at += 1u)
     {
         PiPoly factor;
-        poly_term(&factor, 1, 0, 2 * (int64_t)scalar->entries[at].mode[axis]);
+        poly_term(&factor, 1, 0, 2 * (embed_i64)scalar->entries[at].mode[axis]);
         PiPoly poly;
         poly_mul(&scalar->entries[at].poly, &factor, &poly);
         poly_free(&factor);
@@ -1135,8 +1196,8 @@ static void scalar_laplacian(const TorusScalar *scalar, TorusScalar *result)
  * @param[out] result The field of kept modes [BORROWS].
  */
 static void scalar_filter(const TorusScalar *scalar,
-                          int (*keep)(const int32_t mode[TORUS_AXES], int64_t shell, const int32_t *other),
-                          int64_t shell, const int32_t *other, TorusScalar *result)
+                          int (*keep)(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other),
+                          embed_i64 shell, const embed_i32 *other, TorusScalar *result)
 {
     scalar_begin(result);
     for (size_t at = 0u; at < scalar->count; at += 1u)
@@ -1159,7 +1220,7 @@ static void scalar_filter(const TorusScalar *scalar,
  * @param[in] other Unused [BORROWS].
  * @return          1 where the mode is not zero.
  */
-static int keep_nonzero(const int32_t mode[TORUS_AXES], int64_t shell, const int32_t *other)
+static int keep_nonzero(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
 {
     (void)shell;
     (void)other;
@@ -1174,7 +1235,7 @@ static int keep_nonzero(const int32_t mode[TORUS_AXES], int64_t shell, const int
  * @param[in] other Unused [BORROWS].
  * @return          1 where the mode lies on the shell.
  */
-static int keep_shell(const int32_t mode[TORUS_AXES], int64_t shell, const int32_t *other)
+static int keep_shell(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
 {
     (void)other;
     return norm_of(mode) == shell;
@@ -1188,7 +1249,7 @@ static int keep_shell(const int32_t mode[TORUS_AXES], int64_t shell, const int32
  * @param[in] other The mode to drop [BORROWS].
  * @return          1 where the mode is not that one.
  */
-static int keep_other(const int32_t mode[TORUS_AXES], int64_t shell, const int32_t *other)
+static int keep_other(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
 {
     (void)shell;
     return mode_compare(mode, other) != 0;
@@ -1199,12 +1260,12 @@ void scalar_without_mean(const TorusScalar *scalar, TorusScalar *result)
     scalar_filter(scalar, keep_nonzero, 0, NULL, result);
 }
 
-void scalar_in_shell(const TorusScalar *scalar, int64_t shell, TorusScalar *result)
+void scalar_in_shell(const TorusScalar *scalar, embed_i64 shell, TorusScalar *result)
 {
     scalar_filter(scalar, keep_shell, shell, NULL, result);
 }
 
-void scalar_without_mode(const TorusScalar *scalar, const int32_t mode[TORUS_AXES], TorusScalar *result)
+void scalar_without_mode(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES], TorusScalar *result)
 {
     scalar_filter(scalar, keep_other, 0, mode, result);
 }
@@ -1251,7 +1312,7 @@ void vec_sub(const TorusVector *left, const TorusVector *right, TorusVector *dif
     }
 }
 
-void vec_scale(const TorusVector *vector, int64_t numerator, int64_t denominator, TorusVector *result)
+void vec_scale(const TorusVector *vector, embed_i64 numerator, embed_i64 denominator, TorusVector *result)
 {
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
@@ -1401,7 +1462,7 @@ void dot(const TorusVector *left, const TorusVector *right, TorusScalar *result)
  */
 static int list_order(const void *left, const void *right)
 {
-    return mode_compare((const int32_t *)left, (const int32_t *)right);
+    return mode_compare((const embed_i32 *)left, (const embed_i32 *)right);
 }
 
 void modes_of(const TorusVector *vector, ModeList *list)
@@ -1411,7 +1472,7 @@ void modes_of(const TorusVector *vector, ModeList *list)
     {
         total += vector->axis[axis].count;
     }
-    list->modes = (total > 0u) ? (int32_t (*)[TORUS_AXES])ring_memory(platform_cell_taken(
+    list->modes = (total > 0u) ? (embed_i32(*)[TORUS_AXES])ring_memory(platform_cell_taken(
                                      total * sizeof(*list->modes), platform_place_g_program_owner, 0))
                                : NULL;
     size_t made = 0u;
@@ -1420,13 +1481,25 @@ void modes_of(const TorusVector *vector, ModeList *list)
         for (size_t at = 0u; at < vector->axis[axis].count; at += 1u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = list->modes[made], .src = vector->axis[axis].entries[at].mode,
-                       .bytes = sizeof(int32_t) * TORUS_AXES);
+                       .bytes = sizeof(embed_i32) * TORUS_AXES);
             made += 1u;
         }
     }
     if (made > 1u)
     {
-        qsort(list->modes, made, sizeof(*list->modes), list_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(made) * (sizeof(*list->modes)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = list->modes, .bytes = sizeof(*list->modes),
+                             .scratch = sort_scratch, .count = made, .order = list_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
     }
     size_t kept = 0u;
     for (size_t at = 0u; at < made; at += 1u)
@@ -1434,7 +1507,7 @@ void modes_of(const TorusVector *vector, ModeList *list)
         if ((kept == 0u) || (mode_compare(list->modes[kept - 1u], list->modes[at]) != 0))
         {
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = list->modes[kept], .src = list->modes[at],
-                       .bytes = sizeof(int32_t) * TORUS_AXES);
+                       .bytes = sizeof(embed_i32) * TORUS_AXES);
             kept += 1u;
         }
     }
@@ -1494,7 +1567,7 @@ static void common_free(CommonNumerators *numerators)
  * @param[in] mode       The mode [BORROWS].
  * @return               The polynomial [BORROWS].
  */
-static const PiPoly *numerator_at(const CommonNumerators *numerators, unsigned axis, const int32_t mode[TORUS_AXES])
+static const PiPoly *numerator_at(const CommonNumerators *numerators, unsigned axis, const embed_i32 mode[TORUS_AXES])
 {
     static const PiPoly nothing = {NULL, 0u, 0u};
     const ModeEntry *const entry = scalar_find(&numerators->axis[axis], mode);
@@ -1512,7 +1585,7 @@ static void norm_multiple(const ModeList *list, OriorExactInteger *multiple)
     big_set(multiple, 1);
     for (size_t at = 0u; at < list->count; at += 1u)
     {
-        const int64_t norm = norm_of(list->modes[at]);
+        const embed_i64 norm = norm_of(list->modes[at]);
         if (norm != 0)
         {
             OriorExactInteger value;
@@ -1529,7 +1602,7 @@ static void norm_multiple(const ModeList *list, OriorExactInteger *multiple)
  * @param[in]  mode  The mode k [BORROWS].
  * @param[out] along The sum [BORROWS].
  */
-static void along_mode(const PiPoly *const parts[TORUS_AXES], const int32_t mode[TORUS_AXES], PiPoly *along)
+static void along_mode(const PiPoly *const parts[TORUS_AXES], const embed_i32 mode[TORUS_AXES], PiPoly *along)
 {
     poly_empty(along);
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
@@ -1558,8 +1631,8 @@ void leray(const TorusVector *vector, TorusVector *result)
     }
     for (size_t at = 0u; at < list.count; at += 1u)
     {
-        const int32_t *const mode = list.modes[at];
-        const int64_t norm = norm_of(mode);
+        const embed_i32 *const mode = list.modes[at];
+        const embed_i64 norm = norm_of(mode);
         const PiPoly *const parts[TORUS_AXES] = {numerator_at(&numerators, 0u, mode),
                                                  numerator_at(&numerators, 1u, mode),
                                                  numerator_at(&numerators, 2u, mode)};
@@ -1619,8 +1692,8 @@ void pressure_of(const TorusVector *nonlinear, TorusScalar *result)
     scalar_begin(result);
     for (size_t at = 0u; at < list.count; at += 1u)
     {
-        const int32_t *const mode = list.modes[at];
-        const int64_t norm = norm_of(mode);
+        const embed_i32 *const mode = list.modes[at];
+        const embed_i64 norm = norm_of(mode);
         if (norm == 0)
         {
             continue;
@@ -1670,8 +1743,8 @@ void biot_savart(const TorusVector *vorticity, TorusVector *result)
     static const unsigned second_of[TORUS_AXES] = {2u, 0u, 1u};
     for (size_t at = 0u; at < list.count; at += 1u)
     {
-        const int32_t *const mode = list.modes[at];
-        const int64_t norm = norm_of(mode);
+        const embed_i32 *const mode = list.modes[at];
+        const embed_i64 norm = norm_of(mode);
         if (norm == 0)
         {
             continue;
@@ -1765,7 +1838,7 @@ int is_real_field(const TorusVector *vector)
         const TorusScalar *const scalar = &vector->axis[axis];
         for (size_t at = 0u; at < scalar->count; at += 1u)
         {
-            int32_t mirror[TORUS_AXES];
+            embed_i32 mirror[TORUS_AXES];
             for (unsigned index = 0u; index < TORUS_AXES; index += 1u)
             {
                 mirror[index] = -scalar->entries[at].mode[index];
@@ -1790,10 +1863,10 @@ int is_real_field(const TorusVector *vector)
 
 /* ---------------------------------------------------------------- the recurrences */
 
-int64_t binomial(int64_t row, int64_t column)
+embed_i64 binomial(embed_i64 row, embed_i64 column)
 {
-    int64_t result = 1;
-    for (int64_t index = 0; index < column; index += 1)
+    embed_i64 result = 1;
+    for (embed_i64 index = 0; index < column; index += 1)
     {
         result = (result * (row - index)) / (index + 1);
     }
@@ -1809,8 +1882,8 @@ int64_t binomial(int64_t row, int64_t column)
  */
 static void viscous(const TorusVector *vector, Viscosity viscosity, TorusVector *result)
 {
-    int64_t scale = 1;
-    for (uint32_t place = 0u; place < viscosity.places; place += 1u)
+    embed_i64 scale = 1;
+    for (embed_u32 place = 0u; place < viscosity.places; place += 1u)
     {
         scale *= 10;
     }
@@ -1946,10 +2019,10 @@ void residual(const TorusVector *velocities, const TorusScalar *pressures, Visco
  * @param[in]  denominator The denominator.
  * @param[out] scalar      The field [BORROWS].
  */
-static void mode_pair(const int32_t mode[TORUS_AXES], int64_t plus_real, int64_t plus_imag, int64_t minus_real,
-                      int64_t minus_imag, int64_t denominator, TorusScalar *scalar)
+static void mode_pair(const embed_i32 mode[TORUS_AXES], embed_i64 plus_real, embed_i64 plus_imag, embed_i64 minus_real,
+                      embed_i64 minus_imag, embed_i64 denominator, TorusScalar *scalar)
 {
-    int32_t mirror[TORUS_AXES];
+    embed_i32 mirror[TORUS_AXES];
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         mirror[axis] = -mode[axis];
@@ -1972,7 +2045,7 @@ static void mode_pair(const int32_t mode[TORUS_AXES], int64_t plus_real, int64_t
  * @param[in]  axis The axis.
  * @param[out] mode The mode [BORROWS].
  */
-static void unit_mode(unsigned axis, int32_t mode[TORUS_AXES])
+static void unit_mode(unsigned axis, embed_i32 mode[TORUS_AXES])
 {
     for (unsigned index = 0u; index < TORUS_AXES; index += 1u)
     {
@@ -1980,21 +2053,21 @@ static void unit_mode(unsigned axis, int32_t mode[TORUS_AXES])
     }
 }
 
-void sine(unsigned axis, int64_t numerator, int64_t denominator, TorusScalar *scalar)
+void sine(unsigned axis, embed_i64 numerator, embed_i64 denominator, TorusScalar *scalar)
 {
-    int32_t mode[TORUS_AXES];
+    embed_i32 mode[TORUS_AXES];
     unit_mode(axis, mode);
     mode_pair(mode, 0, -numerator, 0, numerator, 2 * denominator, scalar);
 }
 
-void harmonic(const int32_t mode[TORUS_AXES], int64_t numerator, int64_t denominator, TorusScalar *scalar)
+void harmonic(const embed_i32 mode[TORUS_AXES], embed_i64 numerator, embed_i64 denominator, TorusScalar *scalar)
 {
     mode_pair(mode, numerator, 0, numerator, 0, 2 * denominator, scalar);
 }
 
-void cosine(unsigned axis, int64_t numerator, int64_t denominator, TorusScalar *scalar)
+void cosine(unsigned axis, embed_i64 numerator, embed_i64 denominator, TorusScalar *scalar)
 {
-    int32_t mode[TORUS_AXES];
+    embed_i32 mode[TORUS_AXES];
     unit_mode(axis, mode);
     harmonic(mode, numerator, denominator, scalar);
 }
@@ -2010,8 +2083,8 @@ void cosine(unsigned axis, int64_t numerator, int64_t denominator, TorusScalar *
  * @param[in]  cosine_under The denominator of the amplitude of the cosine.
  * @param[out] scalar      The sum [BORROWS].
  */
-static void sine_plus_cosine(unsigned sine_axis, int64_t sine_top, int64_t sine_under, unsigned cosine_axis,
-                             int64_t cosine_top, int64_t cosine_under, TorusScalar *scalar)
+static void sine_plus_cosine(unsigned sine_axis, embed_i64 sine_top, embed_i64 sine_under, unsigned cosine_axis,
+                             embed_i64 cosine_top, embed_i64 cosine_under, TorusScalar *scalar)
 {
     TorusScalar first;
     TorusScalar second;
@@ -2022,14 +2095,15 @@ static void sine_plus_cosine(unsigned sine_axis, int64_t sine_top, int64_t sine_
     scalar_free(&second);
 }
 
-void abc_field_fraction(int64_t top_a, int64_t under_a, int64_t amplitude_b, int64_t amplitude_c, TorusVector *vector)
+void abc_field_fraction(embed_i64 top_a, embed_i64 under_a, embed_i64 amplitude_b, embed_i64 amplitude_c,
+                        TorusVector *vector)
 {
     sine_plus_cosine(2u, top_a, under_a, 1u, amplitude_c, 1, &vector->axis[0]);
     sine_plus_cosine(0u, amplitude_b, 1, 2u, top_a, under_a, &vector->axis[1]);
     sine_plus_cosine(1u, amplitude_c, 1, 0u, amplitude_b, 1, &vector->axis[2]);
 }
 
-void abc_field(int64_t amplitude_a, int64_t amplitude_b, int64_t amplitude_c, TorusVector *vector)
+void abc_field(embed_i64 amplitude_a, embed_i64 amplitude_b, embed_i64 amplitude_c, TorusVector *vector)
 {
     abc_field_fraction(amplitude_a, 1, amplitude_b, amplitude_c, vector);
 }
@@ -2039,7 +2113,7 @@ void generic_field(TorusVector *vector)
     generic_field_fraction(1, 1, vector);
 }
 
-void generic_field_fraction(int64_t top, int64_t under, TorusVector *vector)
+void generic_field_fraction(embed_i64 top, embed_i64 under, TorusVector *vector)
 {
     TorusScalar first;
     TorusScalar second;
@@ -2052,7 +2126,7 @@ void generic_field_fraction(int64_t top, int64_t under, TorusVector *vector)
     sine(0u, 1, 1, &vector->axis[2]);
 }
 
-void vec_stretched(const TorusVector *vector, int32_t factor, TorusVector *result)
+void vec_stretched(const TorusVector *vector, embed_i32 factor, TorusVector *result)
 {
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
@@ -2061,7 +2135,7 @@ void vec_stretched(const TorusVector *vector, int32_t factor, TorusVector *resul
         scalar_reserve(&result->axis[axis], scalar->count);
         for (size_t at = 0u; at < scalar->count; at += 1u)
         {
-            int32_t mode[TORUS_AXES];
+            embed_i32 mode[TORUS_AXES];
             for (unsigned index = 0u; index < TORUS_AXES; index += 1u)
             {
                 mode[index] = factor * scalar->entries[at].mode[index];
@@ -2082,12 +2156,12 @@ void vec_stretched(const TorusVector *vector, int32_t factor, TorusVector *resul
  * @param[in] mode The mode [BORROWS].
  * @return         The value.
  */
-static int64_t box_size(const int32_t mode[TORUS_AXES])
+static embed_i64 box_size(const embed_i32 mode[TORUS_AXES])
 {
-    int64_t largest = 0;
+    embed_i64 largest = 0;
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
-        const int64_t size = (mode[axis] < 0) ? -(int64_t)mode[axis] : (int64_t)mode[axis];
+        const embed_i64 size = (mode[axis] < 0) ? -(embed_i64)mode[axis] : (embed_i64)mode[axis];
         largest = (size > largest) ? size : largest;
     }
     return largest;
@@ -2101,32 +2175,32 @@ static int64_t box_size(const int32_t mode[TORUS_AXES])
  * @param[in] other  Unused [BORROWS].
  * @return           1 where the mode lies in the box.
  */
-static int keep_box(const int32_t mode[TORUS_AXES], int64_t radius, const int32_t *other)
+static int keep_box(const embed_i32 mode[TORUS_AXES], embed_i64 radius, const embed_i32 *other)
 {
     (void)other;
     return box_size(mode) <= radius;
 }
 
-void scalar_within_box(const TorusScalar *scalar, int64_t radius, TorusScalar *result)
+void scalar_within_box(const TorusScalar *scalar, embed_i64 radius, TorusScalar *result)
 {
     scalar_filter(scalar, keep_box, radius, NULL, result);
 }
 
-int64_t vec_mode_radius(const TorusVector *vector)
+embed_i64 vec_mode_radius(const TorusVector *vector)
 {
     ModeList list;
     modes_of(vector, &list);
-    int64_t largest = 0;
+    embed_i64 largest = 0;
     for (size_t at = 0u; at < list.count; at += 1u)
     {
-        const int64_t size = box_size(list.modes[at]);
+        const embed_i64 size = box_size(list.modes[at]);
         largest = (size > largest) ? size : largest;
     }
     platform_cell_released(list.modes, platform_place_g_program_owner);
     return largest;
 }
 
-size_t vec_modes_outside(const TorusVector *vector, int64_t radius)
+size_t vec_modes_outside(const TorusVector *vector, embed_i64 radius)
 {
     ModeList list;
     modes_of(vector, &list);

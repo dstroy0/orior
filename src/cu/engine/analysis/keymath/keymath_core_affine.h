@@ -16,8 +16,6 @@
 
 #include "../../engine_config.h"
 
-#include <stddef.h>
-
 #if defined(__CUDACC__)
 #define KEYMATH_CORE __host__ __device__ static inline
 #else

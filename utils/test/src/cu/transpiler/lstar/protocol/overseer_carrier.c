@@ -26,15 +26,15 @@
 #endif
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include <time.h>
+
 #endif
 
 // the seconds `hang` outlasts, past any time overseer_check gives a question
@@ -80,25 +80,39 @@ static int overseer_carrier_gated(QryShared *run, const char *mode, const char *
                                                                            .bytes = (size_t)(size - at), .val = '\n');
         const size_t line_length = (end != NULL) ? (size_t)(end - (list + at)) : (size_t)(size - at);
         char line[512];
-        snprintf(line, sizeof(line), "%.*s", (int)line_length, (const char *)(list + at));
+        {
+            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            mmgr_line_put_max(&buffer_line, (const char *)(list + at), (size_t)((int)line_length));
+            (void)mmgr_line_finish(&buffer_line);
+        }
         at += (unsigned long long)line_length + 1ull;
         char code[256];
         char cases[256];
         char answers[256];
         unsigned int registers = 0u;
-        if ((sscanf(line, "%255s %u %255s %255s", code, &registers, cases, answers) != 4) ||
+        PlatformFields scanned;
+        if ((!(platform_fields_text(&scanned, line) && platform_field_word(&scanned, code, 256u) &&
+               platform_field_u32(&scanned, &registers) && platform_field_word(&scanned, cases, 256u) &&
+               platform_field_word(&scanned, answers, 256u))) ||
             (!illegal && (registers >= OVERSEER_CARRIER_CLEARING)))
         {
             continue;
         }
         answers[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = ".")] = '\0';
-        const int written = illegal
-                                ? snprintf(gated_text + length, sizeof(gated_text) - length,
-                                           "%s 0 the stand-in reads an illegal instruction\n", answers)
-                                : snprintf(gated_text + length, sizeof(gated_text) - length,
-                                           "%s %u the stand-in reads R40, past the %u registers its kernel allots\n",
-                                           answers, OVERSEER_CARRIER_CLEARING, registers);
+        VerbaLinea formed_line_1;
+        VerbaLinea formed_line_2;
+        const int written = illegal ? (formed_line_1 = mmgr_line_over(gated_text + length, sizeof(gated_text) - length),
+                                       mmgr_line_put(&formed_line_1, answers),
+                                       mmgr_line_put(&formed_line_1, " 0 the stand-in reads an illegal instruction\n"),
+                                       (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at)
+                                    : (formed_line_2 = mmgr_line_over(gated_text + length, sizeof(gated_text) - length),
+                                       mmgr_line_put(&formed_line_2, answers), mmgr_line_put(&formed_line_2, " "),
+                                       mmgr_line_decimal(&formed_line_2, OVERSEER_CARRIER_CLEARING, 1u),
+                                       mmgr_line_put(&formed_line_2, " the stand-in reads R40, past the "),
+                                       mmgr_line_decimal(&formed_line_2, registers, 1u),
+                                       mmgr_line_put(&formed_line_2, " registers its kernel allots\n"),
+                                       (void)mmgr_line_finish(&formed_line_2), (int)formed_line_2.at);
         // a refusal's line fits what is left of the refusals, and its length is not negative
         length += ((written > 0) && ((size_t)written < (sizeof(gated_text) - length))) ? (size_t)written : 0u;
     }
@@ -125,7 +139,13 @@ int program_main(int count, char **words)
             (qry_member_append(QRY_PANIC_CALL, OVERSEER_CARRIER_PANIC, sizeof(OVERSEER_CARRIER_PANIC) - 1u,
                                QRY_PANIC) == 0ull))
         {
-            fprintf(stderr, "overseer_carrier: the panic could not be passed to the run\n");
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "overseer_carrier: the panic could not be passed to the run");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             return 1;
         }
         return 3;
@@ -176,24 +196,32 @@ int program_main(int count, char **words)
          (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "hang",
                       .ci = EMBED_FALSE))))
     {
-        fprintf(stderr, "overseer_carrier refuse|hang [--gated <name>] <code> <registers> <cases> <answers> <probe>\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "overseer_carrier refuse|hang [--gated <name>] <code> <registers> <cases> <answers> <probe>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "hang",
                    .ci = EMBED_FALSE))
     {
-#if defined(_WIN32)
-        Sleep(OVERSEER_CARRIER_HANG_SECONDS * 1000u);
-#else
-        const struct timespec hung = {OVERSEER_CARRIER_HANG_SECONDS, 0};
-        nanosleep(&hung, NULL);
-#endif
+        platform_paused((unsigned long long)OVERSEER_CARRIER_HANG_SECONDS * 1000ULL);
         return 0;
     }
     QryShared *const run = qry_member_run();
     if ((run == NULL) || (qry_member_append(words[first + 3], s_refused, sizeof(s_refused) - 1u, QRY_ORDINARY) == 0ull))
     {
-        fprintf(stderr, "overseer_carrier: the answer could not be passed to the run\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "overseer_carrier: the answer could not be passed to the run");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     return 0;

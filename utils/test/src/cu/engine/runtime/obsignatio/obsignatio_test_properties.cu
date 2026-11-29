@@ -94,7 +94,20 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &signa[flips * OBSIGNATIO_SIGNUM_BYTES], .src = one->hash,
                        .bytes = OBSIGNATIO_SIGNUM_BYTES);
-            qsort(signa, (size_t)(flips + 1ull), OBSIGNATIO_SIGNUM_BYTES, test_signum_order);
+            {
+                // the sort of MMgr, a merge through a temporary cell of every element
+                void *const sort_scratch =
+                    platform_cell_taken((unsigned long long)((size_t)(flips + 1ull)) * (OBSIGNATIO_SIGNUM_BYTES),
+                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                if (sort_scratch == NULL)
+                {
+                    platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                    platform_process_ended(1);
+                }
+                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = signa, .bytes = OBSIGNATIO_SIGNUM_BYTES,
+                                 .scratch = sort_scratch, .count = (size_t)(flips + 1ull), .order = test_signum_order);
+                platform_cell_released(sort_scratch, platform_place_g_program_owner);
+            }
             for (unsigned long long at = 1ull; at <= flips; at += 1ull)
             {
                 distinct =

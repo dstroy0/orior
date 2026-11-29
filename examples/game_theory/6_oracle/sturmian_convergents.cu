@@ -668,13 +668,29 @@ int program_main(int argc, char **argv)
             unclear += (!above && !below) ? 1ULL : 0ULL;
             cleared = cleared && (reading.period != 0u) && above;
             one_answer = one_answer && (reading.period == rows[slope * STURMIAN_WINDOW_COUNT].period);
-            used += (size_t)snprintf(reported + used, sizeof(reported) - used, "%s%u", (window == 0u) ? "[" : ", ",
-                                     reading.period);
+            VerbaLinea formed_line_1 = mmgr_line_over(reported + used, sizeof(reported) - used);
+            mmgr_line_put(&formed_line_1, (window == 0u) ? "[" : ", ");
+            mmgr_line_decimal(&formed_line_1, reading.period, 1u);
+            (void)mmgr_line_finish(&formed_line_1);
+            used += (size_t)(int)formed_line_1.at;
         }
-        snprintf(reported + used, sizeof(reported) - used, "]");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(reported + used, sizeof(reported) - used);
+            mmgr_line_put(&buffer_line, "]");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         spread += one_answer ? 1u : 0u;
         char text[160];
-        snprintf(text, sizeof(text), "%-8s %-30s %s\n", STURMIAN_NAMES[slope], reported, cleared ? "True" : "False");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put_columns(&buffer_line, STURMIAN_NAMES[slope], 8u);
+            mmgr_line_put(&buffer_line, " ");
+            mmgr_line_put_columns(&buffer_line, reported, 30u);
+            mmgr_line_put(&buffer_line, " ");
+            mmgr_line_put(&buffer_line, cleared ? "True" : "False");
+            mmgr_line_put(&buffer_line, "\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
     }
     const unsigned int row_count = STURMIAN_SLOPES * STURMIAN_WINDOW_COUNT;
@@ -686,11 +702,29 @@ int program_main(int argc, char **argv)
     if (ok)
     {
         char text[200];
-        snprintf(text, sizeof(text),
-                 "\nreported period is a convergent or intermediate denominator of the slope: %u of %u rows\n", inside,
-                 row_count);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, "\nreported period is a convergent or intermediate denominator of the slope: ");
+            mmgr_line_decimal(&buffer_line, inside, 1u);
+            mmgr_line_put(&buffer_line, " of ");
+            mmgr_line_decimal(&buffer_line, row_count, 1u);
+            mmgr_line_put(&buffer_line, " rows\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
-        qsort(rows, row_count, sizeof(SturmianRow), sturmian_row_order);
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(row_count) * (sizeof(SturmianRow)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = rows, .bytes = sizeof(SturmianRow), .scratch = sort_scratch,
+                             .count = row_count, .order = sturmian_row_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
         for (unsigned int at = 0u; at < row_count; at += 1u)
         {
             if (rows[at].known)
@@ -701,8 +735,21 @@ int program_main(int argc, char **argv)
             unclear += game_round(&rows[at].margin, 64u, 3u, &scaled) ? 0ULL : 1ULL;
             mmgr_line_put(line, "  the exception at margin ");
             game_put_decimal(line, scaled, 3u);
-            snprintf(text, sizeof(text), " (%s, window %u, reported %u) is rank %u of %u by margin\n",
-                     STURMIAN_NAMES[rows[at].slope], rows[at].window, rows[at].period, at, row_count);
+            {
+                VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+                mmgr_line_put(&buffer_line, " (");
+                mmgr_line_put(&buffer_line, STURMIAN_NAMES[rows[at].slope]);
+                mmgr_line_put(&buffer_line, ", window ");
+                mmgr_line_decimal(&buffer_line, rows[at].window, 1u);
+                mmgr_line_put(&buffer_line, ", reported ");
+                mmgr_line_decimal(&buffer_line, rows[at].period, 1u);
+                mmgr_line_put(&buffer_line, ") is rank ");
+                mmgr_line_decimal(&buffer_line, at, 1u);
+                mmgr_line_put(&buffer_line, " of ");
+                mmgr_line_decimal(&buffer_line, row_count, 1u);
+                mmgr_line_put(&buffer_line, " by margin\n");
+                (void)mmgr_line_finish(&buffer_line);
+            }
             mmgr_line_put(line, text);
         }
         // the margin over its floor, on the rows whose floor is above 0, at 2^-64
@@ -728,7 +775,20 @@ int program_main(int argc, char **argv)
         }
         if (ok && (ratio_count > 0u))
         {
-            qsort(ratios, ratio_count, sizeof(GameInterval), detector_interval_order);
+            {
+                // the sort of MMgr, a merge through a temporary cell of every element
+                void *const sort_scratch =
+                    platform_cell_taken((unsigned long long)(ratio_count) * (sizeof(GameInterval)),
+                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                if (sort_scratch == NULL)
+                {
+                    platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                    platform_process_ended(1);
+                }
+                (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ratios, .bytes = sizeof(GameInterval),
+                                 .scratch = sort_scratch, .count = ratio_count, .order = detector_interval_order);
+                platform_cell_released(sort_scratch, platform_place_g_program_owner);
+            }
             long long low_ratio = 0;
             long long middle_ratio = 0;
             unclear += game_round(&ratios[0], 64u, 1u, &low_ratio) ? 0ULL : 1ULL;
@@ -739,9 +799,17 @@ int program_main(int argc, char **argv)
             game_put_decimal(line, middle_ratio, 1u);
             mmgr_line_ch(line, '\n');
         }
-        snprintf(text, sizeof(text),
-                 "slopes giving one answer at all %u windows: %u of %u. For a real period it is all of them.\n",
-                 STURMIAN_WINDOW_COUNT, spread, STURMIAN_SLOPES);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, "slopes giving one answer at all ");
+            mmgr_line_decimal(&buffer_line, STURMIAN_WINDOW_COUNT, 1u);
+            mmgr_line_put(&buffer_line, " windows: ");
+            mmgr_line_decimal(&buffer_line, spread, 1u);
+            mmgr_line_put(&buffer_line, " of ");
+            mmgr_line_decimal(&buffer_line, STURMIAN_SLOPES, 1u);
+            mmgr_line_put(&buffer_line, ". For a real period it is all of them.\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         mmgr_line_put(line, text);
     }
     sim_check(&results, ok, "every slope was computed and read");

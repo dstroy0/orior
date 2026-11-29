@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_expression.c: expressions and gate bounds
-#include "qasm_internal.h"
 #include "../../../includes/platform/platform.h"
+#include "qasm_internal.h"
 
 static int qasm_primary(QasmParser *parser, const QasmScope *scope, QasmAngle *value)
 {
@@ -41,14 +41,29 @@ static int qasm_primary(QasmParser *parser, const QasmScope *scope, QasmAngle *v
         {
             if (qasm_token_is(parser, token, functions[at]))
             {
-                qasm_error(parser, token, "%s() in a parameter is not read: a parameter is + - * / over numbers and pi",
-                           functions[at]);
+                {
+                    char formed[QASM_REASON_CAPACITY];
+                    VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                    mmgr_line_put(&formed_line, functions[at]);
+                    mmgr_line_put(&formed_line,
+                                  "() in a parameter is not read: a parameter is + - * / over numbers and pi");
+                    (void)mmgr_line_finish(&formed_line);
+                    qasm_error(parser, token, formed);
+                }
                 return 0;
             }
         }
         char name[QASM_NAME_CAPACITY];
         qasm_token_name(parser, token, name);
-        qasm_error(parser, token, "'%s' is not a parameter here", name);
+        {
+            char formed[QASM_REASON_CAPACITY];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "'");
+            mmgr_line_put(&formed_line, name);
+            mmgr_line_put(&formed_line, "' is not a parameter here");
+            (void)mmgr_line_finish(&formed_line);
+            qasm_error(parser, token, formed);
+        }
         return 0;
     }
     qasm_error(parser, token, "a number, pi, a parameter or '(' was expected here");
@@ -248,10 +263,17 @@ static int qasm_bound_gate(QasmParser *parser, const QasmGate *gate)
     qasm_exact_power_of_two(&half, (2u * QASM_FRACTION_BITS) - 1u);
     if ((orior_exact_compare(&bound, &half) >= 0) || !qasm_exact_to_wide(&bound, parser->circuit->bound))
     {
-        qasm_error(parser, &parser->tokens[parser->at],
-                   "the proved error bound reaches 1/2 at this gate (%u rounded gates at F = %u): no bitstring could "
-                   "be proved",
-                   parser->circuit->rounded_gates, QASM_FRACTION_BITS);
+        {
+            char formed[QASM_REASON_CAPACITY];
+            VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+            mmgr_line_put(&formed_line, "the proved error bound reaches 1/2 at this gate (");
+            mmgr_line_decimal(&formed_line, parser->circuit->rounded_gates, 1u);
+            mmgr_line_put(&formed_line, " rounded gates at F = ");
+            mmgr_line_decimal(&formed_line, QASM_FRACTION_BITS, 1u);
+            mmgr_line_put(&formed_line, "): no bitstring could be proved");
+            (void)mmgr_line_finish(&formed_line);
+            qasm_error(parser, &parser->tokens[parser->at], formed);
+        }
         return 0;
     }
     return 1;

@@ -27,17 +27,13 @@
  *       0_experimental, and is an entry in the workbook of analytic number theory, on its rail. It proves nothing.
  *       It reads how the zeros hold to one another.
  */
-#include "zeta_shuffle.h"
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/platform/platform.h"
+#include "../../../src/cu/engine/engine_note.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
+#include "zeta_shuffle.h"
 #include "zeta_tension.h"
-
-#include <math.h>
-#include <stdlib.h>
-
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
 
 /** @brief The differences of the pairs bin at 2^-WIDTH. */
 #define WIDTH 10
@@ -86,7 +82,7 @@ static void *form_memory(void *block)
  */
 static Complex unit(double y)
 {
-    const Complex result = {cos(y), sin(y)};
+    const Complex result = {arith_cos(y), arith_sin(y)};
     return result;
 }
 
@@ -158,9 +154,9 @@ static void two_routes(const double *u, size_t m, double tau, Complex *zeros, Co
 /** @brief The binned differences of the pairs, and how many zeros they start from. */
 typedef struct
 {
-    int64_t *bins;   /**< The counts of each bin [OWNS]. */
-    size_t count;    /**< How many bins. */
-    int64_t counted; /**< How many zeros. */
+    embed_i64 *bins;   /**< The counts of each bin [OWNS]. */
+    size_t count;      /**< How many bins. */
+    embed_i64 counted; /**< How many zeros. */
 } Binned;
 
 /**
@@ -205,8 +201,8 @@ static Binned pairs(const double *u, size_t m, double reach, size_t low, size_t 
     Binned binned;
     // The reach times 2^10 is small, and a machine integer holds it.
     binned.count = (size_t)(reach * (double)(1 << WIDTH)) + 1u;
-    binned.bins =
-        (int64_t *)form_memory(platform_cell_cleared(binned.count, sizeof(int64_t), platform_place_g_program_owner, 0));
+    binned.bins = (embed_i64 *)form_memory(
+        platform_cell_cleared(binned.count, sizeof(embed_i64), platform_place_g_program_owner, 0));
     binned.counted = 0;
     for (size_t n = low; n < high; n += 1u)
     {
@@ -235,7 +231,7 @@ static Binned pairs(const double *u, size_t m, double reach, size_t low, size_t 
 static double gauss(double sigma, double x)
 {
     const double ratio = x / sigma;
-    return exp(-0.5 * (ratio * ratio)) / (sigma * sqrt(2.0 * PI_DOUBLE));
+    return arith_exp(-0.5 * (ratio * ratio)) / (sigma * arith_root(2.0 * PI_DOUBLE));
 }
 
 /**
@@ -263,7 +259,7 @@ static void smoothed(const Binned *binned, double sigma, const double *taus, siz
         }
         const double d = ((double)b + 0.5) / (double)(1 << WIDTH);
         distances[held] = d;
-        weights[held] = (double)binned->bins[b] * exp(-a * (d * d));
+        weights[held] = (double)binned->bins[b] * arith_exp(-a * (d * d));
         held += 1u;
     }
     for (size_t at = 0u; at < count; at += 1u)
@@ -272,7 +268,7 @@ static void smoothed(const Binned *binned, double sigma, const double *taus, siz
         double total = 0.0;
         for (size_t k = 0u; k < held; k += 1u)
         {
-            total += weights[k] * cos(w * distances[k]);
+            total += weights[k] * arith_cos(w * distances[k]);
         }
         out[at] = (1.0 + ((2.0 * total) / (double)binned->counted)) - gauss(sigma, taus[at]);
     }
@@ -295,7 +291,7 @@ static double gue(double sigma, double tau)
     for (int k = 0; k <= steps; k += 1)
     {
         const double x = (tau - (8.0 * sigma)) + ((double)k * h);
-        const double size = (fabs(x) < 1.0) ? fabs(x) : 1.0;
+        const double size = (arith_abs(x) < 1.0) ? arith_abs(x) : 1.0;
         const double f = size * gauss(sigma, x - tau);
         const double weight = ((k == 0) || (k == steps)) ? 1.0 : (((k % 2) != 0) ? 4.0 : 2.0);
         total += f * weight;
@@ -314,18 +310,18 @@ static double gue(double sigma, double tau)
  */
 static void primes_model(double sigma, const double *taus, size_t count, double length, double *out)
 {
-    int64_t (*powers)[2] = NULL;
+    embed_i64(*powers)[2] = NULL;
     // e^L is the height over 2 pi, far below 2^63.
-    const size_t power_count = tension_prime_powers((int64_t)exp(length), &powers);
+    const size_t power_count = tension_prime_powers((embed_i64)arith_exp(length), &powers);
     double *const weights = (double *)form_memory(
         platform_cell_taken((power_count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
     double *const places = (double *)form_memory(
         platform_cell_taken((power_count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
     for (size_t at = 0u; at < power_count; at += 1u)
     {
-        const double log_p = log((double)powers[at][0]);
-        int64_t value = 1;
-        for (int64_t r = 0; r < powers[at][1]; r += 1)
+        const double log_p = arith_log((double)powers[at][0]);
+        embed_i64 value = 1;
+        for (embed_i64 r = 0; r < powers[at][1]; r += 1)
         {
             value *= powers[at][0];
         }
@@ -337,7 +333,7 @@ static void primes_model(double sigma, const double *taus, size_t count, double 
         double total = 0.0;
         for (size_t k = 0u; k < power_count; k += 1u)
         {
-            if ((fabs(taus[at] - places[k]) < (8.0 * sigma)) || (fabs(taus[at] + places[k]) < (8.0 * sigma)))
+            if ((arith_abs(taus[at] - places[k]) < (8.0 * sigma)) || (arith_abs(taus[at] + places[k]) < (8.0 * sigma)))
             {
                 total += weights[k] * (gauss(sigma, taus[at] - places[k]) + gauss(sigma, taus[at] + places[k]));
             }
@@ -357,7 +353,7 @@ static void primes_model(double sigma, const double *taus, size_t count, double 
  */
 static int near_whole(double value)
 {
-    return fabs(value - nearbyint(value)) < 1e-9;
+    return arith_abs(value - arith_round(value)) < 1e-9;
 }
 
 /**
@@ -374,7 +370,7 @@ static int analyse(const double *zeros, size_t m)
     {
         u[at] = tension_theta_pi(zeros[at]) + 1.0;
     }
-    const double length = log(0.5 * (zeros[0] + zeros[m - 1u]));
+    const double length = arith_log(0.5 * (zeros[0] + zeros[m - 1u]));
     // e^L is the height over 2 pi, far below 2^63.
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -383,9 +379,9 @@ static int analyse(const double *zeros, size_t m)
         mmgr_line_put(output_line, " zeros, ln(t / 2 pi) ");
         mmgr_line_fixed(output_line, (double)(length), 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, "; ln 2 / L = ");
-        mmgr_line_fixed(output_line, (double)(log(2.0) / length), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (double)(arith_log(2.0) / length), 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", the prime powers to ");
-        mmgr_line_decimal_signed(output_line, (long long)exp(length));
+        mmgr_line_decimal_signed(output_line, (long long)arith_exp(length));
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -397,7 +393,7 @@ static int analyse(const double *zeros, size_t m)
         Complex clocks;
         two_routes(u, m, CHECKS[at], &zeros_sum, &clocks);
         const double gap =
-            hypot(zeros_sum.re - clocks.re, zeros_sum.im - clocks.im) / hypot(zeros_sum.re, zeros_sum.im);
+            arith_hypot(zeros_sum.re - clocks.re, zeros_sum.im - clocks.im) / arith_hypot(zeros_sum.re, zeros_sum.im);
         worst = (gap > worst) ? gap : worst;
     }
     {
@@ -420,7 +416,7 @@ static int analyse(const double *zeros, size_t m)
     for (size_t at = m - 2u; (m > 2u) && (at > 0u); at -= 1u)
     {
         // The count of gaps is small, and the index fits a uint32_t.
-        const size_t other = twister_below(&twister, (uint32_t)(at + 1u));
+        const size_t other = twister_below(&twister, (embed_u32)(at + 1u));
         const double held = gaps[at];
         gaps[at] = gaps[other];
         gaps[other] = held;
@@ -495,7 +491,7 @@ static int analyse(const double *zeros, size_t m)
             platform_line_out_ended();
         }
     }
-    const double below = (log(2.0) / length) - (3.0 * NARROW);
+    const double below = (arith_log(2.0) / length) - (3.0 * NARROW);
     const double bands[3][2] = {{0.0, below}, {below, 0.3}, {0.3, 0.9}};
     for (int band = 0; band < 3; band += 1)
     {
@@ -526,11 +522,11 @@ static int analyse(const double *zeros, size_t m)
             mmgr_line_put(output_line, ", GUE's ");
             mmgr_line_fixed(output_line, (double)(sums[1] / n), 4u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, "; rms from the primes ");
-            mmgr_line_fixed(output_line, (double)(sqrt(sums[2] / n)), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (double)(arith_root(sums[2] / n)), 4u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", from GUE ");
-            mmgr_line_fixed(output_line, (double)(sqrt(sums[3] / n)), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (double)(arith_root(sums[3] / n)), 4u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, "; the halves' difference, rms ");
-            mmgr_line_fixed(output_line, (double)(sqrt(sums[4] / n)), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (double)(arith_root(sums[4] / n)), 4u, 0u, EMBED_FALSE);
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -592,7 +588,7 @@ static int analyse(const double *zeros, size_t m)
             }
             const double gap = k_wide[at] - k_wide_gue[at];
             total += gap;
-            most = ((band_count == 0u) || (fabs(gap) > most)) ? fabs(gap) : most;
+            most = ((band_count == 0u) || (arith_abs(gap) > most)) ? arith_abs(gap) : most;
             shuffled_total += k_wide_shuffled[at] - k_wide_gue[at];
             band_count += 1u;
         }
@@ -627,27 +623,34 @@ static int analyse(const double *zeros, size_t m)
 
 int program_main(int argument_count, char **arguments)
 {
-#ifdef _WIN32
-    // The report ends each line with a line feed alone, on every platform.
-    (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
     if (argument_count < 4)
     {
-        fprintf(stderr,
-                "usage: exact_zeta_form_factor <binary> <first> <last> [extra] [N at first's F N at last's F]\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(
+                &engine_note.line,
+                "usage: exact_zeta_form_factor <binary> <first> <last> [extra] [N at first's F N at last's F]");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
-    const int64_t extra = (argument_count > 4) ? atoll(arguments[4]) : 2;
-    int64_t given[2] = {0, 0};
+    const embed_i64 extra =
+        (argument_count > 4) ? (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[4], .end = NULL)
+                             : 2;
+    embed_i64 given[2] = {0, 0};
     const int has_given = argument_count > 6;
     if (has_given)
     {
-        given[0] = atoll(arguments[5]);
-        given[1] = atoll(arguments[6]);
+        given[0] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[5], .end = NULL);
+        given[1] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[6], .end = NULL);
     }
     TensionZeros zeros;
-    tension_certified_zeros(arguments[1], atoll(arguments[2]), atoll(arguments[3]), extra, has_given ? given : NULL,
-                            &zeros);
+    tension_certified_zeros(arguments[1],
+                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[2], .end = NULL),
+                            (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL),
+                            extra, has_given ? given : NULL, &zeros);
     const int code = analyse(zeros.zeros, zeros.count);
     platform_cell_released(zeros.zeros, platform_place_g_program_owner);
     return code;

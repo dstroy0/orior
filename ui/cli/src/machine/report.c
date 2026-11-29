@@ -4,6 +4,7 @@
 // settings kept as they are. Also what identifies the reporter, struck from a report, an error's fingerprint, and the
 // run's recent errors
 #include "report.h"
+#include "embed_types.h"
 
 #include "../command_line/pool.h"
 #include "../command_line/rings.h"
@@ -384,7 +385,7 @@ void cli_report_fingerprint(const CliReportCategoryTextCfg *args)
     for (const char *at = args->text; at[0] != '\0'; at += 1)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)at[0]})))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)at[0]})))
         {
             hash = (hash ^ (unsigned char)at[0]) * 0x100000001b3ULL;
         }

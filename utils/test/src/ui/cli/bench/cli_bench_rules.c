@@ -3,12 +3,12 @@
 // cli_bench_rules.c: the C grammar's root rules, each read as a pattern of its own and tried at every character of
 // every loaded file as the colorer tries it, the characters moved past a match; a row a rule, named by the pattern's
 // start
+#include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/regexp/regexp.h"
 #include "../../../../../../ui/cli/src/editor/highlight.h"
 #include "../../../../../../ui/cli/src/text/json_tree.h"
 #include "bench.h"
-
-#include <stdio.h>
+#include "embed_types.h"
 
 #define BENCH_RULE_NAME 28u
 
@@ -129,7 +129,12 @@ static void rules_cut_down(const CliJson *json, unsigned int grammar, const Benc
         }
         else
         {
-            printf("%s\tnot cached: %.*s\n", s_cut_down[at].name, (int)err_msg.at, why);
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, s_cut_down[at].name);
+            mmgr_line_put(output_line, "\tnot cached: ");
+            mmgr_line_put_max(output_line, why, (size_t)((int)err_msg.at));
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
         }
         g_platform_guard->persistent_buf_release(cut.node, mmgr_owner_of_buf(platform_pool_series(), cut.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cut),
@@ -218,5 +223,5 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
     g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release((void *)(uintptr_t)text, (g_checks_owner));
+    g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
 }

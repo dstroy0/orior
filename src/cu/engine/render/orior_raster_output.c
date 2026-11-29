@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_raster_output.c: the PGM, the volume and the device entry points
-#include "orior_raster_internal.h"
 #include "../../../../includes/platform/platform.h"
+#include "embed_types.h"
+#include "orior_raster_internal.h"
 
-int orior_raster_write_pgm(const char *path, const uint8_t *pixels, size_t width, size_t height)
+int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, size_t width, size_t height)
 {
     if ((path == NULL) || (pixels == NULL) || (width == 0u) || (height == 0u))
     {
@@ -152,9 +153,9 @@ size_t orior_volume_cell_for(const OriorVolumeConfig *config, size_t alignment)
     }
 }
 
-int orior_volume_render_host(uint8_t *voxels, const OriorVolumeConfig *config, const uint8_t *corpus, size_t corpus_len,
-                             const uint8_t *needle, size_t needle_len, const OriorRasterProbe *probes,
-                             size_t probe_count, const void *census_in)
+int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus,
+                             size_t corpus_len, const embed_u8 *needle, size_t needle_len,
+                             const OriorRasterProbe *probes, size_t probe_count, const void *census_in)
 {
     // RESERVED, NOT READ, AND NOT DELETED. The call builds the census below from `corpus`, and
     // discards one that a caller supplied. The parameter stays, because a tunable with no reader is
@@ -174,15 +175,15 @@ int orior_volume_render_host(uint8_t *voxels, const OriorVolumeConfig *config, c
 
     const size_t cells = config->width * config->height * config->depth;
     // which cells an alignment reached; a cell nothing reaches writes ORIOR_RASTER_EMPTY
-    uint8_t *const filled = (uint8_t *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
-                                                             (unsigned int)platform_place_g_engine_owner, 0);
+    embed_u8 *const filled = (embed_u8 *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
+                                                               (unsigned int)platform_place_g_engine_owner, 0);
     if (filled == NULL)
     {
         return 0;
     }
     for (size_t cell = 0u; cell < cells; cell += 1u)
     {
-        voxels[cell] = (uint8_t)ORIOR_RASTER_EMPTY;
+        voxels[cell] = (embed_u8)ORIOR_RASTER_EMPTY;
     }
 
     // The channel, the gain and the reduce rule belong to the raster, and the call reads them
@@ -207,16 +208,16 @@ int orior_volume_render_host(uint8_t *voxels, const OriorVolumeConfig *config, c
             return 0;
         }
 
-        const uint8_t value = orior_raster_sample(&flat, corpus, needle, needle_len, probes, probe_count, at,
-                                                  census.occurrences, census.total);
+        const embed_u8 value = orior_raster_sample(&flat, corpus, needle, needle_len, probes, probe_count, at,
+                                                   census.occurrences, census.total);
         raster_reduce(voxels, filled, cell, value, config->reduce);
     }
     platform_cell_released(filled, (unsigned int)platform_place_g_engine_owner);
     return 1;
 }
 
-int orior_volume_render(uint8_t *voxels, const OriorVolumeConfig *config, const uint8_t *corpus, size_t corpus_len,
-                        const uint8_t *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count,
+int orior_volume_render(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus, size_t corpus_len,
+                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count,
                         const void *census)
 {
     // DEVICE FIRST WHERE THERE IS ONE, exactly as orior_raster_render does for a sheet. Both arms
@@ -233,7 +234,7 @@ int orior_volume_render(uint8_t *voxels, const OriorVolumeConfig *config, const 
                                     census);
 }
 
-int orior_volume_write_raw(const char *path, const uint8_t *voxels, const OriorVolumeConfig *config)
+int orior_volume_write_raw(const char *path, const embed_u8 *voxels, const OriorVolumeConfig *config)
 {
     if ((path == NULL) || (voxels == NULL) || (config == NULL) || (config->width == 0u) || (config->height == 0u) ||
         (config->depth == 0u))
@@ -324,8 +325,8 @@ int orior_raster_device_available(void)
     return 0;
 }
 
-int orior_raster_device(uint8_t *pixels, const OriorRasterConfig *config, const uint8_t *corpus, size_t corpus_len,
-                        const uint8_t *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count)
+int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, size_t corpus_len,
+                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count)
 {
     (void)pixels;
     (void)config;
@@ -343,8 +344,8 @@ int orior_volume_device_available(void)
     return 0;
 }
 
-int orior_volume_device(uint8_t *voxels, const OriorVolumeConfig *config, const uint8_t *corpus, size_t corpus_len,
-                        const uint8_t *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count,
+int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus, size_t corpus_len,
+                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count,
                         const void *census)
 {
     (void)voxels;

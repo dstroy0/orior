@@ -51,7 +51,11 @@ static void hand_form(KhwForm *form, const char *relation, unsigned long long lo
                       const HandRun *runs, unsigned int count)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
-    snprintf(form->relation, sizeof(form->relation), "%s", relation);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(form->relation, sizeof(form->relation));
+        mmgr_line_put(&buffer_line, relation);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     form->low = low;
     form->high = high;
     form->runs = count;
@@ -208,7 +212,11 @@ int program_main(int count, char **words)
                "and its placed text keeps the constant's bank and names the offset by its place");
     // The disassembler writes a parameter's constant with its base, and the place takes the immediate alone.
     SassForm based = s_test_machine.form[3];
-    snprintf(based.text, sizeof(based.text), "%s", "MOV R1, c[0x0][0x160+0x10]");
+    {
+        VerbaLinea buffer_line = mmgr_line_over(based.text, sizeof(based.text));
+        mmgr_line_put(&buffer_line, "MOV R1, c[0x0][0x160+0x10]");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     check_that(sass_text_placed(&based, placed, sizeof(placed)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = placed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "MOV {1}, c[0x0][0x160+{0}]", .ci = EMBED_FALSE)),

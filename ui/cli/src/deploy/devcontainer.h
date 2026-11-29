@@ -1,20 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // devcontainer.h: a tree's dev container, as its own devcontainer.json describes it, brought up with docker for a
-// window to open the tree in (devcontainer.c finds the description and names the container, devcontainer_plan.c reads
-// its JSON, devcontainer_read.c reads it into a plan, devcontainer_up.c writes docker's words and runs them).
+// window to open the tree in. The file devcontainer.c finds the description and names the container, and
+// devcontainer_plan.c reads its JSON. The file devcontainer_read.c reads it into a plan, and devcontainer_up.c writes
+// docker's words and runs them.
 //
-// The description is read from `.devcontainer/devcontainer.json`, `.devcontainer.json`, or the first
-// `.devcontainer/<name>/devcontainer.json`, as JSON with comments and trailing commas. Its image is `image`, or the one
-// `build.dockerfile` builds from `build.context` with `build.args` and `build.target`; the tree is mounted at
-// `workspaceFolder`, `/workspaces/<the tree's folder>` where it names none, the container runs with `containerEnv`,
-// `mounts`, `runArgs` and `containerUser`, and it is stays running by a command of orior's in place of the image's own.
+// The code reads the description from `.devcontainer/devcontainer.json`, `.devcontainer.json`, or the first
+// `.devcontainer/<name>/devcontainer.json`. It reads it as JSON with comments, and with a comma after the last item.
+// Its image is `image`, or the one that `build.dockerfile` builds from `build.context` with `build.args` and
+// `build.target`. The tree mounts at `workspaceFolder`, or at `/workspaces/<the tree's folder>` where it names none.
+// The container runs with `containerEnv`, `mounts`, `runArgs` and `containerUser`. A command of orior's keeps it
+// running, in place of the image's own.
+//
 // A description with `dockerComposeFile` brings up its `service` with docker compose, which mounts the tree as its
-// files specify. `onCreateCommand` and `postCreateCommand` run in the container once it is made, and `postStartCommand`
-// each time it starts. `${localWorkspaceFolder}`, `${localWorkspaceFolderBasename}`, `${containerWorkspaceFolder}`,
-// `${containerWorkspaceFolderBasename}` and `${localEnv:NAME}` read as they do elsewhere.
+// files specify. The commands `onCreateCommand` and `postCreateCommand` run in the container once the code makes it,
+// and `postStartCommand` each time it starts. The forms `${localWorkspaceFolder}`, `${localWorkspaceFolderBasename}`,
+// `${containerWorkspaceFolder}`, `${containerWorkspaceFolderBasename}` and `${localEnv:NAME}` read as they do
+// elsewhere.
 //
-// The container is named for the tree, and found again by that name: brought up once, it is started again as it is
+// The code names the container for the tree, and finds it again by that name. Once brought up, it starts again as it is
 #ifndef DEVCONTAINER_H
 #define DEVCONTAINER_H
 #include "../command_line/cli_internal.h"
@@ -38,7 +42,7 @@ typedef struct CliDevcontainerPlanAtCfg CliDevcontainerPlanAtCfg;
 
 #define CLI_PLAN_COMMANDS_MAX 64u
 
-// what a tree's dev container is built from: an image, a Dockerfile, or a compose project's service
+// what the code builds a tree's dev container from: an image, a Dockerfile, or a compose project's service
 enum
 {
     CLI_SOURCE_IMAGE,
@@ -62,12 +66,13 @@ typedef struct
     unsigned int count;
 } CliPlanCommand;
 
-// A tree's dev container, as its description specifies. Each text is the place in `text` it starts at: the
+// A tree's dev container, as its description specifies. Each text is the place in `text` where it starts. That is the
 // description's file, the tree, the container's and the compose project's name, and the tree's folder in the container.
-// `source` specifies what the container is built from: the `image`; the `dockerfile` built from `context` with `args`,
-// key and value in turn, and the `target` where `targeted` is 1; or the compose `files` and their `service`, with
-// `services` the ones brought up beside it. `env` contains name and value in turn; `user` is the container's user where
-// `has_user` is 1
+// The field `source` says what the container comes from. That is the `image`, or the `dockerfile` built from `context`
+// with `args`, key and value in turn, and the `target` where `targeted` is 1. Or it is the compose `files` and their
+// `service`, with `services` the ones brought up beside it.
+//
+// The field `env` contains name and value in turn, and `user` is the container's user where `has_user` is 1
 typedef struct
 {
     char text[CLI_PLAN_TEXT];
@@ -98,8 +103,8 @@ typedef struct
     unsigned int on_starts;
 } CliPlan;
 
-// JSON with comments and trailing commas, as VS Code's files write it, made plain JSON into `plain`: each comment
-// outside a string taken out, and each comma before a closing bracket
+// JSON with comments, and with a comma after the last item, as VS Code's files write it, made plain JSON into `plain`.
+// The code takes out each comment outside a string, and each comma before a closing bracket
 void cli_plain_json(const CliDevcontainerTextCfg *args);
 // the tree's description of its dev container into `file`, sized for CLI_PATH_MAX_LEN: 1, or 0 where it has none
 int cli_devcontainer_find(const CliDevcontainerCfg *args);
@@ -123,9 +128,9 @@ void cli_plan_run_words(const CliDevcontainerPlanWordsImageCfg *args);
 int cli_plan_compose_words(const CliDevcontainerPlanWordsCfg *args);
 // the words of `docker exec` that run one of the description's commands in `container`
 void cli_plan_exec_words(const CliDevcontainerPlanCfg *args);
-// the tree's dev container brought up: started where it is made and stopped, made where it is not, its commands run as
-// the description specifies, each docker line printed to `sink`; the address a window opens the tree at into `address`,
-// which is sized for CLI_PATH_MAX_LEN: 1, or 0 with why given
+// the tree's dev container brought up: 1, or 0 with why given. The code starts it where it exists but does not run, and
+// makes it where it does not exist. It runs its commands as the description specifies, and prints each docker line to
+// `sink`. The address where a window opens the tree goes into `address`, sized for CLI_PATH_MAX_LEN
 int cli_devcontainer_up(const CliDevcontainerErrMsgCfg *args);
 
 struct CliDevcontainerErrMsgCfg

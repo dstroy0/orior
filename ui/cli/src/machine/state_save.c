@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// state_save.c: the window's changes stored in orior's own folder: each setting and each piece of state under its key
-// in its file, each theme in a file of its own, and each change not saved in a file named by its key's hash; each file
-// written beside itself and moved over, which leaves it whole where the write fails
+// state_save.c: the window's changes stored in orior's own folder. That is each setting and each piece of state under
+// its key in its file, and each theme in a file of its own. Also each change not saved, in a file named by its key's
+// hash. The code writes each file beside itself and moves it over, which leaves it whole where the write fails
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "state_internal.h"
 
-// the files stored, one save at a time; each tree and text a save reads and writes is a cell of its own, sized to
+// the files stored, one save at a time. Each tree and text that a save reads and writes is a cell of its own, sized to
 // it
 
 typedef struct
@@ -107,8 +107,8 @@ EMBED_INLINE int cli_map_write(const StateSaveCtx *args)
     return whole;
 }
 
-// an entry's text as it is written into `json`: its JSON where it is JSON other than a string that writes back the
-// same, else the text itself as a string
+// an entry's text as the code writes it into `json`. That is its JSON where it is JSON other than a string that writes
+// back the same, else the text itself as a string
 EMBED_INLINE unsigned int cli_write(const StateSaveCtx *args)
 {
     CliJson *json = args->json;
@@ -118,8 +118,8 @@ EMBED_INLINE unsigned int cli_write(const StateSaveCtx *args)
     const unsigned long long used = json->used;
     char why[CLI_NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    // the tokens the entry is read through, as many as it contains; and the entry written back, which matches it only
-    // where it is as long as it, which a cell one longer fits at every match
+    // the tokens that the code reads the entry through, as many as it contains. Also the entry written back, which
+    // matches it only where it is as long as it. A cell one longer fits it at every match
     const unsigned int tokens_max =
         EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = text, .size = length) + 1u;
     CfgJsonToken *const tokens =
@@ -153,8 +153,9 @@ EMBED_INLINE unsigned int cli_write(const StateSaveCtx *args)
                       .text = text, .length = length);
 }
 
-// a theme's file name: its name with each character a file name cannot contain, or should not, made `_`, `.` and spaces
-// trimmed from its ends, `theme` where nothing is left, then `.json`, into `out`, sized for CLI_NAME_MAX_LEN
+// a theme's file name, into `out`, sized for CLI_NAME_MAX_LEN. That is its name with `_` for each character that a file
+// name cannot or should not contain, and `.` and spaces trimmed from its ends. It is `theme` where nothing remains,
+// then `.json`
 EMBED_INLINE void cli_theme_file(const StateSaveCtx *args)
 {
     char *out = args->out;
@@ -222,7 +223,7 @@ EMBED_INLINE int cli_themes_save(const StateSaveCtx *args)
         (count != 0u)
             ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * CLI_NAME_MAX_LEN, g_cli_state_owner)
             : NULL;
-    // the one cell each theme is written in, of the max a stored file reads back
+    // the one cell that the code writes each theme in, of the max that a stored file reads back
     const unsigned long long capacity = CLI_STATE_BYTES + 1ULL;
     char *const written = (count != 0u) ? g_platform_guard->temporary_buf_alloc(capacity, g_cli_state_owner) : NULL;
     unsigned int names = 0u;
@@ -319,8 +320,9 @@ EMBED_INLINE int cli_themes_save(const StateSaveCtx *args)
 }
 
 // the change of `key` to `length` bytes of `text`, or its removal where `text` is NULL, made in the map `*map` of
-// `json`, the file `name` in `folder` read into it first where it is not yet, `nodes_more` nodes and `text_more` bytes
-// to spare: 1, or 0 with why given where the file's entries cannot be read whole
+// `json`. The code reads the file `name` in `folder` into it first where it is not there yet, with `nodes_more` nodes
+// and `text_more` bytes to spare. The call gives 1, or 0 with why given where the code cannot read the file's entries
+// whole
 EMBED_INLINE int cli_map_changed(const StateSaveCtx *args)
 {
     CliJson *const json = args->json;
@@ -331,9 +333,9 @@ EMBED_INLINE int cli_map_changed(const StateSaveCtx *args)
     {
         *map = EMBED_CALL(cli_state_json_internal.map_read, CliStateJsonCtx, .json = json, .path = path,
                           .nodes_more = args->nodes_more, .text_more = args->text_more);
-        // a file there holding more than an empty object that reads as holding nothing was not read whole: it is too
-        // large for its cell, no cell was left for it, or its text is not a JSON object; a save over it would drop
-        // every entry it holds, and is refused
+        // the code did not read whole a file there that holds more than an empty object, but reads as one that holds
+        // nothing. Either it is too large for its cell, no cell remained for it, or its text is not a JSON object. A
+        // save over it would drop every entry it holds, and the code refuses it
         unsigned long long stored = 0ULL;
         if ((*map != CLI_JSON_NONE) && (json->node[*map].count == 0u) &&
             EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &stored) &&
@@ -365,8 +367,8 @@ EMBED_INLINE int cli_map_changed(const StateSaveCtx *args)
     return 1;
 }
 
-// the change of `key` not saved stored in `folder`'s backups, in the file its key's hash names: `length` bytes of
-// `text` written there with the key, or the file removed where `text` is NULL: 1, or 0 with why given
+// the change of `key`, not saved, stored in the backups of `folder`, in the file that its key's hash names. The code
+// writes `length` bytes of `text` there with the key, or removes the file where `text` is NULL: 1, or 0 with why given
 EMBED_INLINE int cli_backup_saved(const StateSaveCtx *args)
 {
     char file[24];
@@ -427,8 +429,8 @@ int cli_state_save(const CliStateFolderCfg *args)
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         return 0;
     }
-    // what the changes put in the settings or the state: each a key and an entry's text, read as JSON or as a string:
-    // a node for each 2 bytes of it at max, and its bytes
+    // what the changes put in the settings or the state: each a key and an entry's text, read as JSON or as a string.
+    // That is a node for each 2 bytes of it at max, and its bytes
     const unsigned int nodes_more = supplied.nodes + (unsigned int)(args->length / 2ULL) + 2u;
     const unsigned long long text_more = args->length + 2ULL;
     CliJson settings;

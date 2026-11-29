@@ -18,8 +18,6 @@
 #include "memoria_operor/memoria_operor.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
-#include <time.h>
 
 /** @brief Iterations of PBKDF2 in BIP-39. */
 #define BIP39_ITERATIONS 2048u
@@ -30,8 +28,10 @@
 /** @brief Derivations to time. */
 #define TRIALS 2000u
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     // The all-zero-entropy mnemonic of the BIP-39 vectors, with no passphrase.
     static const char base[] = "abandon abandon abandon abandon abandon abandon abandon abandon "
                                "abandon abandon abandon about";
@@ -41,7 +41,7 @@ int main(void)
     unsigned char seed[BIP39_SEED_BYTES];
     unsigned char fold = 0u;
 
-    const clock_t began = clock();
+    const unsigned long long began = platform_clock_ns();
     for (unsigned trial = 0u; trial < TRIALS; trial += 1u)
     {
         // A different first letter each trial. Thus nothing can move out of the loop, and the work is identical to a
@@ -53,32 +53,103 @@ int main(void)
                 salt, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = salt, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                 BIP39_ITERATIONS, seed, sizeof(seed)))
         {
-            printf("  the derivation refused its arguments\n");
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "  the derivation refused its arguments");
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
             return 1;
         }
         fold ^= seed[trial % sizeof(seed)];
     }
-    const clock_t ended = clock();
+    const unsigned long long ended = platform_clock_ns();
 
-    const double seconds = (double)(ended - began) / (double)CLOCKS_PER_SEC;
+    const double seconds = (double)(ended - began) / 1.0e9;
     const double rate = (seconds > 0.0) ? ((double)TRIALS / seconds) : 0.0;
-    printf("\n  RATE of the library derivation, one thread. A search repeats this step.\n\n");
-    printf("  %u derivations in %.3f s -> %.0f seeds/sec (about %.0f SHA-512 compressions/sec)\n", TRIALS, seconds,
-           rate, rate * 4096.0);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  RATE of the library derivation, one thread. A search repeats this step.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_decimal(output_line, TRIALS, 1u);
+        mmgr_line_put(output_line, " derivations in ");
+        mmgr_line_fixed(output_line, (double)(seconds), 3u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " s -> ");
+        mmgr_line_fixed(output_line, (double)(rate), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " seeds/sec (about ");
+        mmgr_line_fixed(output_line, (double)(rate * 4096.0), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " SHA-512 compressions/sec)");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     // The fold depends on every seed. Its print keeps the compiler from a removal of the loop.
-    printf("  fold %02x\n", fold);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  fold ");
+        mmgr_line_hex(output_line, fold, 2u);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     if (rate <= 0.0)
     {
         return 1;
     }
     // THE WALL, IN THE SAME UNITS. The candidate counts are the checksum-valid candidates per count of unknown words.
-    printf("\n  At this one-thread rate, a search covers, by checksum-valid candidate:\n");
-    printf("      1 unknown word    ~128        instant\n");
-    printf("      2 unknown words   ~2.6e5      %.0f s\n", 2.6e5 / rate);
-    printf("      3 unknown words   ~5e8        %.0f s\n", 5.0e8 / rate);
-    printf("      4 unknown words   ~1.1e12     %.1f days\n", (1.1e12 / rate) / 86400.0);
-    printf("     12 unknown words    2^128      %.1e years (the wall)\n", (3.4e38 / rate) / (86400.0 * 365.0));
-    printf("\n  A faster arm moves the first rows. It does not move the last one.\n\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  At this one-thread rate, a search covers, by checksum-valid candidate:");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "      1 unknown word    ~128        instant");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "      2 unknown words   ~2.6e5      ");
+        mmgr_line_fixed(output_line, (double)(2.6e5 / rate), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " s");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "      3 unknown words   ~5e8        ");
+        mmgr_line_fixed(output_line, (double)(5.0e8 / rate), 0u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " s");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "      4 unknown words   ~1.1e12     ");
+        mmgr_line_fixed(output_line, (double)((1.1e12 / rate) / 86400.0), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " days");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "     12 unknown words    2^128      ");
+        mmgr_line_exponent(output_line, (double)((3.4e38 / rate) / (86400.0 * 365.0)), 1u, 0u, EMBED_FALSE);
+        mmgr_line_put(output_line, " years (the wall)");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  A faster arm moves the first rows. It does not move the last one.\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     return 0;
 }

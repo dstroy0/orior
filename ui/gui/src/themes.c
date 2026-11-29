@@ -5,6 +5,7 @@
 // theme as text. The themes are records in one movable cell that their holder owns, each read into a record of the call
 // that reads it
 #include "themes.h"
+#include "embed_types.h"
 
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/command_line/cli_internal.h"
@@ -389,7 +390,7 @@ void gui_theme_free_name(const GuiThemesNameCfg *args)
     unsigned long long stem = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = GUI_THEME_NAME});
     unsigned long long digits = stem;
     // Explicit cast reads the byte as its code point
-    while ((digits > 0ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)wanted[digits - 1ULL]}))
+    while ((digits > 0ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)wanted[digits - 1ULL]}))
     {
         digits -= 1ULL;
     }
@@ -651,7 +652,7 @@ void gui_theme_icon_remove(const GuiThemesAtIconCfg *args)
 EMBED_INLINE char theme_lower(const ThemesCtx *args)
 {
     // Explicit cast reads the byte as its code point
-    return (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->character}))
+    return (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character}))
                ? (char)(args->character + ('a' - 'A'))
                : args->character;
 }

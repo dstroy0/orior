@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "run_cfg.h"
 #include "../../../../includes/platform/platform.h"
+#include "../../../../src/cu/engine/engine_note.h"
+#include "run_cfg.h"
 
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../../../../src/cu/engine/engine.h"
@@ -10,8 +11,6 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 static const char CFG_SCHEME[] = "cell_tracking.cfg";
 
@@ -143,10 +142,22 @@ static const char *output_file(const char *output_name, unsigned int output, cha
     {
         return output_name;
     }
-    const int written = snprintf(index_path, capacity, "%s/index.html", output_name);
+    VerbaLinea formed_line_1 = mmgr_line_over(index_path, capacity);
+    mmgr_line_put(&formed_line_1, output_name);
+    mmgr_line_put(&formed_line_1, "/index.html");
+    (void)mmgr_line_finish(&formed_line_1);
+    const int written = (int)formed_line_1.at;
     if ((written <= 0) || ((size_t)written >= capacity))
     {
-        fprintf(stderr, "  %s/index.html is longer than a path may be\n", output_name);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  ");
+            mmgr_line_put(&engine_note.line, output_name);
+            mmgr_line_put(&engine_note.line, "/index.html is longer than a path may be");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return NULL;
     }
     return index_path;
@@ -166,7 +177,14 @@ bool probe_output(const RunInputs *inputs, unsigned int output)
     }
     if (!engine_directories_make(output_name, (output >= 2u) && (output <= 4u)))
     {
-        fprintf(stderr, "  could not make the directories of %s\n", output_name);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not make the directories of ");
+            mmgr_line_put(&engine_note.line, output_name);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return false;
     }
     if ((output == 2u) || (output == 3u))
@@ -179,22 +197,31 @@ bool probe_output(const RunInputs *inputs, unsigned int output)
     {
         return false;
     }
-    FILE *const measurement = fopen(file, "rb");
+    PlatformFile *const measurement = platform_file_open(file, "rb");
     const bool existed = (measurement != NULL);
     if (measurement)
     {
-        fclose(measurement);
+        platform_file_close(measurement);
     }
-    FILE *const probe = fopen(file, "ab");
-    const bool empty = probe && (fseek(probe, 0L, SEEK_END) == 0) && (ftell(probe) == 0L);
-    const bool closed = probe && (fclose(probe) == 0);
+    PlatformFile *const probe = platform_file_open(file, "ab");
+    const bool empty =
+        probe && (platform_file_seek(probe, 0L, PLATFORM_FILE_FROM_END) == 0) && (platform_file_tell(probe) == 0L);
+    const bool closed = probe && (platform_file_close(probe) == 0);
     if (!existed && empty)
     {
-        remove(file);
+        platform_file_removed(file);
     }
     if (!closed)
     {
-        fprintf(stderr, "  the probe could not open %s to write\n", file);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  the probe could not open ");
+            mmgr_line_put(&engine_note.line, file);
+            mmgr_line_put(&engine_note.line, " to write");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return false;
     }
     return true;
@@ -207,11 +234,18 @@ bool probe_output(const RunInputs *inputs, unsigned int output)
 bool open_output(TreeRules *rules, const RunInputs *inputs, unsigned int output)
 {
     const char *const output_name = inputs->outputs[output];
-    FILE **const files[RUN_OUTPUTS] = {&rules->edges,     &rules->coherence, NULL,          NULL,
-                                       &rules->vis_index, &rules->pool,      &rules->nodes, &rules->submission};
+    PlatformFile **const files[RUN_OUTPUTS] = {&rules->edges,     &rules->coherence, NULL,          NULL,
+                                               &rules->vis_index, &rules->pool,      &rules->nodes, &rules->submission};
     if (output_name && !engine_directories_make(output_name, (output >= 2u) && (output <= 4u)))
     {
-        fprintf(stderr, "  could not make the directories of %s\n", output_name);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not make the directories of ");
+            mmgr_line_put(&engine_note.line, output_name);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return false;
     }
     if (!output_name || !files[output])
@@ -225,55 +259,71 @@ bool open_output(TreeRules *rules, const RunInputs *inputs, unsigned int output)
         return false;
     }
     // the nodes and the submission open binary. Their lines end in LF and their bytes are the same on every platform
-    FILE *const file = fopen(name, (output >= 6u) ? "wb" : "w");
+    PlatformFile *const file = platform_file_open(name, (output >= 6u) ? "wb" : "w");
     *files[output] = file;
     if (!file)
     {
-        fprintf(stderr, "  could not open %s\n", name);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not open ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return false;
     }
     if (output == 0u)
     {
-        fprintf(file, "sample\ttime\tstatus\ttrue_z\ttrue_y\ttrue_x\tview_z\tview_y\tview_x\tcarried_z\tcarried_y"
-                      "\tcarried_x\tbody_voxels\tfollows\tretained\tnull_draws\tnull_at_least\tnull_best\tnull_retained"
-                      "\tarm_object\ttruth_onward\tlinked_onward"
-                      "\ttruth_leaf\tchosen_leaf\tbest_leaf\ttruth_shared\tchosen_shared\tbest_shared\ttruth_mutual"
-                      "\tone_object\tobject_links\tobject_links_truth\tunified_links\tunified_contains_truth\tmembers"
-                      "\ttruth_weight\tlinked_weight\ttruth_web\tlinked_web\n");
+        mmgr_line_put(
+            platform_file_line(file),
+            "sample\ttime\tstatus\ttrue_z\ttrue_y\ttrue_x\tview_z\tview_y\tview_x\tcarried_z\tcarried_y\tcarried_"
+            "x\tbody_voxels\tfollows\tretained\tnull_draws\tnull_at_least\tnull_best\tnull_retained\tarm_object\ttruth_"
+            "onward\tlinked_onward\ttruth_leaf\tchosen_leaf\tbest_leaf\ttruth_shared\tchosen_shared\tbest_"
+            "shared\ttruth_mutual\tone_object\tobject_links\tobject_links_truth\tunified_links\tunified_contains_"
+            "truth\tmembers\ttruth_weight\tlinked_weight\ttruth_web\tlinked_web\n");
     }
     if (output == 5u)
     {
-        fprintf(file, "sample\ttime\tstatus\tobject\tcandidate\tis_truth\tis_linked\tmeeting\tstep\tmagnitude"
-                      "\tcandidate_voxels\tcandidate_leaves\tobject_voxels\tobject_leaves\n");
+        mmgr_line_put(
+            platform_file_line(file),
+            "sample\ttime\tstatus\tobject\tcandidate\tis_truth\tis_linked\tmeeting\tstep\tmagnitude\tcandidate_"
+            "voxels\tcandidate_leaves\tobject_voxels\tobject_leaves\n");
     }
     if (output == 6u)
     {
-        fprintf(file, "sample\ttime\tleaf\tz\ty\tx\tvoxels\tobject\tobject_members\tforward\tdeparture\tretained"
-                      "\tobject_link\tobject_links\tnull_draws\tnull_at_least\tnull_best"
-                      "\ttower_target\ttower_rounds\tbackward\tbody\tstate\tparent\ttouches\tsplit_from\n");
+        mmgr_line_put(
+            platform_file_line(file),
+            "sample\ttime\tleaf\tz\ty\tx\tvoxels\tobject\tobject_members\tforward\tdeparture\tretained\tobject_"
+            "link\tobject_links\tnull_draws\tnull_at_least\tnull_best\ttower_target\ttower_"
+            "rounds\tbackward\tbody\tstate\tparent\ttouches\tsplit_from\n");
     }
     if (output == 7u)
     {
-        fputs(OUTPUT_SUBMISSION_HEADER, file);
+        platform_file_text_put(OUTPUT_SUBMISSION_HEADER, file);
     }
     if (output == 1u)
     {
-        fprintf(file, "sample\ttime\tstatus\tsize_A\tleaves_A\tsize_B\town_z\town_y\town_x\tview_z\tview_y"
-                      "\tview_x\ttrue_z\ttrue_y\ttrue_x\tagree_own\tagree_view\tagree_true\tland_B"
-                      "\tland_max\tland_sumsq\tland_objects\n");
+        mmgr_line_put(
+            platform_file_line(file),
+            "sample\ttime\tstatus\tsize_A\tleaves_A\tsize_B\town_z\town_y\town_x\tview_z\tview_y\tview_x\ttrue_z\ttrue_"
+            "y\ttrue_x\tagree_own\tagree_view\tagree_true\tland_B\tland_max\tland_sumsq\tland_objects\n");
     }
     if (output == 4u)
     {
-        fprintf(file,
-                "<!doctype html><meta charset=utf-8><title>What the engine sees</title><style>body{background:#111;"
-                "color:#ddd;font:14px sans-serif;margin:16px}figure{margin:0 0 28px}img{image-rendering:pixelated;"
-                "max-width:100%%}figcaption{max-width:1100px;margin-top:6px}b{color:#fff}</style><h1>Failing edges, "
-                "as the engine stores them</h1><p>Left: frame t at the source node's z. Right: frame t+1 at the "
-                "target node's z. Both crops are centerd on the source node. Positive voxels are tinted by object; "
-                "object boundaries in the object's color. Green outline: the source cell (left) and the true "
-                "target (right). Red outline: an object the tree linked the cell to. Yellow: linked and true. Green "
-                "plus: answer key nodes. White plus: the cell's peak. Magenta plus: where the tree carried that peak. "
-                "White cells: other answer key nodes on the slice.</p>\n");
+        mmgr_line_put(platform_file_line(file),
+                      "<!doctype html><meta charset=utf-8><title>What the engine "
+                      "sees</title><style>body{background:#111;color:#ddd;font:14px "
+                      "sans-serif;margin:16px}figure{margin:0 0 28px}img{image-rendering:pixelated;max-width:100");
+        mmgr_line_ch(platform_file_line(file), '%');
+        mmgr_line_put(
+            platform_file_line(file),
+            "}figcaption{max-width:1100px;margin-top:6px}b{color:#fff}</style><h1>Failing edges, as the engine stores "
+            "them</h1><p>Left: frame t at the source node's z. Right: frame t+1 at the target node's z. Both crops are "
+            "centerd on the source node. Positive voxels are tinted by object; object boundaries in the object's "
+            "color. Green outline: the source cell (left) and the true target (right). Red outline: an object the tree "
+            "linked the cell to. Yellow: linked and true. Green plus: answer key nodes. White plus: the cell's peak. "
+            "Magenta plus: where the tree carried that peak. White cells: other answer key nodes on the slice.</p>\n");
     }
     return true;
 }
@@ -288,34 +338,65 @@ static bool cfg_error(const char *path, const char *text, size_t at, const char 
         line += (size_t)newline;
         column = newline ? 1u : (column + 1u);
     }
-    fprintf(stderr, "  %s:%zu:%zu: %s\n", path, line, column, reason);
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, path);
+        mmgr_line_put(&engine_note.line, ":");
+        mmgr_line_decimal(&engine_note.line, line, 1u);
+        mmgr_line_put(&engine_note.line, ":");
+        mmgr_line_decimal(&engine_note.line, column, 1u);
+        mmgr_line_put(&engine_note.line, ": ");
+        mmgr_line_put(&engine_note.line, reason);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     return false;
 }
 
 bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
 {
-    FILE *const file = fopen(path, "rb");
+    PlatformFile *const file = platform_file_open(path, "rb");
     if (!file)
     {
-        fprintf(stderr, "  could not open %s\n", path);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not open ");
+            mmgr_line_put(&engine_note.line, path);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return false;
     }
-    fseek(file, 0L, SEEK_END);
-    const long size = ftell(file);
-    fseek(file, 0L, SEEK_SET);
+    platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END);
+    const long size = platform_file_tell(file);
+    platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START);
     const size_t length = (size_t)((size > 0L) ? size : 0L);
     char *const text = (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, 0);
     const unsigned int capacity = (unsigned int)(length / 2u) + 4u;
     CfgJsonToken *const tokens =
         (CfgJsonToken *)platform_cell_taken((size_t)capacity * sizeof(CfgJsonToken), platform_place_g_program_owner, 0);
-    bool ok = text && tokens && (fread(text, 1u, length, file) == length);
-    fclose(file);
+    bool ok = text && tokens && (platform_file_read_items(text, 1u, length, file) == length);
+    platform_file_close(file);
     CfgJsonParse parse;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &parse, .bytes = sizeof(parse), .val = 0);
     ok = ok && cfg_json_parse(text, length, tokens, capacity, &parse);
     if (text && tokens && parse.reason)
     {
-        fprintf(stderr, "  %s:%zu:%zu: %s\n", path, parse.line, parse.column, parse.reason);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, path);
+        mmgr_line_put(&engine_note.line, ":");
+        mmgr_line_decimal(&engine_note.line, parse.line, 1u);
+        mmgr_line_put(&engine_note.line, ":");
+        mmgr_line_decimal(&engine_note.line, parse.column, 1u);
+        mmgr_line_put(&engine_note.line, ": ");
+        mmgr_line_put(&engine_note.line, parse.reason);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     ok = ok && ((tokens[0].type == CFG_JSON_OBJECT) || cfg_error(path, text, 0u, "a .cfg is one object"));
     unsigned int key = 1u;
@@ -575,13 +656,27 @@ bool write_cfg(const TreeRules *rules, const RunInputs *inputs, CfgText *out)
     for (unsigned int at = 0u; at < CFG_SWITCH_COUNT; at += 1u)
     {
         char line[128];
-        snprintf(line, sizeof(line), "    \"%s\": %s,\n", CFG_SWITCHES[at].name,
-                 (rules->*CFG_SWITCHES[at].rule) ? "true" : "false");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            mmgr_line_put(&buffer_line, "    \"");
+            mmgr_line_put(&buffer_line, CFG_SWITCHES[at].name);
+            mmgr_line_put(&buffer_line, "\": ");
+            mmgr_line_put(&buffer_line, (rules->*CFG_SWITCHES[at].rule) ? "true" : "false");
+            mmgr_line_put(&buffer_line, ",\n");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         cfg_append_text(out, line);
     }
     char line[128];
-    snprintf(line, sizeof(line), "    \"climb\": \"%s\",\n    \"null_draws\": %u\n  },\n",
-             CLIMB_NAMES[(unsigned int)rules->climb & 3u], rules->null_draws);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "    \"climb\": \"");
+        mmgr_line_put(&buffer_line, CLIMB_NAMES[(unsigned int)rules->climb & 3u]);
+        mmgr_line_put(&buffer_line, "\",\n    \"null_draws\": ");
+        mmgr_line_decimal(&buffer_line, rules->null_draws, 1u);
+        mmgr_line_put(&buffer_line, "\n  },\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     cfg_append_text(out, line);
     cfg_append_text(out, "  \"input\": {\n    \"source\": ");
     cfg_append_quoted(out, inputs->source);
@@ -589,7 +684,12 @@ bool write_cfg(const TreeRules *rules, const RunInputs *inputs, CfgText *out)
     cfg_append_quoted(out, inputs->set);
     cfg_append_text(out, ",\n    \"axes\": ");
     cfg_append_quoted(out, inputs->axes);
-    snprintf(line, sizeof(line), ",\n    \"channel\": %u", inputs->channel);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, ",\n    \"channel\": ");
+        mmgr_line_decimal(&buffer_line, inputs->channel, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
     cfg_append_text(out, line);
     cfg_append_text(out, ",\n    \"samples\": [");
     for (unsigned int at = 0u; at < inputs->count; at += 1u)
@@ -597,16 +697,38 @@ bool write_cfg(const TreeRules *rules, const RunInputs *inputs, CfgText *out)
         cfg_append_text(out, at ? ", " : "");
         cfg_append_quoted(out, inputs->samples[at]);
     }
-    snprintf(line, sizeof(line), "],\n    \"first\": %u,\n    \"species\": ", inputs->first);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "],\n    \"first\": ");
+        mmgr_line_decimal(&buffer_line, inputs->first, 1u);
+        mmgr_line_put(&buffer_line, ",\n    \"species\": ");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     cfg_append_text(out, line);
     cfg_append_quoted(out, inputs->species);
-    snprintf(line, sizeof(line),
-             ",\n    \"voxel_pm\": [%llu, %llu, %llu],\n    \"membrane_pm\": %llu\n  },\n  \"output\": {\n",
-             inputs->voxel_pm[0], inputs->voxel_pm[1], inputs->voxel_pm[2], inputs->membrane_pm);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, ",\n    \"voxel_pm\": [");
+        mmgr_line_decimal(&buffer_line, inputs->voxel_pm[0], 1u);
+        mmgr_line_put(&buffer_line, ", ");
+        mmgr_line_decimal(&buffer_line, inputs->voxel_pm[1], 1u);
+        mmgr_line_put(&buffer_line, ", ");
+        mmgr_line_decimal(&buffer_line, inputs->voxel_pm[2], 1u);
+        mmgr_line_put(&buffer_line, "],\n    \"membrane_pm\": ");
+        mmgr_line_decimal(&buffer_line, inputs->membrane_pm, 1u);
+        mmgr_line_put(&buffer_line, "\n  },\n  \"output\": {\n");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     cfg_append_text(out, line);
     for (unsigned int at = 0u; at < RUN_OUTPUTS; at += 1u)
     {
-        snprintf(line, sizeof(line), "    \"%s\": ", OUTPUT_NAMES[at]);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            mmgr_line_put(&buffer_line, "    \"");
+            mmgr_line_put(&buffer_line, OUTPUT_NAMES[at]);
+            mmgr_line_put(&buffer_line, "\": ");
+            (void)mmgr_line_finish(&buffer_line);
+        }
         cfg_append_text(out, line);
         cfg_append_quoted(out, inputs->outputs[at]);
         cfg_append_text(out, ((at + 1u) < RUN_OUTPUTS) ? ",\n" : "\n  },\n");

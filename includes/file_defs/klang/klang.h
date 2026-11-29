@@ -11,8 +11,8 @@
 
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stddef.h>
 
 // the max characters of a language's name
 #define KLANG_NAME 32u

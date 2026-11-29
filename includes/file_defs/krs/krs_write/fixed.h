@@ -7,7 +7,7 @@
 
 #include "../../qry/writer/qry_member.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // Write the fixed lines of a SASS ruleset's head at `*at` into `out`, which has room for `cap` bytes. Move `*at` past
 // them, or to `cap` if they did not fit (verba_scribo.h). The lines are the four the kernel's probe place answers for,

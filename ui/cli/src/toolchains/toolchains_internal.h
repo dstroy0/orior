@@ -1,8 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains_internal.h: what toolchains_added.c and toolchains_chosen.c share: the files of orior's own folder they
-// cache, read and written under one lock; and what the toolchains' check reaches inside toolchains.c and
-// toolchains_path.c
+// toolchains_internal.h: what toolchains_added.c and toolchains_chosen.c share. That is the files of orior's own folder
+// that they cache, read and write. Also what the toolchains' check reaches inside toolchains.c and toolchains_path.c
 #ifndef TOOLCHAINS_INTERNAL_H
 #define TOOLCHAINS_INTERNAL_H
 #include "../command_line/pool.h"
@@ -19,45 +18,49 @@ typedef struct CliToolchainsCtx CliToolchainsCtx;
 typedef struct CliToolchainsPatternCtx CliToolchainsPatternCtx;
 typedef struct CliToolchainsACtx CliToolchainsACtx;
 
-// whether `name` matches `pattern`, whose * matches any run of characters, case aside on Windows; and names ordered as
-// their numbers read, so that Python314 comes after Python39: below 0 where `a` comes first (toolchains.c)
+// whether `name` matches `pattern`, whose * matches any run of characters, case aside on Windows (toolchains.c)
 int cli_toolchains_matches(const CliToolchainsPatternCtx *args);
+// the order of names as their numbers read, thus Python314 comes after Python39: below 0 where `a` comes first
+// (toolchains.c)
 int cli_toolchains_natural(const CliToolchainsACtx *args);
-// the PATH `shell` sets as a login shell into `path`, which is sized for `size`: 1, or 0 where it sets none within the
+// the PATH that `shell` sets as a login shell, into `path`, sized for `size`: 1, or 0 where it sets none within the
 // patience (toolchains_path.c)
 int cli_toolchains_path_of_shell(const CliToolchainsShellCtx *args);
-// whether the login shell's PATH is read, or none is asked for: 1 where the folders a search reads are still from
-// here on (toolchains_path.c)
+// whether the code read the login shell's PATH, or no call asks for it. The call gives 1 where the folders that a
+// search reads stay the same from here on (toolchains_path.c)
 int cli_toolchains_shell_path_read(void);
 
-// the lock the files are read and written under
-
-// tool `id` as its search found it against the PATH's `count` folders, as cached in toolchains_found.json, into
-// `found`: 1, or 0 where it is not cached, what the search reads has changed since, or its program is gone; a search's
-// `found` cached, where it was found by what the search reads, written at once unless a check locks the cache; and a
-// check of every tool locking the cache, which is written once as the last lets it go (toolchains_chosen.c)
+// tool `id` from the cache toolchains_found.json, as its search found it against the PATH's `count` folders, into
+// `found`: 1, or 0 where the cache does not hold it. It is also 0 where what the search reads changed since, or where
+// its program no longer exists (toolchains_chosen.c)
 int cli_toolchains_found_cache(const CliToolchainsIdCtx *args);
+// a search's `found` put into the cache, where the search found it by what it reads. The code writes the cache at once,
+// unless a check holds back the cache's write (toolchains_chosen.c)
 void cli_toolchains_found_append(const CliToolchainsIdPathCtx *args);
+// the start of a check of every tool, which holds back the cache's write (toolchains_chosen.c)
 void cli_toolchains_found_ref(void);
+// the end of such a check. The code writes the cache once, as the last check ends (toolchains_chosen.c)
 void cli_toolchains_found_let(void);
 
-// the file `name` in orior's own folder into `path`: 1, or 0, `path` empty, where impero has no folder of its own;
-// the file at `path` read into the tree in a cell sized to it, with `nodes_more` nodes and `text_more` bytes over for
-// what the caller puts in it, which persistent_buf_release releases, an empty object where it is not there or does not
-// read: its node; the node written to `path` as serde_json's pretty writer positions it out, its keys in order where
-// `sorted`, its folder made: 1, or 0 with why given; and a text trimmed of ASCII's spaces at each end into `out`, sized
-// for `capacity`
+// the file `name` in orior's own folder, into `path`: 1, or 0 with `path` empty where impero has no folder of its own
 int cli_toolchains_file(const CliToolchainsCtx *args);
+// the file at `path`, read into the tree in a cell sized to it: its node. The cell has `nodes_more` nodes and
+// `text_more` bytes over for what the caller puts in it, and persistent_buf_release releases it. The tree is an empty
+// object where the file is not there or does not read
 unsigned int cli_toolchains_file_read(const CliToolchainsJsonCtx *args);
+// the node written to `path` as serde_json's pretty writer lays it out, with its keys in order where `sorted`, and its
+// folder made: 1, or 0 with why given
 int cli_toolchains_file_save(const CliToolchainsPathCtx *args);
+// a text trimmed of ASCII's spaces at each end, into `out`, sized for `capacity`
 void cli_toolchains_trim(const CliToolchainsTextCtx *args);
 
-// the PATH's folders for one call, a cell taken under their lock, and the lock (toolchains_find.c)
+// the PATH's folders for one call, in a cell of their own (toolchains_find.c)
 extern char (*g_cli_toolchains_path)[CLI_PATH_MAX_LEN];
 
-// the PATH's folders taken for the call that acquires the lock, into g_cli_toolchains_path: their count; and the call's
-// manifest, where `json` is not NULL, and its folders given back, and the lock with them (toolchains_find.c)
+// the PATH's folders taken for one call, into g_cli_toolchains_path, the cell from before given back: their count
+// (toolchains_find.c)
 unsigned int cli_toolchains_find_path(void);
+// the call's manifest, where `json` is not NULL, given back, and the call's folders with it (toolchains_find.c)
 void cli_toolchains_find_release(const CliToolchainsJsonCtx *args);
 
 struct CliToolchainsPathCtx

@@ -1,16 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../includes/arith/arith.h"
+#include "../../includes/platform/platform.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include <complex.h>
-#include <math.h>
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
-
-typedef bool embed_bool;
-#define EMBED_TRUE true
-#define EMBED_FALSE false
 
 #define PATTERN_POINTS 8u
 
@@ -37,7 +31,7 @@ typedef struct
     SameSymbol same;
     const size_t *bases;
     size_t base_count;
-    const ptrdiff_t *displacements;
+    const embed_iword *displacements;
     unsigned point_count;
 } LatticeCase;
 
@@ -52,40 +46,37 @@ static const char *rule_name(LatticeRule rule)
 {
     switch (rule)
     {
-    case ANCHOR_SPREAD:
-    {
+    case ANCHOR_SPREAD: {
         return "spread";
     }
-    case ANCHOR_SHUFFLED:
-    {
+    case ANCHOR_SHUFFLED: {
         return "shuffled";
     }
     case ANCHOR_LEADING:
-    default:
-    {
+    default: {
         return "leading";
     }
     }
 }
 
-static uint64_t next_random(uint64_t *state)
+static embed_u64 next_random(embed_u64 *state)
 {
     *state += 0x9E3779B97F4A7C15ULL;
-    uint64_t held = *state;
+    embed_u64 held = *state;
 
     held = (held ^ (held >> 30)) * 0xBF58476D1CE4E5B9ULL;
     held = (held ^ (held >> 27)) * 0x94D049BB133111EBULL;
     return held ^ (held >> 31);
 }
 
-static void draw_bytes(uint8_t *into, size_t length, uint64_t salt)
+static void draw_bytes(embed_u8 *into, size_t length, embed_u64 salt)
 {
-    uint64_t state = salt;
+    embed_u64 state = salt;
     size_t written = 0u;
 
     while (written < length)
     {
-        const uint64_t held = next_random(&state);
+        const embed_u64 held = next_random(&state);
         size_t taking = length - written;
 
         if (taking > sizeof held)
@@ -97,20 +88,20 @@ static void draw_bytes(uint8_t *into, size_t length, uint64_t salt)
     }
 }
 
-static uint32_t candidates_lattice(SameSymbol same, const void *domain, const size_t *bases, size_t base_count,
-                                   size_t pattern_base, const ptrdiff_t *displacements, const unsigned *anchors,
-                                   unsigned anchor_count)
+static embed_u32 candidates_lattice(SameSymbol same, const void *domain, const size_t *bases, size_t base_count,
+                                    size_t pattern_base, const embed_iword *displacements, const unsigned *anchors,
+                                    unsigned anchor_count)
 {
-    uint32_t surviving = 0u;
+    embed_u32 surviving = 0u;
 
     for (size_t index = 0u; index < base_count; index++)
     {
-        const ptrdiff_t base = (ptrdiff_t)bases[index];
+        const embed_iword base = (embed_iword)bases[index];
         unsigned matched = 0u;
 
         while ((matched < anchor_count) &&
                (same(domain, (size_t)(base + displacements[anchors[matched]]),
-                     (size_t)((ptrdiff_t)pattern_base + displacements[anchors[matched]])) != EMBED_FALSE))
+                     (size_t)((embed_iword)pattern_base + displacements[anchors[matched]])) != EMBED_FALSE))
         {
             matched++;
         }
@@ -122,21 +113,21 @@ static uint32_t candidates_lattice(SameSymbol same, const void *domain, const si
     return surviving;
 }
 
-static uint32_t error_lattice(SameSymbol same, const void *domain, const size_t *bases, size_t base_count,
-                                size_t pattern_base, const ptrdiff_t *displacements, unsigned point_count,
-                                const unsigned *anchors, unsigned anchor_count, uint32_t *found)
+static embed_u32 error_lattice(SameSymbol same, const void *domain, const size_t *bases, size_t base_count,
+                               size_t pattern_base, const embed_iword *displacements, unsigned point_count,
+                               const unsigned *anchors, unsigned anchor_count, embed_u32 *found)
 {
-    uint32_t error = 0u;
-    uint32_t occurrences = 0u;
+    embed_u32 error = 0u;
+    embed_u32 occurrences = 0u;
 
     for (size_t index = 0u; index < base_count; index++)
     {
-        const ptrdiff_t base = (ptrdiff_t)bases[index];
+        const embed_iword base = (embed_iword)bases[index];
         unsigned matched = 0u;
 
         while ((matched < point_count) &&
                (same(domain, (size_t)(base + displacements[matched]),
-                     (size_t)((ptrdiff_t)pattern_base + displacements[matched])) != EMBED_FALSE))
+                     (size_t)((embed_iword)pattern_base + displacements[matched])) != EMBED_FALSE))
         {
             matched++;
         }
@@ -148,9 +139,9 @@ static uint32_t error_lattice(SameSymbol same, const void *domain, const size_t 
 
         for (unsigned which = 0u; which < anchor_count; which++)
         {
-            const ptrdiff_t reach = displacements[anchors[which]];
+            const embed_iword reach = displacements[anchors[which]];
 
-            if (same(domain, (size_t)(base + reach), (size_t)((ptrdiff_t)pattern_base + reach)) == EMBED_FALSE)
+            if (same(domain, (size_t)(base + reach), (size_t)((embed_iword)pattern_base + reach)) == EMBED_FALSE)
             {
                 error++;
                 break;
@@ -162,7 +153,7 @@ static uint32_t error_lattice(SameSymbol same, const void *domain, const size_t 
 }
 
 static unsigned pick_lattice_anchors(LatticeRule rule, unsigned point_count, unsigned want, unsigned *anchors,
-                                     uint64_t salt)
+                                     embed_u64 salt)
 {
     if (want > point_count)
     {
@@ -171,18 +162,16 @@ static unsigned pick_lattice_anchors(LatticeRule rule, unsigned point_count, uns
 
     switch (rule)
     {
-    case ANCHOR_SPREAD:
-    {
+    case ANCHOR_SPREAD: {
         for (unsigned index = 0u; index < want; index++)
         {
             anchors[index] = (index * point_count) / want;
         }
         break;
     }
-    case ANCHOR_SHUFFLED:
-    {
+    case ANCHOR_SHUFFLED: {
         unsigned order[PATTERN_POINTS_MAX];
-        uint8_t noise[PATTERN_POINTS_MAX];
+        embed_u8 noise[PATTERN_POINTS_MAX];
 
         draw_bytes(noise, sizeof noise, salt);
 
@@ -205,8 +194,7 @@ static unsigned pick_lattice_anchors(LatticeRule rule, unsigned point_count, uns
         break;
     }
     case ANCHOR_LEADING:
-    default:
-    {
+    default: {
         for (unsigned index = 0u; index < want; index++)
         {
             anchors[index] = index;
@@ -229,8 +217,8 @@ static void report_lattice(const LatticeCase *shape)
 
         for (unsigned count = 1u; (count <= LATTICE_MAX_ANCHORS) && (count <= shape->point_count); count++)
         {
-            uint32_t checked = 0u;
-            uint32_t error = 0u;
+            embed_u32 checked = 0u;
+            embed_u32 error = 0u;
             double candidates = 0.0;
             unsigned samples = 0u;
 
@@ -238,15 +226,15 @@ static void report_lattice(const LatticeCase *shape)
             {
                 const size_t pattern_base = shape->bases[index];
                 unsigned anchors[LATTICE_MAX_ANCHORS];
-                uint32_t found = 0u;
+                embed_u32 found = 0u;
 
-                if (pick_lattice_anchors(rule, shape->point_count, count, anchors, (uint64_t)index) < count)
+                if (pick_lattice_anchors(rule, shape->point_count, count, anchors, (embed_u64)index) < count)
                 {
                     continue;
                 }
 
                 error += error_lattice(shape->same, shape->domain, shape->bases, shape->base_count, pattern_base,
-                                           shape->displacements, shape->point_count, anchors, count, &found);
+                                       shape->displacements, shape->point_count, anchors, count, &found);
                 checked += found;
                 candidates += (double)candidates_lattice(shape->same, shape->domain, shape->bases, shape->base_count,
                                                          pattern_base, shape->displacements, anchors, count);
@@ -258,10 +246,29 @@ static void report_lattice(const LatticeCase *shape)
                 continue;
             }
 
-            printf("ancorae_lattice,%s,%s,%u,%u,%u,%u,%u,%.2f,%s\n", shape->name, rule_name(rule),
-                   shape->point_count, count, (unsigned)shape->base_count, samples, checked,
-                   candidates / (double)samples,
-                   (checked == 0u) ? "none" : ((error == 0u) ? "hold" : "BROKEN"));
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "ancorae_lattice,");
+                mmgr_line_put(output_line, shape->name);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_put(output_line, rule_name(rule));
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, shape->point_count, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, count, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, (unsigned)shape->base_count, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, samples, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, checked, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_fixed(output_line, (double)(candidates / (double)samples), 2u, 0u, EMBED_FALSE);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_put(output_line, (checked == 0u) ? "none" : ((error == 0u) ? "hold" : "BROKEN"));
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
         }
     }
 }
@@ -276,9 +283,9 @@ static void report_lattice(const LatticeCase *shape)
 
 #define SCATTER_SIDE 5u
 
-static uint8_t s_line[LINE_LENGTH];
-static uint8_t s_grid[GRID_SIDE * GRID_SIDE];
-static uint8_t s_cube[CUBE_SIDE * CUBE_SIDE * CUBE_SIDE];
+static embed_u8 s_line[LINE_LENGTH];
+static embed_u8 s_grid[GRID_SIDE * GRID_SIDE];
+static embed_u8 s_cube[CUBE_SIDE * CUBE_SIDE * CUBE_SIDE];
 
 static double _Complex s_field[FIELD_LENGTH];
 
@@ -289,14 +296,14 @@ static size_t s_grid_bases[GRID_SIDE * GRID_SIDE];
 static size_t s_cube_bases[CUBE_SIDE * CUBE_SIDE * CUBE_SIDE];
 static size_t s_field_bases[FIELD_LENGTH];
 
-static ptrdiff_t s_line_points[PATTERN_POINTS_MAX];
-static ptrdiff_t s_grid_box[PATTERN_POINTS];
-static ptrdiff_t s_grid_scatter[PATTERN_POINTS];
-static ptrdiff_t s_grid_turned[PATTERN_POINTS];
-static ptrdiff_t s_cube_box[PATTERN_POINTS];
+static embed_iword s_line_points[PATTERN_POINTS_MAX];
+static embed_iword s_grid_box[PATTERN_POINTS];
+static embed_iword s_grid_scatter[PATTERN_POINTS];
+static embed_iword s_grid_turned[PATTERN_POINTS];
+static embed_iword s_cube_box[PATTERN_POINTS];
 
-static unsigned plant(uint8_t *domain, const size_t *bases, size_t base_count, size_t pattern_base,
-                      const ptrdiff_t *displacements, unsigned point_count, unsigned copies)
+static unsigned plant(embed_u8 *domain, const size_t *bases, size_t base_count, size_t pattern_base,
+                      const embed_iword *displacements, unsigned point_count, unsigned copies)
 {
     unsigned written = 0u;
 
@@ -309,7 +316,7 @@ static unsigned plant(uint8_t *domain, const size_t *bases, size_t base_count, s
 
     for (size_t index = 0u; (index < base_count) && (written < copies); index += step)
     {
-        const ptrdiff_t target = (ptrdiff_t)bases[index];
+        const embed_iword target = (embed_iword)bases[index];
 
         if (bases[index] == pattern_base)
         {
@@ -317,9 +324,9 @@ static unsigned plant(uint8_t *domain, const size_t *bases, size_t base_count, s
         }
         for (unsigned point = 0u; point < point_count; point++)
         {
-            const ptrdiff_t reach = displacements[point];
+            const embed_iword reach = displacements[point];
 
-            domain[(size_t)(target + reach)] = domain[(size_t)((ptrdiff_t)pattern_base + reach)];
+            domain[(size_t)(target + reach)] = domain[(size_t)((embed_iword)pattern_base + reach)];
         }
         written++;
     }
@@ -328,7 +335,7 @@ static unsigned plant(uint8_t *domain, const size_t *bases, size_t base_count, s
 
 static embed_bool same_byte(const void *domain, size_t left, size_t right)
 {
-    const uint8_t *const bytes = (const uint8_t *)domain;
+    const embed_u8 *const bytes = (const embed_u8 *)domain;
 
     return (bytes[left] == bytes[right]) ? EMBED_TRUE : EMBED_FALSE;
 }
@@ -343,7 +350,7 @@ static embed_bool same_field(const void *domain, size_t left, size_t right)
                : EMBED_FALSE;
 }
 
-static void fill_levels(uint8_t *into, size_t length, uint64_t salt, unsigned levels)
+static void fill_levels(embed_u8 *into, size_t length, embed_u64 salt, unsigned levels)
 {
     draw_bytes(into, length, salt);
 
@@ -351,7 +358,7 @@ static void fill_levels(uint8_t *into, size_t length, uint64_t salt, unsigned le
     {
         for (size_t index = 0u; index < length; index++)
         {
-            into[index] = (uint8_t)(into[index] % levels);
+            into[index] = (embed_u8)(into[index] % levels);
         }
     }
 }
@@ -359,12 +366,12 @@ static void fill_levels(uint8_t *into, size_t length, uint64_t salt, unsigned le
 static void fill_field(void)
 {
     double _Complex alphabet[SYMBOL_LEVELS];
-    uint8_t picks[FIELD_LENGTH];
+    embed_u8 picks[FIELD_LENGTH];
 
     for (unsigned level = 0u; level < SYMBOL_LEVELS; level++)
     {
-        const double real = sqrt((double)(2u + (level * 3u)));
-        const double imaginary = sqrt((double)(5u + (level * 7u)));
+        const double real = arith_root((double)(2u + (level * 3u)));
+        const double imaginary = arith_root((double)(5u + (level * 7u)));
 
         alphabet[level] = real + (imaginary * I);
     }
@@ -383,7 +390,7 @@ static size_t build_line(unsigned points)
 
     for (unsigned point = 0u; point < points; point++)
     {
-        s_line_points[point] = (ptrdiff_t)point;
+        s_line_points[point] = (embed_iword)point;
     }
     for (size_t start = 0u; (start + points) <= LINE_LENGTH; start++)
     {
@@ -395,7 +402,7 @@ static size_t build_line(unsigned points)
 
 static void build_shuffled(size_t count)
 {
-    uint64_t state = 0x9A17C0DEULL;
+    embed_u64 state = 0x9A17C0DEULL;
 
     for (size_t index = 0u; index < count; index++)
     {
@@ -403,7 +410,7 @@ static void build_shuffled(size_t count)
     }
     for (size_t slot = count - 1u; slot > 0u; slot--)
     {
-        const size_t pick = (size_t)(next_random(&state) % (uint64_t)(slot + 1u));
+        const size_t pick = (size_t)(next_random(&state) % (embed_u64)(slot + 1u));
         const size_t retained = s_shuffled_bases[slot];
 
         s_shuffled_bases[slot] = s_shuffled_bases[pick];
@@ -425,7 +432,8 @@ static size_t build_field(void)
 
 static size_t build_grid(void)
 {
-    static const unsigned scatter[PATTERN_POINTS][2] = {{0u, 0u}, {0u, 3u}, {1u, 1u}, {2u, 4u}, {3u, 0u}, {3u, 2u}, {4u, 1u}, {4u, 4u}};
+    static const unsigned scatter[PATTERN_POINTS][2] = {{0u, 0u}, {0u, 3u}, {1u, 1u}, {2u, 4u},
+                                                        {3u, 0u}, {3u, 2u}, {4u, 1u}, {4u, 4u}};
     size_t count = 0u;
 
     for (unsigned point = 0u; point < PATTERN_POINTS; point++)
@@ -433,10 +441,10 @@ static size_t build_grid(void)
         const unsigned row = point / 4u;
         const unsigned column = point % 4u;
 
-        s_grid_box[point] = (ptrdiff_t)((row * GRID_SIDE) + column);
-        s_grid_scatter[point] = (ptrdiff_t)((scatter[point][0] * GRID_SIDE) + scatter[point][1]);
+        s_grid_box[point] = (embed_iword)((row * GRID_SIDE) + column);
+        s_grid_scatter[point] = (embed_iword)((scatter[point][0] * GRID_SIDE) + scatter[point][1]);
         s_grid_turned[point] =
-            (ptrdiff_t)((scatter[point][1] * GRID_SIDE) + ((SCATTER_SIDE - 1u) - scatter[point][0]));
+            (embed_iword)((scatter[point][1] * GRID_SIDE) + ((SCATTER_SIDE - 1u) - scatter[point][0]));
     }
 
     for (unsigned row = 0u; (row + SCATTER_SIDE) <= GRID_SIDE; row++)
@@ -460,7 +468,7 @@ static size_t build_cube(void)
         const unsigned row = (point / 2u) % 2u;
         const unsigned column = point % 2u;
 
-        s_cube_box[point] = (ptrdiff_t)((plane * CUBE_SIDE * CUBE_SIDE) + (row * CUBE_SIDE) + column);
+        s_cube_box[point] = (embed_iword)((plane * CUBE_SIDE * CUBE_SIDE) + (row * CUBE_SIDE) + column);
     }
 
     for (unsigned plane = 0u; (plane + 2u) <= CUBE_SIDE; plane++)
@@ -481,9 +489,9 @@ static size_t build_cube(void)
 
 #define DOMAIN_MAX 65536u
 
-static uint8_t s_hypercube[DOMAIN_MAX];
+static embed_u8 s_hypercube[DOMAIN_MAX];
 static size_t s_hypercube_bases[DOMAIN_MAX];
-static ptrdiff_t s_hypercube_points[PATTERN_POINTS_MAX];
+static embed_iword s_hypercube_points[PATTERN_POINTS_MAX];
 
 static size_t build_hypercube(unsigned dimension, unsigned side, unsigned points, size_t *cells)
 {
@@ -511,7 +519,7 @@ static size_t build_hypercube(unsigned dimension, unsigned side, unsigned points
         const unsigned axis = (point - 1u) % dimension;
         const unsigned step = 1u + ((point - 1u) / dimension);
 
-        s_hypercube_points[point] = (ptrdiff_t)((size_t)step * stride[axis]);
+        s_hypercube_points[point] = (embed_iword)((size_t)step * stride[axis]);
     }
 
     const unsigned room = (side - extent) + 1u;
@@ -539,8 +547,7 @@ static size_t build_hypercube(unsigned dimension, unsigned side, unsigned points
     return written;
 }
 
-static void report_swept(const LatticeCase *shape, unsigned levels, unsigned planted,
-                         size_t pattern_base)
+static void report_swept(const LatticeCase *shape, unsigned levels, unsigned planted, size_t pattern_base)
 {
     static const LatticeRule rules[] = {ANCHOR_LEADING, ANCHOR_SPREAD, ANCHOR_SHUFFLED};
 
@@ -551,25 +558,44 @@ static void report_swept(const LatticeCase *shape, unsigned levels, unsigned pla
         for (unsigned count = 1u; count <= shape->point_count; count++)
         {
             unsigned anchors[LATTICE_MAX_ANCHORS];
-            uint32_t found = 0u;
+            embed_u32 found = 0u;
 
-            if (pick_lattice_anchors(rule, shape->point_count, count, anchors, (uint64_t)count) <
-                count)
+            if (pick_lattice_anchors(rule, shape->point_count, count, anchors, (embed_u64)count) < count)
             {
                 continue;
             }
 
-            const uint32_t error =
-                error_lattice(shape->same, shape->domain, shape->bases, shape->base_count,
-                                pattern_base, shape->displacements, shape->point_count, anchors,
-                                count, &found);
-            const uint32_t surviving =
-                candidates_lattice(shape->same, shape->domain, shape->bases, shape->base_count,
-                                   pattern_base, shape->displacements, anchors, count);
+            const embed_u32 error =
+                error_lattice(shape->same, shape->domain, shape->bases, shape->base_count, pattern_base,
+                              shape->displacements, shape->point_count, anchors, count, &found);
+            const embed_u32 surviving = candidates_lattice(shape->same, shape->domain, shape->bases, shape->base_count,
+                                                           pattern_base, shape->displacements, anchors, count);
 
-            printf("ancorae_sweep,%s,%s,%u,%u,%u,%u,%u,%u,%u,%s\n", shape->name, rule_name(rule),
-                   levels, shape->point_count, count, (unsigned)shape->base_count, found, planted,
-                   surviving, (found == 0u) ? "none" : ((error == 0u) ? "hold" : "BROKEN"));
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "ancorae_sweep,");
+                mmgr_line_put(output_line, shape->name);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_put(output_line, rule_name(rule));
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, levels, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, shape->point_count, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, count, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, (unsigned)shape->base_count, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, found, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, planted, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_decimal(output_line, surviving, 1u);
+                mmgr_line_put(output_line, ",");
+                mmgr_line_put(output_line, (found == 0u) ? "none" : ((error == 0u) ? "hold" : "BROKEN"));
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
         }
     }
 }
@@ -593,8 +619,7 @@ int program_main(int argc, char **argv)
 
     const LatticeCase cases[] = {
         {"line1d", s_line, same_byte, s_line_bases, line_bases, s_line_points, PATTERN_POINTS},
-        {"line1d_unordered", s_line, same_byte, s_shuffled_bases, line_bases, s_line_points,
-         PATTERN_POINTS},
+        {"line1d_unordered", s_line, same_byte, s_shuffled_bases, line_bases, s_line_points, PATTERN_POINTS},
         {"grid2d_box", s_grid, same_byte, s_grid_bases, grid_bases, s_grid_box, PATTERN_POINTS},
         {"grid2d_scatter", s_grid, same_byte, s_grid_bases, grid_bases, s_grid_scatter, PATTERN_POINTS},
         {"grid2d_turned", s_grid, same_byte, s_grid_bases, grid_bases, s_grid_turned, PATTERN_POINTS},
@@ -602,14 +627,24 @@ int program_main(int argc, char **argv)
         {"field1d_complex", s_field, same_field, s_field_bases, field_bases, s_line_points, PATTERN_POINTS},
     };
 
-    printf("bench,domain,rule,points,anchors,positions,samples,occurrences,candidates,verdict\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,domain,rule,points,anchors,positions,samples,occurrences,candidates,verdict");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     for (size_t index = 0u; index < (sizeof cases / sizeof cases[0]); index++)
     {
         report_lattice(&cases[index]);
     }
 
-    printf("bench,domain,points,disagreements,verdict\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "bench,domain,points,disagreements,verdict");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     {
         unsigned anchors[LATTICE_MAX_ANCHORS];
         unsigned disagreed = 0u;
@@ -624,15 +659,15 @@ int program_main(int argc, char **argv)
             for (size_t sample = 0u; sample < PATTERN_SAMPLES; sample++)
             {
                 const size_t pattern_base = s_line_bases[(sample * line_bases) / PATTERN_SAMPLES];
-                uint32_t ordered_found = 0u;
-                uint32_t shuffled_found = 0u;
+                embed_u32 ordered_found = 0u;
+                embed_u32 shuffled_found = 0u;
 
-                const uint32_t ordered_error =
-                    error_lattice(same_byte, s_line, s_line_bases, line_bases, pattern_base,
-                                    s_line_points, PATTERN_POINTS, anchors, count, &ordered_found);
-                const uint32_t shuffled_error =
-                    error_lattice(same_byte, s_line, s_shuffled_bases, line_bases, pattern_base,
-                                    s_line_points, PATTERN_POINTS, anchors, count, &shuffled_found);
+                const embed_u32 ordered_error =
+                    error_lattice(same_byte, s_line, s_line_bases, line_bases, pattern_base, s_line_points,
+                                  PATTERN_POINTS, anchors, count, &ordered_found);
+                const embed_u32 shuffled_error =
+                    error_lattice(same_byte, s_line, s_shuffled_bases, line_bases, pattern_base, s_line_points,
+                                  PATTERN_POINTS, anchors, count, &shuffled_found);
 
                 if ((ordered_found != shuffled_found) || (ordered_error != shuffled_error))
                 {
@@ -640,8 +675,17 @@ int program_main(int argc, char **argv)
                 }
             }
         }
-        printf("ancorae_order,line1d,%u,%u,%s\n", PATTERN_POINTS, disagreed,
-               (disagreed == 0u) ? "hold" : "BROKEN");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "ancorae_order,line1d,");
+            mmgr_line_decimal(output_line, PATTERN_POINTS, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_decimal(output_line, disagreed, 1u);
+            mmgr_line_put(output_line, ",");
+            mmgr_line_put(output_line, (disagreed == 0u) ? "hold" : "BROKEN");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
 
     static const unsigned sides[MAX_DIMENSION + 1u] = {0u, 4096u, 64u, 20u, 10u, 6u, 5u, 4u, 3u};
@@ -657,24 +701,33 @@ int program_main(int argc, char **argv)
             continue;
         }
         fill_levels(s_hypercube, cells, 0x400u + dimension, SYMBOL_LEVELS);
-        snprintf(label, sizeof label, "cube%ud", dimension);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof label);
+            mmgr_line_put(&buffer_line, "cube");
+            mmgr_line_decimal(&buffer_line, dimension, 1u);
+            mmgr_line_put(&buffer_line, "d");
+            (void)mmgr_line_finish(&buffer_line);
+        }
 
-        const LatticeCase shape = {label, s_hypercube, same_byte, s_hypercube_bases,
+        const LatticeCase shape = {label, s_hypercube,        same_byte,     s_hypercube_bases,
                                    bases, s_hypercube_points, PATTERN_POINTS};
 
         report_lattice(&shape);
     }
 
-    printf("bench,geometry,rule,levels,points,anchors,positions,occurrences,planted,candidates,"
-           "verdict\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line,
+                      "bench,geometry,rule,levels,points,anchors,positions,occurrences,planted,candidates,verdict");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
-    for (size_t which_level = 0u;
-         which_level < (sizeof ALPHABET_SIZES / sizeof ALPHABET_SIZES[0]); which_level++)
+    for (size_t which_level = 0u; which_level < (sizeof ALPHABET_SIZES / sizeof ALPHABET_SIZES[0]); which_level++)
     {
         const unsigned levels = ALPHABET_SIZES[which_level];
 
-        for (size_t which_points = 0u;
-             which_points < (sizeof POINT_COUNTS / sizeof POINT_COUNTS[0]); which_points++)
+        for (size_t which_points = 0u; which_points < (sizeof POINT_COUNTS / sizeof POINT_COUNTS[0]); which_points++)
         {
             const unsigned points = POINT_COUNTS[which_points];
 
@@ -682,10 +735,9 @@ int program_main(int argc, char **argv)
 
             const size_t swept_bases = build_line(points);
             const size_t seat = s_line_bases[0];
-            const unsigned planted = plant(s_line, s_line_bases, swept_bases, seat, s_line_points,
-                                           points, PLANTED_COPIES);
-            const LatticeCase line = {"line1d", s_line, same_byte, s_line_bases,
-                                      swept_bases, s_line_points, points};
+            const unsigned planted =
+                plant(s_line, s_line_bases, swept_bases, seat, s_line_points, points, PLANTED_COPIES);
+            const LatticeCase line = {"line1d", s_line, same_byte, s_line_bases, swept_bases, s_line_points, points};
 
             report_swept(&line, levels, planted, seat);
 
@@ -699,10 +751,9 @@ int program_main(int argc, char **argv)
             fill_levels(s_hypercube, cells, 0x77u, levels);
 
             const size_t cube_seat = s_hypercube_bases[0];
-            const unsigned cube_planted =
-                plant(s_hypercube, s_hypercube_bases, cube_swept, cube_seat, s_hypercube_points,
-                      points, PLANTED_COPIES);
-            const LatticeCase cube = {"cube3d", s_hypercube, same_byte, s_hypercube_bases,
+            const unsigned cube_planted = plant(s_hypercube, s_hypercube_bases, cube_swept, cube_seat,
+                                                s_hypercube_points, points, PLANTED_COPIES);
+            const LatticeCase cube = {"cube3d",   s_hypercube,        same_byte, s_hypercube_bases,
                                       cube_swept, s_hypercube_points, points};
 
             report_swept(&cube, levels, cube_planted, cube_seat);

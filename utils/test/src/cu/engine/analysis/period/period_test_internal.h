@@ -9,9 +9,6 @@
 #include "../../../../../../../src/cu/engine/runtime/device_pool/device_pool.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <stdlib.h>
 
 #define TEST_LOW_HALF 0xFFFFFFFFull
 

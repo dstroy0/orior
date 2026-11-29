@@ -26,11 +26,6 @@
 #include "../../../engine/rmc/code_generator.h"
 #include "../../../engine/rmc/codegen_device.h"
 
-#include <stdarg.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 #if defined(_WIN32)
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_tool.c: the tool plugins, those that come with orior and the reader's, each read from its plugin.json as
 // serde reads a Tool. The call passes over a plugin of type "tool" that is not one. Of two of one id, the later stays
+#include "embed_types.h"
 #include "plugins.h"
 #include "validate_internal.h"
 
@@ -139,7 +140,7 @@ EMBED_INLINE int tool_count(const ValidateToolCtx *args)
     for (unsigned long long at = 0ULL; at < length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[at]})))
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[at]})))
         {
             return 0;
         }

@@ -12,6 +12,7 @@
 // For an opened commit, the call reads the files that it changed once, through git_lists.c. They go into a movable cell
 // of its own, with their paths under the tree. The call reads that cell a record at a time. It finds the commit again
 // by its id as the graph lists again. The opened commits' records are in a movable cell of their count.
+#include "embed_types.h"
 #include "git.h"
 
 #include "../command_line/commands.h"
@@ -124,7 +125,7 @@ EMBED_INLINE unsigned long long id_number(const GitLogCtx *args)
     for (unsigned int at = 0u; (at < 16u) && (args->text[at] != '\0'); at += 1u)
     {
         // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
-        const uint8_t digit = (uint8_t)args->text[at];
+        const embed_u8 digit = (embed_u8)args->text[at];
         const unsigned int value = !ascii.in(&(AsciiCfg){.type = MMGR_ASCII_HEX, .byte = digit}) ? 0u
                                    : ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = digit})
                                        ? (unsigned int)(digit - '0')

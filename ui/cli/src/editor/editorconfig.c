@@ -4,6 +4,7 @@
 #include "editorconfig.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
 #define CLI_VALUE_MAX_LEN 64u
 // A key's value as the last section that names the file sets it, lower case: 1 in `set` where one did
@@ -65,7 +66,7 @@ EMBED_INLINE int cli_folded_is(const EditorconfigCtx *args)
     for (unsigned long long at = 0ULL; at < length; at += 1ULL)
     {
         // Explicit cast reads the byte as its code point
-        const char character = (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)args->from[at]});
+        const char character = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)args->from[at]});
         if (character != args->word_text[at])
         {
             return 0;
@@ -119,7 +120,7 @@ EMBED_INLINE void cli_value_store(const EditorconfigCtx *args)
     for (const char *at = args->from; at < args->to; at += 1)
     {
         // Explicit cast reads the byte as its code point
-        mmgr_line_ch(&line, (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)at[0]}));
+        mmgr_line_ch(&line, (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)at[0]}));
     }
     // the call stores a value too long to store as none of the words or numbers that it reads it for
     args->value->set = mmgr_line_ok(&line) ? 1 : 2;

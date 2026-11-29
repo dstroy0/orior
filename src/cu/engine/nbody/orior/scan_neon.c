@@ -31,6 +31,7 @@
  * @note The tail below sixteen ends scalar, in the same code that the portable arm runs.
  */
 
+#include "embed_types.h"
 #include "orior.h"
 
 #include <arm_neon.h>
@@ -38,8 +39,8 @@
 /** @brief Alignments one NEON register answers at once. */
 #define ORIOR_STEER_LANES 16u
 
-size_t orior_steer_truthy_after_neon(const uint8_t *corpus, size_t alignments, const uint8_t *alive, uint8_t wanted,
-                                      size_t offset)
+size_t orior_steer_truthy_after_neon(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
+                                     size_t offset)
 {
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it

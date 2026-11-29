@@ -6,6 +6,7 @@
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "recording_internal.h"
 
 // The counts a recording's lines give by their types, read off the text before the lines are read whole: the steps,
@@ -346,7 +347,7 @@ EMBED_INLINE unsigned long long read_number(const RecordingReadCtx *args)
     {
         const unsigned long long digit = (unsigned long long)(text[character] - '0');
         // Explicit cast reads the byte as its code point
-        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[character]})) ||
+        if (!(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[character]})) ||
             (value > (~0ULL - digit) / 10ULL))
         {
             return 0ULL;
@@ -652,7 +653,7 @@ EMBED_INLINE void read_store(const RecordingReadCtx *args)
         while (whole && (character < length))
         {
             // Explicit cast reads the byte as its code point
-            whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)text[character]}) &&
+            whole = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)text[character]}) &&
                     (value < 922337203685477580LL);
             value = (value * 10LL) + (long long)(text[character] - '0');
             character += 1ULL;

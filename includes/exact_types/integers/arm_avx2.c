@@ -27,6 +27,7 @@
  */
 
 #include "arm.h"
+#include "embed_types.h"
 
 #include <immintrin.h>
 
@@ -86,7 +87,7 @@ static int avx2_present(void)
  *       therefore -1 exactly when all eight matched. Anything else means a difference is in the
  *       block and the values are not equal.
  */
-static int avx2_magnitude_equal(const uint32_t *left, const uint32_t *right)
+static int avx2_magnitude_equal(const embed_u32 *left, const embed_u32 *right)
 {
     size_t at = (size_t)ORIOR_EXACT_LIMBS;
     while (at >= (size_t)ORIOR_AVX2_LANES)
@@ -121,7 +122,7 @@ static int avx2_magnitude_equal(const uint32_t *left, const uint32_t *right)
  *       block with the highest difference. The call then walks it back one limb at a time. That is eight
  *       scalar steps at max, once per comparison.
  */
-static int avx2_magnitude_compare(const uint32_t *left, const uint32_t *right)
+static int avx2_magnitude_compare(const embed_u32 *left, const embed_u32 *right)
 {
     size_t at = (size_t)ORIOR_EXACT_LIMBS;
     while (at >= (size_t)ORIOR_AVX2_LANES)
@@ -200,7 +201,7 @@ static int arm_compare(const OriorExactInteger *left, const OriorExactInteger *r
  * @param[in] lag       The offset to test [BORROWS].
  * @return              How many positions agree with the place one lag above them.
  */
-static size_t arm_agreement(const OriorExactInteger *positions, const uint64_t *values, size_t count,
+static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                             const OriorExactInteger *lag)
 {
     // The shared search, with only the equality test swapped. An arm with its own search is a

@@ -11,9 +11,6 @@
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 // the end of a line of a machine file, as the system writes that of a text file. The code passes the file to the
 // writer of the run as bytes, which it writes as they are
 #if defined(_WIN32)
@@ -27,8 +24,8 @@
 #endif
 
 // a type as a machine file writes it, by its place in SassOperandType, and a mark by its place in SassOperandMark
-static const char *const s_type_names[] = {"unknown",  "register", "predicate", "immediate", "constant",
-                                           "address",  "label",    "uniform",   "system"};
+static const char *const s_type_names[] = {"unknown", "register", "predicate", "immediate", "constant",
+                                           "address", "label",    "uniform",   "system"};
 
 static const char *const s_mark_names[] = {"", "-", "~", "!"};
 
@@ -40,7 +37,6 @@ static const char *const s_mark_names[] = {"", "-", "~", "!"};
 // spaces, and a ruleset with tabs, and the two say the same thing. sass.krs writes `"\tIADD3 \t{to}, {left}, ..."`, and
 // nvdisasm prints `"        IADD3 R8, R0, R1, RZ ;"`. This reader takes both
 #define SASS_SPACES " \t"
-
 
 int sass_form_same(const SassForm *form, const SassInstructionParts *parts);
 

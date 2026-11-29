@@ -3,6 +3,7 @@
 // schema_resolve.c: where a schema's reference leads, and which schema a file names. A `$ref` resolves by its document
 // and its fragment: a JSON pointer with its `%XX` escapes read, or an anchor. A reference reads beside its base, a
 // URL's or a file's. Also a file's schema, found by its `$schema` or by the name that it goes by
+#include "embed_types.h"
 #include "schema_internal.h"
 
 #include "../text/text.h"
@@ -108,7 +109,7 @@ EMBED_INLINE unsigned int resolve_pointer(const SchemaResolveCtx *args)
             const unsigned long long index = cellul.to_ulong(&(TransfiguroCfg){.src = token, .end = &stop});
             // Explicit cast reads the byte as its code point
             const int digits = (line.at > 0u) &&
-                               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)token[0]}) &&
+                               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)token[0]}) &&
                                (*stop == '\0') && !((line.at > 1u) && (token[0] == '0'));
             at = digits ? EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
                                      .array = at, .index = (unsigned int)index)

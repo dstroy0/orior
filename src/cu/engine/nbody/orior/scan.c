@@ -24,10 +24,11 @@
  *       counts both. Wide over total is the share served on the vector path.
  */
 
+#include "embed_types.h"
 #include "orior.h"
 
-size_t orior_steer_truthy_after_portable(const uint8_t *corpus, size_t alignments, const uint8_t *alive,
-                                          uint8_t wanted, size_t offset)
+size_t orior_steer_truthy_after_portable(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
+                                         embed_u8 wanted, size_t offset)
 {
     orior_steer_scan_calls += 1u;
 

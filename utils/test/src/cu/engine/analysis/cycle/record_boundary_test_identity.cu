@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // record_boundary_test_identity.cu: written, read off, through and the identity
+#include "../../../../../../../includes/arith/arith.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "record_boundary_test_internal.h"
@@ -358,7 +359,7 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
     // the null's bound on identified noise lanes: bases / (draws + 1) and five of its standard deviations
     const double rate = 1.0 / (double)(BOUNDARY_TEST_IDENTITY_DRAWS + 1u);
     const double bases = (double)BOUNDARY_TEST_IDENTITY_BASES;
-    const double ceiling = (bases * rate) + (5.0 * sqrt(bases * rate * (1.0 - rate)));
+    const double ceiling = (bases * rate) + (5.0 * arith_root(bases * rate * (1.0 - rate)));
     boundary_check(results, ran != 0, "the identity lanes run on the host and the device, word for word");
     boundary_check(results, unchanged,
                    "a null permutation preserves every value: the samples' heap is the same on every draw");

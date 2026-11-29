@@ -1,27 +1,30 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../src/cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "../../../includes/exact_types/integers/arm.h"
-#include "../../../includes/platform/platform.h"
 #include "../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../includes/platform/platform.h"
 
 #define SHIFT_TEXT 64u
 
 typedef struct
 {
     OriorExactInteger *positions;
-    uint64_t *values;
+    embed_u64 *values;
     size_t count;
 } CellFrame;
 
 static int shift_from_unsigned(unsigned long long value, OriorExactInteger *result)
 {
     char text[SHIFT_TEXT];
-    const int written = snprintf(text, sizeof(text), "%llu", value);
+    VerbaLinea formed_line_1 = mmgr_line_over(text, sizeof(text));
+    mmgr_line_decimal(&formed_line_1, value, 1u);
+    (void)mmgr_line_finish(&formed_line_1);
+    const int written = (int)formed_line_1.at;
     if ((written <= 0) || ((size_t)written >= sizeof(text)))
     {
         return 0;
@@ -31,7 +34,7 @@ static int shift_from_unsigned(unsigned long long value, OriorExactInteger *resu
 
 static int shift_read_frame(const char *path, unsigned long long side_y, unsigned long long side_x, CellFrame *frame)
 {
-    FILE *handle = fopen(path, "r");
+    PlatformFile *handle = platform_file_open(path, "r");
     if (handle == NULL)
     {
         return 0;
@@ -43,7 +46,7 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
     frame->count = 0u;
     if ((frame->positions == NULL) || (frame->values == NULL))
     {
-        fclose(handle);
+        platform_file_close(handle);
         return 0;
     }
 
@@ -51,7 +54,10 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
     unsigned long long y = 0u;
     unsigned long long x = 0u;
     unsigned long long value = 0u;
-    while (fscanf(handle, "%llu %llu %llu %llu", &z, &y, &x, &value) == 4)
+    PlatformFields scanned;
+    while ((platform_fields_file(&scanned, handle) && platform_field_u64(&scanned, &z) &&
+            platform_field_u64(&scanned, &y) && platform_field_u64(&scanned, &x) &&
+            platform_field_u64(&scanned, &value)))
     {
         if (frame->count == capacity)
         {
@@ -59,12 +65,12 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
             OriorExactInteger *grown =
                 platform_cell_grown(frame->positions, frame->count * sizeof(*frame->positions),
                                     capacity * sizeof(*grown), platform_place_g_program_owner, 0);
-            uint64_t *grown_values =
+            embed_u64 *grown_values =
                 platform_cell_grown(frame->values, frame->count * sizeof(*frame->values),
                                     capacity * sizeof(*grown_values), platform_place_g_program_owner, 0);
             if ((grown == NULL) || (grown_values == NULL))
             {
-                fclose(handle);
+                platform_file_close(handle);
                 return 0;
             }
             frame->positions = grown;
@@ -73,13 +79,13 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
         const unsigned long long index = (z * side_y * side_x) + (y * side_x) + x;
         if (!shift_from_unsigned(index, &frame->positions[frame->count]))
         {
-            fclose(handle);
+            platform_file_close(handle);
             return 0;
         }
         frame->values[frame->count] = value;
         frame->count++;
     }
-    fclose(handle);
+    platform_file_close(handle);
     return 1;
 }
 
@@ -92,37 +98,67 @@ int program_main(int argc, char **argv)
 {
     if (argc < 6)
     {
-        (void)fprintf(stderr, "  usage: cell_shift FRAME_A FRAME_B SIDE_Y SIDE_X MAX_STEP [engine]\n"
-                              "         FRAME_A, FRAME_B  text files of \"z y x value\" rows\n"
-                              "         SIDE_Y, SIDE_X    volume extents, for the linearization\n"
-                              "         MAX_STEP          largest displacement to sweep, in voxels\n"
-                              "         engine            portable or cuda, default whichever is present\n");
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line,
+                          "  usage: cell_shift FRAME_A FRAME_B SIDE_Y SIDE_X MAX_STEP [engine]\n         FRAME_A, "
+                          "FRAME_B  text files of \"z y x value\" rows\n         SIDE_Y, SIDE_X    volume extents, for "
+                          "the linearization\n         MAX_STEP          largest displacement to sweep, in voxels\n    "
+                          "     engine            portable or cuda, default whichever is present");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 2;
     }
 
-    const unsigned long long side_y = strtoull(argv[3], NULL, 10);
-    const unsigned long long side_x = strtoull(argv[4], NULL, 10);
-    const long max_step = strtol(argv[5], NULL, 10);
+    const unsigned long long side_y =
+        (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[3], .end = NULL, .base = 10);
+    const unsigned long long side_x =
+        (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[4], .end = NULL, .base = 10);
+    const long max_step = (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[5], .end = NULL);
 
     CellFrame first;
     CellFrame second;
     if (!shift_read_frame(argv[1], side_y, side_x, &first))
     {
-        (void)fprintf(stderr, "  could not read %s\n", argv[1]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not read ");
+            mmgr_line_put(&engine_note.line, argv[1]);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     if (!shift_read_frame(argv[2], side_y, side_x, &second))
     {
-        (void)fprintf(stderr, "  could not read %s\n", argv[2]);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  could not read ");
+            mmgr_line_put(&engine_note.line, argv[2]);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
 
     const size_t total = first.count + second.count;
     OriorExactInteger *positions = platform_cell_taken(total * sizeof(*positions), platform_place_g_program_owner, 0);
-    uint64_t *values = platform_cell_taken(total * sizeof(*values), platform_place_g_program_owner, 0);
+    embed_u64 *values = platform_cell_taken(total * sizeof(*values), platform_place_g_program_owner, 0);
     if ((positions == NULL) || (values == NULL))
     {
-        (void)fprintf(stderr, "  out of memory at %zu positions\n", total);
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  out of memory at ");
+            mmgr_line_decimal(&engine_note.line, total, 1u);
+            mmgr_line_put(&engine_note.line, " positions");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
         return 1;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = positions, .src = first.positions,
@@ -132,7 +168,19 @@ int program_main(int argc, char **argv)
                .bytes = second.count * sizeof(*positions));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values + first.count, .src = second.values,
                .bytes = second.count * sizeof(*values));
-    qsort(positions, total, sizeof(*positions), shift_order);
+    {
+        // the sort of MMgr, a merge through a temporary cell of every element
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(total) * (sizeof(*positions)),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        if (sort_scratch == NULL)
+        {
+            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+            platform_process_ended(1);
+        }
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = positions, .bytes = sizeof(*positions), .scratch = sort_scratch,
+                         .count = total, .order = shift_order);
+        platform_cell_released(sort_scratch, platform_place_g_program_owner);
+    }
 
     const OriorExactArm *engine = orior_exact_portable_arm();
 #if defined(ORIOR_EXACT_HAVE_CUDA) && ORIOR_EXACT_HAVE_CUDA
@@ -184,7 +232,14 @@ int program_main(int argc, char **argv)
         const size_t agreed = engine->agreement(positions, values, total, &lag);
         if (agreed == (size_t)-1)
         {
-            (void)fprintf(stderr, "  the engine errored on the work at dz %ld\n", dz);
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  the engine errored on the work at dz ");
+                mmgr_line_decimal_signed(&engine_note.line, dz);
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
             break;
         }
         {
@@ -193,7 +248,7 @@ int program_main(int argc, char **argv)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const int64_t linea_value = (int64_t)(dz);
+                const embed_i64 linea_value = (embed_i64)(dz);
                 mmgr_line_decimal_signed(&linea_piece_line, linea_value);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 10u);
@@ -202,7 +257,7 @@ int program_main(int argc, char **argv)
             {
                 char linea_piece[24u];
                 VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                mmgr_line_decimal(&linea_piece_line, (uint64_t)(step), 1u);
+                mmgr_line_decimal(&linea_piece_line, (embed_u64)(step), 1u);
                 (void)mmgr_line_finish(&linea_piece_line);
                 mmgr_line_put_columns(output_line, linea_piece, 14u);
             }

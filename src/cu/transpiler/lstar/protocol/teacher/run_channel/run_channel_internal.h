@@ -19,9 +19,6 @@
 #include "../../../interface/interface.h"
 #include "../../overseer/overseer.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
-
-#include <stdlib.h>
 
 // the max words that start a carrier, its pop or its cross. There is room for the own words of the carrier, its gated
 // list, its lessons, its dry flags, the machine file and the layout. Then the longest of them

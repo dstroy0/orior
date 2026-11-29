@@ -29,7 +29,7 @@ static embed_u32 s_source[TEST_BLEND_PIXELS];
 static unsigned char s_letter[4u * 5u];
 static unsigned char s_half[1];
 static unsigned char s_large[60u * 60u];
-static const embed_u32 s_image[6] = {GUI_RGB(1u, 2u, 3u), GUI_RGB(4u, 5u, 6u), GUI_RGB(7u, 8u, 9u),
+static const embed_u32 s_image[6] = {GUI_RGB(1u, 2u, 3u),    GUI_RGB(4u, 5u, 6u),    GUI_RGB(7u, 8u, 9u),
                                      GUI_RGB(10u, 11u, 12u), GUI_RGB(13u, 14u, 15u), GUI_RGB(16u, 17u, 18u)};
 
 // the pixel at x, y of `pixels`, a raster of the check's width
@@ -121,8 +121,8 @@ static embed_u32 ran(const GuiCompositorGlyph *glyphs, embed_u32 count, embed_u3
 }
 
 // the glyph `glyph` of face 0 at size 12 baked at `phase` from `coverage`: its entry
-static embed_u32 baked(embed_u32 face, embed_u32 glyph, embed_u32 phase, const unsigned char *coverage,
-                       embed_u32 width, embed_u32 height)
+static embed_u32 baked(embed_u32 face, embed_u32 glyph, embed_u32 phase, const unsigned char *coverage, embed_u32 width,
+                       embed_u32 height)
 {
     return EMBED_CALL(gui_compositor_atlas.bake, GuiCompositorGlyphBakeCfg, .compositor = &s_compositor, .face = face,
                       .size = 12u, .glyph = glyph, .phase = phase, .coverage = coverage, .width = width,
@@ -196,15 +196,18 @@ static void evictions_checked(void)
     const GuiCompositorGlyphFindCfg one_find = {&s_compositor, 2u, 12u, 1u, 0u};
     const GuiCompositorGlyphFindCfg two_find = {&s_compositor, 2u, 12u, 2u, 0u};
     const GuiCompositorGlyphFindCfg letter_find = {&s_compositor, 0u, 12u, 'A', 0u};
-    cli_check((one != GUI_COMPOSITOR_NO_GLYPH) && (two != GUI_COMPOSITOR_NO_GLYPH) &&
-                  (gui_compositor_atlas.find(&one_find) == GUI_COMPOSITOR_NO_GLYPH) &&
-                  (gui_compositor_atlas.find(&two_find) == two) && (gui_compositor_atlas.find(&letter_find) == 0u) &&
-                  s_compositor.page[0].pinned,
-              "a glyph too large for the room left lets the other page go, its glyphs with it, and the range's page stays");
+    cli_check(
+        (one != GUI_COMPOSITOR_NO_GLYPH) && (two != GUI_COMPOSITOR_NO_GLYPH) &&
+            (gui_compositor_atlas.find(&one_find) == GUI_COMPOSITOR_NO_GLYPH) &&
+            (gui_compositor_atlas.find(&two_find) == two) && (gui_compositor_atlas.find(&letter_find) == 0u) &&
+            s_compositor.page[0].pinned,
+        "a glyph too large for the room left lets the other page go, its glyphs with it, and the range's page stays");
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     const GuiCompositorLimitsCfg limits = {256u, 192u, 64u, 4u, 32u, 64u, 2u, 64u, 64u};
     const embed_u64 bytes = gui_compositor.bytes(&limits);
@@ -265,8 +268,8 @@ int main(void)
               "the cursor's layer is composed over the content's");
     EMBED_CALL(gui_compositor_record.begin, GuiCompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
                .layer = GUI_COMPOSITOR_CURSOR);
-    cli_check((EMBED_CALL(gui_compositor_record.end, GuiCompositorLayerCfg, .compositor = &s_compositor,
-                          .surface = 0u, .layer = GUI_COMPOSITOR_CURSOR) == 1u) &&
+    cli_check((EMBED_CALL(gui_compositor_record.end, GuiCompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+                          .layer = GUI_COMPOSITOR_CURSOR) == 1u) &&
                   (composed(0u, s_first) == 1u) && (pixel(s_first, 75u, 12u) == TEST_CONTENT),
               "the cursor's layer recorded empty marks the tile it left, and the content shows there again");
 
@@ -299,9 +302,8 @@ int main(void)
               "an image is put with its top left at the place's pixel, the fraction dropped");
 
     glyphs_checked();
-    (void)EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &s_compositor,
-                     .surface = 1u, .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR,
-                     .retained = retained);
+    (void)EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &s_compositor, .surface = 1u,
+                     .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR, .retained = retained);
     for (embed_u32 layer = 0u; layer < GUI_COMPOSITOR_LAYERS; layer += 1u)
     {
         const GuiCompositorLayer *const shown = &s_compositor.surface[0].layer[layer];

@@ -5,6 +5,7 @@
 // pages in a cell is measured and searched past its end, and a movable cell moves at a quiet time with its bytes. The
 // cases run in source order: the mover's is last, the pool not being made anew once the option is assigned
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "embed_types.h"
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/command_line/pool.h"
@@ -58,7 +59,7 @@ static void assert_full_text_pages(const char *name, unsigned int pages)
     TEST_ASSERT_EQUAL_UINT64(pages * PAGE,
                              cellul.len(&(CatenaFinitaCfg){.src = (const char *)bytes, .cap = CLI_POOL_BYTES}));
     TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = (const char *)bytes, .cap = CLI_POOL_BYTES, .byte = '!'}));
-    g_platform_guard->persistent_buf_release((void *)(uintptr_t)bytes, g_checks_owner);
+    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_checks_owner);
 }
 
 void setUp(void)
@@ -299,7 +300,8 @@ void test_a_grown_line_holds_a_long_text_whole(void)
         s_piece[at] = (char)('a' + (at % 26u));
     }
     PlatformText grown;
-    platform_text_begun(&grown, ((unsigned long long)PIECE * PIECES) + 1ULL, platform_place_g_checks_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&grown, ((unsigned long long)PIECE * PIECES) + 1ULL, platform_place_g_checks_owner,
+                        PLATFORM_TIER_TEMPORARY);
     for (unsigned int piece = 0u; piece < PIECES; piece += 1u)
     {
         mmgr_line_put_n(&grown.line, s_piece, PIECE);
@@ -398,9 +400,9 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
     }
     TEST_ASSERT_TRUE(
         g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = s_written, .bytes = CELL_BYTES}));
-    TEST_ASSERT_FALSE_MESSAGE(
-        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = s_written, .bytes = CELL_BYTES + 1u}),
-        "a write past its end");
+    TEST_ASSERT_FALSE_MESSAGE(g_platform_guard->movable_buf_write(
+                                  &(CarcerMovableCfg){.cell = cell, .src = s_written, .bytes = CELL_BYTES + 1u}),
+                              "a write past its end");
     const size_t gap = g_platform_guard->buf_available();
     g_platform_guard->persistent_buf_release(hole, g_checks_owner);
     const unsigned long long began = cli_clock_milliseconds();

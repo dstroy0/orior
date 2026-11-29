@@ -1,26 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // record.cu: a run's record (record.h)
+#include "../../../../includes/platform/platform.h"
 #include "record.h"
 
 #include "verba_scribo/verba_linea.h"
 
-FILE *record_open(const char *cfg_path, const RunCfg *cfg, const char *member)
+PlatformFile *record_open(const char *cfg_path, const RunCfg *cfg, const char *member)
 {
     char path[PLATFORM_PATH_BYTES];
     if (run_cfg_beside(cfg_path, cfg, member, path, sizeof(path)) == 0)
     {
         return NULL;
     }
-    FILE *const file = fopen(path, "wb");
+    PlatformFile *const file = platform_file_open(path, "wb");
     if (file == NULL)
     {
         return NULL;
     }
-    fwrite(cfg->text, 1u, cfg->size, file);
+    platform_file_write_items(cfg->text, 1u, cfg->size, file);
     if ((cfg->size == 0u) || (cfg->text[cfg->size - 1u] != '\n'))
     {
-        fputc('\n', file);
+        platform_file_char_put('\n', file);
     }
     return file;
 }
@@ -73,7 +74,7 @@ void record_line_begun(PlatformText *line)
     platform_text_begun(line, RECORD_LINE_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
-void record_line_ended(FILE *file, PlatformText *line)
+void record_line_ended(PlatformFile *file, PlatformText *line)
 {
     const char *const bytes = mmgr_line_ok(&line->line) ? platform_text_bytes(line) : NULL;
     if (bytes != NULL)
@@ -84,16 +85,16 @@ void record_line_ended(FILE *file, PlatformText *line)
     platform_text_ended(line);
 }
 
-void record_text(FILE *file, const char *text)
+void record_text(PlatformFile *file, const char *text)
 {
-    fputs(text, file);
-    fputc('\n', file);
+    platform_file_text_put(text, file);
+    platform_file_char_put('\n', file);
 }
 
-int record_close(FILE *file)
+int record_close(PlatformFile *file)
 {
-    const int written = (ferror(file) == 0) && !s_record_line_refused;
-    return (fclose(file) == 0) && written;
+    const int written = (platform_file_failed(file) == 0) && !s_record_line_refused;
+    return (platform_file_close(file) == 0) && written;
 }
 
 int record_short(void)

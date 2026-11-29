@@ -885,7 +885,7 @@ static void fetch(Machine *machine, embed_i64 nu, embed_i64 p)
     if (machine->method >= 0)
     {
         turing_run_cell(machine->binary, machine->constants, nu, p, machine->method, 0, 0, cell, &machine->bound);
-        (void)remove(cell->path);
+        (void)platform_file_removed(cell->path);
     }
     else
     {
@@ -893,7 +893,7 @@ static void fetch(Machine *machine, embed_i64 nu, embed_i64 p)
         Span *spans = NULL;
         embed_i64 *counters = NULL;
         const size_t count = flagged_spans(cell, machine->check, &spans, &counters);
-        (void)remove(cell->path);
+        (void)platform_file_removed(cell->path);
         embed_i64 results[4];
         refine(machine->binary, machine->constants, cell, spans, count, machine->check, results);
         cell->failed += results[3];
@@ -979,7 +979,7 @@ static int main_em(const char *binary, embed_i64 first, embed_i64 last, embed_i6
     {
         const embed_i64 nu = last + at;
         turing_run_cell(binary, &constants, nu, turing_lattice(nu, rate), TURING_PAIRS, 0, 0, &above_cells[at], &bound);
-        (void)remove(above_cells[at].path);
+        (void)platform_file_removed(above_cells[at].path);
     }
     const TuringCell *const target = &above_cells[1];
     ZetaRational value;
@@ -1010,7 +1010,7 @@ static int main_em(const char *binary, embed_i64 first, embed_i64 last, embed_i6
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         turing_run_cell(binary, &constants, nu, turing_lattice(nu, rate), TURING_EM, 0, 0, &cells[nu], &bound);
-        (void)remove(cells[nu].path);
+        (void)platform_file_removed(cells[nu].path);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  cell ");
@@ -1096,7 +1096,7 @@ static int main_em(const char *binary, embed_i64 first, embed_i64 last, embed_i6
             {
                 levels[nu] += 1;
                 turing_run_cell(binary, &constants, nu, cells[nu].p + 2, TURING_EM, levels[nu], 0, &cells[nu], &bound);
-                (void)remove(cells[nu].path);
+                (void)platform_file_removed(cells[nu].path);
             }
         }
     }

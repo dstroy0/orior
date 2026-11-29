@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_pdf.c: a listing is a PDF whose cross-reference finds each object, and a layout that names one page prints one
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "ui/cli/src/print/print.h"
 #include "ui/cli/src/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -34,11 +35,14 @@ static void pdf_written(const char *layout_text)
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ull};
     CliPrintListing *listing = NULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read, .listing_pointer = &listing, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
+                                .listing_pointer = &listing, .err_msg = &err_msg));
     json = cli_unity_parsed(layout_text, CLI_UNITY_LENGTH(layout_text), &read);
-    EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = json, .node = read, .layout_out = &s_layout);
+    EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = json, .node = read,
+               .layout_out = &s_layout);
     VerbaLinea pdf = {s_pdf, sizeof(s_pdf) - 1u, 0ull};
-    EMBED_CALL(cli_print_layout_listing_out.pdf, CliPrintLayoutListingOutCfg, .listing = listing, .layout = &s_layout, .out = &pdf, .pages = &s_pages);
+    EMBED_CALL(cli_print_layout_listing_out.pdf, CliPrintLayoutListingOutCfg, .listing = listing, .layout = &s_layout,
+               .out = &pdf, .pages = &s_pages);
     s_size = pdf.at;
     s_pdf[s_size] = '\0';
 }
@@ -47,15 +51,17 @@ static void pdf_written(const char *layout_text)
 static unsigned long long cross_reference_offset(void)
 {
     const char *start = NULL;
-    for (const char *at = cellul.find(&(CatenaFinitaCfg){.src = s_pdf, .cap = CLI_POOL_BYTES, .other = "startxref\n", .other_cap = CLI_POOL_BYTES}); at != NULL;
-         at = cellul.find(&(CatenaFinitaCfg){.src = at + 1, .cap = CLI_POOL_BYTES, .other = "startxref\n", .other_cap = CLI_POOL_BYTES}))
+    for (const char *at = cellul.find(&(CatenaFinitaCfg){
+             .src = s_pdf, .cap = CLI_POOL_BYTES, .other = "startxref\n", .other_cap = CLI_POOL_BYTES});
+         at != NULL; at = cellul.find(&(CatenaFinitaCfg){
+                         .src = at + 1, .cap = CLI_POOL_BYTES, .other = "startxref\n", .other_cap = CLI_POOL_BYTES}))
     {
         start = at;
     }
     TEST_ASSERT_NOT_NULL(start);
     unsigned long long offset = 0ull;
     // Explicit cast reads the byte as its code point
-    for (const char *digit = start + 10; ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)*digit});
+    for (const char *digit = start + 10; ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)*digit});
          digit += 1)
     {
         offset = offset * 10ull + (unsigned long long)(*digit - '0');
@@ -131,7 +137,9 @@ void test_each_cross_reference_offset_starts_its_object(void)
         mmgr_line_put(&named, " 0 obj");
         (void)mmgr_line_finish(&named);
         TEST_ASSERT_LESS_THAN_UINT64(s_size, offset);
-        TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = s_pdf + offset, .other_pointer = object, .size = CLI_UNITY_LENGTH(object)), object);
+        TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = s_pdf + offset,
+                                            .other_pointer = object, .size = CLI_UNITY_LENGTH(object)),
+                                 object);
         index += 1u;
         line = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES, .byte = '\n'});
         TEST_ASSERT_NOT_NULL(line);

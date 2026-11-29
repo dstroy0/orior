@@ -12,7 +12,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
-#include <stddef.h>
+#include "embed_types.h"
 
 // the characters Python's split takes as space
 static const char s_space[] = " \t\n\r\v\f\x1c\x1d\x1e\x1f";

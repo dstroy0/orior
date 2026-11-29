@@ -9,7 +9,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
-#include <stdio.h>
 
 // The pool of the host, over the banks of MMgr. The ranker keeps the whole set in it, and the m/z and the intensities
 // of the full train file take 6.4 GB of it
@@ -29,13 +28,13 @@ int program_main(int count, char **arguments)
     if (!ingest && !rank)
     {
         mmgr_line_put(&results.line, "usage: casmi_driver --ingest FILE.parquet SET\n"
-                                      "       casmi_driver --rank TRAIN.parquet CFG validate\n"
-                                      "       casmi_driver --rank TRAIN.parquet CFG test TEST.parquet\n"
-                                      "  --ingest: seal every member of the file, its footer and each leaf of each"
-                                      " row group, as a crystal of the set SET\n"
-                                      "  --rank: rank each query molecule's structures from the train file, CFG's"
-                                      " envelope and query library; test ranks TEST.parquet's molecules against every"
-                                      " spectrum of the train file and writes CFG's output.submission\n");
+                                     "       casmi_driver --rank TRAIN.parquet CFG validate\n"
+                                     "       casmi_driver --rank TRAIN.parquet CFG test TEST.parquet\n"
+                                     "  --ingest: seal every member of the file, its footer and each leaf of each"
+                                     " row group, as a crystal of the set SET\n"
+                                     "  --rank: rank each query molecule's structures from the train file, CFG's"
+                                     " envelope and query library; test ranks TEST.parquet's molecules against every"
+                                     " spectrum of the train file and writes CFG's output.submission\n");
         sim_flush(&results);
         return 2;
     }

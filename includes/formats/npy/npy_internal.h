@@ -8,9 +8,6 @@
 
 #include "../../codecs/zip/zip.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #define NPY_CHECK(condition_, evacaddr_, error_, type_)                                                                \
     engine_error_check((condition_), (type_), ENGINE_MODULE_NPY, (unsigned int)__LINE__, (const void *)(evacaddr_),    \
                        (error_))

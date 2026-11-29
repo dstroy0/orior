@@ -2,14 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../includes/exact_types/integers/arm.h"
 #include "../../includes/platform/platform.h"
+#include "embed_types.h"
 #if defined(ORIOR_EXACT_HAVE_CUDA) && ORIOR_EXACT_HAVE_CUDA
 #include "../../includes/exact_types/integers/arm_cuda.h"
 #endif
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
 
 #define RUN_PLACES 65536u
 
@@ -19,7 +17,7 @@
 
 #define PLACES_EXACT ((((unsigned long long)ORIOR_EXACT_BITS - 15ull) * 30102ull) / 100000ull)
 
-#define PLACES ((PLACES_EXACT < 24ull) ? (uint32_t)PLACES_EXACT : 24u)
+#define PLACES ((PLACES_EXACT < 24ull) ? (embed_u32)PLACES_EXACT : 24u)
 
 #if defined(__cplusplus)
 static_assert(PLACES_EXACT >= 2ull, "the narrowest width must fit the two places a quarter step takes");
@@ -33,27 +31,33 @@ typedef char bench_exact_arms_places_fit_a_quarter[(PLACES_EXACT >= 2ull) ? 1 : 
 
 #define REPEATS 3u
 
-static int plant(OriorExactInteger *positions, uint64_t *values, unsigned int places)
+static int plant(OriorExactInteger *positions, embed_u64 *values, unsigned int places)
 {
     for (unsigned int at = 0u; at < places; at++)
     {
         char text[64];
-        (void)snprintf(text, sizeof(text), "%u.%02u", at / 4u, (at % 4u) * 25u);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_decimal(&buffer_line, at / 4u, 1u);
+            mmgr_line_put(&buffer_line, ".");
+            mmgr_line_decimal(&buffer_line, (at % 4u) * 25u, 2u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         if (orior_exact_from_decimal(
                 text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR), PLACES,
                 &positions[at]) != ORIOR_EXACT_OK)
         {
             return 0;
         }
-        values[at] = (uint64_t)(at % RUN_CYCLE);
+        values[at] = (embed_u64)(at % RUN_CYCLE);
     }
     return 1;
 }
 
-static double sweep(const OriorExactArm *arm, const OriorExactInteger *positions, const uint64_t *values,
+static double sweep(const OriorExactArm *arm, const OriorExactInteger *positions, const embed_u64 *values,
                     const OriorExactInteger *lags, size_t *answers, unsigned int places)
 {
-    const clock_t started = clock();
+    const unsigned long long started = platform_clock_ns();
     for (unsigned int again = 0u; again < REPEATS; again++)
     {
         for (unsigned int at = 0u; at < LAGS; at++)
@@ -61,11 +65,11 @@ static double sweep(const OriorExactArm *arm, const OriorExactInteger *positions
             answers[at] = arm->agreement(positions, values, (size_t)places, &lags[at]);
         }
     }
-    return (double)(clock() - started) / (double)CLOCKS_PER_SEC;
+    return (double)(platform_clock_ns() - started) / 1.0e9;
 }
 
 static int grade_arms(const OriorExactArm *const *arms, unsigned int count, const OriorExactInteger *positions,
-                      const uint64_t *values, const OriorExactInteger *lags, const size_t *reference, size_t *matched,
+                      const embed_u64 *values, const OriorExactInteger *lags, const size_t *reference, size_t *matched,
                       unsigned int places, double portable_seconds, const char *portable_name)
 {
     int wrong = 0;
@@ -90,24 +94,54 @@ static int grade_arms(const OriorExactArm *const *arms, unsigned int count, cons
         char verdict[96];
         if (differs != 0u)
         {
-            (void)snprintf(verdict, sizeof(verdict), "DISAGREES on %u of %u lags", differs, LAGS);
+            VerbaLinea buffer_line = mmgr_line_over(verdict, sizeof(verdict));
+            mmgr_line_put(&buffer_line, "DISAGREES on ");
+            mmgr_line_decimal(&buffer_line, differs, 1u);
+            mmgr_line_put(&buffer_line, " of ");
+            mmgr_line_decimal(&buffer_line, LAGS, 1u);
+            mmgr_line_put(&buffer_line, " lags");
+            (void)mmgr_line_finish(&buffer_line);
         }
         else if (seconds > 0.0)
         {
-            (void)snprintf(verdict, sizeof(verdict), "agrees, %.2fx", portable_seconds / seconds);
+            VerbaLinea buffer_line = mmgr_line_over(verdict, sizeof(verdict));
+            mmgr_line_put(&buffer_line, "agrees, ");
+            mmgr_line_fixed(&buffer_line, (double)(portable_seconds / seconds), 2u, 0u, EMBED_FALSE);
+            mmgr_line_put(&buffer_line, "x");
+            (void)mmgr_line_finish(&buffer_line);
         }
         else
         {
-            (void)snprintf(verdict, sizeof(verdict), "agrees, too fast to time");
+            VerbaLinea buffer_line = mmgr_line_over(verdict, sizeof(verdict));
+            mmgr_line_put(&buffer_line, "agrees, too fast to time");
+            (void)mmgr_line_finish(&buffer_line);
         }
-        printf("  %-14s %-10.3f %-12s %s\n", arm->name, seconds, portable_name, verdict);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, arm->name, 14u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[48];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                mmgr_line_fixed(&linea_piece_line, (double)(seconds), 3u, 0u, EMBED_FALSE);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 10u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_columns(output_line, portable_name, 12u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put(output_line, verdict);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
     return wrong;
 }
 
 int program_main(int argc, char **argv)
 {
-    static uint64_t values[RUN_PLACES];
+    static embed_u64 values[RUN_PLACES];
     static OriorExactInteger lags[LAGS];
     static size_t reference[LAGS];
     static size_t matched[LAGS];
@@ -115,10 +149,16 @@ int program_main(int argc, char **argv)
     unsigned int places = RUN_DEFAULT;
     if (argc > 1)
     {
-        const long requested = strtol(argv[1], NULL, 10);
+        const long requested = (long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = argv[1], .end = NULL);
         if ((requested < 16) || (requested > (long)RUN_PLACES))
         {
-            printf("  positions must be between 16 and %u\n", RUN_PLACES);
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "  positions must be between 16 and ");
+                mmgr_line_decimal(output_line, RUN_PLACES, 1u);
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
             return 1;
         }
         places = (unsigned int)requested;
@@ -128,37 +168,106 @@ int program_main(int argc, char **argv)
         (size_t)places * sizeof(OriorExactInteger), platform_place_g_program_owner, 0);
     if (positions == NULL)
     {
-        printf("  %u positions of %u limbs could not be allocated\n", places, (unsigned int)ORIOR_EXACT_LIMBS);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_decimal(output_line, places, 1u);
+            mmgr_line_put(output_line, " positions of ");
+            mmgr_line_decimal(output_line, (unsigned int)ORIOR_EXACT_LIMBS, 1u);
+            mmgr_line_put(output_line, " limbs could not be allocated");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         return 1;
     }
 
     if (plant(positions, values, places) == 0)
     {
-        printf("  the run would not fit the scale\n");
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  the run would not fit the scale");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         platform_cell_released(positions, platform_place_g_program_owner);
         return 1;
     }
     for (unsigned int at = 0u; at < LAGS; at++)
     {
         char text[64];
-        (void)snprintf(text, sizeof(text), "%u.%02u", (at + 1u) / 4u, ((at + 1u) % 4u) * 25u);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_decimal(&buffer_line, (at + 1u) / 4u, 1u);
+            mmgr_line_put(&buffer_line, ".");
+            mmgr_line_decimal(&buffer_line, ((at + 1u) % 4u) * 25u, 2u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         if (orior_exact_from_decimal(
                 text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR), PLACES,
                 &lags[at]) != ORIOR_EXACT_OK)
         {
-            printf("  lag %u would not fit the scale\n", at);
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "  lag ");
+                mmgr_line_decimal(output_line, at, 1u);
+                mmgr_line_put(output_line, " would not fit the scale");
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
             platform_cell_released(positions, platform_place_g_program_owner);
             return 1;
         }
     }
 
-    printf("\n  %u positions, %u lags, %u limbs of 32 bits, %u decimal places\n\n", places, LAGS,
-           (unsigned int)ORIOR_EXACT_LIMBS, (unsigned int)PLACES);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  ");
+        mmgr_line_decimal(output_line, places, 1u);
+        mmgr_line_put(output_line, " positions, ");
+        mmgr_line_decimal(output_line, LAGS, 1u);
+        mmgr_line_put(output_line, " lags, ");
+        mmgr_line_decimal(output_line, (unsigned int)ORIOR_EXACT_LIMBS, 1u);
+        mmgr_line_put(output_line, " limbs of 32 bits, ");
+        mmgr_line_decimal(output_line, (unsigned int)PLACES, 1u);
+        mmgr_line_put(output_line, " decimal places\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     const OriorExactArm *portable = orior_exact_portable_arm();
     const double portable_seconds = sweep(portable, positions, values, lags, reference, places);
-    printf("  %-14s %-10s %-12s %s\n", "arm", "seconds", "against", "verdict");
-    printf("  %-14s %-10.3f %-12s %s\n", portable->name, portable_seconds, "itself", "the reference");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, "arm", 14u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "seconds", 10u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "against", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "verdict");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, portable->name, 14u);
+        mmgr_line_put(output_line, " ");
+        {
+            char linea_piece[48];
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            mmgr_line_fixed(&linea_piece_line, (double)(portable_seconds), 3u, 0u, EMBED_FALSE);
+            (void)mmgr_line_finish(&linea_piece_line);
+            mmgr_line_put_columns(output_line, linea_piece, 10u);
+        }
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "itself", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "the reference");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     const OriorExactArm *arms[6];
     unsigned int count = 0u;
@@ -203,13 +312,24 @@ int program_main(int argc, char **argv)
 
     if (count == 0u)
     {
-        printf("\n  no arm beyond portable was built into this binary or answered on this machine\n");
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  no arm beyond portable was built into this binary or answered on this machine");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
     }
 
     const size_t expected_at_period = (size_t)(places - 4u);
-    printf("\n  planted period is lag 4. portable read %llu, arithmetic reads %llu: %s\n",
-           (unsigned long long)reference[3], (unsigned long long)expected_at_period,
-           (reference[3] == expected_at_period) ? "agree" : "DISAGREE");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  planted period is lag 4. portable read ");
+        mmgr_line_decimal(output_line, (unsigned long long)reference[3], 1u);
+        mmgr_line_put(output_line, ", arithmetic reads ");
+        mmgr_line_decimal(output_line, (unsigned long long)expected_at_period, 1u);
+        mmgr_line_put(output_line, ": ");
+        mmgr_line_put(output_line, (reference[3] == expected_at_period) ? "agree" : "DISAGREE");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     if (reference[3] != expected_at_period)
     {
         wrong = 1;
@@ -219,9 +339,32 @@ int program_main(int argc, char **argv)
     {
         positions[at] = positions[at - 1u];
     }
-    printf("\n  the same run with the position before every eighth entry repeated\n\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "\n  the same run with the position before every eighth entry repeated\n");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     const double repeated_seconds = sweep(portable, positions, values, lags, reference, places);
-    printf("  %-14s %-10.3f %-12s %s\n", portable->name, repeated_seconds, "itself", "the reference");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put_columns(output_line, portable->name, 14u);
+        mmgr_line_put(output_line, " ");
+        {
+            char linea_piece[48];
+            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+            mmgr_line_fixed(&linea_piece_line, (double)(repeated_seconds), 3u, 0u, EMBED_FALSE);
+            (void)mmgr_line_finish(&linea_piece_line);
+            mmgr_line_put_columns(output_line, linea_piece, 10u);
+        }
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put_columns(output_line, "itself", 12u);
+        mmgr_line_put(output_line, " ");
+        mmgr_line_put(output_line, "the reference");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     if (grade_arms(arms, count, positions, values, lags, reference, matched, places, repeated_seconds,
                    portable->name) != 0)
     {
@@ -234,15 +377,29 @@ int program_main(int argc, char **argv)
         const size_t device_answer = orior_exact_agreement_cuda(positions, values, (size_t)places, &lags[3]);
         if (device_answer == (size_t)-1)
         {
-            printf("\n  the device errored on the run at %u limbs. The cuda row is the portable arm\n",
-                   (unsigned int)ORIOR_EXACT_LIMBS);
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "\n  the device errored on the run at ");
+                mmgr_line_decimal(output_line, (unsigned int)ORIOR_EXACT_LIMBS, 1u);
+                mmgr_line_put(output_line, " limbs. The cuda row is the portable arm");
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
             wrong = 1;
         }
         else
         {
-            printf("\n  the device itself answered lag 4: %llu, portable reads %llu: %s\n",
-                   (unsigned long long)device_answer, (unsigned long long)reference[3],
-                   (device_answer == reference[3]) ? "agree" : "DISAGREE");
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, "\n  the device itself answered lag 4: ");
+                mmgr_line_decimal(output_line, (unsigned long long)device_answer, 1u);
+                mmgr_line_put(output_line, ", portable reads ");
+                mmgr_line_decimal(output_line, (unsigned long long)reference[3], 1u);
+                mmgr_line_put(output_line, ": ");
+                mmgr_line_put(output_line, (device_answer == reference[3]) ? "agree" : "DISAGREE");
+                mmgr_line_ch(output_line, '\n');
+                platform_line_out_ended();
+            }
             if (device_answer != reference[3])
             {
                 wrong = 1;
@@ -251,7 +408,11 @@ int program_main(int argc, char **argv)
     }
 #endif
 
-    printf("\n");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     platform_cell_released(positions, platform_place_g_program_owner);
     return wrong;
 }

@@ -217,6 +217,21 @@ int platform_environment_set(const char *name, const char *value);
 // a handler of a signal, which hears the number of the signal
 typedef void (*PlatformSignalHandler)(int number);
 
+// The numbers of the signals that a handler hears or that a program ends by. They are an interrupt from the terminal,
+// an abort and a fault of an address. They are also a fault of arithmetic, an instruction that is not one, and a trap.
+// Each is the number that the system gives the signal. Windows numbers no trap
+#define PLATFORM_SIGNAL_INTERRUPT 2
+#define PLATFORM_SIGNAL_ADDRESS 11
+#define PLATFORM_SIGNAL_ARITHMETIC 8
+#define PLATFORM_SIGNAL_INSTRUCTION 4
+#if defined(_WIN32)
+#define PLATFORM_SIGNAL_ABORT 22
+#define PLATFORM_SIGNAL_TRAP 0
+#else
+#define PLATFORM_SIGNAL_ABORT 6
+#define PLATFORM_SIGNAL_TRAP 5
+#endif
+
 // The signal `number` heard by `handler` from now on, as signal sets it. SIG_IGN ignores the signal, and SIG_DFL
 // gives it back to the system. The answer is the handler before, as signal answers it
 PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler handler);
@@ -236,6 +251,10 @@ extern const char g_platform_list_separator;
 
 // the size of the file at `path` into `bytes`: 1, or 0 where the system cannot open the file
 int platform_file_size(const char *path, unsigned long long *bytes);
+
+// The time of the last write of the file at `path` into `microseconds`, in microseconds of the calendar since
+// 1970: 1, or 0 where the system has no file there
+int platform_file_modified(const char *path, unsigned long long *microseconds);
 
 // The bytes of the file at `path` into `out`, at max `capacity` of them, with their count in `bytes`. 1 where the whole
 // file fit, 0 where the system cannot read it or it does not fit
@@ -276,10 +295,11 @@ typedef struct
     int writing;               // One for a file written, and 0 for a file read.
     int text;                  // One for a text file on Windows.
 
-    int failed;   // One once a write or a read of the system failed.
-    int ended;    // One once a read met the end of the file.
-    size_t held;  // The bytes of the buffer that a read holds.
-    size_t taken; // The bytes of those that the program took.
+    int failed;          // One once a write or a read of the system failed.
+    int ended;           // One once a read met the end of the file.
+    size_t held;         // The bytes of the buffer that a read holds.
+    size_t taken;        // The bytes of those that the program took.
+    VerbaLinea *through; // The line that the file writes through in place of its own, or NULL.
     char buffer[PLATFORM_FILE_BUFFER_BYTES];
 } PlatformFile;
 
@@ -292,6 +312,11 @@ PlatformFile *platform_file_open(const char *path, const char *mode);
 // stdin reads it otherwise. The answer is the file, a cell of the pool. It is NULL where the process has no input
 // stream or the pool cannot meet the cell
 PlatformFile *platform_file_input(int binary);
+
+// The output stream of the process open as a file written, its bytes as they are. It writes through the line of the
+// output stream, and its writes and those of platform_line_out go out in the order of the program. It is one file
+// for the process, which each call answers. Its close flushes it and keeps it, with the stream open
+PlatformFile *platform_file_output(void);
 
 // What a file written holds goes to the system, and then the file closes and its cell goes back. The answer is 0, or
 // PLATFORM_FILE_END where a write or the close failed. NULL is no file and answers PLATFORM_FILE_END
@@ -342,6 +367,52 @@ int platform_file_flush(PlatformFile *file);
 // where the system refused. The end of the file is no longer met after a move
 int platform_file_seek(PlatformFile *file, long long offset, int whence);
 
+// ---- the fields of a text or of a file ----
+
+// the bytes of the longest field that a read of a file takes, its terminator among them
+#define PLATFORM_FIELD_BYTES 256u
+
+// A text or a file read a field at a time, as a program reads the fields of a line of numbers and words. Each read
+// skips the whitespace before its field. A field of a file is a run of bytes up to the next whitespace. A read of a
+// number or a word there takes the whole run. A text reads a number up to its last digit, and a word up to the next
+// whitespace
+typedef struct
+{
+    const char *at;                 // The next byte of the text, where `file` is NULL [BORROWS].
+    PlatformFile *file;             // The file, or NULL for a text [BORROWS].
+    char run[PLATFORM_FIELD_BYTES]; // The last run of bytes of the file.
+} PlatformFields;
+
+// the fields of a terminated text, from its start: 1
+int platform_fields_text(PlatformFields *fields, const char *text);
+
+// the fields of a file, from its place now: 1
+int platform_fields_file(PlatformFields *fields, PlatformFile *file);
+
+// The next word in `word`, terminated: 1, or 0 where no word comes or the word does not fit in `room` bytes. A NULL
+// `word` skips the word
+int platform_field_word(PlatformFields *fields, char *word, size_t room);
+
+// the next number of base 10 in `*value`, which a NULL `value` skips: 1, or 0 where none comes or it passes the type
+int platform_field_i32(PlatformFields *fields, int *value);
+int platform_field_u32(PlatformFields *fields, unsigned int *value);
+int platform_field_i64(PlatformFields *fields, long long *value);
+int platform_field_u64(PlatformFields *fields, unsigned long long *value);
+
+// The next number of base 16 in `*value`, of at max `digits_most` digits where that is not 0: 1, or 0 where none comes
+// or it passes 32 bits
+int platform_field_hex(PlatformFields *fields, unsigned int *value, unsigned int digits_most);
+
+// the next number with a point or an exponent in `*value`: 1, or 0 where none comes
+int platform_field_double(PlatformFields *fields, double *value);
+
+// The bytes of `text` next. Each whitespace of `text` matches any whitespace that comes, or none, and each other byte
+// matches itself. On a file each word of `text` matches the next run. 1, or 0 where a byte does not match
+int platform_field_text(PlatformFields *fields, const char *text);
+
+// 1 where the text holds no byte after the fields read
+int platform_fields_ended(const PlatformFields *fields);
+
 // the place of the file, as ftell answers it: the bytes before the next write or read, or -1 where the system refused
 long long platform_file_tell(PlatformFile *file);
 
@@ -353,6 +424,9 @@ int platform_file_ended(const PlatformFile *file);
 
 // the file at `path` removed: 1, or 0 where the system refused or no file was there
 int platform_file_removed(const char *path);
+
+// the empty folder at `path` removed: 1, or 0 where the system refused or no empty folder was there
+int platform_folder_removed(const char *path);
 
 // the folder at `path` made: 1 where it is there after the call, made now or before
 int platform_folder_made(const char *path);
@@ -372,6 +446,9 @@ typedef void (*PlatformFolderEntry)(void *context, const char *name, int folder)
 // "." and ".." left out. The answer is 1, or 0 where `path` is no folder that the system opens
 int platform_folder_listed(const char *path, PlatformFolderEntry each, void *context);
 
+// the number of the last error of the system in this thread: errno on POSIX, and the last error of Windows
+int platform_error_last(void);
+
 // the number that the system gives the process
 unsigned long long platform_process_id(void);
 
@@ -383,6 +460,26 @@ unsigned long long platform_epoch_seconds(void);
 
 // the clock of the calendar in microseconds since the start of 1970, UTC
 unsigned long long platform_epoch_microseconds(void);
+
+// The date and the time of the local clock of the system. The year is in full. The hour, the minute and the second
+// count from 0, and each other field from 1
+typedef struct
+{
+    unsigned int year;
+    unsigned int month;
+    unsigned int day;
+    unsigned int hour;
+    unsigned int minute;
+    unsigned int second;
+} PlatformCalendar;
+
+// The element of `count` elements of `size` bytes at `base` that `order` reads as equal to `key`, by halves of the
+// elements. The elements stand in the order of `order`, as bsearch takes them. NULL where no element is equal
+const void *platform_sorted_found(const void *key, const void *base, size_t count, size_t size,
+                                  int (*order)(const void *key, const void *element));
+
+// the date and the time of the local clock now, in `*calendar`: 1, or 0 where the system gives none
+int platform_calendar_read(PlatformCalendar *calendar);
 
 // the processors that the system runs threads on, 1 at the fewest
 unsigned int platform_processors(void);
@@ -420,6 +517,9 @@ int platform_at_close(void (*hook)(void));
 // The process ended with `code` as its exit code, as exit ends it. platform_close runs first, with its hooks. The
 // line goes out and the pool goes back
 void platform_process_ended(int code);
+
+// the process ended at once, as abort ends it: no call of platform_at_close runs, and no stream flushes
+void platform_process_aborted(void);
 
 // The library at `name` loaded, by the search of the system where the name holds no folder. The handle, or NULL where
 // the system cannot load it
@@ -463,12 +563,12 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
 // not there grants nothing
 typedef struct
 {
-    const char *const *reads;   // The folders that it reads [BORROWS].
-    unsigned int read_count;    // The count of `reads`.
-    const char *const *writes;  // The folders that it reads and writes [BORROWS].
-    unsigned int write_count;   // The count of `writes`.
-    const char *const *runs;    // The folders whose programs it runs [BORROWS].
-    unsigned int run_count;     // The count of `runs`.
+    const char *const *reads;  // The folders that it reads [BORROWS].
+    unsigned int read_count;   // The count of `reads`.
+    const char *const *writes; // The folders that it reads and writes [BORROWS].
+    unsigned int write_count;  // The count of `writes`.
+    const char *const *runs;   // The folders whose programs it runs [BORROWS].
+    unsigned int run_count;    // The count of `runs`.
 } PlatformBox;
 
 // a setting of the environment of a program started: `name` set to `value`, or taken out where `value` is NULL
@@ -585,8 +685,8 @@ int platform_programs_open(void);
 // ---- the streams of the remote mode ----
 
 // A stream is a handle of the system that reads and writes bytes and never waits. It is a local socket, or the standard
-// input or output of this process, or a TCP connection. Linux and macOS give each call. Windows gives the calls of a TCP
-// stream. It refuses a local socket and the standard streams, which only the far end of the remote mode needs
+// input or output of this process, or a TCP connection. Linux and macOS give each call. Windows gives the calls of a
+// TCP stream. It refuses a local socket and the standard streams, which only the far end of the remote mode needs
 
 // A local socket that listens at `path`, in a folder that only the reader can open, its handle into `listener`. A file
 // left at `path` by an ended listener goes first. 1, or 0 where the system refuses
@@ -643,8 +743,8 @@ int platform_pipe_pair(unsigned long long *read_end, unsigned long long *write_e
 void platform_pipe_unwaited(unsigned long long end);
 
 // At most `size` bytes of `bytes` written to the write end `write_end`, of a pipe or of a program. The write waits for
-// nothing where the end writes with no wait. The answer is their count, 0 where the pipe is full, or -1 where its reader
-// closed it
+// nothing where the end writes with no wait. The answer is their count, 0 where the pipe is full, or -1 where its
+// reader closed it
 long long platform_pipe_offered(unsigned long long write_end, const void *bytes, unsigned long long size);
 
 // the end `end` of a pipe that platform_pipe_pair made, closed

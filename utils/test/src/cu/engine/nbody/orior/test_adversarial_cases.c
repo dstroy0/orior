@@ -2,6 +2,7 @@
 // test_adversarial_cases.c: the adversarial cases: nets, overlaps, boundaries, symbols
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "test_adversarial_internal.h"
 
@@ -13,10 +14,10 @@
  * @note Its own generator instead of rand(), because a case that cannot be reproduced from a
  *       printed seed on another machine is not a case anyone can act on.
  */
-uint32_t adversarial_next(uint64_t *const state)
+embed_u32 adversarial_next(embed_u64 *const state)
 {
     *state = (*state * 6364136223846793005ULL) + 1442695040888963407ULL;
-    return (uint32_t)(*state >> 33);
+    return (embed_u32)(*state >> 33);
 }
 
 /**
@@ -40,12 +41,12 @@ uint32_t adversarial_next(uint64_t *const state)
  *       a failing case reduces from its printed seed. bench_corpora exports no general generator to
  *       draw those from.
  */
-void adversarial_fill_field(uint8_t *const corpus, const size_t corpus_len, const uint32_t alphabet,
-                            uint64_t *const state)
+void adversarial_fill_field(embed_u8 *const corpus, const size_t corpus_len, const embed_u32 alphabet,
+                            embed_u64 *const state)
 {
     for (size_t at = 0u; at < corpus_len; at += 1u)
     {
-        corpus[at] = (uint8_t)(adversarial_next(state) % alphabet);
+        corpus[at] = (embed_u8)(adversarial_next(state) % alphabet);
     }
 }
 
@@ -61,8 +62,8 @@ void adversarial_fill_field(uint8_t *const corpus, const size_t corpus_len, cons
  * @note The reference is orior_naive and the comparison is EXACT. Counts are integers, and a
  *       tolerance here would be a defect.
  */
-static int adversarial_grade_against_reference(const uint8_t *const corpus, const size_t corpus_len,
-                                               const uint8_t *const needle, const size_t needle_len,
+static int adversarial_grade_against_reference(const embed_u8 *const corpus, const size_t corpus_len,
+                                               const embed_u8 *const needle, const size_t needle_len,
                                                const char *const label)
 {
     const size_t expected = orior_naive(corpus, corpus_len, needle, needle_len);
@@ -113,8 +114,8 @@ static int adversarial_grade_against_reference(const uint8_t *const corpus, cons
  */
 int adversarial_case_differential_net(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t needle[ADVERSARIAL_NEEDLE];
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 needle[ADVERSARIAL_NEEDLE];
     int failed = 0;
 
     if (corpus == NULL)
@@ -128,10 +129,10 @@ int adversarial_case_differential_net(void)
         return 1;
     }
 
-    for (uint32_t seed = 0u; seed < ADVERSARIAL_SEEDS; seed += 1u)
+    for (embed_u32 seed = 0u; seed < ADVERSARIAL_SEEDS; seed += 1u)
     {
-        uint64_t state = 0x9E3779B97F4A7C15ULL ^ (uint64_t)seed;
-        const uint32_t alphabet = 1u + (adversarial_next(&state) % ADVERSARIAL_SYMBOLS);
+        embed_u64 state = 0x9E3779B97F4A7C15ULL ^ (embed_u64)seed;
+        const embed_u32 alphabet = 1u + (adversarial_next(&state) % ADVERSARIAL_SYMBOLS);
         const size_t needle_len = 1u + (size_t)(adversarial_next(&state) % ADVERSARIAL_NEEDLE);
 
         adversarial_fill_field(corpus, ADVERSARIAL_CORPUS, alphabet, &state);
@@ -146,12 +147,21 @@ int adversarial_case_differential_net(void)
         {
             for (size_t at = 0u; at < needle_len; at += 1u)
             {
-                needle[at] = (uint8_t)(adversarial_next(&state) % alphabet);
+                needle[at] = (embed_u8)(adversarial_next(&state) % alphabet);
             }
         }
 
         char label[64];
-        snprintf(label, sizeof(label), "seed %u alphabet %u needle %zu", seed, alphabet, needle_len);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            mmgr_line_put(&buffer_line, "seed ");
+            mmgr_line_decimal(&buffer_line, seed, 1u);
+            mmgr_line_put(&buffer_line, " alphabet ");
+            mmgr_line_decimal(&buffer_line, alphabet, 1u);
+            mmgr_line_put(&buffer_line, " needle ");
+            mmgr_line_decimal(&buffer_line, needle_len, 1u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
         failed += adversarial_grade_against_reference(corpus, ADVERSARIAL_CORPUS, needle, needle_len, label);
     }
 
@@ -191,8 +201,8 @@ int adversarial_case_overlapping(void)
 
     for (size_t row = 0u; row < (sizeof(rows) / sizeof(rows[0])); row += 1u)
     {
-        const uint8_t *const corpus = (const uint8_t *)rows[row].corpus;
-        const uint8_t *const needle = (const uint8_t *)rows[row].needle;
+        const embed_u8 *const corpus = (const embed_u8 *)rows[row].corpus;
+        const embed_u8 *const needle = (const embed_u8 *)rows[row].needle;
         const size_t corpus_len =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rows[row].corpus, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         const size_t needle_len =
@@ -240,12 +250,12 @@ int adversarial_case_overlapping(void)
  */
 int adversarial_case_boundaries(void)
 {
-    static const uint8_t field[] = {'x', 'y', 'z', 'q', 'x', 'y'};
+    static const embed_u8 field[] = {'x', 'y', 'z', 'q', 'x', 'y'};
     const size_t field_len = sizeof(field);
     int failed = 0;
 
     // A match at alignment zero, and a match at the final alignment, in one field.
-    static const uint8_t leading[] = {'x', 'y'};
+    static const embed_u8 leading[] = {'x', 'y'};
     const size_t first_count = orior_steer_count(field, field_len, leading, sizeof(leading), 1);
     if (first_count != 2u)
     {
@@ -276,7 +286,7 @@ int adversarial_case_boundaries(void)
     }
 
     // A needle longer than the corpus has no alignment to sit at.
-    static const uint8_t overlong[] = {'x', 'y', 'z', 'q', 'x', 'y', 'z'};
+    static const embed_u8 overlong[] = {'x', 'y', 'z', 'q', 'x', 'y', 'z'};
     const size_t none = orior_steer_count(field, field_len, overlong, sizeof(overlong), 1);
     if (none != 0u)
     {
@@ -292,7 +302,7 @@ int adversarial_case_boundaries(void)
     }
 
     // A single byte needle counts its symbol, the shortest probe the engine can place.
-    static const uint8_t single[] = {'x'};
+    static const embed_u8 single[] = {'x'};
     const size_t singles = orior_steer_count(field, field_len, single, sizeof(single), 1);
     if (singles != 2u)
     {
@@ -340,8 +350,8 @@ int adversarial_case_boundaries(void)
  */
 int adversarial_case_absent_symbol(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    static const uint8_t needle[] = {'a', 'b', 'c', 0xFFu};
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    static const embed_u8 needle[] = {'a', 'b', 'c', 0xFFu};
     int failed = 0;
 
     if (corpus == NULL)
@@ -356,21 +366,21 @@ int adversarial_case_absent_symbol(void)
     }
 
     // Three symbols, all of them carried by the needle, and 0xFF is not one of them.
-    uint64_t state = 0xD1B54A32D192ED03ULL;
+    embed_u64 state = 0xD1B54A32D192ED03ULL;
     for (size_t at = 0u; at < ADVERSARIAL_CORPUS; at += 1u)
     {
-        corpus[at] = (uint8_t)('a' + (adversarial_next(&state) % 3u));
+        corpus[at] = (embed_u8)('a' + (adversarial_next(&state) % 3u));
     }
 
     const size_t alignments = ADVERSARIAL_CORPUS - sizeof(needle) + 1u;
 
     orior_steer_probes_reset();
     const size_t plain_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
-    const uint64_t plain_reads = orior_steer_probes;
+    const embed_u64 plain_reads = orior_steer_probes;
 
     orior_steer_probes_reset();
     const size_t steered_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 1);
-    const uint64_t steered_reads = orior_steer_probes;
+    const embed_u64 steered_reads = orior_steer_probes;
 
     if ((plain_count != 0u) || (steered_count != 0u))
     {
@@ -441,8 +451,8 @@ int adversarial_case_absent_symbol(void)
  */
 int adversarial_case_all_survivors_false(void)
 {
-    uint8_t *const corpus = (uint8_t *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
-    uint8_t needle[32];
+    embed_u8 *const corpus = (embed_u8 *)platform_cell_taken(ADVERSARIAL_CORPUS, platform_place_g_program_owner, 0);
+    embed_u8 needle[32];
     int failed = 0;
 
     if (corpus == NULL)
@@ -465,8 +475,8 @@ int adversarial_case_all_survivors_false(void)
 
     orior_steer_probes_reset();
     const size_t plain = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 0);
-    const uint64_t reads = orior_steer_probes;
-    const uint64_t every_probe = (uint64_t)alignments * (uint64_t)ORIOR_STEER_ANCHORS;
+    const embed_u64 reads = orior_steer_probes;
+    const embed_u64 every_probe = (embed_u64)alignments * (embed_u64)ORIOR_STEER_ANCHORS;
 
     if ((reference != 0u) || (plain != 0u))
     {

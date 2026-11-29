@@ -479,8 +479,8 @@ int program_main(int count, char **arguments)
     {
         return 2;
     }
-    const char *const named = getenv("RECORD_BOUNDARY_PART");
-    const int every = (named == NULL) || (named[0] == '\0');
+    char named[256];
+    const int every = platform_environment("RECORD_BOUNDARY_PART", named, sizeof(named)) == 0ULL;
     unsigned int chosen = 0u;
     for (unsigned int part = 0u; (every == 0) && (part < BOUNDARY_TEST_PARTS); part += 1u)
     {

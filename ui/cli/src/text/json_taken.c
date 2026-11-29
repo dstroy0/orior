@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_taken.c: a JSON tree in a cell of its own, sized to the text that the call reads it from. The call counts its
 // tokens before the read. The nodes and texts are one cell, and the tokens a cell given back as the read ends
+#include "embed_types.h"
 #include "json_tree.h"
 
 #include "../command_line/pool.h"
@@ -27,9 +28,9 @@ typedef struct
 EMBED_INLINE int json_word_character(const JsonTakenCtx *args)
 {
     // Explicit cast reads the byte as its code point
-    return (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->character})) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (uint8_t)args->character})) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (uint8_t)args->character})) ||
+    return (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character})) ||
+           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->character})) ||
+           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character})) ||
            (args->character == '.') || (args->character == '+') || (args->character == '-');
 }
 

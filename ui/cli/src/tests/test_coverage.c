@@ -6,6 +6,7 @@
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/sort.h"
+#include "embed_types.h"
 #include "test_runs_internal.h"
 
 #include "../text/text.h"
@@ -139,7 +140,7 @@ EMBED_INLINE void cover_count(const TestCoverageCtx *args)
     {
         const char character = args->text[at];
         // Explicit cast reads the byte as its code point
-        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)character});
+        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character});
         args->counts->quotes += (character == '"') ? 1ULL : 0ULL;
         args->counts->numbers += (digit && !in_digits) ? 1ULL : 0ULL;
         in_digits = digit;

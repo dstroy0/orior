@@ -13,12 +13,10 @@
  * @note The test also times the free arm against the in order arm on both corpora and prints the ratio.
  *       The ratio is a measurement on this machine, and the test does not assert it.
  */
-#include "anchor_sift.h"
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/platform/platform.h"
-
-#include <math.h>
-#include <stdio.h>
-#include <time.h>
+#include "anchor_sift.h"
+#include "embed_types.h"
 
 #define CORPUS_BYTES 65536u
 #define NEEDLE_DRAWS 24u
@@ -33,10 +31,10 @@ static unsigned s_failures = 0u;
  * @param[in,out] state Generator state [BORROWS].
  * @return              Thirty-two pseudo-random bits.
  */
-static uint32_t next_random(uint64_t *state)
+static embed_u32 next_random(embed_u64 *state)
 {
     *state = (*state * 6364136223846793005ull) + 1442695040888963407ull;
-    return (uint32_t)(*state >> 32u);
+    return (embed_u32)(*state >> 32u);
 }
 
 /**
@@ -45,12 +43,12 @@ static uint32_t next_random(uint64_t *state)
  * @param[out] corpus Bytes to fill [BORROWS].
  * @param[in]  length How many.
  */
-static void fill_uniform(uint8_t *corpus, size_t length)
+static void fill_uniform(embed_u8 *corpus, size_t length)
 {
-    uint64_t state = 0x0123456789abcdefull;
+    embed_u64 state = 0x0123456789abcdefull;
     for (size_t at = 0u; at < length; at += 1u)
     {
-        corpus[at] = (uint8_t)(next_random(&state) >> 24u);
+        corpus[at] = (embed_u8)(next_random(&state) >> 24u);
     }
 }
 
@@ -60,20 +58,20 @@ static void fill_uniform(uint8_t *corpus, size_t length)
  * @param[out] corpus Bytes to fill [BORROWS].
  * @param[in]  length How many.
  */
-static void fill_skewed(uint8_t *corpus, size_t length)
+static void fill_skewed(embed_u8 *corpus, size_t length)
 {
-    uint64_t state = 0xfedcba9876543210ull;
+    embed_u64 state = 0xfedcba9876543210ull;
     for (size_t at = 0u; at < length; at += 1u)
     {
-        uint32_t draw = next_random(&state);
-        uint8_t symbol = 0u;
+        embed_u32 draw = next_random(&state);
+        embed_u8 symbol = 0u;
         // Each set low bit moves one symbol along. Symbol k has chance 2^-(k+1), and symbol 15 takes the rest.
         while (((draw & 1u) != 0u) && (symbol < 15u))
         {
             symbol += 1u;
             draw >>= 1u;
         }
-        corpus[at] = (uint8_t)('a' + symbol);
+        corpus[at] = (embed_u8)('a' + symbol);
     }
 }
 
@@ -85,7 +83,7 @@ static void fill_skewed(uint8_t *corpus, size_t length)
  * @param[in] needle_len The needle length to put in the plan.
  * @return               The plan.
  */
-static AnchorSiftPlan plan_for(const uint8_t *corpus, size_t length, size_t needle_len)
+static AnchorSiftPlan plan_for(const embed_u8 *corpus, size_t length, size_t needle_len)
 {
     size_t histogram[256] = {0u};
     for (size_t at = 0u; at < length; at += 1u)
@@ -103,7 +101,7 @@ static AnchorSiftPlan plan_for(const uint8_t *corpus, size_t length, size_t need
             distinct += 1u;
         }
     }
-    const AnchorSiftPlan plan = {-log2(collision), distinct, needle_len};
+    const AnchorSiftPlan plan = {-arith_log2(collision), distinct, needle_len};
     return plan;
 }
 
@@ -137,12 +135,12 @@ static void report(const char *name, int passed)
  * @param[in] corpus Bytes to search [BORROWS].
  * @param[in] seed   Seed for the needle positions.
  */
-static void check_agreement(const char *label, const uint8_t *corpus, uint64_t seed)
+static void check_agreement(const char *label, const embed_u8 *corpus, embed_u64 seed)
 {
     static const size_t lengths[] = {1u, 2u, 3u, 4u, 5u, 8u, 13u, 16u, 17u, 32u, 64u};
     const AnchorSiftArm arms[] = {anchor_sift_inorder, anchor_sift_free};
     unsigned disagreements = 0u;
-    uint64_t state = seed;
+    embed_u64 state = seed;
 
     for (size_t which = 0u; which < (sizeof(lengths) / sizeof(lengths[0])); which += 1u)
     {
@@ -150,7 +148,7 @@ static void check_agreement(const char *label, const uint8_t *corpus, uint64_t s
         for (unsigned draw = 0u; draw < NEEDLE_DRAWS; draw += 1u)
         {
             const size_t start = next_random(&state) % (CORPUS_BYTES - needle_len);
-            const uint8_t *needle = corpus + start;
+            const embed_u8 *needle = corpus + start;
             const size_t expected = anchor_sift_naive(corpus, CORPUS_BYTES, needle, needle_len);
             for (size_t arm = 0u; arm < (sizeof(arms) / sizeof(arms[0])); arm += 1u)
             {
@@ -163,7 +161,12 @@ static void check_agreement(const char *label, const uint8_t *corpus, uint64_t s
         }
     }
     char name[96];
-    snprintf(name, sizeof(name), "%s: the in order and free arms match the naive arm on every needle", label);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&buffer_line, label);
+        mmgr_line_put(&buffer_line, ": the in order and free arms match the naive arm on every needle");
+        (void)mmgr_line_finish(&buffer_line);
+    }
     report(name, disagreements == 0u);
 }
 
@@ -176,23 +179,23 @@ static void check_agreement(const char *label, const uint8_t *corpus, uint64_t s
  * @param[in] needle_len How many.
  * @return               Seconds of processor time.
  */
-static double time_arm(AnchorSiftArm arm, const uint8_t *corpus, const uint8_t *needle, size_t needle_len)
+static double time_arm(AnchorSiftArm arm, const embed_u8 *corpus, const embed_u8 *needle, size_t needle_len)
 {
     volatile size_t sink = 0u;
-    const clock_t start = clock();
+    const unsigned long long start = platform_clock_ns();
     for (unsigned pass = 0u; pass < TIMING_PASSES; pass += 1u)
     {
         sink = sink + arm(corpus, CORPUS_BYTES, needle, needle_len);
     }
-    return (double)(clock() - start) / (double)CLOCKS_PER_SEC;
+    return (double)(platform_clock_ns() - start) / 1.0e9;
 }
 
 int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    static uint8_t uniform[CORPUS_BYTES];
-    static uint8_t skewed[CORPUS_BYTES];
+    static embed_u8 uniform[CORPUS_BYTES];
+    static embed_u8 skewed[CORPUS_BYTES];
     fill_uniform(uniform, CORPUS_BYTES);
     fill_skewed(skewed, CORPUS_BYTES);
 

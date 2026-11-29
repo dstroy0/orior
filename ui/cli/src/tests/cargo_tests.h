@@ -2,20 +2,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cargo_tests.h: a tree's Rust tests, found as Cargo and the test harness find them, and run with cargo test.
 //
-// Each Cargo.toml of the tree that makes a package gives its targets: the library, each binary and each test, by its
-// [lib], [[bin]] and [[test]] tables and by the files Cargo finds on its own. Each target's modules are followed from
-// its first file, `mod name;` by `mod name;`, and in each file every function marked `#[test]`, or with an attribute
-// whose path ends in `test` as `#[tokio::test]`, is a test. A test is named as impero names a Python one, its file
-// first, `src/files.rs::listing::name`, and runs by the name the harness gives it, `files::listing::name`.
+// Each Cargo.toml of the tree that makes a package gives its targets: the library, each binary and each test. That is
+// by its [lib], [[bin]] and [[test]] tables, and by the files that Cargo finds on its own. The code follows each
+// target's modules from its first file, `mod name;` by `mod name;`. In each file, every function marked `#[test]`, or
+// with an attribute whose path ends in `test` as `#[tokio::test]`, is a test. A test has a name as impero names a
+// Python one, its file first, `src/files.rs::listing::name`. It runs by the name that the harness gives it,
+// `files::listing::name`.
 //
-// A run gives each target its own cargo test, every target's at once, with the words rust-analyzer gives an editor
-// for a test: the package by its name, the target, `--no-fail-fast`, and the names of the tests requested of it given
-// to the harness with `--exact`, or none where every test of it is requested, with `--show-output`, and
-// `--include-ignored` where each test is requested by its name. The harness's own report is read, and RUSTC_BOOTSTRAP
-// is not set for its report in JSON: Cargo builds every crate again for it, and again for the next build without it.
-// Each result is passed on as the harness prints it, and each failure's message and the line it failed at as its
-// process ends, from the panic it reports; a target whose build fails fails each of its tests with the compiler's first
-// error (cargo_scan.c, cargo_targets.c, cargo_found.c, cargo_run.c, cargo_binary.c)
+// A run gives each target its own cargo test, every target's at once, with the words that rust-analyzer gives an editor
+// for a test. That is the package by its name, the target, and `--no-fail-fast`. Then the names of the tests asked of
+// it, given to the harness with `--exact`, or none where the run asks for every test of it. Then `--show-output`, and
+// `--include-ignored` where the run names each test.
+//
+// The code reads the harness's own report, and does not set RUSTC_BOOTSTRAP for its report in JSON. Cargo builds every
+// crate again for it, and again for the next build without it. The code passes on each result as the harness prints it.
+// As the process ends, it passes on each failure's message and the line it failed at, from the panic that it reports. A
+// target whose build fails fails each of its tests with the compiler's first error (cargo_scan.c, cargo_targets.c,
+// cargo_found.c, cargo_run.c, cargo_binary.c)
 #ifndef CARGO_TESTS_H
 #define CARGO_TESTS_H
 #include "embed_dispatch_layout.h"
@@ -41,8 +44,8 @@ typedef struct
     const char *name;
 } CliCargoTarget;
 
-// A test as Cargo runs it: the test, its package's manifest in the tree, its package, its target, and its name as the
-// harness gives it
+// A test as Cargo runs it: the test, its package's manifest in the tree, its package, and its target. Also its name as
+// the harness gives it
 typedef struct
 {
     CliTest test;
@@ -64,9 +67,9 @@ typedef struct CliCargoPieceStruct
     char text[];
 } CliCargoPiece;
 
-// The Rust tests of a tree and the texts they take, with 1 in `full` where one did not fit: the tests in a cell at
-// their max, CLI_CARGO_FOUND at max, and their texts in pieces that never move, the newest first, CLI_CARGO_TEXT
-// bytes at max, every cell the temporary tier's, the call that finds the tests giving each back as it ends
+// The Rust tests of a tree and the texts they take, with 1 in `full` where one did not fit. The tests are in a cell at
+// their max, CLI_CARGO_FOUND at max. Their texts are in pieces that never move, the newest first, CLI_CARGO_TEXT bytes
+// at max. Every cell is the temporary tier's, and the call that finds the tests gives each back as it ends
 typedef struct
 {
     CliCargoFound *found;
@@ -79,14 +82,14 @@ typedef struct
 
 // whether `id`, a test's name or a file's path, is of Rust (cargo_found.c)
 int cli_cargo_is_rust(const CliCargoTestsIdCfg *args);
-// the Rust tests of the tree at `root` into `tests`, package by package in the order of their manifests' paths, those
-// it contained before given back; and the tests' cells given back, the tests left empty
+// the Rust tests of the tree at `root` into `tests`, package by package in the order of their manifests' paths. The
+// code gives back those that `tests` contained before
 void cli_cargo_find(const CliCargoTestsCfg *args);
 // how many cargo tests a run of `supplied`, `count` tests by their names or files by their paths, starts (cargo_run.c)
 unsigned int cli_cargo_targets_free(const CliCargoTestsInputCfg *args);
-// the program that runs the test `id` and the name the harness gives it, built as cargo test builds it, with the
-// package's folder for it to run in, for a debugger to start it: each into what is sized for CLI_PATH_MAX_LEN, 1, or 0
-// with why given (cargo_binary.c)
+// the program that runs the test `id`, and the name that the harness gives it, built as cargo test builds it. Also the
+// package's folder for it to run in, for a debugger to start it. Each goes into a field sized for CLI_PATH_MAX_LEN: 1,
+// or 0 with why given (cargo_binary.c)
 int cli_cargo_binary(const CliCargoTestsIdCfg *args);
 
 struct CliCargoTestsIdCfg
