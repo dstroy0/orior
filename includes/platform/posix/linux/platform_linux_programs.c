@@ -4,7 +4,8 @@
 // exec from the call that makes it, a child takes its processors and the idle policy, a wait watches a descriptor of
 // the process, a pseudo-terminal comes from pty.h, and the tree of a program is read from /proc for its processor time
 // and its stop. A confined child takes a seccomp filter that refuses the network, and each new process where it has no
-// box. A child with a box takes the box's Landlock rules
+// box. A child with a box takes the box's Landlock rules. On a kernel with no Landlock it takes a root of its own from
+// namespaces, with the box's folders mounted in it
 #if defined(__linux__)
 // pipe2, the affinity mask, the idle policy, the descriptor of a process and openpty are the system's, outside strict
 // C11
@@ -16,6 +17,7 @@
 #if defined(__linux__)
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <linux/audit.h>
 #include <linux/filter.h>
 #include <linux/landlock.h>
@@ -27,6 +29,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/prctl.h>
+#include <sys/mount.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -356,6 +359,16 @@ int platform_program_processor_time(const PlatformProgram *program, unsigned lon
 #define PLATFORM_BOXES 0
 #endif
 
+// 1 where a box also comes from namespaces and mounts, for a kernel with no Landlock. The system must have the calls
+// that clone a tree of mounts, move it, set its flags and change the root
+#if PLATFORM_BOXES && defined(SYS_open_tree) && defined(SYS_move_mount) && defined(SYS_mount_setattr) &&              \
+    defined(SYS_pivot_root) && defined(OPEN_TREE_CLONE) && defined(OPEN_TREE_CLOEXEC) &&                               \
+    defined(MOVE_MOUNT_F_EMPTY_PATH) && defined(MOUNT_ATTR_RDONLY) && defined(AT_RECURSIVE)
+#define PLATFORM_BOX_MOUNTS 1
+#else
+#define PLATFORM_BOX_MOUNTS 0
+#endif
+
 #if PLATFORM_BOXES
 // The folders of the system that each box holds, beside the folders of the start's own box. A box runs the programs of
 // the first list, reads the second, and reads and writes the devices of the third
@@ -425,14 +438,288 @@ static int platform_box_listed(int ruleset, const char *const *paths, unsigned i
     return ruled;
 }
 
-// The child kept in the box `box` through Landlock: the system's folders and the box's own, and no other. 1, or 0
-// with errno set where the kernel has no Landlock or refuses a rule
+#if PLATFORM_BOX_MOUNTS
+// The most paths of a box of mounts, the system's and the start's own together
+#define PLATFORM_BOX_MOUNTS_MAX 64u
+
+// The rights of a path in a box of mounts: it writes, it runs programs, and it opens devices. A path with none of them
+// only reads
+#define PLATFORM_BOX_MOUNT_WRITES 1u
+#define PLATFORM_BOX_MOUNT_RUNS 2u
+#define PLATFORM_BOX_MOUNT_DEVICES 4u
+
+// The folder that the child mounts its new root on. The child clones each path of its box before this mount covers it
+#define PLATFORM_BOX_MOUNT_ROOT "/tmp"
+
+// One path of a box of mounts. It has its name and length, its own rights, and its rights with those of each folder
+// that holds it. It records whether it is a folder, and whether an earlier path names it too. Then come the descriptor
+// of its clone or -1, and whether the clone is in the new root
+typedef struct
+{
+    const char *path;
+    size_t length;
+    unsigned int own;
+    unsigned int rights;
+    int folder;
+    int repeated;
+    int tree;
+    int placed;
+} PlatformBoxMount;
+
+// The paths of a box of mounts and their count
+typedef struct
+{
+    PlatformBoxMount mounts[PLATFORM_BOX_MOUNTS_MAX];
+    unsigned int count;
+} PlatformBoxMounts;
+
+// The `count` paths of `paths` added with the rights `rights`. A path that is not there adds nothing, and so does a path
+// that is not a folder or a file. 1, or 0 with errno set to E2BIG where the box has no room
+static int platform_box_mounts_listed(PlatformBoxMounts *mounts, const char *const *paths, unsigned int count,
+                                      unsigned int rights)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        struct stat about;
+        const int there = (stat(paths[at], &about) == 0) && (S_ISDIR(about.st_mode) || S_ISREG(about.st_mode));
+        if (there && (mounts->count == PLATFORM_BOX_MOUNTS_MAX))
+        {
+            errno = E2BIG;
+            return 0;
+        }
+        if (there)
+        {
+            PlatformBoxMount *const mount = &mounts->mounts[mounts->count];
+            mount->path = paths[at];
+            mount->length =
+                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = paths[at], .cap = PLATFORM_TEXT_TO_TERMINATOR);
+            mount->own = rights;
+            mount->rights = rights;
+            mount->folder = S_ISDIR(about.st_mode);
+            mount->repeated = 0;
+            mount->tree = -1;
+            mount->placed = 0;
+            mounts->count += 1u;
+        }
+    }
+    return 1;
+}
+
+// 1 where the path `outer` is the path `inner`, or a folder that holds it
+static int platform_box_mount_under(const PlatformBoxMount *inner, const PlatformBoxMount *outer)
+{
+    if ((outer->length > inner->length) ||
+        !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = inner->path, .cap = inner->length, .other = outer->path,
+                    .other_cap = outer->length))
+    {
+        return 0;
+    }
+    const char next = inner->path[outer->length];
+    return (next == '\0') || (next == '/') || (outer->path[outer->length - 1u] == '/');
+}
+
+// Each path takes the rights of each path that holds it, as Landlock grants them. A path that an earlier path names
+// again takes no mount of its own
+static void platform_box_mounts_joined(PlatformBoxMounts *mounts)
+{
+    for (unsigned int at = 0u; at < mounts->count; at += 1u)
+    {
+        PlatformBoxMount *const mount = &mounts->mounts[at];
+        for (unsigned int other = 0u; other < mounts->count; other += 1u)
+        {
+            const PlatformBoxMount *const outer = &mounts->mounts[other];
+            const int under = platform_box_mount_under(mount, outer);
+            mount->rights |= under ? outer->own : 0u;
+            mount->repeated = mount->repeated || (under && (other < at) && (outer->length == mount->length));
+        }
+    }
+}
+
+// The clone of each path, with its flags from its rights. A clone takes the mounts below its path too, and the program
+// sees each clone with no set-user bit. 1, or 0 with errno set where the kernel refuses a clone
+static int platform_box_mounts_cloned(PlatformBoxMounts *mounts)
+{
+    int cloned = 1;
+    for (unsigned int at = 0u; cloned && (at < mounts->count); at += 1u)
+    {
+        PlatformBoxMount *const mount = &mounts->mounts[at];
+        if (!mount->repeated)
+        {
+            // The flags of open_tree are bits of an unsigned int, and a descriptor number fits an int
+            mount->tree = (int)syscall(SYS_open_tree, AT_FDCWD, mount->path,
+                                       (unsigned int)(OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_RECURSIVE));
+            struct mount_attr flags;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &flags, .val = 0, .bytes = sizeof(flags));
+            flags.attr_set = MOUNT_ATTR_NOSUID |
+                             (((mount->rights & PLATFORM_BOX_MOUNT_WRITES) != 0u) ? 0u : MOUNT_ATTR_RDONLY) |
+                             (((mount->rights & PLATFORM_BOX_MOUNT_RUNS) != 0u) ? 0u : MOUNT_ATTR_NOEXEC) |
+                             (((mount->rights & PLATFORM_BOX_MOUNT_DEVICES) != 0u) ? 0u : MOUNT_ATTR_NODEV);
+            cloned = (mount->tree >= 0) && (syscall(SYS_mount_setattr, mount->tree, "", AT_EMPTY_PATH | AT_RECURSIVE,
+                                                    &flags, sizeof(flags)) == 0L);
+        }
+    }
+    return cloned;
+}
+
+// The path of `mount` in the new root, written to `target`, and each folder above it made in the new root. Then the
+// target itself, a folder or an empty file. A folder of an earlier clone has the folder already. 1, or 0 with errno set
+static int platform_box_mount_target(const PlatformBoxMount *mount, char *target, size_t capacity)
+{
+    VerbaLinea line = {target, capacity, 0ULL};
+    mmgr_line_put(&line, PLATFORM_BOX_MOUNT_ROOT);
+    mmgr_line_put(&line, mount->path);
+    const size_t length = mmgr_line_finish(&line);
+    if (!mmgr_line_ok(&line))
+    {
+        errno = ENAMETOOLONG;
+        return 0;
+    }
+    // The walk starts past the root and its '/', and it stops at each '/' after a folder above the target
+    size_t at = sizeof(PLATFORM_BOX_MOUNT_ROOT);
+    int made = 1;
+    while (made && (at < length))
+    {
+        const char *const slash =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = target + at, .cap = length - at, .byte = (uint8_t)'/');
+        // A '/' that chr finds is inside the target, past its start
+        const size_t end = (slash == NULL) ? length : (size_t)(slash - target);
+        const int last = end == length;
+        target[end] = '\0';
+        int result = 0;
+        if (!last || mount->folder)
+        {
+            result = mkdir(target, 0755);
+        }
+        else
+        {
+            const int file = open(target, O_RDONLY | O_CREAT | O_CLOEXEC, 0600);
+            result = (file >= 0) ? close(file) : -1;
+        }
+        made = (result == 0) || (errno == EEXIST);
+        target[end] = last ? '\0' : '/';
+        at = end + 1u;
+    }
+    return made;
+}
+
+// Each clone moved into the new root, the shortest path first. A folder is then there before each path that it holds.
+// 1, or 0 with errno set where a move fails
+static int platform_box_mounts_placed(PlatformBoxMounts *mounts)
+{
+    char target[PATH_MAX + sizeof(PLATFORM_BOX_MOUNT_ROOT)];
+    int placed = 1;
+    for (unsigned int round = 0u; placed && (round < mounts->count); round += 1u)
+    {
+        PlatformBoxMount *next = NULL;
+        for (unsigned int at = 0u; at < mounts->count; at += 1u)
+        {
+            PlatformBoxMount *const mount = &mounts->mounts[at];
+            const int waits = !mount->repeated && !mount->placed;
+            next = (waits && ((next == NULL) || (mount->length < next->length))) ? mount : next;
+        }
+        if (next != NULL)
+        {
+            next->placed = 1;
+            placed = platform_box_mount_target(next, target, sizeof(target)) &&
+                     (syscall(SYS_move_mount, next->tree, "", AT_FDCWD, target, MOVE_MOUNT_F_EMPTY_PATH) == 0L);
+        }
+    }
+    return placed;
+}
+
+// The text `text` of `length` bytes written to the file `path` of /proc. 1, or 0 with errno set
+static int platform_box_mapped(const char *path, const char *text, size_t length)
+{
+    const int file = open(path, O_WRONLY | O_CLOEXEC);
+    if (file < 0)
+    {
+        return 0;
+    }
+    const ssize_t written = write(file, text, length);
+    close(file);
+    // A length of a few bytes fits a ssize_t
+    return written == (ssize_t)length;
+}
+
+// The map of the file `path` that gives the number `id` the same number inside the namespace. 1, or 0 with errno set
+static int platform_box_id_mapped(const char *path, unsigned long long id)
+{
+    char text[64];
+    VerbaLinea line = {text, sizeof(text), 0ULL};
+    mmgr_line_decimal(&line, id, 1u);
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_decimal(&line, id, 1u);
+    mmgr_line_put(&line, " 1\n");
+    const size_t length = mmgr_line_finish(&line);
+    return platform_box_mapped(path, text, length);
+}
+
+// The new root made the root of the child, and the old root taken away. The new root then takes no write and runs
+// nothing. 1, or 0 with errno set
+static int platform_box_rooted(void)
+{
+    struct mount_attr flags;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &flags, .val = 0, .bytes = sizeof(flags));
+    flags.attr_set = MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV | MOUNT_ATTR_NOEXEC;
+    return (chdir(PLATFORM_BOX_MOUNT_ROOT) == 0) && (syscall(SYS_pivot_root, ".", ".") == 0L) &&
+           (umount2(".", MNT_DETACH) == 0) && (chdir("/") == 0) &&
+           (syscall(SYS_mount_setattr, AT_FDCWD, "/", 0u, &flags, sizeof(flags)) == 0L);
+}
+
+// The child kept in the box `box` through namespaces of its own, for a kernel with no Landlock. Its new root holds the
+// system's folders and the box's own, each mounted with its rights, and no other. Its network has no device. Its
+// folder stays the folder that it had. 1, or 0 with errno set where the kernel refuses a step
+static int platform_child_mounted(const PlatformBox *box)
+{
+    char folder[PATH_MAX];
+    if (getcwd(folder, sizeof(folder)) == NULL)
+    {
+        return 0;
+    }
+    PlatformBoxMounts mounts;
+    mounts.count = 0u;
+    const int listed =
+        platform_box_mounts_listed(&mounts, s_platform_box_runs,
+                                   sizeof(s_platform_box_runs) / sizeof(s_platform_box_runs[0]),
+                                   PLATFORM_BOX_MOUNT_RUNS) &&
+        platform_box_mounts_listed(&mounts, s_platform_box_reads,
+                                   sizeof(s_platform_box_reads) / sizeof(s_platform_box_reads[0]), 0u) &&
+        platform_box_mounts_listed(&mounts, s_platform_box_writes,
+                                   sizeof(s_platform_box_writes) / sizeof(s_platform_box_writes[0]),
+                                   PLATFORM_BOX_MOUNT_WRITES | PLATFORM_BOX_MOUNT_DEVICES) &&
+        platform_box_mounts_listed(&mounts, box->reads, box->read_count, 0u) &&
+        platform_box_mounts_listed(&mounts, box->writes, box->write_count, PLATFORM_BOX_MOUNT_WRITES) &&
+        platform_box_mounts_listed(&mounts, box->runs, box->run_count, PLATFORM_BOX_MOUNT_RUNS);
+    if (!listed)
+    {
+        return 0;
+    }
+    platform_box_mounts_joined(&mounts);
+    // The numbers of the user and the group come before the namespace, which maps them
+    const unsigned long long user = getuid();
+    const unsigned long long group = getgid();
+    return (unshare(CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWNET) == 0) &&
+           platform_box_mapped("/proc/self/setgroups", "deny", 4u) &&
+           platform_box_id_mapped("/proc/self/uid_map", user) && platform_box_id_mapped("/proc/self/gid_map", group) &&
+           (mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) == 0) && platform_box_mounts_cloned(&mounts) &&
+           (mount("tmpfs", PLATFORM_BOX_MOUNT_ROOT, "tmpfs", MS_NOSUID | MS_NODEV, "mode=0755") == 0) &&
+           platform_box_mounts_placed(&mounts) && platform_box_rooted() && (chdir(folder) == 0);
+}
+#endif
+
+// The child kept in the box `box` through Landlock: the system's folders and the box's own, and no other. A kernel
+// with no Landlock keeps it through namespaces where the system has them. 1, or 0 with errno set where neither holds
+// it or the kernel refuses a rule
 static int platform_child_boxed(const PlatformBox *box)
 {
     const long abi = syscall(SYS_landlock_create_ruleset, NULL, 0u, LANDLOCK_CREATE_RULESET_VERSION);
     if (abi < 1L)
     {
+#if PLATFORM_BOX_MOUNTS
+        return platform_child_mounted(box);
+#else
         return 0;
+#endif
     }
     const unsigned long long handled = platform_box_handled(abi);
     struct landlock_ruleset_attr ruled;

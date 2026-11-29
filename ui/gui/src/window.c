@@ -25,6 +25,7 @@
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/comms/comms.h"
+#include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
 #include "../../cli/src/comms/sessions.h"
 #include "../../cli/src/debug/debug_pane.h"
@@ -227,6 +228,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_tip.init, GuiTipCfg, .tip = &args->window->tip);
     EMBED_CALL(gui_suggest.init, GuiSuggestCfg, .suggest = &args->window->suggest);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->rename);
+    EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->remote);
     if (!EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &args->window->background_fill,
                     .now_ms = cli_clock_milliseconds()) ||
         !EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &args->window->preferences_ground,
@@ -3580,7 +3582,7 @@ EMBED_INLINE int window_file_is(const GuiWindowCtx *args)
     static const char *const s_file_commands[] = {
         "create-folder",   "create-repository", "open-file",  "open-folder",     "open-folder-window", "create-project",
         "retain-template", "trust-tree",        "auto-save",  "auto-save-after", "format-on-save",     "trim",
-        "final-newline",   "reload-plugins",    "environment"};
+        "final-newline",   "reload-plugins",    "environment", "open-remote"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_file_commands,
                       .count = sizeof(s_file_commands) / sizeof(s_file_commands[0]));
 }
@@ -3635,6 +3637,45 @@ EMBED_INLINE int window_folder_window_open(const GuiWindowCtx *args)
     PlatformProgram spawned;
     if (!EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .words = words, .folder = args->name,
                     .settings = settings, .count = 1u, .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
+    {
+        (void)mmgr_line_finish(&err_msg);
+        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The window could not open: ", .name = why);
+        return 0;
+    }
+    return 1;
+}
+
+// This program started again on the far tree that the first word names as `user@host:folder`, a window of its own in
+// the remote mode. 1, or 0 with a notice
+EMBED_INLINE int window_remote_window_open(const GuiWindowCtx *args)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    CliLinkAddress address;
+    if (args->count == 0u)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Name the far tree: open-remote user@host:folder.", .failed = 1});
+        return 0;
+    }
+    if (!EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = args->words[0], .address_out = &address,
+                    .err_msg = &err_msg) ||
+        (address.way != CLI_LINK_SSH))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "The remote mode takes a far tree as user@host:folder.", .failed = 1});
+        return 0;
+    }
+    char program[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+                    .capacity_bytes = sizeof(program)))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "The window's own program could not be found.", .failed = 1});
+        return 0;
+    }
+    const char *const words[2] = {program, NULL};
+    const PlatformSetting settings[1] = {{"ORIOR_REMOTE", args->words[0]}};
+    PlatformProgram spawned;
+    if (!EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .words = words, .settings = settings,
+                    .count = 1u, .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The window could not open: ", .name = why);
@@ -4176,6 +4217,18 @@ EMBED_INLINE int window_file_run(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = path, .place = NULL);
         return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-remote"))
+    {
+        // A far tree opens in a window of its own, which the remote mode joins to the far host's imp. With no words the
+        // box asks for the far tree, and Enter opens it
+        if (args->count == 0u)
+        {
+            EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->remote);
+            window->pending = 1;
+            return 1;
+        }
+        return EMBED_CALL(window_remote_window_open, GuiWindowCtx, .words = args->words, .count = args->count);
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-folder") ||
         EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-folder-window"))
@@ -6460,6 +6513,22 @@ static void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
+    // the box of the far tree takes every key while it is open, and Enter opens the tree that it names
+    if (window->remote.open)
+    {
+        const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .rename = &window->remote, .name = name);
+        if (answer == GUI_RENAME_ACCEPTS)
+        {
+            const char *const words[1] = {window->remote.text};
+            (void)EMBED_CALL(window_remote_window_open, GuiWindowCtx, .words = words, .count = 1u);
+        }
+        if ((answer == GUI_RENAME_ACCEPTS) || (answer == GUI_RENAME_CLOSES))
+        {
+            EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->remote);
+        }
+        window->pending = 1;
+        return;
+    }
     const int menu_key = (g_cli_menus_open.levels == 0u) && !args->on &&
                          (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "ContextMenu") ||
                           EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "Shift+F10"));
@@ -6964,6 +7033,16 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
     {
         EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->rename, .raster = args->window->raster,
                    .glyphs = &args->window->glyphs, .palette = args->window->palette, .anchor = anchor,
+                   .bounds = frame->inside, .scale = frame->scale);
+    }
+    // The box of the far tree at the top of the work, a quarter of its width in. Its line is as tall as a line of code
+    if (args->window->remote.open)
+    {
+        const int line =
+            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = frame->scale);
+        const GuiRect top = {frame->inside.x + (frame->inside.width / 4), frame->inside.y + line, 0, line};
+        EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->remote, .raster = args->window->raster,
+                   .glyphs = &args->window->glyphs, .palette = args->window->palette, .anchor = top,
                    .bounds = frame->inside, .scale = frame->scale);
     }
 }
@@ -8649,6 +8728,12 @@ static void window_press(const GuiInputHandlerCfg *args)
         EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->rename);
         window->pending = 1;
     }
+    if (window->remote.open &&
+        !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .rename_read = &window->remote, .x = input->x, .y = input->y))
+    {
+        EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->remote);
+        window->pending = 1;
+    }
     if (input->button == GUI_BUTTON_MIDDLE)
     {
         EMBED_CALL(window_middle_press, GuiWindowCtx, .window = window, .x = input->x, .y = input->y);
@@ -9262,8 +9347,10 @@ static void window_text(const GuiInputHandlerCfg *args)
     {
         return;
     }
-    // the rename box takes all text while it is open
+    // the rename box and the box of the far tree take all text while one is open
     if (EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->rename, .text = args->input->text,
+                   .length = args->input->size) ||
+        EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->remote, .text = args->input->text,
                    .length = args->input->size))
     {
         window->pending = 1;

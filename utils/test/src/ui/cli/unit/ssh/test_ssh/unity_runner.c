@@ -7,6 +7,7 @@
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_ssh.h"
+#include "ui/cli/src/remote/remote_tree.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -18,6 +19,7 @@ extern void test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_
 extern void test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection(void);
 extern void test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each(void);
 extern void test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link(void);
+extern void test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder(void);
 
 
 /*=======Mock Management=====*/
@@ -79,13 +81,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("utils/test/src/ui/cli/unit/ssh/test_ssh/test_ssh.c");
-  run_test(test_x25519_gives_the_vector_of_rfc_7748_and_two_ends_share_one_secret, "test_x25519_gives_the_vector_of_rfc_7748_and_two_ends_share_one_secret", 56);
-  run_test(test_chacha20_gives_the_block_and_the_text_of_rfc_8439, "test_chacha20_gives_the_block_and_the_text_of_rfc_8439", 83);
-  run_test(test_poly1305_gives_the_tag_of_rfc_8439_and_of_a_long_message, "test_poly1305_gives_the_tag_of_rfc_8439_and_of_a_long_message", 111);
-  run_test(test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes, "test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes", 205);
-  run_test(test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection, "test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection", 284);
-  run_test(test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each, "test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each", 326);
-  run_test(test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link, "test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link", 380);
+  run_test(test_x25519_gives_the_vector_of_rfc_7748_and_two_ends_share_one_secret, "test_x25519_gives_the_vector_of_rfc_7748_and_two_ends_share_one_secret", 57);
+  run_test(test_chacha20_gives_the_block_and_the_text_of_rfc_8439, "test_chacha20_gives_the_block_and_the_text_of_rfc_8439", 84);
+  run_test(test_poly1305_gives_the_tag_of_rfc_8439_and_of_a_long_message, "test_poly1305_gives_the_tag_of_rfc_8439_and_of_a_long_message", 112);
+  run_test(test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes, "test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes", 206);
+  run_test(test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection, "test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection", 285);
+  run_test(test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each, "test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each", 327);
+  run_test(test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link, "test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link", 381);
+  run_test(test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder, "test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder", 463);
 
   return UNITY_END();
 }

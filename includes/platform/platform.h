@@ -561,7 +561,10 @@ typedef struct
 // each fork. Threads and an exec of the program itself still run. A system with no such call refuses a confined start.
 //
 // Where a confined start gives a `box`, the program may start children. On Linux Landlock holds it and each child to
-// the folders of the box. The seccomp filter refuses each socket of IPv4, IPv6 and packets. On Windows its job holds it
+// the folders of the box. A kernel with no Landlock gives it a root of its own that holds only those folders, and a
+// network with no device. The seccomp filter refuses each socket of IPv4, IPv6 and packets.
+//
+// On Windows its job holds it
 // and each child in one pool. The job ends them all as it closes, and lets nothing break away. On macOS the system
 // builds no box, and the start refuses each child as a start with no box does.
 //

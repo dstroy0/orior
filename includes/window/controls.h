@@ -19,6 +19,9 @@ typedef struct GuiControlsCfg GuiControlsCfg;
 #define GUI_CONTROL_CLOSE 2u
 #define GUI_CONTROL_NONE 3u
 #define GUI_CONTROL_GLYPH 14
+// A control's bead is as wide as a tool of the top menu. It bends what is under it evenly out to two thirds of its side
+_Static_assert((3 * GUI_CONTROL_GLYPH) <= (2 * GUI_TOP_MENU_TOOL),
+               "GUI_CONTROL_GLYPH passes two thirds of GUI_TOP_MENU_TOOL, where the bead bends the glyph's edges");
 
 // The controls drawn at `time_ms`: the three controls in the controls rectangle of the frame, each its glyph under
 // its bead. Nothing goes under the beads. The atlas of the beads sits at the rest places of the controls. The call

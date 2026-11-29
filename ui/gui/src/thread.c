@@ -874,22 +874,24 @@ static void view_frame(void)
 }
 
 // The hand's pointer ordered onto its own surface where it changed. The pointer is the dialog's while the dialog shows
-// it, else Preferences' while Preferences' window shows it, else the main window's. Each is at its own surface's scale.
-// A new shape or a new bake sends the picture, and a move sends the place alone. A picture still on its way to the
-// system's thread lets only the place go. A full ring leaves the order to the next pass
+// it, else Preferences' while Preferences' window shows it, else the main window's. A window that closes under the
+// pointer sends no leave. A pointer then counts only while its window shows.
+//
+// Each is at its own surface's scale. A new shape or a new bake sends the picture, and a move sends the place alone. A
+// picture still on its way to the system's thread lets only the place go. A full ring leaves the order to the next pass
 static void view_pointer_follow(void)
 {
     GuiWindow *const window = &s_view.window;
     GuiPointer *record = &window->pointer;
     unsigned int surface = CLI_VIEW_MAIN;
     int scale = window->frame.scale;
-    if (window->dialog_pointer.shown)
+    if (window->dialog_pointer.shown && window->dialog.displayed)
     {
         record = &window->dialog_pointer;
         surface = CLI_VIEW_DIALOG;
         scale = window->dialog.scale;
     }
-    else if (window->preferences_pointer.shown)
+    else if (window->preferences_pointer.shown && window->preferences.displayed)
     {
         record = &window->preferences_pointer;
         surface = CLI_VIEW_PREFERENCES;

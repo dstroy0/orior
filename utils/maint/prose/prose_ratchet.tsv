@@ -610,7 +610,7 @@ includes/window/sides.h	9
 includes/window/tip.c	1
 includes/window/tip.h	2
 includes/window/top_menu.c	3
-includes/window/top_menu.h	2
+includes/window/top_menu.h	1
 includes/window/wordmark.c	3
 includes/window/wordmark.h	7
 includes/window/work.c	1

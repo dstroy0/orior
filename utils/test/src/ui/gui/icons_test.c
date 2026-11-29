@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // icons_test.c: the icons' check: an icon is drawn on a square of pixels as its path says, a line's pixels covered and
 // the rest clear, a square's middle clear, the filled dots covered, an arc a ring, a curve of relative steps reaching
-// its end, the cog's teeth at its rim; an icon asked again is the one saved; and a name no icon has draws nothing
+// its end, the cog's teeth at its rim; each line inside its square, and the close glyph a cross; an icon asked again
+// is the one saved; and a name no icon has draws nothing
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../cli/cli_check.h"
@@ -68,6 +69,27 @@ int main(void)
     const GuiMask *const cog = EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = &icons, .name = "gear", .size = 16u, .stroke = 2.0f);
     cli_check((at(cog, 14u, 8u) > 200u) && (at(cog, 8u, 8u) < 40u) && (at(cog, 0u, 0u) == 0u),
               "the cog's tooth is at its rim, its hub about its middle, and its corner is clear");
+
+    // Each line of an icon stays inside its square. A line to a point past the square crosses its border, and so the
+    // pixels of the border stay clear of any line
+    static const char *const s_inside[] = {"debug", "terminal", "comms", "close", "protocol", "launch", "wrench"};
+    int inside = 1;
+    for (unsigned int icon = 0u; icon < (sizeof(s_inside) / sizeof(s_inside[0])); icon += 1u)
+    {
+        const GuiMask *const drawn = EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = &icons, .name = s_inside[icon],
+                                                .size = 16u, .stroke = GUI_ICON_STROKE);
+        for (unsigned int edge = 0u; (drawn != NULL) && (edge < 16u); edge += 1u)
+        {
+            inside = inside && (at(drawn, edge, 0u) < 128u) && (at(drawn, edge, 15u) < 128u) &&
+                     (at(drawn, 0u, edge) < 128u) && (at(drawn, 15u, edge) < 128u);
+        }
+        inside = inside && (drawn != NULL);
+    }
+    cli_check(inside, "each line of an icon stays inside its square, and the border of the square is clear");
+    const GuiMask *const cross = EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = &icons, .name = "close", .size = 16u, .stroke = 2.0f);
+    cli_check((at(cross, 4u, 4u) > 200u) && (at(cross, 11u, 11u) > 200u) && (at(cross, 11u, 4u) > 200u) &&
+                  (at(cross, 4u, 11u) > 200u) && (at(cross, 8u, 2u) == 0u),
+              "the close glyph is a cross, its two lines corner to corner");
 
     const GuiMask *const large = EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = &icons, .name = "folder", .size = 29u, .stroke = 2.0f);
     cli_check((large != NULL) && (large->width == 29u) && (at(large, 14u, 23u) > 200u) && (at(large, 14u, 2u) == 0u),

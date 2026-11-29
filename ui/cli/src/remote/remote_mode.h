@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_mode.h: the near end of the remote mode. It holds the link to the far host, the ssh that carries it, and a
 // thread of its own that steps both and the programs. A connection that ends leaves the link whole, and the thread
-// joins the far host again after CLI_REMOTE_MODE_RETRY_MS. The session then goes on from where it left off. Each start
-// of programs.c goes over the link while the mode runs (remote_mode.c)
+// joins the far host again after CLI_REMOTE_MODE_RETRY_MS. The session then goes on from where it left off
+// (remote_mode.c)
 #ifndef REMOTE_MODE_H
 #define REMOTE_MODE_H
 #include "remote_ssh.h"

@@ -4,6 +4,7 @@
 // It joins the far host again where a connection ends (remote_mode.h)
 #include "remote_mode.h"
 #include "remote_programs.h"
+#include "remote_tree.h"
 
 // The mode: whether it runs, what it joins, its link, its ssh, the moment of its next join, and its thread
 static struct
@@ -22,7 +23,8 @@ static struct
     char known_path[CLI_PATH_MAX_LEN];
 } s_mode;
 
-// a body of the link that came: the programs take theirs, and a new session ends the programs before it
+// A body of the link that came: the programs take theirs, and the tree takes its own. A new session ends the programs
+// before it, and the near end asks for the tree again
 static void mode_recv(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
 {
     (void)context;
@@ -30,9 +32,14 @@ static void mode_recv(void *context, unsigned int channel, const unsigned char *
     {
         cli_remote_programs_taken(bytes, size);
     }
+    else if (channel == CLI_REMOTE_TREE)
+    {
+        cli_remote_tree_taken(bytes, size);
+    }
     else if (channel == CLI_REMOTE_FRESH)
     {
         cli_remote_programs_fresh();
+        (void)cli_remote_tree_asked(&s_mode.link);
     }
 }
 
@@ -149,6 +156,8 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
                .now_ms = cli_clock_milliseconds());
     s_mode.joined = 1;
     s_mode.running = 1;
+    // the ask for the far tree waits in the link until the far host takes it
+    (void)cli_remote_tree_asked(&s_mode.link);
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = &s_mode.link);
     if (!platform_worker_started(&s_mode.worker, mode_thread, NULL))
     {
@@ -176,6 +185,7 @@ void cli_remote_mode_ended(void)
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
     cli_gate_shut(gate);
     cli_remote_programs_fresh();
+    cli_remote_tree_ended();
     cli_gate_opened(gate);
     EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
     EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);

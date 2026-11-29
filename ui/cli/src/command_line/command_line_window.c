@@ -13,6 +13,8 @@
 
 #include "../code/git.h"
 #include "../code/symbols.h"
+#include "../comms/link.h"
+#include "../remote/remote_mode.h"
 #include "../debug/debug.h"
 #include "../editor/files.h"
 #include "../editor/watch.h"
@@ -26,12 +28,14 @@
 #include "../toolchains/toolchains.h"
 #include "pool.h"
 
-// The window's command line: what the words came to, whether a tree is open, and its path
+// The window's command line: what the words came to, whether a tree is open, and its path. Then whether the tree is a
+// far host's, in the remote mode
 typedef struct
 {
     CliOutcome outcome;
     int rooted;
     char root[CLI_PATH_MAX_LEN];
+    int remote;
 } CliCommandLineWindow;
 
 static CliCommandLineWindow s_window;
@@ -157,6 +161,70 @@ static void window_watch_take(const CliWatchBatchCfg *args)
     g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
 }
 
+// The remote mode begun where ORIOR_REMOTE names a far tree as `user@host:folder`. The window's tree is then that
+// folder, and the far host's imp holds it open. ORIOR_REMOTE_IMP names the far imp, and `imp` is its name where it
+// names none. 1 where the mode began, and 0 where ORIOR_REMOTE names none or the mode did not begin, with why written
+static int window_remote_begun(VerbaLinea *err_msg)
+{
+    char named[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_REMOTE",
+                    .value_out = named, .capacity = sizeof(named)))
+    {
+        return 0;
+    }
+    CliLinkAddress address;
+    if (!EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = named, .address_out = &address,
+                    .err_msg = err_msg))
+    {
+        return 0;
+    }
+    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = sizeof(address.name), .byte = '@'});
+    if ((address.way != CLI_LINK_SSH) || (at == NULL))
+    {
+        mmgr_line_put(err_msg, "the remote mode takes a far tree as user@host:folder");
+        return 0;
+    }
+    char user[CLI_NAME_MAX_LEN];
+    VerbaLinea user_line = {user, sizeof(user), 0ULL};
+    // the '@' that chr found is inside the name, past its start
+    mmgr_line_put_n(&user_line, address.name, (unsigned long long)(at - address.name));
+    char program[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_REMOTE_IMP",
+                    .value_out = program, .capacity = sizeof(program)))
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = program, .src = "imp", .cap = sizeof(program)});
+    }
+    char command[CLI_PATH_MAX_LEN * 2u];
+    VerbaLinea command_line = {command, sizeof(command), 0ULL};
+    mmgr_line_put(&command_line, program);
+    mmgr_line_put(&command_line, " sessions remote-serve ");
+    EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = address.folder,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = address.folder, .cap = sizeof(address.folder)}),
+               .out = &command_line);
+    if ((mmgr_line_finish(&user_line) == 0ULL) || (mmgr_line_finish(&command_line) == 0ULL) ||
+        (cellul.copy(&(CatenaFinitaCfg){.dst = s_window.root, .src = address.folder, .cap = sizeof(s_window.root)}) ==
+         0u))
+    {
+        mmgr_line_put(err_msg, "the far tree passes its bound");
+        return 0;
+    }
+    if (!EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = at + 1, .user = user, .command = command,
+                    .err_msg = err_msg))
+    {
+        return 0;
+    }
+    // The window starts no program on this machine in the remote mode, and each start refuses at once with why
+    platform_programs_closed();
+    s_window.rooted = 1;
+    s_window.remote = 1;
+    return 1;
+}
+
+int cli_command_line_remote(void)
+{
+    return s_window.remote;
+}
+
 void cli_command_line_tree_begin(void (*woken)(void))
 {
     char error[CLI_ERR_MSG_MAX_LEN];
@@ -168,6 +236,22 @@ void cli_command_line_tree_begin(void (*woken)(void))
     }
     // every process the window starts is under it, and ends with it
     (void)cli_container_init();
+    err_msg.at = 0ULL;
+    // A window on a far tree holds no tree of this machine. The far host's imp holds the tree, its watch and its
+    // servers, and the window keeps only its interface
+    if (window_remote_begun(&err_msg))
+    {
+        err_msg.at = 0ULL;
+        if (!cli_reach_open(&(CliReachCfg){.root = cli_command_line_root(), .woken = woken, .err_msg = &err_msg}))
+        {
+            EMBED_CALL(window_err, CliCommandLineWindowCtx, .err_msg = &err_msg);
+        }
+        return;
+    }
+    if (err_msg.at != 0ULL)
+    {
+        EMBED_CALL(window_err, CliCommandLineWindowCtx, .err_msg = &err_msg);
+    }
     char found[CLI_PATH_MAX_LEN];
     const char *root = NULL;
     if (s_window.outcome.has_root)
@@ -201,6 +285,11 @@ void cli_command_line_tree_begin(void (*woken)(void))
 
 void cli_command_line_tree_end(void)
 {
+    if (s_window.remote)
+    {
+        cli_remote_mode_ended();
+        s_window.remote = 0;
+    }
     cli_watch_stop();
     // a language server impero started ends with it: on Windows a child outlives its parent
     cli_reach_forget();

@@ -12,6 +12,7 @@
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_ssh.h"
+#include "ui/cli/src/remote/remote_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the client of the case on a far host
@@ -389,7 +390,8 @@ void test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input
     char command[CLI_PATH_MAX_LEN + 32u];
     VerbaLinea line = {command, sizeof(command), 0ull};
     mmgr_line_put(&line, imp);
-    mmgr_line_put(&line, " sessions remote-serve");
+    // the serve of a tree, which joins the host of that tree
+    mmgr_line_put(&line, " sessions remote-serve remote_test_tree");
     (void)mmgr_line_finish(&line);
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ull};
@@ -402,34 +404,104 @@ void test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input
     const char *const shell[4] = {"sh", "-c", "uname -s; echo far_ran; exit 3", NULL};
     PlatformProgram spawned;
     err_msg.at = 0ull;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .words = shell,
-                                .spawned = &spawned, .err_msg = &err_msg));
+    const PlatformStart shell_start = {.words = shell, .err_msg = &err_msg};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &shell_start,
+                                .program = &spawned, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(cli_remote_program_is(&spawned));
     (void)output_read(&spawned, s_out, sizeof(s_out));
-    TEST_ASSERT_EQUAL_INT64(3ll, EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned));
-    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
+    TEST_ASSERT_EQUAL_INT64(3ll, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
+    EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
     CLI_TEST_ASSERT_CONTAINS("Linux\nfar_ran\n", s_out);
     // a program whose input goes out over the link and whose output comes back
     const char *const cat[2] = {"cat", NULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx, .words = cat,
-                                .spawned = &spawned, .err_msg = &err_msg));
+    const PlatformStart cat_start = {.words = cat, .input_piped = 1, .err_msg = &err_msg};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &cat_start,
+                                .program = &spawned, .err_msg = &err_msg));
     static const char s_input[] = "the input crosses the link and comes back\n";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pipe_handle_internal.spawn_write, CliPipeHandleCtx, .pipe_handle = spawned.in,
                                 .bytes = s_input, .size = sizeof(s_input) - 1u));
-    EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &spawned);
+    EMBED_CALL(cli_remote_program_input_closed, CliRemoteProgramsCfg, .program = &spawned);
     (void)output_read(&spawned, s_out, sizeof(s_out));
-    TEST_ASSERT_EQUAL_INT64(0ll, EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned));
-    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
+    TEST_ASSERT_EQUAL_INT64(0ll, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
+    EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
     TEST_ASSERT_EQUAL_STRING(s_input, s_out);
     // a terminal of the far host, whose size the program reads there
     const char *const sized[4] = {"sh", "-c", "stty size; echo terminal_ran", NULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_words_err_msg_spawned_internal.spawn_terminal, CliWordsErrMsgSpawnedCtx,
-                                .words = sized, .spawned = &spawned, .cols = 80u, .rows = 24u, .err_msg = &err_msg));
+    const PlatformStart sized_start = {.words = sized, .err_msg = &err_msg};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &sized_start,
+                                .terminal = 1, .cols = 80u, .rows = 24u, .program = &spawned, .err_msg = &err_msg));
     (void)output_read(&spawned, s_out, sizeof(s_out));
-    TEST_ASSERT_EQUAL_INT64(0ll, EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned));
-    EMBED_CALL(cli_spawned_internal.spawn_terminal_close, CliSpawnedCtx, .spawned = &spawned);
+    TEST_ASSERT_EQUAL_INT64(0ll, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
+    EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
     CLI_TEST_ASSERT_CONTAINS("24 80", s_out);
     CLI_TEST_ASSERT_CONTAINS("terminal_ran", s_out);
+    cli_remote_mode_ended();
+}
+
+// What a listing of the far tree passed on: how many children, and whether the folder and the file that it looks for
+// came. Each must come as a folder or a file as it is
+typedef struct
+{
+    unsigned int count;
+    const char *folder;
+    const char *file;
+    int folder_seen;
+    int file_seen;
+} TreeSeen;
+
+static void tree_child_seen(void *context, const char *name, const char *path, int folder)
+{
+    TreeSeen *const seen = context;
+    (void)path;
+    seen->count += 1u;
+    seen->folder_seen = seen->folder_seen ||
+                        (folder && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = seen->folder, .cap = 256u}));
+    seen->file_seen =
+        seen->file_seen || (!folder && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = seen->file, .cap = 256u}));
+}
+
+void test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder(void)
+{
+    char user[256];
+    char host[256];
+    char imp[CLI_PATH_MAX_LEN];
+    char tree[CLI_PATH_MAX_LEN];
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ull))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
+    }
+    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    VerbaLinea line = {command, sizeof(command), 0ull};
+    mmgr_line_put(&line, imp);
+    mmgr_line_put(&line, " sessions remote-serve ");
+    mmgr_line_put(&line, tree);
+    (void)mmgr_line_finish(&line);
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    const int begun = EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
+                                 .command = command, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_TRUE_MESSAGE(begun, why);
+    // the tree comes once the far host lists it, a few seconds at most for a tree of this size
+    TreeSeen top = {0u, "ui", "README.md", 0, 0};
+    int listed = 0;
+    for (unsigned int wait = 0u; !listed && (wait < 600u); wait += 1u)
+    {
+        listed = cli_remote_tree_children("", tree_child_seen, &top);
+        if (!listed)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
+        }
+    }
+    TEST_ASSERT_TRUE_MESSAGE(listed, "the far tree did not come");
+    TEST_ASSERT_GREATER_THAN_UINT(2u, top.count);
+    TEST_ASSERT_TRUE(top.folder_seen);
+    TEST_ASSERT_TRUE(top.file_seen);
+    TreeSeen ui = {0u, "cli", "README.md", 0, 0};
+    TEST_ASSERT_TRUE(cli_remote_tree_children("ui", tree_child_seen, &ui));
+    TEST_ASSERT_TRUE(ui.folder_seen);
+    TEST_ASSERT_TRUE(ui.file_seen);
     cli_remote_mode_ended();
 }
 

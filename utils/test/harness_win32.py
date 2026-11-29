@@ -32,7 +32,12 @@ WORKING_SET_SHARED = 0x100
 SW_DISPLAYEDORMAL = 9
 SW_SHOWMAXIMIZED = 3
 SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
 SWP_NOZORDER = 0x0004
+SWP_NOACTIVATE = 0x0010
+HWND_TOPMOST = -1
+HWND_NOTOPMOST = -2
+PW_RENDERFULLCONTENT = 2
 GW_OWNER = 4
 GWL_EXSTYLE = -20
 WS_EX_TOOLWINDOW = 0x00000080
@@ -139,6 +144,7 @@ kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
 kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
 user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+user32.PrintWindow.argtypes = [wintypes.HWND, wintypes.HDC, wintypes.UINT]
 ENUM_WINDOWS = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 ENUM_MONITORS = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HANDLE, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
 
@@ -757,6 +763,14 @@ def window_moved(handle, left, top):
         user32.ShowWindow(handle, SW_SHOWMAXIMIZED)
 
 
+def window_raised(handle):
+    """The window put above every other window that is not topmost. The window that has the focus keeps it. Windows
+    keeps a background process from the foreground, and a topmost turn and its end raise the window instead."""
+    flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+    user32.SetWindowPos(handle, wintypes.HWND(HWND_TOPMOST), 0, 0, 0, 0, flags)
+    user32.SetWindowPos(handle, wintypes.HWND(HWND_NOTOPMOST), 0, 0, 0, 0, flags)
+
+
 def displays():
     """{device name: (left, top, right, bottom) of its working area}, every display attached."""
     found = {}
@@ -830,13 +844,17 @@ def sdr_white(device):
     return False, 1.0
 
 
-def screen_pixels(left, top, width, height):
-    """The screen's pixels from (left, top), width by height, as rows of RGB bytes."""
+def screen_pixels(left, top, width, height, handle=None):
+    """The screen's pixels from (left, top), width by height, as rows of RGB bytes. With a window's `handle`, the
+    window's own pixels from its top-left, as the window draws them, whatever covers it on the screen."""
     screen = user32.GetDC(None)
     memory_dc = gdi32.CreateCompatibleDC(screen)
     bitmap = gdi32.CreateCompatibleBitmap(screen, width, height)
     retained = gdi32.SelectObject(memory_dc, bitmap)
-    gdi32.BitBlt(memory_dc, 0, 0, width, height, screen, left, top, SRCCOPY)
+    if handle is None:
+        gdi32.BitBlt(memory_dc, 0, 0, width, height, screen, left, top, SRCCOPY)
+    else:
+        user32.PrintWindow(handle, memory_dc, PW_RENDERFULLCONTENT)
     header = BitmapHeader()
     header.biSize = ctypes.sizeof(BitmapHeader)
     header.biWidth = width
