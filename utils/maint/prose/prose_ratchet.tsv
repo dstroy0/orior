@@ -770,7 +770,6 @@ ui/cli/src/requests/requests_history.c	1
 ui/cli/src/requests/requests_internal.h	44
 ui/cli/src/runs/job_runs.c	29
 ui/cli/src/runs/job_runs_internal.h	2
-ui/cli/src/runs/qry.h	53
 ui/cli/src/runs/runner.c	2
 ui/cli/src/runs/runner_run.c	21
 ui/cli/src/servers/lsp_files.c	23

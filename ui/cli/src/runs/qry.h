@@ -1,17 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// qry.h: query runs as the window watches them, each a .qry in a folder of runs, read through the run's member and the
-// .qry reader (`qry_member.h`, `qry_read.h`), never a copy of them (qry.c reads and appends, qry_queue.c queues the
-// backend's records, qry_listed.c lists a tree's runs for the Runs pane).
+// qry.h: query runs as the window watches them, each a .qry in a folder of runs. The window reads them through the
+// run's member and the .qry reader (`qry_member.h`, `qry_read.h`), never a copy of them. The file qry.c reads and
+// appends, qry_queue.c queues the backend's records, and qry_listed.c lists a tree's runs for the Runs pane
 //
-// A run whose writer runs is viewed in its shared memory, read alone: its records are read where the writer put them,
-// in the order of the writer's schedule, and each read goes on from the place the last stopped.
+// The window views a run whose writer runs in its shared memory, and reads it alone. It reads its records where the
+// writer put them, in the order of the writer's schedule. Each read goes on from the place where the last stopped
 //
-// A finished run's .qry is its records end to end (qry.h), each checked against its CRC; a read of it goes on from the
-// byte the last stopped at, and a record not yet whole where a writer still writes it is read by the next read.
+// A finished run's .qry is its records end to end (qry.h), and the code checks each against its CRC. A read of it goes
+// on from the byte where the last stopped. Where a writer still writes a record that is not yet whole, the next read
+// reads it
 //
-// What a record contains is read for a panic or a critical record, a conference, and a record of at max 4096 bytes,
-// and at max 65536 bytes of it; of any other record, its name and its count
+// The code reads what a record contains for a panic or a critical record, a conference, and a record of at max 4096
+// bytes. It reads at max 65536 bytes of it. Of any other record, it reads its name and its count
 #ifndef CLI_QRY_H
 #define CLI_QRY_H
 #include "../command_line/cli_internal.h"
@@ -32,8 +33,8 @@ typedef struct CliQryPathFromEachCfg CliQryPathFromEachCfg;
 typedef struct CliQryCfg CliQryCfg;
 typedef struct CliRunsPaneCfg CliRunsPaneCfg;
 
-// A record of a run passed on as it is read: the record where it is, and its sequence, its count among the run's
-// records from 0
+// A record of a run, passed on at its read: the record where it is, and its sequence, its count among the run's records
+// from 0
 typedef struct
 {
     void *context;
@@ -44,9 +45,9 @@ typedef struct
 // the prefix of a conference's records, its question's identity after it
 #define CLI_CONFERENCE "conference_"
 
-// the backend's channels to a run, each with a thread of its own: the primary channel, for the regular traps a party
-// gathers, its traces and the files it passes; the control channel, for what steers a run; and the signal channel, for
-// its panics and critical records. A record on one never waits behind the records queued on another
+// the backend's channels to a run, each with a thread of its own. The primary channel is for the regular traps that a
+// party gathers, its traces and the files it passes. The control channel is for what steers a run, and the signal
+// channel is for its panics and critical records. A record on one never waits behind the records queued on another
 enum
 {
     CLI_CHANNEL_PRIMARY,
@@ -55,66 +56,70 @@ enum
     CLI_CHANNELS
 };
 
-// the bytes of every record of the run at `path` named `name`, joined in the order the writer wrote them, put into
-// `out`: from its shared memory while its writer runs, from its .qry where none does. 1, or 0 with why given
+// the bytes of every record of the run at `path` named `name`, joined into `out` in the order that the writer wrote
+// them. They come from its shared memory while its writer runs, else from its .qry. 1, or 0 with why given (qry.c)
 int cli_qry_joined_bytes(const CliQryPathOutCfg *args);
-// the names of the records of the .qry whose bytes are `data`, in the order of their first records, each into
-// `names`, sized for `capacity` of CLI_NAME_MAX_LEN: their count; and each record of `name` joined into `out`
+// the names of the records of the .qry whose bytes are `data`, in the order of their first records, into `names`, sized
+// for `capacity` of CLI_NAME_MAX_LEN. Returns their count (qry.c)
 unsigned int cli_qry_member_names(const CliQryDataCfg *args);
+// each record of `name` in the .qry, joined into `out` (qry.c)
 void cli_qry_member_join(const CliQryOutCfg *args);
 // the bytes the blobs of `name` in `size` bytes of a .qry join to
 unsigned long long cli_qry_member_size(const CliQryOutCfg *args);
-// `size` bytes appended to the run at `path` as a record of `name` at `priority`, the window a member of that run; a
-// panic or a critical record waited on until it is on the disk: 1, or 0 with why given
+// the `size` bytes appended to the run at `path` as a record of `name` at `priority`, with the window a member of that
+// run. The call waits until a panic or a critical record is on the disk. 1, or 0 with why given (qry.c)
 int cli_qry_append(const CliQryPathCfg *args);
-// 1 once the writer of the run at `path` has made its shared memory and writes, waiting up to thirty seconds
+// 1 once the writer of the run at `path` made its shared memory and writes. The call waits up to thirty seconds (qry.c)
 int cli_qry_ready(const CliQryPathPanickedCfg *args);
-// the writer of the run at `path` requested to write the rest of the run and stop, the window a member of the run for
-// the requesting and of none after: 1, or 0 with why given
+// a request to the writer of the run at `path` to write the rest of the run and stop. The window is a member of the run
+// for the request, and of none after. 1, or 0 with why given (qry.c)
 int cli_qry_stop(const CliQryPathOutCfg *args);
-// the run the window's own work is appended to, into `path`, sized for CLI_PATH_MAX_LEN: the one QRY names where the
-// window was started inside a run, or the one it has last joined to; 1, or 0 where none. And the window joined to the
-// run at `path`, or to none where `path` is NULL
+// the run that the window appends its own work to, into `path`, sized for CLI_PATH_MAX_LEN. That is the run that QRY
+// names where the window started inside a run, or the one it last joined. 1, or 0 where none (qry.c)
 int cli_qry_join(const CliQryCfg *args);
+// the window joined to the run at `path`, or to none where `path` is NULL (qry.c)
 void cli_qry_join_window(const CliQryPathPanickedCfg *args);
-// `size` bytes queued to be appended to the run at `path` as the record `name` at `priority`, on `channel`; a panic
-// or a critical record on the signal channel whatever channel is named, and a record larger than half a channel's
-// ring appended before the call returns; and what the queue has done so far written as
-// `{"passed", "dumped", "failed", "message"}` (qry_queue.c)
+// the `size` bytes queued for the run at `path` as the record `name` at `priority`, on `channel`. A panic or a critical
+// record goes on the signal channel, whatever channel the caller names. A record larger than half a channel's ring goes
+// to the run before the call returns (qry_queue.c)
 void cli_qry_queue(const CliQryPathNameCfg *args);
 // whether the run at `path` is live, and the place of the panic on its line where it is
 int cli_qry_existing(const CliQryPathPanickedCfg *args);
-// each record of the run at `path` from the place `from` passed to `each` with `context`, counted on from `sequence`:
-// from its shared memory while its writer runs, `from` a place in the writer's schedule; from its .qry where none does,
-// `from` a byte of it. The place past the last record into `next`, and the .qry's bytes past the last whole record
-// into `rest`, 0 while the writer runs. 1 while the writer runs, else 0
+// each record of the run at `path` from the place `from`, passed to `each` with `context` and counted on from
+// `sequence`. While its writer runs, the records come from its shared memory, and `from` is a place in the writer's
+// schedule. Else they come from its .qry, and `from` is a byte of it. The place past the last record goes into `next`.
+// The .qry's bytes past the last whole record go into `rest`, 0 while the writer runs. Returns 1 while the writer runs,
+// else 0 (qry.c)
 int cli_qry_records(const CliQryPathFromEachCfg *args);
-// a file the watch of the tree at `root` saw written, `length` bytes of its path from the top of the tree: where it is
-// a run or a folder's overseer.txt, its folder put among the folders the next listing reads and the listing marked
-// stale; and the watch's changes lost, so the tree is walked again for its folders of runs at the next listing
-// (qry_listed.c)
+// a file that the watch of the tree at `root` saw written, `length` bytes of its path from the top of the tree. Where
+// it is a run or a folder's overseer.txt, its folder goes among the folders that the next listing reads. Then the code
+// marks the listing stale (qry_listed.c)
 void cli_qry_run_write(const CliQryPathRootCfg *args);
+// the watch's changes lost. The next listing then walks the tree again for its folders of runs (qry_listed.c)
 void cli_qry_runs_lose(const CliQryOutRootCfg *args);
 
-// The Runs pane as the window lists it (qry_listed.c): every query run of the tree, each a .qry in a folder of runs,
-// found wherever its script was started, and live while its writer runs. The runs are listed at the first step after
-// the tree opens, as the pane comes into sight, as the tree's watch sees a run or an overseer's lessons written or
-// loses changes, and every CLI_RUNS_LIST_LIVE_MS while a run is live. A run opened in the pane is read whole on its
-// opening, read on from where the last read stopped every CLI_RUNS_READ_LIVE_MS while it is live and the pane shows,
-// and read whole again once it has ended. While no run is live nothing is asked. A run's first panic is posted as a
-// failed notice the moment a listing sees it, and the strip's Runs icon is marked while a run is live and in the
-// error's color while a live run has panicked. A conference, the records `conference_` and its question's identity,
-// each space written as an underscore, shows each line `<expert>: <account>` of each of its records, and a line that
-// starts `overseer:` as the ruling. The lessons of each folder's overseer.txt, one `lesson <cause> <carrier or *>
-// <stand-in>` a line, show under the folder's runs
-// the beats while a run is live: the runs listed again, and an opened live run read on
+// The Runs pane as the window lists it (qry_listed.c): every query run of the tree, each a .qry in a folder of runs.
+// The pane finds a run wherever its script started, and the run is live while its writer runs. The window lists the
+// runs at the first step after the tree opens, and when the pane comes into sight. It lists them again when the tree's
+// watch sees a run or an overseer's lessons written, or loses changes. It also lists them every CLI_RUNS_LIST_LIVE_MS
+// while a run is live. While no run is live, the window asks nothing
+//
+// The window reads a run opened in the pane whole when it opens. While the run is live and the pane shows, it reads on
+// every CLI_RUNS_READ_LIVE_MS from where the last read stopped. It reads the run whole again once it ends. The window
+// posts a run's first panic as a failed notice at the moment a listing sees it. The strip's Runs icon shows a mark
+// while a run is live, in the error's color while a live run panicked
+//
+// A conference, the records `conference_` and its question's identity with each space as an underscore, shows each line
+// `<expert>: <account>` of each of its records. It shows a line that starts `overseer:` as the overseer's decision.
+// Each folder's overseer.txt holds lessons, one `lesson <cause> <carrier or *> <stand-in>` a line. They show under the
+// folder's runs the beats while a run is live: the runs listed again, and an opened live run read on
 #define CLI_RUNS_LIST_LIVE_MS 1000ULL
 #define CLI_RUNS_READ_LIVE_MS 400ULL
 // the latest records an opened run lists as rows; its panics and conferences show however many came before
 #define CLI_RUNS_DISPLAYED_BLOBS 200u
-// the rows: the tree has no run; a folder of runs; a run; a panic's head and a line of its text; a conference's
-// question and a line of its accounts; an opened run's count of records; one of its latest records; and the lessons'
-// head and a lesson
+// the rows: the tree has no run, a folder of runs, and a run. Also a panic's head and a line of its text, and a
+// conference's question and a line of its accounts. Also an opened run's count of records, and one of its latest
+// records. Also the lessons' head and a lesson
 #define CLI_RUNS_ROW_EMPTY 0u
 #define CLI_RUNS_ROW_FOLDER 1u
 #define CLI_RUNS_ROW_RUN 2u
@@ -127,12 +132,14 @@ void cli_qry_runs_lose(const CliQryOutRootCfg *args);
 #define CLI_RUNS_ROW_LESSONS 9u
 #define CLI_RUNS_ROW_LESSON 10u
 
-// A row of the pane: its type; a run row's path from the top of the tree; its texts, a folder row's folder, a run's
-// name, a panic line's text, a question, an account's text with the expert in `second`, a record's name, a lesson's
-// cause with its carrier in `second` and its stand-in in `third`; `number`, a panic's or a record's sequence or the
-// count row's records; `size`, a run's or a record's bytes, or the count row's bytes after the .qry's last whole
-// record; a record's priority; whether a run is live and the place plus 1 of its panic, 0 where none; whether a run
-// row is opened; and whether an account is the ruling
+// A row of the pane: its type, and a run row's path from the top of the tree. Its texts are a folder row's folder, a
+// run's name, a panic line's text, and a question. Also an account's text with the expert in `second`, and a record's
+// name. Also a lesson's cause, with its carrier in `second` and its stand-in in `third`. The field `number` is a
+// panic's or a record's sequence, or the count row's records. The field `size` is a run's or a record's bytes, or the
+// count row's bytes after the .qry's last whole record
+//
+// Also a record's priority, and whether a run is live with the place plus 1 of its panic, 0 where none. Also whether a
+// run row is open, and whether an account is the overseer's decision
 typedef struct
 {
     unsigned int type;
@@ -156,18 +163,20 @@ typedef struct
 void cli_runs_pane_begin(const CliRunsPaneCfg *args);
 // the runs of the tree at `root` listed now
 void cli_runs_pane_relist(const CliRunsPaneCfg *args);
-// one step of the window at `now_ms` for the tree at `root`, NULL where none is open, the pane in sight where
-// `displayed`: the runs listed where none were, where the listing is stale or where one is live and
-// CLI_RUNS_LIST_LIVE_MS passed; and where the pane shows, each opened live run read on where CLI_RUNS_READ_LIVE_MS
-// passed: 1 where the rows changed. And when the next beat falls, 0 where none is awaited
+// one step of the window at `now_ms` for the tree at `root`, NULL where none is open, with the pane in sight where
+// `displayed`. The code lists the runs where it listed none, where the listing is stale, or where a run is live and
+// CLI_RUNS_LIST_LIVE_MS passed. Where the pane shows, it reads on each opened live run where CLI_RUNS_READ_LIVE_MS
+// passed. Returns 1 where the rows changed (qry_listed.c)
 int cli_runs_pane_step(const CliRunsPaneCfg *args);
+// when the next beat falls, 0 where the window waits for none (qry_listed.c)
 unsigned long long cli_runs_pane_deadline_ms(const CliRunsPaneCfg *args);
-// how many rows there are; the row `at` into `row`: 1, or 0 past the last; and the run row `at` opened and read, or
-// closed where it is opened, for the tree at `root`
+// how many rows there are (qry_listed.c)
 unsigned int cli_runs_pane_rows(const CliRunsPaneCfg *args);
+// the row `at` into `row`: 1, or 0 past the last (qry_listed.c)
 int cli_runs_pane_row(const CliRunsPaneCfg *args);
+// the run row `at` opened and read, or closed where it is open, for the tree at `root` (qry_listed.c)
 void cli_runs_pane_toggle(const CliRunsPaneCfg *args);
-// how many runs are live into `live_out`, and how many of those have panicked into `panicked_out`
+// how many runs are live, into `live_out`, and how many of those panicked, into `panicked_out` (qry_listed.c)
 void cli_runs_pane_marks(const CliRunsPaneCfg *args);
 struct CliRunsPaneCfg
 {
