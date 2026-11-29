@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pane.h: a tool's pane, drawn and driven the same for every tool from one table a tool, in the side for a side tool
-// and in the panel at the work's foot for a footer tool whose table is a `foot` table, faded with the part it is
-// in. The pane carries the group's title at its head; under it the tool's table supplies the pane's head, what is
-// under the head before the rows, the rows as the CLI lists them, a row's height, how a row draws, the row current,
-// what a press on a row opens, what a press on the head does, and the reading of its data as the events that change
-// it come. The pane's own state is the row the pointer is on, the head's action it is on and the rows scrolled
-// off the top, one state a tool (pane.c)
+// pane.h: a tool's pane, drawn and driven the same for every tool from one table a tool (pane.c). A side tool's pane is
+// in the side. A footer tool whose table is a `foot` table has its pane in the panel at the work's foot. Each pane
+// fades with the part it is in.
+//
+// The pane carries the group's title at its head. Under it, the tool's table supplies the pane's head, and what is
+// under the head before the rows. It also supplies the rows as the CLI lists them, a row's height, how a row draws, and
+// the current row. It also supplies what a press on a row opens, and what a press on the head does. Last, it supplies
+// the read of its data as the events that change it come.
+//
+// The pane's own state is the row that the pointer is on, and the head's action that it is on. Also the rows scrolled
+// off the top, with one state a tool
 #ifndef GUI_WINDOW_PANE_H
 #define GUI_WINDOW_PANE_H
 #include "../../../includes/window/frame.h"
@@ -22,9 +26,9 @@ typedef struct GuiPaneTable GuiPaneTable;
 typedef struct GuiPanePartCfg GuiPanePartCfg;
 typedef struct GuiPaneFieldCfg GuiPaneFieldCfg;
 
-// no row; the max tools the side has a pane for; and the sizes in the page's pixels: the side's head with the group's
-// title, the line under it, the pane's head, a row, a row's padding at the left, a guide's width, the arrow's side,
-// the group title's text size, the pane head's and a row's
+// no row, and the max tools that the side has a pane for. Also the sizes in the page's pixels: the side's head with the
+// group's title, the line under it, the pane's head, and a row. Also a row's padding at the left, a guide's width, and
+// the arrow's side. Also the text sizes of the group title, the pane head and a row
 #define GUI_PANE_NONE (-1)
 #define GUI_PANE_TOOLS GUI_SIDE_MENU_TOOLS_MAX
 #define GUI_PANE_SIDE_HEAD 30
@@ -38,9 +42,9 @@ typedef struct GuiPaneFieldCfg GuiPaneFieldCfg;
 #define GUI_PANE_HEAD_SIZE 12u
 #define GUI_PANE_ROW_SIZE 13u
 
-// the sizes in the page's pixels of what a table's head is under the pane's head: a field's row, the field's
-// padding inside its row and its text's padding inside its border, its corners' radius, the caret's width, a choice's
-// row, and the text sizes of the field and of a choice
+// the sizes in the page's pixels of what a table's head shows under the pane's head. That is a field's row, the field's
+// padding inside its row, and its text's padding inside its border. Also its corners' radius, the caret's width, a
+// choice's row, and the text sizes of the field and of a choice
 #define GUI_PANE_BOX 30
 #define GUI_PANE_BOX_PAD 4
 #define GUI_PANE_FIELD_PAD 8
@@ -58,9 +62,9 @@ typedef struct GuiPaneFieldCfg GuiPaneFieldCfg;
 // the row number of the pane itself, off its rows, whose menu is the pane's own
 #define GUI_PANE_OFF_ROWS 0xFFFFFFFFu
 
-// A pane: the row the pointer is on, GUI_PANE_NONE for none; the head's action it is on, 0 for none; how many
-// rows are scrolled off the pane's top; and whether the pane's head has the keys, as it does from a press on its field
-// until a press elsewhere or Escape
+// A pane: the row that the pointer is on, GUI_PANE_NONE for none, and the head's action that it is on, 0 for none. Also
+// how many rows a scroll moved off the pane's top. Also whether the pane's head has the keys, as it does from a press
+// on its field until a press elsewhere or Escape
 typedef struct
 {
     int pointed;
@@ -77,17 +81,24 @@ typedef struct
     int placed;
 } GuiPaneOpen;
 
-// A pane's table, the one of the tool `tool`, located in the panel at the work's foot where `foot`, else in the side:
-// the pane head's title, NULL where the table draws no pane head of its own; how many rows the CLI lists; a row's
-// height in the page's pixels, GUI_PANE_ROW where NULL; the page pixels under the head before the rows, none where
-// NULL, drawn by `head_draw` in `rect` cut to `clip`, and the action at x, y in them by `head_hit`, 0 for none, run by
-// `action` as `which` for the tree at `root`; the row `row` drawn in `rect` cut to `clip`; the row current for
-// `cursor_line`, GUI_PANE_NONE where none or NULL; the row `row` pressed, 1 with what it opens into `open_out`; the
-// data read anew on `event` for the tree at `root` and the view `key` at `path`; and while the pane has the keys,
-// `length` bytes of `text` typed and the key `name` pressed, each 1 where taken, NULL where the table takes none; and
-// the menu of the row `row`, or of the pane itself where `row` is GUI_PANE_OFF_ROWS, built as the menus' own rows, 1
-// where it has any, NULL where the table has no menu. An action that runs the tree's code saves every view first
-// through `save_all` with `context`; one that takes the keys sets them on `pane`
+// A pane's table, the one of the tool `tool`, in the panel at the work's foot where `foot`, else in the side. That is
+// the pane head's title, NULL where the table draws no pane head of its own, and how many rows the CLI lists. Also a
+// row's height in the page's pixels, GUI_PANE_ROW where NULL.
+//
+// Then the page pixels under the head before the rows, none where NULL. The call `head_draw` draws them in `rect`, cut
+// to `clip`. The call `head_hit` gives the action at x, y in them, 0 for none, and `action` runs it as `which` for the
+// tree at `root`.
+//
+// Then the row `row` drawn in `rect` cut to `clip`, and the current row for `cursor_line`, GUI_PANE_NONE where none or
+// NULL. Also the row `row` pressed, 1 with what it opens into `open_out`. Also the data read anew on `event` for the
+// tree at `root` and the view `key` at `path`.
+//
+// While the pane has the keys, `length` bytes of `text` typed and the key `name` pressed, each 1 where taken. Each is
+// NULL where the table takes none. Then the menu of the row `row`, or of the pane itself where `row` is
+// GUI_PANE_OFF_ROWS, built as the menus' own rows. That is 1 where it has any, NULL where the table has no menu.
+//
+// An action that runs the tree's code saves every view first through `save_all` with `context`. An action that takes
+// the keys sets them on `pane`
 struct GuiPaneTable
 {
     const char *tool;
@@ -112,18 +123,20 @@ struct GuiPaneTable
     int remote_dot;
 };
 
-// a pane pointing at no row and no action, scrolled to its top
+// a pane that points at no row and no action, scrolled to its top
 void gui_pane_init(const GuiPaneCfg *args);
 // the table of the tool `tool`, NULL where the tool has no pane
 const GuiPaneTable *gui_pane_table_of(const GuiPaneCfg *args);
 // the rectangle the table's pane is in: the frame's side, or its terminal panel for a foot table
 GuiRect gui_pane_region(const GuiPaneCfg *args);
-// the top of the table's rows in its region, under the group's title, the pane's head and what the table is
-// under it; the height of the row `row` in pixels; the rectangle of the row `row` as `pane_read` is scrolled; and the
-// row at x, y: 1 with its number into `row_pointer`, else 0
+// the top of the table's rows in its region, under the group's title, the pane's head, and what the table shows under
+// it
 int gui_pane_rows_top(const GuiPaneCfg *args);
+// the height of the row `row` in pixels
 int gui_pane_row_height(const GuiPaneCfg *args);
+// the rectangle of the row `row` at the scroll of `pane_read`
 GuiRect gui_pane_row_rect(const GuiPaneCfg *args);
+// the row at x, y: 1 with its number into `row_pointer`, else 0
 int gui_pane_hit(const GuiPaneCfg *args);
 // the head's action at x, y, 0 for none
 unsigned int gui_pane_head_hit(const GuiPaneCfg *args);
@@ -138,23 +151,27 @@ int gui_pane_move(const GuiPaneCfg *args);
 // the wheel turned `rows` rows, down where positive: the rows scrolled, no further than the last fills the pane: 1
 // where the scroll changed
 int gui_pane_wheel(const GuiPaneCfg *args);
-// the side drawn: its edge and `title`, the group's, at its head; and where `table` is not NULL its pane: the line, the
-// pane's head with the arrow open and the table's title, what the table is under it, and the rows on the editor's
-// ground inside the work's inside, the row pointed on the line's ground and the row current on the idle selection's
+// the side drawn: its edge, and `title`, the group's, at its head. Where `table` is not NULL, also its pane. That is
+// the line, the pane's head with the arrow open and the table's title, and what the table shows under it. Then the rows
+// on the editor's ground inside the work's inside. The pointed row is on the line's ground, and the current row on the
+// idle selection's
 void gui_pane_draw(const GuiPaneCfg *args);
 // a guide down each of `depth` levels from the row `rect`'s left padding, cut to `clip`: the x past them
 int gui_pane_guides(const GuiPaneCfg *args);
 // an arrow `side` pixels across at x, y, down where `open` and right where not, drawn whole inside `clip` or not at
 // all, in `color`
 void gui_pane_arrow_draw(const GuiPaneCfg *args);
-// the row `row` pressed: 1 with what it opens into `open_out`; the head's action `which` run for the tree at `root`;
-// the table's data read anew on `event`; `length` bytes of `text` typed and the key `name` pressed while `pane` has the
-// keys, each 1 where the table took it; and the menu of the row `row` built as the menus' own rows: 1 where it has any
+// the row `row` pressed: 1 with what it opens into `open_out`
 int gui_pane_press(const GuiPaneCfg *args);
+// the head's action `which` run for the tree at `root`
 void gui_pane_action(const GuiPaneCfg *args);
+// the table's data read anew on `event`
 void gui_pane_read(const GuiPaneCfg *args);
+// the `length` bytes of `text` typed while `pane` has the keys: 1 where the table took them
 int gui_pane_text(const GuiPaneCfg *args);
+// the key `name` pressed while `pane` has the keys: 1 where the table took it
 int gui_pane_key(const GuiPaneCfg *args);
+// the menu of the row `row`, built as the menus' own rows: 1 where it has any
 int gui_pane_menu(const GuiPaneCfg *args);
 struct GuiPaneCfg
 {
@@ -196,14 +213,15 @@ struct GuiPaneCfg
     const char *name;
 };
 
-// what a table draws in its pane: `x` pixels of the page at the pane's frame's scale; the width of `length` bytes of
-// `text` in `face` at `size` page pixels; the text drawn from `x_f32`, in `color` faded with the part the pane is
-// in, its baseline centered in `clip` and cut to `clip` inside the pane's clip where `clipped`, else centered in the
-// pane's row and cut to the pane's clip: the x after it; and the share of its colors the part the pane is in has
-// reached, which GUI_FRAME_FADED takes
+// the `x` pixels of the page at the pane's frame's scale
 int gui_pane_part_scaled(const GuiPanePartCfg *args);
+// the width of `length` bytes of `text` in `face` at `size` page pixels
 float gui_pane_part_text_width(const GuiPanePartCfg *args);
+// the text drawn from `x_f32`, in `color` faded with the part that the pane is in: the x after it. Where `clipped`, its
+// baseline centers in `clip`, cut to `clip` inside the pane's clip. Else it centers in the pane's row, cut to the
+// pane's clip
 float gui_pane_part_text_draw(const GuiPanePartCfg *args);
+// the share of its colors that the part the pane is in reached, which GUI_FRAME_FADED takes
 int gui_pane_part_share(const GuiPanePartCfg *args);
 struct GuiPanePartCfg
 {
@@ -234,19 +252,21 @@ EMBED_TABLE_STORAGE GuiPanePartNs gui_pane_part EMBED_UNUSED = {
     .share = gui_pane_part_share,
 };
 
-// what a table is in its head: a box `rect` with its corners rounded by `radius` page pixels drawn in `color` with
-// its inside, one page pixel in from its border, in `inside`, each cut to the pane's clip; the rectangle of a field in
-// the field's row at `y`, inside the row's padding; the field `rect` drawn, on the editor's ground inside a border in
-// signal while it has the `keys`, with `length` bytes of `text` or `placeholder` quieter while the text is empty, the
-// text cut before `right`, and the caret after the text while it has the keys; and the choice drawn in its row `rect`,
-// a box on the line's ground, on the hover's where `pointed`, with `length` bytes of `text`
+// what a table shows in its head: a box `rect` with its corners rounded by `radius` page pixels, drawn in `color`. Its
+// inside, one page pixel in from its border, is in `inside`, and the code cuts each to the pane's clip
 void gui_pane_box_draw(const GuiPaneFieldCfg *args);
-// a button `rect` drawn as a pane of glass, its corners rounded by `radius` in the page's pixels: `inside` its tint,
-// the glass's pane tint where none is given, `color` its lip one page pixel wide, each cut to the pane's clip and
-// faded as the pane is
+// a button `rect` drawn as a pane of glass, its corners rounded by `radius` in the page's pixels. The tint `inside` is
+// its tint, or the glass's pane tint where the caller gives none. The color `color` is its lip, one page pixel wide.
+// The code cuts each to the pane's clip and fades it as the pane is
 void gui_pane_button_draw(const GuiPaneFieldCfg *args);
+// the rectangle of a field in the field's row at `y`, inside the row's padding
 GuiRect gui_pane_field_rect(const GuiPaneFieldCfg *args);
+// the field `rect` drawn on the editor's ground, inside a border in signal while it has the `keys`. It shows `length`
+// bytes of `text`, or a quieter `placeholder` while the text is empty, with the text cut before `right`. The caret goes
+// after the text while the field has the keys
 void gui_pane_field_draw(const GuiPaneFieldCfg *args);
+// the choice drawn in its row `rect`: a box on the line's ground, or on the hover's where `pointed`, with `length`
+// bytes of `text`
 void gui_pane_choice_draw(const GuiPaneFieldCfg *args);
 struct GuiPaneFieldCfg
 {

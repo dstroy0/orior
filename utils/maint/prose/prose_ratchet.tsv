@@ -804,7 +804,6 @@ ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/changes.c	22
 ui/gui/src/editor.c	33
 ui/gui/src/orior.rc	2
-ui/gui/src/pane.h	18
 ui/gui/src/preferences.c	53
 ui/gui/src/system.h	19
 ui/gui/src/terminal.c	22
