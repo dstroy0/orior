@@ -1,17 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_files.c: the files the editor has open: a file passed to its language's server, to the plugins' servers of
-// its language and its text to the checkers as it opens, each new text given, and the file let go as the editor
-// closes it, orior's own reading reading it again as the disk stores it. Where the
-// tree's check is on, a file the editor closes is checked as the disk stores it before its server lets it go. A file
-// the check open is the editor's once it opens, and a file its server has open already receives the diagnostics it last
-// gave. A server whose spec slices is given the tree's slice for the view in place of each text (servers_slice.c)
+// servers_files.c: the files that the editor has open. As a file opens, the code passes it to its language's server
+// and to the plugins' servers of its language. It passes its text to the checkers, then each new text. As the editor
+// closes the file, the code lets it go, and orior's own read reads it again as the disk stores it. Where the tree's
+// check is on, the code checks a closed file as the disk stores it before its server lets it go.
+//
+// A file that the check has open is the editor's once it opens. A file that its server has open already gets the
+// diagnostics that it last gave. A server whose spec slices gets the tree's slice for the view in place of each text
+// (servers_slice.c)
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 
 // the max files the editor has open
 #define CLI_SERVERS_TEXTS 4096u
-// the bytes of a stored text read at a time as it is put on a line
+// the bytes of a stored text that the code reads at a time as it puts it on a line
 #define SERVERS_FILES_WINDOW 1024u
 
 CliKeyed g_cli_servers_texts = {"editor texts", {NULL}, 0u, CLI_SERVERS_TEXTS};
@@ -39,7 +41,7 @@ EMBED_INLINE void files_text_store(const ServersFilesCtx *args)
                      .adjacent_value = path, .text = text, .size_value = size);
 }
 
-// the tree the checkers check and where what is reported goes, where a file was opened: 1, or 0 where none was
+// the tree that the checkers check and where their reports go, where a file opened. 1, or 0 where none did
 EMBED_INLINE int files_checked_sink(const ServersFilesCtx *args)
 {
     CliServersSink *sink = args->sink;
@@ -88,8 +90,8 @@ int cli_servers_open(const CliServersRootCfg *args)
     char id[CLI_NAME_MAX_LEN];
     EMBED_CALL(cli_servers_path_language_internal.id_get, CliServersPathLanguageCtx, .spec_read = &s_spec, .path = path,
                .language = args->language, .id_out = id);
-    // a file the check has open is the editor's from here, and its clearing as it closes is received; one the check
-    // gives in slices is the editor's to slice for its view, and its diagnostics are passed on as they come
+    // a file that the check has open is the editor's from here, and the code gets its clear as it closes. One that the
+    // check gives in slices is the editor's to slice for its view. The code passes its diagnostics on as they come
     char uri[CLI_PATH_MAX_LEN];
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_uri_internal.uri_get, CliServersPathUriCtx, .path = path, .uri_out = uri);
@@ -126,7 +128,8 @@ int cli_servers_open(const CliServersRootCfg *args)
                              : EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = path,
                                           .language_id = id, .text = text, .length = args->size, .err_msg = err_msg);
     }
-    // a file given its server as a slice is opened again as its language in the server started after one let go
+    // the code opens a file that it gave its server as a slice again, as its language, in the server started after one
+    // let go
     if (done && s_spec.slices)
     {
         EMBED_CALL(cli_servers_path_language_internal.language_note, CliServersPathLanguageCtx, .path = path,
@@ -192,8 +195,8 @@ int cli_servers_close(const CliServersPathOutErrMsgFromToCfg *args)
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
     EMBED_CALL(cli_servers_path_lsp_internal.plugins_close, CliServersPathLspCtx, .path = path);
-    // a file the editor closes is the check's to give its server, in slices of the disk's text where it slices; a
-    // server let go is not started again to close it
+    // a file that the editor closes is the check's to give its server, in slices of the disk's text where it slices.
+    // The code does not start a server that let go again to close it
     EMBED_CALL(cli_servers_path_lsp_internal.slice_close, CliServersPathLspCtx, .path = path);
     EMBED_CALL(cli_servers_path_lsp_internal.language_forgotten, CliServersPathLspCtx, .path = path);
     CliLsp *const server = EMBED_CALL(cli_servers_path_lsp_internal.owner_get, CliServersPathLspCtx, .path = path);

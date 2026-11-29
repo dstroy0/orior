@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tabs.c: the tabs row. Each tab is as wide as its padding, the mark of changes not saved where it has them, its name
-// and its close mark. The tabs are in one side_menu, and the row shows the part of the side_menu from the frame's
+// and its close mark. The tabs are in one strip, and the row shows the part of the strip from the frame's
 // `tabs_left`. The row's edges cut the tabs that cross them
 #include "tabs.h"
 #include "../../../includes/arith/arith.h"
@@ -38,9 +38,9 @@ typedef struct
     GuiColor color;
 } TabsCtx;
 
-// the displayed tab's tint over its box, cut to `clip`: `color` at its own alpha along the box's edges, fading to
-// nothing at the box's center, each pixel's alpha the greater of its shares across and down from the center; a pixel
-// outside a rounded top corner is left
+// the shown tab's tint over its box, cut to `clip`. That is `color` at its own alpha along the box's edges, down to
+// nothing at the box's center. Each pixel's alpha is the greater of its shares across and down from the center. The
+// code leaves a pixel outside a rounded top corner as it is
 EMBED_INLINE void tabs_tint_draw(const TabsCtx *args)
 {
     GuiRaster *const raster = args->raster;
@@ -64,7 +64,7 @@ EMBED_INLINE void tabs_tint_draw(const TabsCtx *args)
         for (int x = met.x; x < met.x + met.width; x += 1)
         {
             const float across = ((float)x + 0.5f) - center_x;
-            // a top corner rounded: the pixel is left where it lies past the corner's arc
+            // a top corner rounded: the code leaves the pixel where it lies past the corner's arc
             const int at_left = across < -(half_width - radius);
             const int at_right = across > half_width - radius;
             const int at_top = down < -(half_height - radius);
@@ -151,7 +151,7 @@ GuiRect gui_tab_rect(const GuiTabsGlyphsCfg *args)
     // the tabs are clear of the work's lines: room above them, and room before the first
     const int clear =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_CLEAR, .scale = args->frame->scale);
-    // the side_menu of tabs is slid left by the pixels the row holds left of its view
+    // the code slides the strip of tabs left by the pixels that the row holds left of its view
     int x = args->frame->tabs.x + clear - args->frame->tabs_left;
     for (unsigned int each = 0u; (each < args->at) && (each < count); each += 1u)
     {
@@ -225,11 +225,11 @@ int gui_tabs_hit(const GuiTabsGlyphsFrameCountCfg *args)
     return 0;
 }
 
-// The beads over the first GUI_TABS_BEADS tabs of `count`, drawn as their presses are at `time_ms`: the atlas
-// positioned out for the widest tab in the tab's shape, each tab's cell at its place in the row's whole side_menu with
-// the row at rest, lit by the window's lights, over the second segment of the block's tab beads part. A cell at the
-// row's rest, the frame's tabs_rest, keeps its bake while the claim and a side pane move the row, the bead drawn where
-// the tab is: 0, as no tab waits to bake
+// The beads over the first GUI_TABS_BEADS tabs of `count`, drawn as their presses are at `time_ms`. The code lays the
+// atlas out for the widest tab in the tab's shape. Each tab's cell is at its place in the row's whole strip with the
+// row at rest, lit by the window's lights. It goes over the second segment of the block's tab beads part. A cell at the
+// row's rest, the frame's tabs_rest, keeps its bake while the claim and a side pane move the row. The code draws the
+// bead where the tab is, and gives 0, as no tab waits to bake
 EMBED_INLINE unsigned int tabs_beads_draw(const TabsCtx *args)
 {
     const GuiTabsGlyphsFrameCfg *const drawn = args->drawn;
@@ -295,8 +295,8 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
     GuiGlyphs *glyphs = args->glyphs;
     const int scale = args->frame->scale;
     const int one = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale);
-    // the row's colors at the share of it displayed, the claim fading the row as it lifts it away; the row away has
-    // nothing to draw, as its beads, cut to a row of no height, would draw whole
+    // the row's colors at the shown share of it, as the claim fades the row while it lifts it away. The row that is
+    // away has nothing to draw, as its beads, cut to a row of no height, would draw whole
     const int share = args->frame->tabs_share;
     if (share <= 0)
     {
@@ -323,7 +323,7 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
     {
         const GuiRect rect =
             EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = glyphs, .frame = args->frame, .at = at);
-        // a tab left of the row's view is not drawn, and the tabs after one right of it are not drawn
+        // the code does not draw a tab left of the row's view, or the tabs after one right of it
         if (rect.x >= args->frame->tabs.x + args->frame->tabs.width)
         {
             break;
@@ -336,10 +336,10 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
         }
         // the tabs are fewer than an int counts
         const int shown = (int)at == displayed;
-        // Each tab a box, its top corners rounded and its foot open on the row's line, a line one pixel wide up its
-        // sides and over its top, and a gap before the next. Every tab is clear glass the lattice shows through under
-        // its bead; the displayed tab carries its tint along its edges, fading to nothing at its center, in the tab's
-        // line; the others in the widget's line
+        // Each tab is a box, its top corners rounded and its foot open on the row's line. A line one pixel wide goes up
+        // its sides and over its top, and a gap goes before the next. Every tab is clear glass that the lattice shows
+        // through under its bead. The shown tab carries its tint along its edges, down to nothing at its center, in the
+        // tab's line. The others are in the widget's line
         const unsigned int radius = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                                                              .pixels = GUI_TAB_RADIUS, .scale = scale);
         const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);

@@ -42,9 +42,9 @@ EMBED_INLINE void query_work_by_name(const LearnStepsCtx *args)
     mmgr_line_finish(&line);
 }
 
-// the timer register, found by querying through the BAR0 driver, the first register of the span that advances stored in
-// the part's .ksc; where the BAR0 driver's service is not started the install is reported, elevated, and nothing is
-// queried
+// the timer register, found through a query of the BAR0 driver: the first register of the span that advances, stored in
+// the part's .ksc. Where the BAR0 driver's service does not run, the code reports the install, elevated, and queries
+// nothing
 EMBED_INLINE int query_learn_clock(const LearnStepsCtx *args)
 {
     QueryContext *context = args->context;
@@ -179,8 +179,8 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
     return (int)code;
 }
 
-// the files an offline step reads into `machine`, `costs` and `record`: the tree's for rounds, else the working
-// folder's, the tree's copied there for a dry pass; 1, or 0 with why given
+// the files that an offline step reads, into `machine`, `costs` and `record`. For rounds they are the tree's. Else they
+// are the working folder's, with the tree's copied there for a dry pass. 1, or 0 with why given
 EMBED_INLINE int query_offline_files(const LearnStepsCtx *args)
 {
     const QueryFiles *const files = args->files;
@@ -207,8 +207,8 @@ EMBED_INLINE int query_offline_files(const LearnStepsCtx *args)
     {
         return 1;
     }
-    // the dry machine file, the costs and the record beside it under the working folder, each the tree's copied
-    // there so that the dry pass leaves the tree's as they are
+    // the dry machine file, the costs and the record beside it under the working folder, each the tree's copied there.
+    // Thus the dry pass leaves the tree's as they are
     const char *const from[3] = {files->machine, files->costs, files->record};
     const char *const to[3] = {args->machine, args->costs, args->record};
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -223,8 +223,8 @@ EMBED_INLINE int query_offline_files(const LearnStepsCtx *args)
     return 1;
 }
 
-// the teacher's words for an enumeration put after its own in `words`: the place, the forms of `run` it is seeded from
-// where it holds any, told, then `--` and dry
+// the teacher's words for an enumeration, put after its own in `words`. That is the place, and the forms of `run` that
+// it seeds from where it holds any, told. Then `--` and dry
 EMBED_INLINE void query_enumerate_words(const LearnStepsCtx *args)
 {
     QueryWords *const words = args->words;
@@ -260,8 +260,8 @@ EMBED_INLINE void query_enumerate_words(const LearnStepsCtx *args)
                .word_text = "dry");
 }
 
-// the teacher's words for rounds or a dry pass put after its own in `words`: the rounds, `--`, dry for a dry pass, and
-// the carrier's, `cross`, `nvdisasm` and the `machine` file among them
+// the teacher's words for rounds or a dry pass, put after its own in `words`. That is the rounds, `--`, and dry for a
+// dry pass. Also the carrier's, with `cross`, `nvdisasm` and the `machine` file among them
 EMBED_INLINE void query_rounds_words(const LearnStepsCtx *args)
 {
     QueryWords *const words = args->words;
@@ -283,8 +283,8 @@ EMBED_INLINE void query_rounds_words(const LearnStepsCtx *args)
                .nvdisasm = args->nvdisasm, .machine = args->machine, .layout = args->files->layout, .lessons = 0);
 }
 
-// the `questions` a dry pass put, told, carried by the carrier from their list with the part taken out, and the
-// verdicts printed; 1, or 0 with why given
+// the `questions` that a dry pass put, told, and carried by the carrier from their list with the part taken out. The
+// code prints the verdicts. 1, or 0 with why given
 EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
 {
     const QueryFiles *const files = args->files;
@@ -317,8 +317,8 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
     return whole;
 }
 
-// a dry pass or an enumeration checked once the teacher ended with `code`: it ran and put questions, a dry pass's
-// carried and an enumeration's place told; 1, or 0 with why given
+// a dry pass or an enumeration checked once the teacher ended with `code`. It ran and put questions. The carrier
+// carried a dry pass's, and the teacher told an enumeration's place. 1, or 0 with why given
 EMBED_INLINE int query_offline_checked(const LearnStepsCtx *args)
 {
     const int dry = args->step->type == QUERY_LEARN_DRY;
@@ -358,8 +358,8 @@ EMBED_INLINE int query_offline_checked(const LearnStepsCtx *args)
     return 1;
 }
 
-// rounds, dry or enumerate: the teacher's words before `--`, then the carrier's for rounds; `machine`, `costs` and
-// `record` the files the pass reads, the working folder's copies for a dry pass and an enumeration
+// rounds, dry or enumerate: the teacher's words before `--`, then the carrier's for rounds. The files `machine`,
+// `costs` and `record` are those that the pass reads, the working folder's copies for a dry pass and an enumeration
 EMBED_INLINE int query_learn_offline(const LearnStepsCtx *args)
 {
     QueryContext *context = args->context;

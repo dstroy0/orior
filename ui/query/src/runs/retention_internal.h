@@ -19,8 +19,9 @@ typedef struct QueryRetentionContextErrMsgCtx QueryRetentionContextErrMsgCtx;
 typedef struct QueryRetentionCtx QueryRetentionCtx;
 typedef struct QueryRetentionInputCtx QueryRetentionInputCtx;
 
-// A writer's account of its run, its last record (qry_writer.c): the records it put, their bytes, the records that did
-// not match their CRC, those the run had no capacity for, the panics, and the milliseconds it ran
+// A writer's account of its run, its last record (qry_writer.c). That is the records that it put, and their bytes. Also
+// the records that did not match their CRC, those that the run had no capacity for, the panics, and the milliseconds
+// that it ran
 typedef struct
 {
     unsigned long long records;
@@ -31,34 +32,38 @@ typedef struct
     double ms;
 } QueryAccount;
 
-// the account the writer's record `blob` contains, six words of eight bytes, the low byte first: 1, or 0 where it is
-// not one; and MiB written a second, 0 where no time was spent writing
+// the account that the writer's record `blob` contains, six words of eight bytes, the low byte first. 1, or 0 where it
+// is not one
 int query_account_read(const QueryRetentionBlobCtx *args);
+// MiB written a second, 0 where the writer spent no time on writes
 double query_account_rate(const QueryRetentionCtx *args);
-// whether the part is free: no process of the tree on it, and its use at max QRY_PART_USED percent, 10 where it is
-// not set, over five readings a second apart; why not written into `err_msg`
+// whether the part is free: no process of the tree on it, and its use at max QRY_PART_USED percent over five readings a
+// second apart. QRY_PART_USED is 10 where it is unset. The code writes why not into `err_msg`
 int query_part_free(const QueryRetentionContextErrMsgCtx *args);
-// the crystal's program, built against the engine in `build/qry_crystal/engine` where nvcc is found, into `binary`
+// the crystal's program, built against the engine in `build/qry_crystal/engine` where the code finds nvcc, into
+// `binary`
 int query_crystal_build(const QueryRetentionContextCtx *args);
-// each .qry of `folder` but the newest, and any whose writer runs, stored as its crystal through `crystal`; the .qry
-// let go only where the crystal succeeded and is smaller. A line each
+// each .qry of `folder` but the newest, and any whose writer runs, stored as its crystal through `crystal`. The code
+// lets the .qry go only where the crystal succeeded and is smaller. A line each
 void query_crystals(const QueryRetentionContextOwnCtx *args);
 
-// what the stores' checks reach: the folder's median rate over the runs' rates reported, and every run under half
-// of it; every folder under `root` containing a run's .qry, .git and every `restored` pruned, sorted into `found`,
-// which is sized for `capacity`, or counted where `found` is NULL: their count; one folder of runs retained; and why no
-// run is stored as its crystal reported, where none is (retention.c); whether a line of nvidia-smi's processes names a
-// program under `root`; and the part's allowed use in percent `supplied` reads, 10 where it is NULL or no number
-// (retention_part.c)
+// what the stores' checks reach: the folder's median rate over the runs' rates, reported, and every run under half of
+// it (retention.c)
 void query_median_print(const QueryRetentionContextFolderCtx *args);
+// every folder under `root` that holds a run's .qry, with .git and every `restored` pruned, sorted into `found`, which
+// has room for `capacity`. Or counted where `found` is NULL. Their count
 unsigned int query_folders_with_runs(const QueryRetentionRootFoundCtx *args);
+// one folder of runs kept
 void query_retention_folder(const QueryRetentionContextOwnCtx *args);
+// why the code stores no run as its crystal, reported where it stores none
 void query_crystals_reject(const QueryRetentionContextFreePartCtx *args);
+// whether a line of nvidia-smi's processes names a program under `root` (retention_part.c)
 int query_on_the_part(const QueryRetentionRootCtx *args);
+// the part's allowed use in percent that `supplied` reads, 10 where it is NULL or no number
 long long query_part_used_max(const QueryRetentionInputCtx *args);
-// a writer for the run at `qry`, in the image of `own`, this process no member of it (retention.c); and the host swept
-// once more where no sweep of it is newer than QRY_SWEEP_HOURS, 12 where it is not set (sweep.c)
+// a writer for the run at `qry`, in the image of `own`, with this process no member of it (retention.c)
 void query_writer_get(const QueryRetentionOwnCtx *args);
+// the host swept once more where no sweep of it is newer than QRY_SWEEP_HOURS, 12 where it is unset (sweep.c)
 void query_swept_again(const QueryRetentionContextCtx *args);
 
 struct QueryRetentionContextFolderCtx

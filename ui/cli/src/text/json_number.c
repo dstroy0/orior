@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// json_number.c: a 64-bit float written as serde_json writes it: the fewest digits that read back as the float, a tie
-// between two of as few going to the nearer, and the point placed where its writer places it
+// json_number.c: a 64-bit float written as serde_json writes it. That is the fewest digits that read back as the float,
+// with a tie between two of as few that goes to the nearer. The point goes where its writer puts it
 #include "json_tree.h"
 #include "text.h"
 
-// the 32-bit words of the largest whole number a float's exact digits are read from, its mantissa times five to 1074;
-// the max digits that number writes; and the max digits a float needs to read back as itself
+// the 32-bit words of the largest whole number that the code reads a float's exact digits from, its mantissa times five
+// to 1074. The max digits that number writes, and the max digits that a float needs to read back as itself
 #define CLI_NUMBER_LIMBS 96u
 #define CLI_NUMBER_DIGITS 832u
 #define CLI_NUMBER_SHORTEST 17u
@@ -39,15 +39,15 @@ EMBED_INLINE unsigned int cli_limbs_times(const JsonNumberCtx *args)
     }
     if (carry != 0ULL)
     {
-        // a carry is below 2^32, `by` being
+        // a carry is below 2^32, as `by` is
         args->limb[count] = (unsigned int)carry;
         count += 1u;
     }
     return count;
 }
 
-// the decimal digits of the whole number, above 0, into `digits`, the first not 0, the number taken apart as they are
-// read: their count
+// the decimal digits of the whole number, above 0, into `digits`, the first not 0. The code takes the number apart as
+// it reads them. Their count
 EMBED_INLINE unsigned int cli_limbs_digits(const JsonNumberCtx *args)
 {
     unsigned int count = args->count;
@@ -59,7 +59,7 @@ EMBED_INLINE unsigned int cli_limbs_digits(const JsonNumberCtx *args)
         for (unsigned int at = count; at > 0u; at -= 1u)
         {
             const unsigned long long part = (rest << 32u) | args->limb[at - 1u];
-            // a quotient is below 2^32, the rest before it being below 10^9
+            // a quotient is below 2^32, as the rest before it is below 10^9
             args->limb[at - 1u] = (unsigned int)(part / 1000000000ULL);
             rest = part % 1000000000ULL;
         }
@@ -95,8 +95,8 @@ EMBED_INLINE unsigned int cli_limbs_digits(const JsonNumberCtx *args)
     return written;
 }
 
-// the exact decimal digits of a finite float above 0 into `digits`, sized for CLI_NUMBER_DIGITS, and where the point
-// is into `point`, the float being 0.d1d2... times ten to it: their count
+// the exact decimal digits of a finite float above 0 into `digits`, sized for CLI_NUMBER_DIGITS. Also where the point
+// is, into `point`, with the float 0.d1d2... times ten to it. Their count
 EMBED_INLINE unsigned int cli_exact(const JsonNumberCtx *args)
 {
     double value = args->value;
@@ -122,8 +122,8 @@ EMBED_INLINE unsigned int cli_exact(const JsonNumberCtx *args)
     limb[0] = (unsigned int)mantissa;
     limb[1] = (unsigned int)(mantissa >> 32u);
     unsigned int count = (limb[1] != 0u) ? 2u : 1u;
-    // the mantissa times two to the exponent where it is 0 or more, and times five to its negation, over ten to it,
-    // where it is less
+    // the mantissa times two to the exponent where it is 0 or more. Where it is less, the mantissa times five to its
+    // negation, over ten to it
     for (int left = exponent; left > 0; left -= 31)
     {
         const int step = (left > 31) ? 31 : left;
@@ -147,8 +147,8 @@ EMBED_INLINE unsigned int cli_exact(const JsonNumberCtx *args)
     return written;
 }
 
-// the exact digits cut to `max`, rounded to the nearer, a tie to the even, into `cut`, the trailing 0s left out, the
-// point moved up where 9s carry past the first: their count
+// the exact digits cut to `max`, rounded to the nearer, a tie to the even, into `cut`, with the 0s at the end left out.
+// The point moves up where 9s carry past the first. Their count
 EMBED_INLINE unsigned int cli_round(const JsonNumberCtx *args)
 {
     int *point = args->point;
@@ -188,7 +188,7 @@ EMBED_INLINE unsigned int cli_round(const JsonNumberCtx *args)
     return cut_len;
 }
 
-// whether `count` digits with the point where `point` is read back as `value`
+// whether `count` digits, with the point at `point`, read back as `value`
 EMBED_INLINE int cli_reads_back(const JsonNumberCtx *args)
 {
     char text[CLI_NUMBER_SHORTEST + 16u];

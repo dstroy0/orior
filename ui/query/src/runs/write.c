@@ -1,14 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// write.c: the writers, each over the part's files and the rulesets and reaching no part: `orior_klq_write` writes
-// `Lstar.klq` and each given language's `.klm` beside the rulesets; `orior_krs_write` writes `sass.krs` and `sm_86.krs`
-// beside `sm_86.khw` from the forms the part answered for; `orior_gsm_write` writes `sm_86.gsm`, each relation the part
-// answered as the cases it answered it on. And the query: the bridge written over two languages' rulesets, then its
-// pairs put to the part where one is chosen
+// write.c: the writers, each over the part's files and the rulesets, with no reach to a part. The first,
+// `orior_klq_write`, writes `Lstar.klq` and each given language's `.klm` beside the rulesets. The next,
+// `orior_krs_write`, writes `sass.krs` and `sm_86.krs` beside `sm_86.khw` from the forms that the part answered for.
+// The last, `orior_gsm_write`, writes `sm_86.gsm`, each relation that the part answered as the cases that it answered
+// it on. Also the query: the bridge written over two languages' rulesets. Then the code puts its pairs to the part
+// where the caller chooses one
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
 
-// the max rulesets one bridge is written over
+// the max rulesets that the code writes one bridge over
 #define QUERY_RULESETS_MAX 16u
 
 typedef struct
@@ -203,8 +204,8 @@ int query_write_run(const QueryLoopCfg *args)
                                      .krs = writer == QUERY_WRITE_KRS, .err_msg = err_msg);
 }
 
-// a name the table contains a whole set of files of: the language's `.klm` and `.krs` where `language`, else the part's
-// `.khw`, `.kqr` and `.ksc`, each missing one listed after `missing`'s others
+// a name that the table contains a whole set of files of. That is the language's `.klm` and `.krs` where `language`,
+// else the part's `.khw`, `.kqr` and `.ksc`. The code lists each absent one after `missing`'s others
 EMBED_INLINE void query_missing_files(const WriteCtx *args)
 {
     static const char *const s_language[2] = {"klm", "krs"};
@@ -229,8 +230,9 @@ EMBED_INLINE void query_missing_files(const WriteCtx *args)
     }
 }
 
-// the names `--from <from> --to <to> [--part <part>]` gives in the `plains` words of `plain`, into `names`, in the
-// order from, to and part, their count into `named`; 1, or 0 where a flag is unknown or has no word after it
+// the names that `--from <from> --to <to> [--part <part>]` gives in the `plains` words of `plain`, into `names`. They
+// go in the order from, to and part, with their count into `named`. 1, or 0 where a flag is unknown or has no word
+// after it
 EMBED_INLINE int query_flagged_names(const WriteCtx *args)
 {
     static const char *const s_flags[3] = {"--from", "--to", "--part"};
@@ -260,8 +262,8 @@ EMBED_INLINE int query_flagged_names(const WriteCtx *args)
     return 1;
 }
 
-// the names `--<from> --<to> [--<part>]` gives in the `plains` words of `plain`, into `names`, their count into
-// `named`; 1, or 0 where a word does not open with `--` or more than three are given
+// the names that `--<from> --<to> [--<part>]` gives in the `plains` words of `plain`, into `names`, with their count
+// into `named`. 1, or 0 where a word does not open with `--` or the caller gives more than three
 EMBED_INLINE int query_bare_names(const WriteCtx *args)
 {
     for (unsigned int at = 0u; at < args->plains; at += 1u)
@@ -294,8 +296,8 @@ EMBED_INLINE int query_names_usable(const WriteCtx *args)
     return (named >= 2u) && (named <= 3u) && (!args->dry || (named == 3u));
 }
 
-// each file the `named` names in `names` and the L* query table need that the table does not contain, told after the
-// `count` `words` of the query; 1 where none is missing, else 0 with them given
+// each file that the `named` names in `names` and the L* query table need, where the table does not contain it. The
+// code tells them after the `count` `words` of the query. 1 where none is absent, else 0 with them given
 EMBED_INLINE int query_missing_reported(const WriteCtx *args)
 {
     char missing_text[QUERY_LINE_MAX_LEN];
@@ -327,9 +329,10 @@ EMBED_INLINE int query_missing_reported(const WriteCtx *args)
     return 0;
 }
 
-// The query the words name, each checked against the files that make it whole: `--<from> --<to> [--<part>] [--dry]`, or
-// `--from <from> --to <to> [--part <part>] [--dry]` as the window's job specifies it. A name the table does not contain
-// whole is answered with each file missing. 1, or 0 with why given
+// The query that the words name, each checked against the files that make it whole. That is
+// `--<from> --<to> [--<part>] [--dry]`, or `--from <from> --to <to> [--part <part>] [--dry]` as the window's job
+// specifies it. The code answers a name that the table does not contain whole with each absent file. 1, or 0 with why
+// given
 int query_query_words(const QueryLoopsErrMsgContextWordsCfg *args)
 {
     unsigned int *named = args->named_u32s;
