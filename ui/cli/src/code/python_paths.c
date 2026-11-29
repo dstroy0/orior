@@ -89,8 +89,8 @@ EMBED_INLINE int cli_wordy_all(const PythonPathsCtx *args)
     return 1;
 }
 
-// The logical lines of a script: a line whose brackets stay open goes on with the next, in the reading's cell, the
-// text no longer than the script with a space joining each line, and no more lines than its bytes and one
+// The logical lines of a script: a line whose brackets stay open goes on with the next, in the reading's cell. The text
+// is no longer than the script with a space that joins each line. There are no more lines than its bytes and one
 typedef struct
 {
     char *text;
@@ -109,7 +109,7 @@ void cli_py_lines_position(const CliPythonPathsTextTextMaxCtx *args)
     s_lines = (CliPyLines){args->text_out, 0u, args->text_max, args->start, args->length_u32s, 0u, args->lines_max};
 }
 
-// the line being made ended, as one of the logical lines
+// the line that the call makes, ended, as one of the logical lines
 EMBED_INLINE void cli_line_end(const PythonPathsCtx *args)
 {
     unsigned int *line_start = args->line_start;
@@ -283,7 +283,7 @@ EMBED_INLINE void cli_for_read(const PythonPathsCtx *args)
     }
 }
 
-// what an expression may be put among those found
+// the call adds a value of an expression to those found
 EMBED_INLINE void cli_found_append(const PythonPathsCtx *args)
 {
     const unsigned int expr = cli_span_parse(args);
@@ -363,7 +363,8 @@ EMBED_INLINE int cli_reads_itself(const PythonPathsCtx *args)
     return 0;
 }
 
-// a line that sets a name read: what the name may be, each folder above a name's values where it is set from itself
+// a line that sets a name, read: what the name can be. Where the line sets the name from itself, each folder above the
+// name's values
 EMBED_INLINE void cli_set_read(const PythonPathsCtx *args)
 {
     const unsigned long long equals = EMBED_CALL(cli_on_find, PythonPathsCtx, .span = args->code, .text = "=");
@@ -428,7 +429,7 @@ void cli_py_paths_in(const CliPythonPathsSizeCtx *args)
     {
         return;
     }
-    // `__file__` is written with the system's separator, as Python gives it
+    // the call writes `__file__` with the system's separator, as Python gives it
     memor.cpy(&(MemoriaCfg){.dst = g_cli_py.file,
                             .src = args->file,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}) + 1u});

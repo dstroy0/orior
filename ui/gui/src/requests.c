@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests.c: the Requests view of the Comms pane: its head's choices and its rows as the CLI positions them, each
-// drawn from the CLI's texts and numbers, and its presses passed to the CLI
+// requests.c: the Requests view of the Comms pane. That is its head's choices, and its rows as the CLI lays them out,
+// each drawn from the CLI's texts and numbers. Also its presses, passed to the CLI
 #include "requests.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
@@ -28,8 +28,8 @@ static unsigned int requests_rows(const GuiPaneCfg *args)
     return EMBED_CALL(cli_requests_pane.rows, CliRequestsPaneCfg, .at = 0u);
 }
 
-// the rectangle of the head's choice `which`: Send and Copy as curl each half the first row, the environments sharing
-// the second
+// the rectangle of the head's choice `which`. Send and Copy as curl take half the first row each, and the environments
+// share the second
 EMBED_INLINE GuiRect requests_choice_rect(const RequestsPartCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -85,8 +85,8 @@ static unsigned int requests_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// a choice taken: Send sends the request the displayed view's cursor is in, Copy as curl puts its curl line on the
-// clipboard, and an environment is chosen
+// a choice taken. Send sends the request that the shown view's cursor is in, and Copy as curl puts its curl line on the
+// clipboard. Also an environment, chosen
 static void requests_action(const GuiPaneCfg *args)
 {
     if (args->which == 0u)
@@ -135,9 +135,9 @@ EMBED_INLINE int requests_box_end(const RequestsPartCtx *args)
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_REQUESTS_BOX_GAP);
 }
 
-// the row drawn as its type: a group with its arrow, a header or what was sent one guide in, the body and a
-// comparison's lines in the code face, a comparison's with its sign first, an answer with its box, and any other in
-// its tone's color
+// the row drawn as its type. A group goes with its arrow, and a header or what the call sent one guide in. The body and
+// a comparison's lines go in the code face, a comparison's with its sign first. An answer goes with its box, and any
+// other in its tone's color
 static void requests_row_draw(const GuiPaneCfg *args)
 {
     CliRequestsRow row;

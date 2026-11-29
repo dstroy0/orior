@@ -1,14 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scons_names.c: what an SConstruct or SConscript declares about names and of other files: the names its `Import` calls
-// take, each word of their strings; the names it exports, by `Export`'s strings, keywords and bare names and by the
-// strings of an `exports` given an `SConscript` call; and the SConscripts its `SConscript` calls read, by the strings
-// of their first argument or by their `dirs`, each joined to their `name`, `SConscript` where none is given
+// scons_names.c: what an SConstruct or SConscript declares about names and of other files. That is the names that its
+// `Import` calls take, each word of their strings. Also the names that it exports, by `Export`'s strings, keywords and
+// bare names, and by the strings of an `exports` given to an `SConscript` call. Last, the SConscripts that its
+// `SConscript` calls read, by the strings of their first argument or by their `dirs`. The call joins each to their
+// `name`, `SConscript` where the `SConscript` call gives none
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "scons_internal.h"
 
-// The hand an import is passed to: the function and its context
+// The hand that the call passes an import to: the function and its context
 typedef struct
 {
     CliSconsSpan each;
@@ -48,7 +49,7 @@ void cli_scons_import(const CliSconsNameCtx *args)
                .context = &hand);
 }
 
-// The hand an exported name is passed to: the function and its context
+// The hand that the call passes an exported name to: the function and its context
 typedef struct
 {
     void (*named)(const CliEachNameSizeCfg *args);
@@ -165,8 +166,8 @@ void cli_scons_export(const CliSconsContextCtx *args)
 // the max arguments of one `SConscript` call and strings of its `dirs` read
 #define CLI_SCONS_ARGUMENTS 256u
 
-// An `SConscript` call being read: its arguments' spans, how many, the name its `dirs` are joined to, and the scripts'
-// hand
+// An `SConscript` call as the call reads it: its arguments' spans, and how many. Also the name that the call joins its
+// `dirs` to, and the scripts' hand
 typedef struct
 {
     unsigned long long from[CLI_SCONS_ARGUMENTS];

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// statusbar.c: the status bar's items are from its right end, the lock first, then the editor's line, Focus and the
-// memory reading, each a gap apart, and the crumbs from its left as the crumbs part positions them, the notice a gap
-// after them with Silence beside it. One pass positions the bar out and draws it, or with no raster positions it out
-// alone, so a press finds what the drawing showed
+// statusbar.c: the status bar's items from its right end: the lock first, then the editor's line, Focus and the memory
+// reading, each a gap apart. The crumbs go from its left as the crumbs part lays them out, and the notice a gap after
+// them, with Silence beside it. One pass lays out the bar and draws it, or with no raster only lays it out. Thus a
+// press finds what the drawing showed
 #include "statusbar.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/text/text.h"
@@ -125,8 +125,9 @@ EMBED_INLINE float statusbar_item_draw(const StatusbarCtx *args)
     return args->right - pixel_width;
 }
 
-// how many bytes of `text` show within `max` pixels, its code points whole: all of it where it fits, else as many as
-// fit with the ellipsis after them, which `length_out` then counts and 1 returns; 0 where the whole fits
+// how many bytes of `text` show within `max` pixels, with its code points whole. That is all of it where it fits, else
+// as many as fit with the ellipsis after them. Then `length_out` counts the ellipsis, and the call returns 1. 0 where
+// the whole fits
 EMBED_INLINE int statusbar_fitted(const StatusbarCtx *args)
 {
     const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
@@ -201,8 +202,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
                                     .face = GUI_FACE_HEAD, .size = size, .top = bar.y, .pixel_height = bar.height);
     const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STATUS_GAP, .scale = scale);
     char text[GUI_STATUS_TEXT];
-    // the items from the right: the lock, the indentation, the encoding, the line ends, the selection and the cursor,
-    // while a file is displayed, then the memory reading
+    // the items from the right: the lock, the indentation, the encoding, the line ends, the selection and the cursor.
+    // They show while a file is open. Then the memory reading
     float right =
         (float)(bar.x + bar.width -
                 EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STATUS_PAD, .scale = scale));
@@ -290,8 +291,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
     // the crumbs from the left, as far as the items leave
     const GuiRect capacity = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
                                         .one = (GuiRect){bar.x, bar.y, (int)right - bar.x, bar.height}, .other = bar);
-    // the crumbs start past the side_menu's width, which the claim takes to none
-    // a share of a width in pixels, rounded, is far inside what an int represents
+    // the crumbs start past the width of `side_menu`, which the claim takes to none. A share of a width in pixels,
+    // rounded, is far inside what an int represents
     const int side_menu_capacity =
         (int)((((long long)(GUI_FIXED_ONE - args->frame->claim.claim) * (long long)args->frame->side_menu.width) +
                (GUI_FIXED_ONE / 2)) /
@@ -303,8 +304,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
     float x = EMBED_CALL(gui_crumbs.draw, GuiCrumbsCfg, .raster = raster, .glyphs = glyphs, .palette = args->palette,
                          .size = size, .x_f32 = crumbs_x, .baseline = baseline, .clip = capacity, .scale = scale);
     x += (EMBED_CALL(gui_crumbs.count, GuiCrumbsCfg, .index = 0u) != 0u) ? (float)gap : 0.0f;
-    // the notice's first line, as much as half the window's width and the width before the items, the ellipsis ending
-    // what does not fit, a failure's in the fail color, and Silence beside it, quieter
+    // the notice's first line, as much as half the window's width and the width before the items. The ellipsis ends
+    // what does not fit, and a failure's line goes in the fail color. Silence goes beside it, quieter
     if ((args->status->notice == NULL) || (args->status->notice[0] == '\0'))
     {
         return;

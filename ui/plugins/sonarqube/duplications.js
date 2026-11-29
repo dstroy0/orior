@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// The duplications: the blocks of code the server found the same in two or more places of the bound
-// project, as its last analysis of the project left them, each group of blocks a row, the largest
-// first, each block a link to its lines in the editor. The server measures duplication only in an
-// analysis of the whole project, which the scanner runs; the plugin reads what the last one found.
+// The duplications: the blocks of code that the server found the same in two or more places of the bound project. They
+// are as its last analysis of the project left them. Each group of blocks is a row, the largest first, and each block a
+// link to its lines in the editor. The server measures duplication only in an analysis of the whole project, which the
+// scanner runs. The plugin reads what the last one found.
 
-// The max files whose duplications are read, and the files a page of the server's listing holds.
+// The max files whose duplications the plugin reads, and the files that a page of the server's listing holds.
 const DUPLICATED_FILES = 400;
 const PAGE = 500;
 
-// The connection the tree is bound through, with the base address its API answers at, or null with
-// why not where the tree is bound to no project of a connection.
+// The connection that binds the tree, with the base address that its API answers at. Or null with why not, where the
+// binding names no project of a connection.
 async function boundServer() {
   await settingsRead();
   const project = sonar.settings.connectedMode.project ?? {};
@@ -79,7 +79,7 @@ async function duplicatedFiles(server) {
   return files.sort((one, other) => other.lines - one.lines);
 }
 
-// The groups of blocks found the same, each once however many of its files were read: each group's
+// The groups of blocks found the same, each once, however many of its files the plugin read. That is each group's
 // blocks, each a file's path, its first line and its count of lines.
 async function duplicationGroups(server, files) {
   const groups = new Map();
@@ -105,7 +105,7 @@ async function duplicationGroups(server, files) {
   );
 }
 
-// The panel of the duplications: what the server found, or why nothing was read.
+// The panel of the duplications: what the server found, or why the plugin read nothing.
 async function drawDuplications() {
   const server = await boundServer();
   if (server.failed) {

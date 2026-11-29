@@ -15,23 +15,25 @@ typedef struct QueryToolsRootCtx QueryToolsRootCtx;
 typedef struct QueryToolsRootToolCtx QueryToolsRootToolCtx;
 typedef struct QueryToolsCtx QueryToolsCtx;
 
-// the max groups of patterns a tool's C or C++ sources are given in, and the max sources one tool compiles
+// the max groups of patterns that a tool's C or C++ sources come in, and the max sources that one tool compiles
 #define QUERY_TOOL_GROUPS 4u
 
 #define QUERY_SOURCES_MAX 2048u
 
-// the launch queue's two numbers as the interface stores them (interface.h): the compilers run at max this many at
-// once, and this much passes between one start and the next
+// the launch queue's two numbers as the interface stores them (interface.h). The compilers run at max this many at
+// once, and this much time passes between one start and the next
 #define QUERY_LAUNCHES_AT_ONCE 4u
 
 #define QUERY_LAUNCH_SPACING_MILLISECONDS 50u
 
-// One program of the tree: its name; its C sources, compiled with the C compiler and `c_flags`, in groups of
-// patterns; the sources compiled as C++ with `-x c++` and `cxx_flags`, the code generator's .cu files; the sources
-// compiled as C++ as their extension indicates, .cpp; 1 where the file definitions are linked as C sources; the
-// base-name prefixes of sources skipped among the patterns; the include folders, from the top of the tree; the words
-// given the linker after the objects, the linker the C++ compiler where any C++ source is there; and the folders whose
-// .h files make the binary stale when newer, beyond the sources' own folders. Every list ends at NULL
+// One program of the tree: its name, and its C sources, compiled with the C compiler and `c_flags`, in groups of
+// patterns. Also the sources compiled as C++ with `-x c++` and `cxx_flags`, the code generator's .cu files. Then the
+// sources compiled as C++ by their extension, .cpp, and 1 where the link takes the file definitions as C sources. Then
+// the base-name prefixes of sources that the patterns skip, and the include folders, from the top of the tree.
+//
+// Then the words that the linker gets after the objects, with the C++ compiler as the linker where any C++ source is
+// there. Last, the folders whose .h files make the binary stale when newer, beyond the sources' own folders. Every list
+// ends at NULL
 typedef struct
 {
     const char *name;
@@ -49,7 +51,7 @@ typedef struct
 
 extern const char *const g_query_file_defs[];
 extern const char *const g_query_file_defs_headers[];
-// MMgr's sources, which every tool links, and its include folders and settings, which every compile is given
+// MMgr's sources, which every tool links, and its include folders and settings, which every compile gets
 extern const char *const g_query_mmgr[];
 extern const char *const g_query_mmgr_includes[];
 extern const char *const g_query_mmgr_settings[];
@@ -58,8 +60,8 @@ extern const char *const g_query_mmgr_link[];
 // every tool, the last one's name NULL
 extern const QueryTool g_query_tools[];
 
-// a tool's sources and objects as the last walk of them listed them, released through persistent_buf_release once
-// the work on them is done (tools.c)
+// a tool's sources and objects as the last walk of them listed them. The call releases them through
+// persistent_buf_release once the work on them ends (tools.c)
 extern QueryPaths g_query_c_sources;
 extern QueryPaths g_query_cxx_sources;
 extern QueryPaths g_query_tool_sources;

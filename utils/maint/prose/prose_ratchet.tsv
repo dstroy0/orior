@@ -692,7 +692,6 @@ ui/cli/src/builds/maven_dependencies.c	11
 ui/cli/src/builds/maven_internal.h	24
 ui/cli/src/builds/maven_model.c	12
 ui/cli/src/builds/maven_xml.c	10
-ui/cli/src/builds/scons_names.c	7
 ui/cli/src/builds/version_catalog_aliases.c	1
 ui/cli/src/builds/version_catalog_cells.c	2
 ui/cli/src/builds/version_catalog_check.c	2
@@ -706,8 +705,7 @@ ui/cli/src/code/git_graph.c	10
 ui/cli/src/code/git_internal.h	21
 ui/cli/src/code/git_written.c	1
 ui/cli/src/code/purpose.h	9
-ui/cli/src/code/python_paths.c	9
-ui/cli/src/code/python_paths.h	7
+ui/cli/src/code/python_paths.c	1
 ui/cli/src/code/python_paths_internal.h	25
 ui/cli/src/code/python_paths_parse.c	8
 ui/cli/src/code/references.c	17
@@ -986,16 +984,13 @@ ui/gui/src/diffview.c	12
 ui/gui/src/diffview.h	7
 ui/gui/src/editor.c	33
 ui/gui/src/explorer.h	8
-ui/gui/src/minimap.h	6
 ui/gui/src/orior.rc	2
 ui/gui/src/pane.h	18
 ui/gui/src/preferences.c	53
 ui/gui/src/quick.h	8
 ui/gui/src/rename.h	10
-ui/gui/src/requests.c	6
 ui/gui/src/search.c	8
 ui/gui/src/signature.h	9
-ui/gui/src/statusbar.c	8
 ui/gui/src/statusbar.h	7
 ui/gui/src/suggest.h	7
 ui/gui/src/system.h	19
@@ -1011,7 +1006,6 @@ ui/plugins/ghidra/FunctionsDisassembled.java	10
 ui/plugins/sonarqube/base.js	13
 ui/plugins/sonarqube/bindings.js	1
 ui/plugins/sonarqube/connected.js	10
-ui/plugins/sonarqube/duplications.js	6
 ui/plugins/sonarqube/files.js	9
 ui/plugins/sonarqube/findings.js	10
 ui/plugins/sonarqube/rules.js	7
@@ -1034,7 +1028,6 @@ ui/query/src/runs/write.c	13
 ui/query/src/runs/writer_records.c	10
 ui/query/src/tools/programs.c	7
 ui/query/src/tools/tools.c	10
-ui/query/src/tools/tools_internal.h	6
 ui/test/cli_sweep.py	32
 ui/test/docker/Dockerfile	10
 ui/test/docker/windows/Dockerfile	3
