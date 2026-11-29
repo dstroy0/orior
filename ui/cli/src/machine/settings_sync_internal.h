@@ -21,11 +21,11 @@ typedef struct CliSettingsSyncCtx CliSettingsSyncCtx;
 // What a synced file declares it is
 #define CLI_SETTINGS_SYNC_MARK "orior settings"
 
-// the bytes a settings text written is written in
+// the bytes that the call writes a settings text in
 #define CLI_SETTINGS_SYNC_WRITTEN_CAPACITY (16ULL << 20u)
 
-// The work state settings are read in: the tree, a cell sized to the texts read into it, begun empty under the lock of
-// the work that reads them and given back before it is given
+// The work state that the call reads settings in: the tree, and a cell sized to the texts read into it. It begins empty
+// under the lock of the work that reads them, and goes back before the lock does
 typedef struct
 {
     CliJson json;
@@ -34,28 +34,34 @@ typedef struct
 // a work state begun empty, and its tree given back (settings_sync.c)
 void cli_settings_sync_work_state_begin(const CliSettingsSyncWorkStateObjectCtx *args);
 
-// the files synced made empty; `size` bytes of `value` put at `place`, in the order of the places, one there already
-// written over: 1, or 0 where they do not fit; the place of `place` among them, or their count where it is not one;
-// and the place and the value at `at` (settings_sync.c)
+// the synced files made empty (settings_sync.c)
 void cli_transferred_clear(const CliSettingsSyncTransferredPositionCtx *args);
 // the max bytes the files synced write to as one JSON object, each byte escaped to at max 6
 unsigned long long cli_transferred_sent_capacity(const CliSettingsSyncTransferredCtx *args);
+// `size` bytes of `value` put at `place`, in the order of the places, written over one there already. 1, or 0 where
+// they do not fit
 int cli_transferred_append(const CliSettingsSyncTransferredPositionCtx *args);
+// the place of `place` among them, or their count where it is not one
 unsigned int cli_transferred_find(const CliSettingsSyncTransferredCtx *args);
+// the place at `at`
 const char *cli_transferred_position(const CliSettingsSyncTransferredAtCtx *args);
+// the value at `at`
 const char *cli_transferred_value(const CliSettingsSyncTransferredAtCtx *args);
 
-// whether a setting's key names this machine's own and stays on it; `size` bytes of settings text read into the work
-// state's tree as an object, an empty one where it is no object: the object, CLI_JSON_NONE where the tree's cell is
-// refused; the object written with its keys in order, as settings.json is written, into `out`; whether `place` is one a
-// synced file may write; and the files of `folder` that travel, by place, each with its path. A settings text is
-// read into a tree begun afresh in a cell sized to it with work state over for `adjacent` bytes of settings read beside
-// it and copied over into it, or read beside what the tree contains, into that work state (settings_sync.c)
+// whether a setting's key names this machine's own, and stays on it (settings_sync.c)
 int cli_settings_sync_machine(const CliSettingsSyncCtx *args);
+// `size` bytes of settings text read into the work state's tree as an object, an empty one where it is no object. The
+// tree begins afresh in a cell sized to it. It has work state over for `adjacent` bytes of settings that the call reads
+// beside it and copies into it. The object, CLI_JSON_NONE where the pool refuses the tree's cell
 unsigned int cli_settings_sync_settings_get(const CliSettingsSyncWorkStateCtx *args);
+// settings text read beside what the work state's tree contains, as an object. The object, CLI_JSON_NONE where the pool
+// refuses the tree's cell
 unsigned int cli_settings_sync_settings_adjacent(const CliSettingsSyncWorkStateCtx *args);
+// the object written with its keys in order, as settings.json has them, into `out`
 void cli_settings_sync_settings_write(const CliSettingsSyncWorkStateObjectCtx *args);
+// whether `place` is one that a synced file can write
 int cli_settings_sync_allow(const CliSettingsSyncTransferredCtx *args);
+// the files of `folder` that travel, by place, each with its path
 void cli_settings_sync_files(const CliSettingsSyncFolderCtx *args);
 
 // the max imports saved, and the max files one import writes
@@ -76,7 +82,7 @@ typedef struct
     unsigned char *existed;
 } CliAllocating;
 
-// an import written as JSON, arranged as serde_json's pretty writer positions it out where `pretty` is set
+// an import written as JSON, laid out as serde_json's pretty writer lays it out where the caller sets `pretty`
 // (settings_sync_undo.c)
 void cli_settings_sync_allocating_write(const CliSettingsSyncOutCtx *args);
 

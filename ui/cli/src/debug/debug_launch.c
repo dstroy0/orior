@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_launch.c: a session started as its plan specifies: the adapter started, connected to or run in orior, informed
-// of who requests, the program launched or attached to, the breakpoints and the exceptions to stop on set once the
-// adapter reports it is ready for them, and the session listed
+// debug_launch.c: a session started as its plan specifies. The call starts the adapter, connects to it, or runs it in
+// orior, and tells it who requests. It launches the program or attaches to it. Once the adapter reports that it is
+// ready, the call sets the breakpoints and the exceptions to stop on. Last, it lists the session
 #include "../toolchains/toolchains.h"
 #include "debug_start.h"
 #include "recording.h"
 
-// the max words an adapter is started with
+// the max words that an adapter starts with
 #define CLI_DEBUG_ADAPTER_WORDS 64u
 
 typedef struct
@@ -25,8 +25,8 @@ typedef struct
     unsigned long long milliseconds;
 } DebugLaunchCtx;
 
-// the adapter started as the plan specifies: run in impero for a recorded run, connected to where a debugger already
-// listens, else its program started with the spec's words and PATH: the adapter, or NULL with why given
+// the adapter started as the plan specifies. For a recorded run it runs in impero, and where a debugger already listens
+// the call connects to it. Else its program starts with the spec's words and PATH. The adapter, or NULL with why given
 EMBED_INLINE CliDap *launch_adapter_from(const DebugLaunchCtx *args)
 {
     const char *root = args->root;
@@ -112,8 +112,8 @@ EMBED_INLINE CliDap *launch_adapter(const DebugLaunchCtx *args)
     return adapter;
 }
 
-// a start that failed after its adapter started: the adapter's last complaint and the line that installs it given after
-// why, the adapter stopped, and the session's place let go
+// a start that failed after its adapter started. The adapter's last complaint and the line that installs it go after
+// why. The call stops the adapter and lets the session's place go
 EMBED_INLINE int launch_fail(const DebugLaunchCtx *args)
 {
     char complaint[CLI_ERR_MSG_MAX_LEN];
@@ -321,7 +321,7 @@ static void launch_configure(const DebugLaunchCtx *args)
     EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
 }
 
-// whether the adapter reported it is initialized within `milliseconds`
+// whether the adapter sent its `initialized` event within `milliseconds`
 EMBED_INLINE int launch_initialized_within(const DebugLaunchCtx *args)
 {
     unsigned long long milliseconds = args->milliseconds;
@@ -368,7 +368,8 @@ int cli_debug_start(const CliDebugRootCfg *args)
         place->reserved = 0;
         return 0;
     }
-    // the session's start read out of its stored cell into a tree of this call, given back once the launch is sent
+    // the session's start, read out of its stored cell into a tree of this call, given back once the call sends the
+    // launch
     CliJson start;
     if (!EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg, .stored_read = &place->start,
                     .json = &start))
@@ -404,7 +405,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
         EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
         if (reached)
         {
-            // an adapter already listening answers at once; one that took the connection and is silent is serving
+            // an adapter that already listens answers at once. One that took the connection and stays silent serves
             // another client
             err_msg->at = before;
             mmgr_line_put(err_msg, plan.name);
@@ -417,8 +418,9 @@ int cli_debug_start(const CliDebugRootCfg *args)
     EMBED_CALL(launch_info, DebugLaunchCtx, .position_read = place, .plan = &plan, .answer = answer, .json = args->json,
                .options = args->options, .info = &info);
     EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
-    // an adapter that reports it is ready before the launch, as gdb does, runs the program as the launch comes: its
-    // breakpoints are set first, each bound as the program loads; the others report it once the launch is under way
+    // an adapter that reports that it is ready before the launch, as gdb does, runs the program as the launch comes.
+    // The call sets its breakpoints first, and each binds as the program loads. The others report it once the launch is
+    // under way
     const int early =
         EMBED_CALL(launch_initialized_within, DebugLaunchCtx, .place = place, .milliseconds = CLI_DEBUG_EARLY);
     if (early)

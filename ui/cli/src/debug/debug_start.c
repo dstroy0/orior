@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_start.c: what a session is started with, as its start specifies: its language, the adapter that debugs it, the
-// program built where its language is built, and the request, launch or attach, with its arguments, its name and the
-// session that started it
+// debug_start.c: what a session starts with, as its start specifies. That is its language, the adapter that debugs it,
+// and the program built where its language builds. Also the request, launch or attach, with its arguments, its name,
+// and the session that started it
 #include "debug_start.h"
 #include "../tests/cargo_tests.h"
 #include "../tests/test_runs.h"
@@ -24,8 +24,8 @@ typedef struct
     CliJson *to;
 } DebugStartCtx;
 
-// a string member `name` of the object `object` of `json` into `out`, sized for `capacity`: 1, or 0 with the member
-// named missing where it is not a string
+// a string member `name` of the object `object` of `json`, into `out`, sized for `capacity`. 1, or 0 with the member
+// named as absent where it is not a string
 EMBED_INLINE int start_field(const DebugStartCtx *args)
 {
     const CliJson *json = args->json;
@@ -49,7 +49,7 @@ EMBED_INLINE int start_field(const DebugStartCtx *args)
     return 1;
 }
 
-// the language of the session `parent` into `language`: 1, or 0 where it is not listed
+// the language of the session `parent`, into `language`. 1, or 0 where the list does not hold it
 EMBED_INLINE int start_parent_language(const DebugStartCtx *args)
 {
     int found = 0;
@@ -68,8 +68,8 @@ EMBED_INLINE int start_parent_language(const DebugStartCtx *args)
     return found;
 }
 
-// the language, the adapter, and for a C file of a CMake or Meson build impero configured the program that build
-// makes from it, read into `plan`: 1, or 0 with why given
+// the language and the adapter, read into `plan`. For a C file of a CMake or Meson build that impero configured, also
+// the program that the build makes from it. 1, or 0 with why given
 EMBED_INLINE int start_adapter(const DebugStartCtx *args)
 {
     const char *root = args->root;
@@ -190,7 +190,7 @@ EMBED_INLINE int start_adapter(const DebugStartCtx *args)
                       .tool_id = args->plan->tool_id, .program = args->plan->program, .err_msg = err_msg);
 }
 
-// the launch of a file: the program built where its language is built, the file itself where it runs from its source
+// the launch of a file: the program built where its language builds, or the file itself where it runs from its source
 EMBED_INLINE int start_file(const DebugStartCtx *args)
 {
     const char *root = args->root;
@@ -236,8 +236,8 @@ EMBED_INLINE int start_file(const DebugStartCtx *args)
     return 1;
 }
 
-// the launch of one test: a Rust test's program, built as cargo test builds it, run for that test alone, or pytest
-// run on a Python test, in place of a program
+// the launch of one test: a Rust test's program, built as cargo test builds it, run for that test alone. Or pytest run
+// on a Python test, in place of a program
 EMBED_INLINE int start_test(const DebugStartCtx *args)
 {
     const char *root = args->root;
@@ -378,7 +378,7 @@ EMBED_INLINE int start_process(const DebugStartCtx *args)
     return 1;
 }
 
-// the attach to a debugger listening at an address, and to the child a session's program started
+// the attach to a debugger that listens at an address, and to the child that a session's program started
 EMBED_INLINE int start_reach(const DebugStartCtx *args)
 {
     const CliJson *json = args->json;
@@ -596,7 +596,7 @@ static int plan_made(const CliDebugStartCfg *args, CliJson *const to)
         EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = to,
                    .node = args->plan->arguments, .type = CFG_JSON_OBJECT))
     {
-        // the processes a Python program starts are debugged with it
+        // the adapter debugs the processes that a Python program starts with it
         EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = to,
                    .object = args->plan->arguments, .name = "subProcess",
                    .value =
@@ -636,7 +636,7 @@ static int plan_made(const CliDebugStartCfg *args, CliJson *const to)
 
 int cli_debug_plan(const CliDebugStartCfg *args)
 {
-    // the tree built in a cell of this call, then stored in a movable cell the place owns until it is freed
+    // the tree built in a cell of this call, then stored in a movable cell that the place owns until the call frees it
     CliJson made;
     if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &made,
                     .nodes_max = CLI_DEBUG_START_NODES, .text_max = CLI_DEBUG_START_TEXT,

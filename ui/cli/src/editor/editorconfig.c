@@ -12,9 +12,9 @@ typedef struct
     char text[CLI_VALUE_MAX_LEN];
     int set;
 } CliValue;
-// the lock acquired while the files' bytes and a pattern's characters are stored
+// the lock taken while the call stores the files' bytes and a pattern's characters
 
-// the max folders above a file; each `.editorconfig` is read into a cell of the temporary tier sized to it
+// the max folders above a file. The call reads each `.editorconfig` into a cell of the temporary tier sized to it
 #define CLI_EDITORCONFIG_FOLDERS 256u
 
 typedef struct
@@ -121,12 +121,12 @@ EMBED_INLINE void cli_value_store(const EditorconfigCtx *args)
         // Explicit cast reads the byte as its code point
         mmgr_line_ch(&line, (char)ascii.lower(&(AsciiCfg){.byte = (uint8_t)at[0]}));
     }
-    // a value too long to store is stored as none of the words or numbers it is read for
+    // the call stores a value too long to store as none of the words or numbers that it reads it for
     args->value->set = mmgr_line_ok(&line) ? 1 : 2;
     mmgr_line_finish(&line);
 }
 
-// the lines of one `.editorconfig`, each key of a section that names the file over what was stored before
+// the lines of one `.editorconfig`, with each key of a section that names the file over what the call stored before
 EMBED_INLINE void cli_sections_read(const EditorconfigCtx *args)
 {
     const char *text = args->text;
@@ -228,9 +228,9 @@ EMBED_INLINE int cli_is_separator(const EditorconfigCtx *args)
     return (args->character == '/') || (args->character == '\\');
 }
 
-// the `.editorconfig` of the folder `folder` characters of `path` long, `leaf` its name after them, read into a cell of
-// the temporary tier sized to it, its size into `size_pointer`: the bytes, which the caller gives back, or NULL where
-// it is not read
+// the `.editorconfig` of the folder `folder` characters of `path` long, `leaf` its name after them. The call reads it
+// into a cell of the temporary tier sized to it, with its size into `size_pointer`. The bytes, which the caller gives
+// back, or NULL where the call did not read it
 EMBED_INLINE const unsigned char *cli_editorconfig_read(const EditorconfigCtx *args)
 {
     char file[CLI_PATH_MAX_LEN];
@@ -243,8 +243,8 @@ EMBED_INLINE const unsigned char *cli_editorconfig_read(const EditorconfigCtx *a
                : NULL;
 }
 
-// each folder from the file's up with an `.editorconfig` read, the length of `path` it is, into `ends`, until one
-// declares it is the root, the top is reached or CLI_EDITORCONFIG_FOLDERS are: how many
+// each folder from the file's up with an `.editorconfig` read, the length of `path` that it is, into `ends`. That goes
+// on until one declares that it is the root, the walk reaches the top, or CLI_EDITORCONFIG_FOLDERS are in. How many
 EMBED_INLINE unsigned int cli_folders_found(const EditorconfigCtx *args)
 {
     unsigned int folders = 0u;
@@ -284,8 +284,8 @@ EMBED_INLINE unsigned int cli_folders_found(const EditorconfigCtx *args)
     return folders;
 }
 
-// the `.editorconfig` of each of the `folders` folders at `ends`, from the topmost down, its sections that name the
-// file by its `name` or by its path from the folder read into `style`, `size_value` and `width`
+// the `.editorconfig` of each of the `folders` folders at `ends`, from the topmost down. Its sections that name the
+// file, by its `name` or by its path from the folder, go into `style`, `size_value` and `width`
 EMBED_INLINE void cli_folders_read(const EditorconfigCtx *args)
 {
     for (unsigned int at = args->folders; at > 0u; at -= 1u)
@@ -317,7 +317,7 @@ EMBED_INLINE void cli_folders_read(const EditorconfigCtx *args)
     }
 }
 
-// the file's indentation into `indent` from the values read for it: its style from `style`, and its size from
+// the file's indentation into `indent`, from the values read for it. Its style comes from `style`, and its size from
 // `size_value`, or from `width` where the size is unset or "tab"
 EMBED_INLINE void cli_indent_set(const EditorconfigCtx *args)
 {

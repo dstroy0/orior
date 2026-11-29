@@ -757,10 +757,8 @@ ui/cli/src/debug/dap_internal.h	18
 ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	34
 ui/cli/src/debug/debug_internal.h	40
-ui/cli/src/debug/debug_launch.c	11
 ui/cli/src/debug/debug_pane.c	14
 ui/cli/src/debug/debug_pane_internal.h	14
-ui/cli/src/debug/debug_start.c	11
 ui/cli/src/debug/debug_start.h	1
 ui/cli/src/debug/profile.c	17
 ui/cli/src/debug/recording_internal.h	39
@@ -769,14 +767,12 @@ ui/cli/src/debug/recording_serve.c	20
 ui/cli/src/deploy/deploy.h	12
 ui/cli/src/deploy/deploy_internal.h	31
 ui/cli/src/deploy/deploy_run.c	13
-ui/cli/src/deploy/deploy_there.c	12
 ui/cli/src/deploy/devcontainer.h	17
 ui/cli/src/editor/archive.h	16
 ui/cli/src/editor/archive_internal.h	14
 ui/cli/src/editor/document.c	14
 ui/cli/src/editor/document.h	1
 ui/cli/src/editor/document_store.c	38
-ui/cli/src/editor/editorconfig.c	11
 ui/cli/src/editor/editorconfig_names.c	20
 ui/cli/src/editor/files.h	1
 ui/cli/src/editor/files_fuzzy.c	1
@@ -802,7 +798,6 @@ ui/cli/src/machine/report.c	13
 ui/cli/src/machine/report.h	17
 ui/cli/src/machine/settings.c	15
 ui/cli/src/machine/settings.h	17
-ui/cli/src/machine/settings_sync_internal.h	11
 ui/cli/src/machine/state.h	16
 ui/cli/src/machine/state_save.c	19
 ui/cli/src/machine/trust.h	22
@@ -837,7 +832,6 @@ ui/cli/src/runs/qry.c	12
 ui/cli/src/runs/qry.h	53
 ui/cli/src/runs/ran.c	13
 ui/cli/src/runs/runner.c	2
-ui/cli/src/runs/runner_internal.h	11
 ui/cli/src/runs/runner_run.c	21
 ui/cli/src/scripts/scripts.c	2
 ui/cli/src/servers/lsp_files.c	23
@@ -855,7 +849,6 @@ ui/cli/src/terminal/xterm.c	53
 ui/cli/src/tests/cargo_report.h	1
 ui/cli/src/tests/cargo_run.c	18
 ui/cli/src/tests/cargo_tests.h	18
-ui/cli/src/tests/cargo_tests_internal.h	11
 ui/cli/src/tests/test_python.c	12
 ui/cli/src/tests/test_runs_internal.h	27
 ui/cli/src/text/json_number.c	14

@@ -11,10 +11,11 @@
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the files a place has and their hashes, by path, sorted, and those last sent there and theirs, each list in the
-// place's pool at its count; the pool, which contains the texts the walk of a folder here finds and each pair as it is
-// found, the newest first; the listing a machine gave of them, in a cell of its size; and the record of the hashes last
-// sent there, read into a tree of its size. Each is given back as the next place is read and as the run ends
+// the files that a place has and their hashes, by path, sorted, and those last sent there and theirs. Each list is in
+// the place's pool at its count. The pool contains the texts that the walk of a folder here finds, and each pair as the
+// walk finds it, the newest first. Also the listing that a machine gave of them, in a cell of its size. Last, the
+// record of the hashes last sent there, read into a tree of its size. The call gives each back as it reads the next
+// place and as the run ends
 CliDeployPair *g_cli_deploy_there;
 unsigned int g_cli_deploy_there_count;
 CliDeployPair *g_cli_deploy_last;
@@ -108,8 +109,8 @@ const char *cli_deploy_ours(const CliDeployCountCtx *args)
     return NULL;
 }
 
-// the file of the record of the hashes last sent by the run's deployment to the place at `index` into `path`, which
-// is sized for CLI_PATH_MAX_LEN: 1, or 0 where orior's own folder is not known
+// the file of the record of the hashes that the run's deployment last sent to the place at `index`, into `path`. It has
+// room for CLI_PATH_MAX_LEN. 1, or 0 where the call does not know orior's own folder
 int cli_deploy_record_path(const CliDeployIndexPathCtx *args)
 {
     const CliDeployRun *const run = &g_cli_deploy;
@@ -141,8 +142,8 @@ int cli_deploy_record_path(const CliDeployIndexPathCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// the record of the hashes last sent to the place at `index` read into g_cli_deploy_last, placed in the place's pool at
-// its count, none where it is not there or reads as no object of texts
+// the record of the hashes last sent to the place at `index`, read into g_cli_deploy_last, and placed in the place's
+// pool at its count. None where it is not there, or reads as no object of texts
 void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
 {
     g_cli_deploy_last = NULL;
@@ -205,7 +206,7 @@ static void there_walk(const CliEachNameIsFolderCfg *args)
     mmgr_line_put(&path_line, folder);
     mmgr_line_put(&path_line, (folder[0] != '\0') ? "/" : "");
     mmgr_line_put(&path_line, args->name);
-    // the path ended before the whole path is written from it
+    // the path ends here, and the call writes the whole path from it
     const unsigned long long ended = mmgr_line_finish(&path_line);
     char full[(2u * CLI_PATH_MAX_LEN) + 2u];
     VerbaLinea full_line = {full, sizeof(full), 0ULL};
@@ -242,8 +243,8 @@ static void there_walk(const CliEachNameIsFolderCfg *args)
                                   .text = digest, .size = 64u));
 }
 
-// the hashes of the files under `folder` of the place at `index`, by their paths under it, into g_cli_deploy_there,
-// placed in the place's pool at their count and sorted: 1, or 0 with why given
+// the hashes of the files under `folder` of the place at `index`, by their paths under it, into g_cli_deploy_there. The
+// call places them in the place's pool at their count and sorts them. 1, or 0 with why given
 int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args)
 {
     const CliDeployPosition *const place = &g_cli_deploy.place[args->index];
@@ -275,7 +276,7 @@ int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args)
         s_walk_full = !mmgr_line_ok(&s_listing.line);
         const unsigned long long size = s_walk_full ? 0ULL : platform_text_size(&s_listing);
         static const char s_split[] = "  ";
-        // a line is ended by a 0 from its first write, and a line with none holds nothing to walk
+        // a 0 ends a line from its first write, and a line with none holds nothing to walk
         for (char *at = (size > 0ULL) ? s_listing.cell : NULL; (at != NULL) && (*at != '\0');)
         {
             const char *const newline = memor.chr(&(MemoriaCfg){
