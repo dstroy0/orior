@@ -780,7 +780,7 @@ ui/cli/src/servers/servers_findings.c	1
 ui/cli/src/servers/servers_internal.h	7
 ui/cli/src/servers/servers_jobs.c	5
 ui/cli/src/servers/servers_problems.c	1
-ui/cli/src/terminal/xterm.c	53
+ui/cli/src/terminal/xterm.c	1
 ui/cli/src/tests/cargo_report.h	1
 ui/cli/src/tests/test_runs_internal.h	27
 ui/cli/src/text/json_tree.c	2
