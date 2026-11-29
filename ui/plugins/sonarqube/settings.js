@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// The settings of SonarQube for IDE, retained as this plugin's own and given to the server as the
-// `sonarlint` section it asks for; a connection's token retained in the system's keychain.
+// The settings of SonarQube for IDE, kept as this plugin's own, and given to the server as the `sonarlint` section that
+// it asks for. A connection's token stays in the system's keychain.
 
-// Every setting and what it is where none is set.
+// Every setting, and what it is where the reader sets none.
 const DEFAULTS = {
   connectedMode: { connections: { sonarqube: [], sonarcloud: [] }, project: {} },
   automaticAnalysis: true,
@@ -49,8 +49,8 @@ async function settingsChanged(change) {
   }
 }
 
-// The `sonarlint` section as the server reads it: the settings, its usage statistics off, and a setting
-// set to nothing left out, as the server takes no null.
+// The `sonarlint` section as the server reads it: the settings, with its usage statistics off. A setting set to nothing
+// stays out, as the server takes no null.
 function configuration() {
   const settings = sonar.settings ?? filled({}, DEFAULTS);
   const section = {
@@ -85,8 +85,8 @@ orior.server.on("workspace/configuration", async ({ items }) => {
   });
 });
 
-// The key a connection's token is retained by: a server's address, or an organization, its region before
-// it where one is named.
+// The key that the keychain keeps a connection's token by: a server's address, or an organization. Where the
+// connection names a region, the region goes before it.
 function tokenKey(connection) {
   if (connection.serverUrl !== undefined) {
     return connection.serverUrl;
@@ -99,7 +99,7 @@ orior.server.on("sonarlint/getTokenForServer", async (serverOrOrganization) =>
   orior.secrets.read(String(serverOrOrganization)),
 );
 
-// The JVM's own arguments the settings give, each as the server is started with it.
+// The JVM's own arguments that the settings give, each as the server starts with it.
 function machineArguments() {
   const line = String(sonar.settings?.ls?.vmargs ?? "");
   return (line.match(/(?:[^\s"]+|"[^"]*")+/g) ?? [])
@@ -107,7 +107,7 @@ function machineArguments() {
     .filter((one, at, all) => all.indexOf(one) === at);
 }
 
-// The settings panel: each setting a field, written as it is saved.
+// The settings panel: each setting a field, written as the reader saves it.
 async function drawSettings() {
   const settings = sonar.settings ?? (await settingsRead());
   const text = (name, label, value, about) =>

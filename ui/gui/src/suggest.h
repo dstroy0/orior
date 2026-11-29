@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// suggest.h: the completion panel, as the panels over the editor rank and carry it (servers/servers.h): listed under
-// the prefix's first cell, the chosen row on the selection's ground, each row its table's mark, its label with the
-// prefix in signal and its detail quieter at the right; a detail pane beside the list for the chosen item. What keys
-// and presses do to it is the panels' (suggest.c)
+// suggest.h: the completion panel, as the panels over the editor rank and carry it (servers/servers.h). It lists under
+// the prefix's first cell, with the chosen row on the selection's ground. Each row has its table's mark, and its label
+// with the prefix in signal and its detail quieter at the right. A detail pane goes beside the list for the chosen
+// item. The panels decide what keys and presses do to it (suggest.c)
 #ifndef GUI_WINDOW_SUGGEST_H
 #define GUI_WINDOW_SUGGEST_H
 #include "../../../includes/window/panel.h"
@@ -14,10 +14,10 @@ typedef struct GuiSuggestRasterCfg GuiSuggestRasterCfg;
 typedef struct GuiSuggestXCfg GuiSuggestXCfg;
 typedef struct GuiSuggestCfg GuiSuggestCfg;
 
-// the sizes in the page's pixels: a row's height, the list's least and max width, 16rem and 26rem, the detail pane's
-// width, 18rem, and its max height, 14rem, a table's mark, 0.55rem, a row's padding across, 0.55rem, the gap between a
-// row's parts, 0.5rem, the list's padding down, 0.2rem, how far the list's left is before the prefix's cell, and
-// the detail's padding
+// the sizes in unscaled pixels: a row's height, and the list's least and max width, 16rem and 26rem. Also the detail
+// pane's width, 18rem, and its max height, 14rem, and a table's mark, 0.55rem. Then a row's padding across, 0.55rem,
+// the gap between a row's parts, 0.5rem, and the list's padding down, 0.2rem. Last, how far the list's left is before
+// the prefix's cell, and the detail's padding
 #define GUI_SUGGEST_ROW 22
 #define GUI_SUGGEST_MIN 256
 #define GUI_SUGGEST_MAX 416
@@ -31,8 +31,8 @@ typedef struct GuiSuggestCfg GuiSuggestCfg;
 #define GUI_SUGGEST_DETAIL_PAD_X 11
 #define GUI_SUGGEST_DETAIL_PAD_Y 6
 
-// The completion: the panel displayed, NULL for none, its rows read from the panels; and the list's rectangle, the
-// rows' and the detail pane's, where they were drawn last
+// The completion: the shown panel, NULL for none, with its rows read from the panels. Also the list's rectangle, the
+// rows' and the detail pane's, where the call drew them last
 typedef struct
 {
     const CliCompletionPanel *panel;
@@ -41,14 +41,14 @@ typedef struct
     GuiRect detail;
 } GuiSuggest;
 
-// a completion showing nothing
+// a completion that shows nothing
 void gui_suggest_init(const GuiSuggestCfg *args);
-// whether the pixel at x, y is in the list or its detail pane; and the row's place among the items at x, y into
-// `at`: 1, or 0 where the pixel is on no row
+// whether the pixel at x, y is in the list or its detail pane
 int gui_suggest_holds(const GuiSuggestXCfg *args);
+// the row's place among the items at x, y, into `at`. 1, or 0 where the pixel is on no row
 int gui_suggest_row_at(const GuiSuggestXCfg *args);
-// the list drawn for the prefix whose first cell is `anchor`, under its row inside `bounds` at `scale`, the detail
-// pane beside it where the chosen item has a detail; the rectangles recorded
+// the list drawn for the prefix whose first cell is `anchor`, under its row inside `bounds` at `scale`. The detail pane
+// goes beside it where the chosen item has a detail. The call records the rectangles
 void gui_suggest_draw(const GuiSuggestRasterCfg *args);
 struct GuiSuggestRasterCfg
 {

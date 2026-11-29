@@ -1,20 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // diffview.h: a file's two texts side by side over the editor, the work host's view of the CLI's compare
-// (code/diff_view.h): a bar at its top with the file's label, the sides sentence and the where sentence, the box that
-// sets white space aside and the box that compares by structure, each drawn pressed as the CLI answers it and quieter
-// where the CLI answers it cannot be pressed, and the next change, the change before and close tools; under the bar
-// the summary where the CLI answers one; and the body, a row each row of the CLI's in two halves, the older text's
-// line on the left and the newer's on the right, each a number cell and a text cell, a half tinted by what its row is,
-// a side with no line a gap; or the CLI's sentence in place of rows. A press on a tool steps or closes, on a box turns
-// its option; the wheel scrolls the rows; F7 and Shift+F7 step; Escape closes through the host (diffview.c)
+// (code/diff_view.h). A bar at its top holds the file's label, the sides sentence and the where sentence. It also holds
+// the box that sets white space aside and the box that compares by structure. Each box shows as pressed as the CLI
+// answers it, and quieter where the CLI answers that it cannot act. Then the next change, the change before and close
+// tools.
+//
+// Under the bar goes the summary, where the CLI answers one. Then the body: a row for each row of the CLI's, in two
+// halves. The older text's line goes on the left and the newer's on the right, each a number cell and a text cell. A
+// half has a tint by what its row is, and a side with no line is a gap. The CLI's sentence can stand in place of rows.
+//
+// A press on a tool steps or closes, and on a box turns its option. The wheel scrolls the rows, and F7 and Shift+F7
+// step. Escape closes through the host (diffview.c)
 #ifndef GUI_WINDOW_DIFFVIEW_H
 #define GUI_WINDOW_DIFFVIEW_H
 #include "../../../includes/window/work.h"
 
-// the sizes in the page's pixels: the bar's height, the summary's, a row's, a number cell's width, the padding, a
-// tool's side and its icon's, a box's side, the gap after it and the width a box takes with its words, and the text
-// sizes of the bar, the summary, a line and a line's number
+// the sizes in unscaled pixels: the bar's height, the summary's, a row's, and a number cell's width. Also the padding,
+// and a tool's side and its icon's. Then a box's side, the gap after it, and the width that a box takes with its
+// words. Last, the text sizes of the bar, the summary, a line and a line's number
 #define GUI_DIFFVIEW_BAR 30
 #define GUI_DIFFVIEW_SUMMARY 22
 #define GUI_DIFFVIEW_ROW 20
@@ -29,14 +33,14 @@
 #define GUI_DIFFVIEW_SUMMARY_SIZE 12u
 #define GUI_DIFFVIEW_LINE_SIZE 12u
 #define GUI_DIFFVIEW_NUMBER_SIZE 11u
-// the max units of a line a half shows, with the bytes they may take as UTF-8 and the end; and the alpha a half's
-// tint is positioned at
+// the max units of a line that a half shows, with the bytes that they can take as UTF-8 and the end. Also the alpha
+// that a half's tint has
 #define GUI_DIFFVIEW_LINE_UNITS 256ULL
 #define GUI_DIFFVIEW_LINE_BYTES 769u
 #define GUI_DIFFVIEW_TINT 0x38u
 
-// what a press is on: the next change, the change before, close, the white space box, the structure box, and from
-// GUI_DIFFVIEW_ROWS on, the row its index less GUI_DIFFVIEW_ROWS
+// what a press is on: the next change, the change before, close, the white space box, and the structure box. From
+// GUI_DIFFVIEW_ROWS on, it is the row whose index is its number less GUI_DIFFVIEW_ROWS
 #define GUI_DIFFVIEW_NEXT 1u
 #define GUI_DIFFVIEW_PREVIOUS 2u
 #define GUI_DIFFVIEW_CLOSE 3u

@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// themes.c: the reader's color themes read from the state store's entry and written back to it, found, added, renamed
-// and taken out, their colors and icons set, an icon matched to a file's name, and one theme shared as text. The
-// themes are as records in one movable cell their holder owns, each read into a record of the call that reads it
+// themes.c: the reader's color themes, read from the state store's entry and written back to it. The call finds, adds,
+// renames and takes out themes, and sets their colors and icons. It matches an icon to a file's name, and shares one
+// theme as text. The themes are records in one movable cell that their holder owns, each read into a record of the call
+// that reads it
 #include "themes.h"
 
 #include "../../../includes/window/palette.h"
@@ -10,7 +11,7 @@
 #include "../../cli/src/text/json_tree.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// the scheme every theme is drawn over, as the entry names it
+// the scheme that the call draws every theme over, as the entry names it
 static const char s_base[] = "dark";
 
 typedef struct
@@ -37,7 +38,7 @@ typedef struct
     char character;
 } ThemesCtx;
 
-// the theme at `at` of `themes_read` read into `theme`, which is left zero where the themes have no cell
+// the theme at `at` of `themes_read`, read into `theme`, which stays zero where the themes have no cell
 EMBED_INLINE void theme_at_read(const ThemesCtx *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->theme, .val = 0, .bytes = sizeof(*args->theme)});
@@ -112,8 +113,8 @@ EMBED_INLINE const char *theme_member_text(const ThemesCtx *args)
                       .node = member, .length_pointer = NULL);
 }
 
-// the theme `node` read into `theme`: 1, or 0 where the object names no theme of the window's scheme. A color whose
-// value does not read and an icon without a pattern are left out
+// the theme `node` read into `theme`. 1, or 0 where the object names no theme of the window's scheme. The call leaves
+// out a color whose value does not read, and an icon without a pattern
 EMBED_INLINE int theme_object_read(const ThemesCtx *args)
 {
     const CliJson *const json = args->json;
@@ -354,7 +355,7 @@ unsigned int gui_theme_find(const GuiThemesNameCfg *args)
     {
         return themes->count;
     }
-    // a theme's name opens its record, so the name's bytes with their end are ordered against it in place
+    // a theme's name opens its record. Thus the call orders the name's bytes with their end against it in place
     for (unsigned int at = 0u; at < themes->count; at += 1u)
     {
         if (g_platform_guard->movable_buf_compare(
@@ -457,8 +458,8 @@ void gui_theme_remove(const GuiThemesAtCfg *args)
     themes->count -= (moved != NULL) ? 1u : 0u;
 }
 
-// the theme at `at` of `themes_read` read into `theme`, changed by `each`, and written back: `each`'s answer, or 0
-// where `at` names no theme or the record cannot be taken
+// the theme at `at` of `themes_read`, read into `theme`, changed by `each`, and written back. The answer is that of
+// `each`, or 0 where `at` names no theme or the call cannot take the record
 EMBED_INLINE int theme_changed(const GuiThemesAtCfg *args, int (*each)(const ThemesCtx *args), const ThemesCtx *with)
 {
     const GuiThemes *const themes = args->themes;
@@ -655,8 +656,8 @@ EMBED_INLINE char theme_lower(const ThemesCtx *args)
                : args->character;
 }
 
-// whether `pattern` covers `name`, `length` bytes: `*` is for any characters and `?` for one byte, the rest compared
-// without case. A `*` that fails later is tried again one byte further on
+// whether `pattern` covers `name`, `length` bytes. A `*` stands for any characters and a `?` for one byte, and the call
+// compares the rest without case. The call tries a `*` that fails later again one byte further on
 EMBED_INLINE int theme_pattern_covers(const ThemesCtx *args)
 {
     const char *const pattern = args->pattern;

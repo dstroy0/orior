@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cross.c: the cross alone (measuring_stick_query.c): the latest listed questions carried into a run of its own from
-// the latest run that contains them, each question's container popped by the carrier with the part taken out, and the
-// cross read over them against the vendor's disassembler. It reaches no part
+// cross.c: the cross alone (measuring_stick_query.c). The call carries the latest listed questions into a run of their
+// own from the latest run that contains them. The carrier pops each question's container with the part taken out. Then
+// the cross reads over them against the vendor's disassembler. It reaches no part
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
 
@@ -86,8 +86,8 @@ EMBED_INLINE void query_list_by_name(const CrossCtx *args)
     }
 }
 
-// the questions.txt of the run at `latest` read and carried into the cross's run with every code and cases it names,
-// what was carried told to `context`: 1, or 0 with why given into `err_msg`
+// the questions.txt of the run at `latest`, read and carried into the cross's run with every code and cases that it
+// names. The call tells `context` what it carried. 1, or 0 with why given into `err_msg`
 EMBED_INLINE int query_list_carried(const CrossCtx *args)
 {
     static QueryWriter s_other;
@@ -105,8 +105,8 @@ EMBED_INLINE int query_list_carried(const CrossCtx *args)
         mmgr_line_put(args->err_msg, " contains no questions.txt");
         return 0;
     }
-    // the names a list writes, two of each line's words with a line ended after each, take less than the line, so a
-    // cell of the list's size and the first name's line fits them
+    // the names that a list writes, two of each line's words with a line ended after each, take less than the line.
+    // Thus a cell of the list's size and the first name's line fits them
     static const char s_first[] = "questions.txt\n";
     char *const names_text = g_platform_guard->persistent_buf_alloc(size + sizeof(s_first), g_query_owner);
     int whole = names_text != NULL;
@@ -134,8 +134,9 @@ EMBED_INLINE int query_list_carried(const CrossCtx *args)
     return whole;
 }
 
-// the work's forms lists, forms_work.txt and forms.txt, and gated.txt carried into the cross's run from the latest run
-// in `folder` that contains them, with the `crystal` where there is one: 1, or 0 with why given into `err_msg`
+// the work's forms lists, forms_work.txt and forms.txt, and gated.txt, carried into the cross's run from the latest run
+// in `folder` that contains them. That includes the `crystal`, where there is one. 1, or 0 with why given into
+// `err_msg`
 EMBED_INLINE int query_forms_carried(const CrossCtx *args)
 {
     char work[QUERY_PATH_MAX_LEN];
@@ -157,9 +158,9 @@ EMBED_INLINE int query_forms_carried(const CrossCtx *args)
                       .err_msg = args->err_msg);
 }
 
-// the carrier run over the list with the part out, the `base` compiled where one is named, and the cross read over
-// what the carrier wrote, where its report lies told to `context`; the last exit code into `code`: 1, or 0 with why
-// given into `err_msg`
+// the carrier run over the list with the part out, with the `base` compiled where the caller names one. Then the cross
+// reads over what the carrier wrote, and the call tells `context` where its report lies. The last exit code goes into
+// `code`. 1, or 0 with why given into `err_msg`
 EMBED_INLINE int query_cross_steps(const CrossCtx *args)
 {
     const char *const carried[9] = {s_transport,     "--dry", "--full", s_files.machine, s_files.layout, "--list",

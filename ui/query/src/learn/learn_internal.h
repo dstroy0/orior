@@ -13,8 +13,9 @@ typedef struct QueryLearnWordsWordsCtx QueryLearnWordsWordsCtx;
 typedef struct QueryLearnCtx QueryLearnCtx;
 typedef struct QueryLearnRunCtx QueryLearnRunCtx;
 
-// the span of the BAR0 registers the clock is queried in where none is given: the first byte offset and the count of
-// words, in hex. The part's answer is which word of it advances; the span is only where the querying starts
+// the span of the BAR0 registers that the call queries the clock in, where the caller gives none. That is the first
+// byte offset and the count of words, in hex. The part's answer is which word of it advances. The span is only where
+// the query starts
 #define QUERY_CLOCK_FROM "9000"
 
 #define QUERY_CLOCK_WORDS "400"
@@ -22,11 +23,11 @@ typedef struct QueryLearnRunCtx QueryLearnRunCtx;
 // the BAR0 driver's service, which maps the part's BAR0 registers read-only (the scaffolding's README)
 #define QUERY_LISTENER "GpuBar0"
 
-// What a learn's words request: discover, turns, registers or costs, a base source where one is given; a discover
-// pass seeded from the listing named; the forms widened for a count of rounds, through the airlock; every question put
-// dry for a count of rounds, each checked at the gate with the part taken out; one place's questions emitted for the
-// cross to read; the clock queried from the bus, the ADVANCES qualifier at each word of a span of the BAR0 registers,
-// the span's first byte offset and its count of words, in hex
+// What a learn's words request: discover, turns, registers or costs, and a base source where the words give one. Also a
+// discover pass seeded from the named listing, and the forms widened for a count of rounds, through the airlock. Then
+// every question put dry for a count of rounds, each checked at the gate with the part taken out. Also one place's
+// questions, emitted for the cross to read. Last, the clock queried from the bus: the ADVANCES qualifier at each word
+// of a span of the BAR0 registers. That is the span's first byte offset and its count of words, in hex
 typedef enum
 {
     QUERY_LEARN_PASS,
@@ -37,8 +38,8 @@ typedef enum
     QUERY_LEARN_CLOCK
 } QueryLearnType;
 
-// a step read: its type; the pass's name, the listing, the place or the clock's first offset in `word`; the base source
-// or the clock's count of words in `base`; the count of rounds
+// a step read: its type, and the pass's name, the listing, the place or the clock's first offset in `word`. Also the
+// base source or the clock's count of words in `base`, and the count of rounds
 typedef struct
 {
     QueryLearnType type;

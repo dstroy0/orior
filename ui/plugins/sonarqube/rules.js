@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// The rules: every rule of every language the server holds, each turned on or off in the settings
-// against its default, found by its key, and described as the server describes it.
+// The rules: every rule of every language that the server holds. The settings turn each on or off against its default.
+// The panel finds each by its key, and describes it as the server describes it.
 
-// The style a rule's description is drawn with: its tabs and contexts chosen without a script, and the
-// compliant and noncompliant code told apart.
+// The style that a rule's description draws with: its tabs and contexts chosen without a script, and the compliant and
+// noncompliant code told apart.
 const RULE_STYLE = `<style>
 .tabs,.contexts{display:flex;flex-wrap:wrap}.tabs>input,.contexts>input{position:absolute;opacity:0}
 .tabs>label,.contexts>label{padding:4px 10px;cursor:pointer;border-bottom:2px solid transparent}
@@ -113,8 +113,8 @@ function ruleLevel(key) {
   return sonar.settings?.rules?.[key]?.level ?? null;
 }
 
-// A rule turned on or off: retained against its default where its default is known, and set outright where
-// only its key is.
+// A rule turned on or off: kept against its default where the plugin knows its default, and set outright where it knows
+// only its key.
 async function ruleToggled(key, level, activeByDefault) {
   await settingsChanged((settings) => {
     const rules = { ...settings.rules };
@@ -127,7 +127,7 @@ async function ruleToggled(key, level, activeByDefault) {
   });
 }
 
-// The default of a rule as last listed, undefined where it is not known.
+// The default of a rule as last listed, undefined where the plugin does not know it.
 function ruleDefault(key) {
   for (const list of Object.values(sonar.rules ?? {})) {
     const found = list.find((one) => one.key.toUpperCase() === String(key).toUpperCase());
@@ -152,8 +152,8 @@ async function ruleDeactivated(key) {
   }
 }
 
-// The rules listed in their panel by language: all, or those on or off as `filter` names, the rule
-// `key` among them displayed first where one is named.
+// The rules listed in their panel by language: all, or those on or off as `filter` names. Where the caller names a rule
+// `key`, it shows first among them.
 async function drawRules(filter, key) {
   if (!(await started())) {
     return;
@@ -211,7 +211,7 @@ onPressed("rule-reset", async (key) => {
   await drawRules(sonar.ruleFilter);
 });
 
-// A rule of the list described: as its description is asked of the server through its command.
+// A rule of the list described: the plugin asks the server for its description through its command.
 onPressed("rule-describe", async (key) => {
   await orior.server
     .request("workspace/executeCommand", { command: "SonarLint.OpenStandaloneRuleDesc", arguments: [key] })
