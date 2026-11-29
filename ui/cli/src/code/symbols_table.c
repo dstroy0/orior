@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_table.c: the branches the tree stores, their records in chunks of CLI_BRANCH_CHUNK places, each chunk a
-// movable cell taken as a place in it is first used and given back as its last place is left, the chunks' tokens a
-// static table; each branch found by its path through a static order of the branches sorted by the hash of the
-// path, with a run of the newest beside it; each knowing its closest parent
+// symbols_table.c: the branches that the tree stores, their records in chunks of CLI_BRANCH_CHUNK places. Each chunk is
+// a movable cell, taken as the first place in it fills and given back as its last place empties. The chunks' tokens are
+// a static table. The call finds each branch by its path through a static order of the branches, sorted by the hash of
+// the path. A run of the newest goes beside it. Each knows its closest parent
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "symbols_tree.h"
@@ -11,8 +11,8 @@
 // every file a table can name, and the one taken while the cell it replaces still is
 _Static_assert(CLI_BRANCHES_MAX < PLATFORM_POOL_MOVABLE, "the movable cells cannot name every symbol file");
 
-// the places of one chunk as a two's power, the chunks, the words of a chunk's bitmap of places in use, and the
-// records of the run of the newest branches
+// the places of one chunk as a two's power, and the chunks. Also the words of a chunk's bitmap of places in use, and
+// the records of the run of the newest branches
 #define CLI_BRANCH_CHUNK_SHIFT 10u
 #define CLI_BRANCH_CHUNK (1u << CLI_BRANCH_CHUNK_SHIFT)
 #define CLI_BRANCH_CHUNKS (CLI_BRANCHES_MAX / CLI_BRANCH_CHUNK)
@@ -22,7 +22,7 @@ _Static_assert((CLI_BRANCH_CHUNKS * CLI_BRANCH_CHUNK) == CLI_BRANCHES_MAX, "the 
 
 unsigned int g_cli_branch_count;
 static unsigned int s_cell_max;
-// each chunk's cell, NULL where no place of it is used; its places in use, and a bit for each in use
+// each chunk's cell, NULL where no place of it is in use. Also its places in use, and a bit for each in use
 static const CarcerMovableEntry *s_chunk[CLI_BRANCH_CHUNKS];
 static unsigned int s_chunk_used[CLI_BRANCH_CHUNKS];
 static unsigned long long s_chunk_bits[CLI_BRANCH_CHUNKS][CLI_BRANCH_CHUNK_WORDS];
@@ -33,9 +33,9 @@ typedef struct
     unsigned int place;
 } CliBranchRecord;
 
-// The order: a record for each branch merged, sorted by the hash, `s_ordered` of them, `s_emptied` of them marked
-// empty. The run: the records of the branches put since the last merge, in the order they were put, `s_run_count` of
-// them. The room: what the sort of a full run writes as it merges
+// The order: a record for each merged branch, sorted by the hash, `s_ordered` of them, `s_emptied` of them marked
+// empty. The run: the records of the branches put since the last merge, in the order that the call put them,
+// `s_run_count` of them. The room: what the sort of a full run writes as it merges
 static CliBranchRecord s_order[CLI_BRANCHES_MAX];
 static unsigned int s_ordered;
 static unsigned int s_emptied;
@@ -149,7 +149,7 @@ void cli_branch_read(const CliSymbolsTreeAtCfg *args)
     const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
     if (chunk == NULL)
     {
-        // a place of no chunk is unused
+        // a place of no chunk is free
         memor.set(&(MemoriaCfg){.dst = args->branch_out, .val = 0, .bytes = sizeof(*args->branch_out)});
         return;
     }
@@ -240,9 +240,9 @@ EMBED_INLINE void cli_cell_zeroed(const SymbolsTableCtx *args)
     }
 }
 
-// a free place taken: the first unused place of the first chunk with room, the chunk's cell taken and zeroed where
-// none is, the place's bit set: the place, or CLI_BRANCHES_MAX where every place is used or the cells cannot meet
-// the chunk
+// a free place taken: the first free place of the first chunk with room. The call takes and zeroes the chunk's cell
+// where none is, and sets the place's bit. The place, or CLI_BRANCHES_MAX where no place is free or the cells cannot
+// meet the chunk
 EMBED_INLINE unsigned int cli_place_taken(const SymbolsTableCtx *args)
 {
     (void)args;
@@ -283,7 +283,7 @@ EMBED_INLINE unsigned int cli_place_taken(const SymbolsTableCtx *args)
     return place;
 }
 
-// the place `file` left: its bit cleared, its chunk's cell given back where no place of it is used
+// the place that `file` left: its bit cleared, and its chunk's cell given back where no place of it is in use
 EMBED_INLINE void cli_place_left(const SymbolsTableCtx *args)
 {
     const unsigned int chunk = args->file >> CLI_BRANCH_CHUNK_SHIFT;
@@ -297,8 +297,8 @@ EMBED_INLINE void cli_place_left(const SymbolsTableCtx *args)
     }
 }
 
-// the record of the branch `file`, of the path `path`, taken out: from the run, the run's last record put in its
-// place, or from the order, marked empty there until the next merge
+// the record of the branch `file`, of the path `path`, taken out. From the run, the run's last record goes in its
+// place. From the order, it stays marked empty there until the next merge
 EMBED_INLINE void cli_bucket_unlinked(const SymbolsTableCtx *args)
 {
     const unsigned long long hash = cli_hash(args);

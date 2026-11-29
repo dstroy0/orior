@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_run.c: the words given on the command line run: --root taken out of them, then the help,
-// the completions, the words after a menu, the version and the programs of their own; then the commands the terminal
-// runs here and the menus, a command that acts in the window sent to a window open on the tree, run here where the
-// terminal can do it and no window is open, or the window opened to run it; and a word that names a file of the tree
-// opened in the window
+// command_line_run.c: the words given on the command line, run. The call takes --root out of them first. Then come the
+// help, the completions, the words after a menu, the version, and the programs of their own. Then the commands that the
+// terminal runs here, and the menus. A command that acts in the window goes to a window open on the tree. Where no
+// window is open and the terminal can do it, it runs here, else the window opens to run it.
+//
+// A word that names a file of the tree opens in the window
 #include "../machine/reach.h"
 #include "../machine/report.h"
 #include "../text/text.h"
@@ -12,7 +13,7 @@
 #include "command_line_internal.h"
 #include "commands.h"
 
-// the bytes what a command run at the terminal writes and the help are written in
+// the bytes that the call writes what a command run at the terminal writes and the help in
 #define CLI_RUN_OUT_CAPACITY (64ULL << 20u)
 #define CLI_RUN_HELP_CAPACITY (1ULL << 20u)
 
@@ -53,8 +54,8 @@ EMBED_INLINE void run_copy(const CommandLineRunCtx *args)
     }
 }
 
-// the outcome made the window to open, on the tree at `root` where one is given, with the command of its menus to run
-// once it is up and its words
+// the outcome made the window to open, on the tree at `root` where the caller gives one. Also the command of its menus
+// to run once it is up, and its words
 EMBED_INLINE void run_launch(const CommandLineRunCtx *args)
 {
     const char *const *arguments = args->request;
@@ -107,8 +108,9 @@ void cli_launch_words(const CliCommandLineLaunchOutCfg *args)
     }
 }
 
-// the window a command of its menus opens: sent to a window open on the tree, which runs the command itself, as reach.h
-// specifies; else run here where the terminal can do it, as at_terminal.h specifies; else the window opened to run it
+// the window that a command of its menus opens. The command goes to a window open on the tree, which runs the command
+// itself, as reach.h specifies. Else it runs here where the terminal can do it, as at_terminal.h specifies. Else the
+// window opens to run it
 static void run_window(const CommandLineRunCtx *args)
 {
     const char *named = args->named;
@@ -273,8 +275,8 @@ EMBED_INLINE void run_menus(const CommandLineRunCtx *args)
     if (EMBED_CALL(cli_commands_menu.menu_command, CliCommandsMenuCfg, .menu = menu, .word_text = words[1],
                    .item = &s_item))
     {
-        // the chain walked down the tree: each word after names a node among the rows under the node before, while
-        // that node has rows; the chain's commands joined by dots, and the words after it the command's own
+        // the chain walked down the tree: each word after names a node among the rows under the node before, while that
+        // node has rows. The chain's commands join by dots, and the words after it are the command's own
         static char s_chain[CLI_LABEL_MAX_LEN * 4u];
         VerbaLinea chain = {s_chain, sizeof(s_chain), 0ULL};
         mmgr_line_put(&chain, s_item.command);
@@ -301,8 +303,8 @@ EMBED_INLINE void run_menus(const CommandLineRunCtx *args)
             used += 1u;
         }
         (void)mmgr_line_finish(&chain);
-        // a chain that ends on a node with rows under it names no command: its rows written out where no word follows,
-        // and the word that follows refused where none of them is it
+        // a chain that ends on a node with rows under it names no command. The call writes its rows out where no word
+        // follows. It refuses the word that follows where none of them is it
         if (s_item.list != 0u)
         {
             const unsigned int under_count = cli_rows_count(&(CliMenusCfg){.list = s_item.list});
@@ -344,7 +346,8 @@ EMBED_INLINE void run_menus(const CommandLineRunCtx *args)
                                           .count = count - used));
             return;
         }
-        // a command the window runs is given the words it needs, else it is refused here and never sent there
+        // a command that the window runs gets the words that it needs. Else the call refuses it here and never sends it
+        // there
         if ((count - used) < EMBED_CALL(cli_commands_item.item_words_need, CliCommandsItemCfg, .item_read = &s_item))
         {
             VerbaLinea line = {s_msg_buf, sizeof(s_msg_buf), 0ULL};
@@ -393,8 +396,8 @@ EMBED_INLINE void run_menus(const CommandLineRunCtx *args)
     EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = CLI_WRONG);
 }
 
-// the words the command line runs before the menus: the help, the completions, the words after a menu, the version
-// and the programs of their own: 1 where `first` is one of them, the outcome made, else 0
+// the words that the command line runs before the menus: the help, the completions, and the words after a menu. Also
+// the version and the programs of their own. 1 where `first` is one of them, with the outcome made, else 0
 EMBED_INLINE int run_own(const CommandLineRunCtx *args)
 {
     const char *named = args->named;
@@ -527,8 +530,8 @@ void cli_command_line_run(const CliCommandLineInputCfg *args)
     {
         return;
     }
-    // the first run at a terminal prompts whether errors file on their own, where the installer did not, and a run that
-    // answers it itself prompts nothing
+    // the first run at a terminal asks whether errors file on their own, where the installer did not ask. A run that
+    // answers it itself asks nothing
     if ((words < 2u) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = s_words[1], .other = "auto-report", .cap = CLI_POOL_BYTES})))
     {

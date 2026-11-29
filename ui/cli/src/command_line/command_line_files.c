@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_files.c: `imp run run-file`, a file run with its language's toolchain, in bash at the tree's top
-// folder, attached to this terminal, exiting with its code; `imp run validate`, each file validated with the tool
-// plugin for its language, what it found and its verdict printed, or the whole report as JSON; and `imp edit
-// format`, each file formatted in place with its language's formatter, or with --check each that would change named
+// command_line_files.c: `imp run run-file`, a file run with its language's toolchain, in bash at the tree's top folder.
+// It runs attached to this terminal, and exits with its code. Then `imp run validate`: each file validated with the
+// tool plugin for its language, with what it found and its verdict printed, or the whole report as JSON. Last,
+// `imp edit format`: each file formatted in place with its language's formatter. With --check, it names each that would
+// change
 #include "../code/git.h"
 #include "../plugins/validate.h"
 #include "../runs/run_file.h"
@@ -15,8 +16,8 @@
 #include "command_line_internal.h"
 #include "pool.h"
 
-// A command's work state, a cell taken as the command starts and given back as it ends: the tree a text is read into, a
-// line printed, a file read and what is made of it
+// A command's work state, a cell taken as the command starts and given back as it ends. That is the tree that the call
+// reads a text into, a printed line, a read file, and what the call makes of it
 typedef struct
 {
     CliJsonNode node[1u << 16u];
@@ -238,8 +239,8 @@ EMBED_INLINE void files_line_print(const CommandLineFilesCtx *args)
                .size = mmgr_line_ok(args->out) ? args->out->at : 0ULL);
 }
 
-// a check of a report printed: its settings, "as it is" where it gives none, its seconds to a tenth, its count of
-// errors and the barriers that stopped it, where any did
+// a check of a report printed: its settings, "as it is" where it gives none, and its seconds to a tenth. Also its count
+// of errors, and the barriers that stopped it, where any did
 EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
 {
     const unsigned int check = args->node;
@@ -270,9 +271,9 @@ EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
     EMBED_CALL(files_line_print, CommandLineFilesCtx, .out = &line);
 }
 
-// a finding's message `text` printed after what the line `out` holds: its first line not blank there, each other line
-// not blank on a line of its own set in by four spaces, a line's carriage return dropped; `out` printed as it is
-// where every line is blank
+// a finding's message `text` printed after what the line `out` holds. Its first line that is not blank goes there. Each
+// other line that is not blank goes on a line of its own, set in by four spaces, with a line's carriage return dropped.
+// Where every line is blank, the call prints `out` as it is
 EMBED_INLINE void files_message_print(const CommandLineFilesCtx *args)
 {
     VerbaLinea *const line = args->out;
@@ -312,7 +313,7 @@ EMBED_INLINE void files_message_print(const CommandLineFilesCtx *args)
     }
 }
 
-// a finding of a report printed: the file, its line and column counted from 1, its type and its message, then what it
+// a finding of a report printed: the file, its line and column counted from 1, its type and its message. Then what it
 // lifted, where it gives it, on a line of its own set in by four spaces
 EMBED_INLINE void files_finding_print(const CommandLineFilesCtx *args)
 {
@@ -375,7 +376,7 @@ EMBED_INLINE void files_report_print(const CommandLineFilesCtx *args)
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
-// whether `flag` is among the words, and whether every other word names a file, there being one
+// whether `flag` is among the words, and whether every other word names a file, with one there at least
 EMBED_INLINE int files_words(const CommandLineFilesCtx *args)
 {
     int *flagged = args->flagged;
@@ -464,8 +465,9 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
     return code;
 }
 
-// the file named `file` formatted in place with its language's formatter, or with `check` named on the output where
-// it would change; 0, or CLI_NO_CODE where it is not known, read, formatted or written, or with `check` would change
+// the file named `file` formatted in place with its language's formatter. With `check`, the call names it on the output
+// where it would change. 0, or CLI_NO_CODE where the call does not know, read, format or write it. With `check`,
+// CLI_NO_CODE also where it would change
 EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
 {
     static char s_err_buf[4096];

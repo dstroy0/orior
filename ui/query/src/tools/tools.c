@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tools.c: a tool built where its binary is missing or a source or a header of a folder it reads is newer, objects
-// compiled as many at once as the launch queue lets, the file definitions linked into every program that names them
+// tools.c: a tool built where its binary is absent, or a source or a header of a folder that it reads is newer. The
+// call compiles as many objects at once as the launch queue lets. It links the file definitions into every program that
+// names them
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "tools_internal.h"
 
@@ -25,8 +26,8 @@ int query_paths_alloc(const QueryPathsCtx *args)
     return args->paths->path != NULL;
 }
 
-// What a folder's walk for one pattern records: the folder, the extension wanted, the list it adds to, and where this
-// pattern's files begin in it
+// What a folder's walk for one pattern records: the folder, the wanted extension, and the list that it adds to. Also
+// where this pattern's files begin in it
 typedef struct
 {
     const char *folder;
@@ -181,8 +182,8 @@ EMBED_INLINE int query_source_include(const ToolsCtx *args)
     return 1;
 }
 
-// Every source of `tool`: its C sources with the file definitions where it links them, then its C++ ones, those the
-// tool skips left out, then its tools', each count written
+// Every source of `tool`: its C sources with the file definitions where it links them, then its C++ ones. The call
+// leaves out those that the tool skips, then its tools', and writes each count
 void query_every_source(const QueryToolsRootToolCCtx *args)
 {
     unsigned int *c = args->c;
@@ -284,8 +285,8 @@ EMBED_INLINE void query_folder_get(const ToolsCtx *args)
     mmgr_line_finish(&line);
 }
 
-// the newest .h across the folders a tool's sources read: those its `sources` are in, those the tool names, the file
-// definitions' where it links them, and its includes; 0 where none contains one
+// the newest .h across the folders that a tool's sources read. That is those that its `sources` are in, those that the
+// tool names, and the file definitions' where it links them. Also its includes. 0 where none contains one
 unsigned long long query_newest_header_get(const QueryToolsRootToolSourcesCtx *args)
 {
     unsigned long long newest = 0ULL;
@@ -321,8 +322,8 @@ int query_fresh(const QueryToolsSourceKnownCtx *args)
            (args->newest_header <= args->object);
 }
 
-// 1 where `binary` is missing or older than a source of `tool`, or a header of a folder its sources are in or it
-// names
+// 1 where `binary` is absent or older than a source of `tool`. Also where it is older than a header of a folder that
+// its sources are in or that it names
 int query_stale(const QueryToolsRootToolCtx *args)
 {
     unsigned long long built = 0ULL;
@@ -382,8 +383,8 @@ int query_tool_build(const QueryNameCapacityCtx *args)
                       .capacity = args->capacity, .err_msg = args->err_msg);
 }
 
-// the object `source` is compiled to under `objects`, named by its path from the top of the tree with its separators
-// made `_`, so that two sources of one base name in two folders are apart
+// the object that the call compiles `source` to under `objects`, named by its path from the top of the tree with its
+// separators made `_`. Thus two sources of one base name in two folders stay apart
 void query_object_get(const QueryToolsRootObjectsCtx *args)
 {
     const size_t root_length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = QUERY_PATH_MAX_LEN});

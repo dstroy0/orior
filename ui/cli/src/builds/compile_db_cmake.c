@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compile_db_cmake.c: a CMake build's entries read from its file API reply: one for each source of each target in
-// the configuration the build's folder is named for, as the build's own compiler is given it, C and C++ alone. Each
-// reply file stays mapped and walked by key in one pass, the entries made straight into the gathered tree
+// compile_db_cmake.c: a CMake build's entries, read from its file API reply. There is one for each source of each
+// target in the configuration that the build's folder names. Each is as the build's own compiler gets it, C and C++
+// alone. Each reply file stays mapped, and the call walks it by key in one pass. The call makes the entries straight
+// into the gathered tree
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "compile_db_internal.h"
@@ -31,8 +32,8 @@ typedef struct
     unsigned long long configurations;
 } CompileDbCmakeCtx;
 
-// the reply file a member `jsonFile` of the object at `node` of `reply` names, in the reply folder `folder`, opened
-// and mapped into `file`: 1, or 0 where the member names none or the file cannot be read
+// the reply file that a member `jsonFile` of the object at `node` of `reply` names, in the reply folder `folder`,
+// opened and mapped into `file`. 1, or 0 where the member names none or the call cannot read the file
 EMBED_INLINE int cli_reply_file_read(const CompileDbCmakeCtx *args)
 {
     const CliReply *reply = args->reply;
@@ -60,7 +61,7 @@ EMBED_INLINE void cli_flag_append(const CompileDbCmakeCtx *args)
     }
     mmgr_line_put_n(&text->line, args->flag, args->size);
     mmgr_line_ch(&text->line, '\0');
-    // a flag past the max the line grows to is left out, the flags before it retained
+    // the call leaves out a flag past the max that the line grows to, and keeps the flags before it
     if (!mmgr_line_ok(&text->line))
     {
         return;
@@ -102,8 +103,8 @@ EMBED_INLINE unsigned int cli_slashed_init(const CompileDbCmakeCtx *args)
                       .length = cellul.len(&(CatenaFinitaCfg){.src = slashed, .cap = CLI_POOL_BYTES}));
 }
 
-// a fragment of a compile command at `at` of the target's reply decoded into a cell of its span, taken for the call,
-// and its words put after the flags
+// a fragment of a compile command at `at` of the target's reply, decoded into a cell of its span, taken for the call.
+// Its words go after the flags
 EMBED_INLINE void cli_fragment_flags(const CompileDbCmakeCtx *args)
 {
     unsigned long long at = args->at;
@@ -244,7 +245,7 @@ EMBED_INLINE void cli_toolchains_read(const CompileDbCmakeCtx *args)
     EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .reply_out = &chains_file);
 }
 
-// one entry made for the source `path` of a compile group whose flags are read, appended to `entries`
+// one entry made for the source `path` of a compile group whose flags the call read, appended to `entries`
 EMBED_INLINE void cli_entry_init(const CompileDbCmakeCtx *args)
 {
     CliJson *const json = &g_cli_gather.json;
@@ -293,8 +294,8 @@ EMBED_INLINE void cli_entry_init(const CompileDbCmakeCtx *args)
                .value = entry);
 }
 
-// the entries of a target's C and C++ compile groups, one for each source, appended to `entries`: the group's source
-// indexes rise, so its sources are walked once beside them
+// the entries of a target's C and C++ compile groups, one for each source, appended to `entries`. The group's source
+// indexes rise. Thus the call walks its sources once beside them
 EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
 {
     const unsigned long long root = EMBED_CALL(cli_reply.root, CliReplyCfg, .reply = args->target);
@@ -361,7 +362,7 @@ EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
     }
 }
 
-// the configuration of the codemodel the build's folder is named for, as impero names it, or the first
+// the configuration of the codemodel that the build's folder names, as impero names it, or the first
 EMBED_INLINE unsigned long long cli_configuration_get(const CompileDbCmakeCtx *args)
 {
     const char *named = args->build;

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_results.c: the rows of the last statement run that gave rows, buffered as they are read, each a JSON array on a
-// line of a file of the connection's own in orior's temporary folder, the place of every 64th marked; a page of them
-// written back out, read on from the run where they are not buffered yet
+// db_results.c: the rows of the last statement run that gave rows, buffered as the call reads them. Each is a JSON
+// array on a line of a file of the connection's own in orior's temporary folder. The call marks the place of every
+// 64th. Also a page of them written back out, read on from the run where the buffer does not hold them yet
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
@@ -70,8 +70,8 @@ EMBED_INLINE int results_integer(const DbResultsCtx *args)
     return 1;
 }
 
-// whether a value reads as a real number, as f64 parses one: digits with a point and an exponent, or inf, infinity or
-// NaN, any case
+// whether a value reads as a real number, as f64 parses one. That is digits with a point and an exponent, or inf,
+// infinity or NaN, in any case
 EMBED_INLINE int results_real(const DbResultsCtx *args)
 {
     const char *text = args->text;
@@ -125,8 +125,8 @@ EMBED_INLINE int results_real(const DbResultsCtx *args)
     return (digits > 0u) && (at == size);
 }
 
-// The buffering of a page of rows: the connection, where the page is written, and whether SQLite's columns' types are
-// read from the values
+// The buffer of a page of rows: the connection, and where the page goes. Also whether the call reads SQLite's columns'
+// types from the values
 typedef struct
 {
     CliDbOpen *open;
@@ -136,17 +136,17 @@ typedef struct
     int typed[CLI_DB_COLUMNS];
 } CliDbResultsReader;
 
-// a row read buffered: written to its file's pending bytes, its place marked, written into the page where one is
-// written, and its values' types read where SQLite's are
+// a row read into the buffer: written to its file's pending bytes, with its place marked. The call writes it into the
+// page where it writes one. It reads its values' types where SQLite's are
 static int results_row(const CliDbRowCfg *args)
 {
     const CliDbValue *values = args->values;
     unsigned int count = args->count;
     CliDbResultsReader *const reader = (CliDbResultsReader *)args->context;
     CliDbResults *const results = &reader->open->results;
-    // the row written where the pending bytes end, the pending bytes written out first where it does not fit after
-    // them, and buffered as its values' nulls where it does not fit the capacity at all, so that the rows after retain
-    // their places
+    // the row written where the pending bytes end, with the pending bytes written out first where it does not fit after
+    // them. Where it does not fit the capacity at all, the call buffers it as its values' nulls. Thus the rows after
+    // keep their places
     VerbaLinea line = {results->pending + results->pending_size, sizeof(results->pending) - results->pending_size,
                        0ULL};
     EMBED_CALL(results_row_write, DbResultsCtx, .values = values, .count = count, .out = &line);
@@ -252,7 +252,8 @@ int cli_db_results_begin(const CliDbLinkFailureDoneCtx *args)
     return read;
 }
 
-// The reading on of a run's rows into those buffered: the connection, how many are wanted, and how the run ended
+// The reading on of a run's rows into the buffered ones: the connection, how many the caller wants, and how the run
+// ended
 typedef struct
 {
     CliDbOpen *open;

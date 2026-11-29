@@ -1,15 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// mysql.h: MySQL and MariaDB, implemented by impero itself in the client/server protocol 4.1 over TCP, with no
-// driver: the handshake, a password by mysql_native_password or caching_sha2_password as the account requires, a
-// statement by COM_QUERY, and its rows read off the socket a packet at a time, the rest left to wait in the server
-// until they are requested. A statement running is stopped by KILL QUERY sent on a connection of its own.
+// mysql.h: MySQL and MariaDB, implemented by impero itself in the client/server protocol 4.1 over TCP, with no driver.
+// That is the handshake, and a password by mysql_native_password or caching_sha2_password as the account requires. Also
+// a statement by COM_QUERY, and its rows read off the socket a packet at a time. The rest waits in the server until the
+// call requests them. KILL QUERY, sent on a connection of its own, stops a running statement.
 //
-// caching_sha2_password signs in by its scramble once the server has the account's password in its cache; until
-// then it takes the password itself, which over a connection that is not encrypted goes encrypted by the server's RSA
-// key with OAEP padding, as MySQL 8 requires. The connection is not encrypted: a server elsewhere is reached through an
-// ssh tunnel (mysql.c, mysql_sign.c, mysql_rows.c,
-// mysql_rsa.c)
+// caching_sha2_password signs in by its scramble once the server has the account's password in its cache. Until then it
+// takes the password itself. Over a connection with no encryption, the password goes sealed by the server's RSA key
+// with OAEP padding, as MySQL 8 requires. The connection has no encryption: the call reaches a server elsewhere through
+// an ssh tunnel (mysql.c, mysql_sign.c, mysql_rows.c, mysql_rsa.c)
 #ifndef MYSQL_H
 #define MYSQL_H
 #include "db_wire.h"
@@ -37,28 +36,34 @@ typedef struct
 } CliMysqlCancel;
 
 // a connection to `database` at `host`:`port` as `user`, signed in with `password` as the account requires, within
-// `wait` milliseconds: the connection, or NULL with the failure into `failure`; and the connection ended as the
-// protocol requires and let go
+// `wait` milliseconds. The connection, or NULL with the failure into `failure`
 CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args);
+// the connection ended as the protocol requires, and let go
 void cli_mysql_close(const CliMysqlFailureSqlCfg *args);
 
-// `size` bytes of `sql` sent as one query and read until it gives rows or ends, how it began recorded as the
-// connection's head; up to `count` rows more of the statement running each passed to `each_row`, a tag once it has none
-// left into `tag`, sized for CLI_DB_TAG, with `done` set; the rows the statement running has left read past; and every
-// row `sql` gives passed to `each_row`, for a question that gives few. Each 1, or 0 with the failure into `failure`
+// `size` bytes of `sql` sent as one query and read until it gives rows or ends. The call records how it began as the
+// connection's head. 1, or 0 with the failure into `failure`
 int cli_mysql_start(const CliMysqlFailureSqlCfg *args);
+// up to `count` rows more of the running statement, each passed to `each_row`. Once it has none left, its tag goes into
+// `tag`, sized for CLI_DB_TAG, and the call sets `done`. 1, or 0 with the failure into `failure`
 int cli_mysql_rows(const CliMysqlFailureCfg *args);
+// the rows that remain of the running statement, read past. 1, or 0 with the failure into `failure`
 int cli_mysql_finish(const CliMysqlFailureSqlCfg *args);
+// every row that `sql` gives, passed to `each_row`, for a question that gives few. 1, or 0 with the failure into
+// `failure`
 int cli_mysql_all(const CliMysqlFailureSqlCfg *args);
 
-// how the statement last started began; whether a transaction is open on the connection; the count of warnings the
-// last statement left; the server's version, as it gave it; whether the sign-in sent the password itself, sealed by
-// the server's key; and what stops the statement this connection runs, from another thread
+// how the statement last started began
 const CliDbHead *cli_mysql_head(const CliMysqlCancelCfg *args);
+// whether a transaction is open on the connection
 int cli_mysql_in_transaction(const CliMysqlCancelCfg *args);
+// the count of warnings that the last statement left
 unsigned int cli_mysql_warnings(const CliMysqlCancelCfg *args);
+// the server's version, as it gave it
 const char *cli_mysql_version(const CliMysqlCancelCfg *args);
+// whether the sign-in sent the password itself, sealed by the server's key
 int cli_mysql_seal(const CliMysqlCancelCfg *args);
+// what stops the statement that this connection runs, from another thread
 void cli_mysql_canceller(const CliMysqlCancelCfg *args);
 
 // the statement the connection of `cancel` runs stopped now: 1, or 0 with why given; and `text` as a string MySQL reads
