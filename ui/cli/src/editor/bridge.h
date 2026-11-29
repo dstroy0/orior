@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// bridge.h: the bridge between languages as the editor reads it (bridge.c): Lstar.klq, each language's .klm, and every
-// ruleset, all in src/cu/transpiler/lstar/protocol/table.
+// bridge.h: the bridge between languages as the editor reads it (bridge.c). That is Lstar.klq, each language's .klm,
+// and every ruleset, all in src/cu/transpiler/lstar/protocol/table.
 //
-// A language's name goes through its .klm to a key of the bridge, the key's pairs and their verdicts are in Lstar.klq,
-// and each ruleset's entry of the key's name is the form it writes. The forms of each line are in
+// A language's name goes through its .klm to a key of the bridge, and the key's pairs and their verdicts are in
+// Lstar.klq. Each ruleset's entry of the key's name is the form that it writes. The forms of each line are in
 // includes/file_defs/klq and klm.
 //
-// Only the line shapes are checked: `key`, `pair`, the verdict under a pair (`open` or `closed`), and a .klm's `key`,
-// `type` and `breaks`. Every other line under a pair is retained as a note, its first word and the rest, and a line the
-// query adds later shows without a change here. A .klm's name and its key are read as two words even where they are
-// equal
+// The call checks only the line shapes: `key`, `pair`, the verdict under a pair (`open` or `closed`), and a .klm's
+// `key`, `type` and `breaks`. The call keeps every other line under a pair as a note, its first word and the rest. A
+// line that the query adds later shows without a change here. The call reads a .klm's name and its key as two words
+// even where they are equal
 #ifndef BRIDGE_H
 #define BRIDGE_H
 #include "../text/json_tree.h"
@@ -21,12 +21,14 @@ typedef struct CliBridgeCfg CliBridgeCfg;
 
 #define CLI_BRIDGE_DIR "src/cu/transpiler/lstar/protocol/table"
 
-// the bridge of the tree at `root` read into `json`, in a cell of its own sized to the bridge's files, which
-// persistent_buf_release releases, as the window and the command line read it: its node,
-// `{"dir", "klq": {"path", "keys": {name: {"line", "pairs": [{"first", "second", "line", "verdict": note or null,
-// "notes": [note...]}]}}, "identities": [note...]} or null, "maps": [{"path", "language", "names": {name: {"key",
-// "line", "type": note or null, "breaks": [note...]}}}], "rulesets": [{"path", "entries": {name: [{"type",
-// "line"}]}}]}`, a note `{"word", "rest", "line"}` and each map's names in order; CLI_JSON_NONE where the tree is full
+// the bridge of the tree at `root`, read into `json` as the window and the command line read it. It goes in a cell of
+// its own sized to the bridge's files, which persistent_buf_release releases. CLI_JSON_NONE where the tree is full.
+//
+// Its node is `{"dir", "klq", "maps", "rulesets"}`. Its `klq` is null, or `{"path", "keys": {name: {"line", "pairs":
+// [{"first", "second", "line", "verdict": note or null, "notes": [note...]}]}}, "identities": [note...]}`. Each of its
+// `maps` is `{"path", "language", "names": {name: {"key", "line", "type": note or null, "breaks": [note...]}}}`, and
+// each map's names go in order. Each of its `rulesets` is `{"path", "entries": {name: [{"type", "line"}]}}`. A note is
+// `{"word", "rest", "line"}`
 unsigned int cli_bridge_read(const CliBridgeCfg *args);
 // a Lstar.klq's, a .klm's and a ruleset's text, at `path` in the tree, read into `json`: its node
 unsigned int cli_bridge_klq(const CliBridgePathCfg *args);

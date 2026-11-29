@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pg_sign.c: a PostgreSQL connection's startup and sign-in: the startup message, then a password as the server
-// requires, by SCRAM-SHA-256 as RFC 5802 and 7677 set it out, by md5, or in the clear, until the server reports it is
-// ready
+// pg_sign.c: a PostgreSQL connection's startup and sign-in. That is the startup message, then a password as the server
+// requires. That goes by SCRAM-SHA-256 as RFC 5802 and 7677 set it out, by md5, or in the clear, until the server
+// reports that it is ready
 #include "../text/base64.h"
 #include "../text/digest.h"
 #include "../text/json_tree.h"
@@ -198,8 +198,8 @@ EMBED_INLINE int sign_startup(const PgSignCtx *args)
     return 1;
 }
 
-// the md5 sign-in an AuthenticationMD5Password message asks for: the md5 of the md5 of the password and the user, with
-// the salt the server sent after it, sent as the password; 1, or 0 with the failure set
+// the md5 sign-in that an AuthenticationMD5Password message asks for. The password goes as the md5 of the md5 of the
+// password and the user, with the salt that the server sent after it. 1, or 0 with the failure set
 EMBED_INLINE int sign_md5(const PgSignCtx *args)
 {
     const unsigned char *const body = args->pg->message;
@@ -247,9 +247,9 @@ EMBED_INLINE int sign_scram_offered(const PgSignCtx *args)
     return scram;
 }
 
-// a SCRAM-SHA-256 sign-in begun where an AuthenticationSASL message offers it: a nonce of 18 random bytes into
-// `nonce`, the client's first message into `first_bare` and sent, and `begun` set; 1, or 0 with the failure set where
-// the server offers no SCRAM-SHA-256 or the system no secret
+// a SCRAM-SHA-256 sign-in begun where an AuthenticationSASL message offers it. A nonce of 18 random bytes goes into
+// `nonce`, and the client's first message into `first_bare`, sent. The call sets `begun`. 1, or 0 with the failure set
+// where the server offers no SCRAM-SHA-256 or the system no secret
 EMBED_INLINE int sign_scram_first(const PgSignCtx *args)
 {
     char text[CLI_PG_SIGN_TEXT * 2u];
@@ -297,7 +297,7 @@ EMBED_INLINE int sign_scram_first(const PgSignCtx *args)
 }
 
 // the client's final SCRAM message, computed from the server's first that an AuthenticationSASLContinue message
-// carries, sent; 1, or 0 with the failure set where no sign-in was begun or the server's message falls short
+// carries, and sent. 1, or 0 with the failure set where the call began no sign-in or the server's message falls short
 EMBED_INLINE int sign_scram_final_sent(const PgSignCtx *args)
 {
     const unsigned char *const body = args->pg->message;
@@ -325,9 +325,9 @@ EMBED_INLINE int sign_scram_final_sent(const PgSignCtx *args)
                       .failure = args->failure);
 }
 
-// the server's final SCRAM message, which an AuthenticationSASLFinal message carries, `v=` and the server's
-// signature, compared with the signature the client computed, empty where no sign-in was begun: 1 where they agree, or
-// 0 with the failure set
+// the server's final SCRAM message, which an AuthenticationSASLFinal message carries: `v=` and the server's signature.
+// The call compares it with the signature that the client computed, empty where it began no sign-in. 1 where they
+// agree, or 0 with the failure set
 EMBED_INLINE int sign_scram_proved(const PgSignCtx *args)
 {
     const unsigned char *const body = args->pg->message;

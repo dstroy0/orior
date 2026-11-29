@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_step.c: a session's steps, the step from the tree's Python into its own C and back out, lldb's own commands
-// and orior's script in lldb, and a stop where the bytes of a name change
+// debug_step.c: a session's steps, and the step from the tree's Python into its own C and back out. Also lldb's own
+// commands and orior's script in lldb, and a stop where the bytes of a name change
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
 
-// the spaces a text is trimmed of
+// the spaces that the call trims off a text
 static const char s_spaces[] = " \t\n\r\f\v";
 
 int cli_debug_lldb_command(const CliDebugSessionErrMsgCtx *args)
@@ -111,8 +111,8 @@ typedef struct
     const char *how;
     int wait;
 } DebugStepCtx;
-// whether the native session taken steps out into the Python that called it: its caller is a frame lldb names by its
-// module and symbol, which is no file
+// whether the native session taken steps out into the Python that called it. Its caller is a frame that lldb names by
+// its module and symbol, which is no file
 EMBED_INLINE int step_out_to_python(const DebugStepCtx *args)
 {
     CliDebugSession *session = args->session;
@@ -200,8 +200,8 @@ int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args)
     }
     const int has_parent = session->info.has_parent;
     const unsigned long long parent = session->info.parent;
-    // a step out of the tree's C into the Python that called it lets the native code run on and stops the Python at
-    // the next line it runs
+    // a step out of the tree's C into the Python that called it lets the native code run on. It stops the Python at the
+    // next line that it runs
     CliDebugSession *const sibling =
         (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepOut", .cap = CLI_POOL_BYTES})) && has_parent
             ? EMBED_CALL(cli_debug_err_msg_id_internal.native_get, CliDebugErrMsgIdCtx, .id = parent)
@@ -221,7 +221,7 @@ int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args)
                                                 ? EMBED_CALL(cli_debug_err_msg_id_internal.take, CliDebugErrMsgIdCtx,
                                                              .id = parent, .err_msg = args->err_msg)
                                                 : NULL;
-            // debugpy pauses every thread, whichever is named
+            // debugpy pauses every thread, whichever the request names
             const int stepped = (python != NULL) &&
                                 EMBED_CALL(step_send, DebugStepCtx, .session = session, .how = "continue",
                                            .thread = args->thread, .wait = 1, .err_msg = args->err_msg) &&
@@ -236,9 +236,9 @@ int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args)
             return stepped;
         }
     }
-    // the C a Python step runs can stop the whole process at a native breakpoint before the Python's debugger, which
-    // answers from inside the process, reports the step began; in a session whose process a native session also debugs,
-    // the step is sent and not waited on
+    // the C that a Python step runs can stop the whole process at a native breakpoint. That can come before the
+    // Python's debugger, which answers from inside the process, reports that the step began. In a session whose process
+    // a native session also debugs, the call sends the step and does not wait on it
     CliDebugSession *const native =
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "pause", .cap = CLI_POOL_BYTES}))
             ? EMBED_CALL(cli_debug_err_msg_id_internal.native_get, CliDebugErrMsgIdCtx, .id = args->id)

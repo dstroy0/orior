@@ -6,13 +6,13 @@
 #include "../text/text.h"
 #include "devcontainer.h"
 
-// the lock acquired while docker's words and output are stored
+// the lock taken while the call stores docker's words and output
 
 // how a container is stays running, in place of the image's own command: a POSIX shell's line, ended at once by docker
 // stop
 #define CLI_CONTAINER_IDLE_SCRIPT "trap 'exit 0' TERM; while sleep 1 & wait $!; do :; done"
 
-// the max bytes of what docker writes that are stored, and the longest word joined from two
+// the max bytes of what docker writes that the call stores, and the longest word joined from two
 #define CLI_DOCKER_OUTPUT (1u << 16u)
 
 #define CLI_STRING_JOINED 16384u
@@ -247,7 +247,7 @@ void cli_plan_exec_words(const CliDevcontainerPlanCfg *args)
     }
 }
 
-// the words docker is run with, `docker` before them, into `line` with a NULL after the last
+// the words that docker runs with, `docker` before them, into `line` with a NULL after the last
 EMBED_INLINE int cli_docker_line(const DevcontainerUpCtx *args)
 {
     if (args->words->full)
@@ -263,8 +263,8 @@ EMBED_INLINE int cli_docker_line(const DevcontainerUpCtx *args)
     return 1;
 }
 
-// docker run with `words`, its output going where this program's goes, after the line it runs is printed to `sink`: 1,
-// or 0 with why given
+// docker run with `words`, its output to where this program's goes, after the call prints the line that it runs to
+// `sink`. 1, or 0 with why given
 static int cli_docker(const DevcontainerUpCtx *args)
 {
     const CliWords *words = args->words;
@@ -376,8 +376,9 @@ EMBED_INLINE int cli_commands_run(const DevcontainerUpCtx *args)
     return 1;
 }
 
-// the compose project's service brought up: its containers made or started, the description's commands run in it as
-// they were made or started; the address a window opens the tree at into `address`: 1, or 0 with why given
+// the compose project's service brought up: its containers made or started, and the description's commands run in it as
+// the call makes or starts them. Also the address that a window opens the tree at, into `address`. 1, or 0 with why
+// given
 EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
 {
     const CliPlan *plan = args->plan;

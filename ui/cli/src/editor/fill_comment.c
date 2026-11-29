@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// fill_comment.c: a block comment of documentation written again whole. Its lines are read without their stars, the
-// opening and the closing lines' text retained where they contain any; split into paragraphs at blank lines and at each
-// tag; each paragraph's words filled under ` * `, and each run of tags of one type lined up: the tags, their types in
-// braces, the names of those that name one, and their descriptions each in one column, a description that runs past the
-// margin going on under its own first word. A run's tags are joined from their lines into a work state sized to the
-// comment's bytes it left out of the run
+// fill_comment.c: a block comment of documentation written again whole. The call reads its lines without their stars,
+// and keeps the opening and the closing lines' text where they contain any. It splits them into paragraphs at blank
+// lines and at each tag. It fills each paragraph's words under ` * `, and lines up each run of tags of one type. That
+// is the tags, their types in braces, the names of those that name one, and their descriptions, each in one column.
+//
+// A description that runs past the margin goes on under its own first word. The call joins a run's tags from their
+// lines into a work state sized to the bytes of the comment that the run left out
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "fill_internal.h"
@@ -22,12 +23,13 @@ typedef struct
     const char *description;
     unsigned long long description_size;
 } CliFillTag;
-// the bytes a tag line's head, its hanging lead and the comment's lead each occupy
+// the bytes that a tag line's head, the lead of its later lines, and the comment's lead each occupy
 #define CLI_FILL_LINE_CAPACITY (1u << 16u)
 
-// A fill's work state, parts of one cell taken for the comment filled, sized to its lines and bytes, and given back as
-// the fill ends: each part's first line among the comment's lines and its count, 0 for a blank line between parts; each
-// part's tag; the tags' texts joined; and a tag line's head, its hanging lead and the comment's lead
+// A fill's work state: parts of one cell taken for the filled comment, sized to its lines and bytes. The call gives it
+// back as the fill ends. That is each part's first line among the comment's lines and its count, 0 for a blank line
+// between parts. Also each part's tag, and the tags' texts joined. Last, a tag line's head, the lead of its later
+// lines, and the comment's lead
 typedef struct
 {
     unsigned int *part_first;

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// recording_values.c: what the replay requests of a recording read: a frame's names' values at a step, the frames
-// located at a step, and a name's history through the run, each from the line records the steps name
+// recording_values.c: what the replay requests of the read record of a run. That is a frame's names' values at a step,
+// the frames at a step, and a name's history through the run. Each comes from the line records that the steps name
 #include "../command_line/callback_cfg.h"
 #include "recording_internal.h"
 
@@ -14,12 +14,12 @@ typedef struct
     void *context;
 } RecordingValuesCtx;
 
-// the changes a step's line record names, each passed to `each` with its value, NULL for a name gone with none: the
-// names whose values changed, then the names gone
+// the changes that a step's line record names, each passed to `each` with its value, NULL for a name gone with none.
+// First the names whose values changed, then the names gone
 EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
 {
     unsigned int record = CLI_JSON_NONE;
-    // the step's line record in a tree of this call, given back as the changes are passed on
+    // the step's line record in a tree of this call, given back as the call passes the changes on
     CliJson tree;
     EMBED_CALL(cli_recording_internal.record, CliRecordingCtx,
                .at_u64 =
@@ -58,7 +58,8 @@ EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
     g_platform_guard->persistent_buf_release(tree.node, g_cli_debug_owner);
 }
 
-// The values stored as the steps of a frame are read: a cell of `capacity` of them for `owner`, and how many there are
+// The values stored as the call reads the steps of a frame: a cell of `capacity` of them for `owner`, and how many
+// there are
 typedef struct
 {
     CliRecordedValue *values;
@@ -211,8 +212,8 @@ void cli_recording_history(const CliRecordingSerialCtx *args)
         {
             continue;
         }
-        // a value seen first at a line was given by the frame's line before it, or by the call, for an argument,
-        // where the line is the frame's first
+        // the frame's line before a line gave the value first seen there. Where the line is the frame's first, the call
+        // gave it, for an argument
         const unsigned int by = EMBED_CALL(cli_recording_index_internal.by_frame, CliRecordingIndexCtx,
                                            .index = frame.first + ((index > 0u) ? index - 1u : index));
         EMBED_CALL(each, CliEachStepLineValueCfg, .context = context, .step = by,

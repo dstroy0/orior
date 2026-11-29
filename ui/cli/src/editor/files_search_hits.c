@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_search_hits.c: a worker's lines stored in cells taken as they are found, and the stores of every worker read
-// back as one list in the order of the files. Nothing here is shared while a store is written: only its worker writes
-// it, and only the search reads it, after that worker ends
+// files_search_hits.c: a worker's lines stored in cells that the call takes as it finds them. Also the stores of every
+// worker, read back as one list in the order of the files. No other thread uses a store while its worker writes it. The
+// search reads it only after that worker ends
 #include "files_search_hits.h"
 
 EMBED_STATIC_ASSERT((sizeof(CliHitCell) + sizeof(CliSearchHit) + CLI_HIT_BYTES + _Alignof(CliSearchHit)) <=
@@ -26,7 +26,7 @@ EMBED_INLINE CliHitCell *hits_cell(const FilesSearchHitsCtx *args)
     {
         return last;
     }
-    // a store lasts the search: its cells are the temporary tier's, given back as the lines are read out
+    // a store lasts the search: its cells are the temporary tier's, given back as the call reads the lines out
     CliHitCell *const cell = g_platform_guard->temporary_buf_alloc(CLI_HIT_CELL_BYTES, g_cli_search_owner);
     if (cell == NULL)
     {
@@ -54,7 +54,7 @@ void cli_hits_put(const CliFilesSearchHitsCfg *args)
     }
     // a line's bytes are at max CLI_HIT_BYTES, which an unsigned int stores
     const unsigned int copied_len = (unsigned int)((args->size < CLI_HIT_BYTES) ? args->size : CLI_HIT_BYTES);
-    // the next line starts on the boundary a line is aligned to
+    // the next line starts on the boundary that the call aligns a line to
     const unsigned long long aligned = (unsigned long long)_Alignof(CliSearchHit) - 1ULL;
     const unsigned long long need = (sizeof(CliSearchHit) + copied_len + aligned) & ~aligned;
     CliHitCell *const cell = EMBED_CALL(hits_cell, FilesSearchHitsCtx, .hits = hits, .need = need);
@@ -62,7 +62,7 @@ void cli_hits_put(const CliFilesSearchHitsCfg *args)
     {
         return;
     }
-    // the cell's used bytes are a multiple of a line's alignment, so the place is aligned for a line
+    // the cell's used bytes are a multiple of a line's alignment. Thus the place has a line's alignment
     CliSearchHit *const hit = (CliSearchHit *)(void *)((unsigned char *)cell + cell->used);
     unsigned char *const text = (unsigned char *)(hit + 1);
     cell->used += need;

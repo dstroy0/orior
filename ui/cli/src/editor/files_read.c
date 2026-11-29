@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_read.c: a file read for the editor: its text where it is text, its first bytes where it is not, and a larger
-// text read a window of whole lines at a time
+// files_read.c: a file read for the editor: its text where it is text, and its first bytes where it is not. Also a
+// larger text, read a window of whole lines at a time
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -10,8 +10,8 @@
 #include "files.h"
 #include "pages.h"
 
-// the size past which a text file opens as a window, the max bytes of a file that is not text displayed, and the bytes
-// looked through for a 0 that marks a file as no text
+// the size past which a text file opens as a window, and the max bytes of a shown file that is not text. Also the bytes
+// that the call looks through for a 0 that marks a file as no text
 #define CLI_WINDOW_FROM (1024ULL * 1024ULL)
 #define CLI_DISPLAYED_BYTES (64ULL * 1024ULL)
 #define CLI_SLICE_SLACK (1ULL << 20u)
@@ -45,8 +45,8 @@ typedef struct
     unsigned long long line;
     unsigned long long lines;
 } FilesReadCtx;
-// whether a character the end of `size` bytes cuts short starts at them: a lead byte and as many of the bytes after it
-// as there are, each as UTF-8 takes it, too few
+// whether a character that the end of `size` bytes cuts short starts at them. That is a lead byte and as many of the
+// bytes after it as there are, each as UTF-8 takes it, too few
 EMBED_INLINE int cli_cut_short(const FilesReadCtx *args)
 {
     const unsigned char lead = args->rest[0];
@@ -111,7 +111,7 @@ EMBED_INLINE int cli_probe_zero(const FilesReadCtx *args)
     return (look != 0ULL) && (memor.chr(&(MemoriaCfg){.src = bytes, .val = 0, .bytes = look}) != NULL);
 }
 
-// that a file could not be read, reported
+// that the call could not read a file, reported
 EMBED_INLINE void cli_unread(const FilesReadCtx *args)
 {
     mmgr_line_put(args->err_msg, args->file);
@@ -139,9 +139,9 @@ EMBED_INLINE const unsigned char *cli_map(const FilesReadCtx *args)
     return bytes;
 }
 
-// `count` bytes of the file `file` of `root` from `from`, stored in a cell, the file's whole size into `whole`: the
-// bytes, `got` of them, or NULL with why given. A file larger than the window pages is never stored whole: its shape is
-// read off its first bytes and a slice off the bytes about it, each read at its offset
+// `count` bytes of the file `file` of `root` from `from`, stored in a cell, with the file's whole size into `whole`.
+// The bytes, `got` of them, or NULL with why given. The call never stores whole a file larger than the window pages. It
+// reads its shape off its first bytes, and a slice off the bytes about it, each at its offset
 EMBED_INLINE const unsigned char *cli_piece(const FilesReadCtx *args)
 {
     const char *root = args->root;
@@ -170,8 +170,8 @@ EMBED_INLINE const unsigned char *cli_piece(const FilesReadCtx *args)
     return bytes;
 }
 
-// What a file's bytes leave once read: the key the text goes under, whether the bytes are text, and whether the text
-// is stored
+// What a file's bytes leave once read: the key that the text goes under, and whether the bytes are text. Also whether
+// the call stores the text
 typedef struct
 {
     const char *key;
