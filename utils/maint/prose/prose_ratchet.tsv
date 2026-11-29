@@ -687,7 +687,6 @@ ui/cli/src/builds/version_catalog_aliases.c	1
 ui/cli/src/builds/version_catalog_cells.c	2
 ui/cli/src/builds/version_catalog_check.c	2
 ui/cli/src/builds/version_catalog_entries.c	1
-ui/cli/src/builds/version_catalog_internal.h	19
 ui/cli/src/bundle/plugins_bundle.c	1
 ui/cli/src/code/diff_view_open.c	28
 ui/cli/src/code/git.h	1
@@ -729,7 +728,6 @@ ui/cli/src/databases/db.h	28
 ui/cli/src/databases/db_children.c	4
 ui/cli/src/databases/db_grid.c	3
 ui/cli/src/databases/db_grid.h	21
-ui/cli/src/databases/db_pane.h	19
 ui/cli/src/databases/db_pane_internal.h	21
 ui/cli/src/databases/db_pane_tree.c	2
 ui/cli/src/databases/db_wire.h	1

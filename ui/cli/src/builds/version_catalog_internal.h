@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // version_catalog_internal.h: Gradle's version catalogs, `gradle/libs.versions.toml` and the rest, as their reader
-// reads them: their sections, each entry a key and its value, a string and the span inside its quotes, a table of
-// fields, a list of strings or a bare word; what prevented them from reading; and the aliases they give a script, each
-// with what it is for (version_catalog_read.c, version_catalog_aliases.c, version_catalog_check.c,
-// version_catalog_entries.c, version_catalog_complete.c)
+// reads them. That is their sections, and each entry, a key and its value. A value is a string and the span inside its
+// quotes, a table of fields, a list of strings, or a bare word. Also what prevented them from reading, and the aliases
+// that they give a script, each with what it is for (version_catalog_read.c, version_catalog_aliases.c,
+// version_catalog_check.c, version_catalog_entries.c, version_catalog_complete.c)
 #ifndef VERSION_CATALOG_INTERNAL_H
 #define VERSION_CATALOG_INTERNAL_H
 #include "../text/text.h"
@@ -34,8 +34,8 @@ typedef struct CliVersionCatalogCtx CliVersionCatalogCtx;
 #define CLI_VERSIONS_LIST 3u
 #define CLI_VERSIONS_BARE 4u
 
-// the max sections of a catalog, fields, strings of lists and things that prevented it from reading, the bytes their
-// texts take, and none; and the max bytes a message of the reader's own takes past the key it names
+// the max sections of a catalog, fields, strings of lists, and things that prevented it from reading. Also the bytes
+// that their texts take, and none. Also the max bytes that a message of the reader's own takes past the key it names
 #define CLI_VERSIONS_SECTIONS 4096u
 #define CLI_VERSIONS_FIELDS 65536u
 #define CLI_VERSIONS_ITEMS 65536u
@@ -44,8 +44,9 @@ typedef struct CliVersionCatalogCtx CliVersionCatalogCtx;
 #define CLI_VERSIONS_NONE 0xffffffffu
 #define CLI_VERSIONS_MSG_MAX_LEN 128u
 
-// A key and its value, the key's span recorded: the key and the value's text in the pool; the span inside a string's
-// quotes; a table's first field or a list's first string, and how many; and the next field of its table or section
+// A key and its value, with the key's span recorded. That is the key and the value's text in the pool, and the span
+// inside a string's quotes. Also a table's first field or a list's first string, and how many. Also the next field of
+// its table or section
 typedef struct
 {
     unsigned int key_at;
@@ -92,9 +93,9 @@ typedef struct
     unsigned int message_size;
 } CliVersionsError;
 
-// A catalog as read, each part a cell of the cellblock and how many it contains and has capacity for, with 1 in `full`
-// where a part of it did not fit; and the cell a key or a string is read into and a message is made in, `longest` bytes
-// the longest line of the text
+// A catalog as read: each part a cell of the cellblock, and how many it contains and has capacity for. The field `full`
+// is 1 where a part of it did not fit. Also the cell that the code reads a key or a string into and makes a message in,
+// `longest` bytes, the longest line of the text
 typedef struct
 {
     CliVersionsSection *section;
@@ -117,25 +118,28 @@ typedef struct
     unsigned long long longest;
 } CliVersionsParsed;
 
-// the catalog read, under the catalog reader's lock (version_catalog_read.c); and the cells the catalogs' reader,
-// check and aliases occupy (version_catalog_cells.c)
+// the catalog read (version_catalog_read.c), and the cells that the catalogs' reader, check and aliases occupy
+// (version_catalog_cells.c)
 extern CliVersionsParsed g_cli_versions;
 
-// `size` bytes of a catalog's text counted, each part of the catalog read taken as a cell of as many as the text can
-// make, up to its max: 1, or 0 where the cellblock could not meet one and none is allocated; the catalog read's cells
-// and the accessors' given back, called under the catalog reader's lock before it is given (version_catalog_cells.c)
+// the `size` bytes of a catalog's text counted. The code takes each part of the catalog read as a cell of as many as
+// the text can make, up to its max. The call gives 1, or 0 where the cellblock could not meet one and the code took
+// none (version_catalog_cells.c)
 int cli_versions_alloc(const CliVersionCatalogTextCtx *args);
+// the catalog read's cells and the accessors' given back
 void cli_versions_release(void);
 
-// `size` bytes of a catalog's text read into the catalog read: 1, or 0 where the cellblock could not meet it and
-// nothing is read; a text of its pool; the field among the fields from `first`, linked by their next, keyed `key`:
-// its place, CLI_VERSIONS_NONE where none is; and what a value describes, in a few words, for a completion's detail,
-// into `out` (version_catalog_aliases.c)
+// the `size` bytes of a catalog's text read into the catalog read: 1, or 0 where the cellblock could not meet it and
+// the code read nothing (version_catalog_read.c)
 int cli_versions_parse(const CliVersionCatalogTextCtx *args);
 // the parse's cells, the known names and the libraries' names given back, each table left empty
 void cli_versions_free(void);
+// a text of the catalog's pool (version_catalog_aliases.c)
 const char *cli_versions_text(const CliVersionCatalogCtx *args);
+// the field keyed `key` among the fields from `first`, linked by their next: its place, CLI_VERSIONS_NONE where none is
+// (version_catalog_aliases.c)
 unsigned int cli_versions_get(const CliVersionCatalogFirstCtx *args);
+// what a value describes, in a few words, for a completion's detail, into `out` (version_catalog_aliases.c)
 void cli_versions_describe(const CliVersionCatalogFieldOutCtx *args);
 
 // the accessor a script names an alias by, `-` and `_` a `.`, into `out`
@@ -171,20 +175,20 @@ typedef struct
     unsigned int capacity;
 } CliVersionsAliases;
 
-// the aliases of `size` bytes of a catalog's text into `aliases`, by section: 1, or 0 where the cellblock could not
-// meet the catalog or its aliases and none is allocated; and their cells given back (version_catalog_aliases.c)
+// the aliases of `size` bytes of a catalog's text into `aliases`, by section. The call gives 1, or 0 where the
+// cellblock could not meet the catalog or its aliases and the code took none (version_catalog_aliases.c)
 int cli_versions_aliases(const CliVersionCatalogTextSizeAliasesCtx *args);
 
-// each name the catalog `name`, at `displayed` in the tree, leads in the Gradle script read checked against its
-// aliases, each it does not name a finding into `found` over `lines` (gradle_references.c)
+// each name of the catalog `name`, at `displayed` in the tree, that leads in the Gradle script read. The code checks
+// each against its aliases, and each that it does not name is a finding into `found` over `lines` (gradle_references.c)
 void cli_gradle_references(const CliVersionCatalogLinesCtx *args);
 
 // the max accessors of one section stored, and the bytes they take
 #define CLI_VERSIONS_NAMES 16384u
 #define CLI_VERSIONS_NAMES_TEXT (1u << 20u)
 
-// The accessors of a section: each where it starts in the text and its size, one cell of the cellblock with capacity
-// for `max` of each, the sizes after the starts; and the text, a cell with capacity for `capacity` bytes
+// The accessors of a section: each where it starts in the text, and its size. That is one cell of the cellblock with
+// capacity for `max` of each, with the sizes after the starts. Also the text, a cell with capacity for `capacity` bytes
 typedef struct
 {
     unsigned int *at;
@@ -196,8 +200,9 @@ typedef struct
     unsigned int capacity;
 } CliVersionsNames;
 
-// What a check works with: the text's lines, the findings, the build's folder in the tree and the program that runs
-// it; and a cell a dependency's coordinates are written into, `capacity` bytes, and with them its version, twice that
+// What a check works with: the text's lines, the findings, the build's folder in the tree, and the program that runs
+// it. Also a cell that the code writes a dependency's coordinates into, `capacity` bytes, and with them its version,
+// twice that
 typedef struct
 {
     const CliBuildLines *lines;
@@ -209,31 +214,35 @@ typedef struct
     unsigned long long capacity;
 } CliVersionsCheck;
 
-// the accessors of the catalog's versions and libraries, under the catalog reader's lock (version_catalog_check.c)
+// the accessors of the catalog's versions and libraries (version_catalog_check.c)
 extern CliVersionsNames g_cli_versions_known;
 extern CliVersionsNames g_cli_versions_libraries;
 
-// the accessors of the section `name`'s entries into `names`: 1, or 0 where the cellblock could not meet them; the
-// accessor of `size` bytes of `name` into `out`, and
-// whether `names` contains it; a finding that `size` bytes of `text` over `from` to `to` is a snapshot, with the fix
-// that refreshes the build's dependencies; an error over an entry: its key between backticks, then `rest`; the fixes
-// that change the span `from` to `to` to each name of `known`, `count` of them, or of `names`, near `name`, between
-// `open` and `close` in their titles; the keys of a table no table of its type knows, its keys `known`, each a finding;
-// a version checked; and the version a library's or a plugin's table names, by `version` or `version.ref`, of the thing
-// at `coordinates` (version_catalog_check.c)
+// the accessors of the entries of the section `name` into `names`: 1, or 0 where the cellblock could not meet them
+// (version_catalog_check.c)
 int cli_versions_names_get(const CliVersionCatalogNameCtx *args);
+// the accessor of `size` bytes of `name` into `out`, and whether `names` contains it (version_catalog_check.c)
 int cli_versions_contains(const CliVersionCatalogSizeOutCtx *args);
+// a finding that `size` bytes of `text` over `from` to `to` are a snapshot, with the fix that refreshes the build's
+// dependencies (version_catalog_check.c)
 void cli_versions_snapshot(const CliVersionCatalogTextSizeCtx *args);
+// an error over an entry: its key between backticks, then `rest` (version_catalog_check.c)
 void cli_versions_entry_error(const CliVersionCatalogFieldCtx *args);
+// the fixes that change the span `from` to `to` to each name of `known`, `count` of them, or of `names`, near `name`.
+// Each is between `open` and `close` in their titles (version_catalog_check.c)
 void cli_versions_adjacent(const CliVersionCatalogSizeCtx *args);
+// the keys of a table that no table of its type knows, its keys `known`, each a finding (version_catalog_check.c)
 void cli_versions_keys(const CliVersionCatalogCheckCtx *args);
+// a version checked (version_catalog_check.c)
 void cli_versions_check_version(const CliVersionCatalogCheckEntryCtx *args);
+// the version that a library's or a plugin's table names, by `version` or `version.ref`, of the thing at `coordinates`
+// (version_catalog_check.c)
 void cli_versions_version(const CliVersionCatalogCheckTableCtx *args);
 
 // the findings of the catalog at `path` of the tree at `root`, `size` bytes of its text (version_catalog_entries.c)
 void cli_versions_check(const CliVersionCatalogTextCtx *args);
-// what completes the word before byte `at` of a catalog: a section's name after `[`, a table's keys, the versions'
-// aliases in a `version.ref`, and the libraries' in a bundle (version_catalog_complete.c)
+// what completes the word before byte `at` of a catalog. That is a section's name after `[`, a table's keys, the
+// versions' aliases in a `version.ref`, and the libraries' in a bundle (version_catalog_complete.c)
 void cli_versions_complete(const CliVersionCatalogTextSizeAtCtx *args);
 
 struct CliVersionCatalogSizeCtx
