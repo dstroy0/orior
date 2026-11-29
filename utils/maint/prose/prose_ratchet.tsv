@@ -7,7 +7,7 @@
 .github/codeql/ui.yml	1
 .github/workflows/codeql.yml	2
 .github/workflows/docs.yml	4
-.github/workflows/sonarcloud.yml	6
+.github/workflows/sonarcloud.yml	5
 .github/workflows/ui.yml	3
 .gitignore	13
 README.md	4
