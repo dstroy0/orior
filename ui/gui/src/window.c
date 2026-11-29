@@ -341,6 +341,7 @@ typedef struct
     unsigned int hand;
     int make;
     GuiRect *rect_out;
+    const unsigned long long *stamps;
 } GuiWindowCtx;
 
 EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args);
@@ -4300,7 +4301,8 @@ EMBED_INLINE int window_edit_is(const GuiWindowCtx *args)
 {
     static const char *const s_edit_commands[] = {"undo-history",       "compare-clipboard", "macro-record",
                                                   "macro-play",         "macro-retain",      "continuation",
-                                                  "operator-next-line", "doc-margin"};
+                                                  "operator-next-line", "doc-margin",        "commit-compare",
+                                                  "commit-file-changes", "history-difference", "history-revert"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_edit_commands,
                       .count = sizeof(s_edit_commands) / sizeof(s_edit_commands[0]));
 }
@@ -4419,6 +4421,110 @@ EMBED_INLINE int window_diff_opened(const GuiWindowCtx *args)
     return 0;
 }
 
+// The call writes the save of Local History stamped `row` over the view of the file `name`. The write runs from the
+// first line to the end of the last, as one step. One undo takes it back. The file opens where no view holds it. The save's text is in a cell
+// of the temporary tier for this call alone. 1, or 0 with the reason posted
+EMBED_INLINE int window_history_reverted(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = args->name, .place = NULL);
+    EMBED_CALL(window_editor_frame_read, GuiWindowCtx, .window = window);
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    const CliViewFrame *const frame = window->editor.frame;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    PlatformText text;
+    platform_text_begun(&text, GUI_WINDOW_CLIPBOARD_BYTES, platform_place_g_cli_view_owner, PLATFORM_TIER_TEMPORARY);
+    const int read = (key != NULL) && (frame != NULL) && (text.cell != NULL) &&
+                     EMBED_CALL(cli_history.read, CliHistoryCfg, .root = cli_command_line_root(),
+                                .path = args->name, .at = args->row, .out = &text.line, .err_msg = &err_msg);
+    const unsigned long long length = read ? mmgr_line_finish(&text.line) : 0ULL;
+    if (read)
+    {
+        // the last line of the view and its units, which the replacement runs to
+        const unsigned long long last = (frame->lines > 0ULL) ? frame->lines - 1ULL : 0ULL;
+        unsigned long long units = 0ULL;
+        (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = key, .line = last,
+                         .count = &units, .dst = NULL, .capacity = 0ULL, .from = 0ULL);
+        EMBED_CALL(window_view_input, GuiWindowCtx, .window = window,
+                   .view_input = &(CliViewInput){.type = CLI_VIEW_REPLACE,
+                                                 .text = (length != 0ULL) ? platform_text_bytes(&text) : "",
+                                                 .length = length,
+                                                 .from = (CliPosition){0ULL, 0ULL},
+                                                 .to = (CliPosition){last, units}},
+                   .edited = 1);
+    }
+    platform_text_ended(&text);
+    if (!read)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The save was not read.",
+                                         .failed = 1});
+    }
+    return read;
+}
+
+// The saves of Local History of the file `name` in a menu at the editor's corner, the newest first. The stamps are
+// `stamps`, `count` of them, the oldest first. A row shows the catalog's label of its command, then the save's day and
+// second. The rows of Show Difference come first, then a line, then the rows of Revert to This. Each group holds
+// GUI_WINDOW_HISTORY_ROWS rows at most
+#define GUI_WINDOW_HISTORY_ROWS 10u
+EMBED_INLINE void window_history_menu(const GuiWindowCtx *args)
+{
+    const char *const commands[2] = {"history-difference", "history-revert"};
+    const unsigned int shown = (args->count < GUI_WINDOW_HISTORY_ROWS) ? args->count : GUI_WINDOW_HISTORY_ROWS;
+    cli_menus_own_begin();
+    for (unsigned int group = 0u; group < 2u; group += 1u)
+    {
+        CliItem item;
+        if (!cli_menus_named(&(CliMenusCfg){.name = commands[group], .item = &item}))
+        {
+            continue;
+        }
+        if (group != 0u)
+        {
+            cli_menus_own_line();
+        }
+        for (unsigned int at = 0u; at < shown; at += 1u)
+        {
+            const unsigned long long stamp = args->stamps[args->count - 1u - at];
+            CliCivil civil = {1970u, 1u, 1u, 0u, 0u};
+            EMBED_CALL(cli_clock_civil, CliClockCivilCtx, .seconds = stamp / 1000ULL, .civil_out = &civil);
+            char label[CLI_LABEL_MAX_LEN];
+            VerbaLinea line = {label, sizeof(label), 0ULL};
+            mmgr_line_put(&line, item.label);
+            mmgr_line_put(&line, "  ");
+            mmgr_line_decimal(&line, civil.year, 4u);
+            mmgr_line_ch(&line, '-');
+            mmgr_line_decimal(&line, civil.month, 2u);
+            mmgr_line_ch(&line, '-');
+            mmgr_line_decimal(&line, civil.day, 2u);
+            mmgr_line_ch(&line, ' ');
+            mmgr_line_decimal(&line, civil.hour, 2u);
+            mmgr_line_ch(&line, ':');
+            mmgr_line_decimal(&line, civil.minute, 2u);
+            mmgr_line_ch(&line, ':');
+            mmgr_line_decimal(&line, (stamp / 1000ULL) % 60ULL, 2u);
+            // the row's words: the file's path, a tab, then the save's stamp
+            char words[CLI_PATH_MAX_LEN];
+            VerbaLinea words_line = {words, sizeof(words), 0ULL};
+            mmgr_line_put(&words_line, args->name);
+            mmgr_line_ch(&words_line, '\t');
+            mmgr_line_decimal(&words_line, stamp, 1u);
+            if ((mmgr_line_finish(&line) != 0ULL) && (mmgr_line_finish(&words_line) != 0ULL))
+            {
+                cli_menus_own_row(
+                    &(CliMenusCfg){.item = &(CliItem){label, commands[group], "", words, "", "", 0, 0, 0, 0, 0u}});
+            }
+        }
+    }
+    cli_menus_own_open(&(CliMenusCfg){.rows = NULL,
+                                      .count = cli_menus_own_count(),
+                                      .place = CLI_MENU_PLACE_POINT,
+                                      .x = args->window->frame.editor.x,
+                                      .y = args->window->frame.editor.y});
+    EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = args->window);
+}
+
 // the Edit menu's commands with their `words`, `count` of them: 1 where one ran, 0 where the window refused it with a
 // notice
 EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
@@ -4426,6 +4532,54 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
     GuiWindow *const window = args->window;
     const char *const name = args->name;
     const char *const first = (args->count != 0u) ? args->words[0] : NULL;
+    // A commit's file against the file as it is or against another commit, and a commit's changes to a file, each in
+    // the diff view
+    const int compare = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-compare");
+    const int changes = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-file-changes");
+    if ((compare || changes) && (args->count < 2u))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Name the file and the commit.", .failed = 1});
+        return 0;
+    }
+    if (compare || changes)
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const unsigned int source = changes ? CLI_DIFF_VIEW_PARENT
+                                            : ((args->count > 2u) ? CLI_DIFF_VIEW_COMMITS : CLI_DIFF_VIEW_COMMIT);
+        if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = cli_command_line_root(),
+                       .source = source, .path = changes ? args->words[1] : args->words[0],
+                       .id = changes ? args->words[0] : args->words[1],
+                       .other_id = (args->count > 2u) ? args->words[2] : NULL, .err_msg = &err_msg))
+        {
+            EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &s_work, .table = &gui_diffview_table, .frame = &window->frame);
+            return 1;
+        }
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The compare failed.",
+                                         .failed = 1});
+        return 0;
+    }
+    // A file's save in Local History against the file, or written over the file's view as one step
+    const int difference = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "history-difference");
+    const int revert = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "history-revert");
+    if (difference || revert)
+    {
+        const char *stop = NULL;
+        const unsigned long long stamp =
+            (args->count >= 2u) ? cellul.to_ulong(&(TransfiguroCfg){.src = args->words[1], .end = &stop}) : 0ULL;
+        if ((stop == NULL) || (stop == args->words[1]))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "Name the file and its save.", .failed = 1});
+            return 0;
+        }
+        if (difference)
+        {
+            return EMBED_CALL(window_diff_opened, GuiWindowCtx, .window = window, .event = CLI_DIFF_VIEW_SNAPSHOT,
+                              .name = args->words[0], .row = stamp);
+        }
+        return EMBED_CALL(window_history_reverted, GuiWindowCtx, .window = window, .name = args->words[0],
+                          .row = stamp);
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "undo-history"))
     {
         // Local History: the displayed file against its snapshot, the newest, or the one whose stamp is the word
@@ -4445,6 +4599,13 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         {
             cli_notice_post(&(CliNoticesCfg){.text = "Local History holds no snapshot of the file.", .failed = 1});
             return 0;
+        }
+        // with no word and more than one save, the saves open in a menu to choose from
+        if ((first == NULL) && (count > 1u))
+        {
+            EMBED_CALL(window_history_menu, GuiWindowCtx, .window = window, .name = path, .stamps = stamps,
+                       .count = count);
+            return 1;
         }
         unsigned long long at_ms = stamps[count - 1u];
         if (first != NULL)
@@ -7396,11 +7557,33 @@ EMBED_INLINE void window_menu_chosen(const GuiWindowCtx *args)
     EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = args->window);
     if (args->on)
     {
-        // a part's own row runs with the word its args carry
+        // A part's own row runs with the words its args carry, a tab between two of them. A path or an id holds no
+        // tab. The words go in a copy of the args, each ended where its tab was
         const char *const own_word = cli_menus_own_word(&(CliMenusCfg){.item_args = args->item->args});
-        const char *const words[1] = {own_word};
+        char copied[CLI_PATH_MAX_LEN * 2u];
+        VerbaLinea line = {copied, sizeof(copied), 0ULL};
+        mmgr_line_put(&line, (own_word != NULL) ? own_word : "");
+        const char *words[4] = {NULL, NULL, NULL, NULL};
+        unsigned int count = 0u;
+        if ((own_word != NULL) && (mmgr_line_finish(&line) != 0ULL))
+        {
+            char *word = copied;
+            while ((word != NULL) && (count < 4u))
+            {
+                words[count] = word;
+                count += 1u;
+                // the word lies inside the copy, and the search stops at the copy's end
+                char *const tab = (char *)cellul.chr(&(CatenaFinitaCfg){
+                    .src = word, .cap = sizeof(copied) - (unsigned long long)(word - copied), .byte = '\t'});
+                if (tab != NULL)
+                {
+                    *tab = '\0';
+                }
+                word = (tab != NULL) ? tab + 1 : NULL;
+            }
+        }
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = args->item->command,
-                         .value = args->item->keys, .words = words, .count = (own_word != NULL) ? 1u : 0u);
+                         .value = args->item->keys, .words = words, .count = count);
     }
 }
 
