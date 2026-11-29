@@ -59,6 +59,7 @@
 #include "git.h"
 #include "gutter.h"
 #include "preview.h"
+#include "quick.h"
 #include "run.h"
 #include "runs.h"
 
@@ -76,8 +77,10 @@
 #define GUI_WINDOW_KEYS_KEY "keys."
 #define GUI_WINDOW_WORDMARK_KEY "wordmark.session"
 #define GUI_WINDOW_GROUP_KEY "panes.group"
-// the View menu's switches as settings: the sticky rows, the eased scroll, the whitespace marks and the claim
+// the View menu's switches as settings: the sticky rows, the eased scroll, the whitespace marks and the claim. Then the
+// Go menu's switch of Go to File's match
 #define GUI_WINDOW_STICKY_KEY "sticky"
+#define GUI_WINDOW_FUZZY_KEY "fuzzy-files"
 #define GUI_WINDOW_SMOOTH_KEY "smooth-scroll"
 #define GUI_WINDOW_WHITESPACE_KEY "whitespace"
 #define GUI_WINDOW_PANES_AUTO_KEY "panes.auto"
@@ -287,6 +290,7 @@ typedef struct
     unsigned int count;
     unsigned int at;
     const CliPosition *place;
+    const CliQuickChoice *choice;
     const CliStateEntries *entries;
     unsigned int *percent_out;
     int edited;
@@ -1770,6 +1774,7 @@ const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES] = {
     "autohide", "scroll",  "slide",  "ground",   "preferences", "dialog", "wordmark", "caret",
     "sides",    "busy",    "panels", "terminal", "notices",     "menus",  "runs",     "search",
     "git",      "preview", "comms",  "debug",    "tip",         "bead",   "overseer", "glide",
+    "quick",
 };
 
 unsigned int gui_window_timeout_source(void)
@@ -1852,6 +1857,8 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         // the overseer's next tick while it has a record, or the next half blink while a dot blinks
         EMBED_CALL(cli_overseer.due_ms, CliOverseerCfg, .now_ms = now_ms),
         EMBED_CALL(window_glide_due_ms, GuiWindowCtx, .window_read = window),
+        // the quick open asks for its rows again while the read of the tree runs
+        EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),
     };
     _Static_assert((sizeof(deadlines) / sizeof(deadlines[0])) == GUI_WINDOW_WAKES,
                    "each deadline of the window needs its name in g_gui_window_wake_names");
@@ -2886,6 +2893,10 @@ EMBED_INLINE void window_setting_apply(const GuiWindowCtx *args)
     {
         cli_view_sticky_set(&(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FUZZY_KEY))
+    {
+        cli_quick_fuzzy_set(&(CliQuickCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SMOOTH_KEY))
     {
         window->scroll_smooth = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
@@ -3573,6 +3584,15 @@ EMBED_INLINE int window_view_run(const GuiWindowCtx *args)
     }
     EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
     return 1;
+}
+
+// whether `name` is a command that the quick open reads, each with the box it opens
+EMBED_INLINE int window_quick_is(const GuiWindowCtx *args)
+{
+    static const char *const s_quick_commands[] = {"palette", "file",          "symbol",
+                                                   "line",    "symbol-tree",   "search-everywhere"};
+    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_quick_commands,
+                      .count = sizeof(s_quick_commands) / sizeof(s_quick_commands[0]));
 }
 
 // The File menu's commands: a folder or a repository made in the tree, and a folder opened in a window of its own.
@@ -5141,6 +5161,10 @@ static int window_item_checked(const CliItem *item)
     {
         return cli_view_sticky();
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FUZZY_KEY))
+    {
+        return cli_quick_fuzzy();
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "smooth-scroll"))
     {
         return (s_window != NULL) && s_window->scroll_smooth;
@@ -5632,6 +5656,24 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
                    .on = on || (!off && !EMBED_CALL(cli_git_log.authors, CliGitLogCfg, .at = 0u)),
                    .now_ms = cli_clock_milliseconds());
         window->pending = 1;
+    }
+    else if (EMBED_CALL(window_quick_is, GuiWindowCtx, .name = name))
+    {
+        // the quick open for the command, with the command's word typed after what it reads
+        const char *const typed = (args->count != 0u) ? args->words[0] : "";
+        (void)EMBED_CALL(cli_quick.open, CliQuickCfg, .command = name, .root = cli_command_line_root(),
+                         .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u), .text = typed,
+                         .length = cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = CLI_QUICK_TEXT_MAX}),
+                         .displayed = EMBED_CALL(gui_quick.displayed, GuiQuickCfg, .frame = &window->frame),
+                         .now_ms = cli_clock_milliseconds());
+        window->pending = 1;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "fuzzy-files"))
+    {
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = cli_quick_fuzzy());
+        cli_quick_fuzzy_set(&(CliQuickCfg){.on = on});
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_FUZZY_KEY, .value = on ? "true" : "false");
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "shape-search"))
     {
@@ -6527,6 +6569,22 @@ EMBED_INLINE void window_menu_chosen(const GuiWindowCtx *args)
     }
 }
 
+// What a choice of the quick open opens: a file at its place where it has one, or a command run with its keys
+EMBED_INLINE void window_quick_chosen(const GuiWindowCtx *args)
+{
+    const CliQuickChoice *const choice = args->choice;
+    if (choice->type == CLI_QUICK_CHOSE_PATH)
+    {
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = choice->path,
+                   .place = choice->placed ? &choice->place : NULL);
+    }
+    else if (choice->type == CLI_QUICK_CHOSE_COMMAND)
+    {
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = choice->command,
+                         .value = choice->keys);
+    }
+}
+
 // The key `name` taken, `on` where the name's pane is and no view takes it. The menu key and Shift+F10 open the
 // terminal's menu at its key field while the panel takes the keys. They open the view's menu under the caret while the
 // editor has them. The panel takes the keys ahead of the window while no menu is open. Then the menus' keys, a
@@ -6535,6 +6593,18 @@ static void window_key_take(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     const char *const name = args->name;
+    // The quick open takes every key while it is open, and the keys of its commands open it. A choice opens its file
+    // or runs its command
+    CliQuickChoice choice = {CLI_QUICK_CHOSE_NONE, "", {0ULL, 0ULL}, 0, "", ""};
+    if (!window->rename.open && !window->remote.open &&
+        EMBED_CALL(gui_quick.key, GuiQuickCfg, .frame = &window->frame, .name = name, .root = cli_command_line_root(),
+                   .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
+                   .now_ms = cli_clock_milliseconds(), .choice_out = &choice))
+    {
+        EMBED_CALL(window_quick_chosen, GuiWindowCtx, .window = window, .choice = &choice);
+        window->pending = 1;
+        return;
+    }
     // the rename box takes every key while it is open
     if (window->rename.open)
     {
@@ -6934,6 +7004,8 @@ static void window_step_called(const GuiWindowCfg *args)
     window->pending =
         EMBED_CALL(cli_search_pane.step, CliSearchPaneCfg, .root = cli_command_line_root(), .now_ms = now_ms) ||
         window->pending;
+    // the quick open's rows asked for again while the read of the tree runs
+    window->pending = EMBED_CALL(cli_quick.again, CliQuickCfg, .now_ms = now_ms) || window->pending;
     window->pending = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = cli_command_line_root(), .now_ms = now_ms,
                                  .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                   .table_read = &gui_git_table)) ||
@@ -7101,6 +7173,9 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
                    .glyphs = &args->window->glyphs, .palette = args->window->palette, .anchor = top,
                    .bounds = frame->inside, .scale = frame->scale);
     }
+    // the quick open over every part, near the top of the work
+    EMBED_CALL(gui_quick.draw, GuiQuickCfg, .raster = args->window->raster, .glyphs = &args->window->glyphs,
+               .palette = args->window->palette, .frame = frame, .pointed = -1);
 }
 
 // what the status bar shows, from the view displayed, the editor's frame as last taken, the notices and the window's
@@ -8292,6 +8367,12 @@ static void window_wheel(const GuiInputHandlerCfg *args)
     {
         return;
     }
+    // the wheel scrolls the quick open's rows and nothing under it while the box is open
+    if (EMBED_CALL(gui_quick.wheel, GuiQuickCfg, .frame = &window->frame, .rows = args->input->rows))
+    {
+        window->pending = 1;
+        return;
+    }
     EMBED_CALL(window_menus_away, GuiWindowCtx, .window = window, .x = args->input->x, .y = args->input->y);
     // over an open menu the wheel scrolls its rows and nothing under it
     if (EMBED_CALL(gui_menubar_glyphs_frame_x.wheel, GuiMenubarGlyphsFrameXCfg, .menubar = &window->menubar,
@@ -8776,6 +8857,30 @@ static void window_press(const GuiInputHandlerCfg *args)
     {
         window->autoscroll = 0;
         return;
+    }
+    // A press on a row of the quick open chooses it, and the box takes a press on the rest of it. A press off the box
+    // closes it, and the press goes on to what is under it
+    unsigned int quick_row = 0u;
+    const unsigned int quick_hit = EMBED_CALL(gui_quick.hit, GuiQuickCfg, .frame = &window->frame, .x = input->x,
+                                              .y = input->y, .index_out = &quick_row);
+    if (quick_hit == CLI_HIT_QUICK_ROW)
+    {
+        CliQuickChoice choice = {CLI_QUICK_CHOSE_NONE, "", {0ULL, 0ULL}, 0, "", ""};
+        if (EMBED_CALL(gui_quick.press, GuiQuickCfg, .at = quick_row, .choice_out = &choice))
+        {
+            EMBED_CALL(window_quick_chosen, GuiWindowCtx, .window = window, .choice = &choice);
+        }
+        window->pending = 1;
+        return;
+    }
+    if (quick_hit == CLI_HIT_QUICK_BOX)
+    {
+        return;
+    }
+    if (quick_hit == CLI_HIT_QUICK_OUTSIDE)
+    {
+        EMBED_CALL(cli_quick.close, CliQuickCfg, .at = 0u);
+        window->pending = 1;
     }
     // a press off the rename box closes it; the press goes on to what is under it
     if (window->rename.open &&
@@ -9403,8 +9508,10 @@ static void window_text(const GuiInputHandlerCfg *args)
     {
         return;
     }
-    // the rename box and the box of the far tree take all text while one is open
-    if (EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->rename, .text = args->input->text,
+    // the quick open, the rename box and the box of the far tree take all text while one is open
+    if (EMBED_CALL(gui_quick.text, GuiQuickCfg, .text = args->input->text, .length = args->input->size,
+                   .now_ms = cli_clock_milliseconds()) ||
+        EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->rename, .text = args->input->text,
                    .length = args->input->size) ||
         EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->remote, .text = args->input->text,
                    .length = args->input->size))

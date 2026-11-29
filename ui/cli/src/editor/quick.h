@@ -135,8 +135,13 @@ unsigned long long cli_quick_deadline_ms(const CliQuickCfg *args);
 int cli_quick_shift(const CliQuickCfg *args);
 // the box closed, with its cells released
 void cli_quick_close(const CliQuickCfg *args);
+// Whether Go to File matches the query's characters in order anywhere in a path, as it does at the start. Then that
+// match turned `on`, or off, where a file answers only where its path holds the characters in a row
+int cli_quick_fuzzy(void);
+void cli_quick_fuzzy_set(const CliQuickCfg *args);
 struct CliQuickCfg
 {
+    int on;
     const char *command;
     const char *root;
     const char *key;

@@ -113,8 +113,9 @@ typedef struct
 // shows.
 //
 // Then whether an ask for rows came while the read of the tree ran, and its millisecond. Then the first Shift's
-// millisecond, 0 for none. Last, the menus' commands in a movable cell sized to them, how many, whether their read
-// ran, and the last choice's texts
+// millisecond, 0 for none. Then the menus' commands in a movable cell sized to them, how many, whether their read ran,
+// and the last choice's texts. Last, whether a file answers only where its path holds the query's characters in a row.
+// It is 0 at the start, and the query's characters then match in order anywhere in the path
 typedef struct
 {
     int open;
@@ -141,6 +142,7 @@ typedef struct
     char chosen_path[CLI_PATH_MAX_LEN];
     char chosen_command[CLI_LABEL_MAX_LEN];
     char chosen_keys[CLI_LABEL_MAX_LEN];
+    int in_a_row;
 } Quick;
 
 static Quick s_quick;
@@ -414,7 +416,8 @@ static void quick_files_ranked(const CliEachRowsCountCfg *each)
     mmgr_line_put_n(&typed, args->text, *args->path_length);
     (void)mmgr_line_finish(&typed);
     (void)EMBED_CALL(cli_files_root_rows.ranked_find, CliFilesRootRowsCfg, .root = s_quick.root, .query = query,
-                     .recent = recent, .recents = recents, .max = args->max, .fuzzy = 1, .each = quick_ranked_rows,
+                     .recent = recent, .recents = recents, .max = args->max, .fuzzy = !s_quick.in_a_row,
+                     .each = quick_ranked_rows,
                      .context = each->context);
 }
 
@@ -1491,4 +1494,14 @@ void cli_quick_close(const CliQuickCfg *args)
     s_quick.reading = 0;
     s_quick.open = 0;
     s_quick.everywhere = 0;
+}
+
+int cli_quick_fuzzy(void)
+{
+    return !s_quick.in_a_row;
+}
+
+void cli_quick_fuzzy_set(const CliQuickCfg *args)
+{
+    s_quick.in_a_row = !args->on;
 }
