@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_edit.h: an open notebook's cells edited: one cell at a time has an editor's view on its document, opened
-// as it takes the keys and closed as it lets them go, every input passed to that view and the cell's rows following
-// its lines; the notebook's own keys taken before the view sees them; cells added, changed in type, moved, cleared and
-// deleted; and the menu of a cell built as the menus' own rows, with the commands its rows run (notebook_edit.c)
+// notebook_edit.h: the edits to the cells of an open notebook (notebook_edit.c). One cell at a time has an editor's
+// view on its document. The view opens as the cell takes the keys and closes as the cell lets them go, and every input
+// goes to the view. The cell's rows follow its lines, and the notebook takes its own keys before the view sees them.
+// Also the calls that add, retype, move, clear and delete cells. Also the menu of a cell, made of the menus' own rows,
+// with the commands that its rows run
 #ifndef NOTEBOOK_EDIT_H
 #define NOTEBOOK_EDIT_H
 #include "../command_line/cli_internal.h"
@@ -15,36 +16,45 @@ typedef struct CliNotebookEditKeyCfg CliNotebookEditKeyCfg;
 typedef struct CliNotebookEditCellCfg CliNotebookEditCellCfg;
 typedef struct CliNotebookEditMenuCfg CliNotebookEditMenuCfg;
 
-// the columns the view of the cell being edited positions its rows out to
+// the columns that the view of the cell under edit lays its rows out to
 #define CLI_NOTEBOOK_EDIT_COLUMNS 1024u
 
-// the keys passed to the cell `cell` of the notebook under `key`, the cell that had them let go first: a view opened on
-// its document, sized to its lines and one more, its cursor at `line` and `column`: 1, or 0 with why written; the
-// cell that has the keys let go, its view closed and its rows following its lines; and `input` passed to that cell's
-// view, the cell's rows and the rows after it following a change in its lines, the cell marked edited and the
-// notebook changed where its text changed: 1, or 0 where no cell has the keys
+// the keys passed to the cell `cell` of the notebook under `key`. The cell that had them lets them go first. A view
+// opens on the cell's document, sized to its lines and one more, with its cursor at `line` and `column`: 1, or 0 with
+// why written
 int cli_notebook_cell_focus(const CliNotebookEditFocusCfg *args);
+// the keys let go by the cell that has them. Its view closes, and its rows follow its lines
 void cli_notebook_cell_blur(const CliNotebookEditFocusCfg *args);
+// the input `input` passed to the view of the cell that has the keys. The rows of the cell and the rows after it follow
+// a change in its lines. The call marks the cell edited, and marks the notebook changed where its text changed: 1, or 0
+// where no cell has the keys
 int cli_notebook_cell_input(const CliNotebookEditFocusCfg *args);
-// the key `word` pressed while a cell of the notebook under `key` has the keys: Shift+Enter runs the cell and gives
-// the keys to the next, letting them go at the last; Ctrl+Enter and Meta+Enter run it, the keys staying on it; Escape
-// lets them go: 1 where the key was the notebook's, before the view sees it
+// the key `word` pressed while a cell of the notebook under `key` has the keys. Shift+Enter runs the cell and gives the
+// keys to the next cell, and at the last cell it lets them go. Ctrl+Enter and Meta+Enter run the cell, and the keys
+// stay on it. Escape lets them go: 1 where the key was the notebook's, before the view sees it
 int cli_notebook_cell_key(const CliNotebookEditKeyCfg *args);
-// a cell of `type` added after the cell `cell`, at the end where `cell` is CLI_NOTEBOOK_NONE, the keys passed to it;
-// the cell `cell` changed from code to markdown or back, its outputs cleared; moved by `by`, one up or one down; its
-// outputs cleared; and deleted, a cell that ran located among the cells gone for the cells that are on it. Each 1,
-// or 0 where no such cell is or the cells cannot meet it, the notebook marked changed where it changed
+// a cell of `type` added after the cell `cell`, or at the end where `cell` is CLI_NOTEBOOK_NONE, and the keys passed to
+// it. The call gives 1, or 0 where no such cell is or the cells cannot meet it. It marks the notebook changed where it
+// changed
 int cli_notebook_cell_add(const CliNotebookEditCellCfg *args);
+// the cell `cell` changed from code to markdown or back, with its outputs cleared: 1, or 0 where no such cell is or the
+// cells cannot meet it. The call marks the notebook changed where it changed
 int cli_notebook_cell_retype(const CliNotebookEditCellCfg *args);
+// the cell `cell` moved by `by`, one up or one down: 1, or 0 where no such cell is or the cells cannot meet it. The
+// call marks the notebook changed where it changed
 int cli_notebook_cell_move(const CliNotebookEditCellCfg *args);
+// the outputs of the cell `cell` cleared: 1, or 0 where no such cell is or the cells cannot meet it. The call marks the
+// notebook changed where it changed
 int cli_notebook_cell_outputs_clear(const CliNotebookEditCellCfg *args);
+// the cell `cell` deleted. The code keeps a cell that ran among the cells gone, for the cells that are on it. The call
+// gives 1, or 0 where no such cell is or the cells cannot meet it. It marks the notebook changed where it changed
 int cli_notebook_cell_remove(const CliNotebookEditCellCfg *args);
-// the menu of the cell `cell` built as the menus' own rows: Run, Debug, which waits on the debugger, Change to
-// Markdown or Change to Code, Move Up and Move Down, each refused at its end, Clear Outputs and Delete: 1, or 0 where
-// no such cell is; and the command `word` of a row run on the cell `cell`, the cell the menu was built for where
-// `cell` is CLI_NOTEBOOK_NONE, notebook-show-all showing the output `output` whole: 1 where the word was the
-// notebook's
+// the menu of the cell `cell`, made of the menus' own rows: 1, or 0 where no such cell is. Its rows hold Run and Debug,
+// which waits on the debugger. Then Change to Markdown or Change to Code, Move Up, Move Down, Clear Outputs and Delete.
+// The menu refuses Move Up and Move Down each at its own end
 int cli_notebook_cell_menu(const CliNotebookEditMenuCfg *args);
+// the command `word` of a row run on the cell `cell`, or on the cell that the menu was for where `cell` is
+// CLI_NOTEBOOK_NONE. The command notebook-show-all shows the output `output` whole: 1 where the word was the notebook's
 int cli_notebook_cell_command(const CliNotebookEditMenuCfg *args);
 
 struct CliNotebookEditFocusCfg

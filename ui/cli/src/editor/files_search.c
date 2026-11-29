@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_search.c: every line in the tree's files that contains a query. The files are what git tracks or would track,
-// or the whole tree where git cannot read it. Text is found by the sift: a worker on each core orior's work may take
-// reads the next file into a cell of its size and searches it there; a regular expression is git's to search
+// or the whole tree where git cannot read it. The sift finds text. A worker on each core that orior's work can take
+// reads the next file into a cell of its size, and searches it there. A regular expression is git's to search
 #include "../../../../includes/regexp/regexp.h"
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
@@ -11,18 +11,20 @@
 #include "embed_atomic.h"
 #include "files_search_hits.h"
 
-// the bytes past which a search of a tree git cannot read passes a file over; the max workers a search starts; and
-// the bytes a file's start is looked through for a 0 that marks it as no text
+// the bytes past which a search of a tree that git cannot read passes over a file, and the max workers that a search
+// starts. Also the bytes of a file's start in which the code looks for a 0 that marks it as no text
 #define CLI_SEARCHED_BYTES (4ULL * 1024ULL * 1024ULL)
 #define CLI_WORKERS_MAX 256u
 #define CLI_BINARY_LOOK 8192ULL
 
-// One search: the files searched, picked off the tree for the search's length, or located after it with the lines,
-// and the max bytes of one read, what is looked for and its characters in lower case; the next file to read and the
-// workers searching, both atomic since every worker moves them; the lines each worker found, and how many stores are in
-// use; each worker's thread; whether the lines are after the search, for the window's rows to read, and those lines
-// in the order of the files in one movable cell, the lines' records first, the files' first lines after them and the
-// texts last, how many lines and how many files
+// One search: the files searched, picked off the tree for the search's length, or kept after it with the lines. Also
+// the max bytes of one read, the text sought, and its characters in lower case. Also the next file to read and the
+// workers that search, both atomic since every worker moves them. Also the lines that each worker found, how many
+// stores are in use, and each worker's thread.
+//
+// Then whether the lines stay after the search, for the window's rows to read. Also those lines in the order of the
+// files, in one movable cell. The lines' records come first, the files' first lines after them, and the texts last.
+// Also how many lines and how many files
 typedef struct
 {
     const char *root;
@@ -66,8 +68,8 @@ static void cli_hit_append(const CliHitAppendCfg *args)
                .line = args->line, .col = args->col, .text = args->text, .size = args->size);
 }
 
-// a line git found put last in the first store, for the lines to be after the search, its file found among the
-// files picked by its path; a path the pick left out is passed over
+// a line that git found, put last in the first store, for the lines to stay after the search. The code finds its file
+// among the files picked, by its path, and passes over a path that the pick left out
 static void cli_git_hit_store(const CliEachHitCfg *args)
 {
     const unsigned int file = EMBED_CALL(cli_files_picked_index_internal.picked_index, CliFilesPickedIndexCtx,
@@ -104,8 +106,9 @@ EMBED_INLINE void cli_search(const FilesSearchCtx *args)
     }
 }
 
-// a worker with `context` its store: each file left read into a cell of its size and searched, until none is left.
-// Taking a file is one atomic step, so no two workers read one file and each takes its files in their order
+// a worker with `context` its store. It reads each file that remains into a cell of its size and searches it, until
+// none remains. The take of a file is one atomic step. Thus no two workers read one file, and each takes its files in
+// their order
 static void cli_worker(void *context)
 {
     CliSearchHits *const hits = (CliSearchHits *)context;
@@ -143,7 +146,7 @@ static void cli_worker(void *context)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_search.wake);
 }
 
-// The patterns a search's files are picked against: the search's own and the set it was given
+// The patterns that the code picks a search's files against: the search's own, and the set that the search got
 typedef struct
 {
     const CliPatterns *patterns;
@@ -160,9 +163,9 @@ static int cli_search_includes(const CliEachPathCfg *args)
            !EMBED_CALL(cli_patterns_path.hides, CliPatternsPathCfg, .patterns = hides->set, .path = path, .dir = 0);
 }
 
-// the tree's files the search reads picked into the search for its length and sorted, less those the patterns hide;
-// none where the cellblock cannot meet them. And the
-// max bytes it reads of one, a tree git cannot read passing over a larger file
+// the tree's files that the search reads, picked into the search for its length and sorted, less those that the
+// patterns hide. That is none where the cellblock cannot meet them. Also the max bytes that the search reads of one
+// file, as a tree that git cannot read passes over a larger file
 EMBED_INLINE void cli_search_paths(const FilesSearchCtx *args)
 {
     CliSearchHides hides = {args->patterns, args->set};
@@ -198,7 +201,7 @@ EMBED_INLINE void cli_search_run(const FilesSearchCtx *args)
     }
     if (started == 0u)
     {
-        // with no worker started, the files are read and searched here, one at a time
+        // with no worker started, the code reads and searches the files here, one at a time
         (void)EMBED_ATOMIC_ADD_32(&s_search.workers, 1u);
         cli_worker(&s_search.hits[0]);
         started = 1u;
@@ -230,9 +233,9 @@ EMBED_INLINE void cli_stores_released(const FilesSearchCtx *args)
     }
 }
 
-// the stores' lines read back in the order of the files: each written, or passed on, where the lines do not stay
-// after the search; where they do, positioned in a cell of this call with each file's first line and written once into
-// the located cell, the stores' cells released
+// the stores' lines read back in the order of the files. Where the lines do not stay after the search, the code writes
+// or passes on each. Where they do, it lays them out in a cell of this call with each file's first line, and writes
+// them once into the cell `located_cell`. Then it releases the stores' cells
 EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)
 {
     VerbaLinea *out = args->out;
@@ -446,8 +449,9 @@ int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
     s_search.root = root;
     if (args->how.regex)
     {
-        // the lines git finds are after the search where asked: the files picked first, so each line finds its file
-        // among them, and git's lines put in the first store and read back in the files' order
+        // the lines that git finds stay after the search where the caller asks. The code picks the files first. Thus
+        // each line finds its file among them. It puts git's lines in the first store, and reads them back in the
+        // files' order
         if (s_search.located)
         {
             EMBED_CALL(cli_search_paths, FilesSearchCtx, .root = root, .patterns = &s_patterns, .set = args->set);

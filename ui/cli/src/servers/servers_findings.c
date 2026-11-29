@@ -43,10 +43,9 @@ EMBED_INLINE int findings_file_get(const ServersFindingsCtx *args)
     return 1;
 }
 
-// the findings `items` of the checker `id` stored for the file of `key` and `uri`, under the checks' lock. 1 where they
-// changed. The call reads the file's entry into a tree with capacity over for the findings copied in, their key, and an
-// object. It makes that object where the store held none. Then it writes the entry into a cell of the max that the tree
-// writes to
+// the findings `items` of the checker `id` stored for the file of `key` and `uri`. 1 where they changed. The call reads
+// the file's entry into a tree with capacity over for the findings copied in, their key, and an object. It makes that
+// object where the store held none. Then it writes the entry into a cell of the max that the tree writes to
 EMBED_INLINE int findings_append(const ServersFindingsCtx *args)
 {
     const char *key = args->key_read;

@@ -1,21 +1,22 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// settings.h: settings by file, each part of a file located over the parts before it: the files the reader's
-// settings.json takes, settings.json itself, the files a tree's `.orior/settings.json` takes, and that file
-// (settings.c, settings_layers.c). A settings file is JSON, with comments and trailing commas as VS Code's files write
-// them, each key a setting as settings.json stores it (state.c), and these keys of its own:
+// settings.h: settings by file, each part of a file in force over the parts before it (settings.c, settings_layers.c).
+// That is the files that the reader's settings.json takes, settings.json itself, the files that a tree's
+// `.orior/settings.json` takes, and that file. A settings file is JSON, with comments, and with a comma after the last
+// item, as VS Code's files write them. Each key is a setting as settings.json stores it (state.c), and these keys are
+// its own:
 //
-// - `allocs`: the path of another settings file, from the file's own folder, whose settings this one takes, its own
-//   located over them;
-// - `windows`, `linux` and `macos`: settings for that system alone, located over the file's others;
-// - `machine`, in the reader's own settings.json: settings for this machine alone, located over the file's others and
-//   its system's, and never carried to another machine;
+// - `takes`: the path of another settings file, from the file's own folder, whose settings this one takes, its own
+//   in force over them;
+// - `windows`, `linux` and `macos`: settings for that system alone, in force over the file's others;
+// - `machine`, in the reader's own settings.json: settings for this machine alone, in force over the file's others
+//   and its system's, and never carried to another machine;
 // - `[type]`, as `[markdown]`: the theme of each scheme, `theme.dark` and `theme.light`, the editor shows the files of
 //   the language `type` in.
 //
-// Text in a value names another setting's value with `${setting:name}`, a variable of the system's environment with
-// `${env:NAME}`, the reader's home folder with `${home}`, the tree's folder with `${tree}`, and the system with
-// `${system}`. A tree's file does not set the settings the reader's alone are
+// Text in a value names another setting's value with `${setting:name}`, and a variable of the system's environment with
+// `${env:NAME}`. It names the reader's home folder with `${home}`, the tree's folder with `${tree}`, and the system
+// with `${system}`. A tree's file does not set the settings that are the reader's alone
 #ifndef SETTINGS_H
 #define SETTINGS_H
 #include "../command_line/pool.h"
@@ -29,7 +30,7 @@ typedef struct CliSettingsKeyCfg CliSettingsKeyCfg;
 typedef struct CliSettingsCfg CliSettingsCfg;
 typedef struct CliSettingsOutCfg CliSettingsOutCfg;
 
-// the tree's settings file, from its top folder; the max files one chain of `allocs` reads; and the max settings one
+// the tree's settings file, from its top folder; the max files one chain of `takes` reads; and the max settings one
 // `${setting:name}` reads through
 #define CLI_SETTINGS_TREE ".orior/settings.json"
 
@@ -42,9 +43,9 @@ typedef struct CliSettingsOutCfg CliSettingsOutCfg;
 
 #define CLI_SETTINGS_PROBLEMS 64u
 
-// The files of one chain, the first taken by the second and so on to the last, read into one tree in a cell of their
-// tokens and bytes, each the path it is displayed by and the object of every key it contains, and what could not be
-// read
+// The files of one chain, the first taken by the second and so on to the last. The code reads them into one tree in a
+// cell of their tokens and bytes. For each, the path that the chain shows it by, and the object of every key it
+// contains. Also what the code could not read
 typedef struct
 {
     CliJson json;
@@ -67,8 +68,8 @@ typedef struct
     unsigned int text;
 } CliLayerText;
 
-// A part of a file that sets a setting: the key it sets, the file, the system the part is for where it is one, and the
-// text it sets the setting to
+// A part of a file that sets a setting: the key it sets, and the file. Also the system that the part is for, where it
+// is for one, and the text it sets the setting to
 typedef struct
 {
     unsigned int key;
@@ -86,11 +87,13 @@ typedef struct
     unsigned int text;
 } CliTypeText;
 
-// The settings in force, as the page reads them over its own entries, each by its key without `orior.`: `over`, the
-// text of each a file is over the reader's own settings.json with, and of each settings.json sets through a
-// variable, those in `own`; `under`, the text of each only the files settings.json takes set; `from`, each part of a
-// file that sets a setting, the one in force first, a type's settings under `[type] key`; `types`, the settings of each
-// type of file; `own_file`, the reader's own settings.json as `from` names it, where it is there; and the files read,
+// The settings in force, as the page reads them over its own entries, each by its key without `orior.`. The field
+// `over` holds the text of each setting by which a file is over the reader's own settings.json. It also holds the text
+// of each that settings.json sets through a variable, those in `own`. The field `under` holds the text of each that
+// only the files that settings.json takes set. The field `from` holds each part of a file that sets a setting, the one
+// in force first, with a type's settings under `[type] key`. The field `types` holds the settings of each type of file.
+//
+// The field `own_file` holds the reader's own settings.json as `from` names it, where it is there. Also the files read,
 // the problems met and the system
 typedef struct
 {
@@ -117,27 +120,29 @@ typedef struct
     PlatformText grown;
 } CliLayers;
 
-// the system impero runs on, as a settings file names it; and whether `key` is one of a settings file's own keys and
-// no setting: `allocs`, a system's, `machine` or a type's
+// the system that impero runs on, as a settings file names it
 const char *cli_settings_system(void);
+// whether `key` is one of a settings file's own keys and no setting: `takes`, a system's, `machine` or a type's
 int cli_settings_is_file_key(const CliSettingsKeyCfg *args);
-// the file at `path` and each it takes, the one taken first, each displayed by its path from `root` where it is under
-// it, else as it is; a file not there gives none; a file taken that is not there, or that a chain takes twice, is a
-// problem. The tree's settings, its file and each it takes, displayed from the tree's top folder; and the reader's,
-// settings.json in orior's own folder and each file it takes. Each into `chain`, which contains nothing before, its
-// tree released through persistent_buf_release (settings.c)
+// the file at `path` and each file it takes, the one taken first, into `chain`, which contains nothing before. Each
+// shows by its path from `root` where it is under it, else as it is. A file not there gives none. A file taken that is
+// not there, or that a chain takes twice, is a problem. The chain's tree goes back through persistent_buf_release
+// (settings.c)
 void cli_settings_chain(const CliSettingsPathCfg *args);
+// the tree's settings, its file and each file it takes, shown from the tree's top folder, into `chain` as
+// cli_settings_chain puts them (settings.c)
 void cli_settings_tree(const CliSettingsPathCfg *args);
+// the reader's settings, settings.json in orior's own folder and each file it takes, into `chain` as cli_settings_chain
+// puts them (settings.c)
 void cli_settings_reader(const CliSettingsPathCfg *args);
-// a chain written as the window reads it, `{"files": [{"file", "values"}], "problems"}`, after `out`; a chain the
-// window passes back, so written, read into `chain`, which contains nothing before: 1, or 0 with why given; and a
-// chain's tree given back, the chain left containing nothing (settings_chain_text.c)
+// a chain that the window passes back, in the form `{"files": [{"file", "values"}], "problems"}`, read into `chain`,
+// which contains nothing before: 1, or 0 with why given (settings_chain_text.c)
 int cli_settings_chain_read(const CliSettingsChainCfg *args);
 // the settings in force from the reader's chain and the tree's, for the tree at `root`, into `layers`, which contain
-// nothing before, their texts in a cell at their max; the layers' texts given back, the layers left containing none;
-// the layers written as the window reads them after `out`; and the text of `key` the layers set over the reader's own,
-// or under it, NULL where they set none (settings_layers.c)
+// nothing before. Their texts go in a cell at their max (settings_layers.c)
 void cli_settings_layers(const CliSettingsRootCfg *args);
+// the text of `key` that the layers set over the reader's own, or under it, NULL where they set none
+// (settings_written.c)
 const char *cli_settings_layer(const CliSettingsKeyCfg *args);
 
 struct CliSettingsChainCfg

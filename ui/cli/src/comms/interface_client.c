@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_client.c: a process's end of the interface: joined by its key, a thread reading what comes, each message on
-// a channel it listens on queued and each answer stored for the one waiting on it, and what it requests written a frame
-// at a time, the region a long body is in passed over with its frame
+// interface_client.c: a process's end of the interface, joined by its key. A thread reads what comes, and queues each
+// message on a channel that it listens on. It stores each answer for the thread that waits on it. The end writes what
+// it requests a frame at a time, and passes the region of a long body over with its frame
 #include "../command_line/rings.h"
 #include "../text/text.h"
 #include "interface_internal.h"
 
 // the bytes of an answer stored
 #define CLI_IPC_ANSWER (1u << 16u)
-// An end of the interface: the messages that come are queued on a ticket ring, the reader's thread taking a ticket and
-// pushing the entry of its slot, the thread that asks for the next popping them in the order of their tickets
+// An end of the interface. The messages that come go on a ticket ring. The reader's thread takes a ticket and pushes
+// the entry of its slot. The thread that asks for the next pops them in the order of their tickets
 struct CliIpcClient
 {
     int reserved;
@@ -43,8 +43,8 @@ typedef struct
     embed_word stamp;
 } InterfaceClientCtx;
 
-// the message of `size` bytes at `message` queued, its body in its entry or a region: a message past the queue's
-// capacity or not whole is passed over
+// the message of `size` bytes at `message` queued, with its body in its entry or a region. The code passes over a
+// message past the queue's capacity, or a message that is not whole
 EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
 {
     unsigned long long size = args->size;
@@ -58,8 +58,8 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     {
         return;
     }
-    // the slot of the next ticket granted, which fails while the entry of that slot is still queued; the entry is the
-    // reader's alone until it is pushed
+    // the slot of the next ticket granted, which fails while the entry of that slot is still queued. The entry is the
+    // reader's alone until the reader pushes it
     CliIpcClient *const client = args->client;
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), client->ticket);
     CliIpcEntry *const entry = &client->recv_queue[client->ticket & (CLI_IPC_RECV_QUEUE - 1u)];
@@ -119,7 +119,8 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &client->wake);
 }
 
-// the next entry queued popped off the ring, where one is pushed, into `entry_out` with its stamp into `stamp_out`
+// the next queued entry popped off the ring, where the reader pushed one, into `entry_out` with its stamp into
+// `stamp_out`
 static int client_popped(CliIpcClient *client, CliIpcEntry **entry_out, embed_word *stamp_out)
 {
     void *job = NULL;
@@ -180,10 +181,10 @@ static void client_read(void *context)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &client->wake);
 }
 
-// `size` bytes of `request` written, the region passed over with it where one is given, and the answer waited for: ten
-// seconds, and two more for each mebibyte the region contains, as the container reads it whole first. How many
-// received, where the answer reports, into `delivered`, read while no other request can take the answer's capacity: 1,
-// or 0 with why given, a refusal stating why
+// the `size` bytes of `request` written, with the region passed over with it where the caller gives one, and the answer
+// waited for. The wait is ten seconds, and two more for each mebibyte of the region, as the container reads it whole
+// first. The count received, where the answer reports it, goes into `delivered`. The code reads it while no other
+// request can take the answer's capacity: 1, or 0 with why given, a refusal with its reason
 static int client_request(const InterfaceClientCtx *args)
 {
     unsigned long long size = args->size;
@@ -249,7 +250,7 @@ CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
         mmgr_line_put(args->err_msg, "this process has as many ends of the interface as it can");
         return NULL;
     }
-    // an end's answer, frame and queued bodies are the reader's thread's buffers, so they are fixed outside the
+    // an end's answer, frame and queued bodies are the buffers of the reader's thread. Thus they stay fixed outside the
     // pool, one set for each end, where they punch no hole in the persistent tier
     static char s_answers[CLI_IPC_CLIENTS][CLI_IPC_ANSWER + CLI_IPC_FRAME + (CLI_IPC_RECV_QUEUE * CLI_IPC_ENTRY_BODY)];
     client->answer = s_answers[client - s_clients];

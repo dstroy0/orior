@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sessions.c: the sessions one window holds, each a far end started over a link, and the far end itself, which sends
-// what it reads to the window on its host
+// sessions.c: the sessions that one window holds, each a far end started over a link. Also the far end itself, which
+// sends what it reads to the window on its host
 #include "sessions.h"
 #include "../machine/overseer.h"
 #include "../machine/reach.h"
@@ -12,8 +12,8 @@
 // the bytes an answer's body takes at most: its id, the mark and the text, bounded by what the door's answer carries
 #define SESSIONS_ANSWER (CLI_ERR_MSG_MAX_LEN + 64ULL)
 
-// One session: the address it was joined with, the far end started over its link, and the answer read from it so far,
-// `got` bytes of the head and body, whole once `answered` is 1
+// One session: the address that it joined with, the far end started over its link, and the answer read from it so far.
+// That is `got` bytes of the head and body, whole once `answered` is 1
 typedef struct
 {
     char address[CLI_PATH_MAX_LEN];
@@ -23,8 +23,9 @@ typedef struct
     unsigned char answer[SESSIONS_HEAD + SESSIONS_ANSWER];
 } CliSession;
 
-// The sessions: a cell of `count` records; the request in flight, its id and the moment the sender stops waiting
-// for the answers; and the answer waiting to be given, `pending` while one is, `done` 1 where every host ran it
+// The sessions: a cell of `count` records, and the request in flight. That is its id and the moment that the sender
+// stops its wait for the answers. Also the answer that waits to go out, `pending` while one does, `done` 1 where every
+// host ran it
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -112,7 +113,8 @@ EMBED_INLINE int sessions_frame_write(const SessionsOpCtx *args)
                       .bytes = args->bytes_read, .size = args->size);
 }
 
-// `size` bytes read whole from `pipe_handle` into `bytes`, waiting as they come: 1, or 0 where the pipe ended first
+// the `size` bytes read whole from `pipe_handle` into `bytes`, with a wait as they come: 1, or 0 where the pipe ended
+// first
 EMBED_INLINE int sessions_read_whole(const SessionsOpCtx *args)
 {
     unsigned long long got = 0ULL;
@@ -155,7 +157,7 @@ EMBED_INLINE unsigned int session_find(const CliSessionsCfg *args)
     return s_sessions.count;
 }
 
-// the answer waiting begun: its text started over, `done` as given
+// the answer that waits, begun: its text started over, `done` as given
 EMBED_INLINE void sessions_answer_begin(const SessionsOpCtx *args)
 {
     s_sessions.line = (VerbaLinea){s_sessions.text, sizeof(s_sessions.text), 0ULL};
@@ -280,8 +282,8 @@ int cli_sessions_join(const CliSessionsCfg *args)
         mmgr_line_put(args->err_msg, "no tree is open here to serve");
         return 0;
     }
-    // the far end's line on the host, given the tree the far window is open on where the address names one, and the
-    // served tree's address where the tree goes with the session
+    // the far end's line on the host. It gets the tree that the far window is open on, where the address names one. It
+    // also gets the served tree's address, where the tree goes with the session
     char line[CLI_PATH_MAX_LEN * 3u + 32u];
     VerbaLinea relay = {line, sizeof(line), 0ULL};
     mmgr_line_put(&relay, "imp sessions relay");
@@ -305,7 +307,7 @@ int cli_sessions_join(const CliSessionsCfg *args)
         (void)mmgr_line_finish(&url_line);
         mmgr_line_put(&relay, " --git ");
         mmgr_line_put(&relay, url);
-        // over ssh the server's port is led to the same port on the far host
+        // over ssh, the code leads the server's port to the same port on the far host
         VerbaLinea forward_line = {forward, sizeof(forward), 0ULL};
         mmgr_line_decimal(&forward_line, s_sessions.port, 1u);
         mmgr_line_put(&forward_line, ":127.0.0.1:");
@@ -443,7 +445,7 @@ int cli_sessions_send(const CliSessionsCfg *args)
     {
         EMBED_CALL(session_read, SessionsOpCtx, .at = at, .session = &session);
         session.got = 0ULL;
-        // a far end that stopped reading has ended: its line in the answer says so, with no wait for it
+        // a far end that stopped reading ended. Its line in the answer says so, with no wait for it
         session.answered = !EMBED_CALL(sessions_frame_write, SessionsOpCtx, .pipe_handle = session.child.in,
                                        .bytes_read = (const unsigned char *)s_body, .size = body.at);
         EMBED_CALL(session_write, SessionsOpCtx, .at = at, .session_read = &session);
@@ -456,8 +458,8 @@ int cli_sessions_pending(void)
     return s_sessions.pending;
 }
 
-// what waits on the session's output read into its answer, and whether the answer is whole: 1 where it is, or where
-// the far end ended and its output is empty
+// what waits on the session's output, read into its answer, and whether the answer is whole. The call gives 1 where it
+// is, or where the far end ended and its output is empty
 EMBED_INLINE int session_gathered(const SessionsOpCtx *args)
 {
     CliSession *const session = args->session;
@@ -598,9 +600,9 @@ void cli_sessions_close(void)
     }
 }
 
-// `words`, ended by a NULL, run in the folder `root`, NULL for the working folder: 1 where it exited with 0, its
-// output trimmed into `out` where `out` is given; else 0 with its errors, or its output where the errors are empty,
-// into `err_msg`
+// the words `words`, ended by a NULL, run in the folder `root`, NULL for the working folder. The call gives 1 where
+// they exited with 0, with their output trimmed into `out` where the caller gives `out`. Else it gives 0 with their
+// errors, or their output where the errors are empty, into `err_msg`
 EMBED_INLINE int sessions_run(const SessionsOpCtx *args)
 {
     CliRunResult *const run_result = cli_run_result_alloc();
@@ -727,8 +729,8 @@ int cli_sessions_served(const CliSessionsCfg *args)
         mmgr_line_put(&served, args->root);
         (void)mmgr_line_finish(&served);
     }
-    // the host the far end reaches this machine by: the led port's loopback over ssh and in a WSL distribution, the
-    // host's name a container knows
+    // the host by which the far end reaches this machine. Over ssh and in a WSL distribution it is the led port's
+    // loopback. In a container it is the host's name that the container knows
     CliLinkAddress address;
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
@@ -755,8 +757,8 @@ int cli_sessions_pull(const CliSessionsCfg *args)
                       .err_msg = args->err_msg);
 }
 
-// the far end's tree made ready for the served tree at `address`: cloned into `root` where no repository is there,
-// else the server named as its remote `session`: 1, or 0 with what git reported
+// the far end's tree made ready for the served tree at `address`: 1, or 0 with what git reported. The code clones it
+// into `root` where no repository is there. Else it names the server as its remote `session`
 EMBED_INLINE int relay_tree_ready(const SessionsOpCtx *args)
 {
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -795,11 +797,11 @@ EMBED_INLINE void relay_text_put(const SessionsOpCtx *args)
     mmgr_line_put_n(out, text + from, ((to - from) < fits) ? (to - from) : fits);
 }
 
-// One request answered: its fields cut at their 0s, and the command run as this program runs one from the command
-// line, `imp [--root tree] <menu> <command> [words]`, in a process of its own. Where a window is open on the host that
-// process sends the command through its door; where none is, impero runs it here as the terminal can, or opens the
-// window to run it. The answer's mark is the exit code's, its text what the process printed, cut to what a frame of
-// the answer's carries, and written as a frame to `pipe_handle`
+// One request answered: its fields cut at their 0s, and the command run in a process of its own. It runs as this
+// program runs one from the command line, `imp [--root tree] <menu> <command> [words]`. Where a window is open on the
+// host, that process sends the command through the interface. Where none is, impero runs it here as the terminal can,
+// or opens the window to run it. The answer's mark is the exit code's, and its text is what the process printed. The
+// code cuts the text to what a frame of the answer's carries, and writes it as a frame to `pipe_handle`
 EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
 {
     const char *const body = (const char *)args->bytes_read;

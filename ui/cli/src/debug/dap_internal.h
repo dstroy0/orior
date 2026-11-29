@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// dap_internal.h: what the debug adapter sources share: the adapters open, each with its process or connection, its
-// readers and the requests waiting on answers, and the queues an adapter in impero is connected to through
+// dap_internal.h: what the debug adapter sources share. That is the open adapters, each with its process or connection,
+// its readers, and the requests that wait on answers. Also the queues through which an adapter in impero connects
 #ifndef DAP_INTERNAL_H
 #define DAP_INTERNAL_H
 #include "../servers/lsp.h"
@@ -13,23 +13,24 @@
 
 typedef struct CliDapCtx CliDapCtx;
 
-// the max bytes of what an adapter writes to its errors that are retained
+// the max bytes of what an adapter writes to its errors that the code keeps
 #define CLI_DAP_COMPLAINT 4096u
 
-// the adapter in orior's two queues, the slots of each one's ring as a two's power, the messages in flight at the
-// max, and the bytes the slots take, the adapter's part of the rings block
+// the adapter in orior's two queues, the slots of each one's ring as a two's power, and the max messages in flight.
+// Also the bytes that the slots take, the adapter's part of the rings block
 #define CLI_DAP_QUEUES 2u
 #define CLI_DAP_RING_SHIFT 8u
 #define CLI_DAP_RING_SLOTS (1u << CLI_DAP_RING_SHIFT)
 #define CLI_DAP_RING_BYTES ((unsigned long long)CLI_DAP_QUEUES * CLI_DAP_RING_SLOTS * sizeof(EmbedTicketRingSlot))
 
-// what an adapter is: a program started for the session, one listening at an address, or one in orior
+// what an adapter is: a program started for the session, one that listens at an address, or one in orior
 #define CLI_DAP_PROGRAM 0u
 #define CLI_DAP_SOCKET 1u
 #define CLI_DAP_WITHIN 2u
 
-// A request waiting on its answer: its sequence number, whether it came, the error it came with, empty where none did,
-// and the message it came in with its body, passed over as the request takes it and given back where it never does
+// A request that waits on its answer: its sequence number, whether the answer came, and the error it came with, empty
+// where none did. Also the message it came in, with its body, passed over as the request takes it and given back where
+// it never does
 typedef struct
 {
     int waiting;
@@ -39,10 +40,10 @@ typedef struct
     CliLspAnswer answer;
 } CliDapWaiter;
 
-// An adapter: whether its place is taken and how many reference it; what it is, and whether ending the session ends the
-// program; its process or connection; the lock its input is written under and its writer; under its lock, the next
-// sequence number, the requests waiting, what it wrote to its errors and its readers still reading, woken by its wake;
-// who receives it; and its readers
+// An adapter: whether its place is in use, how many reference it, and what it is. Also whether the end of the session
+// ends the program, its process or connection, and its input's writer. Also the next sequence number, the requests that
+// wait, what it wrote to its errors, and its readers that still read, woken by its wake. Also who receives it, and its
+// readers
 struct CliDap
 {
     int reserved;
@@ -70,15 +71,16 @@ struct CliDap
 
 extern CliDap g_cli_daps[CLI_DAPS_MAX];
 
-// a place for an adapter taken, referenced once and made empty, NULL where every place is taken; and its readers
-// started: what it writes read on a thread of its own, each response passed to the request waiting on it, each event
-// received and each request of its refused, and, for a program, what it writes to its errors retained (dap.c)
+// a place for an adapter, taken, referenced once and made empty, NULL where every place is in use (dap.c)
 CliDap *cli_dap_position_alloc(void);
+// the adapter's readers started. A thread of its own reads what the adapter writes, and passes each response to the
+// request that waits on it. It receives each event and refuses each request of the adapter's. For a program, it keeps
+// what the program writes to its errors (dap.c)
 void cli_dap_readers_start(const CliDapCtx *args);
 // the adapter ended: its connection ended, its process ended and waited on, an adapter in impero notified no more
 // comes
 void cli_dap_end(const CliDapCtx *args);
-// what an adapter in impero is connected to through let go, as it is (dap_within.c)
+// what an adapter in impero connects through, let go as it is (dap_within.c)
 void cli_dap_within_let_go(const CliDapCtx *args);
 
 struct CliDapCtx

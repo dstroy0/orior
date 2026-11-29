@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// text.c: a text of UTF-8 read character by character. A byte that starts no character, or a character cut short, is
-// read as one character of its own byte
+// text.c: a text of UTF-8 read character by character. The code reads a byte that starts no character, or a character
+// cut short, as one character of its own byte
 #include "text.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "embed_types.h"
@@ -236,9 +236,9 @@ unsigned long long cli_text_number(const CliTextAtSizeCfg *args)
     return cellul.to_ulong(&(TransfiguroCfg){.src = read});
 }
 
-// The low nibbles of a word's first `count` lanes folded into one number, the first lane in memory the max
-// significant: pairs of lanes into sixteen bits, pairs of those into thirty two, then the two halves. The lanes past
-// `count` hold 0 and fall off the low end
+// The low nibbles of a word's first `count` lanes folded into one number, with the first lane in memory the most
+// significant. That is pairs of lanes into sixteen bits, pairs of those into thirty two, then the two halves. The lanes
+// past `count` hold 0 and fall off the low end
 EMBED_INLINE unsigned long long text_nibbles_packed(const TextCtx *args)
 {
 #if EMBED_BIG_ENDIAN
@@ -255,9 +255,9 @@ EMBED_INLINE unsigned long long text_nibbles_packed(const TextCtx *args)
     return whole >> (4ULL * (MMGR_SWAR_BYTES - args->count));
 }
 
-// A word of the text at a time: each lane classed a numeral, a character a through f in either case or neither, the
-// digits' run cut at the first lane that is neither, each digit lane valued with no borrow between lanes, the run's
-// nibbles packed onto the value
+// A word of the text at a time. The code classes each lane as a numeral, a character a through f in either case, or
+// neither. It cuts the digits' run at the first lane that is neither, and values each digit lane with no borrow between
+// lanes. Then it packs the run's nibbles onto the value
 unsigned long long cli_text_hex(const CliTextAtSizeCfg *args)
 {
     EMBED_STATIC_ASSERT(MMGR_SWAR_BYTES == 8u, "the nibble packing folds eight lanes");
@@ -280,8 +280,8 @@ unsigned long long cli_text_hex(const CliTextAtSizeCfg *args)
         const unsigned long long count = lane.count(&(ScrutLaneCfg){.mask = run});
         const embed_word numeral_bytes = mask.spread(&(ScrutMaskCfg){.mask = numerals & run});
         const embed_word character_bytes = mask.spread(&(ScrutMaskCfg){.mask = characters & run});
-        // Explicit casts repeat each digit class's base into every lane: a numeral is its byte less '0', a character
-        // its lower case byte less 'a' plus ten
+        // Explicit casts repeat each digit class's base into every lane. A numeral is its byte less '0', and a
+        // character is its lower case byte less 'a' plus ten
         const embed_word valued =
             ((loaded & numeral_bytes) - ((MMGR_SWAR_ONES * (embed_word)'0') & numeral_bytes)) |
             ((folded & character_bytes) - ((MMGR_SWAR_ONES * (embed_word)('a' - 10)) & character_bytes));
@@ -301,7 +301,7 @@ unsigned long long cli_text_hex(const CliTextAtSizeCfg *args)
 
 void cli_text_swap(const CliTextSizeFromCfg *args)
 {
-    // Explicit casts read the bytes as unsigned before they are repeated into every lane
+    // Explicit casts read the bytes as unsigned before the code repeats them into every lane
     const embed_word required = MMGR_SWAR_ONES * (embed_word)(embed_u8)args->from;
     const embed_word flip = MMGR_SWAR_ONES * (embed_word)((embed_u8)args->from ^ (embed_u8)args->to);
     unsigned long long at = 0ULL;
@@ -402,7 +402,7 @@ void cli_text_save(const CliTextSizeCfg *args)
 
 unsigned long long cli_text_count(const CliTextSizeByteCfg *args)
 {
-    // Explicit cast reads the byte as unsigned before it is repeated into every lane
+    // Explicit cast reads the byte as unsigned before the code repeats it into every lane
     const embed_word required = MMGR_SWAR_ONES * (embed_word)(embed_u8)args->byte;
     unsigned long long count = 0ULL;
     unsigned long long at = 0ULL;
@@ -668,10 +668,10 @@ int cli_text_word(const CliTextSizeLengthCfg *args)
     return 1;
 }
 
-// the UTF-16 units the `loaded` word's first `lanes` bytes start: every byte that is no continuation byte starts a
-// character of one unit, and a byte that leads four bytes starts a character of two. Each lane's bits 7 to 3 are
-// moved up into its high bit in turn: a continuation byte is 10xxxxxx and a four byte lead 11110xxx; a lane mask
-// holds each lane's high bit alone
+// the UTF-16 units that the first `lanes` bytes of the `loaded` word start. Every byte that is no continuation byte
+// starts a character of one unit, and a byte that leads four bytes starts a character of two. The code moves the bits 7
+// to 3 of each lane up into its high bit in turn. A continuation byte is 10xxxxxx and a four byte lead 11110xxx, and a
+// lane mask holds each lane's high bit alone
 EMBED_INLINE embed_word text_word_leads(const TextCtx *args)
 {
     const embed_word below = mask.lanes_below(&(ScrutMaskCfg){.bytes = args->lanes});
@@ -738,8 +738,8 @@ unsigned long long cli_text_units(const CliTextSizeByteCfg *args)
 
 unsigned long long cli_text_unit_byte(const CliTextAtSizeCfg *args)
 {
-    // the words before the unit's passed over whole, then the bytes of its word to the unit's start, and then the
-    // continuation bytes of a character the unit is the second half of
+    // the words before the unit's word passed over whole, then the bytes of its word to the unit's start. Then the
+    // continuation bytes of a character that the unit is the second half of
     unsigned long long units = 0ULL;
     unsigned long long byte = 0ULL;
     while (byte < args->size)
@@ -826,8 +826,8 @@ int cli_text_quoted_end(const CliTextAtSizeCfg *args)
     {
         return 0;
     }
-    // the close of the quote: each run up to the quote, a line end or a back slash, and past each back slash the byte
-    // that it escapes
+    // the close of the quote. That is each run up to the quote, a line end or a back slash, and past each back slash
+    // the byte that it escapes
     const char stops[4] = {rest[0], '\n', '\\', '\0'};
     unsigned long long walk = args->at + 1u;
     while (walk < args->size)
@@ -855,8 +855,8 @@ int cli_text_find_last(const CliTextSizeAtCfg *args)
         *at = args->length_value;
         return 1;
     }
-    // the places the wanted text can start at, its first byte found by the word scan from the last of them back, and
-    // the whole compared only where that byte is
+    // the places where the wanted text can start, with its first byte found by the word scan from the last of them
+    // back. The code compares the whole only where that byte is
     unsigned long long positions = args->length_value - args->size + 1ULL;
     for (const char *start = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->text,
                                         .length_value = positions, .byte = args->required[0]);
@@ -1003,10 +1003,10 @@ unsigned long long cli_text_over(const CliTextSetCfg *args)
     return cellul.span(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES, .other = args->set});
 }
 
-// Walks the aligned words the text is in, from the one containing its last byte back to the one containing its
-// first, a word at a time: each word tested against the byte in every lane at once, its lanes outside the text masked
-// off, and the last lane that contains the byte taken. Every load is an aligned word containing a byte of the text, so
-// nothing outside those words is read
+// Walks the aligned words that the text is in, a word at a time. The walk goes from the word that contains its last
+// byte back to the word that contains its first. The code tests each word against the byte in every lane at once, with
+// its lanes outside the text masked off. It takes the last lane that contains the byte. Every load is an aligned word
+// that contains a byte of the text. Thus the code reads nothing outside those words
 const char *cli_text_last(const CliTextByteCfg *args)
 {
     if (args->length_value == 0ULL)
@@ -1017,7 +1017,7 @@ const char *cli_text_last(const CliTextByteCfg *args)
     const embed_word first = (embed_word)args->text;
     const embed_word end = first + (embed_word)args->length_value;
     const embed_word every = mask.lanes_below(&(ScrutMaskCfg){.bytes = MMGR_SWAR_BYTES});
-    // Explicit cast reads the byte as unsigned before it is repeated into every lane
+    // Explicit cast reads the byte as unsigned before the code repeats it into every lane
     const embed_word broadcast = MMGR_SWAR_ONES * (embed_word)(embed_u8)args->byte;
     embed_word word_at = (end - 1u) & ~(embed_word)(MMGR_SWAR_BYTES - 1u);
     embed_word below_mask = mask.lanes_below(&(ScrutMaskCfg){.bytes = (end - word_at)});

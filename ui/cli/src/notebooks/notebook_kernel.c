@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_kernel.c: an open notebook's kernel: the machine's kernels read once from Jupyter's specs into one cell, a
-// row each with its texts after the rows, the kernel started with the notebook receiver and the model as its context,
-// cells run on it and bound to the ids their messages answer, and the kernel interrupted, restarted and stopped
+// notebook_kernel.c: the kernel of an open notebook. The code reads the machine's kernels once from Jupyter's specs
+// into one cell, a row each, with their texts after the rows. It starts the kernel with the notebook receiver and the
+// model as its context. It runs cells on the kernel and binds them to the ids that their messages answer. It also
+// interrupts, restarts and stops the kernel
 #include "notebook_kernel.h"
 
 #include "../command_line/command_line.h"
@@ -10,13 +11,14 @@
 #include "notebook_cells_internal.h"
 #include "notebook_edit.h"
 
-// the bytes the specs are first written into, the max times they are written again into twice as many, and the
-// milliseconds a kernel has to stop before its process is ended
+// the bytes that the specs go into at first, and the max times that the code writes them again into twice as many. Also
+// the milliseconds that a kernel has to stop before the code ends its process
 #define KERNEL_SPECS_BYTES (1ULL << 20u)
 #define KERNEL_SPECS_TRIES 4u
 #define KERNEL_STOP_MS 2000ULL
 
-// the kernels the machine has, a row each in one movable cell read out by copy, how many, and whether they were read
+// the kernels the machine has, a row each in one movable cell read out by copy, how many, and whether the code read
+// them
 static const CarcerMovableEntry *s_kernel_cell;
 static unsigned int s_kernels;
 static int s_kernels_read;
@@ -40,8 +42,8 @@ EMBED_INLINE void notice_posted(const NotebookKernelCtx *args)
     cli_notice_post(&(CliNoticesCfg){.text = sentence, .failed = args->at == 1u});
 }
 
-// the specs Jupyter has written into a cell sized to them, taken anew twice as large while they do not fit, and read
-// into the kernels' cell
+// the specs that Jupyter writes, into a cell sized to them. The code takes a new cell twice as large while they do not
+// fit, and reads them into the kernels' cell
 EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
 {
     (void)args;
@@ -132,7 +134,7 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
     g_platform_guard->persistent_buf_release(json.node, g_cli_notebook_open_owner);
 }
 
-// the kernel row `name`, else the first of the model's language lacking nothing: its place, CLI_NOTEBOOK_NONE for
+// the kernel row `name`, else the first of the model's language that lacks nothing: its place, CLI_NOTEBOOK_NONE for
 // none
 EMBED_INLINE unsigned int kernel_found(const NotebookKernelCtx *args)
 {
@@ -161,7 +163,7 @@ EMBED_INLINE unsigned int kernel_found(const NotebookKernelCtx *args)
     return CLI_NOTEBOOK_NONE;
 }
 
-// every cell of the model left not running, its run unbound, and the messages waiting for them let go
+// every cell of the model marked as not in a run, its run unbound, and the messages that wait for them let go
 EMBED_INLINE void runs_ended(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -182,7 +184,7 @@ EMBED_INLINE void runs_ended(const NotebookKernelCtx *args)
     EMBED_CALL(cli_notebook_model_internal.ring_cleared, CliNotebookModelCtx, .model = model);
 }
 
-// the model's kernel stopped and let go: 1 where its process had to be ended
+// the model's kernel stopped and let go: 1 where the code had to end its process
 EMBED_INLINE int kernel_stopped(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -202,8 +204,8 @@ EMBED_INLINE int kernel_stopped(const NotebookKernelCtx *args)
     return ended;
 }
 
-// the kernel row `at` started for the model in the folder its file is in, the model's context its receiver is
-// passed, the model's kernel texts positioned from the row: 1, or 0 with why written
+// the kernel row `at` started for the model in the folder that its file is in. The model's context goes to its
+// receiver, and the code lays out the model's kernel texts from the row: 1, or 0 with why written
 EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -260,8 +262,8 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
     return 1;
 }
 
-// the model's kernel running: the one it runs, else the one its notebook records, else the first of its language
-// lacking nothing, started: 1, or 0 with why written and posted
+// the model's kernel running: 1, or 0 with why written and posted. That is the kernel it runs, else the one its
+// notebook records. Else the code starts the first of its language that lacks nothing
 EMBED_INLINE int kernel_ready(const NotebookKernelCtx *args)
 {
     CliNotebookModel *const model = args->model;

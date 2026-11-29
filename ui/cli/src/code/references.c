@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// references.c: the references to the name at a place and its rename, each the tree's answer (symbols_usages.c), the
-// references in the order of their files, lines and columns, each file's text the editor's where it holds one. The
-// references found go into one table in one movable cell: a record a file, a record a reference, then the paths and
-// the lines' texts. A rename edits each file's view, from the file's last reference to its first, so each earlier
-// place stays where the tree read it
+// references.c: the references to the name at a place, and its rename, each the tree's answer (symbols_usages.c). The
+// references come in the order of their files, lines and columns, and each file's text is the editor's where it holds
+// one. The references found go into one table in one movable cell. That is a record a file and a record a reference,
+// then the paths and the lines' texts. A rename edits each file's view, from the file's last reference to its first.
+// Thus each earlier place stays where the tree read it
 #include "references.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -18,8 +18,8 @@
 // the max bytes the paths, the texts and the records each grow to as the tree answers
 #define CLI_REFERENCES_CAPACITY (8ULL << 20u)
 
-// One file of the table: where its path starts among the table's bytes, the path's bytes, the place of its name in
-// the path, its first reference among the references, how many it has, and whether its rows are closed
+// One file of the table: where its path starts among the table's bytes, the path's bytes, and the place of its name in
+// the path. Also its first reference among the references, how many it has, and whether its rows show closed
 typedef struct
 {
     unsigned long long path;
@@ -30,8 +30,8 @@ typedef struct
     int closed;
 } ReferencesFile;
 
-// One reference of the table: where its line's text starts among the table's bytes and the text's bytes, its file, its
-// line from 0, and its span in UTF-16 units
+// One reference of the table: where its line's text starts among the table's bytes, and the text's bytes. Also its
+// file, its line from 0, and its span in UTF-16 units
 typedef struct
 {
     unsigned long long text;
@@ -42,8 +42,8 @@ typedef struct
     unsigned int to;
 } Reference;
 
-// The table: its cell, NULL for none, how many files and references it holds, where its bytes start in the cell, how
-// many rows it lists, the name searched with its bytes, and the report with its bytes
+// The table: its cell, NULL for none, how many files and references it holds, and where its bytes start in the cell.
+// Also how many rows it lists, the name of the search with its bytes, and the report with its bytes
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -60,7 +60,7 @@ typedef struct
 static References s_references;
 
 // The references as the tree passes them: the files' records, the references' records and the bytes, each a line that
-// grows, the path of the file the last reference was in, and whether every write fit
+// grows. Also the path of the file that the last reference was in, and whether every write fit
 typedef struct
 {
     PlatformText files;
@@ -183,7 +183,7 @@ EMBED_INLINE void references_layout(const ReferencesCtx *args)
     s_references.rows = rows;
 }
 
-// the report written: the references and files counted with the name, or that none were found
+// the report written: the references and files counted with the name, or that the tree found none
 EMBED_INLINE void references_report(const ReferencesCtx *args)
 {
     (void)args;
@@ -227,8 +227,8 @@ EMBED_INLINE void references_name_read(const ReferencesCtx *args)
     s_references.name_length = length;
 }
 
-// the references of the name at the place read from the tree into the table, the table before released: 1, 0 where the
-// tree knows no name there, or -1 with why given
+// the references of the name at the place, read from the tree into the table, with the table from before released. The
+// call gives 1, 0 where the tree knows no name there, or -1 with why given
 EMBED_INLINE int references_collect(const ReferencesCtx *args)
 {
     cli_references_end();
@@ -301,9 +301,6 @@ int cli_references_find(const CliReferencesPlaceCfg *args)
                       .err_msg = args->err_msg);
 }
 
-// the file record `file_at` read out of the cell
-// the reference record `reference` read out of the cell
-// `length` bytes of the cell's bytes at `at` copied into `out`, cut to `capacity` less its end: the bytes copied
 // whether `name` is a name: a letter or an underline first, letters, digits and underlines after
 EMBED_INLINE int references_is_name(const ReferencesCtx *args)
 {
@@ -343,8 +340,8 @@ EMBED_INLINE unsigned int references_view_of(const ReferencesCtx *args)
     return count;
 }
 
-// the references of the file `file_at` written over with the name, from the last to the first, in the file's view, a
-// file no view holds opened as one first: how many were written, or -1 with why given
+// the references of the file `file_at` written over with the name, from the last to the first, in the file's view. A
+// file that no view holds opens as one first. The call gives how many it wrote, or -1 with why given
 EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
 {
     ReferencesFile file;
@@ -397,7 +394,8 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
                       ? written + 1
                       : -1;
     }
-    // a file no tab held is written and its view closed again, as VS Code saves the files a refactoring changes
+    // the code writes a file that no tab held and closes its view again, as VS Code saves the files that a refactor
+    // changes
     if (opened_here)
     {
         char full[CLI_PATH_MAX_LEN];
@@ -436,7 +434,7 @@ int cli_references_rename(const CliReferencesPlaceCfg *args)
         written = (file_written < 0) ? -1 : written + file_written;
     }
     *args->files_out = s_references.files;
-    // the view displayed before is displayed again, the files opened for the rename behind it
+    // the view on display before shows again, the files opened for the rename behind it
     if ((displayed >= 0) && (cli_view_displayed() != displayed))
     {
         cli_view_show(&(CliViewAtCfg){.at = (unsigned int)displayed});
