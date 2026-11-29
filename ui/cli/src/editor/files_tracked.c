@@ -1,25 +1,26 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_tracked.c: whether git tracks a path or would, as the tree's branches are: a file it lists, a file in a
-// folder containing one it lists or at the tree's top, or a file in a folder the tree does not contain that git does
-// not ignore, git queried once a listing for each such folder. Every path is, in a tree git cannot read
+// files_tracked.c: whether git tracks a path or would, as the tree's branches are. That is a file that it lists, or a
+// file in a folder that holds one that it lists or at the tree's top. Also a file in a folder that the tree does not
+// contain and that git does not ignore. The code queries git once a listing for each such folder. In a tree that git
+// cannot read, every path is
 #include "../code/symbols.h"
 #include "../command_line/pool.h"
 #include "../machine/trust.h"
 #include "../text/text.h"
 #include "files_internal.h"
 
-// What git reported of one folder outside the tree it was queried about: where the folder's path starts in the
-// cache's text, and whether git ignores it
+// What git reported of one folder outside the tree that the code queried it about. That is where the folder's path
+// starts in the cache's text, and whether git ignores it
 typedef struct
 {
     unsigned long long path_at;
     int ignored;
 } TrackedCached;
 
-// What git reported of each folder outside the tree it was queried about, for the listing made at `at`: the answers
-// in a movable cell, how many and the cell's bytes, and their paths in a movable text cell, its bytes used and its
-// bytes, both grown to the most a listing has asked
+// What git reported of each folder outside the tree that the code queried it about, for the listing made at `at`. The
+// answers go in a movable cell, with how many and the cell's bytes. Their paths go in a movable text cell, with its
+// used bytes and its bytes. Both grow to the most that a listing asked
 typedef struct
 {
     const CarcerMovableEntry *cached;
@@ -44,9 +45,10 @@ typedef struct
     unsigned long long needed;
 } FilesTrackedCtx;
 
-// a movable cell of at least `needed` bytes holding the first `used` bytes of `cell`: `cell` itself where its
-// `capacity` bytes hold them, else a cell of twice the capacity until they fit, the bytes copied through, `cell`
-// given back and `capacity` set to the new bytes; NULL where the cells refuse the growth, `cell` and `capacity` kept
+// a movable cell of at least `needed` bytes that holds the first `used` bytes of `cell`. That is `cell` itself where
+// its `capacity` bytes hold them. Else it is a cell of twice the capacity until they fit, with the bytes copied
+// through, `cell` given back and `capacity` set to the new bytes. NULL where the cells refuse the growth, with `cell`
+// and `capacity` kept
 static const CarcerMovableEntry *tracked_cell_fit(const FilesTrackedCtx *args)
 {
     if (args->needed <= *args->capacity)
@@ -79,8 +81,8 @@ static const CarcerMovableEntry *tracked_cell_fit(const FilesTrackedCtx *args)
     *args->capacity = grown;
     return moved;
 }
-// the answer cached for `outside` of the listing made at `at`: 1 with whether git ignores it, or 0 where none is
-// cached; the answers cached for a listing before let go
+// the cached answer for `outside` of the listing made at `at`. 1 with whether git ignores it, or 0 where the cache
+// holds none. The code lets go of the cached answers for an earlier listing
 EMBED_INLINE int tracked_cache(const FilesTrackedCtx *args)
 {
     int *ignored = args->ignored;
@@ -170,8 +172,8 @@ int cli_files_track(const CliFilesRootPathCfg *args)
     {
         return 1;
     }
-    // the first folder down the path the tree does not contain: an empty folder git lists nothing of, a folder made
-    // since it was listed, or one git ignores, as a build's output is
+    // the first folder down the path that the tree does not contain. That is an empty folder that git lists nothing of,
+    // or a folder made since the last listing. Or one that git ignores, as a build's output is
     char outside[CLI_PATH_MAX_LEN];
     unsigned long long end = 0ULL;
     for (unsigned long long at = 0ULL;;)

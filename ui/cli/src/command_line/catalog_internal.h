@@ -37,44 +37,49 @@ typedef struct
 } CliPaths;
 
 // the files of `folder` whose names pass `filter`, or its folders where `filter` is NULL and `folders` is 1, into
-// `entries`, sorted by name, in a cell the size of the folder's count of them, the cell `entries` occupied given back
-// first
+// `entries`, sorted by name. They go in a cell the size of the folder's count of them, with the cell that `entries`
+// held given back first
 void cli_catalog_entries(const CliCatalogFolderCtx *args);
-// a list's cell taken at max a list holds as it is first made capacity in: 1 where `max` fit, or 0 where they do
-// not or the cell is refused
+// a list of names, its cell taken at the max that a list holds as the list is first made. 1 where `max` names fit, or 0
+// where they do not or the pool refuses the cell
 int cli_catalog_names_capacity(const CliCatalogNamesCtx *args);
+// a list of paths, its cell taken at the max that a list holds as the list is first made. 1 where `max` paths fit, or 0
+// where they do not or the pool refuses the cell
 int cli_catalog_paths_capacity(const CliCatalogMaxCtx *args);
-// a list's cell given back, the list left empty
-// what a file declares of itself, as cli_catalog_about reads it, and the first paragraph of a README that is prose and
-// not a heading, each in a cell the size of the lines it is read from: NULL where the file could not be read or the
-// cell is refused; and a text the catalog took given back
+// what a file declares of itself, as cli_catalog_about reads it, in a cell the size of the lines that the code reads it
+// from. NULL where the code could not read the file or the pool refuses the cell
 char *cli_catalog_about_alloc(const CliCatalogPathCtx *args);
+// the first paragraph of a README that is prose and not a heading. It goes in a cell the size of the lines that the
+// code reads it from. NULL where the code could not read the file or the pool refuses the cell
 char *cli_catalog_markdown_alloc(const CliCatalogPathOutCtx *args);
 // `name` joined onto `folder` into `path`, sized for CLI_PATH_MAX_LEN
 void cli_catalog_join(const CliCatalogFolderNameCtx *args);
-// the names a `case` in a script accepts on the line after `case "$<variable>" in`, each into `names`, sized for
-// `capacity`: their count; or, where `names` is NULL, the count of names it gives, the max it would put
+// the names that a `case` in a script accepts on the line after `case "$<variable>" in`, each into `names`, sized for
+// `capacity`. Their count. Or, where `names` is NULL, the count of names that it gives, the max that it would put
 unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args);
-// the parts the track driver runs, read from its usage text: the list after "in the order given:" across however many
-// string literals the source splits it into, each into `parts`, sized for `capacity`: their count; or, where `parts` is
-// NULL, the count of parts it gives, the max it would put
+// the parts that the track driver runs, read from its usage text. That is the list after "in the order given:" across
+// however many string literals the source splits it into. Each goes into `parts`, sized for `capacity`. Their count.
+// Or, where `parts` is NULL, the count of parts that it gives, the max that it would put
 unsigned int cli_catalog_driver_parts(const CliCatalogCapacityCtx *args);
 // a path's name without its extension into `out`, sized for CLI_NAME_MAX_LEN
 void cli_catalog_stem(const CliCatalogPathOutCtx *args);
-// a path's folder and name, by which two scripts of one name differ in the job list, into `out`, which is sized for
+// a path's folder and name, by which two scripts of one name differ in the job list, into `out`. It has room for
 // CLI_PATH_MAX_LEN (catalog_read.c)
 void cli_catalog_short(const CliCatalogOutCtx *args);
 
-// a job of a script, its id the group and its file, its title `title` or its file; a bash script that takes free
-// words as its job, traced where it is a build; a script's text in a cell of its size and a 0 after, given back by
-// persistent_buf_release, NULL where it could not be read or the cell is refused; the files of a folder whose names
-// pass `filter`, each by its path in the tree, into `list` from `at`, its capacity made for them: the count after; the
-// build scripts; and the sims (catalog_read.c)
+// a job of a script, its id the group and its file, and its title `title` or its file (catalog_read.c)
 void cli_catalog_script_job(const CliCatalogPathCtx *args);
+// a bash script that takes free words as its job, traced where it is a build
 void cli_catalog_bash_alone(const CliCatalogPathCtx *args);
+// a script's text in a cell of its size with a 0 after, given back by persistent_buf_release. NULL where the code could
+// not read it or the pool refuses the cell
 char *cli_catalog_script_alloc(const CliCatalogPathOutCtx *args);
+// the files of a folder whose names pass `filter`, each by its path in the tree, into `list` from `at`, with its
+// capacity made for them. The count after
 unsigned int cli_catalog_paths(const CliCatalogFilterCtx *args);
+// the build scripts
 void cli_catalog_builds(const CliCatalogPathCtx *args);
+// the sims
 void cli_catalog_sims(const CliCatalogPathCtx *args);
 // whether a name is a cfg's, a qasm circuit's, a Python script's, a view builder's, or a figure builder's
 int cli_catalog_is_cfg(const CliNameCfg *args);

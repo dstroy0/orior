@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_curl.c: the request a curl line sends, written as a request of a file, a line copied for cmd, its lines
-// ending in carets, read as cmd reads it; and the curl line that sends a request, for bash and the shells that read
-// quotes as it does
+// requests_curl.c: the request that a curl line sends, written as a request of a file. The code reads a line copied for
+// cmd, with its lines that end in carets, as cmd reads it. Also the curl line that sends a request, for bash and the
+// shells that read quotes as it does
 #include "../command_line/pool.h"
 #include "../text/base64.h"
 #include "../text/json_tree.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "requests_internal.h"
 
-// the max headers and pieces of data a curl line gives that are read
+// the max headers and pieces of data that the code reads from a curl line
 #define CLI_REQUESTS_CURL_MAX 4096u
 // A text of a curl line read: where it is and its length
 typedef struct
@@ -17,8 +17,8 @@ typedef struct
     const char *at;
     unsigned long long size;
 } CurlText;
-// A curl line read: its method and address where it gives them, its headers, its data joined by `&`, its forms, and
-// whether its data goes in the address
+// A read curl line: its method and address where it gives them, its headers, and its data joined by `&`. Also its
+// forms, and whether its data goes in the address
 typedef struct
 {
     CurlText method;
@@ -33,8 +33,8 @@ typedef struct
     int get;
 } CurlRead;
 
-// A reading's work state, a cell taken with the lock and given back with it: the line's words, the line with its carets
-// taken off, the texts made and the body, the request written, and what is read
+// A read's work state, a cell taken with the lock and given back with it. That is the line's words, the line with its
+// carets taken off, the made texts and the body. Also the written request, and what the code reads
 typedef struct
 {
     CliRequestsWords words;
@@ -163,8 +163,8 @@ EMBED_INLINE int curl_among(const RequestsCurlCtx *args)
     return among;
 }
 
-// the header `name: text` of a -H, `value_size` bytes of `value`, put on the line read with each side trimmed: 1, or 0
-// where the line contains the max headers; a value with no colon puts nothing
+// the header `name: text` of a -H, `value_size` bytes of `value`, put on the read line with each side trimmed. 1, or 0
+// where the line contains the max headers. A value with no colon puts nothing
 EMBED_INLINE int curl_header_line(const RequestsCurlCtx *args)
 {
     const char *const colon =
@@ -188,8 +188,9 @@ EMBED_INLINE int curl_header_line(const RequestsCurlCtx *args)
                       .value_size = text_end - text_start);
 }
 
-// a piece of data of a -d or its kin, `value_size` bytes of `value`, put on the body, and for --json the headers that
-// say the body and the answer are JSON where the line names neither: 1, or 0 where the line contains the max headers
+// a piece of data of a -d or its kin, `value_size` bytes of `value`, put on the body. For --json, also the headers that
+// say that the body and the answer are JSON, where the line names neither. 1, or 0 where the line contains the max
+// headers
 EMBED_INLINE int curl_data_put(const RequestsCurlCtx *args)
 {
     static const char *const json[2] = {"Content-Type", "Accept"};
@@ -211,8 +212,8 @@ EMBED_INLINE int curl_data_put(const RequestsCurlCtx *args)
     return fits;
 }
 
-// a piece of data of a --data-urlencode, `value_size` bytes of `value`, put on the body: the name and its `=` where it
-// has one as they are, and the rest encoded as a form encodes it
+// a piece of data of a --data-urlencode, `value_size` bytes of `value`, put on the body. The name and its `=`, where it
+// has one, go as they are. The rest goes encoded as a form encodes it
 EMBED_INLINE void curl_urlencoded_put(const RequestsCurlCtx *args)
 {
     curl_data_begin(args);
@@ -228,8 +229,8 @@ EMBED_INLINE void curl_urlencoded_put(const RequestsCurlCtx *args)
                .out = &s_curl->body_line);
 }
 
-// the form `name=text` of a -F, `value_size` bytes of `value`, put on the line read: 1, or 0 where the line contains
-// the max forms; a value with no `=` puts nothing
+// the form `name=text` of a -F, `value_size` bytes of `value`, put on the read line. 1, or 0 where the line contains
+// the max forms. A value with no `=` puts nothing
 EMBED_INLINE int curl_form_put(const RequestsCurlCtx *args)
 {
     const char *const equals =
@@ -251,8 +252,8 @@ EMBED_INLINE int curl_form_put(const RequestsCurlCtx *args)
     return fits;
 }
 
-// the user and password of a -u, `value_size` bytes of `value`, put on the line read as its basic authorization
-// header: 1, or 0 where the line contains the max headers
+// the user and password of a -u, `value_size` bytes of `value`, put on the read line as its basic authorization header.
+// 1, or 0 where the line contains the max headers
 EMBED_INLINE int curl_user_put(const RequestsCurlCtx *args)
 {
     const unsigned long long start = s_curl->created_line.at;
@@ -263,8 +264,9 @@ EMBED_INLINE int curl_user_put(const RequestsCurlCtx *args)
                       .name_size = 13u, .value = s_curl->made + start, .value_size = s_curl->created_line.at - start);
 }
 
-// the flag `flag` applied to the line read, `value_size` bytes of `value` its value, `valued` whether it is a flag that
-// takes one; a word that is no flag is the address: 1, or 0 where the line contains the max of what the flag puts
+// the flag `flag` applied to the read line, `value_size` bytes of `value` its value. `valued` tells whether it is a
+// flag that takes one. A word that is no flag is the address. 1, or 0 where the line contains the max of what the flag
+// puts
 EMBED_INLINE int curl_flag_applied(const RequestsCurlCtx *args)
 {
     const CurlText flag = args->flag;
@@ -345,8 +347,8 @@ EMBED_INLINE int curl_flag_applied(const RequestsCurlCtx *args)
     return fits;
 }
 
-// the flag `flag` of the word at `*at` read, its value `value` where it is joined to it by `=`, else the word after
-// it: 1, or 0 with why given
+// the flag `flag` of the word at `*at` read, with its value `value` where `=` joins it to it, else the word after it.
+// 1, or 0 with why given
 EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
 {
     unsigned int *at = args->at;
@@ -410,8 +412,8 @@ EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
     return fits;
 }
 
-// the name of the file at the end of `size` bytes of a path, as Rust's Path::file_name reads it: its start and length
-// into `start` and `length`, none where the path ends in `..` or has no name
+// the name of the file at the end of `size` bytes of a path, as Rust's Path::file_name reads it. Its start and length
+// go into `start` and `length`, none where the path ends in `..` or has no name
 EMBED_INLINE void curl_file_name(const RequestsCurlCtx *args)
 {
     unsigned long long *start = args->start;

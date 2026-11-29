@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_kernel.h: an open notebook's kernel: the kernels the machine has, read once into one cell, one of them
-// picked and started with the notebook receiver, the model its context; a code cell run on it, its outputs cleared
-// and its run bound to the id the kernel's messages answer; the kernel interrupted, restarted and stopped; and what the
-// notebook's bar shows of it, its display text and the tools that can act now (notebook_kernel.c)
+// notebook_kernel.h: an open notebook's kernel. The code reads the kernels that the machine has once, into one cell. It
+// picks one of them and starts it with the notebook receiver, the model its context. It runs a code cell on it, clears
+// its outputs, and binds its run to the id that the kernel's messages answer. Also the kernel interrupted, restarted
+// and stopped. Last, what the notebook's bar shows of it: its display text and the tools that can act now
+// (notebook_kernel.c)
 #ifndef NOTEBOOK_KERNEL_H
 #define NOTEBOOK_KERNEL_H
 #include "../command_line/cli_internal.h"
@@ -22,8 +23,9 @@ typedef struct CliNotebookKernelStopCfg CliNotebookKernelStopCfg;
 #define CLI_NOTEBOOK_TOOL_RESTART 8u
 #define CLI_NOTEBOOK_TOOL_STOP 16u
 
-// A kernel the machine has, a row of the kernels' movable cell read out by copy: its name, the text it is displayed by,
-// its language, whether it lacks what it runs on, and the line that installs that where it lacks it, empty where not
+// A kernel that the machine has, a row of the kernels' movable cell read out by copy. That is its name, its display
+// text, its language, and whether it does not have what it runs on. Also the line that installs that where it does not
+// have it, empty where not
 typedef struct
 {
     char name[CLI_NAME_MAX_LEN];
@@ -33,31 +35,37 @@ typedef struct
     char install[CLI_PATH_MAX_LEN];
 } CliNotebookKernelRow;
 
-// the text the kernel box of the notebook under `key` shows, the running kernel's display text or `no kernel`, its
-// bytes into `length_out`; and the mask of the bar's tools that can act now: Run All and Restart and Run All with a
-// code cell, Interrupt, Restart and Stop while a kernel runs
+// the text that the kernel box of the notebook under `key` shows, the running kernel's display text or `no kernel`, its
+// bytes into `length_out`
 const char *cli_notebook_kernel_label(const CliNotebookKernelStateCfg *args);
+// the mask of the bar's tools that can act now. Run All and Restart and Run All can act with a code cell, and
+// Interrupt, Restart and Stop while a kernel runs
 unsigned int cli_notebook_kernel_tools(const CliNotebookKernelStateCfg *args);
-// how many kernels the machine has, read once; the kernel `at` into `row`: 1, or 0 past the last; the kernels as the
-// menus' own rows, a kernel lacking what it needs a row that posts its install line: 1 where built; and the kernel
-// `name`, else the kernel `at`, started for the notebook under `key` in place of its kernel, recorded in its
-// metadata: 1, or 0 with why written and posted, a kernel lacking what it needs posting its install line
+// the count of the machine's kernels, read once
 unsigned int cli_notebook_kernels(const CliNotebookKernelPickCfg *args);
+// the kernel `at` into `row`. 1, or 0 past the last
 int cli_notebook_kernel_at(const CliNotebookKernelPickCfg *args);
+// the kernels as the menus' own rows, with a row that posts its install line for a kernel that does not have what it
+// needs. 1 where the code built them
 int cli_notebook_kernels_menu(const CliNotebookKernelPickCfg *args);
+// the kernel `name`, else the kernel `at`, started for the notebook under `key` in place of its kernel, and recorded in
+// its metadata. 1, or 0 with why written and posted. A kernel that does not have what it needs posts its install line
 int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args);
-// the cell `cell` of the notebook under `key` run: a markdown cell left, a code cell's outputs cleared and its text
-// sent to the notebook's kernel, the kernel the notebook records started first where none runs, else the first of
-// its language: 1, or 0 with why written and posted; every code cell run in order; and the kernel restarted, then
-// every code cell run
+// the cell `cell` of the notebook under `key` run. The code leaves a markdown cell. It clears a code cell's outputs and
+// sends its text to the notebook's kernel. First it starts the kernel that the notebook records where none runs, else
+// the first of its language. 1, or 0 with why written and posted
 int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args);
+// every code cell run in order
 int cli_notebook_kernel_execute_all(const CliNotebookKernelRunCfg *args);
+// the kernel restarted, then every code cell run
 int cli_notebook_kernel_restart_execute_all(const CliNotebookKernelRunCfg *args);
-// the notebook's kernel interrupted: 1, or 0 with why written; the kernel stopped and started again, every cell's runs,
-// edits and the cells deleted after they ran forgotten: 1, or 0 with why written; and the kernel stopped, the
-// sentence posted where its process had to be ended: 1, or 0 where none ran. Each leaves no cell running
+// the notebook's kernel interrupted. 1, or 0 with why written
 int cli_notebook_kernel_interrupt(const CliNotebookKernelStopCfg *args);
+// the kernel stopped and started again, with every cell's runs, edits and the cells deleted after they ran forgotten.
+// 1, or 0 with why written
 int cli_notebook_kernel_restart(const CliNotebookKernelStopCfg *args);
+// the kernel stopped, with the sentence posted where the code had to end its process. 1, or 0 where none ran. Each of
+// these three calls leaves no cell that runs
 int cli_notebook_kernel_end(const CliNotebookKernelStopCfg *args);
 
 struct CliNotebookKernelStateCfg

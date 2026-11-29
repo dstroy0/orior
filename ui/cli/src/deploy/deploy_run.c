@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// deploy_run.c: a deployment previewed, sent or rolled back: what each place has displayed, the files sent to every
-// place at once, a machine's release going in beside the one it runs, and every machine turned to the new release
-// only once every place has it; a place that fails leaves each on the release it had
+// deploy_run.c: a deployment previewed, sent or rolled back. The code shows what each place has, and sends the files to
+// every place at once. A machine's release goes in beside the one that it runs. The code turns every machine to the new
+// release only once every place has it. A place that fails leaves each on the release that it had
 #include "../code/git.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -22,13 +22,13 @@ typedef struct
     unsigned long long error_size;
 } CliDeploySending;
 
-// the tree deploy.json is read into for a run; each place's send, in the run's pool at the count of the places; and
-// the count of the sends still going, with their lock and wake
+// the tree that the code reads deploy.json into for a run, and each place's send, in the run's pool at the count of the
+// places. Also the count of the sends that still run, with their lock and wake
 static CliDeployTree s_tree;
 static CliDeploySending *s_sending;
 static unsigned int s_going;
 static CliWake s_send_wake = CLI_WAKE_INIT;
-// what each place's send is given
+// what each place's send gets
 static const char *s_release;
 static unsigned long long s_time;
 static int s_replace;
@@ -86,8 +86,8 @@ static void run_send(void *context)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_send_wake);
 }
 
-// the deployment's places read, each place's lists and send placed in the run's pool at the count of the places, and
-// its patterns set: 1, or 0 with why given
+// the deployment's places read, with each place's lists and send placed in the run's pool at the count of the places.
+// Also its patterns set. 1, or 0 with why given
 EMBED_INLINE int run_positions(const DeployRunCtx *args)
 {
     const char *root = args->root;
@@ -144,8 +144,8 @@ EMBED_INLINE int run_positions(const DeployRunCtx *args)
     return 1;
 }
 
-// what the run sends printed, and what each place has against it: 1, or 0 with why given where a place is not reached
-// and the run sends
+// what the run sends, printed, and what each place has against it. 1, or 0 with why given where the code cannot reach a
+// place and the run sends
 EMBED_INLINE int run_show(const DeployRunCtx *args)
 {
     int replace = args->replace;
@@ -306,7 +306,7 @@ EMBED_INLINE int run_fail(const DeployRunCtx *args)
     return 0;
 }
 
-// each place turned to the new release, or left containing the files sent, and its record written: 1, or 0 with why
+// each place turned to the new release, or left with the sent files in it, and its record written. 1, or 0 with why
 // given
 EMBED_INLINE int run_turn(const DeployRunCtx *args)
 {
@@ -359,7 +359,7 @@ EMBED_INLINE int run_turn(const DeployRunCtx *args)
     return 1;
 }
 
-// every cell of the run given back with the tree it was read from and what its places had, its lists emptied
+// every cell of the run given back, with the tree that the code read it from and what its places had, its lists emptied
 static void run_free(void)
 {
     CliDeployRun *const run = &g_cli_deploy;
@@ -433,7 +433,7 @@ int cli_deploy_run(const CliDeployRootCfg *args)
             long long when = 0;
             int clean = 0;
             const unsigned long long now = cli_wall_milliseconds() / 1000u;
-            // a commit's time before 1970 is taken as 1970
+            // the code takes a commit's time before 1970 as 1970
             if (EMBED_CALL(cli_git_root_commit.head, CliGitRootCommitCfg, .root = root, .commit = commit, .when = &when,
                            .clean = &clean))
             {

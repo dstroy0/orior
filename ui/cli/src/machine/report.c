@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // report.c: whether errors file on their own, stored in settings.json in orior's own folder with the window's own
-// settings retained as they are; what identifies the reporter struck from a report; an error's fingerprint; and the
+// settings kept as they are. Also what identifies the reporter, struck from a report, an error's fingerprint, and the
 // run's recent errors
 #include "report.h"
 
@@ -12,17 +12,17 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "memoria_anularis/memoria_anularis.h"
 
-// the latest errors retained for a report that requests them, and the max bytes of each; the nodes and the bytes
-// of texts a tree of the settings reserves over for the answer, beyond its copy of the settings; and the bytes the
-// settings written and a text struck are taken with
+// the latest errors kept for a report that requests them, and the max bytes of each. The nodes and the bytes of texts
+// that a tree of the settings keeps over for the answer, beyond its copy of the settings. Also the extra bytes that the
+// code takes for the written settings and a struck text
 #define CLI_REPORT_ERROR (1u << 16u)
 #define CLI_REPORT_ANSWER_NODES 4u
 #define CLI_REPORT_ANSWER_TEXT 64ULL
 #define CLI_REPORT_STRUCK_MORE 64ULL
 
 // the run's recent errors, movable cells each of its error's bytes with their end, the segments of MMgr's ring, under
-// the lock; the ring is positioned over its part of the rings block at the first error, its segments a power of two
-// over the max retained
+// the lock. The code lays the ring out over its part of the rings block at the first error. Its segments are a power of
+// two over the max kept
 EMBED_STATIC_ASSERT(MMGR_RING_POW2(CLI_REPORT_RETAIN_RING) && (CLI_REPORT_RETAIN_RING >= CLI_REPORT_RETAIN_MAX),
                     "the errors ring's segments are a power of two over the errors retained");
 static mmgr_ring s_errors_ring;
@@ -71,9 +71,10 @@ EMBED_INLINE int cli_settings_path(const ReportCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// settings.json read, the lock acquired, into a tree of its own sized to it, with capacity over for a copy of it and
-// the answer where `copied` is 1: its object, or CLI_JSON_NONE where it is not there or does not read, the tree then
-// reserving capacity for the answer alone where `copied` is 1; the tree released through persistent_buf_release
+// settings.json read, with the lock taken, into a tree of its own sized to it. Where `copied` is 1, the tree has
+// capacity over for a copy of it and the answer. Its object, or CLI_JSON_NONE where it is not there or does not read.
+// Then the tree keeps capacity for the answer alone where `copied` is 1. The code releases the tree through
+// persistent_buf_release
 EMBED_INLINE unsigned int cli_settings(const ReportCtx *args)
 {
     CliJson *json = args->json;
@@ -85,7 +86,7 @@ EMBED_INLINE unsigned int cli_settings(const ReportCtx *args)
                                            ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
                                                         .size_pointer = &size, .owner = g_cli_machine_owner)
                                            : NULL;
-    // the file's bytes are read as its text
+    // the code reads the file's bytes as its text
     const char *const text = (const char *)bytes;
     const unsigned int tokens =
         (args->copied && (bytes != NULL))
@@ -277,9 +278,10 @@ EMBED_INLINE void cli_on_replace(const ReportCtx *args)
     mmgr_line_finish(args->out);
 }
 
-// `found`, three characters or more, struck from the text `*struck` contains as `put`, as it is, with its slashes
-// leaning forward, and with them leaning back, each pass into a cell of its own sized to the text and the one before
-// given back; where a cell is refused the text is let go whole, and nothing it contained goes out unstruck
+// `found`, three characters or more, struck from the text that `*struck` contains, as `put`. The code strikes it as it
+// is, with its slashes forward, and with them back. Each pass goes into a cell of its own sized to the text, with the
+// one before given back. Where the pool refuses a cell, the code lets the text go whole, and nothing that it contained
+// goes out unstruck
 EMBED_INLINE void cli_strike(const ReportCtx *args)
 {
     char **struck = args->struck;

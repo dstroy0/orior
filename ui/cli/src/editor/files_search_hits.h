@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_search_hits.h: the lines a search's workers find, each worker's in a store only it writes until it ends, and
-// the stores read back as one list in the order of the files and of the lines in each (files_search_hits.c). A worker
-// takes its files in their order and reads each from its start, so the lines in its store are in that order, and no
-// file's lines are in two stores
+// files_search_hits.h: the lines that a search's workers find. Each worker's go in a store that only it writes until it
+// ends. The code reads the stores back as one list, in the order of the files and of the lines in each
+// (files_search_hits.c). A worker takes its files in their order and reads each from its start. Thus the lines in its
+// store are in that order, and no file's lines are in two stores
 #ifndef FILES_SEARCH_HITS_H
 #define FILES_SEARCH_HITS_H
 #include "embed_dispatch_layout.h"
@@ -14,8 +14,8 @@ typedef struct CliFilesSearchHitsCfg CliFilesSearchHitsCfg;
 // the bytes of each cell a store takes, which fits many lines of the max bytes one takes
 #define CLI_HIT_CELL_BYTES (64ULL * 1024ULL)
 
-// A line found, stored until the search ends: the line its worker stored after it, the bytes of its text, which are
-// in the cell directly after it, the line and column, its file's place, and its text's size
+// A found line, stored until the search ends: the line that its worker stored after it. Also the bytes of its text,
+// which are in the cell directly after it, the line and column, its file's place, and its text's size
 typedef struct CliSearchHit CliSearchHit;
 struct CliSearchHit
 {
@@ -35,8 +35,8 @@ struct CliHitCell
     unsigned long long used;
 };
 
-// One worker's lines: the first still to be read back, the last stored, how many were stored, and the cells they are
-// in, first and last. All zero is an empty store
+// One worker's lines: the first that the code still reads back, the last stored, and how many the store holds. Also the
+// cells that they are in, first and last. All zero is an empty store
 typedef struct
 {
     CliSearchHit *first;
@@ -46,8 +46,8 @@ typedef struct
     CliHitCell *cell_last;
 } CliSearchHits;
 
-// A line located after a search, a record of the located lines' movable cell: its line and column counted from 1,
-// its file's place among the files searched, its text's bytes and the text's place in the cell
+// A line kept after a search, a record of the kept lines' movable cell. That is its line and column counted from 1, its
+// file's place among the searched files, its text's bytes, and the text's place in the cell
 typedef struct
 {
     unsigned long long line;
@@ -58,9 +58,9 @@ typedef struct
 } CliStandingLine;
 
 // a line stored last in the store `hits`, its text cut to CLI_HIT_BYTES. A store with CLI_HITS_MAX lines lets the line
-// go, since it comes after each of them, and so does a store whose take the cellblock refuses
+// go, as the line comes after each of them. A store whose take the cellblock refuses lets it go too
 void cli_hits_put(const CliFilesSearchHitsCfg *args);
-// the first line left among the `stores` stores from `hits`, taken off its store: NULL where none is left
+// the first line that remains among the `stores` stores from `hits`, taken off its store. NULL where none remains
 const CliSearchHit *cli_hits_next(const CliFilesSearchHitsCfg *args);
 // the cells of the `stores` stores from `hits` released, each store empty again
 
@@ -75,12 +75,7 @@ struct CliFilesSearchHitsCfg
     unsigned long long size;
 };
 
-// the lines the last search left located, where it was asked to, in one movable cell (files_search.c): how many; the
-// line `at`, in the order of the files and of the lines in each, read into `line_out`: 1, or 0 where none is there;
-// a located line's text copied into `out` of `capacity` bytes with its end, cut to the capacity: the bytes copied;
-// how many files the lines were found in, and the first line of the file `file` among them, the count where `file` is
-// past the last; the file `file`'s path from the tree's top; and the lines let go with the files they were found in,
-// their cell released
+// how many lines the last search kept, where the caller asked it to, in one movable cell (files_search.c)
 unsigned int cli_search_located_count(void);
 // the located line `at` into `line_out`; a line's text into `out` of `capacity` bytes; the file `file`'s first row and
 // its path into `path_out`
@@ -94,11 +89,18 @@ typedef struct
     unsigned int file;
     char *path_out;
 } CliSearchLocatedCfg;
+// the kept line `at`, in the order of the files and of the lines in each, read into `line_out`. 1, or 0 where none is
+// there
 int cli_search_located_line(const CliSearchLocatedCfg *args);
+// a kept line's text copied into `out` of `capacity` bytes with its end, cut to the capacity. The bytes copied
 unsigned long long cli_search_located_text(const CliSearchLocatedCfg *args);
+// how many files the code found the lines in
 unsigned int cli_search_located_files(void);
+// the first line of the file `file` among them, the count where `file` is past the last
 unsigned int cli_search_located_file_first(const CliSearchLocatedCfg *args);
+// the file `file`'s path from the tree's top
 const char *cli_search_located_path(const CliSearchLocatedCfg *args);
+// the lines let go with the files that the code found them in, and their cell released
 void cli_search_located_free(void);
 
 typedef struct
