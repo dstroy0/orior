@@ -32,8 +32,8 @@ static void foot_row_draw(const GuiPaneCfg *args)
     mmgr_line_decimal(&line, args->row, 1u);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
                      .size = GUI_PANE_ROW_SIZE,
-                     .x_f32 = (float)(args->rect.x +
-                                      EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT)),
+                     .x_f32 = (float)(args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
+                                                                .x = GUI_PANE_PAD_LEFT)),
                      .text = digits, .length = line.at, .color = args->palette->text);
 }
 
@@ -62,8 +62,10 @@ static int rect_touched(const GuiRaster *raster, GuiRect rect, GuiColor ground)
     return 0;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -85,9 +87,8 @@ int main(void)
     GuiIcons icons;
     EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &icons);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
 
     const GuiRect foot = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = &s_foot_table, .frame = &frame);
     const GuiRect side = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = &gui_explorer_table, .frame = &frame);
@@ -99,12 +100,12 @@ int main(void)
 
     // an opaque ground no part of the pane is drawn in: a pixel the pane touches differs from it
     const GuiColor ground = 0xFF102030u;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster,
-               .rect = (GuiRect){0, 0, 1440, 920}, .color = ground);
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+               .color = ground);
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = &s_foot_table, .pane_read = &pane, .frame = &frame, .raster = &raster,
-               .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Foot", .tree = "");
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = &s_foot_table, .pane_read = &pane, .frame = &frame,
+               .raster = &raster, .glyphs = &glyphs, .icons = &icons, .palette = palette, .title = "Foot", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the foot table draws inside the panel");
     cli_check(!rect_touched(&raster, frame.side, ground), "the foot table draws nothing in the side");
     cli_check(!rect_touched(&raster, frame.editor, ground), "the foot table draws nothing in the editor");
@@ -122,13 +123,13 @@ int main(void)
 
     const int row_height = EMBED_CALL(gui_pane.row_height, GuiPaneCfg, .table = &s_foot_table, .frame = &frame);
     const int displayed = (frame.terminal.y + frame.terminal.height - rows_top) / row_height;
-    cli_check(EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = &s_foot_table, .pane = &pane, .frame = &frame,
-                         .rows = 1000) &&
-                  (pane.scroll == FOOT_ROWS - (unsigned int)displayed),
-              "the wheel scrolls no further than the last row fills the panel");
-    cli_check(!EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = &s_foot_table, .pane = &pane, .frame = &frame,
-                          .rows = 1),
-              "a turn past the end moves nothing");
+    cli_check(
+        EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = &s_foot_table, .pane = &pane, .frame = &frame, .rows = 1000) &&
+            (pane.scroll == FOOT_ROWS - (unsigned int)displayed),
+        "the wheel scrolls no further than the last row fills the panel");
+    cli_check(
+        !EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = &s_foot_table, .pane = &pane, .frame = &frame, .rows = 1),
+        "a turn past the end moves nothing");
 
     frame.terminal_share = 50;
     const GuiPaneCfg faded = {.table = &s_foot_table, .frame = &frame};

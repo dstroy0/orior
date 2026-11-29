@@ -35,8 +35,10 @@ static unsigned int image_bytes(unsigned int size)
     return ICON_BITMAP_HEADER + size * size * 4u + mask_row * size;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     char why_text[1024];
     VerbaLinea why = {why_text, sizeof(why_text), 0ull};

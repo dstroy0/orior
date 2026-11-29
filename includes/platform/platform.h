@@ -425,6 +425,9 @@ int platform_file_ended(const PlatformFile *file);
 // the file at `path` removed: 1, or 0 where the system refused or no file was there
 int platform_file_removed(const char *path);
 
+// the empty folder at `path` removed: 1, or 0 where the system refused or no empty folder was there
+int platform_folder_removed(const char *path);
+
 // the folder at `path` made: 1 where it is there after the call, made now or before
 int platform_folder_made(const char *path);
 

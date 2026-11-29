@@ -40,62 +40,81 @@ static void scrollbar_checked(GuiRaster *raster, const GuiPalette *palette, GuiS
     unsigned long long first = 0ull;
 
     // the whole in view: no scrollbar
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = (GuiRect){0, 0, (int)raster->width, (int)raster->height},
-               .color = SCROLLBAR_TEST_UNDER);
-    cli_check(!EMBED_CALL(gui_scrollbar.needed, GuiScrollbarCfg, .total = 20ull, .displayed = 20ull), "a whole in view needs no scrollbar");
-    EMBED_CALL(gui_scrollbar.draw, GuiScrollbarCfg, .bar_read = bar, .raster = raster, .palette = palette, .total = 20ull, .displayed = 30ull);
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+               .rect = (GuiRect){0, 0, (int)raster->width, (int)raster->height}, .color = SCROLLBAR_TEST_UNDER);
+    cli_check(!EMBED_CALL(gui_scrollbar.needed, GuiScrollbarCfg, .total = 20ull, .displayed = 20ull),
+              "a whole in view needs no scrollbar");
+    EMBED_CALL(gui_scrollbar.draw, GuiScrollbarCfg, .bar_read = bar, .raster = raster, .palette = palette,
+               .total = 20ull, .displayed = 30ull);
     cli_check(!painted(raster, rect), "and none is drawn");
-    cli_check(EMBED_CALL(gui_scrollbar.hit, GuiScrollbarCfg, .bar_read = bar, .total = 20ull, .displayed = 20ull, .x = middle_x, .y = middle_y) == GUI_SCROLLBAR_NONE,
+    cli_check(EMBED_CALL(gui_scrollbar.hit, GuiScrollbarCfg, .bar_read = bar, .total = 20ull, .displayed = 20ull,
+                         .x = middle_x, .y = middle_y) == GUI_SCROLLBAR_NONE,
               "and a press there lands on none");
 
     // a quarter in view: the thumb a quarter of the track, at its start for the first line and its end for the last
-    const GuiRect start = EMBED_CALL(gui_scrollbar.thumb, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull, .first = 0ull);
-    cli_check(((across ? start.x : start.y) == track_start) && ((across ? start.width : start.height) == track_length / 4),
+    const GuiRect start = EMBED_CALL(gui_scrollbar.thumb, GuiScrollbarCfg, .bar_read = bar, .total = 400ull,
+                                     .displayed = 100ull, .first = 0ull);
+    cli_check(((across ? start.x : start.y) == track_start) &&
+                  ((across ? start.width : start.height) == track_length / 4),
               "a quarter in view makes a quarter of the track, at its start");
-    const GuiRect end = EMBED_CALL(gui_scrollbar.thumb, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull, .first = 300ull);
-    cli_check((across ? end.x + end.width : end.y + end.height) == track_start + track_length, "the last lines put it at the track's end");
-    const GuiRect least = EMBED_CALL(gui_scrollbar.thumb, GuiScrollbarCfg, .bar_read = bar, .total = 1000000ull, .displayed = 10ull);
-    cli_check((across ? least.width : least.height) == GUI_SCROLLBAR_THUMB_MIN, "a thumb is never shorter than its least");
+    const GuiRect end = EMBED_CALL(gui_scrollbar.thumb, GuiScrollbarCfg, .bar_read = bar, .total = 400ull,
+                                   .displayed = 100ull, .first = 300ull);
+    cli_check((across ? end.x + end.width : end.y + end.height) == track_start + track_length,
+              "the last lines put it at the track's end");
+    const GuiRect least =
+        EMBED_CALL(gui_scrollbar.thumb, GuiScrollbarCfg, .bar_read = bar, .total = 1000000ull, .displayed = 10ull);
+    cli_check((across ? least.width : least.height) == GUI_SCROLLBAR_THUMB_MIN,
+              "a thumb is never shorter than its least");
 
     // presses, at a place along the scrollbar's own way
-    const GuiRect thumb = EMBED_CALL(gui_scrollbar.thumb, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull, .first = 150ull);
+    const GuiRect thumb = EMBED_CALL(gui_scrollbar.thumb, GuiScrollbarCfg, .bar_read = bar, .total = 400ull,
+                                     .displayed = 100ull, .first = 150ull);
     const int thumb_start = across ? thumb.x : thumb.y;
     const int thumb_length = across ? thumb.width : thumb.height;
-    const int places[5] = {(across ? rect.x : rect.y) + 2, (across ? rect.x + rect.width : rect.y + rect.height) - 2, thumb_start + 2, thumb_start - 2,
-                           thumb_start + thumb_length + 2};
-    const unsigned int lands[5] = {GUI_SCROLLBAR_UP, GUI_SCROLLBAR_DOWN, GUI_SCROLLBAR_THUMB, GUI_SCROLLBAR_ABOVE, GUI_SCROLLBAR_BELOW};
+    const int places[5] = {(across ? rect.x : rect.y) + 2, (across ? rect.x + rect.width : rect.y + rect.height) - 2,
+                           thumb_start + 2, thumb_start - 2, thumb_start + thumb_length + 2};
+    const unsigned int lands[5] = {GUI_SCROLLBAR_UP, GUI_SCROLLBAR_DOWN, GUI_SCROLLBAR_THUMB, GUI_SCROLLBAR_ABOVE,
+                                   GUI_SCROLLBAR_BELOW};
     unsigned int landed = 0u;
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        landed += (EMBED_CALL(gui_scrollbar.hit, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull, .first = 150ull,
-                              .x = across ? places[at] : middle_x, .y = across ? middle_y : places[at]) == lands[at])
+        landed += (EMBED_CALL(gui_scrollbar.hit, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull,
+                              .first = 150ull, .x = across ? places[at] : middle_x,
+                              .y = across ? middle_y : places[at]) == lands[at])
                       ? 1u
                       : 0u;
     }
-    cli_check(landed == 5u, "a press lands on the arrow before, the arrow after, the thumb, and the track before and after it");
+    cli_check(landed == 5u,
+              "a press lands on the arrow before, the arrow after, the thumb, and the track before and after it");
 
     // a thumb dragged
     EMBED_CALL(gui_scrollbar.first_at, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull,
                .x = across ? track_start : middle_x, .y = across ? middle_y : track_start, .first_out = &first);
     cli_check(first == 0ull, "a thumb dragged to the track's start shows the first line");
     EMBED_CALL(gui_scrollbar.first_at, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull,
-               .x = across ? track_start + track_length : middle_x, .y = across ? middle_y : track_start + track_length, .first_out = &first);
+               .x = across ? track_start + track_length : middle_x, .y = across ? middle_y : track_start + track_length,
+               .first_out = &first);
     cli_check(first == 300ull, "and past its end the last lines");
     EMBED_CALL(gui_scrollbar.first_at, GuiScrollbarCfg, .bar_read = bar, .total = 400ull, .displayed = 100ull,
                .x = across ? thumb_start : middle_x, .y = across ? middle_y : thumb_start, .first_out = &first);
     // a pixel of the thumb's way is for the lines that can be first over the room the thumb moves in
     const unsigned long long pixel_lines = (300ull + (unsigned long long)(track_length - thumb_length) - 1ull) /
                                            (unsigned long long)(track_length - thumb_length);
-    cli_check((first + pixel_lines >= 150ull) && (first <= 150ull + pixel_lines), "and where it is, the line it is for within a pixel's lines");
+    cli_check((first + pixel_lines >= 150ull) && (first <= 150ull + pixel_lines),
+              "and where it is, the line it is for within a pixel's lines");
 
     // drawn
-    EMBED_CALL(gui_scrollbar.draw, GuiScrollbarCfg, .bar_read = bar, .raster = raster, .palette = palette, .total = 400ull, .displayed = 100ull, .first = 150ull);
-    cli_check(painted(raster, across ? (GuiRect){thumb.x + (thumb.width / 2), thumb.y, 1, thumb.height} : (GuiRect){thumb.x, thumb.y + (thumb.height / 2), thumb.width, 1}),
+    EMBED_CALL(gui_scrollbar.draw, GuiScrollbarCfg, .bar_read = bar, .raster = raster, .palette = palette,
+               .total = 400ull, .displayed = 100ull, .first = 150ull);
+    cli_check(painted(raster, across ? (GuiRect){thumb.x + (thumb.width / 2), thumb.y, 1, thumb.height}
+                                     : (GuiRect){thumb.x, thumb.y + (thumb.height / 2), thumb.width, 1}),
               "the thumb is drawn");
     cli_check(!painted(raster, (GuiRect){thumb.x, thumb.y, 1, 1}), "round at its ends, its corner clear");
-    const GuiRect before = across ? (GuiRect){rect.x, rect.y, GUI_SCROLLBAR_ARROW, rect.height} : (GuiRect){rect.x, rect.y, rect.width, GUI_SCROLLBAR_ARROW};
-    const GuiRect after = across ? (GuiRect){rect.x + rect.width - GUI_SCROLLBAR_ARROW, rect.y, GUI_SCROLLBAR_ARROW, rect.height}
-                                 : (GuiRect){rect.x, rect.y + rect.height - GUI_SCROLLBAR_ARROW, rect.width, GUI_SCROLLBAR_ARROW};
+    const GuiRect before = across ? (GuiRect){rect.x, rect.y, GUI_SCROLLBAR_ARROW, rect.height}
+                                  : (GuiRect){rect.x, rect.y, rect.width, GUI_SCROLLBAR_ARROW};
+    const GuiRect after =
+        across ? (GuiRect){rect.x + rect.width - GUI_SCROLLBAR_ARROW, rect.y, GUI_SCROLLBAR_ARROW, rect.height}
+               : (GuiRect){rect.x, rect.y + rect.height - GUI_SCROLLBAR_ARROW, rect.width, GUI_SCROLLBAR_ARROW};
     cli_check(painted(raster, before) && painted(raster, after), "and both arrows with it");
     const GuiRect clear = across ? (GuiRect){track_start, rect.y, thumb_start - track_start - 1, rect.height}
                                  : (GuiRect){rect.x, track_start, rect.width, thumb_start - track_start - 1};
@@ -105,11 +124,14 @@ static void scrollbar_checked(GuiRaster *raster, const GuiPalette *palette, GuiS
     const unsigned char *const made = bar->arrow_before.cover;
     bar->arrow_cover[0][0] = 77u;
     EMBED_CALL(gui_scrollbar.layout, GuiScrollbarCfg, .bar = bar, .rect = rect, .across = across, .scale = 100);
-    cli_check((bar->arrow_before.cover == made) && (bar->arrow_cover[0][0] == 77u), "a layout at the same scale and direction makes no mask again");
+    cli_check((bar->arrow_before.cover == made) && (bar->arrow_cover[0][0] == 77u),
+              "a layout at the same scale and direction makes no mask again");
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),

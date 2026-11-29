@@ -434,7 +434,7 @@ includes/compositor/compositor.h	7
 includes/coverage/coverage.c	5
 includes/coverage/coverage.h	2
 includes/exact_types/integers/exact_integer_hash.c	2
-includes/file_defs/file_defs.sh	2
+includes/file_defs/file_defs.sh	1
 includes/file_defs/kernel_blob/forms_blob.h	1
 includes/file_defs/kernel_blob/kernel_blob.h	1
 includes/file_defs/kfile_lines/kfile_lines.h	1
@@ -637,7 +637,6 @@ src/cu/transpiler/lstar/protocol/khw_learn/standing.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/turning.c	1
 src/cu/transpiler/lstar/protocol/qry_run.sh	4
 src/cu/transpiler/lstar/protocol/table/identity/known.cu	1
-src/cu/transpiler/lstar/protocol/table/identity/pair_put.cu	1
 src/cu/transpiler/lstar/protocol/table/pcie.krs	5
 src/cu/transpiler/lstar/protocol/table/sm_86.kdm	1
 src/cu/transpiler/lstar/protocol/table/vhdl.krs	1
@@ -1192,7 +1191,7 @@ utils/test/examples/cu/cell_tracking/peaks_test.cu	7
 utils/test/examples/cu/cell_tracking/sort_test.cu	40
 utils/test/examples/python/cell_tracking/score_metric_test.py	4
 utils/test/harness.py	2
-utils/test/harness_build.py	20
+utils/test/harness_build.py	19
 utils/test/harness_cli.py	17
 utils/test/harness_container.py	16
 utils/test/harness_cu.py	11
@@ -1649,7 +1648,7 @@ utils/test/src/ui/gui/git_test.c	3
 utils/test/src/ui/gui/glass_test.c	5
 utils/test/src/ui/gui/glyphs_test.c	4
 utils/test/src/ui/gui/ground_bench.c	3
-utils/test/src/ui/gui/gui_test.sh	5
+utils/test/src/ui/gui/gui_test.sh	4
 utils/test/src/ui/gui/gutter_test.c	1
 utils/test/src/ui/gui/icon_file.c	2
 utils/test/src/ui/gui/icons_test.c	5

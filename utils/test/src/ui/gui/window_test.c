@@ -2966,8 +2966,10 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"view_thread", view_thread_checked},
                                        {"file", file_checked}};
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check_folder("window_tree", s_root);
     // Write the symbol commands' files before the tree's read, which lets its walk read them.

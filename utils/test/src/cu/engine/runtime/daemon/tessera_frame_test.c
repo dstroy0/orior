@@ -158,10 +158,10 @@ static unsigned long long frame_test_error(unsigned long long *failed)
     return cases;
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     unsigned long long failed_total = 0ull;
     unsigned long long failed = 0ull;
     unsigned long long cases = frame_test_round_trip(&failed);

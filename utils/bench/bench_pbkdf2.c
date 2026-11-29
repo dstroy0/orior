@@ -28,10 +28,10 @@
 /** @brief Derivations to time. */
 #define TRIALS 2000u
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     // The all-zero-entropy mnemonic of the BIP-39 vectors, with no passphrase.
     static const char base[] = "abandon abandon abandon abandon abandon abandon abandon abandon "
                                "abandon abandon abandon about";

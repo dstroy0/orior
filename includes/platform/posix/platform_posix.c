@@ -427,6 +427,11 @@ int platform_file_removed(const char *path)
     return unlink(path) == 0;
 }
 
+int platform_folder_removed(const char *path)
+{
+    return rmdir(path) == 0;
+}
+
 // the separators of a path on the POSIX systems, and the one that they write. They have no mark for the name of a
 // drive, because they have no drives
 const char g_platform_separators[] = "/";
@@ -496,6 +501,23 @@ unsigned long long platform_epoch_microseconds(void)
     return ((clock_gettime(CLOCK_REALTIME, &now) == 0) && (now.tv_sec > 0))
                ? (((unsigned long long)now.tv_sec * 1000000ULL) + ((unsigned long long)now.tv_nsec / 1000ULL))
                : 0ULL;
+}
+
+PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler handler)
+{
+    return signal(number, handler);
+}
+
+char **platform_arguments_read(int *count)
+{
+    // the entry of the program gives the words on this system
+    *count = 0;
+    return NULL;
+}
+
+void platform_initializers_run(void)
+{
+    // the loader of the system runs the initializers of the image on this system
 }
 
 void platform_process_exited(int code)

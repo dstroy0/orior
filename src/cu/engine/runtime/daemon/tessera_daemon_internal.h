@@ -18,6 +18,7 @@
 #include <direct.h>
 #include <windows.h>
 #else
+#include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>

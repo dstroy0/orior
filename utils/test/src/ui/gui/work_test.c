@@ -118,8 +118,10 @@ static int rect_touched(const GuiRaster *raster, GuiRect rect, GuiColor ground)
     return 0;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -129,12 +131,11 @@ int main(void)
     EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
     const GuiColor ground = 0xFF102030u;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster,
-               .rect = (GuiRect){0, 0, 1440, 920}, .color = ground);
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+               .color = ground);
     const int left_x = frame.editor.x + 10;
     const int right_x = frame.editor.x + frame.editor.width - 10;
     const int middle_y = frame.editor.y + (frame.editor.height / 2);
@@ -164,8 +165,8 @@ int main(void)
     cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame, .x = left_x, .y = middle_y) ==
                   7u,
               "a pixel on a control of the view hits it");
-    cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame, .x = right_x,
-                         .y = middle_y) == GUI_WORK_NOTHING,
+    cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame, .x = right_x, .y = middle_y) ==
+                  GUI_WORK_NOTHING,
               "a pixel of the view on none of its controls hits nothing of it");
     cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame,
                          .x = frame.map.x + (frame.map.width / 2), .y = middle_y) == GUI_WORK_NOTHING,
@@ -179,10 +180,10 @@ int main(void)
     cli_check(EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .index = GUI_WORK_NOTHING) &&
                   (s_seen[0].pressed == 7u),
               "a press on nothing of the view is taken and reaches nothing");
-    cli_check(EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = &work, .frame = &frame, .x = left_x, .y = middle_y,
-                         .rows = 2) &&
-                  (s_seen[0].rows == 2),
-              "the wheel over the editor reaches the view");
+    cli_check(
+        EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = &work, .frame = &frame, .x = left_x, .y = middle_y, .rows = 2) &&
+            (s_seen[0].rows == 2),
+        "the wheel over the editor reaches the view");
     cli_check(!EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = &work, .frame = &frame, .x = frame.side.x + 4,
                           .y = middle_y, .rows = 5) &&
                   (s_seen[0].rows == 2),

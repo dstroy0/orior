@@ -89,10 +89,10 @@ static int measure_test_child_ends(unsigned long long *failed)
     return 2;
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     unsigned long long failed = 0ull;
     unsigned long long cases = 0ull;
     PlatformDeviceIdentity properties;

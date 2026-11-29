@@ -41,14 +41,11 @@
 
 #ifdef _WIN32
 #define NOMINMAX
-#include <direct.h>
 #include <windows.h>
-#define ENGINE_DIRECTORY_REMOVE(path_) _rmdir(path_)
 #else
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#define ENGINE_DIRECTORY_REMOVE(path_) rmdir(path_)
 #endif
 
 void engine_error_latch(const EngineError *error);

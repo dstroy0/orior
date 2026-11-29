@@ -36,7 +36,8 @@ static void catalog_positioned(void)
     EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = &s_catalog, .text = "job.sh",
                .program = CLI_PROGRAM_BASH);
     (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma",
-                     .group = "sim", .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation", .opens = "");
+                     .group = "sim", .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation",
+                     .opens = "");
 }
 
 // the row `at` of the CLI's rows, its type into `type`: 1, or 0 past the last
@@ -105,8 +106,10 @@ static int rect_reddened(const GuiRaster *raster, GuiRect rect)
     return 0;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -127,9 +130,8 @@ int main(void)
     GuiIcons icons;
     EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &icons);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
     const GuiColor ground = 0xFF102030u;
     const GuiPaneTable *const table = &gui_run_table;
     EMBED_CALL(cli_job_runs_woken.begin, CliJobRunsWokenCfg, .woken = NULL);
@@ -188,9 +190,10 @@ int main(void)
               "Escape lets the keys go");
 
     // the head: the field takes the keys for the filter; Start refused; Stop with nothing going
-    const GuiRect head = {region.x, rows_top - EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
-                                                          .pane = &(GuiPaneCfg){.table = table, .frame = &frame},
-                                                          .x = GUI_PANE_BOX + GUI_PANE_CHOICE + GUI_RUN_REFUSAL),
+    const GuiRect head = {region.x,
+                          rows_top - EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
+                                                .pane = &(GuiPaneCfg){.table = table, .frame = &frame},
+                                                .x = GUI_PANE_BOX + GUI_PANE_CHOICE + GUI_RUN_REFUSAL),
                           region.width, 0};
     const int scaled_box = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg,
                                       .pane = &(GuiPaneCfg){.table = table, .frame = &frame}, .x = GUI_PANE_BOX);

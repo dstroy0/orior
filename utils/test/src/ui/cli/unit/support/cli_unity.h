@@ -34,6 +34,9 @@
 
 // the memory pool started, once for the process: every suite's setUp calls it
 void cli_unity_begun(void);
+
+// one character of Unity's report onto the output line of the platform
+void cli_unity_output_char(int character);
 // the folder `name` under the working directory, deleted and created empty; its full path into `full`, CLI_PATH_MAX_LEN
 // bytes
 void cli_unity_folder(const char *name, char *full);

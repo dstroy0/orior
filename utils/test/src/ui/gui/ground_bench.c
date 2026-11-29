@@ -112,8 +112,10 @@ static void rasters_compared(const GuiRaster *raster, unsigned long long *differ
     }
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
     GuiBackground background_fill;
     g_test_clock_ms = 1000ull;

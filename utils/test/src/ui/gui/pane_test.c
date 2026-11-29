@@ -82,8 +82,10 @@ static void file_written(const char *root, const char *relative, const char *tex
               relative);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -237,11 +239,11 @@ int main(void)
                           .x = frame.side.x + 20, .y = frame.side.y + frame.side.height - 10, .row_pointer = &hit_row),
               "no problem is, so no row is pressed");
 
-    // a field's rectangle in its row, inside the row's padding; a field drawn with the keys has its caret and a border of
-    // its own; a button drawn colors its rectangle; and a choice the pointer is on is drawn apart from one it is not
+    // a field's rectangle in its row, inside the row's padding; a field drawn with the keys has its caret and a border
+    // of its own; a button drawn colors its rectangle; and a choice the pointer is on is drawn apart from one it is not
     const GuiRect side = frame.side;
-    const GuiPaneCfg drawing = {.frame = &frame, .raster = &raster, .glyphs = &glyphs, .palette = palette,
-                                .rect = side, .clip = side};
+    const GuiPaneCfg drawing = {
+        .frame = &frame, .raster = &raster, .glyphs = &glyphs, .palette = palette, .rect = side, .clip = side};
     const GuiRect field = EMBED_CALL(gui_pane_field.field_rect, GuiPaneFieldCfg, .pane = &drawing, .y = side.y + 40);
     cli_check((field.x > side.x) && ((field.x + field.width) < (side.x + side.width)) && (field.y >= side.y + 40) &&
                   (field.height > 0),
@@ -281,10 +283,10 @@ int main(void)
     const GuiRect guided = {0, 0, 400, 22};
     const int bare = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .frame = &frame, .raster = &raster, .palette = palette,
                                 .rect = guided, .clip = guided, .depth = 0u);
-    const int one_deep = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .frame = &frame, .raster = &raster,
-                                    .palette = palette, .rect = guided, .clip = guided, .depth = 1u);
-    const int two_deep = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .frame = &frame, .raster = &raster,
-                                    .palette = palette, .rect = guided, .clip = guided, .depth = 2u);
+    const int one_deep = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .frame = &frame, .raster = &raster, .palette = palette,
+                                    .rect = guided, .clip = guided, .depth = 1u);
+    const int two_deep = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .frame = &frame, .raster = &raster, .palette = palette,
+                                    .rect = guided, .clip = guided, .depth = 2u);
     cli_check((one_deep > bare) && ((two_deep - one_deep) == (one_deep - bare)),
               "each level of a row's guides moves the x past them on by one guide");
     // an arrow drawn whole inside its clip, and none where the clip cuts it

@@ -69,7 +69,7 @@ void entry_directories_remove(const char *path, int include_last, unsigned int m
             continue;
         }
         walk[at] = '\0';
-        ENGINE_DIRECTORY_REMOVE(walk);
+        (void)platform_folder_removed(walk);
         left -= 1u;
     }
     platform_cell_released(walk, platform_place_g_program_owner);

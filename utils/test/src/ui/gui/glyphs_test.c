@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// glyphs_test.c: the glyphs' check: the system's code font is read, a character's glyph is drawn once and saved, a space
-// has an advance and no pixels, the code face's cell is its glyphs' advance, and a text drawn lands its pixels where
-// its characters are and ends where its width says. Then a glyph baked into the compositor's atlas at each place across
-// a pixel: at the first place its coverage is the glyph's own mask byte for byte, and at the others it moves right
+// glyphs_test.c: the glyphs' check: the system's code font is read, a character's glyph is drawn once and saved, a
+// space has an advance and no pixels, the code face's cell is its glyphs' advance, and a text drawn lands its pixels
+// where its characters are and ends where its width says. Then a glyph baked into the compositor's atlas at each place
+// across a pixel: at the first place its coverage is the glyph's own mask byte for byte, and at the others it moves
+// right
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/glyphs.h"
 #include "../cli/cli_check.h"
@@ -39,7 +40,8 @@ static int painted(const GuiRaster *raster, GuiRect rect, GuiColor background_fi
     {
         for (int x = rect.x; x < rect.x + rect.width; x += 1)
         {
-            if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = (GuiRect){0, 0, (int)raster->width, (int)raster->height}, .x = x, .y = y) &&
+            if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                           .rect = (GuiRect){0, 0, (int)raster->width, (int)raster->height}, .x = x, .y = y) &&
                 (raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x] != background_fill))
             {
                 return 1;
@@ -54,8 +56,10 @@ static float off(float one, float other)
     return (one > other) ? one - other : other - one;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -63,7 +67,8 @@ int main(void)
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ull};
     GuiGlyphs glyphs;
-    const int made = EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why);
+    const int made =
+        EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why);
     cli_check(made, "the system's fonts are read");
     if (!made)
     {
@@ -72,105 +77,165 @@ int main(void)
         return cli_on_check();
     }
     cli_check(glyphs.has[GUI_FACE_CODE], "the code face is read");
-    cli_check(EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_CODE_BOLD) < GUI_FACES, "a face asked for is answered with one read");
-    cli_check(EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_HEAD_BOLD) != GUI_FACE_HEAD_BOLD, "the interface's bold is not read until it is asked for");
+    cli_check(EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs,
+                         .face = GUI_FACE_CODE_BOLD) < GUI_FACES,
+              "a face asked for is answered with one read");
+    cli_check(EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs,
+                         .face = GUI_FACE_HEAD_BOLD) != GUI_FACE_HEAD_BOLD,
+              "the interface's bold is not read until it is asked for");
     float regular_width = 0.0f;
-    (void)EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_HEAD, .character = (unsigned int)'o', .size = 88u, .advance = &regular_width);
+    (void)EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_HEAD,
+                     .character = (unsigned int)'o', .size = 88u, .advance = &regular_width);
     const int bold_read = EMBED_CALL(gui_glyphs.head_bold_read, GuiGlyphsCfg, .glyphs = &glyphs);
-    cli_check(!bold_read || (EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_HEAD_BOLD) == GUI_FACE_HEAD_BOLD), "asked for, it is read where the system has it");
+    cli_check(!bold_read || (EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs,
+                                        .face = GUI_FACE_HEAD_BOLD) == GUI_FACE_HEAD_BOLD),
+              "asked for, it is read where the system has it");
     float bold_width = 0.0f;
-    (void)EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_HEAD_BOLD, .character = (unsigned int)'o', .size = 88u, .advance = &bold_width);
+    (void)EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+                     .face = GUI_FACE_HEAD_BOLD, .character = (unsigned int)'o', .size = 88u, .advance = &bold_width);
     cli_check(!bold_read || (bold_width > regular_width), "the bold's characters are wider than the regular's");
     if (bold_read)
     {
         EMBED_CALL(gui_glyphs.head_bold_free, GuiGlyphsCfg, .glyphs = &glyphs);
     }
-    cli_check((EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_HEAD_BOLD) != GUI_FACE_HEAD_BOLD) && (glyphs.data[GUI_FACE_HEAD_BOLD] == NULL), "given back it holds no file");
+    cli_check((EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs,
+                          .face = GUI_FACE_HEAD_BOLD) != GUI_FACE_HEAD_BOLD) &&
+                  (glyphs.data[GUI_FACE_HEAD_BOLD] == NULL),
+              "given back it holds no file");
 
     // The interface face has no check mark. The window draws it from the symbol face, which it reads the first time a
     // character needs it.
-    cli_check(!glyphs.symbol_looked && !glyphs.has[GUI_FACE_SYMBOL], "the symbol face is not looked for until a character needs it");
+    cli_check(!glyphs.symbol_looked && !glyphs.has[GUI_FACE_SYMBOL],
+              "the symbol face is not looked for until a character needs it");
     float mark_advance = 0.0f;
-    const GuiMask *const mark = EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_HEAD, .character = 0x2713u, .size = 13u, .advance = &mark_advance);
+    const GuiMask *const mark =
+        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_HEAD,
+                   .character = 0x2713u, .size = 13u, .advance = &mark_advance);
 #if defined(_WIN32)
     cli_check(glyphs.has[GUI_FACE_SYMBOL], "Windows' symbol face is read for the check mark");
 #endif
     float symbol_advance = 0.0f;
-    cli_check(!glyphs.has[GUI_FACE_SYMBOL] || ((mark != NULL) && (mark->cover != NULL) && (EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_SYMBOL, .character = 0x2713u, .size = 13u, .advance = &symbol_advance) == mark)),
+    cli_check(!glyphs.has[GUI_FACE_SYMBOL] ||
+                  ((mark != NULL) && (mark->cover != NULL) &&
+                   (EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+                               .face = GUI_FACE_SYMBOL, .character = 0x2713u, .size = 13u,
+                               .advance = &symbol_advance) == mark)),
               "the check mark asked of the interface face is the symbol face's");
 
     float advance = 0.0f;
-    const GuiMask *const character = EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .advance = &advance);
+    const GuiMask *const character =
+        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE,
+                   .character = 'M', .size = 13u, .advance = &advance);
     cli_check(character != NULL, "the glyph of M at thirteen pixels is drawn");
-    cli_check((character != NULL) && (character->width > 4u) && (character->height > 6u), "the glyph has pixels of an M's size");
+    cli_check((character != NULL) && (character->width > 4u) && (character->height > 6u),
+              "the glyph has pixels of an M's size");
     cli_check((advance > 5.0f) && (advance < 12.0f), "the glyph's advance is a code cell at thirteen pixels");
-    cli_check((character != NULL) && (character->top > 0) && (character->top <= 13), "the glyph's top is above the baseline");
+    cli_check((character != NULL) && (character->top > 0) && (character->top <= 13),
+              "the glyph's top is above the baseline");
     float again = 0.0f;
-    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .advance = &again) == character, "the same glyph asked again is the one retained");
+    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+                         .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .advance = &again) == character,
+              "the same glyph asked again is the one retained");
     cli_check(off(again, advance) < 1e-6f, "the glyph retained retains its advance");
-    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = 'M', .size = 26u, .advance = &again) != character, "the glyph at another size is drawn anew");
+    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+                         .face = GUI_FACE_CODE, .character = 'M', .size = 26u, .advance = &again) != character,
+              "the glyph at another size is drawn anew");
     cli_check(off(again, 2.0f * advance) < 0.01f, "the advance at twice the size is twice");
 
     float space_advance = 0.0f;
-    const GuiMask *const space = EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = ' ', .size = 13u, .advance = &space_advance);
+    const GuiMask *const space =
+        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE,
+                   .character = ' ', .size = 13u, .advance = &space_advance);
     cli_check((space != NULL) && (space->width == 0u) && (space->cover == NULL), "a space has no pixels");
     cli_check(off(space_advance, advance) < 1e-6f, "a space advances a cell as a character does");
 
-    cli_check(off(EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .size = 13u), advance) < 1e-6f, "the code face's cell is its glyphs' advance");
+    cli_check(off(EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .size = 13u),
+                  advance) < 1e-6f,
+              "the code face's cell is its glyphs' advance");
 
     // a glyph in a color is a cell of lanes, saved by its key, with no lanes where the glyph has no pixels
     float cell_advance = 0.0f;
-    const GuiGlyphCell *const cell = EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .color = GUI_RGB(0xffu, 0xffu, 0xffu), .advance = &cell_advance);
-    cli_check((cell != NULL) && (cell->width == character->width) && (cell->height == character->height) && (cell->left == character->left) &&
-                  (cell->top == character->top) && (cell->red_blue != NULL),
+    const GuiGlyphCell *const cell = EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg,
+                                                .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = 'M', .size = 13u,
+                                                .color = GUI_RGB(0xffu, 0xffu, 0xffu), .advance = &cell_advance);
+    cli_check((cell != NULL) && (cell->width == character->width) && (cell->height == character->height) &&
+                  (cell->left == character->left) && (cell->top == character->top) && (cell->red_blue != NULL),
               "the cell of M in white is the glyph's box with lanes");
     cli_check(off(cell_advance, advance) < 1e-6f, "the cell retains the glyph's advance");
-    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .color = GUI_RGB(0xffu, 0xffu, 0xffu), .advance = &cell_advance) == cell,
+    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+                         .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .color = GUI_RGB(0xffu, 0xffu, 0xffu),
+                         .advance = &cell_advance) == cell,
               "the same cell asked again is the one retained");
-    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .color = GUI_RGB(0xffu, 0x00u, 0x00u), .advance = &cell_advance) != cell,
+    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+                         .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .color = GUI_RGB(0xffu, 0x00u, 0x00u),
+                         .advance = &cell_advance) != cell,
               "the glyph in another color is another cell");
-    cli_check((glyphs.ascii[glyphs.ascii_last].cell['M' - GUI_ASCII_FIRST] != NULL) && (glyphs.ascii[glyphs.ascii_last].color == GUI_RGB(0xffu, 0x00u, 0x00u)),
+    cli_check((glyphs.ascii[glyphs.ascii_last].cell['M' - GUI_ASCII_FIRST] != NULL) &&
+                  (glyphs.ascii[glyphs.ascii_last].color == GUI_RGB(0xffu, 0x00u, 0x00u)),
               "an ASCII character's cell is in its face, size and color's table at its index");
-    const GuiGlyphCell *const space_cell = EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .character = ' ', .size = 13u, .color = GUI_RGB(0xffu, 0xffu, 0xffu), .advance = &cell_advance);
+    const GuiGlyphCell *const space_cell = EMBED_CALL(
+        gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE,
+        .character = ' ', .size = 13u, .color = GUI_RGB(0xffu, 0xffu, 0xffu), .advance = &cell_advance);
     cli_check((space_cell != NULL) && (space_cell->red_blue == NULL), "a space's cell has no lanes");
     unsigned int whole = 0u;
     unsigned int bare = 0u;
-    for (unsigned long long at = 0ull; (cell != NULL) && (at < (unsigned long long)cell->width * cell->height); at += 1ull)
+    for (unsigned long long at = 0ull; (cell != NULL) && (at < (unsigned long long)cell->width * cell->height);
+         at += 1ull)
     {
         whole += (cell->rest[at] == 0u) ? 1u : 0u;
         bare += (cell->rest[at] == 255u) ? 1u : 0u;
     }
-    cli_check((whole > 0u) && (bare > 0u), "a cell's lanes retain none of the ground where the glyph covers a pixel whole and all of it where it covers none");
-    cli_check(EMBED_CALL(gui_glyphs_face.ascent, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_CODE, .size = 13u) > 8.0f, "the ascent at thirteen pixels is the majority of them");
-    cli_check(EMBED_CALL(gui_glyphs_face.descent, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_CODE, .size = 13u) > 1.0f, "the descent at thirteen pixels is below the baseline");
+    cli_check((whole > 0u) && (bare > 0u), "a cell's lanes retain none of the ground where the glyph covers a pixel "
+                                           "whole and all of it where it covers none");
+    cli_check(EMBED_CALL(gui_glyphs_face.ascent, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_CODE,
+                         .size = 13u) > 8.0f,
+              "the ascent at thirteen pixels is the majority of them");
+    cli_check(EMBED_CALL(gui_glyphs_face.descent, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_CODE,
+                         .size = 13u) > 1.0f,
+              "the descent at thirteen pixels is below the baseline");
 
     GuiRaster raster;
     const GuiColor black = GUI_RGB(0u, 0u, 0u);
     const GuiColor white = GUI_RGB(0xffu, 0xffu, 0xffu);
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 64u, .height = 24u), "a raster for the text is made");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24}, .color = black);
-    const float after = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster, .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "Hi", .length = 2ull, .color = white, .clip = (GuiRect){0, 0, 64, 24});
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 64u, .height = 24u),
+              "a raster for the text is made");
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24},
+               .color = black);
+    const float after = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster,
+                                   .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18,
+                                   .text = "Hi", .length = 2ull, .color = white, .clip = (GuiRect){0, 0, 64, 24});
     cli_check(off(after, 2.0f + (2.0f * advance)) < 0.01f, "a text drawn ends two cells on");
     cli_check(painted(&raster, (GuiRect){2, 5, (int)advance, 14}, black), "the first character paints its cell");
-    cli_check(painted(&raster, (GuiRect){2 + (int)advance, 5, (int)advance, 14}, black), "the second character paints its cell");
+    cli_check(painted(&raster, (GuiRect){2 + (int)advance, 5, (int)advance, 14}, black),
+              "the second character paints its cell");
     cli_check(!painted(&raster, (GuiRect){2 + (int)(2.0f * advance) + 1, 0, 40, 24}, black),
               "nothing is painted past the text");
     cli_check(!painted(&raster, (GuiRect){0, 19, 64, 5}, black), "an H and an i paint nothing below the baseline");
-    cli_check(off(EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 13u, .text = "Hi", .length = 2ull), 2.0f * advance) < 0.01f,
+    cli_check(off(EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = &glyphs,
+                             .face = GUI_FACE_CODE, .size = 13u, .text = "Hi", .length = 2ull),
+                  2.0f * advance) < 0.01f,
               "a text's width is its characters' advances");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24}, .color = black);
-    EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster, .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "Hi", .length = 2ull, .color = white, .clip = (GuiRect){0, 0, 1, 1});
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24},
+               .color = black);
+    EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster, .glyphs = &glyphs,
+               .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "Hi", .length = 2ull, .color = white,
+               .clip = (GuiRect){0, 0, 1, 1});
     cli_check(!painted(&raster, (GuiRect){1, 1, 63, 23}, black), "a text is drawn inside the clip alone");
     // a glyph's cell positioned with the pen on the baseline paints its box, and nothing outside its clip
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24}, .color = black);
-    EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = &raster, .cell = cell, .x = 2, .y = 18,
-               .clip = (GuiRect){0, 0, 64, 24});
-    cli_check(painted(&raster, (GuiRect){2, 2, (int)advance + 2, 17}, black), "a glyph's cell positioned paints its box");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24}, .color = black);
-    EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = &raster, .cell = cell, .x = 2, .y = 18,
-               .clip = (GuiRect){40, 0, 24, 24});
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24},
+               .color = black);
+    EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = &raster, .cell = cell, .x = 2,
+               .y = 18, .clip = (GuiRect){0, 0, 64, 24});
+    cli_check(painted(&raster, (GuiRect){2, 2, (int)advance + 2, 17}, black),
+              "a glyph's cell positioned paints its box");
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24},
+               .color = black);
+    EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = &raster, .cell = cell, .x = 2,
+               .y = 18, .clip = (GuiRect){40, 0, 24, 24});
     cli_check(!painted(&raster, (GuiRect){0, 0, 64, 24}, black), "and nothing outside its clip");
-    EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster, .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "\xc3\xa9", .length = 2ull, .color = white, .clip = (GuiRect){0, 0, 64, 24});
+    EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster, .glyphs = &glyphs,
+               .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "\xc3\xa9", .length = 2ull,
+               .color = white, .clip = (GuiRect){0, 0, 64, 24});
     cli_check(painted(&raster, (GuiRect){2, 2, (int)advance, 16}, black), "a character of two bytes draws one glyph");
 
     const GuiCompositorLimitsCfg limits = {256u, 256u, 16u, 4u, 4u, 256u, 2u, 1024u, 16u};
@@ -191,8 +256,9 @@ int main(void)
                               .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .phase = 0u) == placed[0]),
               "an ASCII glyph is baked at its place in the range, one entry for each place, and found again");
     float m_advance = 0.0f;
-    const GuiMask *const m_mask = EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
-                                             .face = GUI_FACE_CODE, .character = 'M', .size = 13u, .advance = &m_advance);
+    const GuiMask *const m_mask =
+        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE,
+                   .character = 'M', .size = 13u, .advance = &m_advance);
     const GuiCompositorGlyphEntry *const first = &s_atlas.entry[placed[0]];
     int same = (m_mask != NULL) && (first->width == m_mask->width) && (first->height == m_mask->height) &&
                (first->left == m_mask->left) && (first->top == m_mask->top);
@@ -212,9 +278,9 @@ int main(void)
     cli_check((centers[1] > centers[0]) && (centers[2] > centers[1]) && (centers[3] > centers[2]) &&
                   ((centers[3] - centers[0]) > 160ULL) && ((centers[3] - centers[0]) < 224ULL),
               "each later place moves the glyph's ink right, three quarters of a pixel across the four");
-    const embed_u32 baked_space = EMBED_CALL(gui_glyphs_atlas.bake, GuiGlyphsBakeCfg, .glyphs = &glyphs,
-                                       .compositor = &s_atlas, .face = GUI_FACE_CODE, .character = ' ', .size = 13u,
-                                       .phase = 0u);
+    const embed_u32 baked_space =
+        EMBED_CALL(gui_glyphs_atlas.bake, GuiGlyphsBakeCfg, .glyphs = &glyphs, .compositor = &s_atlas,
+                   .face = GUI_FACE_CODE, .character = ' ', .size = 13u, .phase = 0u);
     cli_check((baked_space == 0u) && (s_atlas.entry[baked_space].width == 0u) &&
                   (s_atlas.entry[baked_space].advance == first->advance),
               "a space is baked with no pixels and the code cell's advance");

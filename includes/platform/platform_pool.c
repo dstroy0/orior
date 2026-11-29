@@ -373,8 +373,6 @@ int platform_open(unsigned long long bytes)
     platform_pool_movable_ready();
     s_line_out = (VerbaLinea){s_block, (size_t)PLATFORM_LINE_BYTES, 0u, platform_line_written, NULL, 0u};
     s_line_out_terminal = platform_terminal_is(0);
-    // a program that calls exit before program_main returns skips platform_close, and its line goes out at exit
-    (void)atexit(platform_line_flushed);
     return 1;
 }
 
@@ -927,11 +925,6 @@ void platform_array_ended(PlatformArray *array)
     array->cell = NULL;
     array->count = 0ULL;
     array->room = 0ULL;
-}
-
-PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler handler)
-{
-    return signal(number, handler);
 }
 
 unsigned long long platform_clock_ns(void)

@@ -10,8 +10,10 @@
 #include "../../../../../includes/window/wordmark.h"
 #include "../cli/cli_check.h"
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -47,16 +49,16 @@ int main(void)
     EMBED_CALL(gui_wordmark_still_table.land, GuiWordmarkStillCfg, .wordmark = &s_wordmark, .still = 0);
     cli_check(s_wordmark.home, "the eye lands home");
 
-    const GuiRect square = EMBED_CALL(gui_wordmark_frame.logo_square, GuiWordmarkFrameCfg, .now_ms = 1000ULL,
-                                      .wordmark = &s_wordmark, .glyphs = &glyphs, .frame = &frame,
-                                      .wordmark_read = &s_wordmark, .icons = &s_icons, .palette = palette,
-                                      .raster = &raster);
+    const GuiRect square =
+        EMBED_CALL(gui_wordmark_frame.logo_square, GuiWordmarkFrameCfg, .now_ms = 1000ULL, .wordmark = &s_wordmark,
+                   .glyphs = &glyphs, .frame = &frame, .wordmark_read = &s_wordmark, .icons = &s_icons,
+                   .palette = palette, .raster = &raster);
     cli_check((square.width > 0) && (square.height > 0), "the eye's square in the bar has a size once the eye is home");
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
                .color = 0u);
     EMBED_CALL(gui_wordmark_frame.logo_draw, GuiWordmarkFrameCfg, .now_ms = 1000ULL, .wordmark = &s_wordmark,
-               .glyphs = &glyphs, .frame = &frame, .wordmark_read = &s_wordmark, .icons = &s_icons,
-               .palette = palette, .raster = &raster);
+               .glyphs = &glyphs, .frame = &frame, .wordmark_read = &s_wordmark, .icons = &s_icons, .palette = palette,
+               .raster = &raster);
     int drawn = 0;
     for (int y = square.y; (y < square.y + square.height) && (y < 920); y += 1)
     {

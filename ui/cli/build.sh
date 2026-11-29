@@ -37,6 +37,8 @@ OBJCOPY="${OBJCOPY:-$(command -v llvm-objcopy > /dev/null 2>&1 && echo llvm-objc
 JOBS="${JOBS:-2}"
 # every object bitcode and every program optimized whole at its link; the archive left is bitcode, for an LTO link
 source "$HERE/lto_words.sh"
+# the words of a build of the platform: on Windows, the compile and the link with no C runtime
+source "$TOP/includes/file_defs/file_defs.sh"
 # the folder a build's objects and programs go in, beside the target's name
 BUILD_SUFFIX=""
 # ORIOR_SANITIZE=address or thread builds every object and link under that sanitizer, with frame pointers retained for
@@ -148,7 +150,8 @@ while IFS= read -r source; do
 done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
               -not -name '*_tessera_run.c' -not -name '*_window.c' | sort)
 SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
-          "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c")
+          "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c"
+          "$TOP/includes/platform/platform_process.c")
 # the one input's dispatch, which the window and the view's thread share
 SOURCES+=("$TOP/ui/gui/src/input_event.c")
 for source in "$TOP/includes/file_defs/qry/writer"/*.c; do
@@ -183,7 +186,7 @@ vector_words_of() {
 words_of() {
     local target="$1"
     case "$target" in
-        *windows*) SUFFIX=".exe"; LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid) ;;
+        *windows*) SUFFIX=".exe"; LIBRARIES=(-Wl,/ENTRY:platform_entry -Wl,/INCLUDE:_tls_index -Wl,/INCLUDE:_tls_used -Wl,/INCLUDE:_fltused -lkernel32 -lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid) ;;
         *darwin*) SUFFIX=""; LIBRARIES=(-lpthread -lm) ;;
         *musl*) SUFFIX=""; LIBRARIES=(-static -lpthread -lm) ;;
         *) SUFFIX=""; LIBRARIES=(-lpthread -ldl -lm -lrt) ;;
@@ -345,7 +348,7 @@ fi
 # at main, which opens no console with it
 if [[ "$WINDOW" = 1 ]]; then
     case "$TARGET" in
-        *windows*) BODY="windows/windows_window.c"; GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
+        *windows*) BODY="windows/windows_window.c"; GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -Wl,/SUBSYSTEM:WINDOWS) ;;
         *darwin*) echo "  build failed: the window has no body for $TARGET"; exit 1 ;;
         *) BODY="posix/linux/x11_window.c"; GUI_LIBRARIES=(-lX11 -lXext -lXi) ;;
     esac

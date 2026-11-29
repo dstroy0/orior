@@ -137,8 +137,10 @@ static void file_written(const char *root, const char *relative, const char *tex
               relative);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -225,14 +227,19 @@ int main(void)
               "two rows do not scroll");
     // a state's color: changed, added or untracked, and gone each the mark's, any other the quieter text's
     const GuiPaneCfg drawing = {.palette = palette, .raster = &raster, .glyphs = &glyphs, .frame = &frame};
-    cli_check(EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'M') == palette->mark[2],
+    cli_check(EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'M') ==
+                  palette->mark[2],
               "a changed file takes the third mark's color");
-    cli_check((EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'A') == palette->mark[1]) &&
-                  (EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'U') == palette->mark[1]),
+    cli_check((EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'A') ==
+               palette->mark[1]) &&
+                  (EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'U') ==
+                   palette->mark[1]),
               "an added or untracked file takes the second mark's color");
-    cli_check(EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'D') == palette->mark[0],
+    cli_check(EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'D') ==
+                  palette->mark[0],
               "a file gone takes the first mark's color");
-    cli_check(EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'R') == palette->text_2,
+    cli_check(EMBED_CALL(gui_changes_file.state_color, GuiChangesFileCfg, .pane = &drawing, .state = 'R') ==
+                  palette->text_2,
               "any other state takes the quieter text's color");
     const float after = EMBED_CALL(gui_changes_file.file_draw, GuiChangesFileCfg, .pane = &drawing, .x = first.x,
                                    .path = "src/a.c", .name = "a.c", .name_length = 3ull, .folder_length = 3ull,

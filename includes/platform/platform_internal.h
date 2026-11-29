@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_internal.h: the calls that platform_pool.c and the two systems of this folder share. The files
 // platform_windows.c and platform_posix.c each define every call below on their own system. The file platform_pool.c
-// reads them through this header alone. Each system also defines the host hooks that embedded_types leaves to the program: embed_word_wait,
-// embed_word_wake and embed_clock_ns
+// reads them through this header alone. Each system also defines the host hooks that embedded_types leaves to the
+// program: embed_word_wait, embed_word_wake and embed_clock_ns
 #ifndef PLATFORM_INTERNAL_H
 #define PLATFORM_INTERNAL_H
 #include "platform_pool.h"
@@ -103,6 +103,13 @@ int platform_folder_made_as(const char *path, unsigned int mode);
 // The process ended at once with `code` as its exit code. Nothing of the platform closes first.
 // platform_process_ended closes the platform, then calls this
 void platform_process_exited(int code);
+
+// The words of the command line of the process in cells of the pool, each terminated, and their count in `*count`.
+// The array ends with NULL. A system whose entry gives the words answers NULL
+char **platform_arguments_read(int *count);
+
+// the initializers of C++ of the image, each run once, before program_main
+void platform_initializers_run(void);
 
 EMBED_END_DECLS
 

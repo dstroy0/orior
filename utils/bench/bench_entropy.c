@@ -384,10 +384,10 @@ static void score(const Source *source, size_t length)
     }
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     Source sources[10];
     unsigned made = 0u;
 

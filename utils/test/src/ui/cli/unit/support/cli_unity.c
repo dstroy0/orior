@@ -218,3 +218,14 @@ const CliViewFrame *cli_unity_frame(const char *key)
                                  .key = key, .frame_out = s_unity_frame, .capacity = sizeof(s_unity_frame)})
                            : NULL;
 }
+
+// One character of Unity's report onto the output line of the platform, which goes out at each end of a line
+void cli_unity_output_char(int character)
+{
+    // Explicit cast takes the character of the report, which Unity gives from 0 to 255
+    mmgr_line_ch(platform_line_out(), (char)character);
+    if (character == '\n')
+    {
+        platform_line_out_ended();
+    }
+}

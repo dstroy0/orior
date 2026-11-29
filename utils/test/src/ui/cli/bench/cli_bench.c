@@ -472,7 +472,7 @@ static BenchMeasure bench_cells(void)
     return measure;
 }
 
-int main(int argc, char **argv)
+int program_main(int argc, char **argv)
 {
     (void)cli_pool_made(CLI_POOL_BYTES);
     if (argc < 3)

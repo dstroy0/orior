@@ -15,6 +15,8 @@
 // the library of the address wait, which the linker takes from this object, and so no build names it
 #if defined(_MSC_VER)
 #pragma comment(lib, "synchronization.lib")
+#pragma comment(lib, "kernel32.lib")
+#pragma comment(lib, "shell32.lib")
 #endif
 
 int platform_wide(const char *text, wchar_t *wide, unsigned int capacity)
@@ -504,6 +506,12 @@ int platform_file_removed(const char *path)
     return platform_wide(path, wide, PLATFORM_WIDE_PATH) && (DeleteFileW(wide) != 0);
 }
 
+int platform_folder_removed(const char *path)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    return platform_wide(path, wide, PLATFORM_WIDE_PATH) && (RemoveDirectoryW(wide) != 0);
+}
+
 // 1 where the UTF-16 `wide` names a folder
 static int platform_folder_is_wide(const wchar_t *wide)
 {
@@ -587,6 +595,78 @@ unsigned long long platform_epoch_microseconds(void)
     const unsigned long long ticks =
         ((unsigned long long)now.dwHighDateTime << 32u) | (unsigned long long)now.dwLowDateTime;
     return (ticks > PLATFORM_EPOCH_TICKS) ? ((ticks - PLATFORM_EPOCH_TICKS) / 10ULL) : 0ULL;
+}
+
+// the handler of the interrupt of the console, or NULL where the system ends the process on it
+static PlatformSignalHandler volatile s_interrupt_handler = NULL;
+
+// One event of control of the console heard: an interrupt or a break goes to the handler of the interrupt where the
+// platform holds one. TRUE where the handler took it, FALSE where the system takes it
+static BOOL WINAPI platform_console_heard(DWORD event)
+{
+    const PlatformSignalHandler handler = s_interrupt_handler;
+    if (((event != CTRL_C_EVENT) && (event != CTRL_BREAK_EVENT)) || (handler == NULL))
+    {
+        return FALSE;
+    }
+    handler(PLATFORM_SIGNAL_INTERRUPT);
+    return TRUE;
+}
+
+PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler handler)
+{
+    // the console of Windows gives the interrupt alone of the signals
+    if (number != PLATFORM_SIGNAL_INTERRUPT)
+    {
+        return NULL;
+    }
+    static LONG registered = 0;
+    if (InterlockedExchange(&registered, 1) == 0)
+    {
+        (void)SetConsoleCtrlHandler(platform_console_heard, TRUE);
+    }
+    // Explicit casts carry the handler through the exchange of a pointer of the system
+    return (PlatformSignalHandler)InterlockedExchangePointer((PVOID volatile *)&s_interrupt_handler, (PVOID)handler);
+}
+
+char **platform_arguments_read(int *count)
+{
+    int wide_count = 0;
+    LPWSTR *const wide = CommandLineToArgvW(GetCommandLineW(), &wide_count);
+    *count = 0;
+    if (wide == NULL)
+    {
+        return NULL;
+    }
+    // The words last as long as the process, and the process owns them. Explicit cast widens the count of the words,
+    // which is not negative, to the bytes of the array
+    char **const words = (char **)platform_cell_taken(((unsigned long long)wide_count + 1ULL) * sizeof(char *),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    int made = 0;
+    for (int at = 0; (words != NULL) && (at < wide_count); at += 1)
+    {
+        // the bytes of the word as UTF-8, its terminator among them
+        const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide[at], -1, NULL, 0, NULL, NULL);
+        // Explicit cast widens the count of the bytes, which the call gives above 0, to the bytes of the cell
+        char *const word = (bytes > 0)
+                               ? (char *)platform_cell_taken((unsigned long long)bytes, platform_place_g_program_owner,
+                                                             PLATFORM_TIER_PERSISTENT)
+                               : NULL;
+        if ((word == NULL) || (WideCharToMultiByte(CP_UTF8, 0, wide[at], -1, word, bytes, NULL, NULL) != bytes))
+        {
+            break;
+        }
+        words[at] = word;
+        made += 1;
+    }
+    (void)LocalFree(wide);
+    if (words == NULL)
+    {
+        return NULL;
+    }
+    words[made] = NULL;
+    *count = made;
+    return words;
 }
 
 void platform_process_exited(int code)

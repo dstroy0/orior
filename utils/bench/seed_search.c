@@ -292,10 +292,10 @@ static int grade_template(const char *const label, const WordSpec *const spec, c
     return good;
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line,

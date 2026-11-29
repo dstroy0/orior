@@ -321,8 +321,10 @@ static void main_err(const MainCtx *args)
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     int window = 0;
     const int code = cli_command_line_window(&(CliCommandLineWindowCfg){.window = &window});
     if (!window)

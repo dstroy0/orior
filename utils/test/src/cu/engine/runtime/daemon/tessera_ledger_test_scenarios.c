@@ -5,8 +5,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tessera_ledger_test_internal.h"
 
-// A process that holds bytes as it requests gets them in its reservation beside its declaration. The ledger admits it on
-// what it does not find yet, since the device's measured use already counts what it holds. The rule of the budget
+// A process that holds bytes as it requests gets them in its reservation beside its declaration. The ledger admits it
+// on what it does not find yet, since the device's measured use already counts what it holds. The rule of the budget
 // weighs the declaration alone against the recorded peak
 static void test_located(TestResults *results)
 {
@@ -315,10 +315,10 @@ static void test_lend(TestResults *results)
     tessera_ledger_close(&ledger);
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     TestResults lend = {"a child draws its parent's room", 0ull, 0ull};
     TestResults devices = {"one queue over every device", 0ull, 0ull};
     TestResults headroom = {"headroom identity", 0ull, 0ull};

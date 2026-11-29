@@ -131,14 +131,14 @@ static int platform_environment_block(PlatformStartCell *cell, const PlatformSta
     }
     unsigned long long used = 0ULL;
     int fits = 1;
-    for (const wchar_t *entry = own; fits && (entry[0] != L'\0'); entry += wcslen(entry) + 1u)
+    for (const wchar_t *entry = own; fits && (entry[0] != L'\0'); entry += lstrlenW(entry) + 1)
     {
         int named = 0;
         for (unsigned int at = 0u; !named && (at < start->setting_count); at += 1u)
         {
             named = platform_entry_named(entry, cell->names[at]);
         }
-        const unsigned long long length = wcslen(entry) + 1ULL;
+        const unsigned long long length = (unsigned long long)lstrlenW(entry) + 1ULL;
         fits = (used + length + 1ULL) < PLATFORM_ENVIRONMENT_UNITS;
         if (!named && fits)
         {
@@ -163,7 +163,7 @@ static int platform_environment_block(PlatformStartCell *cell, const PlatformSta
         // the units left are below what an unsigned int counts
         fits = fits &&
                platform_text_wide(entry, cell->block + used, (unsigned int)(PLATFORM_ENVIRONMENT_UNITS - used - 1ULL));
-        used += fits ? (unsigned long long)(wcslen(cell->block + used) + 1u) : 0ULL;
+        used += fits ? (unsigned long long)(lstrlenW(cell->block + used) + 1) : 0ULL;
     }
     cell->block[used] = L'\0';
     return fits;

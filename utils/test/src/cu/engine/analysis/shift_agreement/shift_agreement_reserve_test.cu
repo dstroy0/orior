@@ -28,10 +28,10 @@ static void agreement_test_check(AgreementTestResults *results, int passed, cons
     }
 }
 
-int program_main(int count, char **arguments)
+int program_main(int word_count, char **words)
 {
-    (void)count;
-    (void)arguments;
+    (void)word_count;
+    (void)words;
     AgreementTestResults results = {0u, 0u};
 
     // padded 128 x 512 x 512, 2^25 elements, 65536 words: the words 524288 bytes each, the volumes 2^27 each, the

@@ -33,7 +33,8 @@ static int threads_written(const CliDebugOutErrMsgIdStepCfg *args)
 static int stack_written(const CliDebugOutErrMsgIdThreadCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":100,\"name\":\"inner\",\"path\":");
-    args->named(&(CliDebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
+    args->named(
+        &(CliDebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":11,\"col\":0,\"ip\":null},{\"id\":101,\"name\":\"outer\",\"path\":");
     args->named(&(CliDebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":3,\"col\":0,\"ip\":null}]");
@@ -101,7 +102,10 @@ static const CliDebugPaneRequestsNs s_requests = {
 static void event_read(const char *event, const char *body)
 {
     const CliDebugSink sink = EMBED_CALL(cli_debug_pane_view.sink, CliDebugPaneViewCfg, .root = CHECK_ROOT);
-    sink.emit(&(CliDebugEventCfg){.context = sink.context, .session = 1ULL, .event = event, .body = body,
+    sink.emit(&(CliDebugEventCfg){.context = sink.context,
+                                  .session = 1ULL,
+                                  .event = event,
+                                  .body = body,
                                   .size = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = 1ULL << 16u})});
     (void)EMBED_CALL(cli_debug_pane_view.step, CliDebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
 }
@@ -123,8 +127,10 @@ static int rect_touched(const GuiRaster *raster, GuiRect rect, GuiColor ground)
     return 0;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -144,9 +150,8 @@ int main(void)
     EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
     EMBED_CALL(gui_frame_displayed.terminal, GuiFrameDisplayedCfg, .frame = &frame, .height = CHECK_HEIGHT, .away = 0);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
     EMBED_CALL(cli_debug_pane_view.begin, CliDebugPaneViewCfg, .root = CHECK_ROOT, .requests = &s_requests);
 
     const GuiPaneTable *const table = &gui_debug_table;
@@ -160,8 +165,8 @@ int main(void)
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     const GuiColor ground = 0xFF102030u;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster,
-               .rect = (GuiRect){0, 0, 1440, 920}, .color = ground);
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+               .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Debug", .tree = "");
     cli_check(rect_touched(&raster, frame.terminal, ground), "the Debug pane draws inside the panel");
@@ -175,11 +180,12 @@ int main(void)
     const int step_x = frame.terminal.x + GUI_PANE_PAD_LEFT + (GUI_DEBUG_STEP / 2);
     const int pitch = GUI_DEBUG_STEP + GUI_DEBUG_STEP_GAP;
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = step_x, .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_CONTINUE,
+                         .glyphs = &glyphs, .x = step_x,
+                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_CONTINUE,
               "the bar's first box is Continue");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
-                         .glyphs = &glyphs, .x = step_x + (5 * pitch), .y = top_menu_y) ==
-                  GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_RESTART,
+                         .glyphs = &glyphs, .x = step_x + (5 * pitch),
+                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_RESTART,
               "the steps backward not displayed take no box, Restart located sixth");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                          .glyphs = &glyphs, .x = frame.terminal.x + GUI_DEBUG_VIEW + (GUI_DEBUG_VIEW / 2),
@@ -192,18 +198,16 @@ int main(void)
     event_read("stopped", "{\"reason\":\"breakpoint\",\"threadId\":7}");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "a stop lists the stopped thread's two frames");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
-    cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT,
-                         .open_out = &open) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = open.path, .other = "src/prog.py", .cap = 64ULL}) &&
-                  open.placed && (open.place.line == 11ULL),
-              "a frame in the tree opens its file at its line");
-    cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .root = CHECK_ROOT,
-                          .open_out = &open),
+    cli_check(
+        EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT, .open_out = &open) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = open.path, .other = "src/prog.py", .cap = 64ULL}) && open.placed &&
+            (open.place.line == 11ULL),
+        "a frame in the tree opens its file at its line");
+    cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .root = CHECK_ROOT, .open_out = &open),
               "a frame outside the tree opens nothing");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Debug", .tree = "");
-    cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT,
-                         .open_out = &open),
+    cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .root = CHECK_ROOT, .open_out = &open),
               "the first frame chosen again");
 
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane,
@@ -211,8 +215,8 @@ int main(void)
     cli_check(EMBED_CALL(cli_debug_pane_view.view, CliDebugPaneViewCfg, .at = 0u) == CLI_DEBUG_VIEW_VARIABLES,
               "the choice shows Variables");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "Variables lists the open scope and its variable");
-    const GuiRect items = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame,
-                                     .pane_read = &pane, .row = 1u);
+    const GuiRect items =
+        EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
     (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u,
                      .x = items.x + items.width - 20, .root = CHECK_ROOT, .open_out = &open);
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "a press beside a variable's arrow opens nothing");
@@ -226,10 +230,10 @@ int main(void)
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_DEBUG_FIELD,
                .root = CHECK_ROOT);
     cli_check(pane.keys, "a press on the field takes the keys");
-    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "count", .length = 5ULL) &&
-                  EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Enter",
-                             .root = CHECK_ROOT),
-              "text typed and Enter go to the field");
+    cli_check(
+        EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "count", .length = 5ULL) &&
+            EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Enter", .root = CHECK_ROOT),
+        "text typed and Enter go to the field");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 5u, "the watch entered is over the scopes");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Debug", .tree = "");

@@ -6,7 +6,8 @@
 #include "../cli/cli_check.h"
 
 // a list written out in one byte order: the head, a string, a color and an integer named `name`, `size` characters
-static unsigned long long list_written(unsigned char *out, int high, const char *name, unsigned int size, unsigned int value)
+static unsigned long long list_written(unsigned char *out, int high, const char *name, unsigned int size,
+                                       unsigned int value)
 {
     unsigned long long at = 0ull;
     const unsigned int words[3] = {0u, 1u, 3u};
@@ -24,16 +25,20 @@ static unsigned long long list_written(unsigned char *out, int high, const char 
         }
     }
     // a string: its name "N", padded to four, its serial, its length and "ab", padded to four
-    static const unsigned char s_low_string[20] = {1u, 0u, 1u, 0u, 'N', 0u, 0u, 0u, 0u, 0u, 0u, 0u, 2u, 0u, 0u, 0u, 'a', 'b', 0u, 0u};
-    static const unsigned char s_high_string[20] = {1u, 0u, 0u, 1u, 'N', 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 2u, 'a', 'b', 0u, 0u};
+    static const unsigned char s_low_string[20] = {1u, 0u, 1u, 0u, 'N', 0u, 0u,  0u,  0u, 0u,
+                                                   0u, 0u, 2u, 0u, 0u,  0u, 'a', 'b', 0u, 0u};
+    static const unsigned char s_high_string[20] = {1u, 0u, 0u, 1u, 'N', 0u, 0u,  0u,  0u, 0u,
+                                                    0u, 0u, 0u, 0u, 0u,  2u, 'a', 'b', 0u, 0u};
     for (unsigned int byte = 0u; byte < 20u; byte += 1u)
     {
         out[at] = high ? s_high_string[byte] : s_low_string[byte];
         at += 1ull;
     }
     // a color: its name "C", padded to four, its serial and its eight bytes
-    static const unsigned char s_low_color[20] = {2u, 0u, 1u, 0u, 'C', 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
-    static const unsigned char s_high_color[20] = {2u, 0u, 0u, 1u, 'C', 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
+    static const unsigned char s_low_color[20] = {2u, 0u, 1u, 0u, 'C', 0u, 0u, 0u, 0u, 0u,
+                                                  0u, 0u, 1u, 2u, 3u,  4u, 5u, 6u, 7u, 8u};
+    static const unsigned char s_high_color[20] = {2u, 0u, 0u, 1u, 'C', 0u, 0u, 0u, 0u, 0u,
+                                                   0u, 0u, 1u, 2u, 3u,  4u, 5u, 6u, 7u, 8u};
     for (unsigned int byte = 0u; byte < 20u; byte += 1u)
     {
         out[at] = high ? s_high_color[byte] : s_low_color[byte];
@@ -62,29 +67,43 @@ static unsigned long long list_written(unsigned char *out, int high, const char 
     return at;
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     static unsigned char s_list[128];
     int enabled = -1;
     const unsigned long long off = list_written(s_list, 0, "Gtk/EnableAnimations", 20u, 0u);
-    cli_check(EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = off, .enabled = &enabled) && (enabled == 0), "animations turned off are read, past a string, low byte first");
+    cli_check(EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = off, .enabled = &enabled) &&
+                  (enabled == 0),
+              "animations turned off are read, past a string, low byte first");
     enabled = -1;
     const unsigned long long on = list_written(s_list, 0, "Gtk/EnableAnimations", 20u, 1u);
-    cli_check(EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = on, .enabled = &enabled) && (enabled == 1), "animations on are read");
+    cli_check(EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = on, .enabled = &enabled) &&
+                  (enabled == 1),
+              "animations on are read");
     enabled = -1;
     const unsigned long long high = list_written(s_list, 1, "Gtk/EnableAnimations", 20u, 0u);
-    cli_check(EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = high, .enabled = &enabled) && (enabled == 0), "and high byte first");
+    cli_check(
+        EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = high, .enabled = &enabled) &&
+            (enabled == 0),
+        "and high byte first");
     enabled = -1;
     const unsigned long long other = list_written(s_list, 0, "Gtk/EnableAnimationZ", 20u, 0u);
-    cli_check(!EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = other, .enabled = &enabled) && (enabled == -1), "a list without the setting does not answer");
+    cli_check(
+        !EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = other, .enabled = &enabled) &&
+            (enabled == -1),
+        "a list without the setting does not answer");
     const unsigned long long whole = list_written(s_list, 0, "Gtk/EnableAnimations", 20u, 0u);
     int cut_answered = 0;
     for (unsigned long long size = 0ull; size < whole; size += 1ull)
     {
-        cut_answered += EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = size, .enabled = &enabled);
+        cut_answered +=
+            EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_list, .size = size, .enabled = &enabled);
     }
     cli_check(cut_answered == 0, "a list cut short anywhere does not answer");
-    cli_check(!EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = NULL, .size = 0ull, .enabled = &enabled), "and nor does no list");
+    cli_check(!EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = NULL, .size = 0ull, .enabled = &enabled),
+              "and nor does no list");
     return cli_on_check();
 }

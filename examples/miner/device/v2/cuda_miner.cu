@@ -1112,20 +1112,27 @@ const char *cuda_miner_arm_name(CudaScanArm arm)
 
 CudaMinerContext *cuda_miner_create(embed_u32 found_limit)
 {
-    CudaMinerContext *context = new CudaMinerContext();
+    // The context lasts from its create to its destroy, which the caller holds past any call, on the persistent tier.
+    // Explicit cast reads the cleared cell as the context, each of whose fields starts at zero or NULL
+    CudaMinerContext *const context = (CudaMinerContext *)platform_cell_cleared(
+        1ULL, sizeof(CudaMinerContext), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (context == nullptr)
+    {
+        return nullptr;
+    }
 
     context->found_limit = found_limit;
     if (!platform_device_room_taken(sizeof(embed_u32), platform_place_g_program_owner, 1,
                                     (void **)&context->found_count))
     {
-        delete context;
+        platform_cell_released(context, platform_place_g_program_owner);
         return nullptr;
     }
     if (!platform_device_room_taken(found_limit * sizeof(embed_u32), platform_place_g_program_owner, 1,
                                     (void **)&context->found_nonces))
     {
         platform_device_given(context->found_count, platform_place_g_program_owner);
-        delete context;
+        platform_cell_released(context, platform_place_g_program_owner);
         return nullptr;
     }
     if (!platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
@@ -1133,7 +1140,7 @@ CudaMinerContext *cuda_miner_create(embed_u32 found_limit)
     {
         platform_device_given(context->found_nonces, platform_place_g_program_owner);
         platform_device_given(context->found_count, platform_place_g_program_owner);
-        delete context;
+        platform_cell_released(context, platform_place_g_program_owner);
         return nullptr;
     }
     return context;
@@ -1148,7 +1155,7 @@ void cuda_miner_destroy(CudaMinerContext *context)
     platform_device_given(context->anchor_survivors, platform_place_g_program_owner);
     platform_device_given(context->found_nonces, platform_place_g_program_owner);
     platform_device_given(context->found_count, platform_place_g_program_owner);
-    delete context;
+    platform_cell_released(context, platform_place_g_program_owner);
 }
 
 unsigned long long cuda_miner_anchor_survivors(const CudaMinerContext *context)

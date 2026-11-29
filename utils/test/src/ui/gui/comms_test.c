@@ -60,8 +60,10 @@ static int same(const char *text, unsigned long long length, const char *require
            ((length == 0ULL) || (memor.cmp(&(MemoriaCfg){.src = text, .other = required, .bytes = length}) == 0));
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
@@ -80,9 +82,8 @@ int main(void)
     EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     EMBED_CALL(gui_frame_displayed.terminal, GuiFrameDisplayedCfg, .frame = &frame, .height = COMMS_FOOT, .away = 0);
     GuiRaster raster;
-    cli_check(
-        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
-        "the raster is taken");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
 
@@ -121,8 +122,8 @@ int main(void)
               "the parts and the channels are under their groups by name");
 
     // the dots: an opaque ground under the pane, and the pixel at each part's dot read after the draw
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster,
-               .rect = (GuiRect){0, 0, 1440, 920}, .color = 0xFF000000u);
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+               .color = 0xFF000000u);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Comms", .tree = "");
     const GuiRect alpha_rect =
@@ -133,7 +134,8 @@ int main(void)
     const unsigned int dot_x = (unsigned int)(alpha_rect.x + GUI_PANE_PAD_LEFT + (GUI_COMMS_DOT / 2));
     const GuiColor alpha_dot =
         raster.pixels[((unsigned int)(alpha_rect.y + (alpha_rect.height / 2)) * raster.width) + dot_x];
-    const GuiColor zeta_dot = raster.pixels[((unsigned int)(zeta_rect.y + (zeta_rect.height / 2)) * raster.width) + dot_x];
+    const GuiColor zeta_dot =
+        raster.pixels[((unsigned int)(zeta_rect.y + (zeta_rect.height / 2)) * raster.width) + dot_x];
     // the dots are drawn faded by the panel's share over the ground, and each is told by which of its two colors it
     // is nearer to
     const int alpha_red = (int)((alpha_dot >> 16u) & 0xFFu);
@@ -146,8 +148,7 @@ int main(void)
 
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 4u, .open_out = &open) &&
-                  (table->rows(&(GuiPaneCfg){.table = table}) == 7u) &&
-                  (row_at(5u).type == CLI_COMMS_ROW_MESSAGE) &&
+                  (table->rows(&(GuiPaneCfg){.table = table}) == 7u) && (row_at(5u).type == CLI_COMMS_ROW_MESSAGE) &&
                   same(row_at(5u).name, row_at(5u).name_length, "alpha") &&
                   same(row_at(5u).status, row_at(5u).status_length, "{\"n\":1}") &&
                   (table->current(&(GuiPaneCfg){.table = table}) == 4),
@@ -175,9 +176,9 @@ int main(void)
               "Requests chosen passes the rows to the Requests view");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Comms", .tree = "");
-    const unsigned int network_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane,
-                                                .frame = &frame, .x = frame.terminal.x + (2 * quarter) + 20,
-                                                .y = head_y);
+    const unsigned int network_hit =
+        EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+                   .x = frame.terminal.x + (2 * quarter) + 20, .y = head_y);
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = network_hit);
     cli_check((EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u) == CLI_COMMS_VIEW_NETWORK) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 0u),
@@ -213,8 +214,9 @@ int main(void)
               "the check's folder is the tree open");
     why.at = 0ULL;
     cli_check(cli_view_file_open(s_root, "calls.http", 40u, 120u, NULL, &why) >= 0, "a view opens on the file");
-    static const char *const s_names[8] = {"send-request", "copy-as-curl", "private-environment", "network",
-                                           "network-off",  "report",       "remote-rejoin",       "remote-copy-address"};
+    static const char *const s_names[8] = {"send-request",  "copy-as-curl",       "private-environment",
+                                           "network",       "network-off",        "report",
+                                           "remote-rejoin", "remote-copy-address"};
     int every = 1;
     char clipboard_text[4096];
     char open_text[CLI_PATH_MAX_LEN];
@@ -232,12 +234,14 @@ int main(void)
     cli_check(every && !EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "save", .clipboard = &clipboard,
                                    .open_out = &open_out, .displayed_out = &displayed),
               "the eight Comms commands run by name and no other");
-    cli_check(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "copy-as-curl", .clipboard = &clipboard,
-                         .open_out = &open_out, .displayed_out = &displayed) &&
-                  (mmgr_line_finish(&clipboard) != 0ULL) &&
-                  (cellul.find(&(CatenaFinitaCfg){.src = clipboard_text, .cap = sizeof(clipboard_text),
-                                                  .other = "'http://h/a'", .other_cap = 16ULL}) != NULL),
-              "Copy as curl fills the clipboard's text with the request's curl line");
+    cli_check(
+        EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "copy-as-curl", .clipboard = &clipboard,
+                   .open_out = &open_out, .displayed_out = &displayed) &&
+            (mmgr_line_finish(&clipboard) != 0ULL) &&
+            (cellul.find(&(CatenaFinitaCfg){
+                 .src = clipboard_text, .cap = sizeof(clipboard_text), .other = "'http://h/a'", .other_cap = 16ULL}) !=
+             NULL),
+        "Copy as curl fills the clipboard's text with the request's curl line");
     cli_check(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "send-request", .clipboard = &clipboard,
                          .open_out = &open_out, .displayed_out = &displayed) &&
                   displayed && (EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u) == CLI_COMMS_VIEW_REQUESTS),

@@ -95,6 +95,10 @@ void cli_pool_reported(const char *name, const VerbaLinea *report)
     }
 }
 
+// The pool that the entry of the platform places before program_main: CLI_POOL_BYTES whole, the regions of the
+// temporary tier among them. The open of cli_pool_made then finds it placed
+const unsigned long long g_program_pool_bytes = CLI_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
+
 int cli_pool_made(unsigned long long bytes)
 {
     // The platform opens the pool at the first request and empties it for each request while no cell is out. The pool

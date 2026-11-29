@@ -46,8 +46,10 @@ static void text_accepted(const CliEachTextLengthCfg *args)
         (memor.cmp(&(MemoriaCfg){.src = args->text + args->length - 8ULL, .other = "alphabet", .bytes = 8ULL}) == 0);
 }
 
-int main(void)
+int program_main(int word_count, char **words)
 {
+    (void)word_count;
+    (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     static const char s_key[] = "check:suggest";
     static const char s_text[] = "int alpha(void);\nint beta(void);\nint alphabet;\nint albatross(void);\nalp";
