@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_config.c: the connections a tree names in databases.json at its top folder, read, stored in place of one of the
-// same name or renamed, and taken out with the password the keychain stored for them; each written as the window reads
-// it, with whether it is open
+// db_config.c: the connections that a tree names in databases.json at its top folder. The call reads them, and stores
+// one in place of one of the same name or renamed. It takes one out with the password that the keychain stored for it.
+// It writes each as the window reads it, with whether it is open
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_internal.h"
 
-// The writing of one connection: where it goes, whether it is arranged a member to a line, the indent of its braces,
-// and whether a member is written yet
+// The writing of one connection: where it goes, whether it goes a member to a line, and the indent of its braces. Also
+// whether the call wrote a member yet
 typedef struct
 {
     VerbaLinea *out;
@@ -17,7 +17,7 @@ typedef struct
     const char *indent;
     int written;
 } CliDbConfigWriting;
-// the max connections a tree names that are read, and the bytes databases.json is written in
+// the max connections that a tree names that the call reads, and the bytes that it writes databases.json in
 #define CLI_DB_CONNECTIONS 256u
 #define CLI_DB_CONFIG_CAPACITY (1ULL << 20u)
 
@@ -152,9 +152,9 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
     return 1;
 }
 
-// the connections databases.json at the tree's top folder names, under the lock, in a cell of their count and one
-// more, given back with config_release either way: their count, 0 where it is not there; -1 with why given where it
-// does not read or the cellblock could not meet them
+// the connections that databases.json at the tree's top folder names, under the lock, in a cell of their count and one
+// more. The call gives it back with config_release either way. Their count, 0 where it is not there. Or -1 with why
+// given where it does not read or the cellblock could not meet them
 static int config_read(const DbConfigCtx *args)
 {
     const char *root = args->root;
@@ -247,7 +247,7 @@ EMBED_INLINE void config_member(const DbConfigCtx *args)
     args->writing->written = 1;
 }
 
-// a text member written where it is set, or always where `always`
+// a text member written where the connection sets it, or always where `always`
 EMBED_INLINE void config_text_write(const DbConfigCtx *args)
 {
     const char *text = args->text;
@@ -259,8 +259,8 @@ EMBED_INLINE void config_text_write(const DbConfigCtx *args)
     }
 }
 
-// a connection written as databases.json stores it, in the order of its settings, those it leaves unset left out, a
-// member to a line at `indent` spaces in where `pretty`, else on one line
+// a connection written as databases.json stores it, in the order of its settings, with those that it leaves unset left
+// out. Where `pretty`, it goes a member to a line at `indent` spaces in, else on one line
 EMBED_INLINE void config_on_write(const DbConfigCtx *args)
 {
     CliDbConfigWriting writing = {args->out_verba_linea_pointer, args->pretty, args->indent, 0};

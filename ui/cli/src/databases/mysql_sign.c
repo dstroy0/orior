@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// mysql_sign.c: a MySQL connection made and let go: the server's greeting read, the answer to its scramble sent as the
-// account's plugin requires, a switch to another plugin followed, and the password sealed by the server's RSA key where
-// caching_sha2_password requires it whole over a connection that is not encrypted
+// mysql_sign.c: a MySQL connection made and let go. The call reads the server's handshake, and sends the answer to its
+// scramble as the account's plugin requires. It follows a switch to another plugin. Where caching_sha2_password
+// requires the whole password over a connection with no encryption, the call seals it by the server's RSA key
 #include "../command_line/pool.h"
 #include "../machine/net.h"
 #include "../text/json_tree.h"
@@ -137,8 +137,8 @@ EMBED_INLINE void sign_lenenc(const MysqlSignCtx *args)
     }
 }
 
-// the handshake's answer: the capabilities, the max packet, the charset, the user, the answer to the scramble, the
-// database where one is named, and the plugin
+// the handshake's answer: the capabilities, the max packet, the charset, and the user. Also the answer to the scramble,
+// the database where the caller names one, and the plugin
 EMBED_INLINE int sign_reply(const MysqlSignCtx *args)
 {
     CliMysql *mysql = args->mysql;
@@ -185,8 +185,8 @@ EMBED_INLINE int sign_reply(const MysqlSignCtx *args)
                       .payload = (const unsigned char *)out.out, .size = out.at, .failure = failure);
 }
 
-// the password sealed by the server's RSA key in the PEM the packet contains after its first byte, each byte of it and
-// a nul after mixed with the scramble first, and sent
+// the password sealed by the server's RSA key in the PEM that the packet contains after its first byte, and sent. First
+// the call mixes each byte of it, and a nul after, with the scramble
 EMBED_INLINE int sign_seal(const MysqlSignCtx *args)
 {
     CliMysql *mysql = args->mysql;
@@ -327,7 +327,7 @@ int cli_mysql_signed_in(const CliMysqlFailurePasswordCtx *args)
         }
         else if ((first == 0x01u) && (second == 0x04u))
         {
-            // the server requests the password whole: its public key is requested
+            // the server requests the whole password: the call requests its public key
             const unsigned char request_packet[1] = {0x02u};
             going = EMBED_CALL(cli_mysql_failure_internal.send, CliMysqlFailureCtx, .mysql = args->mysql,
                                .payload = request_packet, .size = sizeof(request_packet), .failure = failure);
@@ -375,8 +375,8 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     {
         at += 1u;
     }
-    // a link's record holds its socket, so the records are fixed outside the pool, one for each link open at once,
-    // where they punch no hole in the persistent tier
+    // a link's record holds its socket. Thus the records stay fixed outside the pool, one for each link open at once.
+    // There they punch no hole in the persistent tier
     static CliMysql s_places[CLI_MYSQL_LINKS];
     mysql = (at < CLI_MYSQL_LINKS) ? &s_places[at] : NULL;
     if (mysql != NULL)

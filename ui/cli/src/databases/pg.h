@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pg.h: PostgreSQL, implemented by impero itself in the frontend and backend protocol 3.0 over TCP, with no driver:
-// the startup, a password by SCRAM-SHA-256, md5 or in the clear as the server requires, a statement by the simple query
-// protocol, and its rows read off the socket a page at a time, the rest left to wait in the server until they are
-// requested. A statement running is stopped by a cancel request on a connection of its own, by the key the server gave
-// at the startup.
+// pg.h: PostgreSQL, implemented by impero itself in the frontend and backend protocol 3.0 over TCP, with no driver.
+// That is the startup, and a password by SCRAM-SHA-256, md5 or in the clear as the server requires. Also a statement by
+// the simple query protocol, and its rows read off the socket a page at a time. The rest waits in the server until the
+// call requests them. A cancel request on a connection of its own stops a running statement, by the key that the server
+// gave at the startup.
 //
 // Each value comes as the server writes it in text, a time with a zone in the session's zone with its offset. The
-// connection is not encrypted: a server elsewhere is reached through an ssh tunnel (pg.c, pg_sign.c, pg_rows.c,
+// connection has no encryption: the call reaches a server elsewhere through an ssh tunnel (pg.c, pg_sign.c, pg_rows.c,
 // pg_cancel.c)
 #ifndef PG_H
 #define PG_H
@@ -38,29 +38,33 @@ typedef struct
 } CliPgCancel;
 
 // a connection to `database` at `host`:`port` as `user`, signed in with `password` as the server requires, within
-// `wait` milliseconds: the connection, or NULL with the failure into `failure`; and the connection ended as the
-// protocol requires and let go
+// `wait` milliseconds. The connection, or NULL with the failure into `failure`
 CliPg *cli_pg_connect(const CliPgHostCfg *args);
+// the connection ended as the protocol requires, and let go
 void cli_pg_close(const CliPgFailureSqlCfg *args);
 
-// `size` bytes of `sql` sent as one query and read until it gives rows or ends, how it began recorded as the
-// connection's head; up to `count` rows more of the statement running each passed to `each_row`, its tag into `tag`,
-// sized for CLI_DB_TAG, and `done` set once it has none left; the rows the statement running has left read past, its
-// tag into `tag`; and every row `sql` gives passed to `each_row`, for a question that gives few. Each 1, or 0 with the
-// failure into `failure`
+// `size` bytes of `sql` sent as one query and read until it gives rows or ends. The call records how it began as the
+// connection's head. 1, or 0 with the failure into `failure`
 int cli_pg_start(const CliPgFailureSqlCfg *args);
+// up to `count` rows more of the running statement, each passed to `each_row`. Its tag goes into `tag`, sized for
+// CLI_DB_TAG, and the call sets `done` once it has none left. 1, or 0 with the failure into `failure`
 int cli_pg_rows(const CliPgFailureCfg *args);
+// the rows that remain of the running statement, read past, with its tag into `tag`. 1, or 0 with the failure into
+// `failure`
 int cli_pg_finish(const CliPgFailureCfg *args);
+// every row that `sql` gives, passed to `each_row`, for a question that gives few. 1, or 0 with the failure into
+// `failure`
 int cli_pg_all(const CliPgFailureSqlCfg *args);
 
-// how the statement last started began; the transaction's state at the last ReadyForQuery: I idle, T open, E failed;
-// what the server reported of itself, `name`'s value, NULL where it reported none; what it noted while the last
-// statement ran, the `at`th, NULL past the last; and what stops the statement this connection runs, from another
-// thread: 1, or 0 where the server gave no key
+// how the statement last started began
 const CliDbHead *cli_pg_head(const CliPgCancelCfg *args);
+// the transaction's state at the last ReadyForQuery: I idle, T open, E failed
 char cli_pg_status(const CliPgCancelCfg *args);
+// what the server reported of itself, `name`'s value, NULL where it reported none
 const char *cli_pg_parameter(const CliPgNameCfg *args);
+// what the server noted while the last statement ran, the `at`th, NULL past the last
 const char *cli_pg_notice(const CliPgAtCfg *args);
+// what stops the statement that this connection runs, from another thread. 1, or 0 where the server gave no key
 int cli_pg_canceller(const CliPgCancelCfg *args);
 
 // the server requested to stop the statement the connection of `cancel` runs now: 1, or 0 with why given; and `text` as

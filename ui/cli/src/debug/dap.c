@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// dap.c: a debug adapter connected to: what it writes read on a thread of its own, each response passed to the request
-// waiting on it, each event received and each request of its refused; requests sent and waited on; and the adapter
-// ended
+// dap.c: a debug adapter connected to. The call reads what it writes on a thread of its own, and passes each response
+// to the request that waits on it. It receives each event, and refuses each request of the adapter's own. Also requests
+// sent and waited on, and the adapter ended
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -10,7 +10,7 @@
 
 CliDap g_cli_daps[CLI_DAPS_MAX];
 
-// the sequence number the adapter's own requests are refused from, past any the client sends
+// the sequence number that the call refuses the adapter's own requests from, past any that the client sends
 #define CLI_DAP_REFUSED 1000000ULL
 
 CliDap *cli_dap_position_alloc(void)
@@ -73,7 +73,7 @@ EMBED_INLINE int dap_member_string(const DapCtx *args)
                       .out_capacity = out, .capacity = capacity);
 }
 
-// a response passed to the request of `seq` that waits on it: `message` with its body in it, or its error: 1 where the
+// a response passed to the request of `seq` that waits on it: `message` with its body in it, or its error. 1 where the
 // message went to the request, which gives it back
 EMBED_INLINE int dap_answer(const DapCtx *args)
 {
@@ -103,8 +103,8 @@ EMBED_INLINE int dap_answer(const DapCtx *args)
     return transferred;
 }
 
-// a response read: its request's sequence number, and its body where it succeeded, else its error, from the body's
-// error's format or the response's message: 1 where `message` went with its answer
+// a response read: its request's sequence number, and its body where it succeeded. Else its error, from the body's
+// error's format or the response's message. 1 where `message` went with its answer
 EMBED_INLINE int dap_response(const DapCtx *args)
 {
     unsigned long long size = args->size;
@@ -199,8 +199,9 @@ EMBED_INLINE void dap_reject(const DapCtx *args)
                      .count = 7u, .err_msg = &unsent);
 }
 
-// what the adapter writes read until it ends: each event received, each response passed to its request, each request of
-// its refused; then every request still waiting notified the adapter stopped, and its stop received
+// what the adapter writes, read until it ends. The call receives each event, passes each response to its request, and
+// refuses each request of the adapter's own. Then it tells every request that still waits that the adapter stopped, and
+// receives its stop
 static void dap_read(void *context)
 {
     CliDap *const dap = (CliDap *)context;
@@ -271,8 +272,8 @@ static void dap_read(void *context)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &dap->wake);
 }
 
-// a line the program adapter wrote to its errors stored, trimmed with "\n" after it, the stored text cut to its last
-// CLI_DAP_COMPLAINT bytes at a character's start
+// a line that the program adapter wrote to its errors, stored, trimmed, with "\n" after it. The call cuts the stored
+// text to its last CLI_DAP_COMPLAINT bytes at a character's start
 EMBED_INLINE void dap_complaint_store(const DapCtx *args)
 {
     unsigned long long start = 0ULL;
@@ -311,8 +312,8 @@ static void dap_complaint_each(void *context, const char *line, unsigned long lo
     EMBED_CALL(dap_complaint_store, DapCtx, .dap = (CliDap *)context, .line = line, .used = used);
 }
 
-// what the program adapter writes to its errors read until it ends, line by line, a line longer than the capacity
-// stored in pieces of the capacity's length
+// what the program adapter writes to its errors, read until it ends, line by line. The call stores a line longer than
+// the capacity in pieces of the capacity's length
 static void dap_complaints_read(void *context)
 {
     CliDap *const dap = (CliDap *)context;

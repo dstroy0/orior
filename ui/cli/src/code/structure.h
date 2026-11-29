@@ -1,13 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// structure.h: compare by structure (structure.c, structure_compare.c): two texts set side by side by their tokens,
-// the names, numbers, strings and signs of the code, and not by their characters. White space and line breaks between
-// tokens are layout, and a line whose tokens did not change is reshaped and not changed.
+// structure.h: compare by structure (structure.c, structure_compare.c). The call sets two texts side by side by their
+// tokens, the names, numbers, strings and signs of the code, and not by their characters. White space and line breaks
+// between tokens are layout. A line whose tokens did not change counts as reshaped, not changed.
 //
-// The lines are compared first, each as the tokens it contains. A line taken out in one place and put in at another
-// with the same tokens, two of them at least, is moved. What is left of each change is compared token by token: a name
-// changed to one other name everywhere it changed is renamed, and every other token is taken out or put in. Past three
-// thousand edits, at either step, the two texts read as too far apart
+// The call compares the lines first, each as the tokens that it contains. A line taken out in one place and put in at
+// another with the same tokens, two of them at least, counts as moved. Then the call compares what remains of each
+// change token by token. A name that changed to one other name everywhere that it changed counts as renamed. The call
+// counts every other token as taken out or put in. Past three thousand edits, at either step, the two texts read as too
+// far apart
 #ifndef STRUCTURE_H
 #define STRUCTURE_H
 #include "../command_line/cli_internal.h"

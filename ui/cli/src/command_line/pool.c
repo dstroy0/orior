@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pool.c: the CLI's memory on the one pool of the platform (platform_pool.c): the pool opened and emptied for a
-// program's request while no cell is allocated, the lines that grow on the temporary tier, and the reports. The reports
-// read the cellblock's peaks and the owner table off their atomic words, and are written at a command's end
+// pool.c: the CLI's memory on the one pool of the platform (platform_pool.c). That is the pool opened and emptied for a
+// program's request while no cell is out. Also the lines that grow on the temporary tier, and the reports. The reports
+// read the cellblock's peaks and the owner table off their atomic words. The call writes them at a command's end
 #include "pool.h"
 #include "rings.h"
 
 #include "cli_internal.h"
 
-// One owner as the table holds it, its counts read off their atomic words and written after, since a line written to
-// may take a cell of the same cellblock
+// One owner as the table holds it. The call reads its counts off their atomic words and writes them after. A line that
+// it writes to can take a cell of the same cellblock
 typedef struct
 {
     const char *name;
@@ -27,8 +27,8 @@ typedef struct
     unsigned long long temporary;
 } PoolCtx;
 
-// A line of the pool's log: written to the run this process is a member of as the record `cells/<type>`, and to the
-// process's error stream, where the harness saves the window's
+// A line of the pool's log. The call writes it to the run that this process is a member of, as the record
+// `cells/<type>`. It also writes it to the process's error stream, where the harness saves the window's
 EMBED_INLINE void pool_log(const PoolCtx *args)
 {
     cli_pool_reported(args->type, args->line);
@@ -98,9 +98,9 @@ void cli_pool_reported(const char *name, const VerbaLinea *report)
 int cli_pool_made(unsigned long long bytes)
 {
     // The platform opens the pool at the first request and empties it for each request while no cell is out. The pool
-    // is CLI_POOL_BYTES whole, the regions of the temporary tier among them, and the platform places the regions past
-    // the bytes it is asked for. A request past the pool declared is a refusal. The rings' records take their places
-    // over their parts of the rings block with each emptied pool, before any ticket is taken
+    // is CLI_POOL_BYTES whole, the regions of the temporary tier among them. The platform places the regions past the
+    // bytes that the request asks for. A request past the declared pool is a refusal. The rings' records take their
+    // places over their parts of the rings block with each emptied pool, before any thread takes a ticket
     const int emptied = (bytes <= CLI_POOL_BYTES) &&
                         platform_open(CLI_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA) &&
                         platform_pool_emptied(bytes);
@@ -199,7 +199,7 @@ void cli_pool_telemetry_log(void)
     {
         EMBED_CALL(pool_log, PoolCtx, .type = "telemetry", .line = &line);
     }
-    // the sorts the mover has run, with the persistent end and the fragmentation as they are
+    // the sorts that the mover ran, with the persistent end and the fragmentation as they are
     line.at = 0ULL;
     mmgr_line_decimal(&line, platform_pool_sorts(), 1u);
     mmgr_line_put(&line, " end ");

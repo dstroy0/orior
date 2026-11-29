@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_fuzzy.c: the match of a query's characters in a text, in order anywhere in it, case aside, in no more pieces
-// than half its characters or three, a character scoring more at the start of a word or past where the text's name
-// starts. The palette's own matcher, fuzzy.js, scores the same
+// files_fuzzy.c: the match of a query's characters in a text, in order anywhere in it, case aside. It takes no more
+// pieces than half its characters or three. A character scores more at the start of a word, or past where the text's
+// name starts. The palette's own matcher, fuzzy.js, scores the same
 #include "../../../../includes/regexp/regexp.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "files_internal.h"
@@ -57,8 +57,8 @@ typedef struct
     int has_last;
     unsigned int *found;
 } FilesFuzzyCtx;
-// whether a character splits a text into words: whitespace, or of the bytes of a path all ASCII a space or a tab, and a
-// slash, a separator in a name, a dot, a colon or an at; and whether it is upper case
+// whether a character splits a text into words. That is whitespace, or in a path's ASCII bytes a space or a tab. Also a
+// slash, a separator in a name, a dot, a colon or an at. Last, whether it is upper case
 EMBED_INLINE int cli_splits(const FilesFuzzyCtx *args)
 {
     unsigned int character = args->character;
@@ -89,8 +89,8 @@ int cli_fuzzy_starts_word(const CliFilesTextU32sCtx *args)
             EMBED_CALL(cli_upper, FilesFuzzyCtx, .character = args->text_u32s[args->at], .bytes = args->bytes_i32));
 }
 
-// the latest place in the text each requested character can be with the characters after it still fitting, into
-// `latest`: 1, or 0 where they do not all fit
+// the latest place in the text where each requested character can be, while the characters after it still fit, into
+// `latest`. 1, or 0 where they do not all fit
 EMBED_INLINE int fuzzy_latest_found(const CliFilesBytesRequestedCtx *args)
 {
     unsigned int at = args->count_u32;
@@ -110,9 +110,9 @@ EMBED_INLINE int fuzzy_latest_found(const CliFilesBytesRequestedCtx *args)
     return 1;
 }
 
-// the place of the `request`'s character at `index`, from `after` on and no later than its latest, into `found`: right
-// at `after` where it `has_last` character before it, else the first that starts a word, else the first; 1, or 0 where
-// the character is at none
+// the place of the `request`'s character at `index`, from `after` on and no later than its latest, into `found`. That
+// is right at `after` where it `has_last` character before it, else the first that starts a word, else the first. 1, or
+// 0 where the character is at none
 EMBED_INLINE int fuzzy_place_found(const FilesFuzzyCtx *args)
 {
     const CliFilesBytesRequestedCtx *const request = args->request;
@@ -206,8 +206,8 @@ int cli_fuzzy_characters(const CliFilesBytesRequestedCtx *args)
 
 unsigned int cli_files_want(const CliFilesQueryLettersCfg *args)
 {
-    // the query's characters read into the caller's list, then those that are no whitespace moved to its head in lower
-    // case: a character that stays is at or before the one it was read as
+    // the query's characters read into the caller's list. Then the call moves those that are no whitespace to its head
+    // in lower case. A character that stays is at or before the one that the call read it as
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->query,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES}),
@@ -250,9 +250,9 @@ int cli_files_fuzzy_matches(const CliFilesCountCfg *args)
 
 int cli_files_fuzzy(const CliFilesQueryCfg *args)
 {
-    // the query's characters and the latest place each may take, and the text's characters as they are and in lower
-    // case: one take of the match sized to the query's bytes twice and the text's twice, a character one byte at
-    // least, and one entry more, which gives an empty query and text a take
+    // the query's characters and the latest place that each can take, and the text's characters as they are and in
+    // lower case. That is one take of the match, sized to the query's bytes twice and the text's twice, a character one
+    // byte at least. One entry more gives an empty query and text a take
     const unsigned long long query_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES});
     const unsigned long long text_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
     unsigned int *const scratch = g_platform_guard->temporary_buf_alloc(
