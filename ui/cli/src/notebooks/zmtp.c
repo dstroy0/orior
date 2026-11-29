@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // zmtp.c: ZeroMQ's wire protocol, ZMTP 3.0 with its NULL mechanism, as a Jupyter kernel uses it on the machine's own
-// loopback: the greeting, the READY command that names a socket's type, and messages of one or more frames. impero
-// is the connecting side of each of a kernel's sockets, a DEALER to its ROUTERs, a SUB to its PUB and a REQ to its REP.
-// A SUB subscribes as ZMTP 3.0 has it, by a message whose first byte is 1, which a peer that uses 3.1 takes from
-// a 3.0 peer as well
+// loopback. That is the opening handshake, the READY command that names a socket's type, and messages of one or more
+// frames. The CLI, impero, is the side that connects to each of a kernel's sockets. It is a DEALER to its ROUTERs, a
+// SUB to its PUB, and a REQ to its REP. A SUB subscribes as ZMTP 3.0 has it, by a message whose first byte is 1. A peer
+// that uses 3.1 takes that from a 3.0 peer as well
 #include "zmtp.h"
 
 #define CLI_ZMTP_MORE 0x01u
@@ -45,7 +45,7 @@ EMBED_INLINE unsigned int cli_zmtp_head(const ZmtpCtx *args)
     return 2u;
 }
 
-// one frame of the greeting written: its flags, its size, one byte or eight, and its body
+// one frame of the opening handshake written: its flags, its size, one byte or eight, and its body
 EMBED_INLINE int cli_zmtp_frame_write(const ZmtpCtx *args)
 {
     unsigned long long size = args->size;
@@ -106,7 +106,7 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
                    ? CLI_ZMTP_FRAME_READ
                    : CLI_ZMTP_FRAME_FAILED;
     }
-    // a body larger than the capacity is read and let go, so that the next frame is read where it starts
+    // the call reads a body larger than the capacity and lets it go. Thus it reads the next frame where it starts
     unsigned char piece[4096];
     for (unsigned long long left = *size; left > 0ULL;)
     {
@@ -121,7 +121,7 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     return CLI_ZMTP_FRAME_PASSED;
 }
 
-// the greeting: ZMTP 3, the NULL mechanism, and the READY command that names the socket's type
+// the opening handshake: ZMTP 3, the NULL mechanism, and the READY command that names the socket's type
 EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
 {
     unsigned char greeting[64];
@@ -285,7 +285,7 @@ unsigned int cli_zmtp_receive(const CliZmtpSocketCfg *args)
         {
             return count;
         }
-        // a message larger than the capacity is passed over whole, and the next one read
+        // the call passes over a message larger than the capacity whole, and reads the next one
         count = 0u;
         used = 0ULL;
         whole = 1;

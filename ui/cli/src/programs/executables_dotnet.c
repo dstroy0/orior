@@ -1,14 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_dotnet.c: what a build that made its program can be reported of it past what it loads: a .NET program
-// that needs a .NET runtime a program opened on its own does not find, and the modules a PyInstaller build warns it did
-// not find that the tree's own code imports, each with the hidden import that takes it in
+// executables_dotnet.c: what the call can report of a build that made its program, past what it loads. That is a .NET
+// program that needs a .NET runtime that a program opened on its own does not find. Also the modules that a PyInstaller
+// build warns that it did not find, which the tree's own code imports. Each goes with the hidden import that takes it
+// in
 #include "../command_line/callback_cfg.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "executables_internal.h"
 
-// the max places the .NET runtime is looked for, and the max numbers of a version read
+// the max places where the call looks for the .NET runtime, and the max numbers of a version read
 #define CLI_DOTNET_POSITIONS 8u
 
 #define CLI_DOTNET_NUMBERS 8u
@@ -35,8 +36,8 @@ EMBED_INLINE void cli_print(const ExecutablesDotnetCtx *args)
                .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
 }
 
-// the folders a program opened on its own looks in for the .NET runtime, DOTNET_ROOT where the system sets it, then
-// where .NET installs for every user, into `positions`: their count
+// the folders that a program opened on its own looks in for the .NET runtime, into `positions`. That is DOTNET_ROOT
+// where the system sets it, then where .NET installs for every user. Their count
 EMBED_INLINE unsigned int cli_dotnet_positions(const ExecutablesDotnetCtx *args)
 {
     unsigned int count = 0u;
@@ -207,8 +208,8 @@ static void cli_framework_check_print(const ExecutablesDotnetCtx *args)
 }
 
 // what a .NET program that is no single file needs of the .NET runtime, reported where a program opened on its own
-// finds none: each framework its runtimeconfig.json names, by name and version, that no place has a version of with the
-// same first number and at least as new
+// finds none. That is each framework that its runtimeconfig.json names, by name and version. The call reports one that
+// no place has a version of with the same first number and at least as new
 EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
 {
     // the program's path with its extension put as runtimeconfig.json
@@ -298,15 +299,16 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
-// The tree's own code beside a spec, and what is reported of the modules it imports that PyInstaller did not find
+// The tree's own code beside a spec, and what the call reports of the modules that it imports that PyInstaller did not
+// find
 typedef struct
 {
     const char *folder;
     QuerySink sink;
 } CliOwn;
 
-// whether an importer is the tree's own: a script by its path under the spec's folder, or a module whose first part is
-// a package or a Python file of that folder, or the script run
+// whether an importer is the tree's own. That is a script by its path under the spec's folder. Also a module whose
+// first part is a package or a Python file of that folder, or the script run
 EMBED_INLINE int cli_is_own(const ExecutablesDotnetCtx *args)
 {
     const char *folder = args->folder;
@@ -357,8 +359,8 @@ EMBED_INLINE int cli_is_own(const ExecutablesDotnetCtx *args)
            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = marked);
 }
 
-// a module PyInstaller did not find reported where the first of its importers that is the tree's own, and imports it
-// other than optionally, names it
+// a module that PyInstaller did not find, reported where the first of its importers that is the tree's own names it.
+// That importer must import it other than optionally
 static void cli_own_each(const CliEachModuleImportersCfg *args)
 {
     const CliOwn *const own = (const CliOwn *)args->context;

@@ -814,7 +814,6 @@ ui/cli/src/editor/highlight.h	31
 ui/cli/src/editor/highlight_internal.h	16
 ui/cli/src/editor/highlight_line.c	37
 ui/cli/src/editor/highlight_store.c	1
-ui/cli/src/editor/history.h	8
 ui/cli/src/editor/latex.h	15
 ui/cli/src/editor/latex_internal.h	10
 ui/cli/src/editor/pages.c	45
@@ -826,7 +825,6 @@ ui/cli/src/editor/vim_internal.h	29
 ui/cli/src/editor/vim_motions.c	1
 ui/cli/src/editor/watch_internal.h	10
 ui/cli/src/machine/install.c	10
-ui/cli/src/machine/install.h	8
 ui/cli/src/machine/reach.c	42
 ui/cli/src/machine/reach.h	5
 ui/cli/src/machine/report.c	13
@@ -835,7 +833,6 @@ ui/cli/src/machine/report_file.c	10
 ui/cli/src/machine/root.c	12
 ui/cli/src/machine/settings.c	15
 ui/cli/src/machine/settings.h	17
-ui/cli/src/machine/settings_layers.c	8
 ui/cli/src/machine/settings_sync_import.c	9
 ui/cli/src/machine/settings_sync_internal.h	11
 ui/cli/src/machine/state.h	16
@@ -850,7 +847,6 @@ ui/cli/src/notebooks/notebook_edit.h	14
 ui/cli/src/notebooks/notebook_kernel.c	14
 ui/cli/src/notebooks/notebook_kernel.h	13
 ui/cli/src/notebooks/notebook_merge.c	12
-ui/cli/src/notebooks/zmtp.c	8
 ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate.h	16
 ui/cli/src/plugins/validate_internal.h	19
@@ -863,7 +859,6 @@ ui/cli/src/programs/binary_elf.c	14
 ui/cli/src/programs/disasm_verify_read.c	25
 ui/cli/src/programs/executables_cargo.c	9
 ui/cli/src/programs/executables_cmake.c	1
-ui/cli/src/programs/executables_dotnet.c	8
 ui/cli/src/programs/executables_internal.h	31
 ui/cli/src/programs/executables_steps.c	1
 ui/cli/src/requests/requests.h	38
@@ -871,7 +866,6 @@ ui/cli/src/requests/requests_curl.c	13
 ui/cli/src/requests/requests_history.c	13
 ui/cli/src/requests/requests_internal.h	44
 ui/cli/src/requests/requests_parse.c	10
-ui/cli/src/requests/requests_send.c	9
 ui/cli/src/requests/requests_values.c	9
 ui/cli/src/runs/job_runs.c	29
 ui/cli/src/runs/job_runs_internal.h	2
@@ -896,7 +890,6 @@ ui/cli/src/servers/servers_jobs.c	5
 ui/cli/src/servers/servers_launch.c	9
 ui/cli/src/servers/servers_problems.c	1
 ui/cli/src/servers/servers_recv.c	10
-ui/cli/src/servers/servers_shapes.c	10
 ui/cli/src/terminal/terminal_tabs.h	15
 ui/cli/src/terminal/xterm.c	53
 ui/cli/src/tests/cargo_report.h	9

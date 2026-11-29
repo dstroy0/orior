@@ -1,13 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// install.h: orior installed from the folder its programs are in, and taken out again (install.c). The install shows
-// the license and takes the reader's answer, copies impero and tabvla with the license texts into the install folder,
-// puts `imp` and `tab` on the PATH where neither name is taken, writes the defaults, and retains a record of what it
-// made. The uninstall reads the record and removes exactly that, and with --files the reader's orior folder too.
+// install.h: orior installed from the folder that its programs are in, and taken out again (install.c). The install
+// shows the license and takes the reader's answer. It copies impero and tabvla with the license texts into the install
+// folder. It puts `imp` and `tab` on the PATH where neither name is in use, writes the defaults, and keeps a record of
+// what it made. The uninstall reads the record and removes exactly that, and with --files the reader's orior folder
+// too.
 //
-// `imp` and `tab` reach the PATH as links in ~/.local/bin, or as shell aliases with --aliases; on Windows as .cmd shims
-// in the install folder's bin, which the install puts on the reader's Path. A name that already answers to another
-// program on the PATH is left to that program, said so, and --no-imp or --no-tab leaves a name out by choice
+// `imp` and `tab` reach the PATH as links in ~/.local/bin, or as shell aliases with --aliases. On Windows they are .cmd
+// shims in the install folder's bin, which the install puts on the reader's Path. The install leaves to its program a
+// name that already answers to another program on the PATH, and says so. The option --no-imp or --no-tab leaves a name
+// out by choice
 #ifndef CLI_INSTALL_H
 #define CLI_INSTALL_H
 #include "../command_line/cli_internal.h"
@@ -15,8 +17,9 @@
 
 typedef struct CliInstallCfg CliInstallCfg;
 
-// the programs an install places, in the order of the options' switches; the record the install leaves in its folder;
-// the folder of the shims on Windows and of the links elsewhere; and the setting the install writes a default for
+// the programs that an install places, in the order of the options' switches, and the record that the install leaves in
+// its folder. Also the folder of the shims on Windows and of the links elsewhere. Last, the setting that the install
+// writes a default for
 #define CLI_INSTALL_PROGRAMS 2u
 #define CLI_INSTALL_RECORD "install.tsv"
 #define CLI_INSTALL_SHIMS "bin"
@@ -25,9 +28,10 @@ typedef struct CliInstallCfg CliInstallCfg;
 // the setting the install writes the Linux host the window's checks run on under, which Preferences edits
 #define CLI_INSTALL_CHECKS_HOST_KEY "checks.host"
 
-// what the install's or the uninstall's words asked for: the install folder, "" for the default; the license accepted
-// on the command line; every question answered yes; shell aliases in place of links; each program left out; the Linux
-// host the window's checks run on, "" for none; and the reader's files removed by the uninstall
+// what the install's or the uninstall's words asked for: the install folder, "" for the default, and the license
+// accepted on the command line. Also every question answered yes, shell aliases in place of links, and each program
+// left out. Then the Linux host that the window's checks run on, "" for none. Last, the reader's files removed by the
+// uninstall
 typedef struct
 {
     char folder[CLI_PATH_MAX_LEN];
@@ -47,8 +51,8 @@ int cli_install_options(const CliInstallCfg *args);
 // the default install folder into `folder_out`: Programs/orior under `local_app_data` on Windows, .local/orior under
 // `home` elsewhere; 1, or 0 where the base is empty
 int cli_install_default_folder(const CliInstallCfg *args);
-// whether `name` already names a program in one of the `folder_count` PATH folders at `folders` other than `own` and
-// `into`: that folder's index plus one, or 0 where no folder answers to the name
+// whether `name` already names a program in one of the `folder_count` PATH folders at `folders`, other than `own` and
+// `into`. That folder's index plus one, or 0 where no folder answers to the name
 unsigned int cli_install_collision(const CliInstallCfg *args);
 // the install run with `options`, each line of its account passed to `say` and each question to `asked`: 1 where it
 // ended whole, or 0 with why written to `err_msg`

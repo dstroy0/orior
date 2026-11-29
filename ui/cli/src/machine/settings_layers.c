@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// settings_layers.c: the settings in force from the reader's chain and the tree's, each part of a file located over
-// the parts before it, each `${name}` read, and every problem reported once
+// settings_layers.c: the settings in force from the reader's chain and the tree's. Each part of a file goes over the
+// parts before it, and the call reads each `${name}`. It reports every problem once
 #include "../command_line/callback_cfg.h"
 #include "settings_internal.h"
 #include "state.h"
@@ -14,9 +14,9 @@ typedef struct
     unsigned int value;
 } CliRaw;
 
-// What a `${name}` reads: the settings in force by key, in the read's cell with the records it holds at most, the
-// tree's folder, the reader's home folder and the system, the names nothing gives, and the texts a value is read
-// into, one and one for each depth a name reads another at
+// What a `${name}` reads: the settings in force by key, in the read's cell with the max records that it holds. Also the
+// tree's folder, the reader's home folder and the system, and the names that nothing gives. Last, the texts that the
+// call reads a value into, one, and one for each depth where a name reads another
 typedef struct
 {
     CliRaw *raw;
@@ -120,7 +120,7 @@ typedef struct
 } SettingsLayersCtx;
 EMBED_INLINE void cli_value_write(const SettingsLayersCtx *args);
 
-// what `${name}` reads into `out`: 1, or 0 where nothing gives it, the name recorded among those missing
+// what `${name}` reads into `out`. 1, or 0 where nothing gives it, with the name recorded among the absent ones
 static int cli_look(const CliEachNameLengthOutCfg *args)
 {
     const char *name = args->name;
@@ -324,8 +324,8 @@ EMBED_INLINE void cli_source_append(const SettingsLayersCtx *args)
     }
 }
 
-// a value read with each `${name}` in it read, stored in the layers' texts, each name nothing gives reported as a
-// problem of the file and the key: its place
+// a value read with each `${name}` in it read, stored in the layers' texts. The call reports each name that nothing
+// gives as a problem of the file and the key. Its place
 EMBED_INLINE unsigned int cli_read_store(const SettingsLayersCtx *args)
 {
     CliLayers *layers = args->layers;
@@ -337,8 +337,9 @@ EMBED_INLINE unsigned int cli_read_store(const SettingsLayersCtx *args)
                       .text = s_names.value_text, .length = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
-// the layers begun: every count and every key's place 0, the texts begun anew with the empty text at their first
-// place, the system named, the last file of the `reader` its own, and the problems the `reader` and the `tree` found
+// the layers begun: every count and every key's place 0, and the texts begun anew with the empty text at their first
+// place. Also the system named, the last file of the `reader` its own, and the problems that the `reader` and the
+// `tree` found
 EMBED_INLINE void cli_layers_begun(const SettingsLayersCtx *args)
 {
     CliLayers *const layers = args->layers;
@@ -381,8 +382,8 @@ EMBED_INLINE void cli_raws_put(const SettingsLayersCtx *args)
 }
 
 // the value `value` of `part_at`, which sets `key` to the stored text `text`, put among the layers' over or under by
-// the part's rank: over where it ranks over, or where it is the reader's own and names another value, a key of the
-// reader's own then; under where it ranks under
+// the part's rank. It goes over where it ranks over, or where it is the reader's own and names another value. Then the
+// key is the reader's own. It goes under where it ranks under
 EMBED_INLINE void cli_value_ranked(const SettingsLayersCtx *args)
 {
     CliLayers *const layers = args->layers;
@@ -436,9 +437,9 @@ EMBED_INLINE void cli_part_read(const SettingsLayersCtx *args)
     }
 }
 
-// the member `value` of the settings object a type of file's key sets in `set`, of the type `type`, read: a problem
-// where it is not theme.dark or theme.light, else stored, put among the layers' types where the type and the key are
-// not there yet, and its source, the set's key and its own, put after the layers' sources
+// the member `value` of the settings object that a type of file's key sets in `set`, of the type `type`, read. That is
+// a problem where it is not theme.dark or theme.light. Else the call stores it, among the layers' types where the type
+// and the key are not there yet. It puts its source, the set's key and its own, after the layers' sources
 EMBED_INLINE void cli_type_member_read(const SettingsLayersCtx *args)
 {
     CliLayers *const layers = args->layers;

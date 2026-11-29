@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_send.c: a request sent and its answer read, a redirect followed up to ten times where the request follows
-// them, a 303, or a 301 or 302 of a POST, going on as a GET with no body; the request at a line of a file sent and its
-// answer stored; and a GET for orior's own reading. Two work states contain what a request sends and reads, a third
-// request waiting for one
+// requests_send.c: a request sent and its answer read. The call follows a redirect up to ten times where the request
+// follows them. A 303, or a 301 or 302 of a POST, goes on as a GET with no body. Also the request at a line of a file
+// sent and its answer stored, and a GET for orior's own reading. Two work states contain what a request sends and
+// reads, and a third request waits for one
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
-// the max requests sent at once, each in a fixed work state outside the pool with its body, its raw answer and the
-// answer undone, where they punch no hole in the persistent tier; how many are taken, and the wake of a request waiting
-// for one to end
+// the max requests sent at once, each in a fixed work state outside the pool, with its body, its raw answer and the
+// answer undone. There they punch no hole in the persistent tier. Also how many the call took, and the wake of a
+// request that waits for one to end
 #define CLI_REQUESTS_WORK_STATES 2u
 #define REQUESTS_WORK_BYTES                                                                                            \
     ((unsigned long long)CLI_REQUESTS_READ_STATE + (3ULL * ((unsigned long long)CLI_REQUESTS_BODY + 1ULL)))
@@ -29,8 +29,8 @@ CliRequestsWorkState *cli_requests_work_state_alloc(void)
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
     }
-    // a free work state: its read state, the body, the raw answer and the answer undone in its fixed bytes, which the
-    // request's thread reads and writes while the request goes
+    // a free work state: its read state, the body, the raw answer and the answer undone in its fixed bytes. The
+    // request's thread reads and writes them while the request goes
     unsigned int place = 0u;
     while ((place < CLI_REQUESTS_WORK_STATES) && (s_work_taken[place] != 0u))
     {
@@ -56,7 +56,8 @@ void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args)
     {
         return;
     }
-    // what a request sent and what came back may carry a secret, so its bytes are zeroed before the place is free
+    // what a request sent and what came back can carry a secret. Thus the call zeroes its bytes before the place is
+    // free
     mmgr_zero_buf(args->work_state->raw.out, args->work_state->raw.at);
     mmgr_zero_buf(args->work_state->body.out, args->work_state->body.at);
     mmgr_zero_buf(args->work_state->unpacked, args->work_state->answer.size);

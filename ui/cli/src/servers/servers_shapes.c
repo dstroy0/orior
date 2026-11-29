@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_shapes.c: a server's answer read, and what it reports written in orior's own shapes: a place, a path, a hover
-// as Markdown, a completion as the editor's item, a diagnostic and a location. No request about a place reaches a
-// server given the tree's slices, so a place goes and comes back on the file's own lines
+// servers_shapes.c: a server's answer read, and what it reports written in orior's own shapes. That is a place, a path,
+// a hover as Markdown, a completion as the editor's item, a diagnostic and a location. No request about a place reaches
+// a server that gets the tree's slices. Thus a place goes and comes back on the file's own lines
 #include "../command_line/pool.h"
 #include "../text/measured.h"
 #include "../text/text.h"
@@ -51,7 +51,7 @@ int cli_servers_request(const CliServersErrMsgCtx *args)
         mmgr_line_put(err_msg, "the request could not be written: its params do not fit");
         return 0;
     }
-    // a server given the tree's slices is waited on until it answers
+    // the call waits on a server that gets the tree's slices until it answers
     EMBED_CALL(cli_servers_internal.request_begin, CliServersCtx, .server_read = args->server);
     const int requested =
         EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = args->server, .method = method,
@@ -100,7 +100,7 @@ unsigned long long cli_servers_json_integer(const CliServersJsonNodeOtherwiseCtx
 
 CliTextPosition cli_servers_position(const CliServersJsonNodeOtherwiseCtx *args)
 {
-    // a place past 2^32 units is cut to its low word, as the protocol's unsigned integer is read
+    // the call cuts a place past 2^32 units to its low word, as it reads the protocol's unsigned integer
     const CliTextPosition place = {
         (unsigned int)EMBED_CALL(cli_servers_json_node_otherwise_internal.integer, CliServersJsonNodeOtherwiseCtx,
                                  .json = args->json,
@@ -138,7 +138,8 @@ void cli_servers_markdown_get(const CliServersJsonOutCtx *args)
     if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
                    .node = args->contents, .type = CFG_JSON_ARRAY))
     {
-        // a part that writes nothing is left out with the break before it: each is measured before it is written
+        // the call leaves out a part that writes nothing, with the break before it. It measures each before it writes
+        // it
         int written = 0;
         for (unsigned int part = args->json->node[args->contents].first; part != CLI_JSON_NONE;
              part = args->json->node[part].next)
@@ -340,7 +341,7 @@ void cli_servers_diagnostic_get(const CliServersJsonCtx *args)
     text = (text != NULL) ? text
                           : EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = message,
                                        .name = "value", .size = &size);
-    // the severity is cut to its low byte, as the protocol's 1 to 4 always fits
+    // the call cuts the severity to its low byte, as the protocol's 1 to 4 always fits
     const unsigned int severity =
         (unsigned int)(EMBED_CALL(cli_servers_json_node_otherwise_internal.integer, CliServersJsonNodeOtherwiseCtx,
                                   .json = args->json,
