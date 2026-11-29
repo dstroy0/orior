@@ -1,17 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_spans.c: the spans Expand Selection steps through, read off a text's leaves by the roles its grammar names.
-// From the leaf a place is in outward: each bracket pair around it, inside its brackets and with them; where the
-// pair encloses a region, first the statement the place is in among the region's, bounded at the region's depth by
-// a statement's end, a region's close, a directive's line and the region's own brackets, and after the region the
-// region with its head, the statement before its opening bracket; and last the whole text. A span is passed only where
-// it holds the one before it and is more than it
+// symbols_spans.c: the spans that Expand Selection steps through, read off a text's leaves by the roles that its
+// grammar names. They go from the leaf that a place is in outward. First each bracket pair around it, inside its
+// brackets and with them. Where the pair encloses a region, first the statement that the place is in among the
+// region's. The region's depth bounds it at a statement's end, a region's close, a directive's line and the region's
+// own brackets.
+//
+// After the region comes the region with its head, the statement before its opening bracket. Last comes the whole text.
+// The call passes a span only where it holds the one before it and is more than it
 #include "../text/edits.h"
 #include "../text/text.h"
 #include "symbols.h"
 #include "symbols_internal.h"
 
-// The spans being passed: the leaves, the text's size, where the last one passed is, and to whom
+// The spans that the call passes: the leaves, the text's size, where the last one passed is, and to whom
 typedef struct
 {
     const CliLeafRead *read;
@@ -41,8 +43,8 @@ typedef struct
     unsigned int start;
     unsigned int close;
 } SymbolsSpansCtx;
-// whether the leaf `leaf` of `read` is a blank, a comment or a mark with no bytes, a statement's end or a block's
-// close the leaves' reading put
+// whether the leaf `leaf` of `read` is a blank, a comment, or a mark with no bytes. Also whether it is a statement's
+// end or a block's close that the leaves' reading put
 EMBED_INLINE int spans_blank(const SymbolsSpansCtx *args)
 {
     return ((args->read->leaf[args->leaf].is & (CLI_LEAF_BLANK | CLI_LEAF_COMMENT)) != 0u) ||
@@ -66,8 +68,8 @@ EMBED_INLINE unsigned long long spans_byte_get(const SymbolsSpansCtx *args)
                               .col = args->place.col);
 }
 
-// the place of the byte `byte` of the text, the text's first byte or one on the line of the leaf `leaf` or past it by
-// the line ends between
+// the place of the byte `byte` of the text. That is the text's first byte, or one on the line of the leaf `leaf` or
+// past it by the line ends between
 EMBED_INLINE CliSymbolPosition spans_position(const SymbolsSpansCtx *args)
 {
     if (args->byte == 0ULL)
@@ -184,9 +186,9 @@ EMBED_INLINE unsigned int spans_opening(const SymbolsSpansCtx *args)
     return CLI_JSON_NONE;
 }
 
-// the first leaf of the statement the leaf `leaf` of `read` is in among those from `first` on at their depth: past
-// the last statement's end, region's close or directive's line at that depth before it, or the first of the directive's
-// line it is on
+// the first leaf of the statement that the leaf `leaf` of `read` is in, among those from `first` on at their depth.
+// That is past the last statement's end, region's close or directive's line at that depth before it. Or the first leaf
+// of the directive's line that it is on
 EMBED_INLINE unsigned int spans_statement_first(const SymbolsSpansCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -231,9 +233,9 @@ EMBED_INLINE unsigned int spans_statement_first(const SymbolsSpansCtx *args)
     return start;
 }
 
-// the leaf past the statement whose first leaf is `start`, the leaf `leaf` among it: past its end at its depth, at the
-// opening bracket of the region its head is before, at the bracket that closes the pair it is in, or past the
-// directive's line it is
+// the leaf past the statement whose first leaf is `start`, with the leaf `leaf` among it. That is past its end at its
+// depth, or at the opening bracket of the region that its head is before. It can also be at the bracket that closes the
+// pair that it is in, or past the directive's line that it is
 EMBED_INLINE unsigned int spans_statement_end(const SymbolsSpansCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -281,9 +283,9 @@ EMBED_INLINE unsigned int spans_statement_end(const SymbolsSpansCtx *args)
     return read->count;
 }
 
-// the pair the leaf `open` opens and `close` closes passed, inside its brackets and with them, the text's end where no
-// bracket closes it; a pair a mark of no bytes closes ending, both ways, where the last leaf before the mark that is
-// no blank ends
+// the pair that the leaf `open` opens and `close` closes, passed, inside its brackets and with them. The text's end
+// stands in where no bracket closes it. A pair that a mark of no bytes closes ends, both ways, where the last leaf
+// before the mark that is no blank ends
 EMBED_INLINE void spans_pair_dispatch(const SymbolsSpansCtx *args)
 {
     const CliLeafRead *const read = args->spans->read;
@@ -326,8 +328,8 @@ EMBED_INLINE void spans_statement_dispatch(const SymbolsSpansCtx *args)
     }
 }
 
-// the leaf a place at the byte `byte` is in: the one that holds it, else the one that ends at it where that one is
-// a name and the one that holds it is not, or is a blank; the last that starts at or before it
+// the leaf that a place at the byte `byte` is in: the one that holds it. Else the one that ends at it, where that one
+// is a name and the one that holds it is not, or is a blank. Else the last that starts at or before it
 EMBED_INLINE unsigned int spans_leaf_at(const SymbolsSpansCtx *args)
 {
     const CliLeafRead *read = args->read;

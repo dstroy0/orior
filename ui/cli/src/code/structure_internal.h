@@ -15,8 +15,8 @@ typedef struct CliStructureOldCtx CliStructureOldCtx;
 typedef struct CliStructureSideCtx CliStructureSideCtx;
 typedef struct CliStructureCtx CliStructureCtx;
 
-// the max tokens and lines a side contains, the max steps an edit takes, and the max texts the names number; a text
-// past them reads as too far apart
+// the max tokens and lines that a side contains, and the max steps that an edit takes. Also the max texts that the
+// names number. A text past them reads as too far apart
 #define CLI_STRUCTURE_TOKENS (1u << 16u)
 
 #define CLI_STRUCTURE_LINES (1u << 16u)
@@ -25,8 +25,8 @@ typedef struct CliStructureCtx CliStructureCtx;
 
 #define CLI_STRUCTURE_NAMES (1u << 18u)
 
-// the max edits either comparison makes before the texts read as too far apart, and the fewest tokens a line contains
-// for it to read as moved
+// the max edits that either comparison makes before the texts read as too far apart. Also the fewest tokens that a line
+// contains for it to read as moved
 #define CLI_MAX_EDITS 1500u
 
 #define CLI_MOVED_TOKENS 2u
@@ -34,8 +34,8 @@ typedef struct CliStructureCtx CliStructureCtx;
 // no place: an index not found
 #define CLI_STRUCTURE_NONE 0xffffffffu
 
-// A token: its line, where it starts and ends in the line in UTF-16 units as the window counts, and where it is in
-// the text in bytes
+// A token: its line, and where it starts and ends in the line in UTF-16 units, as the window counts. Also where it is
+// in the text in bytes
 typedef struct
 {
     unsigned int line;
@@ -45,8 +45,8 @@ typedef struct
     unsigned int end;
 } CliToken;
 
-// One side: its text, its tokens, the first token of each line, each line's tokens running to the next line's first,
-// and each token's number and each line's, the same for the same text in either side
+// One side: its text, its tokens, and the first token of each line, each line's tokens up to the next line's first.
+// Also each token's number and each line's, the same for the same text in either side
 typedef struct
 {
     const char *text;
@@ -111,8 +111,8 @@ typedef struct
     unsigned int reshaped;
 } CliCompare;
 
-// A name of a text of tokens or of a line of tokens: the hash it is ordered by, a side and a place in it, and its
-// number
+// A name of a text of tokens or of a line of tokens: the hash that the call orders it by. Also a side and a place in
+// it, and its number
 typedef struct
 {
     unsigned long long hash;
@@ -124,9 +124,9 @@ typedef struct
 // the records of the run of the newest names
 #define CLI_STRUCTURE_NAME_RUN 256u
 
-// The names of one kind: an order of the names merged, sorted by their hash, `ordered` of them; the run of the names
-// made since the last merge, in the order they were made, `run_count` of them; and the room that the sort of a full
-// run writes as it merges
+// The names of one kind: an order of the merged names, sorted by their hash, `ordered` of them. Also the run of the
+// names made since the last merge, in the order that the call made them, `run_count` of them. Last, the room that the
+// sort of a full run writes as it merges
 typedef struct
 {
     CliNameRecord order[CLI_STRUCTURE_NAMES / 2u];
@@ -180,13 +180,15 @@ typedef struct
 // the one compare's state, a cell taken with the compare's lock and given back with it (structure_compare.c)
 extern CliStructureState *g_cli_structure;
 
-// the steps of a compare past its edits (structure_marks.c): the names renamed found, in order, their count; the
-// tokens of each moved line marked moved; each token of a change that is not moved marked; each line of a change given
-// its type; two marks in order; and the compare written as the window reads it
+// the renamed names of a compare, found in order. Their count (structure_marks.c)
 unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *args);
+// the tokens of each moved line, marked moved
 void cli_structure_moved_mark(const CliStructureCtx *args);
+// each token of a change that did not move, marked
 void cli_structure_touched_mark(const CliStructureCtx *args);
+// each line of a change, given its type
 void cli_structure_lines_type(const CliStructureCtx *args);
+// two marks, in order
 int cli_structure_mark_order(const CliStructureOneCtx *args);
 
 struct CliStructureACtx

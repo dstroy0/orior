@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_internal.h: what the LaTeX sources share: the work state a make reads into under its lock, the names the engine
-// writes read as the tree's files, and what a make leaves read: its log's errors, its pages, and its SyncTeX boxes
+// latex_internal.h: what the LaTeX sources share: the work state that a make reads into under its lock. Also the names
+// that the engine writes, read as the tree's files. Last, what a make leaves, read: its log's errors, its pages, and
+// its SyncTeX boxes
 #ifndef LATEX_INTERNAL_H
 #define LATEX_INTERNAL_H
 #include "../text/json_tree.h"
@@ -22,8 +23,8 @@ typedef struct CliLatexTextLengthValueI64sCtx CliLatexTextLengthValueI64sCtx;
 typedef struct CliLatexFileCtx CliLatexFileCtx;
 typedef struct CliLatexCtx CliLatexCtx;
 
-// the max bytes of the SVG drawn and of the SyncTeX file unzipped, the max boxes open at once, the max lines marked
-// in them, the max files a SyncTeX file names and the bytes their names take
+// the max bytes of the drawn SVG and of the unzipped SyncTeX file, and the max boxes open at once. Also the max lines
+// marked in them, the max files that a SyncTeX file names, and the bytes that their names take
 #define CLI_LATEX_SVG (1u << 22u)
 #define CLI_LATEX_SYNC (1u << 22u)
 #define CLI_LATEX_OPEN 4096u
@@ -31,7 +32,7 @@ typedef struct CliLatexCtx CliLatexCtx;
 #define CLI_LATEX_INPUTS 8192u
 #define CLI_LATEX_INPUT_TEXT (1u << 20u)
 
-// A box open in a SyncTeX file: its point and its width, height and depth in the file's own units, and the first of
+// A box open in a SyncTeX file: its point, and its width, height and depth in the file's own units. Also the first of
 // the marks in the work state that are its
 typedef struct
 {
@@ -49,7 +50,8 @@ typedef struct
     unsigned long long line;
 } CliTexMark;
 
-// A file a SyncTeX file names by its tag: whether it is a file of the tree, and where in the work state its path starts
+// A file that a SyncTeX file names by its tag: whether it is a file of the tree. Also where its path starts in the work
+// state
 typedef struct
 {
     unsigned int tag;
@@ -57,8 +59,8 @@ typedef struct
     unsigned int at;
 } CliTexInput;
 
-// The file of the tree a name the engine writes is for: the text made for `path`, by its name or its full path in
-// the make's folder, a file under the tree by its path there, and none for any other
+// The file of the tree that a name that the engine writes is for. That is the text made for `path`, by its name or its
+// full path in the make's folder. Also a file under the tree by its path there, and none for any other
 typedef struct
 {
     char job[CLI_PATH_MAX_LEN];
@@ -67,26 +69,29 @@ typedef struct
     const char *path;
 } CliTexNames;
 
-// whether a byte is whitespace, as ASCII has it; the next line of `length` bytes of `text` from `at`, split at each
-// "\n", a "\r" before it taken off: 1 with its start and size and `at` moved past it, or 0 where none is left; the
-// digits from `at` of `length` bytes, their count; and a whole text read as Rust reads an f64, and as a count no
-// greater than `max` or a signed 64-bit number, a sign before it as Rust takes one: 1, or 0 where it reads as none
-// (latex_text.c)
+// whether a byte is whitespace, as ASCII has it (latex_text.c)
 int cli_tex_white(const CliLatexCtx *args);
+// the next line of `length` bytes of `text` from `at`, split at each "\n", with a "\r" before it taken off. 1 with its
+// start and size and `at` moved past it, or 0 where none remains
 int cli_tex_line(const CliLatexTextCtx *args);
+// the digits from `at` of `length` bytes: their count
 unsigned long long cli_tex_digits(const CliLatexTextLengthAtCtx *args);
+// a whole text read as Rust reads an f64. 1, or 0 where it reads as none
 int cli_tex_double(const CliLatexTextLengthValueCtx *args);
+// a whole text read as a count no greater than `max`. 1, or 0 where it reads as none
 int cli_tex_count(const CliLatexTextLengthCtx *args);
+// a whole text read as a signed 64-bit number, a sign before it as Rust takes one. 1, or 0 where it reads as none
 int cli_tex_sign(const CliLatexTextLengthValueI64sCtx *args);
 
-// the names a make in `dir` of the job `job` for the file `path` of the tree `root` reads; and the file of the tree
-// `length` bytes of a name are for into `file`, sized for CLI_PATH_MAX_LEN: 1, or 0 where they are for none
+// the names that a make in `dir` of the job `job` reads, for the file `path` of the tree `root`
 void cli_tex_names_init(const CliLatexNamesRootCtx *args);
+// the file of the tree that `length` bytes of a name are for, into `file`, sized for CLI_PATH_MAX_LEN. 1, or 0 where
+// they are for none
 int cli_tex_names_get(const CliLatexLengthCtx *args);
 
-// the name a file is made under into `job`, sized for CLI_PATH_MAX_LEN: its own where that is a plain one, of ASCII
-// characters, digits, - and _, which preserves \jobname and the bibliography made beside it, and `preview` for any
-// other (latex.c)
+// the name that the call makes a file under, into `job`, sized for CLI_PATH_MAX_LEN. That is its own where it is a
+// plain one, of ASCII characters, digits, - and _, and `preview` for any other. A plain name keeps \jobname and the
+// bibliography made beside it (latex.c)
 void cli_latex_job_get(const CliLatexFileCtx *args);
 
 struct CliLatexTextCtx

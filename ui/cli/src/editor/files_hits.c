@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_hits.c: the lines of one file that contain a search's query, the first place on each line it is, at max
-// CLI_HITS_MAX of them, and the text of a found line as a hit retains it
+// files_hits.c: the lines of one file that contain a search's query. Also the first place on each line where it is, at
+// max CLI_HITS_MAX of them. Also the text of a found line as a hit keeps it
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"
 #include "../text/json_tree.h"
@@ -9,7 +9,7 @@
 #include "../text/text.h"
 #include "files_internal.h"
 
-// A line's characters as they are stepped over: the byte, the character's place, and the character before, read in
+// A line's characters as the call steps over them: the byte, the character's place, and the character before, read in
 // lower case
 typedef struct
 {
@@ -47,8 +47,9 @@ int cli_hit_wordy(const CliFilesLetterCtx *args)
                       .character = args->character);
 }
 
-// The sift's places in one file as they are read: the file and what is looked for, where the hits go, the line the
-// last place was on, the byte its newlines were counted to, the line of the last hit, and the hits so far
+// The sift's places in one file as the call reads them: the file and what the call looks for, and where the hits go.
+// Also the line that the last place was on, and the byte that the call counted its newlines to. Last, the line of the
+// last hit, and the hits so far
 typedef struct
 {
     const unsigned char *bytes;
@@ -62,7 +63,8 @@ typedef struct
     unsigned int found;
 } CliHitting;
 
-// a place the sift found the query: a hit where it is the first on its line, a whole word where one is requested
+// a place where the sift found the query: a hit where it is the first on its line. It is a whole word where the caller
+// asks for one
 static void cli_hit_at(const CliEachAtCfg *args)
 {
     unsigned long long at = args->at;
@@ -165,8 +167,8 @@ EMBED_INLINE void cli_on_step(const FilesHitsCtx *args)
     args->step->last = EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = character);
 }
 
-// the first place on the line the query is in its lower case, a whole word where one is requested: 1 with its
-// character's place into `col`, or 0
+// the first place on the line where the query is, in its lower case, a whole word where the caller asks for one. 1 with
+// its character's place into `col`, or 0
 EMBED_INLINE int cli_line_match(const FilesHitsCtx *args)
 {
     unsigned long long *col = args->col;
@@ -198,7 +200,7 @@ EMBED_INLINE int cli_line_match(const FilesHitsCtx *args)
             *col = step.character_at + 1ULL;
             return 1;
         }
-        // a match that is no whole word is passed over whole
+        // the call passes over whole a match that is no whole word
         for (unsigned int index = 0u; index < args->needle->lower_count; index += 1u)
         {
             EMBED_CALL(cli_on_step, FilesHitsCtx, .step = &step, .line = args->line, .size = args->size);

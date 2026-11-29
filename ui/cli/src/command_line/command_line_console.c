@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_console.c: the commands the command line runs itself, in the terminal: the keys, what impero is and
-// its tree, errors filed on their own turned on or off, the bug report page opened, a search of the tree, the plugins,
-// the reader's stylesheet, the toolchains, a clone, the tree's dev container brought up and a window opened on it,
-// files formatted, run and validated; the tree's jobs listed, displayed and run, its tests and its bridge listed, and
-// the words of `imp protocol` sent to a window open on the tree or run here. And a word that names a file of the tree
+// command_line_console.c: the commands that the command line runs itself, in the terminal. That is the keys, and what
+// impero is and its tree. Also the reports of errors that go on their own, turned on or off, and the bug report page
+// opened. Also a search of the tree, the plugins, the reader's stylesheet, the toolchains, and a clone. Then the tree's
+// dev container brought up and a window opened on it, and files formatted, run and validated.
+//
+// Also the tree's jobs listed, shown and run, and its tests and its bridge listed. Then the words of `imp protocol`,
+// sent to a window open on the tree, or run here. Last, a word that names a file of the tree
 #include "../comms/sessions.h"
 #include "../deploy/devcontainer.h"
 #include "../editor/files.h"
@@ -45,7 +47,8 @@ EMBED_INLINE void console_err_print(const CommandLineConsoleCtx *args)
                .size = mmgr_line_ok(args->err_msg) ? args->err_msg->at : 0ULL);
 }
 
-// `imp help auto-report [on|off]`: errors filing on their own turned on or off, or which reported
+// `imp help auto-report [on|off]`: the reports of errors that go on their own turned on or off, or which the call
+// reported
 EMBED_INLINE int console_auto_report(const CommandLineConsoleCtx *args)
 {
     if (args->word_text == NULL)
@@ -74,7 +77,7 @@ EMBED_INLINE int console_auto_report(const CommandLineConsoleCtx *args)
     return 0;
 }
 
-// `imp help report [category] [title]`: the bug report page opened with what was given filled in
+// `imp help report [category] [title]`: the bug report page opened, with what the caller gave filled in
 EMBED_INLINE int console_report_page(const CommandLineConsoleCtx *args)
 {
     const char *named = args->named;
@@ -159,10 +162,10 @@ static void console_protocol_line(const CliEachLineSizeCfg *args)
                .size = args->size);
 }
 
-// the words of `imp protocol`: sent to a window open on the tree, which runs the protocol command as its job and
-// shows the run in its protocol panel; with none open run here, and so does the job's own command, which carries the
-// window's interface in its environment and must not reach the window again. A reading, `decode` and the two readings
-// of a pulled table, prints here and is no job of the window's
+// the words of `imp protocol`, sent to a window open on the tree. The window runs the protocol command as its job and
+// shows the run in its protocol panel. With none open, they run here. So does the job's own command, which carries the
+// window's interface in its environment and must not reach the window again. A reading, `decode`, and the two readings
+// of a pulled table print here, and are no job of the window's
 EMBED_INLINE int console_protocol(const CommandLineConsoleCtx *args)
 {
     const char *root = args->root;
@@ -239,8 +242,8 @@ static void console_install_said(void *context, const char *text)
     EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx, .text = text);
 }
 
-// a question of the install printed and the reader's line read from the terminal: 1 where it begins with y; 0 where
-// it does not, or where no terminal is there to answer
+// a question of the install printed, and the reader's line read from the terminal. 1 where it begins with y. 0 where it
+// does not, or where no terminal is there to answer
 static int console_install_asked(void *context, const char *question)
 {
     (void)context;
@@ -385,9 +388,9 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
         }
         *code = ran ? 0 : CLI_WRONG;
     }
-    // The far end of a session: the requests read from the input each run as impero runs a command line, on the tree
-    // named where one is. With `--git` and the served tree's address, the tree is cloned into the folder named first,
-    // or the server named as its remote; the folder need not be a tree yet
+    // The far end of a session: each request read from the input runs as impero runs a command line. It runs on the
+    // named tree where one is. With `--git` and the served tree's address, the call clones the tree into the folder
+    // named first. Or it names the server as its remote, and the folder need not be a tree yet
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "relay", .cap = CLI_POOL_BYTES}))
     {
         VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
@@ -430,8 +433,8 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
             *code = ended ? 0 : CLI_WRONG;
         }
     }
-    // on a session's far host: a state of the served tree fetched into the tree named, or the working folder's, and
-    // checked out, the commit's hash printed
+    // on a session's far host: a state of the served tree fetched into the named tree, or the working folder's, and
+    // checked out. The call prints the commit's hash
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "pull", .cap = CLI_POOL_BYTES}))
     {
         VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
@@ -471,9 +474,9 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     return 1;
 }
 
-// the value a setting's words write, as the node's `args_text` takes them: `[on|off]` as true or false, words that
-// repeat, their args ending `...`, one to a line, and any other joined by spaces, into `out_line`: 1, or 0 with why
-// written
+// the value that a setting's words write, as the node's `args_text` takes them, into `out_line`. That is `[on|off]` as
+// true or false, and words that repeat, their args ending `...`, one to a line. Any other goes joined by spaces. 1, or
+// 0 with why written
 EMBED_INLINE int console_setting_value(const CommandLineConsoleCtx *args)
 {
     VerbaLinea *const value = args->out_line;

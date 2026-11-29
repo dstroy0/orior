@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_hints.c: the names of the parameters a call's arguments are given to, read off the tree by the roles its
-// grammar names. A call is a leaf named a call, its arguments in the bracket that opens past it; its definition in
-// effect is found as Go to Definition finds it (symbols_usages.c) and its head read there (symbols_heads.c); each
-// argument, the leaves between separators at the bracket's depth, is given the name of the parameter at its place,
-// where that parameter has a name the argument is not alone
+// symbols_hints.c: the names of the parameters that a call's arguments go to, read off the tree by the roles that its
+// grammar names. A call is a leaf named a call, with its arguments in the bracket that opens past it. The call finds
+// its definition in effect as Go to Definition finds it (symbols_usages.c), and reads its head there (symbols_heads.c).
+// Each argument is the leaves between separators at the bracket's depth. It gets the name of the parameter at its
+// place, where that parameter has a name, and the argument is not that name alone
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/edits.h"
@@ -12,8 +12,8 @@
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 
-// The text the hints are read from: the tree's file it is and its bytes; and the definition of the call met last, its
-// file's path and its line, and whether one was found
+// The text that the call reads the hints from: the tree's file that it is, and its bytes. Also the definition of the
+// call met last, its file's path and its line, and whether the call found one
 typedef struct
 {
     const char *path;
@@ -24,8 +24,8 @@ typedef struct
     int found;
 } CliHints;
 
-// the text of the tree's file at `path`, the one the hints are read from where it is that file, in a cell the caller
-// gives back: NULL where it is another
+// the text of the tree's file at `path`, the one that the call reads the hints from where it is that file. It is in a
+// cell that the caller gives back. NULL where it is another
 static char *hints_open_text(const CliOpenTextCfg *args)
 {
     unsigned long long *size = args->size;
@@ -87,9 +87,9 @@ EMBED_INLINE unsigned int hints_next(const SymbolsHintsCtx *args)
     return leaf;
 }
 
-// each argument of the call whose opening bracket is the leaf `open` of `read` given the name of its parameter in
-// `head`: its first leaf past the blanks passed to `each` with the name, where the parameter has one and the argument
-// is not that name alone
+// each argument of the call whose opening bracket is the leaf `open` of `read`, given the name of its parameter in
+// `head`. Its first leaf past the blanks goes to `each` with the name, where the parameter has one and the argument is
+// not that name alone
 EMBED_INLINE void hints_arguments(const SymbolsHintsCtx *args)
 {
     const CliLeafRead *read = args->read;

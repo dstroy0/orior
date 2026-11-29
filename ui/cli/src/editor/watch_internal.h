@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// watch_internal.h: what the watch sources share: a change put for the batches, whether the watch is stopping, and the
-// tree read every two seconds where the system does not report its changes
+// watch_internal.h: what the watch sources share: a change put for the batches, and whether the watch stops now. Also
+// the tree read every two seconds, where the system does not report its changes
 #ifndef WATCH_INTERNAL_H
 #define WATCH_INTERNAL_H
 #include "../command_line/callback_cfg.h"
@@ -12,16 +12,18 @@
 typedef struct CliWatchPathsCtx CliWatchPathsCtx;
 typedef struct CliWatchCtx CliWatchCtx;
 
-// a change put for the next batch, its path from the tree's top; whether the watch is stopping; the end of the thread
+// a change put for the next batch, with its path from the tree's top
 void cli_watch_change(const CliEachPathTypeCfg *args);
+// whether the watch stops now
 int cli_watch_stopping(void);
+// the end of the thread
 void cli_watch_poll_end(void);
 
-// the tree at `root` read as the first reading, its readings cells counted to the files: 1, a reading that could not
-// be made located as none, which the next reading takes the place of; on a thread of its own, the tree read every two
-// seconds and each change since the last reading put for the batches, until the watch stops; and the readings given
-// back, which the polling does as it ends (watch_read.c)
+// the tree at `root` read as the first reading, with its readings' cells counted to the files. The answer is 1. A
+// reading that the call could not make counts as none, and the next reading takes its place (watch_read.c)
 int cli_watch_first_read_state(const CliWatchCtx *args);
+// on a thread of its own, the tree read every two seconds. Each change since the last reading goes to the batches,
+// until the watch stops. As it ends, the call gives the readings back
 void cli_watch_poll(void *context);
 
 // a change reported: its path from the tree's top, and its type
@@ -30,8 +32,8 @@ typedef void (*CliWatchChangeFn)(const CliEachPathTypeCfg *args);
 // the tree at `root` read again and set against the last reading, each change since it passed to `emit` (watch_read.c)
 void cli_watch_read_again(const CliWatchCtx *args);
 
-// the changes `paths`, `count` of them, each of its type in `types`, of the tree at `root` gathered and passed to
-// `take` as a batch, while no watch runs: 1 where any are left (watch.c)
+// the changes `paths`, `count` of them, each of its type in `types`, of the tree at `root`. The call gathers them and
+// passes them to `take` as a batch, while no watch runs. 1 where any remain (watch.c)
 int cli_watch_gathered_get(const CliWatchPathsCtx *args);
 
 struct CliWatchPathsCtx
