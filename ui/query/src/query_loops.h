@@ -39,13 +39,13 @@ typedef struct QueryLoopsCfg QueryLoopsCfg;
 // the folder the bridge, the rulesets and the part's files are in
 #define QUERY_TABLE "src/cu/transpiler/lstar/protocol/table"
 
-// a run started in `folder`, a path from the top of the tree, or joined: the run the context has open where it has
-// one, every step of the course a member of the course's run
+// a run started in `folder`, a path from the top of the tree, or joined. That is the run that the context has open
+// where it has one, with every step of the course a member of the course's run
 int query_context_start(const QueryLoopsContextRunCfg *args);
 // the tool `name` built where stale, its path into `binary`, sized for QUERY_PATH_MAX_LEN
 int query_context_tool(const QueryLoopsErrMsgContextCfg *args);
-// `words` run in the run's environment, every setting appended first: teed into the run as `<name>.console`; run
-// with this process's own output; or its output whole passed as the blob `name`. Its exit code into `code`
+// `words` run in the run's environment, with every setting appended first. Its output goes teed into the run as
+// `<name>.console`, or with this process's own output, or whole as the blob `name`. Its exit code into `code`
 int query_context_teed(const QueryLoopsContextErrMsgNameRunCfg *args);
 int query_context_run(const QueryLoopsContextErrMsgNameRunCfg *args);
 int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args);
@@ -108,8 +108,8 @@ typedef struct
 } QueryFiles;
 
 void query_files_get(const QueryLoopsRootCfg *args);
-// the carrier's words for a live pass, added to `words`: the gated list it will not reach the part without, the
-// lessons the conferences taught where `lessons`, and the airlock, the pop and the cross
+// the carrier's words for a live pass, added to `words`. That is the gated list that it will not reach the part
+// without, and the lessons that the conferences taught where `lessons`. Also the airlock, the pop and the cross
 void query_transport_words(const QueryLoopsWordsWordsTransportCfg *args);
 // the base source through the vendor's compiler, what it printed passed as `nvcc.txt`, its container as
 // `base_nvcc.cubin` and its listing as `base_nvcc.sass`
@@ -119,16 +119,16 @@ int query_nvdisasm(const QueryLoopsErrMsgCfg *args);
 
 // the bridge written over `rulesets`, or over cu.krs, sass.krs and openqasm2_0.krs where `count` is 0 (write.c)
 int query_bridge(const QueryLoopsContextErrMsgRulesetsCfg *args);
-// the bridge's pairs put to the part `part` toward the language `to`, dry or live, with a seed and a trace folder
-// where they are given (pairs.c)
+// the bridge's pairs put to the part `part` toward the language `to`, dry or live. Also a seed and a trace folder where
+// the caller gives them (pairs.c)
 int query_pairs_pair(const QueryLoopsContextErrMsgPartCfg *args);
 
-// every `.bin` under `folder`, each the code of the kernel `<prefix><number>` of the cubin at `pattern`, read by the
-// vendor at one start (`orior_cubin_listing`), and each code's listing, the run's `<number>.dis`, passed to the run's
-// writer as the `.dis` beside it (stick.c)
+// every `.bin` under `folder`, each the code of the kernel `<prefix><number>` of the cubin at `pattern`. The vendor
+// reads them at one start (`orior_cubin_listing`). The call passes each code's listing, the run's `<number>.dis`, to
+// the run's writer as the `.dis` beside it (stick.c)
 int query_listings_read(const QueryLoopsContextFolderCfg *args);
 
-// the run `name` of the folder containing it newest other than `own` (run_folder.c), into `found`
+// the run `name` of the newest folder that holds it, other than `own` (run_folder.c), into `found`
 int query_latest_run(const QueryLoopsFolderCfg *args);
 
 // the steps of the course by name, in order, as the window offers them to start from (course.c)
@@ -166,21 +166,24 @@ int query_sweep_run(const QueryLoopCfg *args);
 #define QUERY_WRITE_KRS 1
 #define QUERY_WRITE_GSM 2
 
-// the words the loops read, as their checks reach them: `--leave <word>` taken off `words`, `*count` of them, where
-// it is there, into `leave`, `supplied` set where it was: 1, or 0 with why given (commands.c); every name the table
-// contains a file of each of `types` of, sorted, into `names`, its list into `named`: their count (commands_list.c);
-// the names of the course's steps joined by `, `; and the index of the step `--from` names, the first where none is
-// named: 1, or 0 with why given (course.c); the base source the cross's words name, NULL where none: 1, or 0 with why
-// given (cross.c); the reading of a pulled table the words request, its mode in `mode`: 1, or 0 where they request a
-// pull, -1 with why given (tables_pull.c); the names a query's words give and whether it is dry: 1, or 0 with why
-// given, each file missing named; and the writer `write`'s words name, -1 with why given (write.c)
+// `--leave <word>` taken off `words`, `*count` of them, where it is there, into `leave`, with `supplied` set where it
+// was. 1, or 0 with why given (commands.c)
 int query_leave_alloc(const QueryLoopsErrMsgWordsCountInputCfg *args);
+// every name that the table contains a file of each of `types` of, sorted, into `names`, with its list into `named`.
+// Their count (commands_list.c)
 unsigned int query_names_of_types(const QueryLoopsRootTypesCfg *args);
+// the names of the course's steps, joined by `, ` (course.c)
 void query_names_join(const QueryLoopsCfg *args);
+// the index of the step that `--from` names, the first where it names none. 1, or 0 with why given
 int query_course_from(const QueryLoopsErrMsgWordsCountCfg *args);
+// the base source that the cross's words name, NULL where none. 1, or 0 with why given (cross.c)
 int query_base_get(const QueryLoopsErrMsgWordsCfg *args);
+// the reading of a pulled table that the words request, with its mode in `mode`. 1, or 0 where they request a pull, or
+// -1 with why given (tables_pull.c)
 int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args);
+// the names that a query's words give, and whether it is dry. 1, or 0 with why given, each absent file named
 int query_query_words(const QueryLoopsErrMsgContextWordsCfg *args);
+// the writer that `write`'s words name, or -1 with why given (write.c)
 int query_write_words(const QueryLoopsErrMsgWordsCfg *args);
 
 // The vendor's reading of the stick, each file where the stick's folder stores it
@@ -199,10 +202,11 @@ typedef struct
 #define QUERY_STICK_ENGINE 1
 #define QUERY_STICK_READ 2
 
-// the stick's files under the tree; 1 where the stick's text at `fresh` differs from the one at `cu` nvcc compiled,
-// or no container is there; and what `stick`'s words request, -1 with why given (stick.c)
+// the stick's files under the tree (stick.c)
 void query_stick_paths(const QueryLoopsContextCfg *args);
+// 1 where the stick's text at `fresh` differs from the one at `cu` that nvcc compiled, or no container is there
 int query_stick_change(const QueryLoopsCuCfg *args);
+// what `stick`'s words request, or -1 with why given
 int query_stick_words(const QueryLoopsErrMsgWordsCfg *args);
 
 struct QueryLoopsWordsWordsTransportCfg

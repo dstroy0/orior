@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// rename.h: Rename Symbol's box over the name at the cursor: the name in it selected as it opens, text typed written
-// over the selection and after it, Backspace erasing, Enter accepting the new name and Escape closing the box. Every
-// key and all text go to the box first while it is open; a press off it closes it (rename.c)
+// rename.h: Rename Symbol's box over the name at the cursor. The box selects the name in it as it opens, and typed text
+// goes over the selection and after it. Backspace erases, Enter accepts the new name, and Escape closes the box. Every
+// key and all text go to the box first while it is open, and a press off it closes it (rename.c)
 #ifndef GUI_WINDOW_RENAME_H
 #define GUI_WINDOW_RENAME_H
 #include "../../../includes/window/glyphs.h"
@@ -24,8 +24,8 @@ typedef struct GuiRenameCfg GuiRenameCfg;
 #define GUI_RENAME_CLOSES 2u
 #define GUI_RENAME_ACCEPTS 3u
 
-// The box: whether it is open; whether its text is selected whole, as it is until the first edit; the name's span in
-// the view, its line and its units; the text with its bytes; and the box as it was drawn last
+// The box: whether it is open, and whether its text is whole as the selection, as it is until the first edit. Also the
+// name's span in the view, its line and its units, and the text with its bytes. Last, the box as the call drew it last
 typedef struct
 {
     int open;
@@ -39,17 +39,18 @@ typedef struct
 
 // the box closed
 void gui_rename_init(const GuiRenameCfg *args);
-// the box opened over the word at the cursor of the view `key`, the word its text, selected: 1, or 0 where no word is
-// at the cursor or no view is open under the key
+// the box opened over the word at the cursor of the view `key`, with the word as its text, selected. 1, or 0 where no
+// word is at the cursor or no view is open under the key
 int gui_rename_open(const GuiRenameCfg *args);
 void gui_rename_close(const GuiRenameCfg *args);
-// the key `name` pressed while the box is open: one of the answers above; and `length` bytes of `text` typed, written
-// over the selection where the text is selected: 1 where the box took it
+// the key `name` pressed while the box is open: one of the answers above
 unsigned int gui_rename_key(const GuiRenameCfg *args);
+// `length` bytes of `text` typed, written over the selection where the selection holds the whole text. 1 where the box
+// took it
 int gui_rename_text(const GuiRenameCfg *args);
 // the box drawn over the name's cell `anchor`, inside `bounds`, at `scale`
 void gui_rename_draw(const GuiRenameCfg *args);
-// whether x, y is on the box as it was drawn last
+// whether x, y is on the box as the call drew it last
 int gui_rename_hit(const GuiRenameCfg *args);
 struct GuiRenameCfg
 {

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// The connections to SonarQube Server and SonarQube Cloud: each retained in the settings, its token in the
-// keychain, checked by the server as it is saved; and the connections the server asks to be made as
-// SonarQube opens an issue in the editor.
+// The connections to SonarQube Server and SonarQube Cloud. The settings keep each, the keychain keeps its token, and
+// the server checks it as the reader saves it. Also the connections that the server asks for as SonarQube opens an
+// issue in the editor.
 
 // The regions of SonarQube Cloud.
 const REGIONS = ["EU", "US"];
@@ -22,7 +22,7 @@ function connectionOf(id) {
   return connections().find((one) => one.connectionId === id) ?? null;
 }
 
-// What a connection is named by: its id, its address or its organization.
+// What names a connection: its id, its address or its organization.
 function connectionName(one) {
   return one.connectionId || (one.cloud ? one.organizationKey : one.serverUrl);
 }
@@ -112,9 +112,8 @@ function placeFields(cloud, one) {
   return `<label>Organization key<br><input name="organizationKey" value="${escaped(one?.organizationKey ?? "")}" size="40"></label><label>Region<br><select name="region">${options}</select></label>${button("List My Organizations", "connection-organizations")}`;
 }
 
-// The form a connection is made or edited with: a server's address, or a cloud organization and its
-// region, its name, its token, and whether it notifies; filled in from `values`, a form's fields, where
-// they are given.
+// The form that makes or edits a connection: a server's address, or a cloud organization and its region. Also its name,
+// its token, and whether it notifies, filled in from `values`, a form's fields, where the caller gives them.
 async function drawConnection(cloud, id, message, values) {
   const one = connectionStart(id, values);
   const token = await tokenStart(one, values);
@@ -149,8 +148,8 @@ function connectionFromFields(fields) {
   return { ...base, connectionId: base.connectionId || serverUrl, serverUrl };
 }
 
-// A connection saved: checked by the server with its token first, retained in the settings, its token in
-// the keychain, and the server told of a token changed.
+// A connection saved. The server checks it with its token first. The settings keep it, the keychain keeps its token,
+// and the server gets notice of a changed token.
 async function connectionSaved(one, token, previous) {
   if (!(await started())) {
     return "The server did not start";
@@ -299,8 +298,8 @@ orior.server.on("sonarlint/removeBindingsForDeletedConnections", (ids) =>
 
 orior.server.on("sonarlint/openConnectionSettings", (cloud) => drawConnection(Boolean(cloud), null));
 
-// A connection the server asks to be made, as SonarQube opens an issue in the editor: made where the
-// reader trusts it, its id the answer.
+// A connection that the server asks for, as SonarQube opens an issue in the editor. The plugin makes it where the
+// reader trusts it, and its id is the answer.
 orior.server.on(
   "sonarlint/assistCreatingConnection",
   async ({ isSonarCloud, serverUrlOrOrganisationKey, token, region }) => {

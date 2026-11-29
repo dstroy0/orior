@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// The findings: the server's issues, security hotspots, taint vulnerabilities and dependency risks,
-// listed by file under the filter chosen, the new code's first where the tree focuses on it; and the
-// locations of an issue or hotspot, its flows, positioned on the files they fall in.
+// The findings: the server's issues, security hotspots, taint vulnerabilities and dependency risks. The panel lists
+// them by file under the chosen filter, the new code's first where the tree focuses on it. Also the locations of an
+// issue or hotspot, its flows, laid out on the files that they fall in.
 
-// What each type of finding is called, by the type.
+// The name of each type of finding, by the type.
 const TYPES = { issue: "Issue", hotspot: "Security Hotspot", taint: "Taint Vulnerability", risk: "Dependency Risk" };
 
-// The filters findings are displayed by, by the filter's id.
+// The filters that the panel shows findings by, by the filter's id.
 const FILTERS = {
   all: "All",
   fixable: "Fix Available",
@@ -20,7 +20,7 @@ const FILTERS = {
 // The issues the server published, by file URI.
 const issues = new Map();
 
-// The filter findings are displayed by.
+// The filter that the panel shows findings by.
 let filter = "all";
 
 // The impact severities the protocol numbers, by number.
@@ -63,7 +63,7 @@ function everyFinding() {
   return all;
 }
 
-// Whether a finding is displayed under the filter.
+// Whether a finding shows under the filter.
 async function filtered({ uri, finding }, active) {
   const data = finding.data ?? {};
   if (filter === "fixable") {
@@ -81,7 +81,7 @@ async function filtered({ uri, finding }, active) {
   return true;
 }
 
-// The row of a finding: what it says, its rule, its place, and what can be done with it.
+// The row of a finding: what it says, its rule, its place, and what the reader can do with it.
 async function findingRow({ type, uri, finding }, at) {
   const data = finding.data ?? {};
   const place = finding.range?.start ?? { line: 0, character: 0 };
@@ -156,7 +156,7 @@ onPressed("findings-filter", async (value) => {
   await drawFindings();
 });
 
-// A finding listed in the panel, by the number it is listed by.
+// A finding listed in the panel, by the number that lists it.
 function listedFinding(value) {
   return listed[Number(value)] ?? null;
 }
@@ -241,9 +241,9 @@ function connectionOfTree() {
   return sonar.settings?.connectedMode?.project?.connectionId ?? null;
 }
 
-// The places of an issue or hotspot: the file and line of each location, by flow, each a link to it,
-// and marks positioned on the lines they fall on.
-// What the panel adds after a location: that its file is missing or that its code changed.
+// The places of an issue or hotspot: the file and line of each location, by flow, each a link to it. Also marks laid
+// out on the lines that they fall on. What the panel adds after a location: that its file is absent, or that its code
+// changed.
 function locationNote(location) {
   if (location.exists === false) {
     return ' <span class="fail">(file missing)</span>';
