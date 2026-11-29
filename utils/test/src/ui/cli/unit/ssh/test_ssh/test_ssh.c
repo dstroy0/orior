@@ -14,6 +14,7 @@
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
+#include "ui/cli/src/servers/servers.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the client of the case on a far host
@@ -606,6 +607,73 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
     (void)mmgr_line_finish(&gone);
     (void)far_line_run(shell_line, s_out, sizeof(s_out));
     cli_remote_mode_ended();
+}
+
+void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_the_near_problems(void)
+{
+    char user[256];
+    char host[256];
+    char imp[CLI_PATH_MAX_LEN];
+    char tree[CLI_PATH_MAX_LEN];
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ull))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
+    }
+    cli_servers_problems_begin(NULL);
+    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    VerbaLinea line = {command, sizeof(command), 0ull};
+    mmgr_line_put(&line, imp);
+    mmgr_line_put(&line, " sessions remote-serve ");
+    mmgr_line_put(&line, tree);
+    (void)mmgr_line_finish(&line);
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
+                                        .command = command, .err_msg = &err_msg),
+                             why);
+    // a C file of the far tree with a name that nothing declares, which clangd on the far host reports
+    char shell_line[CLI_PATH_MAX_LEN + 128u];
+    VerbaLinea made = {shell_line, sizeof(shell_line), 0ull};
+    mmgr_line_put(&made, "printf 'int main(void) { return undeclared_name; }\\n' > ");
+    mmgr_line_put(&made, tree);
+    mmgr_line_put(&made, "/remote_views_case.c");
+    (void)mmgr_line_finish(&made);
+    static char s_out[4096];
+    TEST_ASSERT_EQUAL_INT64(0ll, far_line_run(shell_line, s_out, sizeof(s_out)));
+    char text[256];
+    int answer = CLI_REMOTE_VIEW_WAITS;
+    for (unsigned int wait = 0u; (answer == CLI_REMOTE_VIEW_WAITS) && (wait < 400u); wait += 1u)
+    {
+        err_msg.at = 0ull;
+        answer = cli_remote_view_text("remote_views_case.c", far_text_copied, text, &err_msg);
+        if (answer == CLI_REMOTE_VIEW_WAITS)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 25u);
+        }
+    }
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(CLI_REMOTE_VIEW_CAME, answer, why);
+    // the far server's report comes to the problems of this end, a server's start and parse within half a minute
+    unsigned int errors = 0u;
+    for (unsigned int wait = 0u; (errors == 0u) && (wait < 300u); wait += 1u)
+    {
+        (void)cli_servers_problems_step();
+        errors = cli_servers_problems_counts().errors;
+        if (errors == 0u)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
+        }
+    }
+    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ull};
+    mmgr_line_put(&gone, "rm -f ");
+    mmgr_line_put(&gone, tree);
+    mmgr_line_put(&gone, "/remote_views_case.c");
+    (void)mmgr_line_finish(&gone);
+    (void)far_line_run(shell_line, s_out, sizeof(s_out));
+    cli_remote_mode_ended();
+    cli_servers_problems_end();
+    TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(0u, errors, "no error of the far server came to the near problems");
 }
 
 

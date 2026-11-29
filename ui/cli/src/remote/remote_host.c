@@ -3,6 +3,9 @@
 // remote_host.c: the far end of the remote mode. The host holds the sessions and takes each connection to the session
 // that its hello names. The serve passes the standard streams of what ssh runs through to the host (remote.h)
 #include "../../../../includes/codecs/blake3/blake3.h"
+#include "../plugins/plugins.h"
+#include "../scripts/scripts.h"
+#include "../toolchains/toolchains.h"
 #include "remote_internal.h"
 #include "remote_programs.h"
 #include "remote_tree.h"
@@ -322,10 +325,13 @@ int cli_remote_host_step(const CliRemoteCfg *args)
         if (EMBED_CALL(cli_remote.state, CliRemoteCfg, .link = &session->link) == CLI_REMOTE_LOST)
         {
             cli_remote_far_ended(&session->programs);
+            cli_remote_views_far_ended(&session->link);
             EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &session->link);
             session->used = 0;
         }
     }
+    // the reports of the far servers go out on the links of their sessions
+    cli_remote_views_far_step();
     return worked;
 }
 
@@ -355,6 +361,7 @@ void cli_remote_host_ended(void)
         if (session->used)
         {
             cli_remote_far_ended(&session->programs);
+            cli_remote_views_far_ended(&session->link);
             EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &session->link);
         }
     }
@@ -385,6 +392,13 @@ int cli_remote_host(const CliRemoteCfg *args)
         mmgr_line_put(args->err_msg, "the tree of the host passes its bound");
         cli_remote_host_ended();
         return 0;
+    }
+    // The host holds its tree open as a window does: its toolchains, its plugins and its scripts are the tree's own
+    if (args->tree != NULL)
+    {
+        EMBED_CALL(cli_toolchains_root.set_tree, CliToolchainsRootCfg, .root = s_host.tree);
+        EMBED_CALL(cli_plugins_root.set_tree, CliPluginsRootCfg, .root = s_host.tree);
+        EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = s_host.tree);
     }
     unsigned long long idle_from = cli_clock_milliseconds();
     for (;;)
