@@ -184,7 +184,7 @@ EMBED_INLINE unsigned char shape_role_get(const ShapeCtx *args)
     return (unsigned char)role;
 }
 
-// whether the bytes `from` to `to` of the text are none but line ends, so a string's leaves on either side are one
+// whether the bytes `from` to `to` of the text are none but line ends. Then a string's leaves on either side are one
 EMBED_INLINE int shape_join(const ShapeCtx *args)
 {
     for (unsigned long long at = args->from; at < args->to; at += 1ULL)

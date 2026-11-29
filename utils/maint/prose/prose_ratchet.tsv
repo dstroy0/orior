@@ -715,7 +715,7 @@ ui/cli/src/code/schema.c	1
 ui/cli/src/code/schema.h	13
 ui/cli/src/code/schema_complete.c	18
 ui/cli/src/code/schema_internal.h	31
-ui/cli/src/code/shape.c	3
+ui/cli/src/code/shape.c	1
 ui/cli/src/code/shape.h	10
 ui/cli/src/code/shape_match.c	9
 ui/cli/src/code/shape_search.c	8
