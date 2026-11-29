@@ -27,6 +27,11 @@ file for the license can miss this one.
 89-93 and 122-126. Commit e7d2ea451 took out `cli_qry_queued`, which wrote them out as
 `{"passed", "dumped", "failed", "message"}`. No code reads them now.
 
+### A context that no call takes
+
+`ui/cli/src/requests/requests_internal.h:30` declares `CliRequestsSentCtx`, and line 474 defines it. Commit 5e63781db
+took out `cli_requests_send`, the only call that took it. No code uses the type now.
+
 ## Comments still to correct
 
 - About 240 comments in `ui/` name a lock. Commit 76c9f3583 took out every mutex, but some locks are real:
