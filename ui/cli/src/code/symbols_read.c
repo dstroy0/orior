@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_read.c: a text's leaves, the tokens of the grammar of the plugin its extension opens it as or of the language
-// named, and a file's declarations read off them: every token whose name holds the segment `declaration` names a
-// declaration, its type the rest of the name past that segment, as `identifier.declaration.function` names a function.
-// No language is read here but by its plugin's grammar and what its plugin says
+// symbols_read.c: a text's leaves, the tokens of the grammar of the plugin that its extension opens it as, or of the
+// named language. Also a file's declarations, read off them. Every token whose name holds the segment `declaration`
+// names a declaration. Its type is the rest of the name past that segment, as `identifier.declaration.function` names a
+// function. The call reads no language here but by its plugin's grammar and what its plugin says
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../editor/highlight.h"
@@ -48,7 +48,7 @@ const char *cli_symbols_declares(const CliSymbolsNameCtx *args)
     return NULL;
 }
 
-// each character decoded as the colorer decodes it, one past U+FFFF taking two columns as UTF-16 counts them
+// each character decoded as the colorer decodes it, one past U+FFFF in two columns as UTF-16 counts them
 unsigned long long cli_symbols_byte_at(const CliSymbolsSizeCtx *args)
 {
     unsigned long long *byte = args->byte;
@@ -100,7 +100,7 @@ unsigned long long cli_symbols_byte_at(const CliSymbolsSizeCtx *args)
     return (*byte < args->size) ? *byte : args->size;
 }
 
-// One line's leaves read: each run whose token names a declaration passed on, the run's text its name and the rest
+// One line's leaves read: each run whose token names a declaration, passed on. The run's text is its name, and the rest
 // of its token's name its type
 static void cli_symbols_line(const CliLeavesEachCfg *args)
 {
@@ -174,9 +174,9 @@ typedef struct
     CliLeavesEach each;
     void *context;
 } SymbolsReadCtx;
-// the leaves of `size` bytes of `text` read by the grammar of the file at `path`, or of the language `id`, the first
-// line starting in `state`, each line's passed to `each`: 1, or 0 where the language has no grammar that stores or the
-// cells cannot meet the text's copy
+// the leaves of `size` bytes of `text`, read by the grammar of the file at `path`, or of the language `id`. The first
+// line starts in `state`, and each line's leaves go to `each`. 1, or 0 where the language has no grammar that stores,
+// or the cells cannot meet the text's copy
 static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
 {
     const char *state = args->state;
@@ -191,8 +191,8 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
     {
         return 0;
     }
-    // the text's lines in a cell of their own, each ended by a NUL in place of its line's end, its carriage return
-    // before it dropped
+    // the text's lines in a cell of their own, each ended by a NUL in place of its line's end. The call drops the
+    // carriage return before it
     char *const lines = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_code_owner);
     if (lines == NULL)
     {
@@ -212,7 +212,7 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
             lines[at - 1u] = '\0';
         }
     }
-    // the state the first line starts in, root where it is longer than a state is saved
+    // the state that the first line starts in, root where it is longer than the room of a saved state
     const unsigned long long supplied = cellul.len(&(CatenaFinitaCfg){.src = state, .cap = CLI_POOL_BYTES});
     char starting[CLI_SYMBOLS_STATE] = "root";
     if ((supplied != 0ULL) && (supplied < CLI_SYMBOLS_STATE))

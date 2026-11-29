@@ -707,7 +707,6 @@ ui/cli/src/code/git_written.c	1
 ui/cli/src/code/purpose.h	9
 ui/cli/src/code/python_paths.c	1
 ui/cli/src/code/python_paths_internal.h	25
-ui/cli/src/code/python_paths_parse.c	8
 ui/cli/src/code/references.c	17
 ui/cli/src/code/references.h	9
 ui/cli/src/code/review_internal.h	12
@@ -718,10 +717,8 @@ ui/cli/src/code/schema_internal.h	31
 ui/cli/src/code/shape.c	1
 ui/cli/src/code/shape.h	10
 ui/cli/src/code/shape_match.c	9
-ui/cli/src/code/shape_search.c	8
 ui/cli/src/code/structure.h	9
 ui/cli/src/code/structure_internal.h	11
-ui/cli/src/code/structure_marks.c	8
 ui/cli/src/code/symbols.c	37
 ui/cli/src/code/symbols_calls.c	12
 ui/cli/src/code/symbols_effect.c	70
@@ -730,12 +727,10 @@ ui/cli/src/code/symbols_heads.c	13
 ui/cli/src/code/symbols_hints.c	10
 ui/cli/src/code/symbols_internal.h	62
 ui/cli/src/code/symbols_outline.c	15
-ui/cli/src/code/symbols_read.c	8
 ui/cli/src/code/symbols_signature.c	13
 ui/cli/src/code/symbols_spans.c	10
 ui/cli/src/code/symbols_table.c	11
 ui/cli/src/code/symbols_tree.h	14
-ui/cli/src/command_line/at_terminal.c	8
 ui/cli/src/command_line/at_terminal_tests.c	12
 ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog.h	41
@@ -986,8 +981,7 @@ ui/query/src/runs/retention_internal.h	13
 ui/query/src/runs/retention_part.c	8
 ui/query/src/runs/sweep.c	9
 ui/query/src/runs/write.c	13
-ui/query/src/runs/writer_records.c	10
-ui/query/src/tools/programs.c	7
+ui/query/src/runs/writer_records.c	2
 ui/query/src/tools/tools.c	10
 ui/test/cli_sweep.py	32
 ui/test/docker/Dockerfile	10

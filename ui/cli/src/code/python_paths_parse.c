@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// python_paths_parse.c: an expression read from a script's text as the Python paths reading takes it: names,
-// strings, whole numbers, tuples and lists, attributes, calls, indexes and slices, `/` and `+`; a keyword argument's
-// name is passed over
+// python_paths_parse.c: an expression read from a script's text as the Python paths reading takes it. That is names,
+// strings, whole numbers, tuples and lists, attributes, calls, indexes and slices, `/` and `+`. The call passes over a
+// keyword argument's name
 #include "../../../../includes/regexp/regexp.h"
 #include "../editor/files_internal.h"
 #include "../text/text.h"
@@ -28,7 +28,7 @@ const char *cli_py_text(const CliPythonPathsAtCtx *args)
     return g_cli_py.text + args->at;
 }
 
-// the capacity the texts have left, as a line a text is written in where it is put
+// the capacity that remains for the texts, as a line that the call writes a text in where it puts it
 static VerbaLinea cli_text_line(void)
 {
     return (VerbaLinea){g_cli_py.text + g_cli_py.used, g_cli_py.text_max - g_cli_py.used, 0ULL};
@@ -65,7 +65,7 @@ EMBED_INLINE unsigned int cli_text_line_append(const PythonPathsParseCtx *args)
     }
     const unsigned int at = g_cli_py.used;
     g_cli_py.text[at + args->line->at] = '\0';
-    // the line fit in the capacity the texts have left, below text_max, which an unsigned int stores
+    // the line fits in the capacity that remains for the texts, below text_max, which an unsigned int stores
     g_cli_py.used += (unsigned int)args->line->at + 1u;
     return at;
 }
@@ -140,7 +140,8 @@ EMBED_INLINE int cli_word(const PythonPathsParseCtx *args)
 
 static unsigned int cli_expr(void);
 
-// the items of the list being read, from `mark` on the stack, put in the items: 1 with their place and count, or 0
+// the items of the list that the call reads, from `mark` on the stack, put in the items. 1 with their place and count,
+// or 0
 EMBED_INLINE int cli_list_end(const PythonPathsParseCtx *args)
 {
     unsigned int *first = args->first;

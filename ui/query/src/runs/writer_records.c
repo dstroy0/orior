@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// writer_records.c: the run's records read: the latest of a name in the run while this process is a member,
-// from the .qry after; every record of a name joined; the file at a path as the run stores it; and the latest record of
-// names carried from a finished .qry into this run
+// writer_records.c: the run's records read. That is the latest of a name in the run while this process is a member, and
+// from the .qry after. Also every record of a name joined, and the file at a path as the run stores it. Last, the
+// latest record of names carried from a finished .qry into this run
 #include "../../../cli/src/text/text.h"
 #include "../query_internal.h"
 
@@ -139,7 +139,7 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
                 *size = gathered;
                 return joined;
             }
-            // records of the name came between the count and the gathering, so they are counted again
+            // records of the name came between the count and the gather. Thus the call counts them again
             g_platform_guard->persistent_buf_release(joined, g_query_owner);
         }
     }
@@ -189,7 +189,7 @@ int query_writer_current(const QueryCountNameCtx *args)
            qry_member_file_blob(args->path, args->bytes_u8s, args->size_pointer);
 }
 
-// whether `record` is of a name carried: one of the `count` of `names`, or any where none are named
+// whether `record` is of a carried name: one of the `count` of `names`, or any where the caller names none
 EMBED_INLINE int query_record_wanted(const WriterRecordsCtx *args)
 {
     int required = (args->count == 0u);
@@ -216,8 +216,8 @@ int query_writer_records_import(const QueryCountNameCtx *args)
         mmgr_line_put(args->err_msg, " could not be read whole");
         return 0;
     }
-    // the records carried counted, then the latest record of each name carried, where it is in the mapped .qry, in
-    // a cell of one place for each
+    // the carried records counted, then the latest record of each carried name, where it is in the mapped .qry. They go
+    // in a cell of one place for each
     unsigned long long at = 0ULL;
     const QryRecord *record = NULL;
     unsigned int records = 0u;
@@ -280,10 +280,11 @@ int query_writer_records_import(const QueryCountNameCtx *args)
     return 1;
 }
 
-// The names listed in `list_entries`, one a line, carried from the finished .qry at `from`: what was carried reported
+// The names listed in `list_entries`, one a line, carried from the finished .qry at `from`. The call reports what it
+// carried
 int query_writer_records_import_list(const QueryFromWriterCtx *args)
 {
-    // the list copied into a cell of its size, each name trimmed of the spaces about it and ended by a 0 in place, and
+    // the list copied into a cell of its size, each name trimmed of the spaces about it and ended by a 0 in place. Also
     // a place for each line in a cell of their count
     const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->list_entries, .cap = CLI_POOL_BYTES});
     char *const names = g_platform_guard->persistent_buf_alloc(size + 1u, g_query_owner);

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// at_terminal.c: the window's menu commands run at the terminal: git's pushes and pulls; the branches listed, made,
-// switched to, merged, rebased onto, renamed and deleted, a branch whose commits no other branch contains deleted only
-// with --force, as the window confirms first; the stashes made, listed, applied, popped and dropped; the commits of the
-// other branches the branch open does not contain listed, and one picked; the tree's tests run; and the settings sent,
-// taken in and the import undone
+// at_terminal.c: the window's menu commands run at the terminal. That is git's pushes and pulls, and the branches
+// listed, made, switched to, merged, rebased onto, renamed and deleted. A branch whose commits no other branch contains
+// goes only with --force, as the window confirms first. Also the stashes made, listed, applied, popped and dropped.
+// Then the commits of other branches that the open branch does not contain, listed, and one picked. Last, the tree's
+// tests run, and the settings sent, taken in, and the import undone
 #include "at_terminal.h"
 #include "../code/git.h"
 #include "../machine/settings_sync.h"
@@ -12,15 +12,15 @@
 #include "../text/text.h"
 #include "commands.h"
 
-// The files of the tree's tests as a run of them is gathered, each once: their paths, each ended by a 0, on a line
-// grown to them up to the max their bytes are, the last path put, and how many are put
+// The files of the tree's tests as the call gathers a run of them, each once. That is their paths, each ended by a 0,
+// on a line grown to them up to the max that their bytes are. Also the last path put, and how many the call put
 typedef struct
 {
     PlatformText line;
     char last[CLI_PATH_MAX_LEN];
     unsigned int count;
 } CliTerminalFiles;
-// the max files of tests one run of the tree's tests is given, and the max bytes of their paths
+// the max files of tests that one run of the tree's tests gets, and the max bytes of their paths
 #define CLI_AT_TERMINAL_FILES 65536u
 #define CLI_AT_TERMINAL_FILES_TEXT (1u << 22u)
 
@@ -43,7 +43,7 @@ typedef struct
     CliTerminalFiles *found;
     int cover;
 } AtTerminalCtx;
-// the first word, NULL with what the command takes given where none is given
+// the first word, NULL with what the command takes given where the caller gives none
 EMBED_INLINE const char *at_terminal_by_name(const AtTerminalCtx *args)
 {
     if ((args->count == 0u) || (args->request[0][0] == '\0'))
@@ -147,8 +147,8 @@ EMBED_INLINE void at_terminal_elsewhere(const AtTerminalCtx *args)
     g_platform_guard->persistent_buf_release(found, g_cli_git_owner);
 }
 
-// a branch deleted, with --force where it is given, a branch whose commits no other branch contains refused with how to
-// delete it
+// a branch deleted, with --force where the caller gives it. The call refuses a branch whose commits no other branch
+// contains, with how to delete it
 EMBED_INLINE int at_terminal_branch_delete(const AtTerminalCtx *args)
 {
     const char *root = args->root;
@@ -207,8 +207,8 @@ static void at_terminal_test_file(const CliTestEachCfg *args)
     found->count += 1u;
 }
 
-// the tree's tests run over the files `found` gathered: their paths listed in a cell of their count, given back once
-// the run is done
+// the tree's tests run over the files that `found` gathered. Their paths go in a cell of their count, given back once
+// the run ends
 EMBED_INLINE int at_terminal_files_run(const AtTerminalCtx *args)
 {
     const char *root = args->root;

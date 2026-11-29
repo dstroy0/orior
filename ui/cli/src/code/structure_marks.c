@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// structure_marks.c: a compare's tokens marked moved, renamed or changed, its lines given their types, the names
-// renamed found, and the compare written as the window reads it
+// structure_marks.c: a compare's tokens marked moved, renamed or changed, and its lines given their types. Also the
+// renamed names found, and the compare written as the window reads it
 #include "../text/json_tree.h"
 #include "structure_internal.h"
 
-// a name a rename of which was seen two ways, and so renamed nowhere
+// a name whose rename the call saw two ways, and thus renamed nowhere
 #define CLI_BECAME_TWO_WAYS 0xfffffffeu
 
 typedef struct
@@ -63,8 +63,8 @@ EMBED_INLINE int cli_text_order(const StructureMarksCtx *args)
     return (left_length < right_length) ? -1 : 1;
 }
 
-// A name is renamed where every place it changed in a pair it became the same other name; the renames, by what they
-// were, what they became and how many places, in order
+// A name counts as renamed where every place that it changed in a pair became the same other name. The renames, by what
+// they were, what they became, and how many places, in order
 unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *args)
 {
     memor.set(&(MemoriaCfg){.dst = g_cli_structure->became, .val = 0, .bytes = sizeof(g_cli_structure->became)});
@@ -190,8 +190,8 @@ void cli_structure_moved_mark(const CliStructureCtx *args)
     }
 }
 
-// each token of a change that is not moved marked renamed, where it and the token across from it were a name renamed,
-// or changed
+// each token of a change that did not move, marked. Its mark is `CLI_RENAMED` where it and the token across from it
+// were a renamed name, or else `CLI_CHANGED`
 void cli_structure_touched_mark(const CliStructureCtx *args)
 {
     for (unsigned int each = 0u; each < args->compare->touched; each += 1u)
@@ -219,8 +219,8 @@ void cli_structure_touched_mark(const CliStructureCtx *args)
     }
 }
 
-// Each line of a change that is not moved: changed where a token of it changed, renamed where only names were renamed,
-// and reshaped where none of its tokens changed
+// Each line of a change that did not move, given its type. Its type is `CLI_CHANGED` where a token of it changed, and
+// `CLI_RENAMED` where only renames touched it. It is `CLI_RESHAPED` where none of its tokens changed
 void cli_structure_lines_type(const CliStructureCtx *args)
 {
     EMBED_CALL(cli_types, StructureMarksCtx, .marks = (const unsigned int (*)[4])g_cli_structure->left_marks,

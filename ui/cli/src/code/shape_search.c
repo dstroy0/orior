@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// shape_search.c: every match of a pattern in a text: the pattern read as its parts, its statement ends at its close
-// left off; each place of the code tried in turn, a match's statement ends at its close left off and the search going
-// on after it; each match's span and first line found by one walk of the text forward; and the template written with
-// each placeholder as the code it took, its statement ends at its close left off. The code's tokens past
-// CLI_SHAPE_TOKENS and the pattern's past CLI_SHAPE_PATTERN are not read. One search runs at a time
+// shape_search.c: every match of a pattern in a text. The call reads the pattern as its parts, with its statement ends
+// at its close left off. It tries each place of the code in turn, leaves off a match's statement ends at its close, and
+// goes on after it. One walk of the text forward finds each match's span and first line. The call writes the template
+// with each placeholder as the code that it took, its statement ends at its close left off.
+//
+// The call does not read the code's tokens past CLI_SHAPE_TOKENS, or the pattern's past CLI_SHAPE_PATTERN. One search
+// runs at a time
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -18,11 +20,11 @@ typedef struct
     unsigned int col;
     unsigned long long line_start;
 } CliShapeWalk;
-// the bytes a match's template is written in
+// the bytes that the call writes a match's template in
 
-// A search's work state, a cell taken with the search's lock and given back with it: the code's tokens and the
-// pattern's parts, each part's hole, the holes and the matcher, the tokens' and the holes' lists after it in the same
-// cell, as long as the code and the pattern are in bytes
+// A search's work state, a cell taken with the search's lock and given back with it. That is the code's tokens and the
+// pattern's parts, each part's hole, the holes and the matcher. The tokens' and the holes' lists go after it in the
+// same cell, as long as the code and the pattern are in bytes
 typedef struct
 {
     unsigned int *hole_of;
@@ -149,8 +151,8 @@ EMBED_INLINE void search_fill(const ShapeSearchCtx *args)
     mmgr_line_put(args->out, rest);
 }
 
-// the search's work state taken for `code_capacity` tokens of the code and `part_capacity` of the pattern, the lock
-// taken with it: 1, or 0 with the lock given back where the cellblock could not meet it
+// the search's work state taken for `code_capacity` tokens of the code and `part_capacity` of the pattern, with the
+// lock. 1, or 0 with the lock given back where the cellblock could not meet it
 EMBED_INLINE int search_work_state_alloc(const ShapeSearchCtx *args)
 {
     // the starts and ends of both and each part's hole, then the types of both, then their roles
@@ -163,8 +165,8 @@ EMBED_INLINE int search_work_state_alloc(const ShapeSearchCtx *args)
     {
         return 0;
     }
-    // the lists start past the work state, on a boundary of the work state's pointers, the types past the words and the
-    // roles past the types
+    // the lists start past the work state, on a boundary of the work state's pointers. The types go past the words, and
+    // the roles past the types
     unsigned int *const list_entries = (unsigned int *)(void *)(s_work_state + 1);
     unsigned char *const types = (unsigned char *)(void *)(list_entries + words);
     unsigned char *const roles = types + args->code_capacity + args->part_capacity;
@@ -193,8 +195,8 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
     EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = pattern,
                .size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = CLI_POOL_BYTES}), .from_u64s = &from,
                .to_u64s = &to);
-    // a token takes a byte at the least: the code contains no more tokens than bytes, nor the pattern; each below
-    // its max, which an unsigned int stores
+    // a token takes a byte at the least. Thus the code contains no more tokens than bytes, and nor does the pattern.
+    // Each stays below its max, which an unsigned int stores
     const unsigned int code_capacity =
         (args->size < CLI_SHAPE_TOKENS) ? ((unsigned int)args->size + 1u) : CLI_SHAPE_TOKENS;
     const unsigned int part_capacity =

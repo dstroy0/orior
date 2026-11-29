@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// programs.c: the programs the query needs, named by role and never by path: each role's name as a person reads it,
-// and the programs as the PATH alone gives them, which the command line falls back to where no toolchain is chosen
+// programs.c: the programs that the query needs, named by role and never by path. That is each role's name as a person
+// reads it, and the programs as the PATH alone gives them. The command line falls back to those where the reader chose
+// no toolchain
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_internal.h"
@@ -126,8 +127,8 @@ EMBED_INLINE void query_cl_enter(const ProgramsCtx *args)
     args->walk->folder[existing] = '\0';
 }
 
-// The walk under a base: depth 0 a year or a version, the version containing `bin\Hostx64\x64\cl.exe` directly or the
-// year an edition containing `VC\Tools\MSVC\<version>`; the found recorded where its path sorts last
+// The walk under a base. At depth 0 is a year or a version: the version holds `bin\Hostx64\x64\cl.exe` directly, or the
+// year holds an edition that holds `VC\Tools\MSVC\<version>`. The call records the found one where its path sorts last
 static void query_cl_walk(const CliEachNameIsFolderCfg *args)
 {
     void *context = args->context;
@@ -176,8 +177,8 @@ static void query_cl_walk(const CliEachNameIsFolderCfg *args)
     }
 }
 
-// MSVC's host compiler as nvcc wants it on Windows: the newest `cl` under Visual Studio's MSVC tools, the Build
-// Tools' first, written into `path`: 1, or 0 where none is installed
+// MSVC's host compiler as nvcc wants it on Windows: the newest `cl` under Visual Studio's MSVC tools, the Build Tools'
+// first. It goes into `path`. 1, or 0 where the machine has none
 EMBED_INLINE int query_cl_install(const ProgramsCtx *args)
 {
     static const char *const s_bases[2] = {
