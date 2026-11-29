@@ -13,6 +13,7 @@
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/remote/remote_tree.h"
+#include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_views.h"
 #include "ui/cli/src/servers/servers.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -674,6 +675,62 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
     cli_remote_mode_ended();
     cli_servers_problems_end();
     TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(0u, errors, "no error of the far server came to the near problems");
+}
+
+// What an ask of the far tree's declarations passed on: how many, and whether one lay in the file that it looks for
+typedef struct
+{
+    unsigned int count;
+    const char *file;
+    int file_seen;
+} DeclaredSeen;
+
+static void declaration_seen(const CliEachFoundCfg *args)
+{
+    DeclaredSeen *const seen = args->context;
+    seen->count += 1u;
+    seen->file_seen = seen->file_seen || ((args->path != NULL) && cellul.has(&(CatenaFinitaCfg){
+                                                                     .src = args->path,
+                                                                     .cap = CLI_PATH_MAX_LEN,
+                                                                     .other = seen->file}));
+}
+
+void test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations(void)
+{
+    char user[256];
+    char host[256];
+    char imp[CLI_PATH_MAX_LEN];
+    char tree[CLI_PATH_MAX_LEN];
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ull))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
+    }
+    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    VerbaLinea line = {command, sizeof(command), 0ull};
+    mmgr_line_put(&line, imp);
+    mmgr_line_put(&line, " sessions remote-serve ");
+    mmgr_line_put(&line, tree);
+    (void)mmgr_line_finish(&line);
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
+                                        .command = command, .err_msg = &err_msg),
+                             why);
+    // the far imp walks its tree as the first ask comes, which takes a while for a tree of this size
+    DeclaredSeen seen = {0u, "remote_mode", 0};
+    for (unsigned int wait = 0u; (seen.count == 0u) && (wait < 180u); wait += 1u)
+    {
+        (void)cli_remote_symbols_declarations(&(CliSymbolsQueryMaxCfg){
+            .query = "cli_remote_mode_begun", .max = 8u, .each = declaration_seen, .context = &seen});
+        if (seen.count == 0u)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 500u);
+        }
+    }
+    cli_remote_mode_ended();
+    TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(0u, seen.count, "no declaration came from the far tree");
+    TEST_ASSERT_TRUE(seen.file_seen);
 }
 
 

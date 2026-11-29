@@ -5,6 +5,7 @@
 #include "remote_mode.h"
 #include "remote_programs.h"
 #include "remote_tree.h"
+#include "remote_symbols.h"
 #include "remote_views.h"
 
 // The mode: whether it runs, what it joins, its link, its ssh, the moment of its next join, and its thread
@@ -24,8 +25,8 @@ static struct
     char known_path[CLI_PATH_MAX_LEN];
 } s_mode;
 
-// A body of the link that came: the programs, the tree and the views each take their own. A new session ends the
-// programs before it, and the near end asks for the tree again
+// A body of the link that came: the programs, the tree, the views and the symbols each take their own. A new session
+// ends the programs before it, and the near end asks for the tree again
 static void mode_recv(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
 {
     (void)context;
@@ -40,6 +41,10 @@ static void mode_recv(void *context, unsigned int channel, const unsigned char *
     else if (channel == CLI_REMOTE_VIEWS)
     {
         cli_remote_views_taken(bytes, size);
+    }
+    else if (channel == CLI_REMOTE_SYMBOLS)
+    {
+        cli_remote_symbols_taken(bytes, size);
     }
     else if (channel == CLI_REMOTE_FRESH)
     {
@@ -192,6 +197,7 @@ void cli_remote_mode_ended(void)
     cli_remote_programs_fresh();
     cli_remote_tree_ended();
     cli_remote_views_ended();
+    cli_remote_symbols_ended();
     cli_gate_opened(gate);
     EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
     EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);

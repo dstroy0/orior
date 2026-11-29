@@ -57,6 +57,7 @@ static struct
 typedef struct
 {
     CliRemoteLink *link;
+    unsigned int channel;
     const CarcerMovableEntry *message;
     unsigned long long size;
 } RemoteViewQueued;
@@ -226,7 +227,8 @@ void cli_remote_view_input(const char *key, const CliViewInput *input)
         remote_number_put(&field[at * 8u], numbers[at], 8u);
     }
     memor.cpy(&(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL), .src = name, .bytes = name_bytes});
-    memor.cpy(&(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL) + name_bytes, .src = input->text, .bytes = text_bytes});
+    memor.cpy(
+        &(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL) + name_bytes, .src = input->text, .bytes = text_bytes});
     CliGate *const gate = cli_remote_programs_gate();
     cli_gate_shut(gate);
     (void)views_sent(cli_remote_mode_link(), VIEWS_INPUT, path, field, size);
@@ -362,9 +364,9 @@ static unsigned long long views_report_size(const CarcerMovableEntry *report)
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
     unsigned long long end = CLI_SERVER_REPORT_ITEM_AT(head.count);
-    const unsigned long long path_end =
-        head.path_at + g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = report, .offset = head.path_at}) +
-        1ULL;
+    const unsigned long long path_length =
+        g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = report, .offset = head.path_at});
+    const unsigned long long path_end = head.path_at + path_length + 1ULL;
     end = (path_end > end) ? path_end : end;
     for (unsigned int at = 0u; at < head.count; at += 1u)
     {
@@ -377,21 +379,41 @@ static unsigned long long views_report_size(const CarcerMovableEntry *report)
     return end;
 }
 
+void cli_remote_far_queued(CliRemoteLink *link, unsigned int channel, const unsigned char *bytes,
+                           unsigned long long size)
+{
+    const CarcerMovableEntry *const message = g_platform_guard->movable_buf_alloc(size, g_cli_remote_owner);
+    if (message == NULL)
+    {
+        return;
+    }
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .src = bytes, .bytes = size});
+    cli_gate_shut(&s_far.gate);
+    const int room = s_far.count < VIEWS_QUEUED_MAX;
+    if (room)
+    {
+        s_far.queued[s_far.count] = (RemoteViewQueued){link, channel, message, size};
+        s_far.count += 1u;
+    }
+    cli_gate_opened(&s_far.gate);
+    if (!room)
+    {
+        (void)g_platform_guard->movable_buf_release(message, g_cli_remote_owner);
+    }
+}
+
 // A far server's report of a file's diagnostics, on the server's thread. A message of the report's bytes waits for the
-// far end's step, and the report goes back to the server as the call returns. A report past the queue's room goes
+// far end's step, and the report goes back to the server as the call returns
 static void views_far_reported(const CliServerDiagnosticsCfg *args)
 {
-    CliRemoteLink *const link = args->context;
     const unsigned long long report_size = (args->report != NULL) ? views_report_size(args->report) : 0ULL;
     const unsigned long long path_bytes =
         cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
     const unsigned long long size = 1ULL + path_bytes + report_size;
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_cli_remote_owner);
-    const CarcerMovableEntry *const message =
-        (bytes != NULL) ? g_platform_guard->movable_buf_alloc(size, g_cli_remote_owner) : NULL;
-    if (message == NULL)
+    if (bytes == NULL)
     {
-        g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
         return;
     }
     bytes[0] = (unsigned char)VIEWS_DIAGNOSTICS;
@@ -401,21 +423,8 @@ static void views_far_reported(const CliServerDiagnosticsCfg *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = args->report, .offset = 0ULL, .dst = bytes + 1ULL + path_bytes, .bytes = report_size});
     }
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .src = bytes, .bytes = size});
+    cli_remote_far_queued(args->context, CLI_REMOTE_VIEWS, bytes, size);
     g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
-    cli_gate_shut(&s_far.gate);
-    const int room = s_far.count < VIEWS_QUEUED_MAX;
-    if (room)
-    {
-        s_far.queued[s_far.count] = (RemoteViewQueued){link, message, size};
-        s_far.count += 1u;
-    }
-    cli_gate_opened(&s_far.gate);
-    if (!room)
-    {
-        (void)g_platform_guard->movable_buf_release(message, g_cli_remote_owner);
-    }
 }
 
 // What the far end gives a far server: the link that its reports go to, the far tree, and the file's whole path. Then
@@ -484,7 +493,7 @@ void cli_remote_views_far_step(void)
                 &(CarcerMovableCfg){.cell = queued->message, .offset = 0ULL, .dst = bytes, .bytes = queued->size});
             char why[128];
             VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-            answer = EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = queued->link, .channel = CLI_REMOTE_VIEWS,
+            answer = EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = queued->link, .channel = queued->channel,
                                 .bytes = bytes, .size = queued->size, .err_msg = &err_msg);
         }
         g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);

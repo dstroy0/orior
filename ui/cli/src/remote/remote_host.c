@@ -9,6 +9,7 @@
 #include "remote_internal.h"
 #include "remote_programs.h"
 #include "remote_tree.h"
+#include "remote_symbols.h"
 #include "remote_views.h"
 
 // the bytes of a hello frame: its head, a token and a number
@@ -74,8 +75,8 @@ static long long host_write(void *context, const unsigned char *bytes, unsigned 
     return platform_stream_written(session->stream, bytes, size);
 }
 
-// A body of a session that came. The echo sends it back, the programs run it, and the tree and the views answer it. A
-// new session ends the programs of the session before it
+// A body of a session that came. The echo sends it back, and the programs run it. The tree, the views and the symbols
+// answer it. A new session ends the programs of the session before it
 static void host_recv(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
 {
     RemoteHostSession *const session = context;
@@ -97,6 +98,10 @@ static void host_recv(void *context, unsigned int channel, const unsigned char *
     else if (channel == CLI_REMOTE_VIEWS)
     {
         cli_remote_views_far_taken(&session->link, cli_remote_host_tree(), bytes, size);
+    }
+    else if (channel == CLI_REMOTE_SYMBOLS)
+    {
+        cli_remote_symbols_far_taken(&session->link, bytes, size);
     }
     else if (channel == CLI_REMOTE_FRESH)
     {

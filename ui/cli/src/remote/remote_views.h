@@ -49,5 +49,9 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
                                 unsigned long long size);
 void cli_remote_views_far_step(void);
 void cli_remote_views_far_ended(const CliRemoteLink *link);
+// `size` bytes of `bytes` kept for the far end's step to send on `channel` of `link`, from any thread. A message past
+// the room of the queue goes
+void cli_remote_far_queued(CliRemoteLink *link, unsigned int channel, const unsigned char *bytes,
+                           unsigned long long size);
 
 #endif
