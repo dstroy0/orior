@@ -10,8 +10,6 @@
 #include "../../../../../../includes/platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"
-#include <cstdio>
-#include <cstdlib>
 
 #define LADDER_KEY 0x4C4144ull
 #define LADDER_TRIALS 3u
@@ -74,7 +72,7 @@ static OriorExactInteger *ladder_value(void)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        exit(1);
+        platform_process_ended(1);
     }
     orior_exact_zero(value);
     return value;
@@ -219,8 +217,6 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    // unbuffered: a long run shows where it is
-    setvbuf(stdout, NULL, _IONBF, 0);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  exact integer multiplication ladder at ");

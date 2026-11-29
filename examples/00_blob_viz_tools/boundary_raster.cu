@@ -59,9 +59,8 @@
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
 
-#include <cmath>
-#include <cstdio>
-#include <cstdlib>
+#include "../../includes/arith/arith.h"
+#include "verba_scribo/verba_linea.h"
 
 #define DEGREE_CEILING 10
 #define COEFFICIENT_COUNT ((DEGREE_CEILING + 1) * (DEGREE_CEILING + 1))
@@ -112,6 +111,100 @@ typedef struct
 #define BOUNDARY_PI 3.14159265358979323846264338327950288f
 #define GOLDEN_ANGLE 2.39996322972865332223155550663361385f
 
+// The math of the scene in single precision: that of the device in the device pass, and arith on the host
+EMBED_HOST_DEVICE static inline float raster_root(float value)
+{
+#if defined(__CUDA_ARCH__)
+    return sqrtf(value);
+#else
+    return arith_root_f32(value);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_sine(float angle)
+{
+#if defined(__CUDA_ARCH__)
+    return sinf(angle);
+#else
+    return arith_sin_f32(angle);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_cosine(float angle)
+{
+#if defined(__CUDA_ARCH__)
+    return cosf(angle);
+#else
+    return arith_cos_f32(angle);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_tangent(float angle)
+{
+#if defined(__CUDA_ARCH__)
+    return tanf(angle);
+#else
+    return arith_sin_f32(angle) / arith_cos_f32(angle);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_arc_cosine(float cosine)
+{
+#if defined(__CUDA_ARCH__)
+    return acosf(cosine);
+#else
+    return arith_acos_f32(cosine);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_arc_tangent(float down, float across)
+{
+#if defined(__CUDA_ARCH__)
+    return atan2f(down, across);
+#else
+    // Explicit casts take the point to double for arith and the angle back, which a float holds to its precision
+    return (float)arith_atan2((double)down, (double)across);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_exponential(float power)
+{
+#if defined(__CUDA_ARCH__)
+    return expf(power);
+#else
+    // Explicit casts take the power to double for arith and the value back, which a float holds to its precision
+    return (float)arith_exp((double)power);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_least(float one, float other)
+{
+#if defined(__CUDA_ARCH__)
+    return fminf(one, other);
+#else
+    return arith_min_f32(one, other);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_most(float one, float other)
+{
+#if defined(__CUDA_ARCH__)
+    return fmaxf(one, other);
+#else
+    return arith_max_f32(one, other);
+#endif
+}
+
+EMBED_HOST_DEVICE static inline float raster_remainder(float value, float by)
+{
+#if defined(__CUDA_ARCH__)
+    return fmodf(value, by);
+#else
+    // Explicit casts take the values to double for arith and the remainder back, which a float holds
+    return (float)arith_remainder((double)value, (double)by);
+#endif
+}
+
 /**
  * @brief Normalized associated Legendre values for one order, every degree up to the ceiling.
  * @param order  The order, non-negative.
@@ -131,12 +224,12 @@ EMBED_HOST_DEVICE static void legendre_column(int order, float x, float *out)
     }
 
     const float flat = 1.0f - x * x;
-    const float sine = sqrtf(flat > 0.0f ? flat : 0.0f);
-    float value = sqrtf(1.0f / (4.0f * BOUNDARY_PI));
+    const float sine = raster_root(flat > 0.0f ? flat : 0.0f);
+    float value = raster_root(1.0f / (4.0f * BOUNDARY_PI));
 
     for (int step = 1; step <= order; step++)
     {
-        value *= sqrtf((float)(2 * step + 1) / (float)(2 * step)) * sine;
+        value *= raster_root((float)(2 * step + 1) / (float)(2 * step)) * sine;
     }
     if (order <= DEGREE_CEILING)
     {
@@ -144,13 +237,13 @@ EMBED_HOST_DEVICE static void legendre_column(int order, float x, float *out)
     }
     if (order + 1 <= DEGREE_CEILING)
     {
-        out[order + 1] = sqrtf((float)(2 * order + 3)) * x * value;
+        out[order + 1] = raster_root((float)(2 * order + 3)) * x * value;
     }
     for (int degree = order + 2; degree <= DEGREE_CEILING; degree++)
     {
-        const float lead = sqrtf((float)(4 * degree * degree - 1) / (float)(degree * degree - order * order));
-        const float trail =
-            sqrtf((float)((degree - 1) * (degree - 1) - order * order) / (float)(4 * (degree - 1) * (degree - 1) - 1));
+        const float lead = raster_root((float)(4 * degree * degree - 1) / (float)(degree * degree - order * order));
+        const float trail = raster_root((float)((degree - 1) * (degree - 1) - order * order) /
+                                        (float)(4 * (degree - 1) * (degree - 1) - 1));
         out[degree] = lead * (x * out[degree - 1] - trail * out[degree - 2]);
     }
 }
@@ -172,8 +265,8 @@ EMBED_HOST_DEVICE static float field_at(float colatitude, float longitude, const
                                         float *by_longitude)
 {
     float column[DEGREE_CEILING + 1];
-    const float x = cosf(colatitude);
-    const float root_two = sqrtf(2.0f);
+    const float x = raster_cosine(colatitude);
+    const float root_two = raster_root(2.0f);
 
     float total = 0.0f;
     float slope = 0.0f;
@@ -192,8 +285,8 @@ EMBED_HOST_DEVICE static float field_at(float colatitude, float longitude, const
         }
 
         const float angle = (float)order * longitude;
-        const float cosine = cosf(angle) * root_two;
-        const float sine = sinf(angle) * root_two;
+        const float cosine = raster_cosine(angle) * root_two;
+        const float sine = raster_sine(angle) * root_two;
 
         for (int degree = order; degree <= DEGREE_CEILING; degree++)
         {
@@ -235,7 +328,7 @@ EMBED_HOST_DEVICE static float sphere_hit(const RasterVector from, const RasterV
     {
         return -1.0f;
     }
-    const float root = sqrtf(under);
+    const float root = raster_root(under);
     const float near_root = middle - root;
     return near_root > 0.0f ? near_root : middle + root;
 }
@@ -246,7 +339,7 @@ EMBED_HOST_DEVICE static float sphere_hit(const RasterVector from, const RasterV
 EMBED_HOST_DEVICE static RasterVector ray_through(float across, float down)
 {
     const float aspect = (float)IMAGE_WIDTH / (float)IMAGE_HEIGHT;
-    const float reach = tanf(0.5f * VERTICAL_FIELD_OF_VIEW);
+    const float reach = raster_tangent(0.5f * VERTICAL_FIELD_OF_VIEW);
     const float sideways = (2.0f * across / (float)IMAGE_WIDTH - 1.0f) * reach * aspect;
     const float upward = (1.0f - 2.0f * down / (float)IMAGE_HEIGHT) * reach;
 
@@ -254,7 +347,7 @@ EMBED_HOST_DEVICE static RasterVector ray_through(float across, float down)
     out.x = sideways;
     out.y = upward;
     out.z = -1.0f;
-    const float size = sqrtf(out.x * out.x + out.y * out.y + out.z * out.z);
+    const float size = raster_root(out.x * out.x + out.y * out.y + out.z * out.z);
     out.x /= size;
     out.y /= size;
     out.z /= size;
@@ -282,10 +375,10 @@ EMBED_HOST_DEVICE static bool direction_for(float across, float down, float *col
     const float hx = from.x + reach * direction.x;
     const float hy = from.y + reach * direction.y;
     const float hz = from.z + reach * direction.z;
-    const float size = sqrtf(hx * hx + hy * hy + hz * hz);
+    const float size = raster_root(hx * hx + hy * hy + hz * hz);
 
-    *colatitude = acosf(fmaxf(-1.0f, fminf(1.0f, hy / size)));
-    *longitude = atan2f(hz, hx);
+    *colatitude = raster_arc_cosine(raster_most(-1.0f, raster_least(1.0f, hy / size)));
+    *longitude = raster_arc_tangent(hz, hx);
     return true;
 }
 
@@ -344,11 +437,11 @@ PLATFORM_DEVICE_KERNEL(draw, unsigned char *image, float *sampled, float *direct
             continue;
         }
         /* Angle between two directions on the unit sphere, from their dot product. */
-        const float first = sinf(colatitude);
-        const float second = sinf(other_colatitude);
-        const float dot =
-            first * second * cosf(longitude - other_longitude) + cosf(colatitude) * cosf(other_colatitude);
-        const float angle = acosf(fmaxf(-1.0f, fminf(1.0f, dot)));
+        const float first = raster_sine(colatitude);
+        const float second = raster_sine(other_colatitude);
+        const float dot = first * second * raster_cosine(longitude - other_longitude) +
+                          raster_cosine(colatitude) * raster_cosine(other_colatitude);
+        const float angle = raster_arc_cosine(raster_most(-1.0f, raster_least(1.0f, dot)));
         if (angle > sigma)
         {
             sigma = angle;
@@ -367,7 +460,7 @@ PLATFORM_DEVICE_KERNEL(draw, unsigned char *image, float *sampled, float *direct
     float gain[DEGREE_CEILING + 1];
     for (int degree = 0; degree <= DEGREE_CEILING; degree++)
     {
-        gain[degree] = base_gain[degree] * expf(-(float)degree * (float)(degree + 1) * tau_pixel);
+        gain[degree] = base_gain[degree] * raster_exponential(-(float)degree * (float)(degree + 1) * tau_pixel);
     }
 
     float by_longitude = 0.0f;
@@ -386,7 +479,7 @@ PLATFORM_DEVICE_KERNEL(draw, unsigned char *image, float *sampled, float *direct
      * ground near a pole.
      */
     const float radius = BOUNDARY_RADIUS * (1.0f + SURFACE_SWING * value);
-    const float sine_down = fmaxf(1.0e-4f, sinf(colatitude));
+    const float sine_down = raster_most(1.0e-4f, raster_sine(colatitude));
     const float slope_down = BOUNDARY_RADIUS * SURFACE_SWING * by_colatitude;
     const float slope_around = BOUNDARY_RADIUS * SURFACE_SWING * by_longitude / sine_down;
 
@@ -398,16 +491,16 @@ PLATFORM_DEVICE_KERNEL(draw, unsigned char *image, float *sampled, float *direct
     float normal_down = -slope_down;
     float normal_around = -slope_around;
     const float normal_size =
-        sqrtf(normal_radial * normal_radial + normal_down * normal_down + normal_around * normal_around);
+        raster_root(normal_radial * normal_radial + normal_down * normal_down + normal_around * normal_around);
     normal_radial /= normal_size;
     normal_down /= normal_size;
     normal_around /= normal_size;
 
-    const float facing = fmaxf(0.0f, normal_radial);
+    const float facing = raster_most(0.0f, normal_radial);
     const float lit = 0.12f + 0.88f * facing * facing;
 
     /* Value to color: a two-sided ramp, so that a sign stays visible, and does not fold away. */
-    const float scaled = fmaxf(-1.0f, fminf(1.0f, value * 2.2f));
+    const float scaled = raster_most(-1.0f, raster_least(1.0f, value * 2.2f));
     const float warm = scaled > 0.0f ? scaled : 0.0f;
     const float cool = scaled < 0.0f ? -scaled : 0.0f;
 
@@ -415,9 +508,9 @@ PLATFORM_DEVICE_KERNEL(draw, unsigned char *image, float *sampled, float *direct
     const float green = lit * (0.20f + 0.38f * warm + 0.34f * cool);
     const float blue = lit * (0.26f + 0.10f * warm + 0.74f * cool);
 
-    image[at * 3] = (unsigned char)(255.0f * fminf(1.0f, red));
-    image[at * 3 + 1] = (unsigned char)(255.0f * fminf(1.0f, green));
-    image[at * 3 + 2] = (unsigned char)(255.0f * fminf(1.0f, blue));
+    image[at * 3] = (unsigned char)(255.0f * raster_least(1.0f, red));
+    image[at * 3 + 1] = (unsigned char)(255.0f * raster_least(1.0f, green));
+    image[at * 3 + 2] = (unsigned char)(255.0f * raster_least(1.0f, blue));
 }
 #endif
 
@@ -440,21 +533,21 @@ static void build_reading(float *coefficients, float *base_gain)
     float climb = 1.0f;
     for (int degree = 0; degree <= DEGREE_CEILING; degree++)
     {
-        const float soften = expf(-(float)degree * (float)(degree + 1) * CONDUCTION_TIME);
+        const float soften = raster_exponential(-(float)degree * (float)(degree + 1) * CONDUCTION_TIME);
         base_gain[degree] = climb * soften;
         climb *= SOURCE_RADIUS_FRACTION;
     }
 
     float column[DEGREE_CEILING + 1];
-    const float root_two = sqrtf(2.0f);
+    const float root_two = raster_root(2.0f);
 
     for (int which = 0; which < SOURCE_COUNT; which++)
     {
         const float height = 1.0f - 2.0f * ((float)which + 0.5f) / (float)SOURCE_COUNT;
-        const float around = fmodf((float)which * GOLDEN_ANGLE, 2.0f * BOUNDARY_PI);
-        const float colatitude = acosf(fmaxf(-1.0f, fminf(1.0f, height)));
+        const float around = raster_remainder((float)which * GOLDEN_ANGLE, 2.0f * BOUNDARY_PI);
+        const float colatitude = raster_arc_cosine(raster_most(-1.0f, raster_least(1.0f, height)));
 
-        const float x = cosf(colatitude);
+        const float x = raster_cosine(colatitude);
         for (int order = 0; order <= DEGREE_CEILING; order++)
         {
             legendre_column(order, x, column);
@@ -467,8 +560,8 @@ static void build_reading(float *coefficients, float *base_gain)
                 continue;
             }
             const float angle = (float)order * around;
-            const float cosine = cosf(angle) * root_two;
-            const float sine = sinf(angle) * root_two;
+            const float cosine = raster_cosine(angle) * root_two;
+            const float sine = raster_sine(angle) * root_two;
             for (int degree = order; degree <= DEGREE_CEILING; degree++)
             {
                 coefficients[degree * degree + degree + order] += column[degree] * cosine;
@@ -485,6 +578,17 @@ static void build_reading(float *coefficients, float *base_gain)
     {
         coefficients[slot] /= (float)SOURCE_COUNT;
     }
+}
+
+// a refusal of the run written to the stream of errors
+static void raster_refused(const char *what, const char *path)
+{
+    char text[512];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, what);
+    mmgr_line_put(&line, (path != NULL) ? path : "");
+    mmgr_line_ch(&line, '\n');
+    platform_terminal_write(1, text, mmgr_line_finish(&line));
 }
 
 /**
@@ -516,7 +620,7 @@ int program_main(int argc, char **argv)
                                     (void **)&device_coefficients) ||
         !platform_device_room_taken(sizeof(base_gain), platform_place_g_program_owner, 1, (void **)&device_gain))
     {
-        fprintf(stderr, "the pool of the device refused the cell\n");
+        raster_refused("the pool of the device refused the cell", NULL);
         return 1;
     }
     (void)platform_device_crossed_into(device_coefficients, coefficients, sizeof(coefficients));
@@ -539,7 +643,7 @@ int program_main(int argc, char **argv)
     const unsigned long long ended_ns = platform_clock_ns();
     if (ran != 0)
     {
-        fprintf(stderr, "kernel failed\n");
+        raster_refused("the kernel failed", NULL);
         return 1;
     }
     const float milliseconds = (float)((double)(ended_ns - began_ns) / 1.0e6);
@@ -549,41 +653,51 @@ int program_main(int argc, char **argv)
     float *host_directions = (float *)platform_cell_taken(direction_bytes, platform_place_g_program_owner, 0);
     if (!host_image || !host_sampled || !host_directions)
     {
-        fprintf(stderr, "out of host memory\n");
+        raster_refused("the pool of the host refused a cell", NULL);
         return 1;
     }
     (void)platform_device_crossed_out(host_image, image, image_bytes);
     (void)platform_device_crossed_out(host_sampled, sampled, sampled_bytes);
     (void)platform_device_crossed_out(host_directions, directions, direction_bytes);
 
-    FILE *out = fopen(image_path, "wb");
-    if (!out)
+    PlatformFile *out = platform_file_open(image_path, "wb");
+    if (out == NULL)
     {
-        fprintf(stderr, "cannot write %s\n", image_path);
+        raster_refused("the file did not open: ", image_path);
         return 1;
     }
-    fprintf(out, "P6\n%d %d\n255\n", IMAGE_WIDTH, IMAGE_HEIGHT);
-    fwrite(host_image, 1, image_bytes, out);
-    fclose(out);
+    {
+        char head[64];
+        VerbaLinea line = mmgr_line_over(head, sizeof(head));
+        mmgr_line_put(&line, "P6\n");
+        mmgr_line_decimal_signed(&line, IMAGE_WIDTH);
+        mmgr_line_ch(&line, ' ');
+        mmgr_line_decimal_signed(&line, IMAGE_HEIGHT);
+        mmgr_line_put(&line, "\n255\n");
+        const size_t length = mmgr_line_finish(&line);
+        (void)platform_file_write_items(head, 1u, length, out);
+    }
+    (void)platform_file_write_items(host_image, 1u, image_bytes, out);
+    (void)platform_file_close(out);
 
     /*
      * The dump that the grader reads starts with a small header, the coefficients and the base gain that the run used.
      * Then it holds a colatitude, a longitude and a field value per pixel. The coefficients travel with it, so that the
      * comparison is of the basis, and never of two different readings.
      */
-    out = fopen(dump_path, "wb");
-    if (!out)
+    out = platform_file_open(dump_path, "wb");
+    if (out == NULL)
     {
-        fprintf(stderr, "cannot write %s\n", dump_path);
+        raster_refused("the file did not open: ", dump_path);
         return 1;
     }
     const int header[4] = {DEGREE_CEILING, COEFFICIENT_COUNT, IMAGE_WIDTH, IMAGE_HEIGHT};
-    fwrite(header, sizeof(int), 4, out);
-    fwrite(coefficients, sizeof(float), COEFFICIENT_COUNT, out);
-    fwrite(base_gain, sizeof(float), DEGREE_CEILING + 1, out);
-    fwrite(host_directions, sizeof(float), (size_t)IMAGE_WIDTH * IMAGE_HEIGHT * 3, out);
-    fwrite(host_sampled, sizeof(float), (size_t)IMAGE_WIDTH * IMAGE_HEIGHT, out);
-    fclose(out);
+    (void)platform_file_write_items(header, sizeof(int), 4u, out);
+    (void)platform_file_write_items(coefficients, sizeof(float), COEFFICIENT_COUNT, out);
+    (void)platform_file_write_items(base_gain, sizeof(float), DEGREE_CEILING + 1, out);
+    (void)platform_file_write_items(host_directions, sizeof(float), (size_t)IMAGE_WIDTH * IMAGE_HEIGHT * 3, out);
+    (void)platform_file_write_items(host_sampled, sizeof(float), (size_t)IMAGE_WIDTH * IMAGE_HEIGHT, out);
+    (void)platform_file_close(out);
 
     long hits = 0;
     for (long at = 0; at < (long)IMAGE_WIDTH * IMAGE_HEIGHT; at++)

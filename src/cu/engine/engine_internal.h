@@ -45,8 +45,6 @@
 #include <stdlib.h>
 #include <time.h>
 
-#include <vector>
-
 #ifdef _WIN32
 #define NOMINMAX
 #include <direct.h>

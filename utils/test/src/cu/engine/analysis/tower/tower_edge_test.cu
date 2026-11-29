@@ -9,8 +9,6 @@
 
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
-#include <cstdio>
-#include <cstdlib>
 
 #define EDGE_BITS 8u
 #define EDGE_SIZE 256u

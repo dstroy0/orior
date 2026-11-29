@@ -34,7 +34,8 @@ esac
 CU_WORDS=(nvcc "${HOST_FLAGS[@]}" -std=c++20 -O3 -rdc=true "${EXACT_TYPES_FLAGS[@]}")
 exact_types_device_line || exit 1
 OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
-shared_objects_built C_WORDS "${EXACT_TYPES_PLATFORM[@]}" || exit 1
+# the math of the host comes from arith
+shared_objects_built C_WORDS "${EXACT_TYPES_PLATFORM[@]}" "$TOP/includes/arith/arith.c" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 exact_types_split_built CU_WORDS "$HERE/$NAME.cu" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")

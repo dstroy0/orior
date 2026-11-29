@@ -11,10 +11,7 @@
 #ifndef CUDA_MINER_H
 #define CUDA_MINER_H
 
-
-
-#include <cstddef>
-#include <cstdint>
+#include "embed_types.h"
 
 /** @brief Everything one launch needs, copied to the device by value. */
 struct CudaScanParameters

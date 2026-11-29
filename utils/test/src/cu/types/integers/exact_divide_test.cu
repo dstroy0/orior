@@ -8,8 +8,6 @@
 #include "../../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../../includes/platform/platform.h"
 
-#include <cstdio>
-
 #define DIVIDE_TRIALS 200000u
 #define DIVIDE_WIDE_TRIALS 4000u
 #define EXACT_TRIALS 20000u

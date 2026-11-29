@@ -37,8 +37,6 @@
  *          renderer that nobody checks.
  */
 
-#include <cstdio>
-
 extern "C"
 {
 #include "../../../../includes/platform/platform_device.h"

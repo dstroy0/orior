@@ -9,8 +9,6 @@
 #include "../../../../includes/platform/platform_device.h"
 #include "embed_atomic.h"
 
-#include <cstdio>
-
 // the grid the global case runs, the rounds each thread adds for, the threads of a block in the shared case, and the
 // places the claiming case contends for
 #define ATOMIC_BLOCKS 64u
