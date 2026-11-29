@@ -5479,18 +5479,25 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = found, .place = &place);
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "usages"))
+    // The references of the name at the cursor, or the callers of the function on the cursor's line, in the
+    // References pane
+    const int callers = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-callers");
+    if (callers || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "usages"))
     {
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         // a place in a file is far inside what an unsigned int counts
-        const int found = cli_references_find(&(CliReferencesPlaceCfg){
-            .path = path, .line = (unsigned int)cursor.line, .col = (unsigned int)cursor.col, .err_msg = &err_msg});
+        const CliReferencesPlaceCfg place = {.path = path,
+                                             .line = (unsigned int)cursor.line,
+                                             .col = (unsigned int)cursor.col,
+                                             .root = cli_command_line_root(),
+                                             .err_msg = &err_msg};
+        const int found = callers ? cli_references_callers(&place) : cli_references_find(&place);
         if (found != 1)
         {
-            cli_notice_post(&(CliNoticesCfg){
-                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The cursor is on no name the tree knows.",
-                .failed = 1});
+            const char *const none =
+                callers ? "The cursor is on no function the tree knows." : "The cursor is on no name the tree knows.";
+            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : none, .failed = 1});
             return 0;
         }
         // the References pane displayed where it is not, its rows read anew
@@ -5626,8 +5633,29 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
                    .now_ms = cli_clock_milliseconds());
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "shape-search"))
+    {
+        // the Search pane displayed with the choice of a pattern of code on, and its field takes the keys
+        if (!EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE))
+        {
+            EMBED_CALL(cli_search_pane.option, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE,
+                       .now_ms = cli_clock_milliseconds());
+        }
+        const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "search");
+        // the tools are fewer than an int counts
+        if ((tool < g_gui_tools_count) && (window->side_menu.displayed != (int)tool))
+        {
+            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
+        }
+        if (tool < g_gui_tools_count)
+        {
+            window->panes[tool].keys = 1;
+        }
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "usages") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-callers") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rename"))
     {
         ran = EMBED_CALL(window_symbol_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,

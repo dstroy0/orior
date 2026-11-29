@@ -321,12 +321,15 @@ typedef struct
 #define CLI_FILES_RANKED_LATELY 6.0
 int cli_files_ranked_find(const CliFilesRootRowsCfg *args);
 int cli_files_ranked_at(const CliFilesRankedAtCfg *args);
-// How a search reads its query: case as given or not, whole words only or not, and a regular expression or the text
+// How a search reads its query: case as given or not, whole words only or not, and a regular expression or the text.
+// Last, whether the query is a pattern of code with placeholders, as code/shape.h reads one. A pattern matches each file
+// in the file's own language, and it takes the place of the regular expression
 typedef struct
 {
     int match_case;
     int word_text;
     int regex;
+    int shape;
 } CliSearching;
 
 // A line a search found, passed on. It holds its file's path from the tree's top, its line and column counted from
@@ -852,13 +855,14 @@ EMBED_TABLE_STORAGE CliFilesRootErrMsgNs cli_files_root_err_msg EMBED_UNUSED = {
 // the rows: a file, and a line found under it
 #define CLI_SEARCH_ROW_FILE 0u
 #define CLI_SEARCH_ROW_HIT 1u
-// the head's actions: the field, which takes the keys; the case, whole word and regular expression choices; and the
-// set, which moves to the next
+// The head's actions. The field takes the keys. Then the case, whole word and regular expression choices. The set moves
+// to the next. Last, the choice of a pattern of code
 #define CLI_SEARCH_FIELD 1u
 #define CLI_SEARCH_CASE 2u
 #define CLI_SEARCH_WORD 3u
 #define CLI_SEARCH_REGEX 4u
 #define CLI_SEARCH_SET 5u
+#define CLI_SEARCH_SHAPE 6u
 
 // the max bytes of a line row's text with its end
 #define CLI_SEARCH_ROW_TEXT 1024u

@@ -494,8 +494,14 @@ void cli_search_pane_option(const CliSearchPaneCfg *args)
     case CLI_SEARCH_WORD:
         search->how.word_text = !search->how.word_text;
         break;
+    // a pattern of code and a regular expression each take the place of the other
     case CLI_SEARCH_REGEX:
         search->how.regex = !search->how.regex;
+        search->how.shape = 0;
+        break;
+    case CLI_SEARCH_SHAPE:
+        search->how.shape = !search->how.shape;
+        search->how.regex = 0;
         break;
     case CLI_SEARCH_SET: {
         search->set = (search->set < search->sets) ? search->set + 1u : 0u;
@@ -536,6 +542,8 @@ int cli_search_pane_on(const CliSearchPaneCfg *args)
         return s_search.how.word_text;
     case CLI_SEARCH_REGEX:
         return s_search.how.regex;
+    case CLI_SEARCH_SHAPE:
+        return s_search.how.shape;
     default:
         return 0;
     }
@@ -625,7 +633,8 @@ int cli_search_pane_row(const CliSearchPaneCfg *args)
     row->text_length = cli_search_located_text(
         &(CliSearchLocatedCfg){.line = &hit, .out = row->text_copied, .capacity = sizeof(row->text_copied)});
     row->text = row->text_copied;
-    // the match: the query's bytes at its column, or what the regular expression matched there, one byte at the least
+    // The match: the query's bytes at its column, or what the regular expression matched there, one byte at the least.
+    // A pattern of code can match across lines, and its match runs to its first line's end
     row->match_at = ((hit.col > 0ULL) && (hit.col - 1ULL < row->text_length)) ? hit.col - 1ULL : 0ULL;
     const unsigned long long left = row->text_length - row->match_at;
     unsigned int matched = 0u;
@@ -634,8 +643,8 @@ int cli_search_pane_row(const CliSearchPaneCfg *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = search->cell, .offset = SEARCH_MATCH_AT(at), .dst = &matched, .bytes = sizeof(matched)});
     }
-    const unsigned long long length =
-        search->matched ? matched : ((search->query.length < left) ? search->query.length : left);
+    const unsigned long long typed = (search->query.length < left) ? search->query.length : left;
+    const unsigned long long length = search->matched ? matched : (search->how.shape ? left : typed);
     row->match_length = (length != 0ULL) ? length : 1ULL;
     return 1;
 }

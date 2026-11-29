@@ -144,7 +144,7 @@ BenchMeasure bench_search(const BenchCorpus *corpus, const char *needle)
         }
         const unsigned long long began = cli_clock_microseconds();
         (void)EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = under, .query = needle,
-                         .how = (CliSearching){0, 0, 0}, .set = &none, .out = &out, .err_msg = &err_msg);
+                         .how = (CliSearching){0, 0, 0, 0}, .set = &none, .out = &out, .err_msg = &err_msg);
         const unsigned long long consumed = cli_clock_microseconds() - began;
         measure.bytes = corpus->whole;
         measure.min = (consumed < measure.min) ? consumed : measure.min;

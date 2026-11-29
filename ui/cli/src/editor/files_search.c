@@ -4,9 +4,11 @@
 // or the whole tree where git cannot read it. Text is found by the sift: a worker on each core orior's work may take
 // reads the next file into a cell of its size and searches it there; a regular expression is git's to search
 #include "../../../../includes/regexp/regexp.h"
+#include "../code/shape.h"
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../machine/cores.h"
+#include "../plugins/plugins.h"
 #include "../text/text.h"
 #include "embed_atomic.h"
 #include "files_search_hits.h"
@@ -79,6 +81,18 @@ static void cli_git_hit_store(const CliEachHitCfg *args)
     }
 }
 
+// A match of a pattern of code put last in the worker's store. It goes at its first line and column, each counted from
+// 1, with that line's text
+static void cli_shape_hit_append(const CliShapeEachCfg *args)
+{
+    const CliShapeFound *const found = args->found;
+    cli_hit_append(&(CliHitAppendCfg){.context = args->context,
+                                      .line = (unsigned long long)found->from.line + 1ULL,
+                                      .col = (unsigned long long)found->from.col + 1ULL,
+                                      .text = (const unsigned char *)found->line,
+                                      .size = found->line_size});
+}
+
 typedef struct
 {
     const unsigned char *bytes;
@@ -86,21 +100,36 @@ typedef struct
     unsigned int index;
     CliSearchHits *hits;
     const char *root;
+    const char *path;
     const CliPatterns *patterns;
     const CliPatterns *set;
     VerbaLinea *out;
 } FilesSearchCtx;
-// a file read searched, where its start contains no 0 that marks it as no text
+// A file read searched, where its start contains no 0 that marks it as no text. A pattern of code matches the file at
+// `path` in the language that the file opens as, and a file of no language has no match
 EMBED_INLINE void cli_search(const FilesSearchCtx *args)
 {
     const unsigned char *bytes = args->bytes;
     unsigned long long size = args->size;
     const unsigned long long look = (size < CLI_BINARY_LOOK) ? size : CLI_BINARY_LOOK;
-    if ((look == 0ULL) || (memor.chr(&(MemoriaCfg){.src = bytes, .val = 0, .bytes = look}) == NULL))
+    if ((look != 0ULL) && (memor.chr(&(MemoriaCfg){.src = bytes, .val = 0, .bytes = look}) != NULL))
     {
-        CliFileHits file = {args->index, args->hits};
+        return;
+    }
+    CliFileHits file = {args->index, args->hits};
+    if (!s_search.needle.how.shape)
+    {
         EMBED_CALL(cli_files_context_internal.hits_in, CliFilesContextCtx, .bytes_bytes = bytes, .size = size,
                    .needle = &s_search.needle, .put = cli_hit_append, .context = &file);
+        return;
+    }
+    char language[CLI_NAME_MAX_LEN];
+    if (EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = args->path,
+                   .id_out = language))
+    {
+        EMBED_CALL(cli_shape_languages.search, CliShapeLanguagesCfg, .language = language,
+                   .src = (const char *)bytes, .size = size, .pattern = s_search.needle.query,
+                   .each = cli_shape_hit_append, .context = &file);
     }
 }
 
@@ -134,7 +163,8 @@ static void cli_worker(void *context)
                            .count_u64 = size, .size_pointer = &got, .owner = g_cli_editor_owner);
             if (bytes != NULL)
             {
-                EMBED_CALL(cli_search, FilesSearchCtx, .bytes = bytes, .size = got, .index = index, .hits = hits);
+                EMBED_CALL(cli_search, FilesSearchCtx, .bytes = bytes, .size = got, .index = index, .hits = hits,
+                           .path = picked);
                 g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
             }
         }
@@ -444,7 +474,8 @@ int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
     EMBED_CALL(cli_patterns.hidden_specs, CliPatternsCfg, .patterns = &s_patterns, .words = &s_specs);
     EMBED_CALL(cli_patterns.hidden_specs, CliPatternsCfg, .patterns = args->set, .words = &s_specs);
     s_search.root = root;
-    if (args->how.regex)
+    // git reads no pattern of code, and the workers match one in each file
+    if (args->how.regex && !args->how.shape)
     {
         // the lines git finds are after the search where asked: the files picked first, so each line finds its file
         // among them, and git's lines put in the first store and read back in the files' order

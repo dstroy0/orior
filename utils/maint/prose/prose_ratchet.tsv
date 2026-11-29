@@ -1582,7 +1582,6 @@ utils/test/src/ui/cli/unit/raster/test_raster/test_raster.c	1
 utils/test/src/ui/cli/unit/reach/test_reach/test_reach.c	4
 utils/test/src/ui/cli/unit/recent/test_recent/test_recent.c	1
 utils/test/src/ui/cli/unit/recording/test_recording/test_recording.c	1
-utils/test/src/ui/cli/unit/references/test_references/test_references.c	4
 utils/test/src/ui/cli/unit/regexp/test_regexp/test_regexp.c	2
 utils/test/src/ui/cli/unit/reply/test_reply/test_reply.c	1
 utils/test/src/ui/cli/unit/report/test_report/test_report.c	3

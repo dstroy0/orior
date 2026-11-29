@@ -44,6 +44,10 @@ int cli_references_definition(const CliReferencesPlaceCfg *args);
 // every reference to the name at `line`, `col` in the tree's files, found into the table. 1, 0 where the tree knows no
 // name there, or -1 with why given
 int cli_references_find(const CliReferencesPlaceCfg *args);
+// each function that calls the function on `line`, found into the table in place of references. A row stands at the
+// caller's name, with the line's text as a view or the disk of the tree `root` holds it. 1, 0 where no function is on
+// the line, or -1 with why given
+int cli_references_callers(const CliReferencesPlaceCfg *args);
 // the name renamed to `name` at every reference, with each file's view edited. The call first opens a file that no view
 // holds as one in the tree `root`, at `rows` and `columns`. It writes the references of a file from its last to its
 // first. How many it wrote, with the files into `files_out`. 0 where the tree knows no name there or `name` is no name,
