@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_internal.h: what the requests sources share: a file of requests read, the variables a request is filled
-// from, a request ready to go, and its answer
+// requests_internal.h: what the requests sources share. That is a file of requests read, the variables that fill a
+// request, a request ready to go, and its answer
 #ifndef REQUESTS_INTERNAL_H
 #define REQUESTS_INTERNAL_H
 #include "../command_line/pool.h"
@@ -37,9 +37,10 @@ typedef struct CliRequestsNameAnswerCtx CliRequestsNameAnswerCtx;
 typedef struct CliRequestsOutSecondsCtx CliRequestsOutSecondsCtx;
 typedef struct CliRequestsPoolCtx CliRequestsPoolCtx;
 
-// the max requests a file contains that are read, headers a request contains, variables a file sets, values an
-// environment gives, and the bytes their texts take; the max of an answer's body read, and of it stored with the
-// answers; how many answers each request retains; and the max redirects one request follows
+// the max requests that the code reads from a file, the max headers of a request, and the max variables that a file
+// sets. Also the max values that an environment gives, and the bytes of their texts. Also the max of an answer's body
+// read, and of it stored with the answers. Also how many answers each request keeps, and the max redirects that one
+// request follows
 #define CLI_REQUESTS_MAX 1024u
 #define CLI_REQUESTS_HEADERS 64u
 #define CLI_REQUESTS_VARIABLES 256u
@@ -62,9 +63,9 @@ typedef struct
     unsigned long long size;
 } CliRequestsText;
 
-// A request of a file as it is written, its variables not yet filled in: its name; the first and the last line of the
-// request's part of the file, and its request line, from 0; its method and address; its headers; its body or the file
-// it is read from, where it has one; and whether it follows a redirect
+// A request of a file as the file has it, with its variables not yet filled in. That is its name, the first and the
+// last line of the request's part of the file, and its request line, from 0. Also its method and address, its headers,
+// and its body or the file that holds it, where it has one. Also whether it follows a redirect
 typedef struct
 {
     CliRequestsText name;
@@ -83,10 +84,10 @@ typedef struct
     int redirect;
 } CliRequest;
 
-// A file of requests read: its requests in order, the variables it sets, the pool of their texts, and 1 in `full`
-// where a line, a request, a header, a variable or a text did not fit. The requests are a cell of the count of the
-// file's parts and the pool a cell sized to the file, each of the call that reads the file and released through
-// persistent_buf_release as it ends
+// A file of requests read: its requests in order, the variables it sets, and the pool of their texts. The field `full`
+// is 1 where a line, a request, a header, a variable or a text did not fit. The requests are a cell of the count of the
+// file's parts, and the pool is a cell sized to the file. Each is a cell of the call that reads the file, and the call
+// releases it through persistent_buf_release at its end
 typedef struct
 {
     CliRequest *requests;
@@ -101,9 +102,9 @@ typedef struct
     int full;
 } CliRequestsParsed;
 
-// The values a request's variables are filled from, a name to one value, and the pool of their texts, a cell of the
-// call that fills them, taken from the temporary tier at CLI_REQUESTS_TEXT as the first value comes, released through
-// persistent_buf_release as the call ends
+// The values that fill a request's variables, a name to one value, and the pool of their texts. The pool is a cell of
+// the call that fills them, from the temporary tier at CLI_REQUESTS_TEXT when the first value comes. The call releases
+// it through persistent_buf_release at its end
 typedef struct
 {
     CliRequestsText name[CLI_REQUESTS_VALUES];
@@ -128,8 +129,8 @@ typedef struct
     int redirect;
 } CliRequestsSent;
 
-// How long each part of a request took, in milliseconds: finding the host and opening the connection, TLS, waiting for
-// the first byte of the answer, reading the rest, and all of it
+// How long each part of a request took, in milliseconds. That is the host's lookup and the connection's opening, and
+// TLS. Also the wait for the first byte of the answer, the read of the rest, and all of it
 typedef struct
 {
     double resolve;
@@ -140,15 +141,15 @@ typedef struct
     double total;
 } CliRequestsTimes;
 
-// the bytes of an answer's head stored and the max headers it contains; and the bytes a connection's reading buffers,
-// the longest line of a head and one read past it
+// the bytes of an answer's head stored, and the max headers that it holds. Also the bytes that a connection's read
+// buffers, the longest line of a head and one read past it
 #define CLI_REQUESTS_HEAD (1u << 20u)
 #define CLI_REQUESTS_ANSWER_HEADERS 4096u
 #define CLI_REQUESTS_READ_STATE ((64u << 10u) + (16u << 10u) + 1u)
 
-// An answer: when it came, its address, its status, its reason, version and headers stored in the pool of its head, its
-// body, its size, whether it was cut, whether it is not text, how long each part took, the redirects followed on the
-// way, and what failed where nothing answered
+// An answer: when it came, its address, and its status. Also its reason, version and headers, stored in the pool of its
+// head, and its body and its size. Also whether the code cut it, whether it is not text, and how long each part took.
+// Also the redirects followed on the way, and what failed where nothing answered
 typedef struct
 {
     unsigned long long at;
@@ -182,14 +183,14 @@ typedef struct
     char target[CLI_REQUESTS_ADDRESS + 1u];
 } CliRequestsAddress;
 
-// the bytes a request's body and an answer's body as read are written in, each a line at their max, the answer's to
+// the bytes that a request's body and an answer's body as read go into, each a line at their max. The answer's goes to
 // CLI_REQUESTS_BODY at max
 #define CLI_REQUESTS_HEAD_CAPACITY (1ULL << 20u)
 
-// The work state a request is sent in: the request as it was made ready and its body, a line, the request as it goes on
-// each hop and its address taken apart, its answer, the answer's body as read, a line, and as undone,
-// `unpacked_capacity` bytes of the work state's own, and the bytes read from the connection not yet taken, from `start`
-// to `end`
+// The work state that a request goes in: the request as the code made it ready, and its body, a line. Also the request
+// as it goes on each hop, and its address taken apart. Also its answer, the answer's body as read, a line, and the body
+// undone, `unpacked_capacity` bytes of the work state's own. Also the bytes read from the connection that the code did
+// not take yet, from `start` to `end`
 typedef struct
 {
     CliRequestsSent sent;
@@ -205,84 +206,94 @@ typedef struct
     unsigned long long end;
 } CliRequestsWorkState;
 
-// the lock a file of requests is read under, and the file read under it (requests_parse.c)
+// the file of requests read (requests_parse.c)
 extern CliRequestsParsed g_cli_requests_parsed;
 
-// a file of requests read into `parsed`, what it contained before given back, the lock above acquired: 1, or 0 where it
-// is larger than `parsed` fits or its cells are refused; its cells given back, `parsed` left empty; the request whose
-// part contains line `line`, or the last before it, the first where none does: NULL where the file contains none; a
-// text of the pool (requests_white.c); the part of a text from `start` to `end` with the white characters at its two
-// ends passed over, as Rust's str::trim trims it; and the bytes of the white character at `at` of a text ending at
-// `end`, 0 where the character there is not white (requests_parse.c, requests_white.c)
+// a file of requests read into `parsed`, with what it held before given back. Returns 1, or 0 where it is larger than
+// `parsed` fits or the cells refuse it (requests_parse.c)
 int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args);
+// the request whose part holds line `line`, or the last before it, or the first where none does. NULL where the file
+// holds none (requests_parse.c)
 const CliRequest *cli_requests_at(const CliRequestsCtx *args);
+// a text of the pool (requests_white.c)
 const char *cli_requests_text(const CliRequestsPoolCtx *args);
+// the part of a text from `start` to `end`, past the white characters at its two ends, as Rust's str::trim trims it
+// (requests_white.c)
 void cli_requests_trim(const CliRequestsTextStartCtx *args);
+// the bytes of the white character at `at` of a text that ends at `end`, 0 where the character there is not white
+// (requests_white.c)
 unsigned long long cli_requests_white_at(const CliRequestsTextAtCtx *args);
-// the key a request's answers are stored under, its name, else its method and address as written, into `out`; and the
-// reason a file of requests was not read whole (requests_written.c)
+// the reason that the code did not read a file of requests whole (requests_written.c)
 void cli_requests_full_err(const CliRequestsTextCtx *args);
+// the key that a request's answers go under: its name, else its method and address as the file has them, into `out`
+// (requests_written.c)
 void cli_requests_key(const CliRequestsParsedCtx *args);
 
-// the nearest file `name` beside the file at `path` or in a folder above it within the tree, into `found`: 1, or 0
-// where there is none; the values of environment `env`, or of none, for the file at `path`: the shared file's then the
-// private file's, `$shared` under the environment's own: 1, or 0 with why given; the values' pool given back and the
-// values left empty; a value put, in place of one of its name: 1, or 0 where it does not fit or its work state is
-// refused; a name's value, NULL where it has none; and whether the peer's certificate is checked for environment `env`
-// (requests_values.c)
+// the nearest file `name` beside the file at `path`, or in a folder above it in the tree, into `found`. Returns 1, or 0
+// where there is none (requests_values.c)
 int cli_requests_nearest(const CliRequestsRootCtx *args);
+// the values of environment `env`, or of none, for the file at `path`: the shared file's, then the private file's. The
+// `$shared` values come under the environment's own. 1, or 0 with why given (requests_values.c)
 int cli_requests_values(const CliRequestsErrMsgRootCtx *args);
+// a value put in place of one of its name. Returns 1, or 0 where it does not fit or the cells refuse its work state
+// (requests_values.c)
 int cli_requests_value_append(const CliRequestsNameCtx *args);
+// a name's value, NULL where it has none (requests_values.c)
 const CliRequestsText *cli_requests_value(const CliRequestsSizeNameCtx *args);
+// whether the code checks the peer's certificate for environment `env` (requests_values.c)
 int cli_requests_verifies(const CliRequestsErrMsgRootCtx *args);
-// `size` bytes of `text` with each `{{name}}` given its value, a value that names others given theirs in turn, eight
-// deep, and one no variable sets given as `$uuid`, `$random.uuid`, `$timestamp`, `$isoTimestamp` and `$randomInt`
-// name it, into `out`: 1, or 0 with why given (requests_fill.c)
+// the `size` bytes of `text` with each `{{name}}` given its value, and a value that names others given theirs in turn,
+// eight deep. A name that no variable sets gets a value where `$uuid`, `$random.uuid`, `$timestamp`, `$isoTimestamp` or
+// `$randomInt` names it. The text goes into `out`. 1, or 0 with why given (requests_fill.c)
 int cli_requests_fill(const CliRequestsTextSizeCtx *args);
 // the date and time `seconds` after 1970 began, as ISO 8601 in UTC, written into `out` (requests_fill.c)
 void cli_requests_iso(const CliRequestsOutSecondsCtx *args);
 // the curl line that sends `sent`, written inside a JSON string into `out` (requests_curl_line.c)
 void cli_requests_curl_write(const CliRequestsOutCtx *args);
 
-// the request at line `line` of the file at `path`, whose text is `size` bytes of `text`, made ready with the variables
-// of the file and of environment `env` into `sent`, its body read into `body`, a line the sent request's body then
-// points into, and its key into `key` where it is not NULL: 1, or 0 with why given (requests_ready.c)
+// the request at line `line` of the file at `path`, whose text is `size` bytes of `text`, made ready into `sent`. The
+// variables of the file and of environment `env` fill it. Its body goes into `body`, a line that the sent request's
+// body then points into. Its key goes into `key` where `key` is not NULL. 1, or 0 with why given (requests_ready.c)
 int cli_requests_ready(const CliRequestsTextCtx *args);
 
-// `size` bytes of `text` read as Rust reads an unsigned integer of base `base`, 10 or 16, a `+` let before its digits,
-// into `value`: 1, or 0 where it is no such integer or is above `max`; whether `size` bytes of `text` contain
-// `needle`, written in lower case, ASCII case aside; an address taken apart into `address`: 1, or 0 with why given; the
-// address `location` names, read from the address `base` it was given at, into `out`; and a header of an answer by its
-// name, ASCII case aside, NULL where it has none (requests_url.c)
+// the `size` bytes of `text` read as Rust reads an unsigned integer of base `base`, 10 or 16, with a `+` let in before
+// its digits, into `value`. Returns 1, or 0 where it is no such integer or is above `max` (requests_url.c)
 int cli_requests_number(const CliRequestsTextSizeBaseCtx *args);
+// whether `size` bytes of `text` hold `needle`, written in lower case, with ASCII case aside (requests_url.c)
 int cli_requests_contains(const CliRequestsTextSizeNeedleCtx *args);
+// an address taken apart into `address`. 1, or 0 with why given (requests_url.c)
 int cli_requests_address(const CliRequestsErrMsgUrlCtx *args);
+// the address that `location` names, read from the address `base` that gave it, into `out` (requests_url.c)
 void cli_requests_join(const CliRequestsOutBaseCtx *args);
+// a header of an answer by its name, with ASCII case aside, NULL where it has none (requests_url.c)
 const CliRequestsText *cli_requests_header(const CliRequestsNameAnswerCtx *args);
 
-// `size` bytes of `text` stored in the pool of the answer's head into `text_span`, and a line of the answer's head
-// stored as a header, its name and value trimmed, a line with no colon passed over: each 1, or 0 where the head is
-// full; the head of the hop to `address` written into `out`, a Host, User-Agent, Accept, Accept-Encoding,
-// Content-Length and Connection given where the request gives none; the answer's body of `size` bytes in `raw` undone
-// where its Content-Encoding is gzip or deflate, the body and its size set: 1, or 0 with why given; and whether the
-// answer's body is text by its Content-Type, else by its bytes (requests_head.c)
+// the `size` bytes of `text` stored in the pool of the answer's head, into `text_span`. Returns 1, or 0 where the head
+// is full (requests_head.c)
 int cli_requests_head_store(const CliRequestsTextSizeAnswerCtx *args);
+// a line of the answer's head stored as a header, its name and value trimmed. The code passes over a line with no
+// colon. Returns 1, or 0 where the head is full (requests_head.c)
 int cli_requests_head_line(const CliRequestsSizeAnswerCtx *args);
+// the head of the hop to `address`, written into `out`. It gives a Host, User-Agent, Accept, Accept-Encoding,
+// Content-Length and Connection where the request gives none (requests_head.c)
 void cli_requests_head_write(const CliRequestsOutHopCtx *args);
+// the answer's body of `size` bytes in `raw`, undone where its Content-Encoding is gzip or deflate, with the body and
+// its size set. 1, or 0 with why given (requests_head.c)
 int cli_requests_decode(const CliRequestsSizeErrMsgCtx *args);
+// whether the answer's body is text by its Content-Type, else by its bytes (requests_head.c)
 int cli_requests_is_text(const CliRequestsNameAnswerCtx *args);
 
-// a work state of the two a request is sent in taken, waiting while both are in use, and given back; and `sent` sent
-// and its answer read into the work state's, following redirects where it does, the peer's certificate checked where
-// `verify` is 1: an answer that reports what failed where nothing answered (requests_send.c)
+// a work state of the two that a request goes in, taken. The call waits while both are in use (requests_send.c)
 CliRequestsWorkState *cli_requests_work_state_alloc(void);
+// the work state given back (requests_send.c)
 void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args);
 
-// an answer written as serde writes it, with what was sent, its body cut to `max` bytes of its text at a character's
-// start, `cut` then true; and the answer stored first among the answers of the request named `key` of the file at
-// `path`, its body cut to CLI_REQUESTS_HISTORY_BODY_MAX, and the last CLI_REQUESTS_HISTORY_MAX of them only: 1, or 0
-// with why given (requests_history.c)
+// an answer written as serde writes it, with what the code sent. The code cuts its body to `max` bytes of its text at a
+// character's start, and then sets `cut` to true (requests_answer.c)
 void cli_requests_answer_write(const CliRequestsOutCtx *args);
+// the answer stored first among the answers of the request named `key` of the file at `path`. The code cuts its body to
+// CLI_REQUESTS_HISTORY_BODY_MAX, and keeps only the last CLI_REQUESTS_HISTORY_MAX of them. 1, or 0 with why given
+// (requests_history.c)
 int cli_requests_history_save(const CliRequestsErrMsgCtx *args);
 
 // the bytes of a curl line read and the max words it contains
@@ -298,10 +309,10 @@ typedef struct
     unsigned long long used;
 } CliRequestsWords;
 
-// the words of `size` bytes of a shell line as bash reads them into `words`: 1, or 0 with why given; and `size` bytes
-// of a line copied for cmd as bash reads it, each caret taking the character after it as it is and a caret at the end
-// of a line joining it to the next, into `out` (requests_words.c)
+// the words of `size` bytes of a shell line as bash reads them, into `words`. 1, or 0 with why given (requests_words.c)
 int cli_requests_words(const CliRequestsSizeCtx *args);
+// the `size` bytes of a line copied for cmd as bash reads it, into `out`. Each caret takes the character after it as it
+// is, and a caret at the end of a line joins it to the next (requests_words.c)
 void cli_requests_uncareted(const CliRequestsSizeOutCtx *args);
 
 struct CliRequestsTextCtx
