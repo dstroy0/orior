@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_pane_internal.h: what the Debug pane's sources share: the stores its rows are in, the session it follows,
-// the events the sink stores for the view's thread, and the helpers that fill the stores (debug_pane.c,
-// debug_pane_rows.c, debug_pane_bar.c)
+// debug_pane_internal.h: what the Debug pane's sources share. That is the stores that its rows are in, the session that
+// it follows, and the events that the sink stores for the view's thread. Also the helpers that fill the stores
+// (debug_pane.c, debug_pane_rows.c, debug_pane_bar.c)
 #ifndef DEBUG_PANE_INTERNAL_H
 #define DEBUG_PANE_INTERNAL_H
 #include "../text/typed.h"
@@ -17,13 +17,13 @@ EMBED_STATIC_ASSERT(MMGR_RING_POW2(CLI_DEBUG_CONSOLE_RING) && (CLI_DEBUG_CONSOLE
 
 typedef struct CliDebugPaneCtx CliDebugPaneCtx;
 
-// no offset into a text cell: a text that could not be stored
+// no offset into a text cell: a text that the code could not store
 #define CLI_DEBUG_PANE_NONE 0xffffffffffffffffULL
 
-// One entry of a store: its type, its depth, its console line's type, its line counted from 0, whether it opens, is
-// open, failed and, for a console line, has its line end; four texts as offsets into the store's text cell with their
-// bytes, the row's three and its key in the open set; and the adapter's reference of its frame or its children, the
-// session of an event stored
+// One entry of a store: its type, its depth, its console line's type, and its line counted from 0. Also whether it
+// opens, is open, failed and, for a console line, has its line end. Then four texts as offsets into the store's text
+// cell with their bytes, the row's three and its key in the open set. Last, the adapter's reference of its frame or its
+// children, and the session of a stored event
 typedef struct
 {
     unsigned int type;
@@ -47,9 +47,9 @@ typedef struct
 // the bytes the console ring's entries take, the console's part of the rings block
 #define CLI_DEBUG_CONSOLE_RING_BYTES ((unsigned long long)CLI_DEBUG_CONSOLE_RING * sizeof(CliDebugPaneEntry))
 
-// A store: its entries in a movable cell, read and written one at a time, how many and how many the cell carries; or,
-// for the console, its entries in one fixed cell MMgr's ring is positioned over, its count the ring's segments in
-// flight; and its texts in a movable cell, each with its end after it, the bytes used and the bytes the cell carries
+// A store: its entries in a movable cell, read and written one at a time, how many, and how many the cell carries. Or,
+// for the console, its entries in one fixed cell that MMgr's ring lies over, its count the ring's segments in flight.
+// Also its texts in a movable cell, each with its end after it, the used bytes and the bytes that the cell carries
 typedef struct
 {
     const CarcerMovableEntry *entry;
@@ -62,17 +62,19 @@ typedef struct
     unsigned long long size;
 } CliDebugPaneStore;
 
-// the place of the entry `at` in a store's entries cell; and no entry, an entry that could not be put
+// the place of the entry `at` in a store's entries cell, and no entry: an entry that the code could not put
 #define CLI_DEBUG_PANE_ENTRY_AT(at_) ((unsigned long long)(at_) * sizeof(CliDebugPaneEntry))
 #define CLI_DEBUG_PANE_NO_ENTRY 0xffffffffu
 
-// The pane: the stores of the frames, the variables, the console's lines as a ring, the watches' expressions, the open
-// set's keys sorted by their bytes, a key located where its row's open state is the reverse of its first one, and the
-// events the sink stored since the last step; the field's text in Variables and in Console; the view displayed; the
-// session followed and whether one is, its name, tool and language as offsets into its own movable text cell, whether
-// it steps back; whether it is stopped, its thread and whether one is known, the frame chosen; the status line in its
-// own bytes with its end, whether it reports a failure; the bar's flags, set as the state changes; where the wake goes
-// and the requests' table; the sink's lock and whether events wait
+// The pane: the stores of the frames, the variables, the console's lines as a ring, and the watches' expressions. Also
+// the open set's keys sorted by their bytes, with a key kept where its row's open state is the reverse of its first
+// one. Then the events that the sink stored since the last step, and the field's text in Variables and in Console. Also
+// the shown view, and the followed session and whether there is one. Its name, tool and language go as offsets into its
+// own movable text cell. Then whether it steps back, whether it stopped, its thread and whether the code knows one, and
+// the chosen frame.
+//
+// Also the status line in its own bytes with its end, and whether it reports a failure. Then the bar's flags, set as
+// the state changes, where the wake goes, and the requests' table. Last, the sink's lock and whether events wait
 typedef struct
 {
     CliDebugPaneStore frames;
@@ -110,31 +112,35 @@ typedef struct
 
 extern CliDebugPaneState g_cli_debug_pane;
 
-// `length` bytes of `text` put at the end of the store's text cell with an end after them, the cell taken anew twice
-// the live bytes where it is outgrown: their offset, CLI_DEBUG_PANE_NONE where the cells cannot meet them; an entry put
-// after the store's last, all zero, the cell taken anew twice its count where it is outgrown: its place,
-// CLI_DEBUG_PANE_NO_ENTRY where the cells cannot meet it; `length` bytes of the store's text at `offset` copied into
-// `text_out` of `capacity` bytes with an end, cut to the capacity; and the store's cells released, the store empty
+// `length` bytes of `text` put at the end of the store's text cell with an end after them. The code takes the cell anew
+// at twice the live bytes where they outgrow it. Their offset, CLI_DEBUG_PANE_NONE where the cells cannot meet them
 // (debug_pane.c)
 unsigned long long cli_debug_pane_text_put(const CliDebugPaneCtx *args);
+// an entry put after the store's last, all zero. The code takes the cell anew at twice its count where the entries
+// outgrow it. Its place, CLI_DEBUG_PANE_NO_ENTRY where the cells cannot meet it
 unsigned int cli_debug_pane_entry_put(const CliDebugPaneCtx *args);
+// `length` bytes of the store's text at `offset` copied into `text_out` of `capacity` bytes with an end, cut to the
+// capacity
 void cli_debug_pane_text_read(const CliDebugPaneCtx *args);
+// the store's cells released, with the store empty
 void cli_debug_pane_store_empty(const CliDebugPaneCtx *args);
-// the status line set to `length` bytes of `text`, a failure's where `failed`, in a cell sized to it; and set to the
-// sentence of the session followed running, its name and its tool (debug_pane.c)
+// the status line set to `length` bytes of `text`, a failure's where `failed`, in a cell sized to it (debug_pane.c)
 void cli_debug_pane_status_set(const CliDebugPaneCtx *args);
+// the status line set to the sentence of the followed session that runs, with its name and its tool
 void cli_debug_pane_running_said(const CliDebugPaneCtx *args);
-// the bar's flags set from the session followed: whether each step can act and whether it is displayed
+// the bar's flags set from the followed session: whether each step can act, and whether the bar shows it
 // (debug_pane_bar.c)
 void cli_debug_pane_bar_settle(const CliDebugPaneCtx *args);
-// `length` bytes of `text` written to the console as `type`, a piece run on into the last line of its type where that
-// has no line end, each line end ending a line, the oldest line going past CLI_DEBUG_CONSOLE_LINES; the chosen frame's
-// variables read again into the store of Variables, each watch evaluated in it, for the tree at `root`; the frames of
-// the stopped thread read into the store of Frames; and the session followed let go, `text` the status line, every
-// view's rows of it empty (debug_pane_rows.c)
+// `length` bytes of `text` written to the console as `type`. A piece runs on into the last line of its type where that
+// has no line end, and each line end ends a line. The oldest line goes once the console holds more than
+// CLI_DEBUG_CONSOLE_LINES (debug_pane_rows.c)
 void cli_debug_pane_line_write(const CliDebugPaneCtx *args);
+// the chosen frame's variables read again into the store of Variables, each watch evaluated in it, for the tree at
+// `root`
 void cli_debug_pane_variables_read(const CliDebugPaneCtx *args);
+// the frames of the stopped thread read into the store of Frames
 void cli_debug_pane_frames_read(const CliDebugPaneCtx *args);
+// the followed session let go, with `text` the status line, and every view's rows of it empty
 void cli_debug_pane_ended(const CliDebugPaneCtx *args);
 struct CliDebugPaneCtx
 {

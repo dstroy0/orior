@@ -21,25 +21,27 @@ typedef struct CliArchiveMembersCtx CliArchiveMembersCtx;
 typedef struct CliArchiveCtx CliArchiveCtx;
 typedef struct CliArchiveNameOutCtx CliArchiveNameOutCtx;
 
-// the base length and the extra bits of each length code, and the base distance and the extra bits of each distance
+// the base length and the extra bits of each length code. Also the base distance and the extra bits of each distance
 // code, as deflate gives them (archive_deflate.c)
 extern const unsigned int g_cli_length_base[29];
 extern const unsigned int g_cli_length_extra[29];
 extern const unsigned int g_cli_distance_base[30];
 extern const unsigned int g_cli_distance_extra[30];
 
-// a little-endian number of `width` bytes at `at`: 1 with it into `value`, or 0 with why given where the bytes end
-// first; a member's name cleaned of a leading `./` or `/` and a trailing `/`, put in the members' texts; and a member
-// put after the members (archive.c)
+// a little-endian number of `width` bytes at `at`. 1 with it into `value`, or 0 with why given where the bytes end
+// first (archive.c)
 int cli_archive_number(const CliArchiveBytesSizeAtCtx *args);
+// a member's name, cleaned of a leading `./` or `/` and a `/` at its end, put in the members' texts
 unsigned int cli_archive_name_store(const CliArchiveMembersCtx *args);
+// a member put after the members
 void cli_archive_member_append(const CliArchiveSizeCtx *args);
 
-// a zip's members; a zip member's bytes into `out`, sized for `capacity`, their count into `out_size`; and the zip with
-// the member at `target` set to `size` bytes of `data`, deflated where that is smaller, into `out`, sized for
-// `capacity`, its count into `out_size`. Each 1, or 0 with why given (archive_zip.c)
+// a zip's members. 1, or 0 with why given (archive_zip.c)
 int cli_zip_members(const CliArchiveBytesSizeErrMsgCtx *args);
+// a zip member's bytes into `out`, sized for `capacity`, with their count into `out_size`. 1, or 0 with why given
 int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args);
+// the zip with the member at `target` set to `size` bytes of `data`, deflated where that is smaller, into `out`, sized
+// for `capacity`, with its count into `out_size`. 1, or 0 with why given
 int cli_zip_with(const CliArchiveBytesSizeCtx *args);
 
 // a tar's members; and the tar with the member at `target` set to `size` bytes of `data`, into `out`, sized for
@@ -54,30 +56,31 @@ typedef struct
     unsigned long long capacity;
 } CliByteBuffer;
 
-// `capacity` given `need` bytes for `what`: as it is where it fits them, else in a cell of that many taken in the
-// old one's place, what the old one occupied let go; 1, or 0 with why given where the cells cannot meet it or `need` is
-// past CLI_ARCHIVE_MAX; and the bytes an archive written anew from `size` bytes may take, an eighth and a page over
-// (archive_path.c)
+// `capacity` given `need` bytes for `what`. That is as it is where it fits them. Else it is a cell of that many, taken
+// in the old one's place, with what the old one held let go. 1, or 0 with why given where the cells cannot meet it or
+// `need` is past CLI_ARCHIVE_MAX (archive_path.c)
 int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args);
+// the bytes that an archive written anew from `size` bytes can take, an eighth and a page over
 unsigned long long cli_archive_grow(const CliArchiveBytesSizeAtCtx *args);
 
-// The members of an archive of `type` whose bytes are `bytes`, read: what a gzipped archive contains, unzipped, into
-// `unpacked`, given the capacity its trailer specifies, its count into `unpacked_size`; and a member's bytes, by the
-// archive's type, into `out`, given the capacity the member takes. Each 1, or 0 with why given (archive.c)
+// the members of an archive of `type` whose bytes are `bytes`, read. For a gzipped archive, what it contains goes
+// unzipped into `unpacked`, with the capacity that its trailer specifies, and its count into `unpacked_size`. 1, or 0
+// with why given (archive.c)
 int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args);
+// a member's bytes, by the archive's type, into `out`, with the capacity that the member takes. 1, or 0 with why given
 int cli_data_get(const CliArchiveBytesCtx *args);
 // the name a gzipped file's one member goes by, the file's own less its .gz, into `out`, sized for CLI_NAME_MAX_LEN
 void cli_gz_inner(const CliArchiveNameOutCtx *args);
 
-// the max archives deep a file is saved within
+// the max archives deep that the code saves a file within
 #define CLI_ARCHIVE_DEPTH 3u
 
 #define CLI_ARCHIVE_PARTS 64u
 
-// The archives a path runs through, a cell taken with the lock and given back with it: each level's members, what it
-// contains unpacked, the bytes of the archive within it, and the level written anew; and a tar written before it is
-// gzipped. Each capacity is a cell of its own, taken sized to what it contains as it is first written and given back
-// with the levels
+// The archives that a path runs through, a cell taken with the lock and given back with it. That is each level's
+// members, what it contains unpacked, the bytes of the archive within it, and the level written anew. Also a tar
+// written before the code gzips it. Each capacity is a cell of its own, taken sized to what it contains as the code
+// first writes it. It goes back with the levels
 typedef struct
 {
     CliMembers members[CLI_ARCHIVE_DEPTH];
@@ -89,9 +92,10 @@ typedef struct
 
 extern CliLevels *g_cli_archive_levels;
 
-// the lock taken and the levels with it: 1, or 0 with why given and the lock given back where the cells cannot meet
-// them; and the levels given back with the lock (archive_path.c)
+// the lock taken, and the levels with it. 1, or 0 with why given and the lock given back where the cells cannot meet
+// them (archive_path.c)
 int cli_archive_lock(const CliArchiveErrMsgPartsCtx *args);
+// the levels given back with the lock
 void cli_archive_release(void);
 
 // A path's parts within an archive
@@ -101,8 +105,8 @@ typedef struct
     unsigned int count;
 } CliParts;
 
-// Where in an archive a path leads: the bytes of the innermost archive it runs into, that archive's type and name, and
-// the parts of the path left within it, from `left`
+// Where in an archive a path leads: the bytes of the innermost archive that it runs into, and that archive's type and
+// name. Also the parts of the path left within it, from `left`
 typedef struct
 {
     const unsigned char *bytes;
@@ -112,16 +116,17 @@ typedef struct
     unsigned int left;
 } CliDescent;
 
-// a path's parts, its slashes between them and its empty ones left out, put into `parts`; parts `from` to `to`
-// joined by `/` into `out`, sized for CLI_PATH_MAX_LEN; the file member named `name` of the members, or NULL where
-// none is; the path's parts followed from the archive at `descent` on into each archive inside it they name, the
-// lock acquired, each archive's members read into the first level's: 1, or 0 with why given; and the archive a path
-// runs into opened, its file mapped, its type and name, and the path's parts within it, `missing` specifying how a path
-// that runs into no archive is reported: 1, or 0 with why given (archive_path.c)
+// a path's parts, with its slashes between them and its empty ones left out, put into `parts` (archive_path.c)
 void cli_archive_parts_get(const CliArchiveErrMsgCtx *args);
+// parts `from` to `to` joined by `/` into `out`, sized for CLI_PATH_MAX_LEN
 void cli_archive_join(const CliArchiveOutCtx *args);
+// the file member named `name` of the members, or NULL where none is
 const CliMember *cli_archive_file_by_name(const CliArchiveCtx *args);
+// the path's parts followed from the archive at `descent` on, into each archive inside it that they name, with the lock
+// taken. The code reads each archive's members into the first level's. 1, or 0 with why given
 int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args);
+// the archive that a path runs into, opened, with its file mapped, its type and name, and the path's parts within it.
+// The flag `missing` tells how the code reports a path that runs into no archive. 1, or 0 with why given
 int cli_archive_open(const CliArchiveErrMsgCtx *args);
 
 struct CliArchiveBytesCtx

@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane.c: the Debug pane's sink and step. The sink stores each event, its name and body as texts of one store,
-// under a lock taken by exchange and wakes the view's thread; the step takes the store whole under the lock and reads
-// each event on the view's thread: output into the console, a stop into the frames and variables with the status
-// line, a continue, an exit and an end into the rows and the status line. Here too are the stores' cells, the status
-// line's, and the view displayed
+// under a lock taken by exchange. Then it wakes the view's thread. The step takes the store whole under the lock and
+// reads each event on the view's thread. Output goes into the console, and a stop into the frames and variables with
+// the status line. A continue, an exit and an end go into the rows and the status line.
+//
+// Here too are the stores' cells, the status line's, and the shown view
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
-// the opening sentence, the status line once the session followed ends, and the bytes of a scratch a session's answer
-// is written into
+// the opening sentence, the status line once the followed session ends, and the bytes of a scratch that the code writes
+// a session's answer into
 #define PANE_OPENING "Debug File (Shift+F9) runs the file in the editor under its debugger."
 #define PANE_ENDED "Ended"
 #define PANE_ANSWER (1ULL << 20u)
@@ -46,8 +47,9 @@ EMBED_INLINE void pane_unlocked(const DebugPaneCtx *args)
     cli_gate_opened(&g_cli_debug_pane.lock);
 }
 
-// a movable cell of `size` bytes taken with the first `length` bytes of `text`'s cell copied in through a cell of this
-// call, the old cell released: the new cell, or NULL where the cells cannot meet it, the old left as it is
+// a movable cell of `size` bytes, taken with the first `length` bytes of `text`'s cell copied in through a cell of this
+// call. The code releases the old cell. The new cell, or NULL where the cells cannot meet it, with the old left as it
+// is
 EMBED_INLINE const CarcerMovableEntry *pane_cell_grown(const DebugPaneCtx *args)
 {
     const CarcerMovableEntry *const old = (const CarcerMovableEntry *)args->body;
@@ -227,8 +229,8 @@ void cli_debug_pane_running_said(const CliDebugPaneCtx *args)
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
-// the session `session` followed: its name, tool and language and whether it steps back read from the sessions
-// running into a cell sized to them, none where it is not listed
+// the session `session` followed. The code reads its name, tool and language, and whether it steps back, from the
+// running sessions into a cell sized to them. None where the list does not hold it
 EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
 {
     g_cli_debug_pane.session = args->session;
@@ -291,8 +293,8 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
                 EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = &json,
                            .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                               .json_read = &json, .object = one, .name = "step_back"));
-            // the three texts one after another, each with its end, positioned in a cell of this call and written whole
-            // into a movable cell of their size
+            // the three texts one after another, each with its end, laid out in a cell of this call. The code writes
+            // them whole into a movable cell of their size
             const unsigned long long bytes = name_length + tool_length + language_length + 3ULL;
             char *const texts =
                 (one != CLI_JSON_NONE) ? g_platform_guard->temporary_buf_alloc(bytes, g_cli_debug_pane_owner) : NULL;
@@ -342,8 +344,8 @@ EMBED_INLINE const char *pane_why(const DebugPaneCtx *args)
     return args->name;
 }
 
-// a stop of the session followed: its thread, the thread's frames, the first chosen, the status line, Stopped, why
-// and where, the chosen frame's variables, and an exception's text written to the console
+// a stop of the followed session: its thread, the thread's frames, the first chosen, and the status line, Stopped, why
+// and where. Also the chosen frame's variables, and an exception's text written to the console
 EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
 {
     const CliJson *const json = args->json;
@@ -371,7 +373,7 @@ EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
                                                                      .dst = &top,
                                                                      .bytes = sizeof(CliDebugPaneEntry)});
         mmgr_line_put(&line, ", ");
-        // a frame with no file is placed by its function, the text read into this call's bytes
+        // the code places a frame with no file by its function, with the text read into this call's bytes
         const int placed = top.second_length != 0ULL;
         char where[CLI_PATH_MAX_LEN + 16u];
         EMBED_CALL(cli_debug_pane_internal.text_read, CliDebugPaneCtx, .store = frames,
@@ -395,8 +397,8 @@ EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
     EMBED_CALL(cli_debug_pane_internal.variables_read, CliDebugPaneCtx, .root = args->root);
 }
 
-// an output event's text written to the console, an error's as an error line and the debugger's own as its; the
-// adapter's telemetry is not the program's and is passed over
+// an output event's text written to the console: an error's as an error line, and the debugger's own as its. The
+// adapter's telemetry is not the program's, and the code passes over it
 EMBED_INLINE void pane_output(const DebugPaneCtx *args)
 {
     unsigned long long category_length = 0ULL;
@@ -457,8 +459,8 @@ EMBED_INLINE void pane_exited(const DebugPaneCtx *args)
                .length = mmgr_line_ok(&line) ? line.at : 0ULL, .type = CLI_DEBUG_LINE_CONSOLE);
 }
 
-// the event `event` of session `session` with `size` bytes of `body` read on the view's thread for the tree at
-// `root`: 1 where a row, the bar or the status line changed
+// the event `event` of session `session` with `size` bytes of `body`, read on the view's thread for the tree at `root`.
+// 1 where a row, the bar or the status line changed
 EMBED_INLINE int pane_event(const DebugPaneCtx *args)
 {
     CliJson json = {0};
@@ -470,7 +472,7 @@ EMBED_INLINE int pane_event(const DebugPaneCtx *args)
                          .text = args->body, .size = args->size, .err_msg = &err_msg, .owner = g_cli_debug_pane_owner)
             : CLI_JSON_NONE;
     const char *const event = args->event;
-    // a session's first event follows it while none is followed, and a stop in any session follows it
+    // a session's first event follows it while the pane follows none, and a stop in any session follows it
     const int stop = cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "stopped", .cap = 32ULL});
     const int followed = g_cli_debug_pane.has_session && (g_cli_debug_pane.session == args->session);
     const int follows = !followed && (stop || !g_cli_debug_pane.has_session);
@@ -535,7 +537,7 @@ static void pane_emitted(const CliDebugEventCfg *args)
                                         : CLI_DEBUG_PANE_NONE;
     if (body == CLI_DEBUG_PANE_NONE)
     {
-        // an event the cells cannot meet is passed over whole
+        // the code passes over an event that the cells cannot meet, whole
         events->count -= (at != CLI_DEBUG_PANE_NO_ENTRY) ? 1u : 0u;
     }
     else
@@ -605,7 +607,7 @@ int cli_debug_pane_step(const CliDebugPaneViewCfg *args)
     {
         return 0;
     }
-    // the events stored taken whole under the lock, the sink storing anew into an empty store
+    // the stored events taken whole under the lock, and the sink stores anew into an empty store
     EMBED_CALL(pane_locked, DebugPaneCtx, .root = args->root);
     CliDebugPaneStore events = g_cli_debug_pane.events;
     g_cli_debug_pane.events = (CliDebugPaneStore){0};
