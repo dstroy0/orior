@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// net.c: an address reached requested, refused where impero is blocked from the network, and logged where it is let
-// on
+// net.c: a request to reach an address. The call refuses it where the window blocks impero from the network, and logs
+// it where the window lets impero on
 #include "net.h"
 #include "../command_line/pool.h"
 #include "../deploy/devcontainer.h"
@@ -9,14 +9,14 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// the max addresses logged, and the bytes an address's line written is taken with past the file
+// the max addresses logged, and the bytes past the file that the call takes an address's written line with
 #define CLI_NET_LOG_MAX_LINES 1000u
 
 #define CLI_NET_LINE_MORE (4ULL << 10u)
 
-// Whether the window blocks impero from the network: 0 where the window has not set it, and settings.json is read; 1
-// where it lets impero on; 2 where it blocks impero from it. Read and set under the lock, which also guards the
-// file of addresses
+// Whether the window blocks impero from the network: 0 where the window did not set it, and the call reads
+// settings.json. 1 where it lets impero on, and 2 where it blocks impero from it. The call reads and sets it under the
+// lock, which also guards the file of addresses
 static int s_disabled;
 
 typedef struct
@@ -27,8 +27,8 @@ typedef struct
     const char *address;
     const char *purpose;
 } NetCtx;
-// the tokens `size` bytes of JSON make, in a temporary cell of their count the caller gives back as its call ends,
-// NULL where it is refused; their count into `count`
+// the tokens that `size` bytes of JSON make, in a temporary cell of their count. The caller gives it back as its call
+// ends. NULL where the pool refuses it. Their count into `count`
 EMBED_INLINE CfgJsonToken *cli_net_tokens(const NetCtx *args)
 {
     const char *text = args->text;

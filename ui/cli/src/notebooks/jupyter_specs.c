@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// jupyter_specs.c: every kernel the machine has, each name once, in Jupyter's order: the specs in the folders Jupyter
-// stores its data in, then a kernel for each Python impero finds that has no spec of its own
+// jupyter_specs.c: every kernel that the machine has, each name once, in Jupyter's order. That is the specs in the
+// folders that Jupyter stores its data in. Then a kernel for each Python that impero finds that has no spec of its own
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/sort.h"
@@ -15,9 +15,9 @@ typedef struct
     void *context;
     const CliKernelSpec *spec;
 } CliKernelEachCfg;
-// what is done with each spec listed: 1 to go on, 0 to stop
+// what the call does with each listed spec: 1 to go on, 0 to stop
 typedef int (*CliKernelEach)(const CliKernelEachCfg *args);
-// the max kernels listed and entries of a kernels folder, the longest name of an entry, and the max nodes and
+// the max kernels listed and entries of a kernels folder, and the longest name of an entry. Also the max nodes and
 // bytes of a spec read
 #define CLI_KERNEL_LISTING 256u
 #define CLI_KERNEL_ENTRIES 1024u
@@ -25,8 +25,8 @@ typedef int (*CliKernelEach)(const CliKernelEachCfg *args);
 #define CLI_KERNEL_SPEC_NODES 4096u
 #define CLI_KERNEL_SPEC_TEXT (1u << 18u)
 
-// What a listing of the specs reads into: the folders and Pythons, the names and first words of the specs listed, a
-// kernels folder's entries, a spec read and the spec made
+// What a listing of the specs reads into: the folders and Pythons, and the names and first words of the listed specs.
+// Also a kernels folder's entries, a spec read, and the spec made
 typedef struct
 {
     char folders[CLI_KERNEL_FOLDERS][CLI_PATH_MAX_LEN];
@@ -128,7 +128,7 @@ EMBED_INLINE int jupyter_member(const JupyterSpecsCtx *args)
     return *at != CLI_KERNEL_NONE;
 }
 
-// the spec a kernel.json specifies, its name `name` and its folder `folder`, read into the listing's spec: 1, or 0
+// the spec that a kernel.json specifies, its name `name` and its folder `folder`, read into the listing's spec. 1, or 0
 // where it is not one, as serde reads a Spec
 EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
 {
@@ -274,7 +274,7 @@ EMBED_INLINE int jupyter_folder_specs(const JupyterSpecsCtx *args)
                    .text_out = s_listing.text, .text_max = CLI_KERNEL_SPEC_TEXT);
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea unread = {why, sizeof(why), 0ULL};
-        // a spec is read as a text, which is UTF-8 whole
+        // the call reads a spec as a text, which is UTF-8 whole
         const unsigned int root =
             EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size)
                 ? EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg,
@@ -490,7 +490,7 @@ void cli_jupyter_specs_write(const CliJupyterOutCfg *args)
     mmgr_line_ch(args->out, ']');
 }
 
-// The spec sought by name, and where it is put
+// The spec sought by name, and where the call puts it
 typedef struct
 {
     const char *name;

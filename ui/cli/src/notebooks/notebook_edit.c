@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_edit.c: an open notebook's cells edited: the cell that has the keys and its view, the notebook's keys, the
-// cells positioned anew as one is added or deleted and their outputs moved with them as one is moved, and a cell's menu
+// notebook_edit.c: an open notebook's cells edited. That is the cell that has the keys and its view, and the notebook's
+// keys. Also the cells laid out anew as the reader adds or deletes one, and their outputs moved with them as the reader
+// moves one. Last, a cell's menu
 #include "notebook_edit.h"
 
 #include "../command_line/commands.h"
@@ -176,8 +177,8 @@ int cli_notebook_cell_key(const CliNotebookEditKeyCfg *args)
     return 1;
 }
 
-// the place `place` of a cell moved after the cell `cell` was put in, `other` 1, or taken out, `other` 0: a place at
-// or past it one on or one back, the place of the cell taken out none
+// the place `place` of a cell, moved after the call put the cell `cell` in, `other` 1, or took it out, `other` 0. A
+// place at or past it moves one on or one back. The place of the cell taken out is none
 EMBED_INLINE unsigned int place_moved(const NotebookEditCtx *args)
 {
     const unsigned int place = args->place;
@@ -301,8 +302,8 @@ int cli_notebook_cell_move(const CliNotebookEditCellCfg *args)
     const unsigned int other = (unsigned int)target;
     const unsigned int upper = (other < args->cell) ? other : args->cell;
     const unsigned int lower = upper + 1u;
-    // the two cells' outputs swapped with them, the outputs located in the order of their cells, through a cell of
-    // this call read out of the outputs and written back swapped
+    // the two cells' outputs swapped with them, the outputs in the order of their cells. That goes through a cell of
+    // this call, read out of the outputs and written back swapped
     CliNotebookCell up_cell = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(upper), .dst = &up_cell, .bytes = sizeof(up_cell)});
@@ -387,8 +388,8 @@ int cli_notebook_cell_remove(const CliNotebookEditCellCfg *args)
     CliNotebookCell cell = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(args->cell), .dst = &cell, .bytes = sizeof(cell)});
-    // a cell that ran joins the gone cells: the gone cells read into a cell of this call one longer, the cell's runs
-    // after them, and written once into a movable cell in place of theirs
+    // a cell that ran joins the gone cells. The call reads the gone cells into a cell of this call one longer, with the
+    // cell's runs after them. It writes them once into a movable cell in place of theirs
     const unsigned long long gone_bytes = CLI_NOTEBOOK_GONE_AT(model->gone_count + 1u);
     CliNotebookGone *const gone =
         (cell.first_run != 0u) ? g_platform_guard->temporary_buf_alloc(gone_bytes, g_cli_notebook_open_owner) : NULL;

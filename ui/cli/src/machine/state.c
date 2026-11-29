@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// state.c: where each of the window's entries is stored, and every entry read back from orior's own folder
+// state.c: where the call stores each of the window's entries, and every entry read back from orior's own folder
 #include "../command_line/callback_cfg.h"
 #include "../command_line/commands.h"
 #include "../command_line/pool.h"
@@ -55,7 +55,7 @@ void cli_state_read_back(const CliStateJsonCfg *args)
 
 unsigned int cli_state_map_read(const CliStateJsonCtx *args)
 {
-    // the file mapped and made plain in a cell no larger than it; a file larger than CLI_STATE_BYTES, or one with no
+    // the file mapped and made plain in a cell no larger than it. A file larger than CLI_STATE_BYTES, or one with no
     // cell left to read it in, reads as one that is not there
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -101,7 +101,8 @@ unsigned int cli_state_map_read(const CliStateJsonCtx *args)
                : CLI_JSON_NONE;
 }
 
-// A folder's walk for its JSON files: the files, and the count of those it includes, read before they are put
+// A folder's walk for its JSON files: the files, and the count of those that it includes, read before the call puts
+// them
 typedef struct
 {
     CliJsonFiles *files;
@@ -249,8 +250,8 @@ int cli_state_read(const CliStateOutCfg *args)
     EMBED_CALL(cli_state_folder_internal.json_files, CliStateFolderCtx, .folder = themes_folder,
                .files = &themes_files);
     EMBED_CALL(cli_state_folder_internal.json_files, CliStateFolderCtx, .folder = backups, .files = &backup_files);
-    // every entry read is a key and a text of the files read: the entries' tree contains at max as many nodes as
-    // their bytes, and at max twice them in text, a value written back in place of its text
+    // every read entry is a key and a text of the read files. The entries' tree contains at max as many nodes as their
+    // bytes, and at max twice them in text. A value goes back in place of its text
     unsigned long long bytes =
         EMBED_CALL(cli_state_files_size, StateCtx, .folder = themes_folder, .files = &themes_files) +
         EMBED_CALL(cli_state_files_size, StateCtx, .folder = backups, .files = &backup_files);
@@ -281,7 +282,7 @@ int cli_state_read(const CliStateOutCfg *args)
         EMBED_CALL(cli_in, StateCtx, .folder = args->folder, .name = s_files[file], .out = path);
         const unsigned int read = EMBED_CALL(cli_state_json_internal.map_read, CliStateJsonCtx, .json = &map,
                                              .path = path, .nodes_more = 0u, .text_more = 0ULL);
-        // the one cell each member of the file is written back in, of the max the file's tree writes to
+        // the one cell that the call writes each member of the file back in, of the max that the file's tree writes to
         const unsigned long long capacity =
             EMBED_CALL(cli_json_tree_node_out.json_write_capacity, CliJsonTreeNodeOutCfg, .json_read = &map);
         char *const value_text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_state_owner);
@@ -304,8 +305,8 @@ int cli_state_read(const CliStateOutCfg *args)
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&map),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
-    // the themes, each file's object, as one JSON array in a cell of the max they write to: a tree written on one line
-    // is at max the bytes of the file it reads, each with the array's mark before it
+    // the themes, each file's object, as one JSON array in a cell of the max that they write to. A tree written on one
+    // line is at max the bytes of the file that it reads. Each goes with the array's mark before it
     const unsigned long long themes_capacity =
         (EMBED_CALL(cli_state_files_size, StateCtx, .folder = themes_folder, .files = &themes_files) * 2ULL) +
         (themes_files.count * 2ULL) + 16ULL;
@@ -386,7 +387,7 @@ int cli_state_read(const CliStateOutCfg *args)
     return 1;
 }
 
-// the max bytes the entries of orior's folder grow to as they are read
+// the max bytes that the entries of orior's folder grow to as the call reads them
 #define CLI_STATE_ENTRIES_TEXT (6ULL << 20u)
 
 CliStateEntries cli_state_entries_alloc(const CliStateEntriesCfg *args)

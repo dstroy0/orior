@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook.c: a notebook read from its JSON or its percent script, and written back as it was read
+// notebook.c: a notebook read from its JSON or its percent script, and written back as the call read it
 #include "../text/text.h"
 #include "notebook_internal.h"
 
@@ -48,7 +48,7 @@ EMBED_INLINE void cli_extension(const NotebookCtx *args)
                      .text = dot + 1);
 }
 
-// The comment a script's cells are marked with in the language of `path`, by its extension
+// The comment that marks a script's cells in the language of `path`, by its extension
 const char *cli_notebook_comment(const CliNotebookCtx *args)
 {
     static const char *const s_slashes[] = {"js",   "ts", "mjs",   "cs", "cpp", "c",
@@ -142,7 +142,7 @@ int cli_notebook_ends(const CliNotebookTextCtx *args)
             0);
 }
 
-// `length` bytes of `text` put after the text being made at the end of the tree's texts
+// `length` bytes of `text` put after the text in progress at the end of the tree's texts
 EMBED_INLINE void cli_piece(const NotebookCtx *args)
 {
     if ((args->json->used + args->length + 1ULL) > args->json->text_max)
@@ -277,8 +277,8 @@ EMBED_INLINE void cli_outputs_join(const NotebookCtx *args)
     }
 }
 
-// A cell of a script ended: its lines from `from` to `to`, its blank lines at the end left off, its source the lines
-// joined, a markdown cell's each with its comment taken off
+// A cell of a script ended: its lines from `from` to `to`, with its blank lines at the end left off. Its source is the
+// lines joined, a markdown cell's each with its comment taken off
 static void cli_cell_finish(const NotebookCtx *args)
 {
     CliJson *json = args->json;
@@ -390,7 +390,7 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
     EMBED_CALL(cli_piece, NotebookCtx, .json = json, .text = rest,
                .length = (unsigned long long)(((found != NULL) ? found : end) - rest));
     EMBED_CALL(cli_piece, NotebookCtx, .json = json, .text = after, .length = (unsigned long long)(end - after));
-    // the title trimmed where it is made, before anything else is put after it
+    // the call trims the title where it makes it, before it puts anything else after it
     unsigned long long from = start;
     unsigned long long to = json->used;
     while ((from < to) && EMBED_CALL(cli_is_space, NotebookCtx, .character = json->text[from]))

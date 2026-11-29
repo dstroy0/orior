@@ -1,18 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// host.c: impero in a Flatpak's sandbox runs the machine's own programs on the machine. Inside the sandbox none of
-// the machine's compilers, SDKs and tools are there: each program on the machine's PATH is given a stand-in of the same
-// name in a folder of orior's own, put first on the PATH of impero and of all it starts: a script that runs the
-// program on the machine through `flatpak-spawn --host`, in the folder it was started in, with the terminal's type, the
-// language, and each variable ORIOR_HOST_ENV names. A job, a tool, a language server, git and the terminal's shell all
-// reach the machine's own that way. Outside a sandbox nothing changes
+// host.c: impero in a Flatpak's sandbox runs the machine's own programs on the machine. Inside the sandbox, none of the
+// machine's compilers, SDKs and tools are there. Each program on the machine's PATH gets a stand-in of the same name in
+// a folder of orior's own. That folder goes first on the PATH of impero and of all that it starts. The stand-in is a
+// script that runs the program on the machine through `flatpak-spawn --host`, in the folder that it started in. It
+// passes the terminal's type, the language, and each variable that ORIOR_HOST_ENV names.
+//
+// A job, a tool, a language server, git and the terminal's shell all reach the machine's own that way. Outside a
+// sandbox nothing changes
 #include "host.h"
 #include "../text/text.h"
 
 // the programs that stay running inside the sandbox: the one that reaches the machine, and orior
 static const char *const s_inside[3] = {"flatpak-spawn", "orior", "imp"};
 
-// the variables every stand-in passes to the machine's program, where they are set
+// the variables that every stand-in passes to the machine's program, where the environment sets them
 static const char *const s_passed[4] = {"TERM", "COLORTERM", "LANG", "LC_ALL"};
 
 // whether impero runs inside a Flatpak's sandbox
@@ -38,8 +40,8 @@ EMBED_INLINE void cli_shell_word(const HostCtx *args)
     mmgr_line_ch(args->line, '\'');
 }
 
-// The stand-in for the machine's program `name`: the program and its words, after each variable passed to it, run on
-// the machine in the folder the stand-in was started in, into `line`
+// The stand-in for the machine's program `name`, into `line`. That is the program and its words, after each variable
+// passed to it, run on the machine in the folder that the stand-in started in
 void cli_are_in(const CliHostCfg *args)
 {
     mmgr_line_put(args->line, "#!/bin/sh\n");
@@ -135,8 +137,8 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
     return count;
 }
 
-// Inside a sandbox, a stand-in made for each program on the machine's PATH and their folder put first on orior's own
-// PATH, which all it starts take: how many it made, -1 with why given, or -2 outside a sandbox. Run as impero
+// Inside a sandbox, a stand-in made for each program on the machine's PATH. Their folder goes first on orior's own
+// PATH, which all that it starts take. How many it made, -1 with why given, or -2 outside a sandbox. It runs as impero
 // starts, before it starts anything else
 long long cli_host_prepare(const CliHostIntoCfg *args)
 {
