@@ -32,6 +32,22 @@ case "$CC" in
 esac
 mkdir -p "$LTO_CACHE"
 # A power loss can leave a cache entry with its name and no bytes. The linker reads an empty entry as a module with no
-# symbols, and every link that takes it fails with undefined symbols. Thus the build deletes each empty entry before a
-# link, and the linker writes the entry again.
-find "$LTO_CACHE" -type f -size 0 -delete
+# symbols, and every link that takes it fails with undefined symbols. Thus the build deletes each empty entry, and the
+# linker writes the entry again.
+#
+# A power loss ends the boot that it cuts short. Thus the build looks once a boot, at the first build after the machine
+# starts. The file .scanned holds the time of the last look. The build looks where the machine's start is later than
+# that, or where the build knows neither its start nor the file. The look reads every entry of the cache, which holds
+# many
+lto_booted=""
+if [ -r /proc/uptime ]; then
+    lto_booted=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))
+elif lto_boot="$(sysctl -n kern.boottime 2>/dev/null)"; then
+    lto_booted="$(printf '%s\n' "$lto_boot" | sed -n 's/.*sec = \([0-9]*\).*/\1/p')"
+fi
+lto_scanned="$LTO_CACHE/.scanned"
+lto_looked="$(stat -c %Y "$lto_scanned" 2>/dev/null || stat -f %m "$lto_scanned" 2>/dev/null || true)"
+if [ -z "$lto_booted" ] || [ -z "$lto_looked" ] || [ "$lto_looked" -lt "$lto_booted" ]; then
+    find "$LTO_CACHE" -type f -size 0 -delete
+    touch "$lto_scanned"
+fi

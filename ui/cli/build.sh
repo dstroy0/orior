@@ -201,11 +201,17 @@ mmgr_built() {
     local into="$TOP/build/orior_cmake/$target$BUILD_SUFFIX"
     mkdir -p "$TOP/build/orior_cmake"
     vector_words_of "$target"
-    # a cache configured for another compiler goes first: CMake re-runs its configure when the compiler changes and
-    # that re-run drops the flags given on the command line, which leaves MMgr's host entries unbuilt
+    # A cache that another compiler configured goes first. CMake runs its configure again when the compiler changes. That
+    # run drops the flags of the command line, and MMgr's host entries stay unbuilt. On Windows CMake keeps the
+    # compiler's path in the system's form, which cygpath -m writes the shell's path in
     local cached
     cached="$(sed -n 's/^CMAKE_C_COMPILER:[A-Z]*=//p' "$into/CMakeCache.txt" 2>/dev/null)"
-    if [[ -n "$cached" ]] && [[ "$cached" != "$CC" ]] && [[ "$cached" != "$(command -v "$CC" 2>/dev/null)" ]]; then
+    local found
+    found="$(command -v "$CC" 2>/dev/null)"
+    local system_form
+    system_form="$(cygpath -m "$found" 2>/dev/null || true)"
+    if [[ -n "$cached" ]] && [[ "$cached" != "$CC" ]] && [[ "$cached" != "$found" ]] &&
+        [[ "$cached" != "$system_form" ]]; then
         rm -rf "$into"
     fi
     { cmake -S "$TOP/src/cu" -B "$into" -G Ninja -DCMAKE_C_COMPILER="$CC" -DCMAKE_C_COMPILER_TARGET="$target" \
@@ -222,18 +228,31 @@ mmgr_built() {
     done < <(find "$into/includes/mmgr/src" -path '*_host.dir/*' \( -name '*.obj' -o -name '*.o' \) | sort)
 }
 
-# each source compiled for `target` into `objects`, those whose object is older than the source, any header of the
-# tree's or this script, whose words the objects are compiled with; the objects into OBJECTS
+# Each source compiled for `target` into `objects`. A source compiles where it has no object, or one older than it.
+# It also compiles where its object has no list of the headers it read. So it does where a header on that list changed
+# since the last build. A change to this script compiles every source, as its words go into each compile. The compiler
+# writes each object's header list beside it as `<object>.d`.
+#
+# One find lists the headers that changed, and one grep finds the lists that name any of them. It matches a header by
+# its name alone, whichever slash the compiler wrote before it. A name that ends another header's name compiles that
+# header's readers too, and none less. The objects go into OBJECTS
 compiled() {
     local target="$1" objects="$2"
     shift 2
     words_of "$target"
     mkdir -p "$objects"
-    local newest
-    newest="$(find "$TOP/ui" "$TOP/includes" -name '*.h' \
-              -newer "$objects" 2>/dev/null | head -1)"
+    local every=""
     if [[ "${BASH_SOURCE[0]}" -nt "$objects" ]]; then
-        newest="${BASH_SOURCE[0]}"
+        every=1
+    fi
+    local changed
+    changed="$(find "$TOP/ui" "$TOP/includes" -name '*.h' -newer "$objects" -printf '%f\n' 2>/dev/null)"
+    declare -A stale=()
+    if [[ -n "$changed" ]]; then
+        local listed
+        while IFS= read -r listed; do
+            stale["${listed%.d}"]=1
+        done < <(grep -r -l -F --include='*.d' -f <(printf '%s\n' "$changed") "$objects" 2>/dev/null)
     fi
     OBJECTS=()
     local running=()
@@ -243,12 +262,14 @@ compiled() {
         local relative="${source#"$TOP/"}"
         local object="$objects/${relative//\//__}.o"
         OBJECTS+=("$object")
-        if [[ -n "$newest" ]] || [[ ! -f "$object" ]] || [[ "$source" -nt "$object" ]]; then
+        if [[ -n "$every" ]] || [[ ! -f "$object" ]] || [[ ! -f "$object.d" ]] || [[ "$source" -nt "$object" ]] ||
+            [[ -n "${stale[$object]:-}" ]]; then
             if [[ "${#running[@]}" -ge "$JOBS" ]]; then
                 wait "${running[0]}"
                 running=("${running[@]:1}")
             fi
-            ( "${WORDS[@]}" -o "$object" "$source" > "$object.log" 2>&1 || echo "$source $object.log" >> "$failed" ) &
+            ( "${WORDS[@]}" -MMD -MF "$object.d" -o "$object" "$source" > "$object.log" 2>&1 ||
+                echo "$source $object.log" >> "$failed" ) &
             running+=("$!")
         fi
     done

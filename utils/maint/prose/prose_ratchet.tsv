@@ -676,7 +676,7 @@ theory/lng/LngLift.lean	1
 theory/theory/Salishan/generate.sh	3
 ui/README.md	2
 ui/ROADMAP.md	2
-ui/cli/build.sh	31
+ui/cli/build.sh	28
 ui/cli/sanitize_ignore.txt	1
 ui/cli/src/builds/builds.h	32
 ui/cli/src/builds/compile_db.h	32
