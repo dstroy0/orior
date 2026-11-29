@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// print.h: orior's own printing, with no dialog of the system's: a listing arranged in pages (page.c), written as a PDF
-// (pdf.c) or drawn as pixels by impero itself (font.c, font_outline.c, raster.c, raster_write.c), and sent from
-// orior's own queue to a printer on the network by IPP (ipp.c, ipp_jobs.c) or its raw port, to a printer of the
-// system's through its driver or CUPS, or to a PDF file.
+// print.h: how orior prints by itself, with no dialog of the system's. The code arranges a listing in pages (page.c)
+// and writes it as a PDF (pdf.c). Or impero draws it as pixels itself (font.c, font_outline.c, raster.c,
+// raster_write.c). It goes from orior's own queue to a printer on the network by IPP (ipp.c, ipp_jobs.c) or its raw
+// port. Or it goes to a printer of the system's through its driver or CUPS, or to a PDF file.
 //
-// A listing prints as its lines, each a run of colored text, positioned on pages of a paper size, upright or on its
-// side, in columns of a monospace face 9.5 points tall, each line with its number and a long line going on under
-// itself. The PDF and the raster both draw the pages arranged here, the one as text and the other as pixels.
+// A listing prints as its lines, each a run of colored text, laid out on pages of a paper size, upright or on its side.
+// The columns are of a monospace face 9.5 points tall. Each line has its number, and a long line goes on under itself.
+// The PDF and the raster both draw the pages arranged here, the one as text and the other as pixels.
 //
-// Every call that positions a listing out works on the one layout page.c stores, and is made with the print lock
-// acquired (cli_print_alloc, cli_print_release)
+// Every call that lays out a listing works on the one layout that page.c stores, between cli_print_alloc and
+// cli_print_release
 #ifndef PRINT_H
 #define PRINT_H
 #include "../text/json_tree.h"
@@ -36,8 +36,8 @@ typedef struct CliPrintPageCfg CliPrintPageCfg;
 
 #define CLI_PRINT_MARGIN (14.0f * 72.0f / 25.4f)
 
-// the max lines, runs and bytes of text a listing contains; the max rows and pieces a layout contains, and the bytes
-// of their text; the max pages a layout contains
+// the max lines, runs and bytes of text that a listing contains. Also the max rows and pieces that a layout contains,
+// the bytes of their text, and the max pages of a layout
 #define CLI_PRINT_LINES (1u << 18u)
 
 #define CLI_PRINT_RUNS (1u << 19u)
@@ -71,8 +71,8 @@ typedef struct
     unsigned int runs;
 } CliPrintLine;
 
-// What prints: its title, its lines and their runs, a tab as wide as `tab` spaces, and the texts they occupy, in the
-// capacity's cell, up to CLI_PRINT_LINES lines, CLI_PRINT_RUNS runs and CLI_PRINT_TEXT bytes of text
+// What prints: its title, its lines and their runs, a tab as wide as `tab` spaces, and the texts they occupy. They are
+// in the capacity's cell, up to CLI_PRINT_LINES lines, CLI_PRINT_RUNS runs and CLI_PRINT_TEXT bytes of text
 typedef struct
 {
     char title[CLI_PATH_MAX_LEN];
@@ -88,8 +88,8 @@ typedef struct
     unsigned long long tab;
 } CliPrintListing;
 
-// How a page prints: a4 or character, on its side, in gray, the pages printed as 1-3,5 (every page where none are
-// named), and the copies
+// How a page prints: a4 or character, on its side, in gray, the pages printed as 1-3,5, and the copies. Where the
+// layout names no pages, every page prints
 typedef struct
 {
     char paper[16];
@@ -121,7 +121,8 @@ typedef struct
 } CliPrintRow;
 
 // The pages arranged: the rows, a page `rows_per_page` of them, the pieces and their text, and the columns the numbers
-// take, in the capacity's cell, up to CLI_PRINT_ROWS rows, CLI_PRINT_PIECES pieces and CLI_PRINT_TEXT bytes of text
+// take. They are in the capacity's cell, up to CLI_PRINT_ROWS rows, CLI_PRINT_PIECES pieces and CLI_PRINT_TEXT bytes of
+// text
 typedef struct
 {
     CliPrintRow *row;
@@ -148,23 +149,25 @@ typedef struct
     unsigned char *data;
 } CliPixels;
 
-// the print lock taken with the cell the listing and its layout are stored in, and both given back; where the cells
-// cannot meet it, a listing read with the lock acquired is refused (page.c)
+// the work state that holds the listing and its layout, set up outside the pool. Before this call and after the
+// release, a listing read refuses the listing (page.c)
 void cli_print_alloc(void);
+// the work state let go (page.c)
 void cli_print_release(void);
 // the listing the window passes as JSON, `{title, lines: [{number, runs: [{text, color, bold, italic}]}], tab}`, read
 // into the one listing; and a layout's JSON, `{paper, landscape, gray, pages, copies}`, each left out its default:
 // 1, or 0 with why given
 int cli_print_listing_read(const CliPrintJsonCfg *args);
 void cli_print_layout_read(const CliPrintJsonNodeCfg *args);
-// the paper's width and height in points, as it lies; the paper's name as IPP and PWG write it; whether the page
-// numbered `page`, counted from 1, is one to print; and the page ranges as IPP takes them into `low` and `high`,
-// each sized for `capacity`: their count
+// the paper's width and height in points, as it lies
 void cli_print_size(const CliPrintLayoutWidthCfg *args);
+// the paper's name as IPP and PWG write it
 const char *cli_print_media(const CliPrintLayoutCfg *args);
+// whether the page numbered `page`, counted from 1, is one to print
 int cli_print_prints(const CliPrintCfg *args);
+// the page ranges as IPP takes them, into `low` and `high`, each sized for `capacity`: their count
 unsigned int cli_print_ranges(const CliPrintLayoutLowCfg *args);
-// a color #rrggbb, `length` bytes, as its three bytes, made gray by its lightness where `gray` is set
+// a color #rrggbb, `length` bytes, as its three bytes, made gray by its lightness where `gray` is on
 void cli_print_color(const CliPrintTextCfg *args);
 // the listing arranged in pages as `layout` specifies, into the one layout
 const CliPrintLaid *cli_print_position_out(const CliPrintLayoutListingOutCfg *args);
@@ -172,8 +175,7 @@ const CliPrintLaid *cli_print_position_out(const CliPrintLayoutListingOutCfg *ar
 // the listing as a PDF, as the layout specifies, into `out`, the count of pages written into `pages` (pdf.c)
 void cli_print_pdf(const CliPrintLayoutListingOutCfg *args);
 
-// the system's monospace faces read: 1, or 0 with why given; and each page the layout prints drawn at `dpi`, passed to
-// `each` with its place among those printed and their count (raster.c)
+// the system's monospace faces read: 1, or 0 with why given (raster.c)
 int cli_print_faces(const CliPrintJsonCfg *args);
 typedef struct
 {
@@ -183,6 +185,8 @@ typedef struct
     unsigned int count;
 } CliEachPageIndexCountCfg;
 
+// each page that the layout prints, drawn at `dpi` and passed to `each` with its place among the printed pages and
+// their count (raster.c)
 void cli_print_render(const CliPrintLayoutListingCfg *args);
 // a page turned a quarter to the left into `out`, whose data contains the page's bytes: a page on its side made upright
 void cli_print_turn(const CliPrintPageCfg *args);

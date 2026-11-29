@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// macro.h: door macros, sequences of door commands recorded on one window and replayed on the windows of other hosts
-// through the sessions. A recording takes every command the door runs on this window, with the menu the catalog gives
-// it, until it stops. A send replays a named macro on every joined host as often as asked: each step goes through the
-// sessions as one request, the next sent as every host answers the one before, the sender's name as the hand each
-// pointer step drives. A pointer step is sent with `--as <sender>` before its words where it has none, so the far
-// window moves a hand of the sender's name and never its own pointer (macro.c)
+// macro.h: door macros, the sequences of door commands that one window records and the windows of other hosts replay
+// through the sessions (macro.c). A record takes every command that the door runs on this window, with the menu that
+// the catalog gives it, until it stops. A send replays a named macro on every joined host as often as the call asks.
+// Each step goes through the sessions as one request, and the next goes as every host answers the one before.
+//
+// The sender's name is the hand that each pointer step drives. Where a pointer step has no `--as <sender>` before its
+// words, the code puts one there. Thus the far window moves a hand of the sender's name and never its own pointer
 #ifndef MACRO_H
 #define MACRO_H
 #include "../command_line/cli_internal.h"
@@ -13,36 +14,37 @@
 
 typedef struct CliDoorMacroCfg CliDoorMacroCfg;
 
-// the macros kept at most, the steps one macro holds at most, the bytes one macro's steps take at most, and the bytes
-// a macro's name takes at most
+// the max macros kept, the max steps of one macro, and the max bytes of one macro's steps. Also the max bytes of a
+// macro's name
 #define CLI_DOOR_MACROS 8u
 #define CLI_DOOR_MACRO_STEPS 64u
 #define CLI_DOOR_MACRO_BYTES 8192u
 #define CLI_DOOR_MACRO_NAME 64u
 
-// the recording of the macro `name` started, an older macro of that name emptied first: 1, or 0 with why given where
-// one records already, the name does not fit or no record is free
+// the macro `name` set to record, with an older macro of that name emptied first. The call gives 1, or 0 with why given
+// where a macro records already, the name does not fit or no record is free
 int cli_door_macro_record(const CliDoorMacroCfg *args);
-// the recording ended, the macro's name and its steps on `out`: 1, or 0 with why given where none records
+// the macro that records stopped, with its name and its steps on `out`: 1, or 0 with why given where none records
 int cli_door_macro_stop(const CliDoorMacroCfg *args);
-// whether a recording is on
+// whether a macro records
 int cli_door_macro_recording(void);
-// `command` with `count` `request` words appended to the recording as a step, the menu the catalog gives the command
-// as its menu: 1, or 0 where none records, the catalog has no menu for the command or the macro is full
+// the command `command` with `count` `request` words put after the macro's steps as a step, with the menu that the
+// catalog gives the command as its menu. The call gives 1, or 0 where none records, the catalog has no menu for the
+// command or the macro is full
 int cli_door_macro_recorded(const CliDoorMacroCfg *args);
 // every macro's name and its steps on a line of `out`, `no macros` where there is none
 void cli_door_macro_list(const CliDoorMacroCfg *args);
 // the macro `name` forgotten: 1, or 0 with why given where there is none
 int cli_door_macro_forget(const CliDoorMacroCfg *args);
-// The macro `name` sent to every joined host `times` times over, 1 where `times` is 0, each pointer step on the hand
-// `sender` names, this machine's name where `sender` is NULL: 1 with the first step sent, or 0 with why given where
-// there is no such macro, it has no steps, a send is on already or the sessions take no request. The replay goes on
-// as the window steps
+// The macro `name` sent to every joined host `times` times over, or 1 time where `times` is 0. Each pointer step goes
+// on the hand that `sender` names, or on this machine's name where `sender` is NULL. The call gives 1 with the first
+// step sent, or 0 with why given where there is no such macro or it has no steps. It also gives 0 where a send is on
+// already or the sessions take no request. The replay goes on as the window steps
 int cli_door_macro_send(const CliDoorMacroCfg *args);
-// whether a send or a list waits to be answered; and the answer once the replay is over, into `out` with `done` 1
-// where every host ran every step, each host's refusal on a line after the count: 1, or 0 where nothing waits or
-// steps are still to be sent
+// whether a send or a list waits for an answer
 int cli_door_macro_pending(void);
+// the answer once the replay is over, into `out`, with `done` 1 where every host ran every step. Each host's refusal
+// goes on a line after the count: 1, or 0 where nothing waits or steps remain to send
 int cli_door_macro_step(const CliDoorMacroCfg *args);
 // an answer put to wait: the text of `out`, `ok` 1 where the command ran, for a record, stop or forget the window
 // holds until it steps

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// settings.c: a settings file's own keys, the settings a tree's file does not set, `${name}` read, and a chain of
-// files each taking the next, read and written as the window reads it
+// settings.c: a settings file's own keys, the settings that a tree's file does not set, and `${name}` read. Also a
+// chain of files, each of which takes the next, read and written as the window reads it
 #include "../command_line/callback_cfg.h"
 #include "../command_line/commands.h"
 #include "../command_line/pool.h"
@@ -19,8 +19,8 @@ typedef struct
     unsigned long long size;
     unsigned int nodes;
 } CliChainFile;
-// A chain's walk, a cell taken as the walk begins and given back as it ends: each file walked in turn, and the full
-// path of each, by which a file taken twice is known
+// A chain's walk, a cell taken as the walk begins and given back as it ends. That is each file walked in turn, and the
+// full path of each, by which the code knows a file taken twice
 typedef struct
 {
     CliChainFile file[CLI_SETTINGS_DEEPEST];
@@ -73,9 +73,9 @@ int cli_settings_is_file_key(const CliSettingsKeyCfg *args)
     return found;
 }
 
-// whether `key` is a setting a tree's file does not set, its node in commands.json marked `reader`: a setting that runs
-// a program, names the reader's own, lets impero or a plugin reach out or takes the reader's machine, which a tree
-// cloned from anywhere would otherwise set
+// whether `key` is a setting that a tree's file does not set, its node in commands.json marked `reader`. Such a setting
+// runs a program, names the reader's own, lets impero or a plugin reach out, or takes the reader's machine. A tree
+// cloned from anywhere would otherwise set it
 int cli_settings_tree_scope(const CliSettingsKeyCtx *args)
 {
     CliItem node;
@@ -139,7 +139,7 @@ typedef struct
     const char *text;
     unsigned long long length;
 } SettingsCtx;
-// `path` with each `.` taken out and each `..` taking out the folder before it, into `out`, sized for
+// the path `path` with each `.` taken out, and each `..` taken out with the folder before it, into `out`, sized for
 // CLI_PATH_MAX_LEN
 static void cli_tidy(const SettingsCtx *args)
 {
@@ -218,7 +218,7 @@ EMBED_INLINE void cli_problem(const SettingsCtx *args)
     }
 }
 
-// a file's path as a chain shows it: from `root` where it is under it, its slashes leaning forward, else as it is
+// a file's path as a chain shows it: from `root` where it is under it, with forward slashes, else as it is
 EMBED_INLINE void cli_show(const SettingsCtx *args)
 {
     char *out = args->out;
@@ -243,8 +243,8 @@ EMBED_INLINE void cli_show(const SettingsCtx *args)
     mmgr_line_finish(&line);
 }
 
-// the files walked read into the chain's tree in the order walked, the tree in a cell of their nodes and bytes, the
-// tokens in a cell of the max one file contains; a problem where the cells are refused
+// the files walked, read into the chain's tree in the order walked, the tree in a cell of their nodes and bytes. The
+// tokens go in a cell of the max that one file contains. The code gives a problem where the cells refuse
 EMBED_INLINE void cli_chain_read(const SettingsCtx *args)
 {
     unsigned int nodes = 0u;
@@ -293,7 +293,7 @@ EMBED_INLINE void cli_chain_read(const SettingsCtx *args)
     g_platform_guard->persistent_buf_release(tokens, g_cli_settings_owner);
 }
 
-// whether the file at the whole `path` is among those the `walk` has walked
+// whether the file at the whole `path` is among the files of `walk`
 EMBED_INLINE int cli_walked_twice(const SettingsCtx *args)
 {
     int twice = 0;
@@ -304,8 +304,8 @@ EMBED_INLINE int cli_walked_twice(const SettingsCtx *args)
     return twice;
 }
 
-// the file a chain's file at `path` takes, `length` bytes of `text` with their names expanded and joined to the file's
-// folder where they name no whole path, tidied into `out`
+// the file that a chain's file at `path` takes: `length` bytes of `text`, with their names expanded. The code joins
+// them to the file's folder where they name no whole path, and tidies them into `out`
 EMBED_INLINE void cli_takes_followed(const SettingsCtx *args)
 {
     char expanded[CLI_PATH_MAX_LEN];
@@ -328,9 +328,9 @@ EMBED_INLINE void cli_takes_followed(const SettingsCtx *args)
     EMBED_CALL(cli_tidy, SettingsCtx, .path = joined, .out = args->out);
 }
 
-// one file of a chain walked: the file at `next`, displayed from `root`, read with its comments taken out and put on
-// `walking` where it is an object of settings, and `next` put as the file it takes; a problem told to `chain` where it
-// cannot be, the `first` file let be missing: 1 where the walk goes on, else 0
+// one file of a chain walked: 1 where the walk goes on, else 0. The code reads the file at `next`, displayed from
+// `root`, with its comments taken out. It puts the file on `walking` where it is an object of settings, and puts `next`
+// as the file it takes. It tells a problem to `chain` where it cannot, but the `first` file can be absent
 EMBED_INLINE int cli_chain_step(const SettingsCtx *args)
 {
     CliChainWalk *const walk = args->walking;
@@ -467,7 +467,7 @@ void cli_settings_chain(const CliSettingsPathCfg *args)
         g_platform_guard->persistent_buf_release(walk->file[at].plain, g_cli_settings_owner);
     }
     g_platform_guard->persistent_buf_release(walk, g_cli_settings_owner);
-    // the files in the order they are taken, the one taken first
+    // the files in the order that the chain takes them, the one taken first
     for (unsigned int at = 0u; at < (args->chain->files / 2u); at += 1u)
     {
         const unsigned int other = args->chain->files - 1u - at;

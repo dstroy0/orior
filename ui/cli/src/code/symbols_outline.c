@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_outline.c: the outline of one text, its declarations as rows. The text is read whole from its document and
-// passed to the declaration reader in its path's language; each declaration's name and type are copied beside the rows
-// as they come, and the depths are read off the lines' indents in one walk of the text once every row is
+// symbols_outline.c: the outline of one text, its declarations as rows. The code reads the text whole from its document
+// and passes it to the declaration reader in its path's language. It copies each declaration's name and type beside the
+// rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text
 #include "symbols.h"
 
 #include "../command_line/pool.h"
@@ -10,11 +10,11 @@
 #include "../editor/document_internal.h"
 #include "../text/text.h"
 
-// the bytes each row's name and type are copied into
+// the bytes that the code copies each row's name and type into
 #define OUTLINE_TEXT_BYTES (256u * 1024u)
 
-// A row as stored: its name's and its type's places in the text copied, its name's bytes, its line, its line's indent
-// in columns and its depth
+// A stored row: the places in the text of the copies of its name and its type, and its name's bytes. Also its line, its
+// line's indent in columns, and its depth
 typedef struct
 {
     unsigned int name;
@@ -25,8 +25,8 @@ typedef struct
     unsigned int depth;
 } OutlineRow;
 
-// The outline: its rows and how many, and the text each row's name and type are copied into and how much of it is used,
-// in one cell taken as the first outline is read
+// The outline: its rows and how many, and the text that the code copies each row's name and type into. Also how much of
+// that text the rows use. The code takes the outline's one cell as it reads the first outline
 typedef struct
 {
     OutlineRow row[CLI_OUTLINE_ROWS];
@@ -35,19 +35,19 @@ typedef struct
     char text[OUTLINE_TEXT_BYTES];
 } Outline;
 
-// the outline under build, a cell of the temporary tier for the one read; and the outline located: its rows then its
-// text from `text_at` in a movable cell sized to them, and how many rows
+// the outline under build, a cell of the temporary tier for the one that the code reads. Also the kept outline: its
+// rows, then its text from `text_at`, in a movable cell sized to them, and how many rows
 static Outline *s_outline;
 static const CarcerMovableEntry *s_outline_cell;
 static unsigned int s_outline_count;
 static unsigned long long s_outline_text_at;
 
-// The text the outline located is of: its key and its serial. A read of the same key at the same serial keeps the
-// outline located. An outline of no text has no key.
+// The text that the kept outline is of: its key and its serial. A read of the same key at the same serial keeps the
+// outline. An outline of no text has no key.
 static char s_outline_key[CLI_NAME_MAX_LEN];
 static unsigned long long s_outline_serial;
 
-// the outline located let go, none located
+// the kept outline let go, none kept
 static void outline_released(void)
 {
     (void)g_platform_guard->movable_buf_release(s_outline_cell, g_cli_code_owner);
@@ -58,7 +58,7 @@ static void outline_released(void)
     s_outline_serial = 0ULL;
 }
 
-// the outline under build published as the outline located, in a movable cell of its rows and the text they use
+// the outline under build published as the kept outline, in a movable cell of its rows and the text they use
 static void outline_published(void)
 {
     outline_released();
@@ -123,9 +123,9 @@ static void outline_declared(const CliDeclaredCfg *args)
     outline->count += 1u;
 }
 
-// each row's indent read off its line in one walk of `length` bytes of `text`, the rows located in the order of their
-// lines; then each row's depth, its indent in steps of the smallest indent any row has, no deeper than
-// CLI_OUTLINE_DEEPEST, 0 where no row is indented
+// each row's indent read off its line in one walk of `length` bytes of `text`, with the rows kept in the order of their
+// lines. Then each row's depth, its indent in steps of the smallest indent of any row. The depth goes no deeper than
+// CLI_OUTLINE_DEEPEST, and it is 0 where no row has an indent
 EMBED_INLINE void outline_depths_read(const OutlineCtx *args)
 {
     Outline *const outline = s_outline;
@@ -134,7 +134,7 @@ EMBED_INLINE void outline_depths_read(const OutlineCtx *args)
     unsigned int row = 0u;
     while ((row < outline->count) && (at <= args->length))
     {
-        // the indent of the line starting at `at`: its spaces and tabs
+        // the indent of the line that starts at `at`: its spaces and tabs
         unsigned long long indent = 0ULL;
         while ((at + indent < args->length) && ((args->text[at + indent] == ' ') || (args->text[at + indent] == '\t')))
         {
@@ -182,7 +182,7 @@ int cli_outline_read(const CliOutlineCfg *args)
         outline_released();
         return 0;
     }
-    // the outline located is of this text at this serial: it stands
+    // the kept outline is of this text at this serial: it stays
     if ((s_outline_key[0] != '\0') && (stored->serial == s_outline_serial) &&
         cellul.eq(&(CatenaFinitaCfg){.src = s_outline_key, .other = args->key, .cap = sizeof(s_outline_key)}))
     {
@@ -242,7 +242,7 @@ int cli_outline_row(const CliOutlineCfg *args)
                                 .bytes = (embed_word)text_read});
         args->row->name[text_read] = '\0';
     }
-    // the type is ended in the text: its bytes are those before the end
+    // the type ends in the text: its bytes are those before the end
     const embed_word type_length = g_platform_guard->movable_buf_measure(
         &(CarcerMovableCfg){.cell = s_outline_cell, .offset = (embed_word)(s_outline_text_at + row.type)});
     {

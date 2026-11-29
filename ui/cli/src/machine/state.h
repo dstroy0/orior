@@ -3,17 +3,18 @@
 // state.h: what the window stores between runs, as files in orior's own folder, arranged as the README's "orior's own
 // folder" describes (state.c, state_save.c):
 //
-// - `settings.json`, the reader's settings, those the settings list names, each under its key, and the keys of a
-//   settings file's own that settings.c reads, which the page is not given;
-// - `themes/`, each theme of the reader's in a file of its own, named for the theme, the themes read back in the order
-//   of their files' names;
+// - `settings.json`, the reader's settings, those the settings list names, each under its key. Also the keys of a
+//   settings file's own that settings.c reads, which the page does not get;
+// - `themes/`, each theme of the reader's in a file of its own, named for the theme. The themes read back in the
+//   order of their files' names;
 // - `state.json`, what the window stores of itself: its panes, its sessions, the files opened last, the places left in
 //   them, bookmarks, breakpoints and watches;
 // - `backups/`, the text of each tab with changes not saved, a file each.
 //
-// The page stores each entry as text under a key starting `orior.`; here the key goes without it. An entry whose text
-// is JSON other than a string is written as JSON, and any other as a string, and each reads back as the text it was. A
-// key the reader takes out of a file is gone at the next start, and the window's default is for it
+// The page stores each entry as text under a key that starts with `orior.`, and here the key goes without it. The code
+// writes an entry whose text is JSON other than a string as JSON, and any other as a string. Each reads back as the
+// text it was. A key that the reader takes out of a file no longer exists at the next start, and the window's default
+// takes its place
 #ifndef STATE_H
 #define STATE_H
 #include "../text/json_tree.h"
@@ -29,12 +30,13 @@ typedef struct CliStateCfg CliStateCfg;
 int cli_state_is_synced(const CliStateCfg *args);
 // an entry as the page stores it, from the value written: a string's text, else the value as compact JSON, after `out`
 void cli_state_read_back(const CliStateJsonCfg *args);
-// every entry stored in `folder`, by its key without `orior.`, written as a JSON object of texts in the order of the
-// keys into `out`: 1, or 0 where the window has stored nothing there yet, which is while there is no `state.json`
+// every entry that `folder` stores, by its key without `orior.`, written into `out` as a JSON object of texts in the
+// order of the keys. The call gives 1, or 0 where the window stored nothing there yet, which is while there is no
+// `state.json`
 int cli_state_read(const CliStateOutCfg *args);
-// the changes in `folder` stored, given as a JSON object of each key without `orior.` and its new text, or null where
-// it is gone, `length` bytes of `changes`; `state.json` made where it is not there yet: 1, or 0 with why given
-// (state_save.c)
+// the changes in `folder` stored, `length` bytes of `changes`. They come as a JSON object of each key without `orior.`
+// and its new text, or null where the key no longer exists. The code makes `state.json` where it is not there yet: 1,
+// or 0 with why given (state_save.c)
 int cli_state_save(const CliStateFolderCfg *args);
 
 // One entry of orior's folder: where its key without `orior.` and its text are in the entries' cell, each with a 0
@@ -45,8 +47,8 @@ typedef struct
     unsigned long long value_at;
 } CliStateEntry;
 
-// Every entry of orior's folder in one movable cell its reader reaches by the cell's token: how many, the entries at
-// the cell's start and their texts after them; `cell` NULL where none are read
+// Every entry of orior's folder in one movable cell, which its reader reaches by the cell's token. That is how many,
+// the entries at the cell's start, and their texts after them. The field `cell` is NULL where the code read none
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -60,11 +62,7 @@ typedef struct
 // no entry
 #define CLI_STATE_NONE (~0ULL)
 
-// every entry stored in `folder` read into a movable cell of `owner`, the files' JSON decoded here at their edge: the
-// entries, their cell NULL where the window has stored nothing there yet or the cells cannot meet it; the entries'
-// cell given back; the text of `key` among them read into `out`, `capacity` bytes, a 0 after it: `out`, or NULL where
-// no entry has the key or its text does not fit; the bytes that text takes without its 0, CLI_STATE_NONE where no
-// entry has the key; and the key and the text of the entry `at` read into `out` the same way
+// the entries' arguments: the `folder` that stores them, the `owner` of their cell, and the `entries`
 typedef struct
 {
     const char *folder;
@@ -80,11 +78,20 @@ typedef struct
     char *out;
     unsigned long long capacity;
 } CliStateEntryCfg;
+// every entry stored in `folder`, read into a movable cell of `owner`, with the files' JSON decoded here at their edge.
+// The call gives the entries, with their cell NULL where the window stored nothing there yet or the cells cannot meet
+// it
 CliStateEntries cli_state_entries_alloc(const CliStateEntriesCfg *args);
+// the entries' cell given back
 void cli_state_entries_release(const CliStateEntriesCfg *args);
+// the text of `key` among the entries, read into `out` of `capacity` bytes with a 0 after it. The call gives `out`, or
+// NULL where no entry has the key or its text does not fit
 const char *cli_state_entry_value(const CliStateEntryCfg *args);
+// the bytes that the text of `key` takes without its 0, CLI_STATE_NONE where no entry has the key
 unsigned long long cli_state_entry_size(const CliStateEntryCfg *args);
+// the key of the entry `at`, read into `out` as the text of `key` is
 const char *cli_state_entry_key(const CliStateEntryCfg *args);
+// the text of the entry `at`, read into `out` as the text of `key` is
 const char *cli_state_entry_text(const CliStateEntryCfg *args);
 
 // the text `value` stored under `key`, without `orior.`, in `folder`, written as the file's JSON here at its edge: 1,
