@@ -1,18 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_calls.c: the call hierarchy read off the tree's leaves, by the roles their grammar names. A function is a
-// region a bracket its grammar names a region's opening opens at no depth, whose head, the statement before it, holds
-// the leaf that declares a function; a call is a leaf its grammar names a call. A function's callers are found from its
-// name's usages (symbols_usages.c), each call grouped under the function of its file it is in; its callees from the
-// calls in its body, each grouped under its definition in effect
+// symbols_calls.c: the call hierarchy read off the tree's leaves, by the roles that their grammar names. A function is
+// a region that a bracket opens at no depth, where its grammar names the bracket a region's opening. Its head, the
+// statement before it, holds the leaf that declares a function. A call is a leaf that its grammar names a call. This
+// file finds a function's callers from its name's usages (symbols_usages.c), each grouped under the function of its
+// file that it is in. It finds its callees from the calls in its body, each grouped under its definition in effect
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 
-// One function of a file's leaves: its head's first leaf, the bracket that opens its region, the leaf after the one
-// that closes it, and the leaf that declares its name
+// One function of a file's leaves: its head's first leaf, and the bracket that opens its region. Also the leaf after
+// the one that closes it, and the leaf that declares its name
 typedef struct
 {
     unsigned int head;
@@ -20,8 +20,8 @@ typedef struct
     unsigned int end;
     unsigned int name;
 } CliCallsFunction;
-// A file read for its calls: its text, `open_text`'s or the disk's mapped, its size and which, its leaves, and its
-// functions in a line, how many
+// A file read for its calls: its text, `open_text`'s or the disk's mapped, and its size and which. Also its leaves, and
+// its functions in a line, how many
 typedef struct
 {
     char *text;
@@ -32,7 +32,7 @@ typedef struct
     PlatformText functions;
     unsigned int count;
 } CliCallsFile;
-// The calls found: each one, its paths with a zero after each, and the file the usages are read in
+// The found calls: each one, and its paths with a zero after each. Also the file that the code reads the usages in
 typedef struct
 {
     PlatformText found;
@@ -42,8 +42,8 @@ typedef struct
 // the max bytes the regions, the calls and the usages each grow to
 #define CLI_CALLS_CAPACITY (4ULL << 20u)
 
-// One call found: the file and line of its definition in effect, or of the function it is in, a place among the
-// paths, its name's span and where the call is
+// One found call: the file and line of its definition in effect, or of the function that it is in, a place among the
+// paths. Also its name's span, and where the call is
 typedef struct
 {
     unsigned long long path;
@@ -109,9 +109,9 @@ EMBED_INLINE CliCallsFunction calls_function_at(const SymbolsCallsCtx *args)
     return one;
 }
 
-// the functions of the file's leaves read: each region its grammar's opening bracket opens at no depth whose head holds
-// the leaf that declares a function, its head after the last statement's end or region at no depth or the last
-// directive's line
+// the functions of the file's leaves, read. Each is a region that its grammar's opening bracket opens at no depth,
+// whose head holds the leaf that declares a function. Its head goes after the last statement's end, or region at no
+// depth, or the last directive's line
 EMBED_INLINE void calls_functions_read(const SymbolsCallsCtx *args)
 {
     const CliLeafRead *const read = &args->file_out->read;
@@ -166,8 +166,8 @@ EMBED_INLINE void calls_functions_read(const SymbolsCallsCtx *args)
     }
 }
 
-// the tree's file at `path` read, its text `open_text`'s else the disk's, its leaves and its functions: 1, 0 where it
-// has no text or its language is none read here, or -1 where the cells cannot meet it
+// the tree's file at `path` read: its text, `open_text`'s else the disk's, its leaves and its functions. 1, 0 where it
+// has no text or its language is not one that this file reads, or -1 where the cells cannot meet it
 static int calls_file_read(const SymbolsCallsCtx *args)
 {
     CliCallsFile *file = args->file_out;
@@ -183,7 +183,7 @@ static int calls_file_read(const SymbolsCallsCtx *args)
     {
         char full[CLI_PATH_MAX_LEN];
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_tree_root, .relative = path, .joined = full);
-        // a text read mapped is read and never written
+        // the code reads a mapped text and never writes it
         file->text = (char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
                                         .size_pointer = &file->size, .owner = g_cli_code_owner);
     }
@@ -300,7 +300,7 @@ EMBED_INLINE CliCallFound calls_found_at(const SymbolsCallsCtx *args)
     return one;
 }
 
-// a call put after those found: the file and span its group is keyed by, and where it is
+// a call put after the found ones: the file and span that key its group, and where it is
 EMBED_INLINE void calls_found_append(const SymbolsCallsCtx *args)
 {
     const CliCallFound one = {platform_text_size(&args->calls->paths), args->line, args->from, args->to, args->site};
@@ -345,8 +345,8 @@ EMBED_INLINE unsigned int calls_leaf_at(const SymbolsCallsCtx *args)
     return args->file->read.count;
 }
 
-// the usages of one file among those found from `first` to before `end`, each a call grouped under the function it
-// is in, each function passed to `each` with its calls' places
+// the usages of one file among those found from `first` to before `end`. Each is a call grouped under the function that
+// it is in. Each function goes to `each` with its calls' places
 EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
 {
     const char *const path =

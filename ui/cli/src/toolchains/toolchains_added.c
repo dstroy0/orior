@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains_added.c: the toolchains and groups the reader added, stored in user_toolchains.json in orior's own folder,
-// and the files of orior's own folder these are stored in read and written
+// toolchains_added.c: the toolchains and groups that the reader added, stored in user_toolchains.json in orior's own
+// folder. Also the reads and writes of the files of orior's own folder that hold them
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
@@ -64,7 +64,7 @@ int cli_toolchains_file_save(const CliToolchainsPathCtx *args)
     {
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     }
-    // the text passed to the file as it is written, a piece at a time
+    // the text passed to the file as the call writes it, a piece at a time
     CliFileWriting file;
     char piece[4096];
     const int begun =
@@ -264,7 +264,7 @@ void cli_toolchains_groups(const CliToolchainsEachCfg *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
-// whether a group is among those listed: retained while each is passed
+// whether a group is among the listed ones, kept while the call passes each one
 typedef struct
 {
     const char *group;
@@ -320,12 +320,13 @@ EMBED_INLINE void cli_id_get(const ToolchainsAddedCtx *args)
     args->id[length] = '\0';
 }
 
-// The keys of a tool in the order its struct writes them, each written where it is given and not empty
+// The keys of a tool in the order that its struct writes them. The call writes each where the tool gives it and it is
+// not empty
 static const char *const s_tool_keys[21] = {
     "id",       "name",   "group",  "for",     "programs", "version", "env",   "notIn",  "formats",  "runs",  "server",
     "debugger", "builds", "format", "checker", "only",     "install", "setup", "places", "contains", "needed"};
 
-// whether a member's value is written: one that is no empty list, empty object, null or false
+// whether the call writes a member's value: one that is no empty list, empty object, null or false
 EMBED_INLINE int cli_write(const ToolchainsAddedCtx *args)
 {
     if (args->value == CLI_JSON_NONE)
@@ -381,9 +382,9 @@ EMBED_INLINE void cli_programs_read(const ToolchainsAddedCtx *args)
     }
 }
 
-// the value of the tool's member `key` put in `json`: the `id`, `name`, `group` or `for` made here as a text, the
-// list of `programs`, or else the member of the tool `tool` in `json_read` where it is written: its node, or
-// CLI_JSON_NONE
+// the value of the tool's member `key`, put in `json`. That is the `id`, `name`, `group` or `for`, made here as a text,
+// or the list of `programs`. Else it is the member of the tool `tool` in `json_read`, where the file holds it. Its
+// node, or CLI_JSON_NONE
 EMBED_INLINE unsigned int cli_tool_value(const ToolchainsAddedCtx *args)
 {
     const char *const named = args->key;
@@ -422,8 +423,8 @@ EMBED_INLINE unsigned int cli_tool_value(const ToolchainsAddedCtx *args)
                : CLI_JSON_NONE;
 }
 
-// the tool `made` in `json` written as its struct is, each key of s_tool_keys in turn with its value where it has
-// one, the first five as an empty text where they have none
+// the tool `made` in `json`, written as its struct is: each key of s_tool_keys in turn, with its value where it has
+// one. The first five go as an empty text where they have none
 EMBED_INLINE void cli_tool_written(const ToolchainsAddedCtx *args)
 {
     for (unsigned int key = 0u; key < 21u; key += 1u)
@@ -481,8 +482,8 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
     CliJson bundled;
     CliJson json;
     const unsigned int tools = EMBED_CALL(cli_on_bundle, ToolchainsAddedCtx, .json = &bundled);
-    // the tool made takes what the given one contains, a node and its key for each of its members, its programs, and
-    // the two lists and the group made where the file has none
+    // the made tool takes what the given one contains: a node and its key for each of its members, and its programs.
+    // Also the two lists and the group, made where the file has none
     unsigned int nodes_more = 0u;
     unsigned long long text_more = 0ULL;
     EMBED_CALL(cli_json_tree_node_nodes.json_extent, CliJsonTreeNodeNodesCfg, .json_read = args->supplied,
@@ -573,7 +574,7 @@ EMBED_INLINE int cli_added_read(const ToolchainsAddedCtx *args)
     return 1;
 }
 
-// each item of a list that is `text`, or whose `key` is, taken out: how many were
+// each item of a list that is `text`, or whose `key` is `text`, taken out. How many the call took
 EMBED_INLINE unsigned int cli_alloc_out(const ToolchainsAddedCtx *args)
 {
     CliJson *json = args->json;

@@ -1,18 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_model.c: what a POM gives its children: its parents read first, by their relative path, `../pom.xml` where it
-// gives none, and in the local repository where the path contains no POM of it, eight above it at max; then its own
-// coordinates, its properties and its profiles', and the dependencies their management gives a version. The local
-// repository the user's settings name, and the program that runs a build. One model is read at a time, under its lock;
-// a POM larger than CLI_MAVEN_POM_TEXT is not read as a parent, and properties past what the model contains are left
-// out
+// maven_model.c: what a POM gives its children. First come its parents, by their relative path, `../pom.xml` where it
+// gives none. Where the path contains no POM of it, the code looks in the local repository, eight above it at max. Then
+// its own coordinates, its properties and its profiles', and the dependencies that their management gives a version.
+// Also the local repository that the user's settings name, and the program that runs a build.
+//
+// The code reads one model at a time, under its lock. It does not read a POM larger than CLI_MAVEN_POM_TEXT as a
+// parent, and leaves out properties past what the model contains
 #include "../command_line/pool.h"
 #include "maven_internal.h"
 
 #include "../text/text.h"
 
-// A POM read as a parent or as the user's settings: its bytes, mapped, and their size; the bytes NULL where it is not
-// there or is larger than CLI_MAVEN_POM_TEXT
+// A POM read as a parent or as the user's settings: its bytes, mapped, and their size. The bytes are NULL where it is
+// not there or is larger than CLI_MAVEN_POM_TEXT
 typedef struct
 {
     const unsigned char *bytes;
@@ -207,8 +208,8 @@ int cli_maven_user_settings(const CliMavenOutCtx *args)
 
 int cli_maven_local_repository(const CliMavenOutCtx *args)
 {
-    // the settings mapped and read into a tree; settings larger than a POM is read as are read as settings that are not
-    // there
+    // the settings mapped and read into a tree. The code treats settings larger than CLI_MAVEN_POM_TEXT as settings
+    // that are not there
     char path[CLI_PATH_MAX_LEN];
     if (EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = path))
     {
@@ -217,7 +218,7 @@ int cli_maven_local_repository(const CliMavenOutCtx *args)
         if (mapped.bytes != NULL)
         {
             CliXml settings;
-            // the file's bytes are read as its text
+            // the code reads the file's bytes as its text
             EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = (const char *)mapped.bytes,
                        .size = mapped.size, .xml_out = &settings);
             VerbaLinea named = {args->out_capacity, CLI_PATH_MAX_LEN, 0ULL};
@@ -262,8 +263,8 @@ EMBED_INLINE int model_text_get(const MavenModelCtx *args)
     return found;
 }
 
-// the POM the `<parent>` at `parent` of the POM at `path` names, mapped into `mapped`: 1 with its path, or 0 where none
-// is found
+// the POM that the `<parent>` at `parent` of the POM at `path` names, mapped into `mapped`. 1 with its path, or 0 where
+// the code finds none
 EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
 {
     const char *path = args->path;
@@ -440,7 +441,8 @@ static void model_read(const MavenModelCtx *args)
             EMBED_CALL(model_parent_pom, MavenModelCtx, .path = args->path, .xml = xml, .parent = parent,
                        .place = place, .mapped_pointer = &mapped))
         {
-            // the parent's bytes are read as its text; what the model retains of it is copied into the model's text
+            // the code reads the parent's bytes as its text, and copies what the model keeps of it into the model's
+            // text
             EMBED_CALL(model_read, MavenModelCtx, .path = place, .text = (const char *)mapped.bytes,
                        .size = mapped.size, .depth = args->depth + 1u, .model = args->model);
             EMBED_CALL(model_unmapped, MavenModelCtx, .mapped = mapped);

@@ -1,9 +1,9 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# A window of the sweep's own: the released window started on a tree of dummy files, with a home of its own, so a
-# sweep neither reads nor changes the reader's orior. On Windows it is put on the display the sweep is given,
-# \\.\DISPLAY1 unless another is named, and its pixels are read off the screen there.
+# A window of the sweep's own: the released window started on a tree of dummy files, with a home of its own. Thus a
+# sweep neither reads nor changes the reader's orior. On Windows it goes on the display that the sweep gets,
+# \\.\DISPLAY1 unless the caller names another. The sweep reads its pixels off the screen there.
 
 import json
 import os
@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 TOP = HERE.parents[1]
 GUI = Path(harness_window.program())
 
-# The seconds the window is given to show its frame once started
+# The seconds that the window gets to show its frame once started
 DISPLAYED_S = 120
 
 # The dummy files of the sweep's tree
@@ -112,7 +112,7 @@ class Window:
         return True
 
     def ended(self):
-        """The window's process ended, its exit code where it has ended on its own, else None."""
+        """The window's process ended, its exit code where it ended on its own, else None."""
         code = self.process.poll()
         if code is None:
             self.process.kill()
@@ -120,7 +120,7 @@ class Window:
         return code
 
     def restarted(self):
-        """The window ended and started again on the same home and tree: the exit code it had ended with, or None
+        """The window ended and started again on the same home and tree. The exit code that it ended with, or None
         where it was still running."""
         code = self.ended()
         self.start()

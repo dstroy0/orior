@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compile_db_gather.c: the database gathered from the tree's builds: each CMake build's entries from its file API
-// reply, and each Meson build's compile_commands.json, written together where they changed, and read for the
-// compilers they name
+// compile_db_gather.c: the database gathered from the tree's builds. That is each CMake build's entries from its file
+// API reply, and each Meson build's compile_commands.json. The code writes them together where they changed, and reads
+// them for the compilers that they name
 #include "../command_line/pool.h"
 #include "../text/sift.h"
 #include "../text/text.h"
 #include "compile_db_internal.h"
 
-// the bytes of the tree's own database read and sifted at once, and the bytes each piece reads on past its own so a
-// key near its end is read whole
+// the bytes of the tree's own database that the code reads and sifts at once. Also the bytes that each piece reads on
+// past its own. Thus the code reads a key near its end whole
 #define CLI_COMPILER_PIECE (1ULL << 20u)
 #define CLI_COMPILER_OVERLAP (4ULL * CLI_PATH_MAX_LEN)
 
@@ -48,7 +48,7 @@ typedef struct
     char *compiler;
 } CompileDbGatherCtx;
 // the compiler `compiler`, its backslashes made slashes, put among the database's in order where it is not there yet
-// and the list has room, the database marked one that names cl where it is
+// and the list has room. The code marks the database as one that names cl where it is
 static void cli_compiler_note(const CompileDbGatherCtx *args)
 {
     EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = args->compiler,
@@ -85,7 +85,8 @@ static void cli_compiler_note(const CompileDbGatherCtx *args)
         args->database->msvc || EMBED_CALL(cli_compile_db_table.is_cl, CliCompileDbCfg, .compiler = args->compiler);
 }
 
-// a database of the entries `entries`, given to clangd from `folder` where one is given, with the compilers they name
+// a database of the entries `entries`, given to clangd from `folder` where the caller gives one, with the compilers
+// that they name
 static void cli_of_entries(const CompileDbGatherCtx *args)
 {
     const CliJson *const json = &g_cli_gather.json;
@@ -133,7 +134,7 @@ static void cli_of_entries(const CompileDbGatherCtx *args)
     }
 }
 
-// The tree's own database sifted for its compilers: the database, the piece of the file read, its bytes, and the
+// The tree's own database sifted for its compilers: the database, the read piece of the file, and its bytes. Also the
 // place past which a hit is too near the piece's end for its value to be whole
 typedef struct
 {
@@ -143,8 +144,8 @@ typedef struct
     unsigned long long whole_before;
 } CliCompilerSift;
 
-// one place the sift found an entry's key at: the compiler its value names noted, the first string of an arguments
-// array or the first word of a command's string, its escapes read
+// one place that the sift found an entry's key at. The code notes the compiler that its value names. That is the first
+// string of an arguments array, or the first word of a command's string, its escapes read
 static void cli_compiler_found(const CliEachAtCfg *args)
 {
     const CliCompilerSift *const sift = (const CliCompilerSift *)args->context;
@@ -205,8 +206,8 @@ static void cli_compiler_found(const CliEachAtCfg *args)
     }
 }
 
-// the tree's own database at `path` read a piece at a time and sifted for the keys that hold a compiler, no tree of it
-// built, its compilers into `database`, which is given to clangd from no folder
+// the tree's own database at `path`, read a piece at a time and sifted for the keys that hold a compiler. The code
+// builds no tree of it. Its compilers go into `database`, which clangd gets from no folder
 static void cli_of_file(const CompileDbGatherCtx *args)
 {
     args->database->has_folder = 0;
@@ -245,7 +246,7 @@ static void cli_of_file(const CompileDbGatherCtx *args)
     g_platform_guard->persistent_buf_release(piece, g_cli_compile_owner);
 }
 
-// a project's entries stored where it has none yet or these were configured later
+// a project's entries stored where it has none yet, or where the build configured these later
 EMBED_INLINE void cli_project_append(const CompileDbGatherCtx *args)
 {
     unsigned long long time = args->time;
@@ -308,12 +309,12 @@ EMBED_INLINE void cli_write(const CompileDbGatherCtx *args)
     g_platform_guard->persistent_buf_release(out.out, g_cli_build_owner);
 }
 
-// the gathering itself, its cells taken: the database's compilers and folder
+// the gather itself, its cells taken: the database's compilers and folder
 EMBED_INLINE void gather_reserve(const CompileDbGatherCtx *args);
 
 void cli_compile_gather(const CliCompileDbRootCtx *args)
 {
-    // the tree's own database is sifted for its compilers, no tree of it built
+    // the code sifts the tree's own database for its compilers, and builds no tree of it
     if (args->inputs_read->own)
     {
         EMBED_CALL(cli_of_file, CompileDbGatherCtx, .path = args->inputs_read->file[0].path,

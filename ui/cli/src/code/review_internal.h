@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// review_internal.h: what the review sources share: the files a change touched with their texts, and the pieces and
-// the files named apart the comparison of them gives, guarded by the review's lock
+// review_internal.h: what the review sources share. That is the files that a change touched, with their texts, and the
+// pieces and the files named apart that the comparison of them gives. The review's lock guards them
 #ifndef REVIEW_INTERNAL_H
 #define REVIEW_INTERNAL_H
 #include "embed_dispatch_layout.h"
@@ -13,8 +13,8 @@ typedef struct CliReviewCtx CliReviewCtx;
 typedef struct CliReviewTextLengthCtx CliReviewTextLengthCtx;
 typedef struct CliReviewTextLengthTypeCtx CliReviewTextLengthTypeCtx;
 
-// the max files a change reviewed touches and the bytes of their texts; the max pieces and the bytes of their
-// texts; the bytes each text is read in; and the max calls the pieces make in all
+// the max files that a reviewed change touches, and the bytes of their texts. The max pieces, and the bytes of their
+// texts. The bytes that the code reads each text in, and the max calls that the pieces make in all
 #define CLI_REVIEW_FILES 1024u
 #define CLI_REVIEW_TEXT (1u << 25u)
 #define CLI_REVIEW_PIECES 8192u
@@ -25,8 +25,8 @@ typedef struct CliReviewTextLengthTypeCtx CliReviewTextLengthTypeCtx;
 // the max lines of a text the review reads
 #define CLI_REVIEW_LINES (1u << 18u)
 
-// A file a change touched: its path now and its path before, and its text before and now, each where it has one, as
-// places in the texts
+// A file that a change touched: its path now and its path before, and its text before and now, each where it has one.
+// These are places in the texts
 typedef struct
 {
     unsigned int path;
@@ -39,9 +39,9 @@ typedef struct
     int has_now;
 } CliReviewFile;
 
-// A piece of the review: a declaration's file and name and type, how the change touched it, the file it moved from
-// where that is another, its line, its text as it was and as it is, as places in the pieces' texts, and the pieces it
-// calls, `count` of them from `first` in the calls
+// A piece of the review: a declaration's file and name and type, and how the change touched it. Also the file that it
+// moved from, where that is another, and its line. Also its text as it was and as it is, as places in the pieces'
+// texts. Last, the pieces that it calls, `count` of them from `first` in the calls
 typedef struct
 {
     unsigned int path;
@@ -57,9 +57,9 @@ typedef struct
     unsigned int count;
 } CliReviewPiece;
 
-// A review: the files, their texts, the pieces, their texts and calls, and the files named apart; the texts and the
-// calls are in one cell at their max, the comparison's capacity a cell of cli_review_compared_bytes(), each taken
-// for one review under its lock and given back before the lock is
+// A review: the files, their texts, the pieces, their texts and calls, and the files named apart. The texts and the
+// calls are in one cell at their max, and the comparison's capacity is a cell of cli_review_compared_bytes(). The code
+// takes each for one review under its lock, and gives each back before it lets the lock go
 typedef struct
 {
     void *compared;
@@ -85,22 +85,25 @@ extern CliReview g_cli_review;
 // `length` bytes put in the pieces' texts, a 0 after them: their place, 0 where they do not fit, an empty text there
 // (review_compare.c)
 unsigned int cli_review_piece_text_append(const CliReviewTextLengthCtx *args);
-// `length` bytes put in the files' texts, a 0 after them: their place, 0 where they do not fit; and a text written
-// into a line put after the files' texts where it was written whole, and the line given back: 1, or 0 (review_texts.c)
+// `length` bytes put in the files' texts, a 0 after them. Their place, 0 where they do not fit (review_texts.c)
 unsigned int cli_review_text_append(const CliReviewTextLengthCtx *args);
+// a text written into a line, put after the files' texts where the code wrote it whole, and the line given back. 1, or
+// 0
 int cli_review_text_add(const CliReviewLineCtx *args);
 
-// the files compared: the pieces, sorted by path and line, each with the pieces it calls, and the files named apart,
-// sorted, each once, in the comparison's capacity; and the bytes that capacity takes (review_compare.c)
+// the files compared: the pieces, sorted by path and line, each with the pieces that it calls. Also the files named
+// apart, sorted, each once, in the comparison's capacity (review_compare.c)
 void cli_review_compare(void);
+// the bytes that the comparison's capacity takes
 unsigned long long cli_review_compared_bytes(void);
 
-// `length` bytes of `text` with the whitespace at either end left off; the lines two texts contain alike, each line's
-// whitespace at its ends left off, into `same`, and the lines of the longer into `longest`, two texts of no lines
-// containing all alike: 1, or 0 where the cellblock could not meet the cell their lines are read into; and whether
-// `text` calls `name`: the name, not part of a longer one, then an opening parenthesis (review_text.c)
+// `length` bytes of `text` with the whitespace at either end left off (review_text.c)
 void cli_review_trim(const CliReviewTextLengthTypeCtx *args);
+// the lines that two texts contain alike, each line's whitespace at its ends left off, into `same`, and the lines of
+// the longer into `longest`. Two texts of no lines contain all alike. 1, or 0 where the cellblock could not meet the
+// cell that the code reads their lines into
 int cli_review_share(const CliReviewOneCtx *args);
+// whether `text` calls `name`: the name, not part of a longer one, then an opening parenthesis
 int cli_review_calls(const CliReviewCtx *args);
 
 struct CliReviewOneCtx

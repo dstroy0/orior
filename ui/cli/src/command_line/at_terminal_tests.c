@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// at_terminal_tests.c: the tree's tests run at the terminal and waited for, each test that failed reported with the
-// first line it printed, each file's coverage, and the counts, a run that ran no test or failed one refused; and the
-// settings a file or a folder syncs taken in, each file and setting named or every one that differs, and an import
-// undone
+// at_terminal_tests.c: the tree's tests run at the terminal and waited for. The code reports each failed test with the
+// first line that it printed, and each file's coverage and the counts. It refuses a run that ran no test or failed one.
+// Also the settings that a file or a folder syncs, taken in: each named file and setting, or every one that differs.
+// Last, an import undone
 #include "../machine/settings_sync.h"
 #include "../tests/test_runs.h"
 #include "../text/json_tree.h"
@@ -12,20 +12,20 @@
 #include "at_terminal.h"
 #include "callback_cfg.h"
 
-// Lines a run prints, buffered through the run: the line grown to them, and how many are buffered
+// Lines that a run prints, kept in a buffer through the run: the line grown to them, and how many the buffer holds
 typedef struct
 {
     PlatformText line;
     unsigned long long lines;
 } CliTestLines;
-// the max files and settings one import takes; the max bytes of the lines a run's failed tests or its coverage print;
-// and the max bytes of what is synced written as its differences or as an import
+// the max files and settings that one import takes, and the max bytes of the lines that a run's failed tests or its
+// coverage print. Also the max bytes of the synced settings, written as their differences or as an import
 #define CLI_AT_TERMINAL_ALLOCATED 4096u
 #define CLI_AT_TERMINAL_LINES (1u << 20u)
 #define CLI_AT_TERMINAL_TRANSFERRED (8ULL << 20u)
 
-// what a run of tests has reported: the tests that failed and the coverage, each a line, the counts once it is done,
-// and whether it is, under the lock its waiter waits on
+// what a run of tests reported: the failed tests and the coverage, each a line, and the counts once it finishes. Also
+// whether it finished, under the lock that its waiter waits on
 static CliTestLines s_failed;
 static CliTestLines s_covered;
 static char s_counts[4096];
@@ -70,7 +70,8 @@ EMBED_INLINE void tests_lines_begin(const AtTerminalTestsCtx *args)
     lines->lines = 0ULL;
 }
 
-// the lines buffered written into `into` and a line's end after them, where any are buffered, and their cell given back
+// the buffered lines written into `into`, with a line's end after them where the buffer holds any, and their cell given
+// back
 EMBED_INLINE void tests_lines_write(const AtTerminalTestsCtx *args)
 {
     if (mmgr_line_ok(&args->lines->line.line) && (args->lines->lines > 0ULL))
@@ -161,8 +162,8 @@ EMBED_INLINE void tests_counts(const AtTerminalTestsCtx *args)
     s_good = (failed == 0ULL) && (passed + skipped > 0ULL);
 }
 
-// what a run reports taken, read into a tree of its size given back after: a test that failed, a file's coverage, and
-// the counts at its end
+// what a run reports, taken and read into a tree of its size, given back after. That is a failed test, a file's
+// coverage, and the counts at its end
 static void tests_event(const CliEachJsonSizeCfg *args)
 {
     unsigned long long size = args->size;
@@ -304,8 +305,8 @@ int cli_at_terminal_tests(const CliAtTerminalRootCfg *args)
     return good;
 }
 
-// what the line `grown` wrote read into `json`, a tree of its size, and the line ended: the tree's root, or
-// CLI_JSON_NONE with the tree containing nothing where the text or its tree could not be parsed
+// what the line `grown` wrote, read into `json`, a tree of its size, and the line ended. The tree's root, or
+// CLI_JSON_NONE with an empty tree where the code could not parse the text or its tree
 EMBED_INLINE unsigned int tests_tree_get(const AtTerminalTestsCtx *args)
 {
     CliJson *json = args->json_out;
