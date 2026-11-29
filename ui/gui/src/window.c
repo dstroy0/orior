@@ -6724,7 +6724,8 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
                          .count = args->count);
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-changes"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-changes") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "change-show"))
     {
         // the file's changes against the last commit side by side over the editor, the displayed view's without a word
         char why[CLI_ERR_MSG_MAX_LEN];
