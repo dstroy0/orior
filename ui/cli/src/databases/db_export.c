@@ -1,16 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_export.c: the rows buffered, and then the rest the run gives, written to a file as CSV, TSV or JSON lines, the run
-// read on to its end and not run again, and how many are written reported after each 4096 it reads on
+// db_export.c: the buffered rows, and then the rest that the run gives, written to a file as CSV, TSV or JSON lines.
+// The code reads the run on to its end and does not run it again. It reports how many it wrote after each 4096 that it
+// reads on
 #include "../command_line/callback_cfg.h"
 #include "../servers/lsp.h"
 #include "db_internal.h"
 
 #include "../text/text.h"
 
-// The writing of an export: its connection, its file and format, the bytes not yet written to it, whether a write
-// failed, how many rows it has written, the columns in the order a JSON line names them, each once, and a row's values;
-// the values, the order and the bytes not yet written one cell, the values and the order `columns` long
+// The write of an export: its connection, its file and format, and the bytes not yet written to it. Also whether a
+// write failed, and how many rows it wrote. Then the columns in the order that a JSON line names them, each once, and a
+// row's values. The values, the order and the unwritten bytes are one cell, the values and the order `columns` long
 typedef struct
 {
     CliDbOpen *open;
@@ -25,8 +26,8 @@ typedef struct
     CliDbValue *values;
     unsigned int columns;
 } CliDbExport;
-// the bytes written to the file at a time, the max of the values of one buffered row read back, and the bytes a value
-// of a JSON line is written in
+// the bytes written to the file at a time, and the max of the values of one buffered row read back. Also the bytes that
+// the code writes a value of a JSON line in
 #define CLI_DB_EXPORT_CAPACITY (1u << 20u)
 #define CLI_DB_EXPORT_ROW (1u << 20u)
 #define CLI_DB_EXPORT_VALUE_MORE 64ULL
@@ -40,7 +41,7 @@ typedef struct
     const CliDbValue *values;
     unsigned int count;
 } DbExportCtx;
-// the bytes waiting written to the file
+// the pending bytes written to the file
 EMBED_INLINE void export_flush(const DbExportCtx *args)
 {
     if ((args->export->pending_size > 0u) && !args->export->broke)
@@ -52,7 +53,7 @@ EMBED_INLINE void export_flush(const DbExportCtx *args)
     args->export->pending_size = 0ULL;
 }
 
-// a text written after the bytes waiting, written out first where it does not fit after them
+// a text written after the pending bytes, with them written out first where it does not fit after them
 EMBED_INLINE void export_append(const DbExportCtx *args)
 {
     unsigned long long size = args->size;
@@ -72,16 +73,16 @@ EMBED_INLINE void export_append(const DbExportCtx *args)
     args->export->pending_size += size;
 }
 
-// a value written into a line of CSV: as it is, or quoted with its quotes doubled where it contains a comma, a quote or
-// a line's end
+// a value written into a line of CSV: as it is, or quoted with its quotes doubled. It goes quoted where it contains a
+// comma, a quote or a line's end
 EMBED_INLINE void export_csv_value(const DbExportCtx *args)
 {
     if (args->value->null)
     {
         return;
     }
-    // a value with a comma, a quote or a line end in it is quoted, each quote in it doubled; the bytes between the
-    // quotes go out in runs, found a word at a time
+    // the code quotes a value with a comma, a quote or a line end in it, and doubles each quote in it. The bytes
+    // between the quotes go out in runs, found a word at a time
     const char *const text = args->value->text;
     const unsigned long long size = args->value->size;
     if (EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = 0ULL, .size = size,
@@ -112,7 +113,7 @@ static void export_line(const DbExportCtx *args)
     char piece[CLI_DB_FIELD];
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->export->format, .other = "json", .cap = CLI_POOL_BYTES}))
     {
-        // an object of each column's name and value, the names in order and a name named twice retaining its last value
+        // an object of each column's name and value, the names in order. A name named twice keeps its last value
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = "{", .size = 1ULL);
         for (unsigned int at = 0u; at < args->export->ordered; at += 1u)
         {

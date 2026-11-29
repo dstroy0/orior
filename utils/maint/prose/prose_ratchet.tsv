@@ -724,7 +724,6 @@ ui/cli/src/command_line/commands.c	30
 ui/cli/src/command_line/commands.h	34
 ui/cli/src/command_line/rings.h	11
 ui/cli/src/command_line/threads.c	2
-ui/cli/src/comms/comms.c	13
 ui/cli/src/comms/comms.h	38
 ui/cli/src/comms/comms_internal.h	18
 ui/cli/src/comms/comms_view.c	1
@@ -739,7 +738,6 @@ ui/cli/src/comms/sessions.h	25
 ui/cli/src/comms/transfer.h	17
 ui/cli/src/databases/db.h	28
 ui/cli/src/databases/db_children.c	4
-ui/cli/src/databases/db_export.c	12
 ui/cli/src/databases/db_grid.c	21
 ui/cli/src/databases/db_grid.h	21
 ui/cli/src/databases/db_internal.h	18
@@ -759,7 +757,6 @@ ui/cli/src/debug/profile.c	17
 ui/cli/src/debug/recording_internal.h	39
 ui/cli/src/debug/recording_read.c	30
 ui/cli/src/debug/recording_serve.c	20
-ui/cli/src/deploy/deploy.h	12
 ui/cli/src/deploy/deploy_internal.h	31
 ui/cli/src/deploy/deploy_run.c	13
 ui/cli/src/deploy/devcontainer.h	17
@@ -804,7 +801,6 @@ ui/cli/src/notebooks/notebook_cells_internal.h	29
 ui/cli/src/notebooks/notebook_edit.h	14
 ui/cli/src/notebooks/notebook_kernel.c	14
 ui/cli/src/notebooks/notebook_kernel.h	13
-ui/cli/src/notebooks/notebook_merge.c	12
 ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate.h	16
 ui/cli/src/plugins/validate_internal.h	19
@@ -819,13 +815,11 @@ ui/cli/src/programs/executables_internal.h	31
 ui/cli/src/programs/executables_steps.c	1
 ui/cli/src/requests/requests.h	38
 ui/cli/src/requests/requests_curl.c	13
-ui/cli/src/requests/requests_history.c	13
+ui/cli/src/requests/requests_history.c	1
 ui/cli/src/requests/requests_internal.h	44
 ui/cli/src/runs/job_runs.c	29
 ui/cli/src/runs/job_runs_internal.h	2
-ui/cli/src/runs/qry.c	12
 ui/cli/src/runs/qry.h	53
-ui/cli/src/runs/ran.c	13
 ui/cli/src/runs/runner.c	2
 ui/cli/src/runs/runner_run.c	21
 ui/cli/src/scripts/scripts.c	2

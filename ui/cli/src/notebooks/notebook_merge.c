@@ -3,9 +3,9 @@
 // notebook_merge.c: a notebook's cells as a diff compares them, and the cells two sides of a merge make of their base
 #include "notebook_internal.h"
 
-// A merge's work state, one cell sized to the cells of its three books: the cells of each side, where each base cell
-// is on each side, CLI_JSON_NONE where it is on none, and the table of the longest runs of the same cells, a
-// row for each base cell and one more, each as wide as the longer side and one more
+// A merge's work state, one cell sized to the cells of its three books. That is the cells of each side, and where each
+// base cell is on each side, CLI_JSON_NONE where it is on none. Also the table of the longest runs of the same cells, a
+// row for each base cell and one more. Each row is as wide as the longer side and one more
 typedef struct
 {
     unsigned int *base;
@@ -15,7 +15,7 @@ typedef struct
     unsigned int *theirs_at;
     unsigned int *table;
 } CliMergeWorkState;
-// the max lines of one cell's source two cells are compared by
+// the max lines of one cell's source that the code compares two cells by
 #define CLI_NOTEBOOK_LINES 4096u
 
 typedef struct
@@ -73,8 +73,8 @@ EMBED_INLINE void cli_line_ended(const NotebookMergeCtx *args)
     }
 }
 
-// an `output` of a cell in `json` written after `out` for a diff, `begun` where the diff's text starts: its type, then
-// the text it shows or the error it raised, or else the types of its data
+// an `output` of a cell in `json`, written after `out` for a diff, `begun` where the diff's text starts. Its type, then
+// the text that it shows or the error that it raised, or else the types of its data
 EMBED_INLINE void cli_output_written(const NotebookMergeCtx *args)
 {
     const CliJson *const json = args->json;
@@ -124,7 +124,7 @@ EMBED_INLINE void cli_output_written(const NotebookMergeCtx *args)
     mmgr_line_ch(args->out, '\n');
 }
 
-// the `index`th `cell` of a book in `json` written after `out` for a diff, `begun` where the diff's text starts: its
+// the `index`th `cell` of a book in `json`, written after `out` for a diff, `begun` where the diff's text starts. Its
 // place and type, its source on lines of its own, and each of its outputs
 EMBED_INLINE void cli_cell_written(const NotebookMergeCtx *args)
 {
@@ -179,8 +179,8 @@ int cli_notebook_for_diff(const CliNotebookTextCfg *args)
     }
     return 1;
 }
-// the lines of a text, CLI_NOTEBOOK_LINES at max, each its start and its end, into `lines` where it is given:
-// their count
+// the lines of a text, CLI_NOTEBOOK_LINES at max, each its start and its end, into `lines` where the caller gives it.
+// Their count
 EMBED_INLINE unsigned int cli_lines_split(const NotebookMergeCtx *args)
 {
     unsigned int count = 0u;
@@ -201,9 +201,9 @@ EMBED_INLINE unsigned int cli_lines_split(const NotebookMergeCtx *args)
     return count;
 }
 
-// whether two cells' sources are alike enough to be one cell: at least half their lines shared, each line of
-// one matched to the first line of the other like it not matched yet; the lines of both, and which of the other's are
-// matched, in a cell of their count, two that cannot be given one not alike
+// whether two cells' sources are alike enough to be one cell: at least half their lines shared. The code matches each
+// line of one to the first line of the other like it that has no match yet. The lines of both, and which of the other's
+// have a match, go in a cell of their count. Two cells that the pool cannot give that cell for are not alike
 EMBED_INLINE int cli_alike(const NotebookMergeCtx *args)
 {
     const CliJson *json = args->json;
@@ -288,8 +288,8 @@ EMBED_INLINE int cli_same_cell(const NotebookMergeCtx *args)
            EMBED_CALL(cli_alike, NotebookMergeCtx, .json = json, .one = one, .other = other);
 }
 
-// For each cell of `base`, where the same cell is in `other`, by the longest run of matches in order, as a diff
-// aligns lines, the table of runs stored in `runs`, a row of `m` and one more for each of `n` and one more
+// For each cell of `base`, where the same cell is in `other`, by the longest run of matches in order, as a diff aligns
+// lines. The table of runs goes in `runs`, a row of `m` and one more for each of `n` and one more
 static void cli_align(const NotebookMergeCtx *args)
 {
     const unsigned long long width = (unsigned long long)args->m + 1ULL;
@@ -348,7 +348,7 @@ static void cli_align(const NotebookMergeCtx *args)
 #undef CLI_RUN
 }
 
-// the cells of a book's `cells`, at max CLI_NOTEBOOK_CELLS, into `cells` where it is given: their count
+// the cells of a book's `cells`, at max CLI_NOTEBOOK_CELLS, into `cells` where the caller gives it. Their count
 EMBED_INLINE unsigned int cli_cells(const NotebookMergeCtx *args)
 {
     const CliJson *json = args->json;
@@ -370,8 +370,8 @@ EMBED_INLINE unsigned int cli_cells(const NotebookMergeCtx *args)
     return count;
 }
 
-// the base cell a cell one side added follows there: the nearest cell before it that is for a base cell, by that
-// base cell's place, or CLI_JSON_NONE for the head
+// the base cell that a cell one side added follows there. That is the nearest cell before it that is for a base cell,
+// by that base cell's place, or CLI_JSON_NONE for the head
 EMBED_INLINE unsigned int cli_follows(const NotebookMergeCtx *args)
 {
     for (unsigned int before = args->index; before > 0u; before -= 1u)
@@ -449,8 +449,8 @@ EMBED_INLINE int cli_same_source(const NotebookMergeCtx *args)
            (memor.cmp(&(MemoriaCfg){.src = source, .other = other_source, .bytes = length}) == 0);
 }
 
-// the cells each side added after the base cell `after`, CLI_JSON_NONE for the head, put as entries: ours, then each
-// of theirs no cell of ours added there contains the source of
+// the cells that each side added after the base cell `after`, CLI_JSON_NONE for the head, put as entries. Ours come
+// first, then each of theirs whose source no cell of ours added there contains
 EMBED_INLINE void cli_added_append(const NotebookMergeCtx *args)
 {
     for (unsigned int index = 0u; index < args->ours; index += 1u)

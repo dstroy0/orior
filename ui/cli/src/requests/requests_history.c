@@ -1,27 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_history.c: each request's last answers stored in orior's own folder, under requests/, a folder for the file
-// named by the SHA-256 of its path and a file for the request named by the SHA-256 of its key, the last answer first,
-// ten of them, each body cut to 1 MiB; and the answers stored read back
+// requests_history.c: each request's last answers, stored in orior's own folder under requests/. The SHA-256 of the
+// file's path names a folder for the file, and the SHA-256 of its key names a file for the request. The last answer
+// goes first, ten of them, each body cut to 1 MiB. Also the stored answers, read back
 #include "../command_line/pool.h"
 #include "../text/digest.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "requests_internal.h"
 
-// the max one answer stored takes, written, and the bytes the answers are buffered in before each piece is added to
-// the file
+// the max that one stored answer takes, written. Also the bytes that the code buffers the answers in before it adds
+// each piece to the file
 #define CLI_REQUESTS_PIECE (16u << 20u)
 #define CLI_REQUESTS_CAPACITY 16384u
 
-// The file the answers are added to as their line fills: its path, and whether the next piece makes it anew
+// The file that the code adds the answers to as their line fills: its path, and whether the next piece makes it anew
 typedef struct
 {
     const char *path;
     int fresh;
 } CliStateWriting;
 
-// a piece added to the file the answers are written in, the first made anew: 1, or 0 where it could not be
+// a piece added to the file that holds the answers, the first made anew. 1, or 0 where the code could not add it
 static int history_append(void *context, const char *bytes, size_t size)
 {
     CliStateWriting *const writing = context;
@@ -65,8 +65,8 @@ EMBED_INLINE void history_by_name(const RequestsHistoryCtx *args)
     mmgr_line_put_n(args->out, digest, 16u);
 }
 
-// the folder in orior's own folder that stores the answers of the requests of the file at `path`, into `folder`, which
-// is sized for CLI_PATH_MAX_LEN: 1, or 0 with why given. The path is named with the system's own separator, as Rust's
+// the folder in orior's own folder that stores the answers of the requests of the file at `path`, into `folder`. It has
+// room for CLI_PATH_MAX_LEN. 1, or 0 with why given. The code names the path with the system's own separator, as Rust's
 // PathBuf writes it
 EMBED_INLINE int history_folder(const RequestsHistoryCtx *args)
 {
@@ -99,8 +99,8 @@ EMBED_INLINE int history_folder(const RequestsHistoryCtx *args)
     return 1;
 }
 
-// the file in `folder` that stores the answers of the request named `key`, and the file it is written as before it
-// takes that one's place, into `file` and `writing`, which each are sized for CLI_PATH_MAX_LEN: 1, or 0 where a path
+// the file in `folder` that stores the answers of the request named `key`, and the file that the code writes before it
+// takes that one's place. These go into `file` and `writing`, each with room for CLI_PATH_MAX_LEN. 1, or 0 where a path
 // does not fit
 EMBED_INLINE int history_file(const RequestsHistoryCtx *args)
 {
@@ -121,8 +121,9 @@ EMBED_INLINE int history_white(const RequestsHistoryCtx *args)
     return (args->byte == ' ') || (args->byte == '\t') || (args->byte == '\r') || (args->byte == '\n');
 }
 
-// the answers the file at `file` stores, an array of them, its bytes mapped into `*bytes`, `*size` of them, and where
-// its first item may start into `*first`: 1, or 0 where there is none or it contains no array, nothing then mapped
+// the answers that the file at `file` stores, an array of them. Its bytes go mapped into `*bytes`, `*size` of them, and
+// where its first item can start goes into `*first`. 1, or 0 where there is none or it contains no array, with nothing
+// mapped then
 EMBED_INLINE int history_read(const RequestsHistoryCtx *args)
 {
     const unsigned char **bytes = args->bytes_u8s;

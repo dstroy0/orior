@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// comms.c: the parts registered and their grants, the listeners on each channel, and each message sent: refused where
-// its sender may not send there, else counted, stored among its channel's last, and passed to every listener the
-// channel's name is granted to. The tables, each part's grants and each stored message live in movable cells, read by
-// value and written back
+// comms.c: the registered parts and their grants, the listeners on each channel, and each sent message. The code
+// refuses a message where its sender cannot send there. Else it counts it, stores it among its channel's last, and
+// passes it to every listener that has a grant of the channel's name. The tables, each part's grants and each stored
+// message live in movable cells, read by value and written back
 #include "../command_line/callback_cfg.h"
 #include "comms_internal.h"
 
@@ -13,7 +13,7 @@
 
 CliCommsWorkState g_cli_comms = {0};
 
-// the tables taken in their one movable cell, all empty, as the first of them is needed; under the lock
+// the tables taken in their one movable cell, all empty, as the code first needs one of them, under the lock
 static void comms_tables_init(void)
 {
     if (g_cli_comms.tables != NULL)
@@ -25,8 +25,8 @@ static void comms_tables_init(void)
     {
         return;
     }
-    // the stored rings borrow their bytes, so they are fixed, outside the pool, where they punch no hole in the
-    // persistent tier; emptied here for each begin
+    // the stored rings borrow their bytes. Thus they stay fixed, outside the pool, where they punch no hole in the
+    // persistent tier. The code empties them here for each begin
     static CliCommsStored s_stored[CLI_COMMS_CHANNELS];
     // every place empty: the whole cell written as zeroes in one write from a temporary cell
     unsigned char *const zeroes = g_platform_guard->temporary_buf_alloc(COMMS_TABLES_BYTES, g_cli_comms_owner);
@@ -258,7 +258,7 @@ int cli_comms_register_persistent(const CliCommsNameCfg *args)
 }
 
 // the first of `required`, `count` of them, that no grant of `part` from `from`, `granted_count` of them, contains
-// within it, NULL where each is granted
+// within it. NULL where a grant holds each
 EMBED_INLINE const char *comms_beyond(const CommsCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
@@ -563,8 +563,9 @@ EMBED_INLINE void comms_traffic_counted(const CommsCtx *args)
                             .bytes = sizeof(traffic)});
 }
 
-// a message stored among the traffic at `traffic_at`'s last, past the max stored over the oldest: in the oldest's
-// cell where it fits, else in a larger cell with the oldest's given back; stored not at all where the cell is refused
+// a message stored among the traffic at `traffic_at`'s last. Past the max stored, it goes over the oldest. It goes in
+// the oldest's cell where it fits, else in a larger cell, with the oldest's given back. The code does not store it
+// where the pool refuses the cell
 EMBED_INLINE void comms_store(const CommsCtx *args)
 {
     const char *from = args->from_name;
@@ -616,8 +617,8 @@ EMBED_INLINE void comms_store(const CommsCtx *args)
 int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
 {
     unsigned long long *delivered = args->delivered;
-    // the listeners called once the lock is let go, each its function and context, in this speaker's own work state, as
-    // a listener called may send in turn
+    // the code calls the listeners once it lets the lock go, each its function and context, in this speaker's own work
+    // state. A called listener can send in turn
     CliCommsRecvFn recv_fns[CLI_COMMS_LISTENERS];
     void *calls_context[CLI_COMMS_LISTENERS];
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
@@ -694,7 +695,7 @@ int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
             const int got = EMBED_CALL(listener.recv, CliCommsRecvCfg, .context = listener.context,
                                        .channel = args->channel, .from = name, .body = args->body, .size = args->size);
             count += (got > 0) ? 1ULL : 0ULL;
-            // a listener whose reader is gone is let go
+            // the code lets go of a listener whose reader no longer exists
             if (got == 0)
             {
                 listener.reserved = 0;

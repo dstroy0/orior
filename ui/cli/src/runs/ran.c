@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ran.c: a program run and what it gave read, its errors on a thread of their own while its output is read, so
-// neither waits on a pipe the other fills; each read a piece at a time into cells of the pieces' own, and once the
-// pipe ends, the pieces joined in one cell the size of what came and given back
+// ran.c: a program run, and what it gave, read. Its errors go on a thread of their own while the code reads its output.
+// Thus neither waits on a pipe that the other fills. The code reads each a piece at a time into cells of the pieces'
+// own. Once the pipe ends, it joins the pieces in one cell the size of what came, and gives the pieces back
 #include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
 
-// the bytes one piece of what a run gives is read into
+// the bytes that the code reads one piece of what a run gives into
 #define CLI_RUN_RESULT_PIECE (64u << 10u)
 
 // A piece of what a run gave: the piece after it, its bytes read, and its bytes, after it in its cell
@@ -17,9 +17,9 @@ typedef struct CliRunResultPieceStruct
     char *bytes;
 } CliRunResultPiece;
 
-// A work state a run takes: the count of its reader's, writer's and watcher's ends, the process, the threads that read
-// its errors, write its input and watch its time, the input, the milliseconds it may run, whether its output has ended,
-// and what it gave
+// A work state that a run takes: the count of its reader's, writer's and watcher's ends, and the process. Also the
+// threads that read its errors, write its input and watch its time, and the input. Then the milliseconds that it can
+// run, whether its output ended, and what it gave
 typedef struct
 {
     CliWake wake;
@@ -35,8 +35,8 @@ typedef struct
     CliRunResult run_result;
 } CliRunResultWorkState;
 
-// the empty text a run that gave nothing points at, and the run passed out where the cells cannot meet a run, which
-// every run refuses
+// the empty text that a run that gave nothing points at. Also the run passed out where the cells cannot meet a run,
+// which every run refuses
 static char s_nothing[1];
 static CliRunResult s_refused = {s_nothing, 0ULL, s_nothing, 0ULL, 1, -1LL, 0};
 
@@ -90,7 +90,7 @@ void cli_run_result_free(const CliWordsCtx *args)
     }
 }
 
-// what is left in `pipe` read into a piece of the stack's and dropped, so that the program does not stay blocked on a
+// what remains in `pipe`, read into a piece of the stack's and dropped. Thus the program does not stay blocked on a
 // full pipe
 EMBED_INLINE void cli_pipe_drain(const RanCtx *args)
 {
@@ -98,13 +98,13 @@ EMBED_INLINE void cli_pipe_drain(const RanCtx *args)
     while (EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx, .pipe_handle = args->pipe,
                       .piece = reserve, .capacity = sizeof(reserve)) != 0ULL)
     {
-        // each piece read is dropped
+        // the code drops each read piece
     }
 }
 
-// what `pipe` gives read until it ends, a piece at a time, then joined in one cell of its size with a 0 after: the
-// text into `text`, the empty one where nothing came, its size into `size`, and 0 into `whole` where a cell could not
-// be taken and what came is not all stored
+// what `pipe` gives, read until it ends, a piece at a time, then joined in one cell of its size with a 0 after. The
+// text goes into `text`, the empty one where nothing came, and its size into `size`. 0 goes into `whole` where the pool
+// could not give a cell and the code did not store all that came
 static void cli_pipe_read(const RanCtx *args)
 {
     char **text = args->text;
@@ -197,8 +197,8 @@ static void cli_input_write(void *context)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &work_state->wake);
 }
 
-// the run's time watched until its output ends, the run ended with every process under it where it runs past its
-// limit first, the end reported
+// the run's time watched until its output ends. Where it runs past its limit first, the code ends the run with every
+// process under it, and reports the end
 static void cli_on_watch(void *context)
 {
     CliRunResultWorkState *const work_state = (CliRunResultWorkState *)context;
@@ -284,7 +284,7 @@ int cli_run_result_within(const CliWordsCtx *args)
     work_state->limit = args->milliseconds_u64;
     work_state->finished = 0;
     work_state->watcher = (CliThread){cli_on_watch, work_state};
-    // the reader and the writer each report their end, on a thread of their own or, where none starts, here; a watcher
+    // the reader and the writer each report their end, on a thread of their own or here, where none starts. A watcher
     // that cannot start leaves the run to take its time
     const unsigned int watching =
         ((args->milliseconds_u64 != 0ULL) &&

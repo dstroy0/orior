@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// qry.c: a run read from its shared memory while its writer runs and from its .qry where none does, its records of a
-// name joined, records appended to it, and the run the window is joined to
+// qry.c: a run read from its shared memory while its writer runs, and from its .qry where none does. Also its records
+// of a name, joined, records appended to it, and the run that the window joins
 #include "qry.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 
-// what a record contains is read for at max so many of its bytes, and in whole where it is at max so many; the max
-// records one read passes, a read of a run of any size taking a bounded capacity and going on from where it stopped at
-// the next; and the max runs viewed at once
+// the code reads what a record contains for at max so many of its bytes, and in whole where it is at max so many. The
+// max records that one read passes. A read of a run of any size takes a bounded capacity, and goes on from where it
+// stopped at the next. Also the max runs viewed at once
 #define CLI_TEXT_SMALL 4096ULL
 
 #define CLI_TEXT_MAX 65536ULL
@@ -22,8 +22,8 @@ typedef struct
     QryShared *run;
 } CliView;
 
-// the runs viewed, in a movable cell grown as more are viewed at once, the run the window is a member of to append
-// to, and the run the window's own work goes to: one lock contains them all
+// the viewed runs, in a movable cell that grows as the window views more at once. Also the run that the window is a
+// member of to append to, and the run that the window's own work goes to. One lock holds them all
 static const CarcerMovableEntry *s_views;
 static unsigned int s_views_capacity;
 static char s_member[CLI_PATH_MAX_LEN];
@@ -44,9 +44,9 @@ typedef struct
     int first;
     const char *path;
 } QryCtx;
-// The run at `path` viewed while its writer writes: its shared memory, or NULL where it writes no more or never made
-// the run. A view is pinned only while its run's writer writes: each call lets go of every view whose writer has
-// stopped, whichever run it is of. Called under the lock
+// The run at `path`, viewed while its writer writes. Its shared memory, or NULL where it writes no more or never made
+// the run. A view stays pinned only while its run's writer writes. Each call lets go of every view whose writer
+// stopped, whichever run it is of. The caller holds the lock
 static QryShared *cli_view(const QryCtx *args)
 {
     for (unsigned int at = 0u; at < s_views_capacity; at += 1u)
@@ -312,7 +312,8 @@ int cli_qry_stop(const CliQryPathOutCfg *args)
     return 1;
 }
 
-// the run the window's work goes to read from QRY the first time it is requested. Called under the lock
+// the run that the window's work goes to, read from QRY the first time that a caller requests it. The caller holds the
+// lock
 static void cli_window_read(void)
 {
     if (!s_window_read)
