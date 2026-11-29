@@ -5322,6 +5322,53 @@ EMBED_INLINE void window_clipboard_put(const GuiWindowCtx *args)
         .size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}), .text = args->name});
 }
 
+// The path under the tree that Cut or Copy kept, empty for none, and whether a paste moves it
+static char s_files_kept[CLI_PATH_MAX_LEN];
+static int s_files_kept_moves;
+
+// The kept path pasted into the folder `name` of the tree, or into the folder of the file `name`. A path that moves
+// is kept no more once it moves. The explorer lists again, and a notice tells why a paste failed
+EMBED_INLINE void window_files_pasted(const GuiWindowCtx *args)
+{
+    if (s_files_kept[0] == '\0')
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Cut or copy a file or a folder first.", .failed = 1});
+        return;
+    }
+    const char *const root = cli_command_line_root();
+    if (root == NULL)
+    {
+        return;
+    }
+    char full[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = args->name, .joined = full);
+    // a file's folder is its path up to its last slash, the tree's top where it has none
+    char into[CLI_PATH_MAX_LEN];
+    VerbaLinea folder = {into, sizeof(into), 0ULL};
+    const int is_folder = EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full);
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->name, .cap = length, .byte = '/'});
+    // the slash lies in the name
+    mmgr_line_put_n(&folder, args->name, is_folder ? length : ((slash != NULL) ? (unsigned long long)(slash - args->name)
+                                                                               : 0ULL));
+    (void)mmgr_line_finish(&folder);
+    const char *const from[1] = {s_files_kept};
+    char pairs[(2u * CLI_PATH_MAX_LEN) + 64u];
+    VerbaLinea out = {pairs, sizeof(pairs), 0ULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = root, .into = into, .from = from, .count = 1u,
+                    .moving = s_files_kept_moves, .out = &out, .err_msg = &err_msg))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The paste failed.",
+                                         .failed = 1});
+        return;
+    }
+    s_files_kept[0] = s_files_kept_moves ? '\0' : s_files_kept[0];
+    cli_files_explorer_refresh();
+    args->window->pending = 1;
+}
+
 // The commands the parts' menus run with their rows' `words`, `count` of them. A path opens, or a folder of the tree
 // opens or closes. A path, a commit's id or its message goes on the clipboard. The explorer lists again or its folders
 // close.
@@ -5361,6 +5408,24 @@ EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = text);
         }
+        return 1;
+    }
+    // Cut and Copy keep the row's path and whether it moves, until the next of them
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-cut") ||
+        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-copy"))
+    {
+        VerbaLinea kept = {s_files_kept, sizeof(s_files_kept), 0ULL};
+        mmgr_line_put(&kept, first);
+        s_files_kept_moves = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-cut");
+        if (mmgr_line_finish(&kept) == 0ULL)
+        {
+            s_files_kept[0] = '\0';
+        }
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-paste"))
+    {
+        EMBED_CALL(window_files_pasted, GuiWindowCtx, .window = window, .name = first);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "explorer-refresh"))
