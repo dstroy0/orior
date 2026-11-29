@@ -710,7 +710,6 @@ ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog.h	41
 ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/cli_internal.h	5
-ui/cli/src/command_line/command_line.h	22
 ui/cli/src/command_line/command_line_internal.h	26
 ui/cli/src/command_line/commands.c	30
 ui/cli/src/command_line/commands.h	34
@@ -722,7 +721,6 @@ ui/cli/src/comms/interface_client.c	5
 ui/cli/src/comms/interface_internal.h	27
 ui/cli/src/comms/interface_serve.c	37
 ui/cli/src/comms/interface_serve.h	3
-ui/cli/src/comms/sessions.c	20
 ui/cli/src/comms/sessions.h	25
 ui/cli/src/databases/db.h	28
 ui/cli/src/databases/db_children.c	4
@@ -802,7 +800,6 @@ ui/gui/src/changes.c	22
 ui/gui/src/editor.c	33
 ui/gui/src/orior.rc	2
 ui/gui/src/preferences.c	53
-ui/gui/src/system.h	19
 ui/gui/src/terminal.c	22
 ui/gui/src/thread.c	8
 ui/gui/src/thread.h	2
