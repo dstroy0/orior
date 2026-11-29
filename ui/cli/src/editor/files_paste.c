@@ -26,6 +26,8 @@ typedef struct
     const char *name;
     int moving;
     char *target_out;
+    VerbaLinea *out;
+    int comma;
 } FilesPasteCtx;
 // whether a byte parts a path
 EMBED_INLINE int cli_parts(const FilesPasteCtx *args)
@@ -300,6 +302,87 @@ int cli_paste_by_name(const CliFilesErrMsgCtx *args)
         mmgr_line_put(args->err_msg, " has no name");
         return 0;
     }
+    return 1;
+}
+
+// one file or folder of a copy's walk made where it goes: a folder made, and a file copied whole
+static int cli_paste_copied(const CliPasteEachCfg *args)
+{
+    const int made = args->folder ? EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx,
+                                               .folder = args->target)
+                                  : EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = args->source,
+                                               .to = args->target);
+    if (!made)
+    {
+        mmgr_line_put(args->err_msg, args->source);
+        mmgr_line_put(args->err_msg, ": it could not be copied");
+    }
+    return made;
+}
+
+// the pair of the tree's paths `from` and `to` written as `{"from", "to"}`, a comma before it past the first
+EMBED_INLINE void cli_paste_pair(const FilesPasteCtx *args)
+{
+    mmgr_line_put(args->out, args->comma ? ",{\"from\":" : "{\"from\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out, .text = args->source,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->source, .cap = CLI_POOL_BYTES}));
+    mmgr_line_put(args->out, ",\"to\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out, .text = args->target,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->target, .cap = CLI_POOL_BYTES}));
+    mmgr_line_ch(args->out, '}');
+}
+
+int cli_files_paste(const CliFilesPasteCfg *args)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_files_root_out_internal.paste_begin, CliFilesRootOutCtx, .root = args->root, .out = args->out,
+                    .err_msg = args->err_msg, .into = args->into, .folder_out = folder))
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        char source[CLI_PATH_MAX_LEN];
+        char name[CLI_PATH_MAX_LEN];
+        char target[CLI_PATH_MAX_LEN];
+        if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = args->root, .relative = args->from[at],
+                        .joined = source, .err_msg = args->err_msg) ||
+            !EMBED_CALL(cli_files_err_msg_internal.paste_by_name, CliFilesErrMsgCtx, .source = source, .name = name,
+                        .err_msg = args->err_msg))
+        {
+            return 0;
+        }
+        if (!EMBED_CALL(cli_there, FilesPasteCtx, .path = source))
+        {
+            mmgr_line_put(args->err_msg, args->from[at]);
+            mmgr_line_put(args->err_msg, " is not there");
+            return 0;
+        }
+        // a folder goes into no folder inside itself
+        if (EMBED_CALL(cli_paste_under, CliFilesPathFolderCtx, .path = folder, .folder = source))
+        {
+            mmgr_line_put(args->err_msg, args->from[at]);
+            mmgr_line_put(args->err_msg, " cannot go inside itself");
+            return 0;
+        }
+        EMBED_CALL(cli_files_folder_internal.paste_free, CliFilesFolderCtx, .folder = folder, .name_read = name,
+                   .path_out = target);
+        const int done = args->moving ? EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = source,
+                                                   .to = target)
+                                      : EMBED_CALL(cli_files_context_err_msg_internal.paste_walk,
+                                                   CliFilesContextErrMsgCtx, .source = source, .target = target,
+                                                   .each = cli_paste_copied, .err_msg = args->err_msg);
+        if (!done)
+        {
+            return args->moving ? EMBED_CALL(cli_unmoved, FilesPasteCtx, .path = source, .err_msg = args->err_msg) : 0;
+        }
+        char pasted[CLI_PATH_MAX_LEN];
+        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = target,
+                   .relative_out = pasted);
+        EMBED_CALL(cli_paste_pair, FilesPasteCtx, .out = args->out, .comma = at != 0u, .source = args->from[at],
+                   .target = pasted);
+    }
+    mmgr_line_ch(args->out, ']');
     return 1;
 }
 

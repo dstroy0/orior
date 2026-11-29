@@ -10,8 +10,10 @@
 
 #include "../code/references.h"
 #include "../code/symbols.h"
+#include "../command_line/command_line.h"
 #include "../command_line/pool.h"
 #include "../command_line/rings.h"
+#include "../remote/remote_symbols.h"
 #include "../editor/view.h"
 #include "../plugins/plugins.h"
 #include "../text/text.h"
@@ -619,16 +621,26 @@ static void panels_hover_tree_run(void *context)
     {
         return;
     }
-    EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = ask->root);
+    // In the remote mode the far imp walks its own tree, and the declarations come from it
+    const int remote = cli_command_line_remote();
+    if (!remote)
+    {
+        EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = ask->root);
+    }
     PanelsHoverFound found = {ask, {0}, 0, ask->out, 0u};
     found.known = EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = ask->path,
                              .id_out = found.wanted);
     // the Markdown written into the asker's line, where it gives one
     VerbaLinea *const out = ask->out;
     const size_t begun = (out != NULL) ? out->at : 0u;
-    ask->reading =
-        EMBED_CALL(cli_symbols_query_max.tree_declarations_each, CliSymbolsQueryMaxCfg, .query = ask->word_text,
-                   .max = CLI_PANELS_DECLARATIONS, .each = panels_hover_found, .context = &found);
+    const CliSymbolsQueryMaxCfg query = {.query = ask->word_text,
+                                         .max = CLI_PANELS_DECLARATIONS,
+                                         .each = panels_hover_found,
+                                         .context = &found};
+    ask->reading = remote ? cli_remote_symbols_declarations(&query)
+                          : EMBED_CALL(cli_symbols_query_max.tree_declarations_each, CliSymbolsQueryMaxCfg,
+                                       .query = query.query, .max = query.max, .each = query.each,
+                                       .context = query.context);
     const unsigned int parts = found.parts;
     if (out == NULL)
     {
@@ -1460,8 +1472,12 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
         EMBED_CALL(cli_view_path_type.path, CliViewPathTypeCfg, .key = args->key, .path_out = path) &&
         (path[0] != '\0'))
     {
-        (void)EMBED_CALL(cli_symbols_path_each.names_each, CliSymbolsPathEachCfg, .path = path, .each = panels_word_put,
-                         .context = &put);
+        // in the remote mode the names come from the far imp's tree
+        const CliSymbolsPathEachCfg names = {.path = path, .each = panels_word_put, .context = &put};
+        (void)(cli_command_line_remote() ? cli_remote_symbols_names(&names)
+                                         : EMBED_CALL(cli_symbols_path_each.names_each, CliSymbolsPathEachCfg,
+                                                      .path = names.path, .each = names.each,
+                                                      .context = names.context));
     }
     if (args->key != NULL)
     {
@@ -1876,10 +1892,20 @@ static void panels_signature_lines_read(const CliEachTextLengthCfg *args)
     PanelsSignatureAsk *const ask = lines->ask;
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
-    ask->found =
-        EMBED_CALL(cli_symbols_path_text_size_out.signature_read, CliSymbolsPathTextSizeOutCfg, .path = ask->path,
-                   .text = args->text, .size = args->length, .state = (lines->state[0] != '\0') ? lines->state : "root",
-                   .line = lines->line, .col = ask->cursor.col, .err_msg = &ignored, .store = &s_panels.signature);
+    // in the remote mode the far imp reads the signature off the same lines, from its own tree
+    const CliSymbolsPathTextSizeOutCfg read = {.path = ask->path,
+                                               .text = args->text,
+                                               .size = args->length,
+                                               .state = (lines->state[0] != '\0') ? lines->state : "root",
+                                               .line = (unsigned int)lines->line,
+                                               .col = (unsigned int)ask->cursor.col,
+                                               .err_msg = &ignored,
+                                               .store = &s_panels.signature};
+    ask->found = cli_command_line_remote()
+                     ? cli_remote_symbols_signature(&read)
+                     : EMBED_CALL(cli_symbols_path_text_size_out.signature_read, CliSymbolsPathTextSizeOutCfg,
+                                  .path = read.path, .text = read.text, .size = read.size, .state = read.state,
+                                  .line = read.line, .col = read.col, .err_msg = read.err_msg, .store = read.store);
 }
 
 // the signature asked for the call the cursor is in, the tree's first, the cursor's place recorded as the one asked

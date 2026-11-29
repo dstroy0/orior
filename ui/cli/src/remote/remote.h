@@ -181,6 +181,8 @@ void cli_remote_ended(const CliRemoteCfg *args);
 #define CLI_REMOTE_TREE 2u
 // the channel of the far files that the window edits (remote_views.c)
 #define CLI_REMOTE_VIEWS 3u
+// the channel of the asks of the far tree's symbols (remote_symbols.c)
+#define CLI_REMOTE_SYMBOLS 4u
 
 // The host begun on the socket at `path`: 1, or 0 with why given
 int cli_remote_host_begun(const CliRemoteCfg *args);

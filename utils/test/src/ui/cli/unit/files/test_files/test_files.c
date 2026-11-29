@@ -172,7 +172,7 @@ void test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each
     bytes_written(s_root, "b.txt", "no\nthe needle\n", 14ull);
     cli_tree_forgotten();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = s_root,
-                                .query = "needle", .how = (CliSearching){0, 0, 0}, .set = &none, .out = &out,
+                                .query = "needle", .how = (CliSearching){0, 0, 0, 0}, .set = &none, .out = &out,
                                 .err_msg = &err_msg));
     (void)mmgr_line_finish(&out);
     unsigned int hits = 0u;
@@ -186,6 +186,78 @@ void test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each
     TEST_ASSERT_EQUAL_UINT(101u, hits);
     TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_search_owner));
     TEST_ASSERT_GREATER_THAN_UINT64(64ull * sizeof(CliSearchHit), mmgr_owner_hw(g_cli_search_owner));
+}
+
+void test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    cli_unity_folder("files_paste", s_root);
+    folder_created(s_root, "into", folder);
+    folder_created(s_root, "tree/inner", folder);
+    bytes_written(s_root, "notes.txt", "a", 1ull);
+    bytes_written(s_root, "into/notes.txt", "b", 1ull);
+    bytes_written(s_root, "tree/inner/c.txt", "c", 1ull);
+    // a copy of notes.txt into a folder that holds the name takes a number
+    const char *const copied[1] = {"notes.txt"};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = s_root, .into = "into",
+                                        .from = copied, .count = 1u, .out = &out, .err_msg = &err_msg),
+                             s_error);
+    (void)mmgr_line_finish(&out);
+    CLI_TEST_ASSERT_TEXT("[{\"from\":\"notes.txt\",\"to\":\"into/notes (2).txt\"}]", s_out, out.at);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "notes.txt", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
+    // a folder moves whole, what it contains with it
+    out.at = 0ull;
+    const char *const moved[1] = {"tree"};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = s_root, .into = "into",
+                                        .from = moved, .count = 1u, .moving = 1, .out = &out, .err_msg = &err_msg),
+                             s_error);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "into/tree/inner/c.txt",
+               .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "tree", .joined = path);
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = path));
+    // a folder goes into no folder inside itself
+    out.at = 0ull;
+    const char *const into_itself[1] = {"into"};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = s_root, .into = "into/tree",
+                                 .from = into_itself, .count = 1u, .out = &out, .err_msg = &err_msg));
+}
+
+void test_a_pattern_of_code_matches_each_file_in_its_language(void)
+{
+    const CliPatterns none = {0};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    cli_unity_folder("files_search_shape", s_root);
+    static const char s_a[] = "int f(void)\n{\n    return g(1);\n}\n";
+    static const char s_b[] = "int h(void)\n{\n    return g(2) +\n           g(3);\n}\n";
+    bytes_written(s_root, "a.c", s_a, sizeof(s_a) - 1ull);
+    bytes_written(s_root, "b.c", s_b, sizeof(s_b) - 1ull);
+    cli_tree_forgotten();
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = s_root,
+                                        .query = "g($x$)", .how = (CliSearching){0, 0, 0, 1}, .set = &none,
+                                        .out = &out, .err_msg = &err_msg),
+                             s_error);
+    (void)mmgr_line_finish(&out);
+    unsigned int hits = 0u;
+    for (const char *at = cellul.find(
+             &(CatenaFinitaCfg){.src = s_out, .cap = CLI_POOL_BYTES, .other = "\"line\"", .other_cap = CLI_POOL_BYTES});
+         at != NULL; at = cellul.find(&(CatenaFinitaCfg){
+                         .src = at + 1, .cap = CLI_POOL_BYTES, .other = "\"line\"", .other_cap = CLI_POOL_BYTES}))
+    {
+        hits += 1u;
+    }
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(3u, hits, s_out);
+    // each match stands at its first line and column, each counted from 1, with that line's text
+    TEST_ASSERT_NOT_NULL_MESSAGE(cellul.find(&(CatenaFinitaCfg){.src = s_out,
+                                                                .cap = CLI_POOL_BYTES,
+                                                                .other = "\"line\":4,\"col\":12",
+                                                                .other_cap = CLI_POOL_BYTES}),
+                                 s_out);
 }
 
 // the tree `s_root` written with `files` files named f00.txt, f01.txt and on, each of `lines` lines the needle is in
@@ -213,7 +285,7 @@ static unsigned int needle_lines_found(unsigned int *last)
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
     VerbaLinea out = {s_found, sizeof(s_found), 0ull};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = s_root,
-                                .query = "needle", .how = (CliSearching){0, 0, 0}, .set = &none, .out = &out,
+                                .query = "needle", .how = (CliSearching){0, 0, 0, 0}, .set = &none, .out = &out,
                                 .err_msg = &err_msg));
     (void)mmgr_line_finish(&out);
     unsigned int lines = 0u;
@@ -430,7 +502,7 @@ void test_a_search_asked_to_locate_leaves_its_lines_located_by_file(void)
     bytes_written(s_root, "b.txt", "a needle\nneedle two\n", 20ull);
     cli_tree_forgotten();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = s_root,
-                                .query = "needle", .how = (CliSearching){0, 0, 0}, .set = &none, .out = &out,
+                                .query = "needle", .how = (CliSearching){0, 0, 0, 0}, .set = &none, .out = &out,
                                 .err_msg = &err_msg, .located = 1));
     TEST_ASSERT_EQUAL_UINT(3u, cli_search_located_count());
     TEST_ASSERT_EQUAL_UINT(2u, cli_search_located_files());

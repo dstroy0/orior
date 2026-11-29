@@ -22,6 +22,7 @@ static const SearchOption s_options[] = {
     {CLI_SEARCH_CASE, "Aa"},
     {CLI_SEARCH_WORD, "ab"},
     {CLI_SEARCH_REGEX, ".*"},
+    {CLI_SEARCH_SHAPE, "$x$"},
 };
 
 typedef struct

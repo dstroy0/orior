@@ -1,0 +1,144 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// print_text.c: a file's text printed as a listing, a run a line in the text's color, as a PDF. The PDF goes to a file,
+// or to a printer at an ipp:// address
+#include "../command_line/cli_internal.h"
+#include "../command_line/pool.h"
+#include "ipp.h"
+#include "print.h"
+
+typedef struct
+{
+    const CliPrintTextOutCfg *print;
+    VerbaLinea *out;
+} PrintTextCtx;
+
+// The listing's and the layout's JSON written into `out`: `{"listing": {title, tab, lines}, "layout": {paper,
+// landscape, gray, pages, copies}}`. Each line of the text is a line of the listing, its number counted from 1 and one
+// run of its text
+EMBED_INLINE void print_text_json(const PrintTextCtx *args)
+{
+    const CliPrintTextOutCfg *const print = args->print;
+    VerbaLinea *const out = args->out;
+    mmgr_line_put(out, "{\"listing\":{\"title\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = print->title,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = print->title, .cap = CLI_PATH_MAX_LEN}));
+    mmgr_line_put(out, ",\"tab\":");
+    mmgr_line_decimal(out, (print->tab != 0u) ? print->tab : 4u, 1u);
+    mmgr_line_put(out, ",\"lines\":[");
+    unsigned long long at = 0ULL;
+    unsigned long long number = 1ULL;
+    while (at < print->size)
+    {
+        const char *const end =
+            cellul.chr(&(CatenaFinitaCfg){.src = print->text + at, .cap = print->size - at, .byte = '\n'});
+        // a line end that chr finds lies inside the text
+        const unsigned long long stop = (end != NULL) ? (unsigned long long)(end - print->text) : print->size;
+        // a carriage return before the line end is no part of the line
+        const unsigned long long last = ((stop > at) && (print->text[stop - 1ULL] == '\r')) ? stop - 1ULL : stop;
+        mmgr_line_put(out, (number > 1ULL) ? ",{\"number\":" : "{\"number\":");
+        mmgr_line_decimal(out, number, 1u);
+        mmgr_line_put(out, ",\"runs\":[{\"text\":");
+        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = print->text + at,
+                   .length = last - at);
+        mmgr_line_put(out, ",\"color\":\"#000000\"}]}");
+        at = stop + 1ULL;
+        number += 1ULL;
+    }
+    mmgr_line_put(out, "]},\"layout\":{\"paper\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+               .text = (print->paper != NULL) ? print->paper : "a4",
+               .length = cellul.len(&(CatenaFinitaCfg){.src = (print->paper != NULL) ? print->paper : "a4",
+                                                        .cap = CLI_NAME_MAX_LEN}));
+    mmgr_line_put(out, print->landscape ? ",\"landscape\":true" : ",\"landscape\":false");
+    mmgr_line_put(out, print->gray ? ",\"gray\":true" : ",\"gray\":false");
+    if ((print->pages != NULL) && (print->pages[0] != '\0'))
+    {
+        mmgr_line_put(out, ",\"pages\":");
+        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = print->pages,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = print->pages, .cap = CLI_NAME_MAX_LEN}));
+    }
+    mmgr_line_put(out, ",\"copies\":");
+    mmgr_line_decimal(out, (print->copies != 0u) ? print->copies : 1u, 1u);
+    mmgr_line_put(out, "}}");
+}
+
+int cli_print_document(const CliPrintTextOutCfg *args)
+{
+    // The JSON and the PDF, each in a cell of the temporary tier for this call alone. A quote can make a byte six, and
+    // each line takes its own marks. A page of the PDF takes its text and its marks
+    const unsigned long long json_bytes = (args->size * 6ULL) + ((args->size / 8ULL) * 64ULL) + 65536ULL;
+    const unsigned long long pdf_bytes = (args->size * 8ULL) + (1ULL << 20u);
+    char *const json_text = g_platform_guard->temporary_buf_alloc(json_bytes, g_cli_print_owner);
+    char *const pdf = (json_text != NULL) ? g_platform_guard->temporary_buf_alloc(pdf_bytes, g_cli_print_owner) : NULL;
+    if (pdf == NULL)
+    {
+        g_platform_guard->persistent_buf_release(json_text, g_cli_print_owner);
+        mmgr_line_put(args->err_msg, "the print could not be given its cells");
+        return 0;
+    }
+    VerbaLinea json_line = {json_text, json_bytes, 0ULL};
+    EMBED_CALL(print_text_json, PrintTextCtx, .print = args, .out = &json_line);
+    const unsigned long long json_length = mmgr_line_finish(&json_line);
+    CliJson json;
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    const unsigned int root =
+        (json_length != 0ULL)
+            ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
+                         .text = json_text, .size = json_length, .nodes_more = 0u, .text_more = 0ULL,
+                         .err_msg = args->err_msg, .owner = g_cli_print_owner)
+            : CLI_JSON_NONE;
+    VerbaLinea pdf_line = {pdf, pdf_bytes, 0ULL};
+    unsigned long long pages = 0ULL;
+    int printed = 0;
+    cli_print_alloc();
+    CliPrintListing *listing = NULL;
+    CliPrintLayout layout;
+    if ((root != CLI_JSON_NONE) &&
+        EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = &json,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                                      .object = root, .name = "listing"),
+                   .listing_pointer = &listing, .err_msg = args->err_msg))
+    {
+        EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = &json,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                                      .object = root, .name = "layout"),
+                   .layout_out = &layout);
+        cli_print_pdf(&(CliPrintLayoutListingOutCfg){
+            .layout = &layout, .listing = listing, .out = &pdf_line, .pages = &pages});
+        printed = mmgr_line_ok(&pdf_line) && (pdf_line.at != 0ULL);
+        if (!printed)
+        {
+            mmgr_line_put(args->err_msg, "the PDF is larger than its cell");
+        }
+    }
+    cli_print_release();
+    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    if (printed && (args->uri != NULL) && (args->uri[0] != '\0'))
+    {
+        int id = 0;
+        const CliIppJob job = {args->title, "application/pdf", (args->copies != 0u) ? args->copies : 1u,
+                               args->landscape, args->gray, cli_print_media(&(CliPrintLayoutCfg){.layout = &layout})};
+        printed = cli_ipp_print(&(CliIppSizeErrMsgCfg){.uri = args->uri, .document = (const unsigned char *)pdf,
+                                                       .size = pdf_line.at, .job = &job, .id_pointer = &id,
+                                                       .err_msg = args->err_msg});
+    }
+    else if (printed)
+    {
+        printed = EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = args->path,
+                             .bytes = pdf, .size = pdf_line.at);
+        if (!printed)
+        {
+            mmgr_line_put(args->err_msg, args->path);
+            mmgr_line_put(args->err_msg, ": it could not be written");
+        }
+    }
+    if (args->pages_out != NULL)
+    {
+        *args->pages_out = pages;
+    }
+    g_platform_guard->persistent_buf_release(pdf, g_cli_print_owner);
+    g_platform_guard->persistent_buf_release(json_text, g_cli_print_owner);
+    return printed;
+}

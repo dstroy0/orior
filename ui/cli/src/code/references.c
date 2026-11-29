@@ -43,7 +43,8 @@ typedef struct
 } Reference;
 
 // The table: its cell, NULL for none, how many files and references it holds, and where its bytes start in the cell.
-// Also how many rows it lists, the name of the search with its bytes, and the report with its bytes
+// Also how many rows it lists, the name of the search with its bytes, and the report with its bytes. Last, whether its
+// rows are the callers of a function in place of the references of a name
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -55,6 +56,7 @@ typedef struct
     unsigned long long name_length;
     char report[CLI_ERR_MSG_MAX_LEN];
     unsigned long long report_length;
+    int callers;
 } References;
 
 static References s_references;
@@ -69,6 +71,7 @@ typedef struct
     char last_path[CLI_PATH_MAX_LEN];
     unsigned int count;
     int whole;
+    const char *root;
 } ReferencesRead;
 
 typedef struct
@@ -93,6 +96,7 @@ typedef struct
     unsigned int *inside_out;
     char *out;
     unsigned long long capacity;
+    int callers;
 } ReferencesCtx;
 
 // the place in the cell of the file `at_`'s record and of the reference `at_`'s record
@@ -168,6 +172,59 @@ static void references_each(const CliUsageCfg *args)
     read->whole = mmgr_line_ok(&read->bytes.line) && mmgr_line_ok(&read->files.line) && mmgr_line_ok(&read->ones.line);
 }
 
+// The text of the line `line` of the file at `path` of the tree `root`, as the editor holds it, else as the disk keeps
+// it. It goes into `out`, sized for CLI_REFERENCES_ROW_TEXT, cut to the room. Its bytes, 0 where neither holds it
+static unsigned long long references_line_read(const char *root, const char *path, unsigned int line, char *out)
+{
+    unsigned long long size = 0ULL;
+    char *const held = references_open_text(&(CliOpenTextCfg){.path = path, .size = &size});
+    char full[CLI_PATH_MAX_LEN];
+    unsigned char *disk = NULL;
+    if ((held == NULL) && (root != NULL))
+    {
+        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = path, .joined = full);
+        disk = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = &size,
+                          .owner = g_cli_code_owner);
+    }
+    const char *const text = (held != NULL) ? held : (const char *)disk;
+    unsigned long long length = 0ULL;
+    if (text != NULL)
+    {
+        // the line starts past `line` line ends, and it ends at the next
+        unsigned long long at = 0ULL;
+        for (unsigned int passed = 0u; (passed < line) && (at < size); passed += 1u)
+        {
+            const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'});
+            // a line end that chr finds lies inside the text
+            at = (end != NULL) ? ((unsigned long long)(end - text) + 1ULL) : size;
+        }
+        const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'});
+        // a line end that chr finds lies inside the text
+        length = (end != NULL) ? ((unsigned long long)(end - text) - at) : (size - at);
+        length = (length < (CLI_REFERENCES_ROW_TEXT - 1ULL)) ? length : (CLI_REFERENCES_ROW_TEXT - 1ULL);
+        memor.cpy(&(MemoriaCfg){.dst = out, .src = text + at, .bytes = (embed_word)length});
+    }
+    out[length] = '\0';
+    g_platform_guard->persistent_buf_release(held, g_cli_code_owner);
+    g_platform_guard->persistent_buf_release(disk, g_cli_code_owner);
+    return length;
+}
+
+// one function that calls the function asked about: a row at its name's line, with the line's text
+static void references_caller(const CliCallReachedCfg *args)
+{
+    char text[CLI_REFERENCES_ROW_TEXT];
+    const ReferencesRead *const read = args->context;
+    const unsigned long long length = references_line_read(read->root, args->path, args->line, text);
+    references_each(&(CliUsageCfg){.context = args->context,
+                                    .path = args->path,
+                                    .line = args->line,
+                                    .from = args->from,
+                                    .to = args->to,
+                                    .text = text,
+                                    .length = length});
+}
+
 // the rows counted: a row a file, and a row a reference under a file not closed
 EMBED_INLINE void references_layout(const ReferencesCtx *args)
 {
@@ -190,7 +247,14 @@ EMBED_INLINE void references_report(const ReferencesCtx *args)
     VerbaLinea line = {s_references.report, sizeof(s_references.report), 0ULL};
     if (s_references.references == 0u)
     {
-        mmgr_line_put(&line, "No references");
+        mmgr_line_put(&line, s_references.callers ? "No callers" : "No references");
+    }
+    else if (s_references.callers)
+    {
+        mmgr_line_decimal(&line, s_references.references, 1u);
+        mmgr_line_put(&line, (s_references.references == 1u) ? " caller in " : " callers in ");
+        mmgr_line_decimal(&line, s_references.files, 1u);
+        mmgr_line_put(&line, (s_references.files == 1u) ? " file" : " files");
     }
     else
     {
@@ -241,11 +305,18 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     platform_text_begun(&read.bytes, CLI_REFERENCES_CAPACITY, platform_place_g_cli_servers_owner,
                         PLATFORM_TIER_TEMPORARY);
     read.whole = (read.files.cell != NULL) && (read.ones.cell != NULL) && (read.bytes.cell != NULL);
+    read.root = args->root;
     int found = 0;
     if (!read.whole)
     {
         mmgr_line_put(args->err_msg, "the cells cannot meet the references");
         found = -1;
+    }
+    else if (args->callers)
+    {
+        found = EMBED_CALL(cli_symbols_path_context_line.callers, CliSymbolsPathContextLineCfg, .path = args->path,
+                           .line = args->line, .open_text = references_open_text, .each = references_caller,
+                           .context = &read, .err_msg = args->err_msg);
     }
     else
     {
@@ -253,6 +324,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
                            .line = args->line, .col = args->col, .across = 1, .open_text = references_open_text,
                            .each_usage = references_each, .context = &read, .err_msg = args->err_msg);
     }
+    s_references.callers = args->callers;
     if ((found == 1) && !read.whole)
     {
         mmgr_line_put(args->err_msg, "the references are more than the cells hold");
@@ -299,6 +371,12 @@ int cli_references_find(const CliReferencesPlaceCfg *args)
 {
     return EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line, .col = args->col,
                       .err_msg = args->err_msg);
+}
+
+int cli_references_callers(const CliReferencesPlaceCfg *args)
+{
+    return EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line, .col = args->col,
+                      .err_msg = args->err_msg, .root = args->root, .callers = 1);
 }
 
 // whether `name` is a name: a letter or an underline first, letters, digits and underlines after

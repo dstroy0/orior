@@ -3,6 +3,7 @@
 // plugins.c: the plugins found, those that come with orior and the reader's. Also the language that each file opens as.
 // Then a script plugin's code, read from its folder for the reader's plugin, and built into the program for one that
 // comes with orior. Last, a name as an id
+#include "../command_line/serial.h"
 #include "plugins.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"
@@ -63,6 +64,9 @@ typedef struct
 // The token of the languages' cell every thread reads, its head and then its pairs, sized to them. The plugins module
 // owns it, and a write of a plugin puts a new cell in its place
 static embed_atomic_word s_languages;
+// the languages' cell read inside passes of these turnstiles, and built, swapped and stored by one owner (serial.h)
+static EmbedTurnstiles s_languages_turnstiles;
+static CliSerial s_languages_owner = CLI_SERIAL_INIT(s_languages_owner);
 static const CarcerMovableEntry *cli_languages_token(void);
 
 typedef struct
@@ -473,12 +477,14 @@ EMBED_INLINE void cli_languages_placed(const PluginsCtx *args)
     const CarcerMovableEntry *const before = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
         embed_atomic_word_table.exchange, EmbedAtomicWordExchangeCfg, .word = &s_languages,
         .value = (embed_atomic_word_value)(embed_word)args->pairs);
+    // the passes that began before the swap end before the old cell goes back
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_languages_turnstiles);
     (void)g_platform_guard->movable_buf_release(before, g_cli_plugins_owner);
 }
 
 // The walk over the plugins reads the pairs and the grammars into one cell of the temporary tier, at their max. The
 // call then writes them into a movable cell of their size, in place of the cell before it
-void cli_plugins_languages_changed(void)
+static void cli_languages_built(void)
 {
     // the call reads the settings again first, and then reads the languages from them
     cli_plugins_settings_changed();
@@ -513,6 +519,89 @@ void cli_plugins_languages_changed(void)
     EMBED_CALL(cli_languages_placed, PluginsCtx, .pairs = pairs);
 }
 
+// the languages' cell built again, on the thread of the owner
+static void cli_languages_built_owned(void *context)
+{
+    (void)context;
+    cli_languages_built();
+}
+
+// the languages' cell built where no call built it, on the thread of the owner
+static void cli_languages_first_owned(void *context)
+{
+    (void)context;
+    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_languages) == 0u)
+    {
+        cli_languages_built();
+    }
+}
+
+void cli_plugins_languages_changed(void)
+{
+    cli_serial_run(&s_languages_owner, cli_languages_built_owned, NULL);
+}
+
+// the place of the grammar `wanted` among those of the languages' cell `pairs`, `head`'s count where it holds none
+static unsigned int cli_languages_grammar_found(const CarcerMovableEntry *pairs, const CliLanguagesHead *head,
+                                                const char *wanted)
+{
+    const unsigned long long wanted_bytes =
+        cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = CLI_NAME_MAX_LEN}) + 1ULL;
+    unsigned int at = 0u;
+    while ((at < head->grammars) &&
+           (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = pairs,
+                                                                     .offset = CLI_LANGUAGE_GRAMMAR_AT(head->count, at),
+                                                                     .src = wanted,
+                                                                     .bytes = wanted_bytes}) != 0))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+// One first store of a grammar given to the owner: its id, the key of the caller, and whether the grammar went in
+typedef struct
+{
+    const char *id;
+    char *key;
+    int stored;
+} CliLanguagesStore;
+
+// The grammar of the id stored with the colorer at its first ask, on the thread of the owner. The cell keeps whether
+// it went, and the owner reads the mark again first. Thus only the first ask stores it
+static void cli_languages_stored_owned(void *context)
+{
+    // Explicit cast reads the context as the store that the caller gave
+    CliLanguagesStore *const store = (CliLanguagesStore *)context;
+    // the atomic word holds the integer of the token's address
+    const CarcerMovableEntry *const pairs = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+        embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_languages);
+    CliLanguagesHead head = {0u, 0u};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = pairs, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+    const unsigned int at = cli_languages_grammar_found(pairs, &head, store->id);
+    if (at == head.grammars)
+    {
+        store->stored = -1;
+        return;
+    }
+    const unsigned long long stored_at =
+        CLI_LANGUAGE_GRAMMAR_AT(head.count, at) + offsetof(CliLanguageGrammarEntry, stored);
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = pairs, .offset = stored_at, .dst = &store->stored, .bytes = sizeof(store->stored)});
+    if (store->stored == 0)
+    {
+        char why[CLI_PATH_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        store->stored = EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = store->id,
+                                   .key = store->key, .err_msg = &err_msg)
+                            ? 1
+                            : -1;
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = pairs, .offset = stored_at, .src = &store->stored, .bytes = sizeof(store->stored)});
+    }
+}
+
 int cli_plugins_grammar_of(const CliPluginsGrammarOfCfg *args)
 {
     char id[CLI_NAME_MAX_LEN];
@@ -526,25 +615,25 @@ int cli_plugins_grammar_of(const CliPluginsGrammarOfCfg *args)
     {
         return 0;
     }
-    const CarcerMovableEntry *const pairs = cli_languages_token();
+    // the entry of the grammar copied out inside a pass, which a swap of the cell drains before it gives the cell back
+    (void)cli_languages_token();
+    CliLanguageGrammarEntry entry;
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_languages_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&entry);
+    // the atomic word holds the integer of the token's address
+    const CarcerMovableEntry *const pairs = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+        embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_languages);
     CliLanguagesHead head = {0u, 0u};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = pairs, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
-    const unsigned long long wanted_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = CLI_NAME_MAX_LEN}) + 1ULL;
-    unsigned int at = 0u;
-    while (
+    const unsigned int at = cli_languages_grammar_found(pairs, &head, wanted);
+    const int found =
         (at < head.grammars) &&
-        (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
-             .cell = pairs, .offset = CLI_LANGUAGE_GRAMMAR_AT(head.count, at), .src = wanted, .bytes = wanted_bytes}) !=
-         0))
-    {
-        at += 1u;
-    }
-    CliLanguageGrammarEntry entry;
-    if ((at == head.grammars) ||
-        !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = pairs, .offset = CLI_LANGUAGE_GRAMMAR_AT(head.count, at), .dst = &entry, .bytes = sizeof(entry)}))
+        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = pairs, .offset = CLI_LANGUAGE_GRAMMAR_AT(head.count, at), .dst = &entry, .bytes = sizeof(entry)});
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_languages_turnstiles, place);
+    if (!found)
     {
         return 0;
     }
@@ -555,20 +644,12 @@ int cli_plugins_grammar_of(const CliPluginsGrammarOfCfg *args)
     memor.cpy(&(MemoriaCfg){
         .dst = out->directive_continued, .src = entry.directive_continued, .bytes = sizeof(entry.directive_continued)});
     out->declares = entry.declares;
-    // the grammar goes to the colorer at the first ask that stores it, and the cell keeps whether it went
+    // The grammar goes to the colorer at the first ask that stores it, on the owner, and the cell keeps whether it went
     if (args->store && (entry.stored == 0))
     {
-        char why[CLI_PATH_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        entry.stored = EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = entry.id, .key = out->key,
-                                  .err_msg = &err_msg)
-                           ? 1
-                           : -1;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = pairs,
-            .offset = CLI_LANGUAGE_GRAMMAR_AT(head.count, at) + offsetof(CliLanguageGrammarEntry, stored),
-            .src = &entry.stored,
-            .bytes = sizeof(entry.stored)});
+        CliLanguagesStore store = {entry.id, out->key, 0};
+        cli_serial_run(&s_languages_owner, cli_languages_stored_owned, &store);
+        entry.stored = store.stored;
     }
     VerbaLinea key = {out->key, sizeof(out->key), 0ULL};
     mmgr_line_put(&key, "plugin:");
@@ -588,18 +669,27 @@ void cli_plugins_watch_start(void)
     }
 }
 
+// the languages' cell given back, on the thread of the owner
+static void cli_languages_ended_owned(void *context)
+{
+    (void)context;
+    EMBED_CALL(cli_languages_placed, PluginsCtx, .pairs = NULL);
+}
+
 void cli_plugins_languages_end(void)
 {
-    EMBED_CALL(cli_languages_placed, PluginsCtx, .pairs = NULL);
+    cli_serial_run(&s_languages_owner, cli_languages_ended_owned, NULL);
     cli_plugins_settings_end();
 }
 
 // the token of the languages' cell, the cell read from the plugins where no call read it before
 static const CarcerMovableEntry *cli_languages_token(void)
 {
+    // The first ask builds the cell on the owner. The owner reads the word again first. Thus only the first ask
+    // builds it
     if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_languages) == 0u)
     {
-        cli_plugins_languages_changed();
+        cli_serial_run(&s_languages_owner, cli_languages_first_owned, NULL);
     }
     // the atomic word holds the integer of the token's address
     return (const CarcerMovableEntry *)(embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,

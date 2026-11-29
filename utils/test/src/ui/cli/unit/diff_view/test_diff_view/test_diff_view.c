@@ -263,7 +263,8 @@ void test_commits_parents_the_clipboard_and_files_pair_their_texts(void)
     cli_unity_file(s_root, "b.txt", "three\nmore\n");
     TEST_ASSERT_TRUE(opened(CLI_DIFF_VIEW_FILES, "a.txt", "b.txt", NULL, NULL));
     bar_is(CLI_DIFF_VIEW_BAR_LABEL, "a.txt \xc2\xb7 b.txt");
-    bar_is(CLI_DIFF_VIEW_BAR_SIDES, "a.txt, then b.txt");
+    // the label names the two files in their order, and the sides sentence repeats neither
+    bar_is(CLI_DIFF_VIEW_BAR_SIDES, "");
     row_is(1u, CLI_DIFF_VIEW_ADDED, NULL, "more");
 
     TEST_ASSERT_FALSE(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,

@@ -21,6 +21,8 @@ the compiler and the linker's tools.
     harness.py source format                  clang-format over ui/gui/src, ui/cli/src, ui/query/src and includes/platform, the files changed listed
     harness.py source repeats [folder] [lines]  the runs of C lines located in two or more places under the folder,
                                               blank and comment lines dropped, the longest first
+    harness.py source unreached [folder]      each function under the folder that no code of the product names but
+                                              its definition and prototypes, as build/harness/out/unreached.txt
     harness.py source cells [folder]          every persistent take under the folder, with the function it is in,
                                               what it is assigned to, where the function releases it and its escape
                                               class, as build/harness/out/cells.tsv, the classes counted
@@ -435,6 +437,108 @@ def cmd_source_repeats(a):
     return 0
 
 
+UNREACHED_DEFINITION = re.compile(r"^(?:static\s+|EMBED_INLINE\s+)*[A-Za-z_][\w \t\*]*?\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\n\{", re.M)
+UNREACHED_PROTOTYPE = re.compile(r"^[A-Za-z_][\w \t\*]*?\b[A-Za-z_]\w*\s*\([^;{}]*\)\s*;", re.M)
+
+
+def code_of(text):
+    """The text with its comments and the insides of its strings and characters blanked, each line kept in its place."""
+    def blank(match):
+        return re.sub(r"[^\n]", " ", match.group(0))
+
+    return re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', blank, text, flags=re.S)
+
+
+UNREACHED_TABLE = re.compile(r"\b([A-Za-z_]\w*)\s+EMBED_UNUSED\s*=\s*\{(.*?)\};", re.S)
+UNREACHED_ROOTS = ("main", "wmain", "WinMain", "wWinMain", "DllMain")
+
+
+def body_end(text, opened):
+    """The place past the brace that closes the one at `opened`."""
+    depth = 0
+    for at in range(opened, len(text)):
+        if text[at] == "{":
+            depth += 1
+        elif text[at] == "}":
+            depth -= 1
+            if depth == 0:
+                return at + 1
+    return len(text)
+
+
+def cmd_source_unreached(a):
+    """Each function defined in a C file under a.folder that no path from a program's main reaches. A body reaches each
+    function it names, and each function that a table's member holds where it reads the member as table.member. Data
+    outside every body reaches each function it names, as a table of handlers does. The product is ui/ and includes/,
+    and a test reaches nothing. The list goes to build/harness/out/unreached.txt, by file, and the count to the screen."""
+    product = [os.path.join(ROOT, "ui"), os.path.join(ROOT, "includes")]
+    texts = {}
+    for top in product:
+        for folder, _, names in os.walk(top):
+            for name in names:
+                if name.endswith((".c", ".h", ".cu")):
+                    path = os.path.join(folder, name)
+                    with open(path, encoding="utf-8", errors="replace") as source:
+                        texts[path] = code_of(source.read())
+    # each definition with its body, each table's members, and the names that file-scope data holds
+    bodies = {}
+    places = {}
+    members = {}
+    held = set()
+    for path, text in texts.items():
+        for table in UNREACHED_TABLE.finditer(text):
+            for member, target in re.findall(r"\.([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)", table.group(2)):
+                members[(table.group(1), member)] = target
+        spans = []
+        for match in UNREACHED_DEFINITION.finditer(text):
+            opened = match.end() - 1
+            end = body_end(text, opened)
+            name = match.group(1)
+            bodies.setdefault(name, []).append(text[opened:end])
+            places.setdefault(name, (path, text.count("\n", 0, match.start(1)) + 1))
+            spans.append((match.start(), end))
+        outside = []
+        last = 0
+        for start, end in spans:
+            outside.append(text[last:start])
+            last = end
+        outside.append(text[last:])
+        # a prototype and a table name a function and reach none
+        data = UNREACHED_PROTOTYPE.sub("", UNREACHED_TABLE.sub("", "".join(outside)))
+        held.update(re.findall(r"[A-Za-z_]\w*", data))
+    # The walk from each main and each function that data holds, through each body's names and table members
+    reached = set()
+    waiting = [name for name in bodies if (name in UNREACHED_ROOTS) or (name in held)]
+    while waiting:
+        name = waiting.pop()
+        if name in reached:
+            continue
+        reached.add(name)
+        for body in bodies.get(name, []):
+            for table, member in re.findall(r"\b([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)", body):
+                target = members.get((table, member))
+                if (target is not None) and (target not in reached):
+                    waiting.append(target)
+            for word in set(re.findall(r"[A-Za-z_]\w*", body)):
+                if (word in bodies) and (word not in reached):
+                    waiting.append(word)
+    wanted = os.path.join(ROOT, *a.folder.split("/"))
+    found = []
+    for name, (path, line) in places.items():
+        if path.startswith(wanted) and path.endswith(".c") and (name not in reached) and \
+                name not in ("if", "while", "for", "switch", "return", "sizeof"):
+            found.append((findroot.rel(path), line, name))
+    found.sort()
+    out = os.path.join(ROOT, "build", "harness", "out", "unreached.txt")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8", newline="\n") as listing:
+        for path, line, name in found:
+            listing.write("%s:%d %s\n" % (path, line, name))
+    files = len({path for path, _, _ in found})
+    print("unreached: %d functions in %d files under %s, listed in %s" % (len(found), files, a.folder, findroot.rel(out)))
+    return 0
+
+
 def bound_names(listed):
     """The names a parameter list or a destructuring binds: a default's value and a renamed key are read and not bound."""
     listed = re.sub(r"=[^,{}\[\]]*", "", listed)
@@ -611,6 +715,9 @@ def register(sub):
     p.add_argument("folder", nargs="?", default="includes/window", help="the folder read, from the top of the tree")
     p.add_argument("lines", nargs="?", type=int, default=6, help="the fewest folded lines a run has")
     p.set_defaults(fn=cmd_source_repeats)
+    p = source.add_parser("unreached", help="each function under the folder that no code of the product reaches, to build/harness/out/unreached.txt")
+    p.add_argument("folder", nargs="?", default="ui", help="the folder read, from the top of the tree")
+    p.set_defaults(fn=cmd_source_unreached)
     p = source.add_parser("cells", help="every persistent take under the folder with its function, target, releases and escape class, to build/harness/out/cells.tsv")
     p.add_argument("folder", nargs="?", default="ui/cli/src", help="the folder under the tree to read, ui/cli/src by default")
     p.set_defaults(fn=cmd_source_cells)

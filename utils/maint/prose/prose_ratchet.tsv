@@ -670,7 +670,7 @@ theory/lng/LngLift.lean	1
 theory/theory/Salishan/generate.sh	3
 ui/README.md	2
 ui/ROADMAP.md	2
-ui/cli/build.sh	31
+ui/cli/build.sh	28
 ui/cli/sanitize_ignore.txt	1
 ui/cli/src/builds/builds.h	32
 ui/cli/src/builds/compile_db.h	32
@@ -792,7 +792,7 @@ ui/cli/src/toolchains/toolchains.h	50
 ui/cli/src/toolchains/toolchains_chosen.c	25
 ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/changes.c	22
-ui/gui/src/editor.c	33
+ui/gui/src/editor.c	32
 ui/gui/src/orior.rc	2
 ui/gui/src/preferences.c	53
 ui/gui/src/terminal.c	22
@@ -1537,7 +1537,6 @@ utils/test/src/ui/cli/unit/raster/test_raster/test_raster.c	1
 utils/test/src/ui/cli/unit/reach/test_reach/test_reach.c	4
 utils/test/src/ui/cli/unit/recent/test_recent/test_recent.c	1
 utils/test/src/ui/cli/unit/recording/test_recording/test_recording.c	1
-utils/test/src/ui/cli/unit/references/test_references/test_references.c	4
 utils/test/src/ui/cli/unit/regexp/test_regexp/test_regexp.c	2
 utils/test/src/ui/cli/unit/reply/test_reply/test_reply.c	1
 utils/test/src/ui/cli/unit/report/test_report/test_report.c	3

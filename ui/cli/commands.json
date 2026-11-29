@@ -93,7 +93,7 @@
         { "label": "Find", "command": "find", "keys": "Ctrl+F", "needs": "editor" },
         { "label": "Replace", "command": "replace", "keys": "Ctrl+H", "needs": "editor" },
         "-",
-        { "label": "Find in Files", "command": "search", "keys": "Ctrl+Shift+F", "args": "[--case] [--word] [--regex] <text>", "console": true },
+        { "label": "Find in Files", "command": "search", "keys": "Ctrl+Shift+F", "args": "[--case] [--word] [--regex] [--shape] <text>", "console": true },
         { "label": "Search Structurally…", "command": "shape-search", "needs": "editor" },
         "-",
         { "label": "Toggle Line Comment", "command": "comment", "keys": "Ctrl+/", "needs": "editor" },
@@ -370,7 +370,7 @@
     {
       "title": "Terminal",
       "items": [
-        { "label": "New Terminal", "command": "new", "keys": "Ctrl+Shift+`" },
+        { "label": "New Terminal", "command": "new", "keys": "Ctrl+Shift+`", "args": "[folder]" },
         { "label": "Toggle Terminal", "command": "toggle" },
         { "label": "Split Terminal", "command": "split", "keys": "Ctrl+Shift+5", "checks": "terminal-split" },
         "-",

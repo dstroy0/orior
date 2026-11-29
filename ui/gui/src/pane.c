@@ -9,6 +9,7 @@
 #include "../../cli/src/machine/overseer.h"
 #include "changes.h"
 #include "comms.h"
+#include "database.h"
 #include "debug.h"
 #include "dots.h"
 #include "explorer.h"
@@ -26,6 +27,7 @@ static const GuiPaneTable *const s_tables[] = {
     &gui_explorer_table,  &gui_search_table,  &gui_references_table, &gui_problems_table,
     &gui_structure_table, &gui_changes_table, &gui_tests_table,      &gui_git_table,
     &gui_runs_table,      &gui_run_table,     &gui_debug_table,      &gui_comms_table,
+    &gui_database_table,
 };
 
 void gui_pane_init(const GuiPaneCfg *args)

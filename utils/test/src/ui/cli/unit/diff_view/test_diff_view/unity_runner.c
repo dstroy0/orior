@@ -82,9 +82,9 @@ int main(void)
   run_test(test_a_file_the_last_commit_lacks_puts_every_line_in, "test_a_file_the_last_commit_lacks_puts_every_line_in", 204);
   run_test(test_a_file_that_does_not_differ_positions_no_row, "test_a_file_that_does_not_differ_positions_no_row", 216);
   run_test(test_commits_parents_the_clipboard_and_files_pair_their_texts, "test_commits_parents_the_clipboard_and_files_pair_their_texts", 226);
-  run_test(test_white_space_set_aside_positions_lines_level_and_saves_its_setting, "test_white_space_set_aside_positions_lines_level_and_saves_its_setting", 276);
-  run_test(test_texts_too_far_apart_answer_their_sentence, "test_texts_too_far_apart_answer_their_sentence", 317);
-  run_test(test_no_file_is_refused, "test_no_file_is_refused", 339);
+  run_test(test_white_space_set_aside_positions_lines_level_and_saves_its_setting, "test_white_space_set_aside_positions_lines_level_and_saves_its_setting", 277);
+  run_test(test_texts_too_far_apart_answer_their_sentence, "test_texts_too_far_apart_answer_their_sentence", 318);
+  run_test(test_no_file_is_refused, "test_no_file_is_refused", 340);
 
   return UNITY_END();
 }

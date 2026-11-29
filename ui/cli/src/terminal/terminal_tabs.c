@@ -908,9 +908,16 @@ int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
         EMBED_CALL(terminal_toggle, TerminalCtx, .on = 0);
         return 1;
     case 3u: {
+        // a new tab's shell starts in the folder its word names, a whole path, else in the tree's top
         const int added = EMBED_CALL(terminal_add, TerminalCtx, .number = 0u);
         if (added >= 0)
         {
+            if (args->count != 0u)
+            {
+                VerbaLinea folder = {s_terminal.tab[added]->folder, sizeof(s_terminal.tab[added]->folder), 0ULL};
+                mmgr_line_put(&folder, args->words[0]);
+                s_terminal.tab[added]->folder[(mmgr_line_finish(&folder) != 0ULL) ? folder.at : 0ULL] = '\0';
+            }
             EMBED_CALL(terminal_show, TerminalCtx, .at = added);
         }
         return 1;

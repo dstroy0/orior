@@ -12,6 +12,8 @@
 #define GUI_WINDOW_EDITOR_H
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
+#include "../../cli/src/code/git.h"
+#include "../../cli/src/debug/breakpoints.h"
 #include "../../cli/src/editor/view.h"
 #include "embed_dispatch_layout.h"
 
@@ -42,6 +44,12 @@ typedef struct GuiEditorCfg GuiEditorCfg;
 #define GUI_EDITOR_GRIP 3
 #define GUI_GUTTER_AFTER 20
 #define GUI_GUTTER_BEFORE 8
+// the cells of Line History's column, and the bytes of an author's name it shows at most
+#define GUI_EDITOR_HISTORY_CELLS 24u
+#define GUI_EDITOR_HISTORY_AUTHOR 12u
+// a breakpoint's dot, its side and its gap before the line's number
+#define GUI_EDITOR_BREAKPOINT 8
+#define GUI_EDITOR_BREAKPOINT_GAP 4
 
 // the find bar's field in the page's pixels, its gap from the editor's right edge, its padding, a toggle's width and
 // the count's
@@ -83,6 +91,15 @@ typedef struct
     const GuiPalette *colored_palette;
     // whether a space draws as a middle dot and a tab as an arrow, in the quietest text color
     int whitespace;
+    // The commit that last changed each line of the displayed file, NULL while Line History is off. Each row then shows
+    // its commit's author and day in a column of GUI_EDITOR_HISTORY_CELLS cells before its number
+    const CliLineHistory *history;
+    // the displayed file's path under the tree, NULL for none. A row of a line with a breakpoint shows a dot before its
+    // number
+    const char *path;
+    // whether Column Selection Mode is on. A selection across lines then shows as a block, on each of its lines the
+    // span between the anchor's and the cursor's units
+    int column;
 } GuiEditor;
 
 // an editor that shows nothing

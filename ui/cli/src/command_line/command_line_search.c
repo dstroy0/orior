@@ -62,21 +62,24 @@ EMBED_INLINE void search_hit_write(const CommandLineSearchCtx *args)
 int cli_console_search(const CliCommandLineWordsCountCtx *args)
 {
     const char *named = args->named;
-    CliSearching how = {0, 0, 0};
+    CliSearching how = {0, 0, 0, 0};
     static char s_query[1u << 12u];
     VerbaLinea query = {s_query, sizeof(s_query), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        how.match_case =
-            how.match_case ||
+        const int is_case =
             cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--case", .cap = CLI_POOL_BYTES});
-        how.word_text = how.word_text ||
-                        cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--word", .cap = CLI_POOL_BYTES});
-        how.regex = how.regex ||
-                    cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--regex", .cap = CLI_POOL_BYTES});
-        if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--case", .cap = CLI_POOL_BYTES})) &&
-            (!cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--word", .cap = CLI_POOL_BYTES})) &&
-            (!cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--regex", .cap = CLI_POOL_BYTES})))
+        const int is_word =
+            cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--word", .cap = CLI_POOL_BYTES});
+        const int is_regex =
+            cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--regex", .cap = CLI_POOL_BYTES});
+        const int is_shape =
+            cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--shape", .cap = CLI_POOL_BYTES});
+        how.match_case = how.match_case || is_case;
+        how.word_text = how.word_text || is_word;
+        how.regex = how.regex || is_regex;
+        how.shape = how.shape || is_shape;
+        if (!is_case && !is_word && !is_regex && !is_shape)
         {
             mmgr_line_put(&query, (query.at > 0ULL) ? " " : "");
             mmgr_line_put(&query, args->words[at]);

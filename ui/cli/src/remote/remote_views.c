@@ -4,17 +4,25 @@
 // text and sends each input and save, and the far end opens, edits and saves the file (remote_views.h)
 #include "../command_line/serial.h"
 #include "remote_views.h"
+#include "../command_line/command_line.h"
+#include "../editor/document.h"
+#include "../plugins/plugins.h"
+#include "../servers/servers.h"
 #include "remote_internal.h"
 #include "remote_mode.h"
 #include "remote_programs.h"
 
-// the kinds of a message of the views: an open, a text, an input, a save, a save done, and a refusal
+// The kinds of a message of the views: an open, a text, an input, a save, a save done, and a refusal. Last, a report of
+// a far server's diagnostics of a file
 #define VIEWS_OPEN 1u
 #define VIEWS_TEXT 2u
 #define VIEWS_INPUT 3u
 #define VIEWS_SAVE 4u
 #define VIEWS_SAVED 5u
 #define VIEWS_REFUSED 6u
+#define VIEWS_DIAGNOSTICS 7u
+// the most reports that the far end holds for its step to send
+#define VIEWS_QUEUED_MAX 64u
 // the numbers of an input, eight bytes each
 #define VIEWS_NUMBERS 17u
 
@@ -44,6 +52,25 @@ static struct
     int refused;
     char refusal[CLI_ERR_MSG_MAX_LEN];
 } s_views;
+
+// The far end's reports that wait for its step: the link of each, and its message in a movable cell with its bytes.
+// Then their count. The threads of the servers add them. A gate of its own holds them
+typedef struct
+{
+    CliRemoteLink *link;
+    unsigned int channel;
+    const CarcerMovableEntry *message;
+    unsigned long long size;
+} RemoteViewQueued;
+
+// The messages of the far end that wait for its step, the state of an owner of their own (serial.h)
+static struct
+{
+    RemoteViewQueued queued[VIEWS_QUEUED_MAX];
+    unsigned int count;
+} s_far;
+
+static CliSerial s_far_owner = CLI_SERIAL_INIT(s_far_owner);
 
 // a message of `kind` for the file `path` with `size` bytes of `field` after it, sent on `link`: 1 where the link took
 // it. The message lives in a temporary cell of the call
@@ -271,7 +298,8 @@ void cli_remote_view_input(const char *key, const CliViewInput *input)
         remote_number_put(&field[at * 8u], numbers[at], 8u);
     }
     memor.cpy(&(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL), .src = name, .bytes = name_bytes});
-    memor.cpy(&(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL) + name_bytes, .src = input->text, .bytes = text_bytes});
+    memor.cpy(
+        &(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL) + name_bytes, .src = input->text, .bytes = text_bytes});
     RemoteViewSend send = {VIEWS_INPUT, path, field, size, 0, NULL};
     cli_serial_run(cli_remote_owner(), views_sent_owned, &send);
     g_platform_guard->persistent_buf_release(field, g_cli_remote_owner);
@@ -319,6 +347,28 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
     }
     const unsigned char *const field = bytes + 1ULL + path_bytes;
     const unsigned long long field_size = size - 1ULL - path_bytes;
+    if (bytes[0] == VIEWS_DIAGNOSTICS)
+    {
+        // The far server's report goes to this window's problems as a report of its own servers would. Its cell is
+        // the servers' own, and the problems give it back as the servers' report
+        const CarcerMovableEntry *const report =
+            (field_size != 0ULL) ? g_platform_guard->movable_buf_alloc(field_size, g_cli_servers_owner) : NULL;
+        if (report != NULL)
+        {
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = field, .bytes = field_size});
+        }
+        const CliServersSink sink =
+            cli_servers_problems_sink(&(CliServersProblemsCfg){.root = cli_command_line_root()});
+        int taken = 0;
+        EMBED_CALL(sink.diagnostics, CliServerDiagnosticsCfg, .context = sink.context, .path = path, .item = NULL,
+                   .count = 0u, .report = report, .taken = &taken);
+        if ((report != NULL) && !taken)
+        {
+            cli_servers_report_release(&(CliServersReportCfg){.report = report});
+        }
+        return;
+    }
     RemoteViewWait *const wait = views_wait_of(path, 0);
     if ((bytes[0] == VIEWS_TEXT) && (wait != NULL) && (wait->state == VIEW_ASKED))
     {
@@ -362,6 +412,200 @@ void cli_remote_views_ended(void)
         views_wait_freed(&s_views.waits[at]);
     }
     memor.set(&(MemoriaCfg){.dst = &s_views, .val = 0, .bytes = sizeof(s_views)});
+}
+
+// The bytes of a report's cell, as its layout gives them. The cell ends past the last of its head, its diagnostics,
+// its path and its messages
+static unsigned long long views_report_size(const CarcerMovableEntry *report)
+{
+    CliServerReportHead head = {0u, 0ULL};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+    unsigned long long end = CLI_SERVER_REPORT_ITEM_AT(head.count);
+    const unsigned long long path_length =
+        g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = report, .offset = head.path_at});
+    const unsigned long long path_end = head.path_at + path_length + 1ULL;
+    end = (path_end > end) ? path_end : end;
+    for (unsigned int at = 0u; at < head.count; at += 1u)
+    {
+        CliServerStoredDiagnostic item;
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = report, .offset = CLI_SERVER_REPORT_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+        const unsigned long long message_end = item.message_at + item.message_length + 1ULL;
+        end = (message_end > end) ? message_end : end;
+    }
+    return end;
+}
+
+// one message given to the owner of the far end's queue, and whether the queue had room for it
+typedef struct
+{
+    RemoteViewQueued queued;
+    int room;
+} RemoteViewFarQueue;
+
+// the message put after the messages that wait, where the queue has room, on the thread of the owner
+static void views_far_queued_owned(void *context)
+{
+    // Explicit cast reads the context as the message that the caller gave
+    RemoteViewFarQueue *const queue = (RemoteViewFarQueue *)context;
+    queue->room = s_far.count < VIEWS_QUEUED_MAX;
+    if (queue->room)
+    {
+        s_far.queued[s_far.count] = queue->queued;
+        s_far.count += 1u;
+    }
+}
+
+void cli_remote_far_queued(CliRemoteLink *link, unsigned int channel, const unsigned char *bytes,
+                           unsigned long long size)
+{
+    const CarcerMovableEntry *const message = g_platform_guard->movable_buf_alloc(size, g_cli_remote_owner);
+    if (message == NULL)
+    {
+        return;
+    }
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .src = bytes, .bytes = size});
+    RemoteViewFarQueue queue = {{link, channel, message, size}, 0};
+    cli_serial_run(&s_far_owner, views_far_queued_owned, &queue);
+    const int room = queue.room;
+    if (!room)
+    {
+        (void)g_platform_guard->movable_buf_release(message, g_cli_remote_owner);
+    }
+}
+
+// A far server's report of a file's diagnostics, on the server's thread. A message of the report's bytes waits for the
+// far end's step, and the report goes back to the server as the call returns
+static void views_far_reported(const CliServerDiagnosticsCfg *args)
+{
+    const unsigned long long report_size = (args->report != NULL) ? views_report_size(args->report) : 0ULL;
+    const unsigned long long path_bytes =
+        cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+    const unsigned long long size = 1ULL + path_bytes + report_size;
+    unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_cli_remote_owner);
+    if (bytes == NULL)
+    {
+        return;
+    }
+    bytes[0] = (unsigned char)VIEWS_DIAGNOSTICS;
+    memor.cpy(&(MemoriaCfg){.dst = bytes + 1, .src = args->path, .bytes = path_bytes});
+    if (report_size != 0ULL)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = args->report, .offset = 0ULL, .dst = bytes + 1ULL + path_bytes, .bytes = report_size});
+    }
+    cli_remote_far_queued(args->context, CLI_REMOTE_VIEWS, bytes, size);
+    g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
+}
+
+// What the far end gives a far server: the link that its reports go to, the far tree, and the file's whole path. Then
+// its language, and whether the server opens the file or takes its new text
+typedef struct
+{
+    CliRemoteLink *link;
+    const char *root;
+    const char *full;
+    const char *language;
+    int opening;
+} RemoteViewServe;
+
+// The text of a far view given to the server of its language: opened in it, or sent as its new text
+static void views_serve_text(const CliEachTextLengthCfg *args)
+{
+    const RemoteViewServe *const serve = args->context;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea ignored = {why, sizeof(why), 0ULL};
+    if (!serve->opening)
+    {
+        (void)EMBED_CALL(cli_servers_root.change, CliServersRootCfg, .path = serve->full, .text = args->text,
+                         .size = args->length, .err_msg = &ignored);
+        return;
+    }
+    CliServersSink sink;
+    memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = sizeof(sink)});
+    sink.diagnostics = views_far_reported;
+    sink.context = serve->link;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = sink.tree, .src = serve->root, .cap = sizeof(sink.tree)});
+    int served = 0;
+    (void)EMBED_CALL(cli_servers_root.open, CliServersRootCfg, .root = serve->root, .path = serve->full,
+                     .language = serve->language, .text = args->text, .size = args->length, .sink = &sink,
+                     .served = &served, .err_msg = &ignored);
+}
+
+// The far view under `key` of the file `path`, whole at `full`, given to the server of its language where the plugins
+// know one. It opens in the server where `opening`, else the server takes its new text
+static void views_served(CliRemoteLink *link, const char *root, const char *path, const char *full, const char *key,
+                         int opening)
+{
+    char language[CLI_NAME_MAX_LEN];
+    if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+                    .id_out = language))
+    {
+        return;
+    }
+    const RemoteViewServe serve = {link, root, full, language, opening};
+    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = views_serve_text,
+                     .context = (void *)(embed_word)&serve);
+}
+
+// The messages that wait sent in their order, on the thread of the owner of the queue, until the link is busy
+static void views_far_step_owned(void *context)
+{
+    (void)context;
+    unsigned int sent = 0u;
+    int busy = 0;
+    while (!busy && (sent < s_far.count))
+    {
+        const RemoteViewQueued *const queued = &s_far.queued[sent];
+        unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(queued->size, g_cli_remote_owner);
+        unsigned int answer = CLI_REMOTE_REFUSED;
+        if ((bytes != NULL) && (queued->link != NULL))
+        {
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = queued->message, .offset = 0ULL, .dst = bytes, .bytes = queued->size});
+            char why[128];
+            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+            answer = EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = queued->link, .channel = queued->channel,
+                                .bytes = bytes, .size = queued->size, .err_msg = &err_msg);
+        }
+        g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
+        busy = (answer == CLI_REMOTE_BUSY);
+        if (!busy)
+        {
+            (void)g_platform_guard->movable_buf_release(queued->message, g_cli_remote_owner);
+            sent += 1u;
+        }
+    }
+    // The reports that wait move to the front, in the order that they came
+    for (unsigned int at = sent; at < s_far.count; at += 1u)
+    {
+        s_far.queued[at - sent] = s_far.queued[at];
+    }
+    s_far.count -= sent;
+}
+
+void cli_remote_views_far_step(void)
+{
+    cli_serial_run(&s_far_owner, views_far_step_owned, NULL);
+}
+
+// the link of each message that waits on the ended link cleared, on the thread of the owner of the queue
+static void views_far_ended_owned(void *context)
+{
+    // Explicit cast reads the context as the link that ended
+    const CliRemoteLink *const link = (const CliRemoteLink *)context;
+    for (unsigned int at = 0u; at < s_far.count; at += 1u)
+    {
+        s_far.queued[at].link = (s_far.queued[at].link == link) ? NULL : s_far.queued[at].link;
+    }
+}
+
+void cli_remote_views_far_ended(const CliRemoteLink *link)
+{
+    // Explicit cast drops the qualifier of the link for the context of the call, which only compares it
+    cli_serial_run(&s_far_owner, views_far_ended_owned, (void *)(uintptr_t)link);
 }
 
 // The refusal of `path` sent on `link` with the reason in `why`
@@ -460,10 +704,16 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
         }
         (void)views_sent(link, VIEWS_TEXT, path, text, text_size);
         g_platform_guard->persistent_buf_release((void *)(embed_word)text, g_cli_remote_owner);
+        views_served(link, root, path, full, key, 1);
     }
     else if (bytes[0] == VIEWS_INPUT)
     {
+        // an input that changed the view's text goes to its server as the file's new text
         views_input_applied(key, bytes + 1ULL + path_bytes, size - 1ULL - path_bytes);
+        if (cli_view_changed_clear(&(CliViewCfg){.key = key}))
+        {
+            views_served(link, root, path, full, key, 0);
+        }
     }
     else if (bytes[0] == VIEWS_SAVE)
     {

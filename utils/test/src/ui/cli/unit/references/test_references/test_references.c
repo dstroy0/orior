@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_references.c: the references of a name are listed by file from the tree, a file's row closes and opens its
-// references, a reference's row names its place, the definition in effect is found, a rename writes the name in every
-// file's view, a new name that is no name is refused, and a place on no name gives nothing
+// test_references.c: the tree lists the references of a name by file, and the callers of a function, each with its
+// line. A file's row closes and opens its references, and a reference's row names its place. The tree finds the
+// definition in effect. A rename writes the name in every file's view. The rename refuses a new name that is no name.
+// A place on no name gives nothing
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/code/references.h"
 #include "ui/cli/src/code/symbols.h"
@@ -110,6 +111,25 @@ void test_a_reference_row_names_its_place_and_marks_the_name(void)
     CliReferenceRow pressed;
     TEST_ASSERT_TRUE(cli_references_press(&(CliReferencesAtRowCfg){.at = 1u, .row = &pressed}));
     TEST_ASSERT_EQUAL_UINT64(row.line, pressed.line);
+}
+
+void test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line(void)
+{
+    // the callers of area asked at its definition's line in area.c: total in use.c calls it
+    const int found = cli_references_callers(
+        &(CliReferencesPlaceCfg){.path = "src/area.c", .line = 1u, .col = 4u, .root = s_tree, .err_msg = &s_err_msg});
+    (void)mmgr_line_finish(&s_err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, found, s_why);
+    TEST_ASSERT_EQUAL_UINT(2u, cli_references_rows());
+    unsigned long long length = 0ull;
+    const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length});
+    CLI_TEST_ASSERT_TEXT("1 caller in 1 file", report, length);
+    CliReferenceRow row;
+    TEST_ASSERT_TRUE(cli_references_row(&(CliReferencesAtRowCfg){.at = 1u, .row = &row}));
+    TEST_ASSERT_EQUAL_UINT(CLI_REFERENCES_ROW_PLACE, row.type);
+    TEST_ASSERT_EQUAL_UINT64(1ull, row.line);
+    CLI_TEST_ASSERT_TEXT("int total(int n)", row.text, row.text_length);
+    CLI_TEST_ASSERT_TEXT("total", row.text + row.match_at, row.match_length);
 }
 
 void test_a_file_row_pressed_closes_and_opens_its_references(void)

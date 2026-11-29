@@ -22,9 +22,9 @@ typedef struct
 } CliShapeWalk;
 // the bytes that the call writes a match's template in
 
-// A search's work state, a cell taken with the search's lock and given back with it. That is the code's tokens and the
-// pattern's parts, each part's hole, the holes and the matcher. The tokens' and the holes' lists go after it in the
-// same cell, as long as the code and the pattern are in bytes
+// A search's work state, a cell that each call takes and gives back. Thus searches on more than one thread at a time
+// share none of it. It holds the code's tokens and the pattern's parts, each part's hole, the holes and the matcher. The
+// tokens' and the holes' lists go after it in the same cell, as long as the code and the pattern are in bytes
 typedef struct
 {
     unsigned int *hole_of;
@@ -34,10 +34,9 @@ typedef struct
     CliShapeMatcher matcher;
 } CliShapeSearchWorkState;
 
-static CliShapeSearchWorkState *s_work_state;
-
 typedef struct
 {
+    CliShapeSearchWorkState *work_state;
     const char *src;
     unsigned long long size;
     CliShapeWalk *walk;
@@ -78,39 +77,39 @@ EMBED_INLINE unsigned int search_pattern(const ShapeSearchCtx *args)
 {
     const char *language = args->language;
     unsigned long long size = args->size;
-    s_work_state->holes.count = 0u;
+    args->work_state->holes.count = 0u;
     if (!EMBED_CALL(cli_shape_languages_internal.tokens, CliShapeLanguagesCtx, .language = language,
-                    .src = args->pattern, .size = size, .tokens = &s_work_state->parts, .holes = &s_work_state->holes))
+                    .src = args->pattern, .size = size, .tokens = &args->work_state->parts, .holes = &args->work_state->holes))
     {
         return 0u;
     }
-    for (unsigned int at = 0u; at < s_work_state->parts.count; at += 1u)
+    for (unsigned int at = 0u; at < args->work_state->parts.count; at += 1u)
     {
-        s_work_state->hole_of[at] = CLI_SHAPE_HOLES;
+        args->work_state->hole_of[at] = CLI_SHAPE_HOLES;
     }
-    for (unsigned int at = 0u; at < s_work_state->holes.count; at += 1u)
+    for (unsigned int at = 0u; at < args->work_state->holes.count; at += 1u)
     {
-        if (s_work_state->holes.hole[at].token < s_work_state->parts.count)
+        if (args->work_state->holes.hole[at].token < args->work_state->parts.count)
         {
-            s_work_state->hole_of[s_work_state->holes.hole[at].token] = at;
+            args->work_state->hole_of[args->work_state->holes.hole[at].token] = at;
         }
     }
     // a statement's end and a block's close the pattern's own end puts are no parts of it
-    unsigned int count = s_work_state->parts.count;
-    while ((count > 0u) && (s_work_state->hole_of[count - 1u] == CLI_SHAPE_HOLES) &&
-           ((s_work_state->parts.type[count - 1u] == CLI_SHAPE_BREAK) ||
-            (s_work_state->parts.start[count - 1u] == s_work_state->parts.end[count - 1u])))
+    unsigned int count = args->work_state->parts.count;
+    while ((count > 0u) && (args->work_state->hole_of[count - 1u] == CLI_SHAPE_HOLES) &&
+           ((args->work_state->parts.type[count - 1u] == CLI_SHAPE_BREAK) ||
+            (args->work_state->parts.start[count - 1u] == args->work_state->parts.end[count - 1u])))
     {
         count -= 1u;
     }
-    s_work_state->matcher.parts = &s_work_state->parts;
+    args->work_state->matcher.parts = &args->work_state->parts;
     return count;
 }
 
 // the template written with each placeholder as the code it took into `out`
 EMBED_INLINE void search_fill(const ShapeSearchCtx *args)
 {
-    const CliShapeTokens *const code = s_work_state->matcher.tokens;
+    const CliShapeTokens *const code = args->work_state->matcher.tokens;
     const char *rest = args->template_text;
     for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '$'});
          open != NULL; open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '$'}))
@@ -128,22 +127,22 @@ EMBED_INLINE void search_fill(const ShapeSearchCtx *args)
             memor.chr(&(MemoriaCfg){.src = after, .val = ':', .bytes = (embed_word)(close - after)});
         const unsigned long long name_size = (unsigned long long)(((colon != NULL) ? colon : close) - after);
         const unsigned int bound = EMBED_CALL(cli_shape_internal.bind, CliShapeCtx,
-                                              .matcher_read = &s_work_state->matcher, .name = after, .size = name_size);
+                                              .matcher_read = &args->work_state->matcher, .name = after, .size = name_size);
         if (bound == CLI_SHAPE_HOLES)
         {
             mmgr_line_ch(args->out, '$');
             rest = after;
             continue;
         }
-        const unsigned int from = s_work_state->matcher.bound_from[bound];
-        unsigned int to = s_work_state->matcher.bound_to[bound];
+        const unsigned int from = args->work_state->matcher.bound_from[bound];
+        unsigned int to = args->work_state->matcher.bound_to[bound];
         while ((to > from) && (code->type[to - 1u] == CLI_SHAPE_BREAK))
         {
             to -= 1u;
         }
         if (to > from)
         {
-            mmgr_line_put_n(args->out, s_work_state->matcher.src + code->start[from],
+            mmgr_line_put_n(args->out, args->work_state->matcher.src + code->start[from],
                             code->end[to - 1u] - code->start[from]);
         }
         rest = close + 1;
@@ -151,39 +150,39 @@ EMBED_INLINE void search_fill(const ShapeSearchCtx *args)
     mmgr_line_put(args->out, rest);
 }
 
-// the search's work state taken for `code_capacity` tokens of the code and `part_capacity` of the pattern, with the
-// lock. 1, or 0 with the lock given back where the cellblock could not meet it
-EMBED_INLINE int search_work_state_alloc(const ShapeSearchCtx *args)
+// The search's work state taken for `code_capacity` tokens of the code and `part_capacity` of the pattern. NULL where
+// the cellblock could not meet it
+EMBED_INLINE CliShapeSearchWorkState *search_work_state_alloc(const ShapeSearchCtx *args)
 {
     // the starts and ends of both and each part's hole, then the types of both, then their roles
     const unsigned long long words = (2ULL * args->code_capacity) + (3ULL * args->part_capacity);
     const unsigned long long bytes = 2ULL * ((unsigned long long)args->code_capacity + args->part_capacity);
     // the work state lives for the one search: a cell of the temporary tier
-    s_work_state = g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state) + (words * sizeof(unsigned int)) + bytes,
-                                                         g_cli_shape_owner);
-    if (s_work_state == NULL)
+    CliShapeSearchWorkState *const work_state = g_platform_guard->temporary_buf_alloc(
+        sizeof(*work_state) + (words * sizeof(unsigned int)) + bytes, g_cli_shape_owner);
+    if (work_state == NULL)
     {
-        return 0;
+        return NULL;
     }
     // the lists start past the work state, on a boundary of the work state's pointers. The types go past the words, and
     // the roles past the types
-    unsigned int *const list_entries = (unsigned int *)(void *)(s_work_state + 1);
+    unsigned int *const list_entries = (unsigned int *)(void *)(work_state + 1);
     unsigned char *const types = (unsigned char *)(void *)(list_entries + words);
     unsigned char *const roles = types + args->code_capacity + args->part_capacity;
-    s_work_state->code =
+    work_state->code =
         (CliShapeTokens){types, roles, list_entries, list_entries + args->code_capacity, 0u, args->code_capacity, 0};
-    s_work_state->parts = (CliShapeTokens){types + args->code_capacity,
-                                           roles + args->code_capacity,
-                                           list_entries + (2ULL * args->code_capacity),
-                                           list_entries + (2ULL * args->code_capacity) + args->part_capacity,
-                                           0u,
-                                           args->part_capacity,
-                                           0};
-    s_work_state->hole_of = list_entries + (2ULL * args->code_capacity) + (2ULL * args->part_capacity);
-    s_work_state->matcher.ends = NULL;
-    s_work_state->matcher.ends_top = 0u;
-    s_work_state->matcher.ends_capacity = 0u;
-    return 1;
+    work_state->parts = (CliShapeTokens){types + args->code_capacity,
+                                         roles + args->code_capacity,
+                                         list_entries + (2ULL * args->code_capacity),
+                                         list_entries + (2ULL * args->code_capacity) + args->part_capacity,
+                                         0u,
+                                         args->part_capacity,
+                                         0};
+    work_state->hole_of = list_entries + (2ULL * args->code_capacity) + (2ULL * args->part_capacity);
+    work_state->matcher.ends = NULL;
+    work_state->matcher.ends_top = 0u;
+    work_state->matcher.ends_capacity = 0u;
+    return work_state;
 }
 
 void cli_shape_search(const CliShapeLanguagesCfg *args)
@@ -201,44 +200,45 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         (args->size < CLI_SHAPE_TOKENS) ? ((unsigned int)args->size + 1u) : CLI_SHAPE_TOKENS;
     const unsigned int part_capacity =
         ((to - from) < CLI_SHAPE_PATTERN) ? ((unsigned int)(to - from) + 1u) : CLI_SHAPE_PATTERN;
-    if (!EMBED_CALL(search_work_state_alloc, ShapeSearchCtx, .code_capacity = code_capacity,
-                    .part_capacity = part_capacity))
+    CliShapeSearchWorkState *const work_state = EMBED_CALL(search_work_state_alloc, ShapeSearchCtx,
+                                                           .code_capacity = code_capacity, .part_capacity = part_capacity);
+    if (work_state == NULL)
     {
         return;
     }
-    s_work_state->matcher.pattern = pattern + from;
-    s_work_state->matcher.part_count = EMBED_CALL(search_pattern, ShapeSearchCtx, .language = args->language,
-                                                  .pattern = pattern + from, .size = to - from);
-    s_work_state->matcher.hole_of = s_work_state->hole_of;
-    s_work_state->matcher.holes = &s_work_state->holes;
-    if ((s_work_state->matcher.part_count == 0u) ||
+    work_state->matcher.pattern = pattern + from;
+    work_state->matcher.part_count = EMBED_CALL(search_pattern, ShapeSearchCtx, .work_state = work_state,
+                                                .language = args->language, .pattern = pattern + from,
+                                                .size = to - from);
+    work_state->matcher.hole_of = work_state->hole_of;
+    work_state->matcher.holes = &work_state->holes;
+    if ((work_state->matcher.part_count == 0u) ||
         !EMBED_CALL(cli_shape_languages_internal.tokens, CliShapeLanguagesCtx, .language = args->language, .src = src,
-                    .size = args->size, .tokens = &s_work_state->code, .holes = NULL))
+                    .size = args->size, .tokens = &work_state->code, .holes = NULL))
     {
-        g_platform_guard->persistent_buf_release(s_work_state->matcher.ends, g_cli_shape_owner);
-        s_work_state->matcher.ends = NULL;
-        s_work_state->matcher.ends_top = 0u;
-        s_work_state->matcher.ends_capacity = 0u;
-        g_platform_guard->persistent_buf_release(s_work_state, g_cli_shape_owner);
-        s_work_state = NULL;
+        g_platform_guard->persistent_buf_release(work_state->matcher.ends, g_cli_shape_owner);
+        work_state->matcher.ends = NULL;
+        work_state->matcher.ends_top = 0u;
+        work_state->matcher.ends_capacity = 0u;
+        g_platform_guard->persistent_buf_release(work_state, g_cli_shape_owner);
         return;
     }
-    s_work_state->matcher.src = src;
-    s_work_state->matcher.tokens = &s_work_state->code;
+    work_state->matcher.src = src;
+    work_state->matcher.tokens = &work_state->code;
     CliShapeWalk walk = {0ULL, 0u, 0u, 0ULL};
-    for (unsigned int at = 0u; at < s_work_state->code.count;)
+    for (unsigned int at = 0u; at < work_state->code.count;)
     {
         unsigned int end = 0u;
-        s_work_state->matcher.steps = 0u;
-        s_work_state->matcher.bound_count = 0u;
-        if ((s_work_state->code.type[at] == CLI_SHAPE_BREAK) ||
-            !EMBED_CALL(cli_shape_matcher_internal.from, CliShapeMatcherCtx, .matcher = &s_work_state->matcher,
+        work_state->matcher.steps = 0u;
+        work_state->matcher.bound_count = 0u;
+        if ((work_state->code.type[at] == CLI_SHAPE_BREAK) ||
+            !EMBED_CALL(cli_shape_matcher_internal.from, CliShapeMatcherCtx, .matcher = &work_state->matcher,
                         .part = 0u, .at = at, .end = &end))
         {
             at += 1u;
             continue;
         }
-        while ((end > at) && (s_work_state->code.type[end - 1u] == CLI_SHAPE_BREAK))
+        while ((end > at) && (work_state->code.type[end - 1u] == CLI_SHAPE_BREAK))
         {
             end -= 1u;
         }
@@ -249,7 +249,7 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         }
         CliShapeFound found = {{0u, 0u}, {0u, 0u}, NULL, 0ULL, NULL, 0ULL, 0};
         found.from = EMBED_CALL(search_walk, ShapeSearchCtx, .src = src, .size = args->size, .walk = &walk,
-                                .byte = s_work_state->code.start[at]);
+                                .byte = work_state->code.start[at]);
         found.line = src + walk.line_start;
         const unsigned long long line_size = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = found.line,
                                                         .at = 0ULL, .size = args->size - walk.line_start)
@@ -257,7 +257,7 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         found.line_size =
             EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = found.line, .size = line_size);
         found.to = EMBED_CALL(search_walk, ShapeSearchCtx, .src = src, .size = args->size, .walk = &walk,
-                              .byte = s_work_state->code.end[end - 1u]);
+                              .byte = work_state->code.end[end - 1u]);
         VerbaLinea with = {NULL, 0ULL, 0ULL, NULL, NULL, 0ULL};
         if (args->template_text != NULL)
         {
@@ -265,12 +265,13 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
             const unsigned long long template_length =
                 cellul.len(&(CatenaFinitaCfg){.src = args->template_text, .cap = CLI_POOL_BYTES});
             const unsigned long long span =
-                (unsigned long long)(s_work_state->code.end[end - 1u] - s_work_state->code.start[at]);
+                (unsigned long long)(work_state->code.end[end - 1u] - work_state->code.start[at]);
             const unsigned long long with_capacity =
                 template_length + (((template_length / 3ULL) + 1ULL) * span) + 1ULL;
             char *const with_cell = g_platform_guard->temporary_buf_alloc(with_capacity, g_cli_shape_owner);
             with = mmgr_line_over(with_cell, with_capacity);
-            EMBED_CALL(search_fill, ShapeSearchCtx, .template_text = args->template_text, .out = &with);
+            EMBED_CALL(search_fill, ShapeSearchCtx, .work_state = work_state, .template_text = args->template_text,
+                       .out = &with);
             found.has_with = mmgr_line_ok(&with);
             found.with = with.out;
             found.with_size = with.at;
@@ -279,10 +280,9 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         g_platform_guard->persistent_buf_release(with.out, g_cli_shape_owner);
         at = end;
     }
-    g_platform_guard->persistent_buf_release(s_work_state->matcher.ends, g_cli_shape_owner);
-    s_work_state->matcher.ends = NULL;
-    s_work_state->matcher.ends_top = 0u;
-    s_work_state->matcher.ends_capacity = 0u;
-    g_platform_guard->persistent_buf_release(s_work_state, g_cli_shape_owner);
-    s_work_state = NULL;
+    g_platform_guard->persistent_buf_release(work_state->matcher.ends, g_cli_shape_owner);
+    work_state->matcher.ends = NULL;
+    work_state->matcher.ends_top = 0u;
+    work_state->matcher.ends_capacity = 0u;
+    g_platform_guard->persistent_buf_release(work_state, g_cli_shape_owner);
 }

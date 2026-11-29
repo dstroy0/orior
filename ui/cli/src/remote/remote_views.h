@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_views.h: the files of the far tree that the window edits in the remote mode. The far end sends the text of a
 // file to the near end as the file opens. The window edits its own copy, and each input of the file's view goes to the
-// far end. The far end applies each input to a view of its own on the same file, and it saves the file there.
+// far end. The far end applies each input to a view of its own on the same file, and it saves the file there. Its
+// language servers read that view, and their reports of diagnostics come to the window's problems.
 //
 // A message of the channel CLI_REMOTE_VIEWS is its kind's byte, the path of its file from the tree's top with a 0, and
 // its fields. An open and a save have no field. A text has the file's bytes. An input has its numbers in eight bytes
-// each, then its key's name with a 0, then its text. A refusal has its reason (remote_views.c)
+// each, then its key's name with a 0, then its text. A refusal has its reason. A report has the bytes of the servers'
+// report cell, none where the file has no diagnostics (remote_views.c)
 #ifndef REMOTE_VIEWS_H
 #define REMOTE_VIEWS_H
 #include "../editor/view.h"
@@ -40,8 +42,16 @@ int cli_remote_views_refused(char *why);
 void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size);
 // the near end's texts let go, as the mode ends
 void cli_remote_views_ended(void);
-// The far end's answer on `link` to a body of `size` bytes at `bytes`, for the tree at `root`
+// The far end's answer on `link` to a body of `size` bytes at `bytes`, for the tree at `root`. A far view opens in the
+// server of its language, and each input that changes its text goes to the server. The server's reports wait for the
+// far end's step, which sends each on its link. Then the reports of `link` dropped, as its session ends
 void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const unsigned char *bytes,
                                 unsigned long long size);
+void cli_remote_views_far_step(void);
+void cli_remote_views_far_ended(const CliRemoteLink *link);
+// `size` bytes of `bytes` kept for the far end's step to send on `channel` of `link`, from any thread. A message past
+// the room of the queue goes
+void cli_remote_far_queued(CliRemoteLink *link, unsigned int channel, const unsigned char *bytes,
+                           unsigned long long size);
 
 #endif
